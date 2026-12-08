@@ -25,7 +25,8 @@ export async function migrateGatewayPayments(connection: Connection): Promise<vo
     { $match: { count: { $gt: 1 } } },
     { $limit: 1 },
   ]).toArray();
-  if (duplicates.length > 0) throw new Error(`US68_DUPLICATE_APPLIED_PAYMENT: payments/${NEW_INDEX_NAME}`);
+  // Dùng chung mẫu lỗi EN-02 "EN02_DUPLICATE_DATA: <collection>/<index>" để scripts/admin.cjs in đúng mã và lý do.
+  if (duplicates.length > 0) throw new Error(`EN02_DUPLICATE_DATA: payments/${NEW_INDEX_NAME}`);
 
   // (2) US-68-TC19: backfill. Payment SUCCEEDED cũ đều do nhân viên xác nhận và đã dùng để trả giao dịch.
   // Chỉ gán field còn thiếu; payment PENDING/FAILED giữ nguyên.
