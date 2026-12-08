@@ -46,7 +46,10 @@ export class RetailSettlementService {
     if (transaction.status !== 'PENDING') blockers.push(transaction.status === 'SETTLED' ? 'TRANSACTION_ALREADY_SETTLED' : 'INVALID_TRANSACTION_STATE');
     const amountDue = fromVndDecimal(transaction.amount_due);
     if (amountDue === '0') blockers.push('ZERO_PAYMENT_NOT_REQUIRED');
-    if (await this.payments.exists({ transaction_id: id, status: 'SUCCEEDED' }).session(session)) blockers.push('PAYMENT_ALREADY_SUCCEEDED');
+    // US-68-TC14: chỉ khoản đã áp dụng mới là "đã thu"; bỏ qua khoản cổng UNAPPLIED.
+    if (await this.payments.exists({ transaction_id: id, status: 'SUCCEEDED', allocation_status: { $ne: 'UNAPPLIED' } }).session(session)) {
+      blockers.push('PAYMENT_ALREADY_SUCCEEDED');
+    }
     if (normalized.reference && await this.payments.exists({ reference: normalized.reference }).session(session)) blockers.push('PAYMENT_REFERENCE_USED');
     return { ...paymentReviewResult(amountDue, normalized, blockers, now), kind: 'RETAIL', orderId: String(order._id), orderCode: order.code,
       orderStatus: order.status, reservationExpiresAt: order.reservation_expires_at.toISOString() };
