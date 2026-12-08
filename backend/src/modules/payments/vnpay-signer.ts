@@ -53,7 +53,7 @@ export function verifyQuery(query: Record<string, unknown>, secret: string): boo
 export function buildOrderInfo(transactionCode: string): string {
   const plain = `Thanh toan giao dich ${transactionCode}`
     .normalize('NFD')                // tách chữ có dấu thành chữ gốc + dấu
-    .replace(/[̀-ͯ]/g, '') // bỏ phần dấu
+    .replace(/[\u0300-\u036f]/g, '') // bỏ phần dấu
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D');
   return plain

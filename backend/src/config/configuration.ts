@@ -1,4 +1,6 @@
-export class ConfigurationError extends Error {}
+import { ConfigurationError } from './configuration-error';
+// Xuất lại để main.ts và scripts/admin.cjs vẫn lấy ConfigurationError từ file này như cũ.
+export { ConfigurationError };
 
 export function readConfiguration(env: NodeJS.ProcessEnv) {
   const invalid: string[] = [];
