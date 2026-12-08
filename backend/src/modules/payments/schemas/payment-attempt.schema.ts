@@ -47,7 +47,9 @@ export const PaymentAttemptSchema = new Schema<PaymentAttempt>({
   status: { type: String, required: true, enum: ATTEMPT_STATUSES, default: 'CREATED' },
   expires_at: { type: Date, required: true },
   create_date: { type: String, required: true, match: /^\d{14}$/ },
-  version: { type: Number, required: true, default: 0, min: 0 },
+  // Số nguyên 32 bit không âm, dùng để chặn ghi chồng khi cập nhật attempt.
+  // Int32 tự chặn số lẻ và số vượt 2147483647; Mongoose KHÔNG áp min/max cho Int32 nên chặn số âm bằng validate.
+  version: { type: Schema.Types.Int32, required: true, default: 0, validate: (value: number) => value >= 0 },
   // US-68-TC16: tiến độ đối soát QUERYDR (worker backoff 1, 5, 15 phút rồi MANUAL).
   reconciliation_state: { type: String, required: true, enum: RECONCILIATION_STATES, default: 'NONE' },
   next_reconcile_at: { type: Date },
