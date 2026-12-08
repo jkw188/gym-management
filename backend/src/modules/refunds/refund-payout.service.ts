@@ -55,7 +55,7 @@ export class RefundPayoutService {
       const payment = row && await db.collection<Payment>('payments').findOne({ _id: row.payment_id }, { session });
       const transaction = order && await db.collection('transactions').findOne({ _id: order.transaction_id }, { session });
       if (!row || !order || !payment || !transaction || transaction.kind !== 'RETAIL' || !payment.transaction_id.equals(order.transaction_id) ||
-        !row.order_id.equals(order._id) || !row.id?.equals(row._id) || payment.status !== 'SUCCEEDED') throw refundIntegrityError();
+        !row.order_id?.equals(order._id) || !row.id?.equals(row._id) || payment.status !== 'SUCCEEDED') throw refundIntegrityError();
       if (row.reason === 'CANCELLATION') {
         if (order.status !== 'CANCELLED' || order.reservation_state !== 'RELEASED' || row.return_id || row.obligation_key !== `CANCELLATION:${payment._id}`) throw refundIntegrityError();
       } else {
@@ -87,7 +87,7 @@ export class RefundPayoutService {
       if (!updated) throw new ApplicationError(409, 'VERSION_CONFLICT', 'Nghĩa vụ đã thay đổi');
       await this.attempts.create([{ refund_id: target, operation_id: transactionRequestKey(actorId, operation, key), status_before: row.status,
         status_after: updated.status, actor_id: actor, occurred_at: now, evidence_note: input.evidenceNote,
-        ...(confirm ? { method: updated.method, payout_evidence: evidence, paid_out_at: updated.refunded_at } : { failure_reason: (input as FailRefundDto).failureReason }) }], { session });
+        ...(confirm ? { method: (input as ConfirmRefundDto).method, payout_evidence: evidence, paid_out_at: updated.refunded_at } : { failure_reason: (input as FailRefundDto).failureReason }) }], { session });
       if (confirm) {
         const member = order.member_id ? await db.collection('members').findOne({ _id: order.member_id }, { session }) : null;
         await this.notifications.persistBusinessEvent(session, { eventKey: `REFUND_SUCCEEDED:${target}`, title: 'Đã hoàn tiền',

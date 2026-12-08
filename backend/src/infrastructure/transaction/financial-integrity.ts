@@ -9,8 +9,10 @@ export const FINANCIAL_INDEXES: { collection: string; index: IndexDescription }[
   { collection: 'invoices', index: { key: { transaction_id: 1 }, unique: true, name: 'invoices_transaction_unique' } },
   { collection: 'invoices', index: { key: { invoice_no: 1 }, unique: true, name: 'invoices_number_unique' } },
   { collection: 'payments', index: { key: { reference: 1 }, unique: true, name: 'payments_reference_unique' } },
-  { collection: 'payments', index: { key: { transaction_id: 1 }, unique: true, name: 'payments_succeeded_transaction_unique',
-    partialFilterExpression: { status: 'SUCCEEDED' } } },
+  // US-68-TC14: mỗi transaction tối đa MỘT payment SUCCEEDED + APPLIED; khoản thu cổng muộn/thừa (UNAPPLIED) vẫn ghi được.
+  // Thay index cũ payments_succeeded_transaction_unique; index cũ chỉ được bỏ trong gateway-payments-migration.ts.
+  { collection: 'payments', index: { key: { transaction_id: 1 }, unique: true, name: 'payments_applied_transaction_unique',
+    partialFilterExpression: { status: 'SUCCEEDED', allocation_status: 'APPLIED' } } },
   { collection: 'operation_requests', index: { key: { actor_id: 1, operation: 1, client_key: 1 }, unique: true,
     name: 'operation_requests_actor_operation_key_unique' } },
   { collection: 'notifications', index: { key: { event_key: 1 }, unique: true, name: 'notifications_event_key_unique' } },
