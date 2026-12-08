@@ -58,7 +58,10 @@ export class PaymentReviewService {
         if (blocked) blockers.push(blocked);
       }
     }
-    if ((await this.repository.paymentRows(transaction._id, session)).some(row => row.status === 'SUCCEEDED')) blockers.push('PAYMENT_ALREADY_SUCCEEDED');
+    // US-68-TC14: chỉ khoản đã áp dụng (APPLIED) mới là "đã thu"; khoản cổng UNAPPLIED không chặn Staff thu.
+    // Payment cũ chưa có allocation_status vẫn tính là APPLIED.
+    const payments = await this.repository.paymentRows(transaction._id, session);
+    if (payments.some(row => row.status === 'SUCCEEDED' && row.allocation_status !== 'UNAPPLIED')) blockers.push('PAYMENT_ALREADY_SUCCEEDED');
     if (normalized.reference && await this.repository.referenceUsed(normalized.reference, session)) blockers.push('PAYMENT_REFERENCE_USED');
     return paymentReviewResult(amountDue, normalized, blockers, asOf);
   }

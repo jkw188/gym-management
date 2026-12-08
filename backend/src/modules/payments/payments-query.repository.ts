@@ -50,7 +50,8 @@ export class PaymentsQueryRepository {
   }
   paymentRows(id: Types.ObjectId, session?: ClientSession) {
     return this.payments.find({ transaction_id: id }, { _id: 1, method: 1, reference: 1, amount: 1, status: 1,
-      paid_at: 1, verified_by: 1, verified_at: 1, evidence_note: 1, receiving_account_code: 1, bank_reference: 1 })
+      paid_at: 1, verified_by: 1, verified_at: 1, evidence_note: 1, receiving_account_code: 1, bank_reference: 1,
+      allocation_status: 1 /* US-68: phân biệt khoản APPLIED và UNAPPLIED */ })
       .session(session ?? null).sort({ _id: -1 }).maxTimeMS(5000).lean<Payment[]>().exec();
   }
   referenceUsed(reference: string, session?: ClientSession) {

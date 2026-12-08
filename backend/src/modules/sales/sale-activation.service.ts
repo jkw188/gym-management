@@ -27,8 +27,9 @@ export class SaleActivationService extends SaleActivation {
     if (prepareSettlement) await prepareSettlement();
     // Payment verification belongs to settlement. Activation never grants a paid plan without evidence of full collection.
     if (fromVndDecimal(transaction.amount_due) !== '0') {
-      const payment = await this.repository.payments.findOne({ transaction_id: target.transactionId, status: 'SUCCEEDED' })
-        .session(session).lean().exec();
+      // US-68-TC14: chỉ khoản đã áp dụng mới chứng minh đã thu đủ; bỏ qua khoản cổng UNAPPLIED.
+      const payment = await this.repository.payments.findOne({ transaction_id: target.transactionId, status: 'SUCCEEDED',
+        allocation_status: { $ne: 'UNAPPLIED' } }).session(session).lean().exec();
       if (!payment || fromVndDecimal(payment.amount) !== fromVndDecimal(transaction.amount_due)) throw invalidState();
     }
     return this.activateLocked(session, target);

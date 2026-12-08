@@ -1,3 +1,5 @@
+// Tầng nghiệp vụ – US-45 xác nhận thu tiền đơn bán lẻ (gọi từ US-22);
+// US-68 bước 3: tách hàm settle nội bộ dùng chung cho Staff và cổng thanh toán.
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession } from 'mongodb';
@@ -5,7 +7,7 @@ import { Model, Types } from 'mongoose';
 import { ApplicationError } from '../../common/errors/application-error';
 import { ServerClock } from '../../common/utils/business-date';
 import { ReceivingAccountPolicy } from '../../common/utils/receiving-account';
-import { assertPaymentAmount, fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { assertPaymentAmount, fromVndDecimal } from '../../common/utils/vnd-money';
 import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
 import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -14,6 +16,7 @@ import { normalizePaymentReview, paymentReviewResult } from '../payments/payment
 import { Invoice } from '../payments/schemas/invoice.schema';
 import { Payment } from '../payments/schemas/payment.schema';
 import { Transaction } from '../payments/schemas/transaction.schema';
+import { actorIdOf, toAppliedPayment, VerifiedPayment } from '../payments/settlement.types';
 import { assertOrderIntegrity, orderConflict, orderIntegrityError } from './order.policy';
 import { Order } from './order.schema';
 import { OrdersRepository } from './orders.repository';
@@ -63,21 +66,28 @@ export class RetailSettlementService {
     // A second clock at the actual decision also covers slow evidence checks.
     if (now >= order.reservation_expires_at) throw new ApplicationError(409, 'RESERVATION_EXPIRED', 'Đã hết hạn giữ hàng');
     const normalized = normalizePaymentReview(input, transaction.created_at, now), amount = assertPaymentAmount(normalized.amount, result.amountDue);
-    const actor = new Types.ObjectId(actorId), paymentId = new Types.ObjectId();
-    await this.payments.create([{ _id: paymentId, id: paymentId, transaction_id: id, method: normalized.method,
-      reference: normalized.reference ?? `CASH:${paymentId}`, amount: toVndDecimal(amount), status: 'SUCCEEDED',
-      verified_by: actor, verified_at: now, paid_at: normalized.receivedAt ?? now, evidence_note: normalized.evidenceNote,
-      ...(normalized.method === 'TRANSFER' ? { receiving_account_code: normalized.receivingAccountCode, bank_reference: normalized.bankReference } : {}), created_at: now }], { session });
+    return this.settleOrderWithinSession(session, order, transaction, { method: normalized.method, reference: normalized.reference,
+      amount, paidAt: normalized.receivedAt ?? now, verifiedAt: now, actor: { type: 'USER', id: new Types.ObjectId(actorId) },
+      evidenceNote: normalized.evidenceNote, receivingAccountCode: normalized.receivingAccountCode, bankReference: normalized.bankReference });
+  }
+  // US-68-F06: hàm settle nội bộ cho đơn bán lẻ, dùng chung cho Staff (confirmWithinSession) và cổng thanh toán (bước 8).
+  // Người gọi đã khóa member → transaction → order và kiểm xong đơn/hạn giữ. Chỉ ghi payment APPLIED, invoice, SETTLED,
+  // tăng version đơn, sự kiện và thông báo; đơn vẫn chờ bàn giao, hạn giữ hàng và tồn kho KHÔNG đổi.
+  async settleOrderWithinSession(session: ClientSession, order: Order, transaction: Transaction, payment: VerifiedPayment) {
+    const id = transaction._id, now = payment.verifiedAt, paymentId = new Types.ObjectId();
+    await this.payments.create([toAppliedPayment(paymentId, id, payment)], { session });
     const invoice = await this.completeWithinSession(session, order, transaction, now);
     const changed = await this.repository.orders.updateOne({ _id: order._id, version: order.version, status: order.status, reservation_state: 'HELD' },
       { $set: { updated_at: now }, $inc: { version: 1 } }, { session });
     if (changed.modifiedCount !== 1 || order.version >= 2147483647) throw orderConflict();
     const eventKey = `ORDER_PAYMENT_SETTLED:${order._id}`;
-    await this.repository.events.create([{ order_id: order._id, action: 'PAYMENT_SETTLED', actor_type: 'USER', actor_id: actor, occurred_at: now,
+    await this.repository.events.create([{ order_id: order._id, action: 'PAYMENT_SETTLED', actor_type: payment.actor.type,
+      ...(payment.actor.type === 'USER' ? { actor_id: payment.actor.id } : {}), occurred_at: now,
       before: { status: order.status, version: order.version }, after: { status: order.status, version: order.version + 1 }, event_key: eventKey }], { session });
     const notification = await this.notifications.persistBusinessEvent(session, { eventKey, title: 'Đã xác nhận thanh toán đơn hàng',
-      body: `Đơn ${order.code} đã thanh toán ${amount} VND. Bàn giao được xác nhận riêng, hạn giữ hàng không thay đổi.`,
-      memberId: order.member_id ? String(order.member_id) : undefined, transactionId: String(id), createdBy: actorId }, await this.repository.recipient(order.member_id, session));
+      body: `Đơn ${order.code} đã thanh toán ${payment.amount} VND. Bàn giao được xác nhận riêng, hạn giữ hàng không thay đổi.`,
+      memberId: order.member_id ? String(order.member_id) : undefined, transactionId: String(id), createdBy: actorIdOf(payment.actor) },
+      await this.repository.recipient(order.member_id, session));
     return { status: 200, body: { kind: 'RETAIL', transactionId: String(id), transactionCode: transaction.code, status: 'SETTLED',
       orderId: String(order._id), orderCode: order.code, paymentId: String(paymentId), invoiceId: invoice.id, invoiceNo: invoice.invoiceNo,
       notificationState: notification.notificationState }, resultIds: { transactionId: id, orderId: order._id, paymentId, invoiceId: invoice.id } };
