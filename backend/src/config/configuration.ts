@@ -96,10 +96,13 @@ export default () => {
   const receivingAccounts = readReceivingAccounts(process.env);
   return { ...readConfiguration(process.env), ...readAuthConfiguration(process.env), receivingAccounts,
     payoutAccounts: readPayoutAccounts(process.env),
-    receivingAccountDetails: readReceivingAccountDetails(process.env, receivingAccounts) };
+    receivingAccountDetails: readReceivingAccountDetails(process.env, receivingAccounts),
+    // US-68-TC24: đọc cấu hình VNPAY ngay lúc khởi động; trỏ sang production thì ném lỗi và backend dừng luôn.
+    vnpay: readVnpayConfig(process.env) };
 };
 
 import { readAuthConfiguration } from './auth.configuration';
+import { readVnpayConfig } from '../modules/payments/vnpay.config';
 
 // Separate allowlist for money leaving the gym; never infer it from receiving accounts.
 export function readPayoutAccounts(env: NodeJS.ProcessEnv): string[] {

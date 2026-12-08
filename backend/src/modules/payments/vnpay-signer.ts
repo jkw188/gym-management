@@ -48,6 +48,20 @@ export function verifyQuery(query: Record<string, unknown>, secret: string): boo
   return timingSafeEqual(actual, expected);
 }
 
+// US-68-F03: vnp_OrderInfo = "Thanh toan giao dich <mã giao dịch>", không dấu, chỉ chữ, số, khoảng trắng.
+// encodeURIComponent để nguyên ! ' ( ) * ~ còn VNPAY thì encode, nên chuỗi có các ký tự này sẽ bị báo sai chữ ký.
+export function buildOrderInfo(transactionCode: string): string {
+  const plain = `Thanh toan giao dich ${transactionCode}`
+    .normalize('NFD')                // tách chữ có dấu thành chữ gốc + dấu
+    .replace(/[̀-ͯ]/g, '') // bỏ phần dấu
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+  return plain
+    .replace(/[^A-Za-z0-9 ]/g, '')   // bỏ mọi ký tự khác chữ, số, khoảng trắng
+    .replace(/ +/g, ' ')
+    .trim();
+}
+
 // US-68-TC01: VND (chuỗi số nguyên dương) → số gửi VNPAY = VND × 100. Dùng BigInt, không dùng float.
 export function toVnpayAmount(vnd: string): string {
   if (!/^[1-9]\d*$/.test(vnd)) throw new Error('Số tiền VND phải là số nguyên dương');
