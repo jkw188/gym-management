@@ -132,10 +132,12 @@ describe('EN-02: real indexes and ordered writes across two connections', () => 
   it('TC02: every required index is installed, succeeded partial index preserves payment history', async () => {
     for (const { collection, index } of FINANCIAL_INDEXES) expect(await hasFinancialIndex(connections[0], collection, index)).toBe(true);
     const transaction = new ObjectId();
+    // US-68 mục 4: index chỉ chặn payment SUCCEEDED + APPLIED thứ hai; khoản UNAPPLIED (thu cổng muộn/thừa) vẫn ghi được.
     for (const status of ['PENDING', 'FAILED', 'SUCCEEDED']) {
-      await connections[0].collection('payments').insertOne({ transaction_id: transaction, reference: randomUUID(), status });
+      await connections[0].collection('payments').insertOne({ transaction_id: transaction, reference: randomUUID(), status, ...(status === 'SUCCEEDED' ? { allocation_status: 'APPLIED' } : {}) });
     }
-    await expect(connections[0].collection('payments').insertOne({ transaction_id: transaction, reference: randomUUID(), status: 'SUCCEEDED' })).rejects.toMatchObject({ code: 11000 });
+    await connections[0].collection('payments').insertOne({ transaction_id: transaction, reference: randomUUID(), status: 'SUCCEEDED', allocation_status: 'UNAPPLIED' });
+    await expect(connections[0].collection('payments').insertOne({ transaction_id: transaction, reference: randomUUID(), status: 'SUCCEEDED', allocation_status: 'APPLIED' })).rejects.toMatchObject({ code: 11000 });
   });
 
   it.each(FINANCIAL_INDEXES)('TC09–12: $collection / $index.name rejects an actual duplicate write', async ({ collection, index }) => {

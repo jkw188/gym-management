@@ -41,8 +41,8 @@ describe('EN-02 bước 2: kiểm tra môi trường trên replica set', () => {
 
   it('EN-02-TC02: thiếu index tài chính khác vẫn fail dù có operation_requests', async () => {
     await ensureFinancialIntegrity(connection);
-    await connection.collection('payments').dropIndex('payments_succeeded_transaction_unique');
-    await expect(check.assertReady()).rejects.toThrow('payments_succeeded_transaction_unique');
+    await connection.collection('payments').dropIndex('payments_applied_transaction_unique');
+    await expect(check.assertReady()).rejects.toThrow('payments_applied_transaction_unique');
     expect(await connection.collection('operation_requests').countDocuments()).toBe(0);
   });
 
