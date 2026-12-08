@@ -130,6 +130,19 @@ describe('US-68 bước 4 – tạo lần thanh toán VNPAY cho gói REGISTER v�
     expect(await attemptsOf(transactionId)).toHaveLength(0);
   });
 
+  it('US-68-TC02: account MEMBER chưa liên kết hồ sơ → 404, không tạo attempt (D08)', async () => {
+    const { transactionId } = await pendingRegistration();
+    const response = await createAttempt(transactionId, { version: await versionOf(transactionId) }, world.tokens.unlinked);
+    expect(response.status).toBe(404);
+    expect(await attemptsOf(transactionId)).toHaveLength(0);
+  });
+
+  it('US-68-TC03: version gửi lên khác version transaction trong DB → 409 VERSION_CONFLICT, không tạo attempt (D08)', async () => {
+    const { transactionId } = await pendingRegistration();
+    expectError(await createAttempt(transactionId, { version: (await versionOf(transactionId)) + 1 }), 409, 'VERSION_CONFLICT');
+    expect(await attemptsOf(transactionId)).toHaveLength(0);
+  });
+
   it.each([
     ['amount', { amount: '1000' }],
     ['returnUrl', { returnUrl: 'https://evil.example/return' }],
