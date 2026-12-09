@@ -183,12 +183,32 @@ describe('US-68 bước 5 – IPN VNPAY: kiểm chứng, phân loại kết qu�
     expect(cases[0]).toMatchObject({ cause: 'AMOUNT_MISMATCH', status: 'OPEN' });
   });
 
-  it('US-68-TC08: tiền tệ khác VND → không áp dụng tiền, không trả 00/02', async () => {
-    const { transactionId, saleId, merchantRef } = await openAttempt();
-    const response = await ipn(signed(receipt(merchantRef, { vnp_CurrCode: 'USD' })));
-    expect(response.status).toBe(200);
-    expect(['00', '02']).not.toContain(response.body.RspCode);
+  it('US-68-TC08: tiền tệ khác VND → RspCode 04 (D10), không áp dụng tiền, mở case AMOUNT_MISMATCH', async () => {
+    const { transactionId, saleId, attemptId, merchantRef } = await openAttempt();
+    expectRsp(await ipn(signed(receipt(merchantRef, { vnp_CurrCode: 'USD' }))), '04');
     await expectNothingApplied(transactionId, saleId);
+    expect(await countOf('gateway_reconciliation_cases', { attempt_id: oid(attemptId), cause: 'AMOUNT_MISMATCH', status: 'OPEN' })).toBe(1);
+  });
+
+  // Spec mục 5 + D09: báo thành công nhưng thiếu/sai giờ trả hoặc mã giao dịch cổng → không ghi payment,
+  // attempt UNKNOWN chờ đối soát, mở case đúng lý do, IPN trả 00 vì đã lưu bền vững.
+  it.each([
+    ['thiếu vnp_PayDate', { vnp_PayDate: '' }, 'MISSING_PAY_DATE'],
+    ['vnp_PayDate là ngày không có thật (tháng 13)', { vnp_PayDate: '20261301100500' }, 'MISSING_PAY_DATE'],
+    ['thiếu vnp_TransactionNo', { vnp_TransactionNo: '' }, 'UNKNOWN_OUTCOME'],
+  ])('US-68-TC08: báo thành công nhưng %s → RspCode 00, không payment, attempt UNKNOWN + SCHEDULED, mở case %s', async (_label, change, cause) => {
+    const { transactionId, saleId, attemptId, merchantRef } = await openAttempt();
+    // Giá trị rỗng = VNPAY không gửi field đó (bỏ khỏi query trước khi ký).
+    const params = receipt(merchantRef, change);
+    for (const key of Object.keys(params)) if (params[key] === '') delete params[key];
+    expectRsp(await ipn(signed(params)), '00');
+    await expectNothingApplied(transactionId, saleId);
+    const attempt = (await attemptOf(attemptId))!;
+    expect(attempt.status).toBe('UNKNOWN');
+    expect(attempt.reconciliation_state).toBe('SCHEDULED');
+    const cases = await db().collection('gateway_reconciliation_cases').find({ attempt_id: oid(attemptId) }).toArray();
+    expect(cases).toHaveLength(1);
+    expect(cases[0]).toMatchObject({ cause, status: 'OPEN' });
   });
 
   // ---------- TC09 ----------
@@ -244,12 +264,11 @@ describe('US-68 bước 5 – IPN VNPAY: kiểm chứng, phân loại kết qu�
     ['đang xử lý (TransactionStatus 01)', { vnp_ResponseCode: '00', vnp_TransactionStatus: '01' }],
     ['nghi ngờ (ResponseCode 07)', { vnp_ResponseCode: '07', vnp_TransactionStatus: '07' }],
     ['mâu thuẫn (ResponseCode 00 nhưng TransactionStatus 02)', { vnp_ResponseCode: '00', vnp_TransactionStatus: '02' }],
-  ])('US-68-TC17: IPN %s → attempt UNKNOWN/PENDING, lên lịch đối soát, không FAILED, không payment, không cho tạo attempt mới', async (_label, codes) => {
+    // Đảo: khách đã bị trừ tiền ở ngân hàng nhưng VNPAY chưa ghi thành công → không được coi là thất bại dù mã là 24.
+    ['đảo (ResponseCode 24 nhưng TransactionStatus 04)', { vnp_ResponseCode: '24', vnp_TransactionStatus: '04' }],
+  ])('US-68-TC17: IPN %s → RspCode 00 (D09), attempt UNKNOWN/PENDING, lên lịch đối soát, không FAILED, không payment, không cho tạo attempt mới', async (_label, codes) => {
     const { transactionId, saleId, attemptId, merchantRef } = await openAttempt();
-    const response = await ipn(signed(receipt(merchantRef, codes)));
-    // RspCode cụ thể cho kết quả chưa rõ: spec chưa chốt (xem Đề xuất bổ sung), chỉ kiểm IPN trả JSON có RspCode.
-    expect(response.status).toBe(200);
-    expect(Object.keys(RSP)).toContain(response.body.RspCode);
+    expectRsp(await ipn(signed(receipt(merchantRef, codes))), '00');
     await expectNothingApplied(transactionId, saleId);
     const attempt = (await attemptOf(attemptId))!;
     expect(['UNKNOWN', 'PENDING']).toContain(attempt.status);
@@ -263,10 +282,14 @@ describe('US-68 bước 5 – IPN VNPAY: kiểm chứng, phân loại kết qu�
     expect(again.body.error.code).toBe('PAYMENT_IN_PROGRESS');
   });
 
-  it('US-68-TC17: đối chứng – mã thất bại rõ ràng (24 khách hủy) → attempt FAILED, transaction vẫn PENDING, Member tạo được attempt mới (F11)', async () => {
+  // D07: mã thất bại chắc chắn kèm TransactionStatus 02. 09 và 10 được thêm vào D07 ở spec 1.4-kit.
+  it.each([
+    ['24 khách hủy', '24'],
+    ['09 thẻ chưa đăng ký Internet Banking', '09'],
+    ['10 xác thực sai quá 3 lần', '10'],
+  ])('US-68-TC17: đối chứng – mã thất bại rõ ràng (%s) + TransactionStatus 02 → RspCode 00 (D09), attempt FAILED, transaction vẫn PENDING, Member tạo được attempt mới (F11)', async (_label, responseCode) => {
     const { transactionId, saleId, attemptId, merchantRef } = await openAttempt();
-    const response = await ipn(signed(receipt(merchantRef, { vnp_ResponseCode: '24', vnp_TransactionStatus: '02' })));
-    expect(response.status).toBe(200);
+    expectRsp(await ipn(signed(receipt(merchantRef, { vnp_ResponseCode: responseCode, vnp_TransactionStatus: '02' }))), '00');
     await expectNothingApplied(transactionId, saleId);
     expect((await attemptOf(attemptId))!.status).toBe('FAILED');
 
