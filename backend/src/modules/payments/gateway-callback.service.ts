@@ -16,9 +16,11 @@ import { SettlementRepository } from './settlement.repository';
 import { SettlementService } from './settlement.service';
 import { VnpayConfig } from './vnpay.config';
 
-// Spec D07: mã vnp_ResponseCode là thất bại CHẮC CHẮN (không có tiền). Mã khác (07 nghi ngờ, 99…) là UNKNOWN.
-// 24 khách hủy, 11 hết hạn, 51 không đủ số dư, 65 vượt hạn mức, 75 ngân hàng bảo trì, 79/13 sai mật khẩu/OTP, 12 thẻ bị khóa.
-const FAILURE_RESPONSE_CODES = ['24', '11', '51', '65', '75', '79', '12', '13'];
+// Spec D07 (1.4-kit): mã vnp_ResponseCode là thất bại CHẮC CHẮN (không có tiền), chỉ khi đi kèm TransactionStatus 02.
+// Mã khác (07 nghi ngờ, 99…) là UNKNOWN.
+// 24 khách hủy, 11 hết hạn, 51 không đủ số dư, 65 vượt hạn mức, 75 ngân hàng bảo trì, 79/13 sai mật khẩu/OTP,
+// 12 thẻ bị khóa, 09 thẻ chưa đăng ký Internet Banking, 10 xác thực sai quá 3 lần.
+const FAILURE_RESPONSE_CODES = ['24', '11', '51', '65', '75', '79', '12', '13', '09', '10'];
 
 // Worker đối soát (bước 7) gọi QUERYDR lần đầu sau 1 phút (spec mục 5: backoff 1, 5, 15 phút).
 const FIRST_RECONCILE_DELAY_MS = 60 * 1000;
