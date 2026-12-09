@@ -45,6 +45,16 @@ export class RefundsService {
       created_at: now, actor_type: actorId ? 'USER' : 'SYSTEM', ...(actorId ? { created_by: actorId } : {}) }], { session });
     return created.toObject();
   }
+  // US-68-F07, F08 (bước 6): nghĩa vụ hoàn cho khoản cổng muộn/thừa vừa ghi UNAPPLIED. GYM/PT không có đơn nên gắn transaction_id.
+  // Payment mới tạo trong cùng session nên chưa có refund nào: hoàn đúng toàn bộ số tiền (≤ amount, spec F08). Người gọi giữ khóa transaction.
+  async gatewayPayment(payment: Payment, reason: 'LATE_GATEWAY_PAYMENT' | 'EXCESS_GATEWAY_PAYMENT', now: Date, session: ClientSession) {
+    if (payment.status !== 'SUCCEEDED' || payment.allocation_status !== 'UNAPPLIED') throw inconsistent();
+    const id = new Types.ObjectId();
+    await this.refunds.create([{ _id: id, id, transaction_id: payment.transaction_id, payment_id: payment._id, reason,
+      reference: `RF:${id}`, obligation_key: `${reason}:${payment._id}`, amount: toVndDecimal(String(this.amount(payment.amount))),
+      status: 'PENDING', created_at: now, actor_type: 'SYSTEM' }], { session });
+  }
+
   private amount(value: Types.Decimal128): bigint {
     try {
       if (value?._bsontype !== 'Decimal128') throw inconsistent();

@@ -15,4 +15,9 @@ export class ReconciliationCasesRepository {
     if (existing) return;
     await this.cases.create([{ attempt_id: attemptId, cause, status: 'OPEN', created_at: now }], { session });
   }
+
+  // US-68 bước 6: case cho MỘT khoản tiền muộn/thừa cụ thể (mỗi payment một case, payment mới nên không cần kiểm trùng).
+  async open(attemptId: Types.ObjectId, cause: GatewayReconciliationCase['cause'], now: Date, session: ClientSession, paymentId: Types.ObjectId) {
+    await this.cases.create([{ attempt_id: attemptId, payment_id: paymentId, cause, status: 'OPEN', created_at: now }], { session });
+  }
 }

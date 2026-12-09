@@ -19,6 +19,7 @@ import { PaymentSchema } from './schemas/payment.schema';
 import { TransactionSchema } from './schemas/transaction.schema';
 import { TransactionsController } from './transactions.controller';
 import { OrdersModule } from '../orders/orders.module';
+import { RefundsModule } from '../refunds/refunds.module';
 import { MembersDataModule } from '../members/members-data.module';
 import { PaymentAttemptsDataModule } from './payment-attempts-data.module';
 import { VnpayAttemptsController } from './vnpay-attempts.controller';
@@ -30,6 +31,8 @@ import { VnpayIpnService } from './vnpay-ipn.service';
 @Module({
   // US-68 bước 4: PaymentAttemptsDataModule (payment_attempts), MembersDataModule (account → member của Member đang đăng nhập).
   imports: [TransactionModule, SalesModule, OperationsModule, NotificationsModule, OrdersModule, MembersDataModule, PaymentAttemptsDataModule,
+    // US-68 bước 6: nghĩa vụ hoàn cho tiền cổng muộn/thừa.
+    RefundsModule,
     MongooseModule.forFeature([
     { name: 'Member', schema: MemberSchema },
     { name: 'Transaction', schema: TransactionSchema }, { name: 'Payment', schema: PaymentSchema },

@@ -1,8 +1,10 @@
 // Tầng nghiệp vụ – US-68 bước 5: GatewayCallbackService.apply – hàm DUY NHẤT áp dụng kết quả cổng VNPAY (IPN, sau này QUERYDR).
 // Kiểm merchant/attempt/số tiền, phân loại kết quả, áp dụng tiền cho gói REGISTER qua hàm settle dùng chung với Staff (spec F05, F06, F09, F11).
+// Bước 6: tiền muộn/thừa → payment UNAPPLIED + nghĩa vụ hoàn + case đối soát (F07, F08).
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClientSession, MongoServerError } from 'mongodb';
+import { Types } from 'mongoose';
 import { ServerClock } from '../../common/utils/business-date';
 import { fromVndDecimal } from '../../common/utils/vnd-money';
 import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
@@ -14,6 +16,8 @@ import { ReconciliationCasesRepository } from './reconciliation-cases.repository
 import { OPEN_ATTEMPT_STATUSES, PaymentAttempt } from './schemas/payment-attempt.schema';
 import { SettlementRepository } from './settlement.repository';
 import { SettlementService } from './settlement.service';
+import { toUnappliedPayment, VerifiedPayment } from './settlement.types';
+import { RefundsService } from '../refunds/refunds.service';
 import { VnpayConfig } from './vnpay.config';
 
 // Spec D07 (1.4-kit): mã vnp_ResponseCode là thất bại CHẮC CHẮN (không có tiền), chỉ khi đi kèm TransactionStatus 02.
@@ -43,7 +47,7 @@ export class GatewayCallbackService {
     private readonly guards: DataGuardsService, private readonly clock: ServerClock,
     private readonly attempts: PaymentAttemptsRepository, private readonly cases: ReconciliationCasesRepository,
     private readonly query: PaymentsQueryRepository, private readonly settlementData: SettlementRepository,
-    private readonly settlement: SettlementService) {}
+    private readonly settlement: SettlementService, private readonly refunds: RefundsService) {}
 
   // Gọi SAU khi nơi nhận (IPN/QUERYDR) đã kiểm chữ ký. Trả kết quả chỉ khi đã commit (F09: không ack trước rồi mới ghi).
   async apply(receipt: GatewayReceipt): Promise<CallbackResult> {
@@ -83,52 +87,58 @@ export class GatewayCallbackService {
       return 'INVALID_AMOUNT';
     }
 
-    if (!isOpen(attempt)) {
+    // Kết quả KHÔNG có tiền (thất bại / đang xử lý / chưa rõ).
+    if (outcome !== 'SUCCESS') {
       // Attempt đã kết thúc: báo lại kết quả không có tiền thì coi như đã ghi.
-      if (outcome !== 'SUCCESS') return 'ALREADY_CONFIRMED';
-      // Có tiền nhưng attempt đã kết thúc (tiền muộn) thuộc bước 6 (UNAPPLIED + refund + case).
-      // Chưa làm thì KHÔNG ack (lỗi → RspCode 99) để VNPAY gửi lại, không làm mất dấu tiền.
-      throw new Error('US68_LATE_GATEWAY_PAYMENT_NOT_SUPPORTED_YET');
-    }
-
-    // US-68-F11, TC17: thất bại chắc chắn → FAILED, giải phóng slot để Member tạo attempt mới.
-    if (outcome === 'FAILURE') {
-      await this.markAttempt(attempt, { status: 'FAILED', reconciliation_state: 'NONE' }, session);
-      return 'RECORDED';
-    }
-    // US-68-TC17: đang xử lý/nghi ngờ/mâu thuẫn → giữ slot, lên lịch đối soát QUERYDR.
-    if (outcome === 'PENDING' || outcome === 'UNKNOWN') {
-      await this.scheduleReconcile(attempt, outcome, now, session);
+      if (!isOpen(attempt)) return 'ALREADY_CONFIRMED';
+      // US-68-F11, TC17: thất bại chắc chắn → FAILED, giải phóng slot để Member tạo attempt mới.
+      if (outcome === 'FAILURE') await this.markAttempt(attempt, { status: 'FAILED', reconciliation_state: 'NONE' }, session);
+      // US-68-TC17: đang xử lý/nghi ngờ/mâu thuẫn → giữ slot, lên lịch đối soát QUERYDR.
+      else await this.scheduleReconcile(attempt, outcome, now, session);
       return 'RECORDED';
     }
 
-    // SUCCESS. Spec mục 5: thiếu/sai vnp_PayDate thì không lấy giờ nhận callback làm paid_at → đối soát + case MISSING_PAY_DATE.
-    if (!receipt.payDate) {
-      await this.scheduleReconcile(attempt, 'UNKNOWN', now, session);
-      await this.cases.openOnce(attempt._id, 'MISSING_PAY_DATE', now, session);
-      return 'RECORDED';
-    }
-    // Thiếu/sai vnp_TransactionNo thì không có reference duy nhất để ghi payment → đối soát + case UNKNOWN_OUTCOME.
-    if (!reference) {
-      await this.scheduleReconcile(attempt, 'UNKNOWN', now, session);
-      await this.cases.openOnce(attempt._id, 'UNKNOWN_OUTCOME', now, session);
+    // SUCCESS. Spec mục 5: thiếu/sai vnp_PayDate thì không lấy giờ nhận callback làm paid_at → case MISSING_PAY_DATE;
+    // thiếu/sai vnp_TransactionNo thì không có reference duy nhất để ghi payment → case UNKNOWN_OUTCOME.
+    // Attempt còn mở thì lên lịch đối soát; đã kết thúc thì chỉ mở case cho Staff.
+    if (!receipt.payDate || !reference) {
+      if (isOpen(attempt)) await this.scheduleReconcile(attempt, 'UNKNOWN', now, session);
+      await this.cases.openOnce(attempt._id, !receipt.payDate ? 'MISSING_PAY_DATE' : 'UNKNOWN_OUTCOME', now, session);
       return 'RECORDED';
     }
     const transaction = (await this.query.transaction(attempt.transaction_id, session))!;
     const sale = await this.query.sale(transaction._id, session);
-    // Bước 5 chỉ áp dụng cho gói REGISTER còn PENDING. Nguồn đã hủy/đã thu (tiền muộn/thừa) thuộc bước 6 → chưa ack.
-    if (transaction.status !== 'PENDING' || !sale || sale.operation !== 'REGISTER') {
-      throw new Error('US68_LATE_GATEWAY_PAYMENT_NOT_SUPPORTED_YET');
+    // Hiện chỉ gói REGISTER có attempt; RENEW/UPGRADE và đơn bán lẻ mở ở bước 8 → chưa ack (RspCode 99).
+    if (!sale || sale.operation !== 'REGISTER') throw new Error('US68_SOURCE_NOT_SUPPORTED_YET');
+    const verified: VerifiedPayment = { method: 'VNPAY', reference, amount: receipt.amount!, paidAt: receipt.payDate,
+      verifiedAt: now, actor: { type: 'SYSTEM' }, providerTransactionNo: receipt.transactionNo, providerAttemptId: attempt._id,
+      providerBankCode: receipt.bankCode };
+
+    // US-68-TC06, F06: attempt còn mở và giao dịch còn chờ trả → áp dụng tiền bằng cùng hàm settle với Staff
+    // (payment APPLIED SYSTEM, invoice, kích hoạt gói, SETTLED, thông báo trong một session).
+    if (isOpen(attempt) && transaction.status === 'PENDING') {
+      await this.settlement.settleServiceSaleWithinSession(session, transaction, sale,
+        async verifiedAt => ({ ...verified, verifiedAt }));
+      await this.markAttempt(attempt, { status: 'SUCCEEDED', reconciliation_state: 'NONE' }, session);
+      return 'CONFIRMED';
     }
 
-    // US-68-TC06, F06: cùng hàm settle với Staff – payment APPLIED SYSTEM, invoice, kích hoạt gói, SETTLED, thông báo trong một session.
-    const paidAt = receipt.payDate, amount = receipt.amount!, bankCode = receipt.bankCode;
-    await this.settlement.settleServiceSaleWithinSession(session, transaction, sale, async verifiedAt => ({
-      method: 'VNPAY', reference, amount, paidAt, verifiedAt, actor: { type: 'SYSTEM' },
-      providerTransactionNo: receipt.transactionNo, providerAttemptId: attempt._id, providerBankCode: bankCode,
-    }));
-    await this.markAttempt(attempt, { status: 'SUCCEEDED', reconciliation_state: 'NONE' }, session);
-    return 'CONFIRMED';
+    // US-68-F07, F08: tiền thật đã vào nhưng không áp dụng được → giữ dấu tiền, không hồi sinh nguồn, không cấp gói.
+    // Giao dịch đã thu bằng khoản khác (SETTLED) → tiền THỪA (TC11, TC14); đã hủy hoặc attempt đã kết thúc → tiền MUỘN (TC10, TC13).
+    const excess = transaction.status === 'SETTLED';
+    await this.recordUnapplied(transaction._id, attempt, verified, excess, session);
+    // Attempt còn mở (ví dụ giao dịch vừa bị hủy) → đã có kết quả cổng, trả slot.
+    if (isOpen(attempt)) await this.markAttempt(attempt, { status: 'SUCCEEDED', reconciliation_state: 'NONE' }, session);
+    return 'RECORDED';
+  }
+
+  // US-68-F07, F08: payment SUCCEEDED UNAPPLIED + nghĩa vụ hoàn PENDING (bằng đúng số tiền) + case OPEN trỏ tới payment, cùng session.
+  private async recordUnapplied(transactionId: Types.ObjectId, attempt: PaymentAttempt, payment: VerifiedPayment,
+    excess: boolean, session: ClientSession) {
+    const paymentId = new Types.ObjectId();
+    const [created] = await this.settlementData.insertPayment(toUnappliedPayment(paymentId, transactionId, payment), session);
+    await this.refunds.gatewayPayment(created.toObject(), excess ? 'EXCESS_GATEWAY_PAYMENT' : 'LATE_GATEWAY_PAYMENT', payment.verifiedAt, session);
+    await this.cases.open(attempt._id, excess ? 'EXCESS_PAYMENT' : 'LATE_PAYMENT', payment.verifiedAt, session, paymentId);
   }
 
   private async scheduleReconcile(attempt: PaymentAttempt, status: 'PENDING' | 'UNKNOWN', now: Date, session: ClientSession) {

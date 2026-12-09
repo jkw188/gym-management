@@ -39,6 +39,11 @@ export function toAppliedPayment(paymentId: Types.ObjectId, transactionId: Types
   };
 }
 
+// US-68-F07, F08 (bước 6): khoản cổng đã thu thật nhưng KHÔNG áp dụng (tiền muộn/thừa) – cùng dữ liệu, chỉ khác allocation_status.
+export function toUnappliedPayment(paymentId: Types.ObjectId, transactionId: Types.ObjectId, payment: VerifiedPayment) {
+  return { ...toAppliedPayment(paymentId, transactionId, payment), allocation_status: 'UNAPPLIED' as const };
+}
+
 // Người tạo thông báo/sự kiện: id nhân viên, hoặc không có khi cổng xác nhận.
 export function actorIdOf(actor: SettlementActor): string | undefined {
   return actor.type === 'USER' ? actor.id.toHexString() : undefined;
