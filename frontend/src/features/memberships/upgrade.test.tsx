@@ -278,6 +278,28 @@ describe('US-20 bước 3: trang nâng cấp /member/memberships/:id/upgrade', (
     expect(within(result).queryByText(/đã nâng cấp thành công|đã kích hoạt/i)).toBeNull();
   });
 
+  // US-68 bước 9: hướng dẫn thanh toán của đề nghị nâng cấp có vnpayAvailable → nút VNPAY (VnpayPayButton).
+  it('US-68-TC05 (UI): nâng cấp PENDING, hướng dẫn có vnpayAvailable=true → vùng kết quả có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => ({ transactionCode: code, amountDue: '450000',
+      preferredPaymentMethod: 'CASH', cashInstruction: 'Thanh toán tiền mặt tại quầy lễ tân.', vnpayAvailable: true, transactionVersion: 0 });
+    const user = userEvent.setup();
+    renderPage();
+    await quoteThenSubmit(user);
+    const result = await screen.findByRole('region', { name: 'Kết quả nâng cấp' });
+    expect(await within(result).findByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeDefined();
+  });
+
+  it('US-68-TC05 (UI): nâng cấp PENDING, vnpayAvailable=false → không có nút VNPAY', async () => {
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => ({ transactionCode: code, amountDue: '450000',
+      preferredPaymentMethod: 'CASH', cashInstruction: 'Thanh toán tiền mặt tại quầy lễ tân.', vnpayAvailable: false });
+    const user = userEvent.setup();
+    renderPage();
+    await quoteThenSubmit(user);
+    const result = await screen.findByRole('region', { name: 'Kết quả nâng cấp' });
+    expect(await within(result).findByText(/Thanh toán tiền mặt tại quầy lễ tân/)).toBeDefined();
+    expect(within(result).queryByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeNull();
+  });
+
   it('US-20-TC09: kết quả PENDING tải hướng dẫn thanh toán và có link "Lịch sử giao dịch" về /member/memberships', async () => {
     const user = userEvent.setup();
     renderPage();
