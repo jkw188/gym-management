@@ -27,6 +27,12 @@ import { VnpayAttemptsService } from './vnpay-attempts.service';
 import { GatewayCallbackService } from './gateway-callback.service';
 import { VnpayIpnController } from './vnpay-ipn.controller';
 import { VnpayIpnService } from './vnpay-ipn.service';
+import { PaymentAttemptsController } from './payment-attempts.controller';
+import { PaymentAttemptsService } from './payment-attempts.service';
+import { VnpayQuerydrClient } from './vnpay-querydr.client';
+import { VnpayReconcileService } from './vnpay-reconcile.service';
+import { VnpayReconcileWorker } from './vnpay-reconcile.worker';
+import { VnpayReturnService } from './vnpay-return.service';
 
 @Module({
   // US-68 bước 4: PaymentAttemptsDataModule (payment_attempts), MembersDataModule (account → member của Member đang đăng nhập).
@@ -39,9 +45,13 @@ import { VnpayIpnService } from './vnpay-ipn.service';
     { name: 'Invoice', schema: InvoiceSchema }, { name: 'ServiceSale', schema: ServiceSaleSchema },
     { name: 'Membership', schema: MembershipSchema },
   ])],
-  controllers: [TransactionsController, InvoicesController, VnpayAttemptsController, VnpayIpnController],
+  controllers: [TransactionsController, InvoicesController, VnpayAttemptsController, VnpayIpnController,
+    // US-68 bước 7: trạng thái attempt, reconcile QUERYDR, hàng đợi đối soát.
+    PaymentAttemptsController],
   providers: [PaymentsQueryRepository, PaymentsQueryService, PaymentReviewService, SettlementRepository, SettlementService, InvoicesService,
-    VnpayAttemptsService, GatewayCallbackService, VnpayIpnService],
+    VnpayAttemptsService, GatewayCallbackService, VnpayIpnService,
+    // US-68 bước 7: QUERYDR, Return, đối soát (Staff + worker).
+    VnpayQuerydrClient, VnpayReconcileService, VnpayReturnService, PaymentAttemptsService, VnpayReconcileWorker],
   exports: [PaymentReviewService],
 })
 export class PaymentsModule {}

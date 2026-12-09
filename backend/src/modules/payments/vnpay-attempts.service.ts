@@ -1,5 +1,6 @@
 // Tầng nghiệp vụ – US-68 bước 4: Member tạo lần thanh toán VNPAY Sandbox (payment_attempts) cho giao dịch gói REGISTER của mình
 // và nhận URL đã ký. Số tiền, mã giao dịch, returnUrl lấy từ server/cấu hình, không lấy từ client (spec US-68-F01–F03).
+import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MongoServerError } from 'mongodb';
@@ -62,7 +63,9 @@ export class VnpayAttemptsService {
         const now = this.clock.now();
         const expiresAt = new Date(now.getTime() + vnpay.expireMinutes * 60 * 1000);
         const attemptId = new Types.ObjectId();
-        const merchantRef = attemptId.toHexString(); // gửi làm vnp_TxnRef
+        // US-68-TC18 (bước 7, sinh viên chốt 09/12): vnp_TxnRef là chuỗi ngẫu nhiên riêng, KHÔNG trùng attemptId,
+        // để API trạng thái trả attemptId mà không lộ mã tham chiếu gửi cổng.
+        const merchantRef = randomBytes(16).toString('hex');
         const createDate = formatVnpayDate(now);
         await this.attempts.create({ _id: attemptId, transaction_id: transactionId, owner_account_id: new Types.ObjectId(accountId),
           provider: 'VNPAY', environment: vnpay.environment, merchant_code: vnpay.tmnCode, merchant_ref: merchantRef,

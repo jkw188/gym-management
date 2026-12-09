@@ -3,9 +3,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GatewayCallbackService } from './gateway-callback.service';
-import { CallbackResult, GatewayReceipt } from './gateway-callback.types';
+import { CallbackResult } from './gateway-callback.types';
 import { VnpayConfig } from './vnpay.config';
-import { fromVnpayAmount, parseVnpayDate, verifyQuery } from './vnpay-signer';
+import { toGatewayReceipt } from './vnpay-receipt.mapper';
+import { verifyQuery } from './vnpay-signer';
 
 export interface IpnResponse { RspCode: string; Message: string }
 
@@ -36,7 +37,8 @@ export class VnpayIpnService {
     if (!vnpay) return RSP.unknownError;
     // US-68-TC08: sai/thiếu chữ ký, field lặp hoặc sửa dữ liệu sau khi ký → 97, không đọc tiếp.
     if (!verifyQuery(query, vnpay.hashSecret)) return RSP.invalidSignature;
-    const receipt = toReceipt(query as Record<string, string>);
+    // Query đã qua verifyQuery nên mọi giá trị là chuỗi.
+    const receipt = toGatewayReceipt(query as Record<string, string>);
     if (!receipt) return RSP.unknownError;
     try {
       return RESPONSE_OF[await this.callbacks.apply(receipt)];
@@ -48,22 +50,3 @@ export class VnpayIpnService {
   }
 }
 
-// Query đã qua verifyQuery nên mọi giá trị là chuỗi. Thiếu field bắt buộc → null.
-function toReceipt(query: Record<string, string>): GatewayReceipt | null {
-  const { vnp_TmnCode, vnp_TxnRef, vnp_ResponseCode, vnp_TransactionStatus } = query;
-  if (!vnp_TmnCode || !vnp_TxnRef || !vnp_ResponseCode || !vnp_TransactionStatus) return null;
-  return {
-    merchantCode: vnp_TmnCode, merchantRef: vnp_TxnRef,
-    amount: toVnd(query.vnp_Amount), currency: query.vnp_CurrCode,
-    responseCode: vnp_ResponseCode, transactionStatus: vnp_TransactionStatus,
-    // Chỉ nhận mã có dạng hợp lệ để vừa với giới hạn độ dài trong schema payment.
-    transactionNo: /^\d{1,50}$/.test(query.vnp_TransactionNo ?? '') && query.vnp_TransactionNo !== '0' ? query.vnp_TransactionNo : undefined,
-    bankCode: /^[A-Za-z0-9_]{1,20}$/.test(query.vnp_BankCode ?? '') ? query.vnp_BankCode : undefined,
-    payDate: parseVnpayDate(query.vnp_PayDate),
-  };
-}
-
-// vnp_Amount sai định dạng → null, apply sẽ coi là lệch số tiền.
-function toVnd(amount: string | undefined): string | null {
-  try { return fromVnpayAmount(amount ?? ''); } catch { return null; }
-}

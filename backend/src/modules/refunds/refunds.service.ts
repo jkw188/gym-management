@@ -55,6 +55,12 @@ export class RefundsService {
       status: 'PENDING', created_at: now, actor_type: 'SYSTEM' }], { session });
   }
 
+  // US-68 bước 7: trạng thái nghĩa vụ hoàn của một khoản thu cổng UNAPPLIED (null nếu chưa có), cho màn kết quả của Member.
+  async gatewayRefundStatus(paymentId: Types.ObjectId): Promise<string | null> {
+    const row = await this.refunds.findOne({ payment_id: paymentId }, { status: 1 }).sort({ created_at: -1, _id: -1 }).lean<Refund>().exec();
+    return row?.status ?? null;
+  }
+
   private amount(value: Types.Decimal128): bigint {
     try {
       if (value?._bsontype !== 'Decimal128') throw inconsistent();

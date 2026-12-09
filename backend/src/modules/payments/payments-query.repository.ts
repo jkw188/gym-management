@@ -45,6 +45,11 @@ export class PaymentsQueryRepository {
   memberRows(ids: Types.ObjectId[]) {
     return this.members.find({ _id: { $in: ids } }, { _id: 1, member_code: 1, full_name: 1, phone: 1 }).maxTimeMS(5000).lean<Member[]>().exec();
   }
+  // US-68 bước 7: khoản thu cổng ghi từ một attempt (mới nhất trước), để biết tiền đã áp dụng hay chưa.
+  paymentOfAttempt(attemptId: Types.ObjectId) {
+    return this.payments.findOne({ provider_attempt_id: attemptId }, { _id: 1, allocation_status: 1 })
+      .sort({ verified_at: -1, _id: -1 }).maxTimeMS(5000).lean<Payment>().exec();
+  }
   sale(id: Types.ObjectId, session?: ClientSession) {
     return this.sales.findOne({ transaction_id: id }, saleFields).session(session ?? null).maxTimeMS(5000).lean<ServiceSale>().exec();
   }

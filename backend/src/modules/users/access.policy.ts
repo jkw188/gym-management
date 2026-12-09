@@ -66,6 +66,8 @@ export const ACCESS_POLICY = {
   'transactions.instructionsOwn': { name: 'Xem hướng dẫn thanh toán của mình', roles: ['MEMBER'] },
   // US-68 bước 4: Member tạo lần thanh toán VNPAY Sandbox cho giao dịch của mình.
   'payments.vnpayOwn': { name: 'Thanh toán VNPAY Sandbox giao dịch của mình', roles: ['MEMBER'] },
+  // US-68 bước 7: Staff/Admin đối soát lần thanh toán VNPAY (QUERYDR) và xem hàng đợi đối soát.
+  'payments.vnpayReconcile': { name: 'Đối soát thanh toán VNPAY Sandbox', roles: ['STAFF', 'ADMIN'] },
   // US-19-F01: Member tự xem trước/tạo kỳ gia hạn cho gói của chính mình.
   'serviceSales.renewOwn': { name: 'Tự gia hạn gói', roles: ['MEMBER'] },
   // US-20-F01: Member tự xem gói đích, xem trước/tạo đề nghị nâng cấp gói của chính mình.
