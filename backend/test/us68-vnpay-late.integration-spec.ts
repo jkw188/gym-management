@@ -87,7 +87,6 @@ describe('US-68 bước 6 – tiền cổng muộn/thừa: payment UNAPPLIED + r
   const transactionVersion = async (transactionId: string) =>
     Number((await db().collection('transactions').findOne({ _id: oid(transactionId) }))!.version ?? 0);
   const statusOf = async (transactionId: string) => (await db().collection('transactions').findOne({ _id: oid(transactionId) }))!.status;
-  const saleStatusOf = async (saleId: string) => (await db().collection('service_sales').findOne({ _id: oid(saleId) }))!.status;
   const paymentsOf = (transactionId: string) => db().collection('payments').find({ transaction_id: oid(transactionId) }).toArray();
   const refundsOf = (transactionId: string) => db().collection('refunds').find({ transaction_id: oid(transactionId) }).toArray();
   const casesOf = (attemptId: string) => db().collection('gateway_reconciliation_cases').find({ attempt_id: oid(attemptId) }).toArray();
@@ -141,9 +140,8 @@ describe('US-68 bước 6 – tiền cổng muộn/thừa: payment UNAPPLIED + r
 
     expectRsp(await ipn(signed(receipt(merchantRef))), '00');
     await expectUnappliedWithRefund(transactionId, attemptId, '14712345', 'LATE_GATEWAY_PAYMENT', 'LATE_PAYMENT');
-    // Nguồn không hồi sinh: không invoice, không membership, transaction và sale vẫn CANCELLED.
+    // Nguồn không hồi sinh: không invoice, không membership, transaction vẫn CANCELLED (sale không có trạng thái riêng).
     expect(await statusOf(transactionId)).toBe('CANCELLED');
-    expect(await saleStatusOf(saleId)).toBe('CANCELLED');
     expect(await countOf('invoices', { transaction_id: oid(transactionId) })).toBe(0);
     expect(await countOf('memberships', { service_sale_id: oid(saleId) })).toBe(0);
     expect((await paymentsOf(transactionId)).filter(payment => payment.allocation_status === 'APPLIED')).toHaveLength(0);
