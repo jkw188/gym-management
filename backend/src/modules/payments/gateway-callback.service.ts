@@ -29,9 +29,9 @@ export function classifyOutcome(responseCode: string, transactionStatus: string)
   if (responseCode === '00' && transactionStatus === '00') return 'SUCCESS';
   // TransactionStatus 01: giao dịch chưa hoàn tất, cổng còn đang xử lý.
   if (transactionStatus === '01') return 'PENDING';
-  // Mã thất bại rõ ràng và cổng không báo giao dịch thành công.
-  if (FAILURE_RESPONSE_CODES.includes(responseCode) && transactionStatus !== '00') return 'FAILURE';
-  // Còn lại (07 nghi ngờ, 00 nhưng TransactionStatus 02 mâu thuẫn…): chưa biết có tiền hay không.
+  // Chỉ FAILURE khi cổng báo giao dịch lỗi (TransactionStatus 02) VÀ mã thuộc danh sách thất bại chắc chắn (D07).
+  if (transactionStatus === '02' && FAILURE_RESPONSE_CODES.includes(responseCode)) return 'FAILURE';
+  // Còn lại: 04 (đảo, khách đã bị trừ tiền), 05, 06, 07, 09 hoặc mã mâu thuẫn (00 + 02, 07 + 00…) → chưa biết có tiền hay không.
   return 'UNKNOWN';
 }
 
@@ -100,10 +100,16 @@ export class GatewayCallbackService {
       return 'RECORDED';
     }
 
-    // SUCCESS. Spec mục 5: thiếu/sai vnp_PayDate thì không lấy giờ nhận callback làm paid_at → đối soát + case.
-    if (!receipt.payDate || !reference) {
+    // SUCCESS. Spec mục 5: thiếu/sai vnp_PayDate thì không lấy giờ nhận callback làm paid_at → đối soát + case MISSING_PAY_DATE.
+    if (!receipt.payDate) {
       await this.scheduleReconcile(attempt, 'UNKNOWN', now, session);
       await this.cases.openOnce(attempt._id, 'MISSING_PAY_DATE', now, session);
+      return 'RECORDED';
+    }
+    // Thiếu/sai vnp_TransactionNo thì không có reference duy nhất để ghi payment → đối soát + case UNKNOWN_OUTCOME.
+    if (!reference) {
+      await this.scheduleReconcile(attempt, 'UNKNOWN', now, session);
+      await this.cases.openOnce(attempt._id, 'UNKNOWN_OUTCOME', now, session);
       return 'RECORDED';
     }
     const transaction = (await this.query.transaction(attempt.transaction_id, session))!;
