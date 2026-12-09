@@ -53,7 +53,7 @@ export class VnpayQuerydrClient {
     if (fields.vnp_TmnCode !== vnpay.tmnCode || fields.vnp_TxnRef !== attempt.merchant_ref) return null;
     // vnp_ResponseCode của QUERYDR là kết quả TRA CỨU: chỉ 00 mới có thông tin giao dịch (91 không tìm thấy, 99 lỗi…).
     if (fields.vnp_ResponseCode !== '00') return null;
-    return toGatewayReceipt(fields);
+    return toGatewayReceipt(fields, 'QUERYDR');
   }
 
   // [V4]: nối giá trị các field theo đúng thứ tự bằng "|" (thiếu → chuỗi rỗng) rồi HMAC-SHA512 hex.
