@@ -1,5 +1,5 @@
 import { apiClient } from '../../api/client';
-export interface RefundSummary { id: string; orderId: string; paymentId: string; returnId: string | null; source: string; reference: string; amount: string; status: string; createdAt: string; refundedAt: string | null }
+export interface RefundSummary { id: string; orderId: string | null; transactionId?: string | null; paymentId: string; returnId: string | null; source: string; reference: string; amount: string; status: string; createdAt: string; refundedAt: string | null }
 export interface RefundDetail extends RefundSummary {
   version?: number; method?: string | null; refundAmount?: string; refundedAmount?: string; outstandingRefundAmount?: string;
   payoutEvidence?: { evidenceNote: string; bankReference?: string; cashVoucherReference?: string } | null;

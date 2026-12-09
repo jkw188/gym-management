@@ -85,7 +85,8 @@ export class RefundsService {
       const row = await this.connection.db!.collection<Refund>('refunds').findOne({ _id: target }, { session });
       if (!row) throw new ApplicationError(404, 'NOT_FOUND', 'Không tìm thấy nghĩa vụ hoàn');
       const payment = await this.connection.db!.collection<Payment>('payments').findOne({ _id: row.payment_id }, { session });
-      const order = await this.connection.db!.collection('orders').findOne({ _id: row.order_id }, { session });
+      // US-68-D04: refund GYM/PT không có order_id thì không tra bảng orders.
+      const order = row.order_id ? await this.connection.db!.collection('orders').findOne({ _id: row.order_id }, { session }) : null;
       const attempts = await this.connection.db!.collection<RefundAttempt>('refund_attempts').find({ refund_id: row._id }, { session }).sort({ occurred_at: -1, _id: -1 }).toArray();
       return { ...this.map(row), createdBy: row.created_by ? String(row.created_by) : null, actorType: row.actor_type,
         obligationKey: row.obligation_key, payoutEvidence: row.payout_evidence ?? null, failureReason: row.failure_code ?? null,
@@ -100,7 +101,8 @@ export class RefundsService {
     });
   }
   private map(row: Refund) {
-    return { id: String(row._id), orderId: String(row.order_id), paymentId: String(row.payment_id), returnId: row.return_id ? String(row.return_id) : null,
+    // US-68-D04: refund bán lẻ có order_id; refund GYM/PT chỉ có transaction_id – trường nào thiếu thì trả null.
+    return { id: String(row._id), orderId: row.order_id ? String(row.order_id) : null, transactionId: row.transaction_id ? String(row.transaction_id) : null, paymentId: String(row.payment_id), returnId: row.return_id ? String(row.return_id) : null,
       source: row.reason, reference: row.reference, amount: fromVndDecimal(row.amount), status: row.status, version: row.version ?? 0, method: row.method ?? null,
       refundAmount: fromVndDecimal(row.amount), refundedAmount: row.status === 'SUCCEEDED' ? fromVndDecimal(row.amount) : '0',
       outstandingRefundAmount: row.status === 'SUCCEEDED' ? '0' : fromVndDecimal(row.amount),
