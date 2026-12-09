@@ -108,8 +108,9 @@ export default function App() {
       <Route element={<ProtectedRoute role="STAFF" />}><Route path="/staff/returns" element={<ReturnsPage />} /></Route>
       <Route element={<ProtectedRoute role="ADMIN" />}><Route path="/admin/refunds" element={<RefundsPage />} /></Route>
       <Route element={<ProtectedRoute role="STAFF" />}><Route path="/staff/refunds" element={<RefundsPage />} /></Route>
-      {/* US-68 bước 9: hàng đợi đối soát VNPay Sandbox. */}
+      {/* US-68 bước 9: hàng đợi đối soát VNPay Sandbox – STAFF/ADMIN (spec mục 5), mỗi vai trò một tiền tố như các trang khác. */}
       <Route element={<ProtectedRoute role="STAFF" />}><Route path="/staff/payment-attempts" element={<ReconciliationQueuePage />} /></Route>
+      <Route element={<ProtectedRoute role="ADMIN" />}><Route path="/admin/payment-attempts" element={<ReconciliationQueuePage />} /></Route>
       <Route element={<ProtectedRoute role="STAFF" />}><Route path="/staff/stock-receipts" element={<StockReceiptsPage />} /></Route>
       <Route element={<ProtectedRoute role="ADMIN" />}><Route path="/admin/stock-receipts" element={<StockReceiptsPage />} /><Route path="/admin/stock-issues" element={<StockIssuesPage />} /></Route>
       <Route element={<ProtectedRoute role="ADMIN" />}><Route path="/admin/stock-adjustments" element={<StockAdjustmentsPage />} /></Route>

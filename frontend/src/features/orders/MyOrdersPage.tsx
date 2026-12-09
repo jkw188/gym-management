@@ -5,6 +5,7 @@ import { formatVnd } from '../../utils/money';
 import { notificationFeed } from '../notifications/notification-feed';
 import { myOrdersApi, type OwnOrderDetail, type OwnOrderFilter, type OwnOrderPage, type OwnPaymentInstructions } from './my-orders.api';
 import { OrderCancellation } from './OrderCancellation';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
 import { orderDate } from './orders.api';
 
 // US-42-F02, TC05: nhãn riêng cho từng lớp trạng thái để không nhầm "đã trả" với "đã nhận hàng".
@@ -200,5 +201,7 @@ function PaymentInstructionsView({ value, deadline }: { value: OwnPaymentInstruc
         {' · '}Nội dung: {option.transferContent === value.transactionCode ? 'ghi đúng mã giao dịch ở trên' : option.transferContent}
       </li>)}
     </ul>}
+    {/* US-68-TC05: đơn WEBSITE trả qua VNPAY Sandbox khi backend báo đã cấu hình. */}
+    {value.vnpayAvailable && value.transactionId && <VnpayPayButton transactionId={value.transactionId} transactionVersion={value.transactionVersion ?? 0} />}
   </section>;
 }

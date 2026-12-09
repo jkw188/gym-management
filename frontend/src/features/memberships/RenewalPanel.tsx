@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import type { PaymentInstructions, PaymentMethod } from '../service-registrations/service-registrations.api';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
 import { renewalsApi, type RenewalInput, type RenewalQuote, type RenewalResult } from './renewals.api';
 
 // Kỳ được gia hạn: tên gói để hiển thị và dữ liệu renewal server trả trong /me/memberships.
@@ -202,6 +203,8 @@ export function RenewalPanel({ target, onCreated, onReload, onClose }: {
         {guide.transferOptions?.map(option => <p key={option.receivingAccountCode}>
           {option.bankName} – {option.accountNumber} – {option.accountName}. Nội dung chuyển khoản: {option.transferContent}
         </p>)}
+        {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
+        {guide.vnpayAvailable && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
       </div>}
     </section>}
   </section>;

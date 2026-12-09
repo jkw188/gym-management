@@ -27,6 +27,8 @@ export interface OwnOrderDetail {
 export interface OwnPaymentInstructions {
   transactionCode: string; amountDue: string; preferredPaymentMethod: 'CASH' | 'TRANSFER'; pickupLocation: string; cashInstructions: string;
   transferOptions?: { receivingAccountCode: string; bankName: string; accountNumber: string; accountName: string; transferContent: string }[];
+  // US-68 bước 9: dữ liệu cho nút VNPAY (id + version giao dịch, VNPAY đã cấu hình chưa).
+  transactionId?: string; transactionVersion?: number; vnpayAvailable?: boolean;
 }
 // Bộ lọc danh sách; chuỗi rỗng nghĩa là không lọc.
 export interface OwnOrderFilter { status: string; q: string; page: number }

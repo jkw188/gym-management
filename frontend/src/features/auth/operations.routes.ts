@@ -26,6 +26,8 @@ const operationsGroups: { label: string; routes: OperationsRoute[]; public?: boo
     { to: '/orders', label: 'Đơn hàng website', icon: 'bag', keywords: 'Chuẩn bị và bàn giao đơn website' },
     { to: '/returns', label: 'Tiếp nhận hàng trả', icon: 'box' },
     { to: '/refunds', label: 'Nghĩa vụ hoàn tiền', icon: 'refund' },
+    // US-68 bước 9: hàng đợi đối soát VNPay Sandbox cho Staff và Admin.
+    { to: '/payment-attempts', label: 'Đối soát VNPay', icon: 'cash', keywords: 'Hàng đợi đối soát VNPAY Sandbox' },
   ] },
   { label: 'Kho và bán lẻ', routes: [
     { to: '/stock-receipts', label: 'Phiếu nhập kho', icon: 'document' },

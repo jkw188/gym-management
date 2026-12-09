@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { useAccountId } from '../notifications/inbox-signals';
 import type { PaymentInstructions, PaymentMethod } from '../service-registrations/service-registrations.api';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
 import { membershipsApi, type MyMembership } from './memberships.api';
 import { upgradesApi, type UpgradeInput, type UpgradeOption, type UpgradeQuote, type UpgradeResult } from './upgrades.api';
 
@@ -350,6 +351,8 @@ export function MembershipUpgradePage() {
         {guide.transferOptions?.map(option => <p key={option.receivingAccountCode}>
           {option.bankName} – {option.accountNumber} – {option.accountName}. Nội dung chuyển khoản: {option.transferContent}
         </p>)}
+        {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
+        {guide.vnpayAvailable && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
       </div>}
       <Link to="/member/memberships">Lịch sử giao dịch</Link>
     </section>}
