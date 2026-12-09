@@ -28,6 +28,7 @@ const { ensureFinancialIntegrity } = require('../dist/infrastructure/transaction
 const { migrateGatewayPayments } = require('../dist/infrastructure/transaction/gateway-payments-migration');
 const { PaymentAttemptSchema } = require('../dist/modules/payments/schemas/payment-attempt.schema');
 const { GatewayReconciliationCaseSchema } = require('../dist/modules/payments/schemas/gateway-reconciliation-case.schema');
+const { RefundGatewayAttemptSchema } = require('../dist/modules/payments/schemas/refund-gateway-attempt.schema');
 const { ensureRemindersIntegrity } = require('../dist/modules/reminders/reminders-migration');
 const { ensureMembersQueryIndexes } = require('../dist/modules/members/members-query.indexes');
 const { ensureSchedulingIntegrity } = require('../dist/modules/scheduling/scheduling-migration');
@@ -81,6 +82,8 @@ async function run() {
       // US-68 bước 2: index payment_attempts (merchant_ref, một attempt chưa rõ/transaction) và hàng đợi đối soát.
       await connection.model('PaymentAttempt', PaymentAttemptSchema).createIndexes();
       await connection.model('GatewayReconciliationCase', GatewayReconciliationCaseSchema).createIndexes();
+      // US-68 bước 10: index refund_gateway_attempts (request_id duy nhất, một lệnh chưa rõ / refund).
+      await connection.model('RefundGatewayAttempt', RefundGatewayAttemptSchema).createIndexes();
       await ensureRemindersIntegrity(connection);
       await ensureMembersQueryIndexes(connection);
       await ensureTrainersIntegrity(connection);

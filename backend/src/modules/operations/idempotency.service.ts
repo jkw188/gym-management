@@ -96,6 +96,8 @@ const OPERATION_ROLES: Record<Operation, RoleCode[]> = {
   VNPAY_ATTEMPT_CREATE: ACCESS_POLICY['payments.vnpayOwn'].roles,
   // US-68 bước 7: key đối soát QUERYDR chỉ STAFF/ADMIN tra cứu được, theo quyền payments.vnpayReconcile.
   VNPAY_RECONCILE: ACCESS_POLICY['payments.vnpayReconcile'].roles,
+  // US-68 bước 10: key hoàn qua cổng theo quyền xác minh chi hoàn US-46 (STAFF/ADMIN).
+  VNPAY_REFUND: ACCESS_POLICY['refunds.confirmPayout'].roles,
 };
 
 // Số lần thử lại khi hai request cùng key chạy đua và request này thua ở unique index.

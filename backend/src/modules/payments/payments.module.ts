@@ -34,6 +34,11 @@ import { VnpayReconcileService } from './vnpay-reconcile.service';
 import { VnpayReconcileWorker } from './vnpay-reconcile.worker';
 import { VnpayReturnService } from './vnpay-return.service';
 import { VnpaySourceService } from './vnpay-source.service';
+import { RefundGatewayAttemptSchema } from './schemas/refund-gateway-attempt.schema';
+import { RefundGatewayAttemptsRepository } from './refund-gateway-attempts.repository';
+import { VnpayRefundClient } from './vnpay-refund.client';
+import { VnpayRefundController } from './vnpay-refund.controller';
+import { VnpayRefundService } from './vnpay-refund.service';
 
 @Module({
   // US-68 bước 4: PaymentAttemptsDataModule (payment_attempts), MembersDataModule (account → member của Member đang đăng nhập).
@@ -45,16 +50,22 @@ import { VnpaySourceService } from './vnpay-source.service';
     { name: 'Transaction', schema: TransactionSchema }, { name: 'Payment', schema: PaymentSchema },
     { name: 'Invoice', schema: InvoiceSchema }, { name: 'ServiceSale', schema: ServiceSaleSchema },
     { name: 'Membership', schema: MembershipSchema },
+    // US-68 bước 10: lệnh REFUND gửi cổng.
+    { name: 'RefundGatewayAttempt', schema: RefundGatewayAttemptSchema },
   ])],
   controllers: [TransactionsController, InvoicesController, VnpayAttemptsController, VnpayIpnController,
     // US-68 bước 7: trạng thái attempt, reconcile QUERYDR, hàng đợi đối soát.
-    PaymentAttemptsController],
+    PaymentAttemptsController,
+    // US-68 bước 10: hoàn tiền qua cổng.
+    VnpayRefundController],
   providers: [PaymentsQueryRepository, PaymentsQueryService, PaymentReviewService, SettlementRepository, SettlementService, InvoicesService,
     VnpayAttemptsService, GatewayCallbackService, VnpayIpnService,
     // US-68 bước 7: QUERYDR, Return, đối soát (Staff + worker).
     VnpayQuerydrClient, VnpayReconcileService, VnpayReturnService, PaymentAttemptsService, VnpayReconcileWorker,
     // US-68 bước 8: nguồn RENEW/UPGRADE/đơn WEBSITE và hạn nguồn.
-    VnpaySourceService],
+    VnpaySourceService,
+    // US-68 bước 10: hoàn tiền Sandbox (F12, F13).
+    RefundGatewayAttemptsRepository, VnpayRefundClient, VnpayRefundService],
   exports: [PaymentReviewService],
 })
 export class PaymentsModule {}
