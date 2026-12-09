@@ -68,7 +68,9 @@ export class ReturnsService {
         received.push({ return_id: returnId, order_item_id: line._id, product_id: line.product_id, quantity: item.quantity, restockable: item.restockable,
           condition_note: item.conditionNote, unit_price_snapshot: line.unit_price, line_refund_amount: toVndDecimal(String(value)), sku_snapshot: line.sku_snapshot, name_snapshot: line.name_snapshot });
       }
-      const payments = await this.repository.connection.db!.collection<Payment>('payments').find({ transaction_id: row.transaction_id, status: 'SUCCEEDED' }, { session }).toArray();
+      // US-68-TC14: chỉ khoản ĐÃ ÁP DỤNG mới là tiền thu của đơn; khoản cổng UNAPPLIED (đã có refund LATE/EXCESS) bỏ qua.
+      const payments = await this.repository.connection.db!.collection<Payment>('payments').find({ transaction_id: row.transaction_id, status: 'SUCCEEDED',
+        allocation_status: { $ne: 'UNAPPLIED' } }, { session }).toArray();
       const payment = payments[0];
       if (amount > 0n) {
         if (payments.length !== 1) throw refundIntegrityError();

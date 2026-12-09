@@ -120,7 +120,9 @@ export class SalesService {
       const transaction = await this.repository.transactions.findById(sale.transaction_id).session(session).lean().exec();
       if (!transaction || transaction.status !== 'PENDING') throw invalidState();
       if ((transaction.version ?? 0) !== dto.version) throw new ApplicationError(409, 'VERSION_CONFLICT', 'Giao dịch đã thay đổi. Hãy tải lại');
-      if (await this.repository.payments.exists({ transaction_id: transaction._id, status: 'SUCCEEDED' }).session(session)) throw invalidState();
+      // US-68-TC14: chỉ chặn khi đã có khoản thu ĐÃ ÁP DỤNG; tiền cổng muộn UNAPPLIED (có refund LATE riêng) không chặn hủy.
+      if (await this.repository.payments.exists({ transaction_id: transaction._id, status: 'SUCCEEDED',
+        allocation_status: { $ne: 'UNAPPLIED' } }).session(session)) throw invalidState();
       const changed = await this.repository.transactions.updateOne({ _id: transaction._id, status: 'PENDING', version: dto.version },
         { $set: { status: 'CANCELLED', cancelled_at: this.clock.now(), cancelled_by: objectId(actorId), cancel_reason: dto.reason.trim() },
           $inc: { version: 1 } }, { session, runValidators: true });

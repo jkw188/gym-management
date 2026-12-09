@@ -86,7 +86,9 @@ export class CancelOrderService {
           { $set: { status: 'CANCELLED', cancelled_at: now, cancel_reason: command.reason, ...(actor ? { cancelled_by: actor } : {}) }, $inc: { version: new Int32(1) } }, { session });
         if (changed.modifiedCount !== 1) throw orderConflict();
       } else {
-        const payments = await this.repository.connection.db!.collection<Payment>('payments').find({ transaction_id: transaction._id, status: 'SUCCEEDED' }, { session }).toArray();
+        // US-68-TC14: chỉ hoàn CANCELLATION cho khoản ĐÃ ÁP DỤNG; khoản cổng UNAPPLIED đã có nghĩa vụ hoàn LATE/EXCESS riêng.
+        const payments = await this.repository.connection.db!.collection<Payment>('payments').find({ transaction_id: transaction._id, status: 'SUCCEEDED',
+          allocation_status: { $ne: 'UNAPPLIED' } }, { session }).toArray();
         for (const payment of payments) await this.refunds.cancellation(target, payment, now, actor, session);
       }
       const updated = await this.repository.orders.findOneAndUpdate({ _id: target, status: row.status, reservation_state: 'HELD', version: row.version },
