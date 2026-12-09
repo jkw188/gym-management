@@ -269,6 +269,67 @@ describe('US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     expect(await gatewayAttempts(refundId)).toHaveLength(0);
   });
 
+  // ---------- D26: giải quyết tay refund VNPAY khi cổng từ chối (F13) ----------
+  // Chi tay US-46: confirm/fail trả 200 (như test US-46); paidOutAt = giờ server hiện tại 03:20Z.
+  const manualConfirm = async (refundId: string) => {
+    const refund = await refundDoc(refundId);
+    return request(server()).post(`/api/refunds/${refundId}/confirm`).set('Origin', origin)
+      .set('Authorization', `Bearer ${world.tokens.STAFF}`).set('Idempotency-Key', randomUUID())
+      .send({ version: Number(refund.version ?? 0), method: 'CASH', amount: '500000', paidOutAt: '2026-11-01T03:20:00.000Z',
+        evidenceNote: 'Cổng từ chối hoàn, đã chi tiền mặt cho hội viên', cashVoucherReference: `CASH-${randomUUID()}` });
+  };
+  const manualFail = async (refundId: string) => {
+    const refund = await refundDoc(refundId);
+    return request(server()).post(`/api/refunds/${refundId}/fail`).set('Origin', origin)
+      .set('Authorization', `Bearer ${world.tokens.STAFF}`).set('Idempotency-Key', randomUUID())
+      .send({ version: Number(refund.version ?? 0), failureReason: 'Hội viên chưa đến nhận tiền', evidenceNote: 'Đã xác minh chưa chi' });
+  };
+  const gatewayRejects = async (refundId: string) => {
+    answer = async body => refundResponse(body, { vnp_ResponseCode: '02', vnp_TransactionStatus: '' });
+    expect((await vnpayRefund(refundId)).body.status).toBe('FAILED');
+  };
+
+  it('US-68-TC23 (D26): lệnh cổng FAILED (merchant chưa có quyền REFUND) → Staff chi tay tiền mặt 200, refund SUCCEEDED method CASH', async () => {
+    const { refundId } = await gatewayRefund();
+    await gatewayRejects(refundId);
+    const paid = await manualConfirm(refundId);
+    expect(paid.status).toBe(200);
+    expect(paid.body.status).toBe('SUCCEEDED');
+    const refund = await refundDoc(refundId);
+    expect(refund.status).toBe('SUCCEEDED');
+    expect(refund.method).toBe('CASH');
+  });
+
+  it('US-68-TC23 (D26): đã chi tay SUCCEEDED → gửi hoàn qua cổng 409 INVALID_REFUND_STATE, không gọi cổng thêm', async () => {
+    const { refundId } = await gatewayRefund();
+    await gatewayRejects(refundId);
+    expect((await manualConfirm(refundId)).status).toBe(200);
+    expectError(await vnpayRefund(refundId), 409, 'INVALID_REFUND_STATE');
+    expect(refundCommands()).toHaveLength(1);
+  });
+
+  it('US-68-TC23 (D26): lệnh cổng FAILED → Staff ghi "chi thất bại" (fail) được 200, không bị chặn', async () => {
+    const { refundId } = await gatewayRefund();
+    await gatewayRejects(refundId);
+    expect((await manualFail(refundId)).status).toBe(200);
+  });
+
+  it('US-68-TC23 (D26): chưa thử cổng lần nào → chi tay vẫn 409 INVALID_REFUND_STATE, refund PENDING', async () => {
+    const { refundId } = await gatewayRefund();
+    expectError(await manualConfirm(refundId), 409, 'INVALID_REFUND_STATE');
+    expect((await refundDoc(refundId)).status).toBe('PENDING');
+  });
+
+  it('US-68-TC23 (D26): có lệnh FAILED nhưng lệnh sau còn PENDING (05) → chi tay vẫn 409 INVALID_REFUND_STATE', async () => {
+    const { refundId } = await gatewayRefund();
+    await gatewayRejects(refundId);
+    answer = async body => refundResponse(body, { vnp_TransactionStatus: '05' });
+    expect((await vnpayRefund(refundId)).body.status).toBe('PENDING');
+    expectError(await manualConfirm(refundId), 409, 'INVALID_REFUND_STATE');
+    expectError(await manualFail(refundId), 409, 'INVALID_REFUND_STATE');
+    expect((await refundDoc(refundId)).status).toBe('PENDING');
+  });
+
   // ---------- D18, D21, D25: điều kiện refund và quyền ----------
   it('US-68-TC23 (D18): payment không phải VNPAY → 409 INVALID_REFUND_STATE, không gọi cổng', async () => {
     const { refundId, paymentId } = await gatewayRefund();
