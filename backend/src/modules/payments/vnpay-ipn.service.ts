@@ -38,7 +38,7 @@ export class VnpayIpnService {
     // US-68-TC08: sai/thiếu chữ ký, field lặp hoặc sửa dữ liệu sau khi ký → 97, không đọc tiếp.
     if (!verifyQuery(query, vnpay.hashSecret)) return RSP.invalidSignature;
     // Query đã qua verifyQuery nên mọi giá trị là chuỗi.
-    const receipt = toGatewayReceipt(query as Record<string, string>);
+    const receipt = toGatewayReceipt(query as Record<string, string>, 'IPN');
     if (!receipt) return RSP.unknownError;
     try {
       return RESPONSE_OF[await this.callbacks.apply(receipt)];

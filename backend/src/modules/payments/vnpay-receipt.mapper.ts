@@ -4,11 +4,11 @@ import { GatewayReceipt } from './gateway-callback.types';
 import { fromVnpayAmount, parseVnpayDate } from './vnpay-signer';
 
 // Thiếu field bắt buộc → null (nơi gọi không áp dụng gì).
-export function toGatewayReceipt(fields: Record<string, string>): GatewayReceipt | null {
+export function toGatewayReceipt(fields: Record<string, string>, channel: GatewayReceipt['channel']): GatewayReceipt | null {
   const { vnp_TmnCode, vnp_TxnRef, vnp_ResponseCode, vnp_TransactionStatus } = fields;
   if (!vnp_TmnCode || !vnp_TxnRef || !vnp_ResponseCode || !vnp_TransactionStatus) return null;
   return {
-    merchantCode: vnp_TmnCode, merchantRef: vnp_TxnRef,
+    channel, merchantCode: vnp_TmnCode, merchantRef: vnp_TxnRef,
     amount: toVnd(fields.vnp_Amount), currency: fields.vnp_CurrCode,
     responseCode: vnp_ResponseCode, transactionStatus: vnp_TransactionStatus,
     // Chỉ nhận mã có dạng hợp lệ để vừa với giới hạn độ dài trong schema payment; "0" nghĩa là cổng chưa cấp mã.

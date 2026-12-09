@@ -2,6 +2,8 @@
 // IPN và QUERYDR cùng đổi dữ liệu của mình về GatewayReceipt rồi gọi chung GatewayCallbackService.apply (spec US-68-F05).
 
 export interface GatewayReceipt {
+  // US-68-D14: nguồn của kết quả. Hai nguồn hiểu vnp_ResponseCode khác nhau nên phân loại khác nhau.
+  channel: 'IPN' | 'QUERYDR';
   merchantCode: string;          // vnp_TmnCode
   merchantRef: string;           // vnp_TxnRef = payment_attempts.merchant_ref
   amount: string | null;         // VND (đã chia 100); null khi vnp_Amount sai định dạng

@@ -45,6 +45,16 @@ export function classifyOutcome(responseCode: string, transactionStatus: string)
   return 'UNKNOWN';
 }
 
+// US-68-D14 (bước 7): QUERYDR – vnp_ResponseCode chỉ là mã TRA CỨU (client đã lọc, chỉ 00 mới tới đây),
+// nên kết quả thanh toán đọc từ vnp_TransactionStatus: 00 có tiền, 01 đang xử lý, 02 giao dịch lỗi (không có tiền),
+// còn lại (04 đảo, 05, 06, 07 nghi ngờ…) chưa biết. IPN vẫn dùng classifyOutcome (luật D07).
+export function classifyQuerydrOutcome(transactionStatus: string): GatewayOutcome {
+  if (transactionStatus === '00') return 'SUCCESS';
+  if (transactionStatus === '01') return 'PENDING';
+  if (transactionStatus === '02') return 'FAILURE';
+  return 'UNKNOWN';
+}
+
 @Injectable()
 export class GatewayCallbackService {
   constructor(private readonly config: ConfigService, private readonly transactions: TransactionRunner,
@@ -103,7 +113,10 @@ export class GatewayCallbackService {
     await this.guards.acquire(session, { members: [route.member_id], transactions: [route._id] });
     const attempt = (await this.attempts.findById(found._id, session))!;
     const now = this.clock.now();
-    const outcome = classifyOutcome(receipt.responseCode, receipt.transactionStatus);
+    // US-68-D14: IPN theo D07 (ResponseCode + TransactionStatus); QUERYDR theo TransactionStatus.
+    const outcome = receipt.channel === 'QUERYDR'
+      ? classifyQuerydrOutcome(receipt.transactionStatus)
+      : classifyOutcome(receipt.responseCode, receipt.transactionStatus);
 
     // US-68-F08, TC09: mỗi khoản thu cổng có một reference duy nhất; đã có payment → báo 02, không ghi thêm.
     const reference = receipt.transactionNo ? `VNPAY:${vnpay.environment}:${vnpay.tmnCode}:${receipt.transactionNo}` : undefined;
