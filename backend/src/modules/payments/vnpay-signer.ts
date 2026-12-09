@@ -48,9 +48,9 @@ export function verifyQuery(query: Record<string, unknown>, secret: string): boo
   return timingSafeEqual(actual, expected);
 }
 
-// US-68-F03: vnp_OrderInfo = "Thanh toan giao dich <mã giao dịch>", không dấu, chỉ chữ, số, khoảng trắng và dấu -.
+// US-68-F03: vnp_OrderInfo = "Thanh toan giao dich <mã giao dịch>", không dấu, chỉ chữ, số, khoảng trắng.
 // encodeURIComponent để nguyên ! ' ( ) * ~ còn VNPAY thì encode, nên chuỗi có các ký tự này sẽ bị báo sai chữ ký.
-// Dấu - được giữ (mã giao dịch dạng TX-<hex>) vì cả hai bên đều để nguyên nó (sinh viên chốt 09/12).
+// Mã TX-<hex> cũng bị bỏ dấu - để đúng "không ký tự đặc biệt" của F03 (ví dụ "Thanh toan giao dich TX6756…").
 export function buildOrderInfo(transactionCode: string): string {
   const plain = `Thanh toan giao dich ${transactionCode}`
     .normalize('NFD')                // tách chữ có dấu thành chữ gốc + dấu
@@ -58,7 +58,7 @@ export function buildOrderInfo(transactionCode: string): string {
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D');
   return plain
-    .replace(/[^A-Za-z0-9 -]/g, '')  // bỏ mọi ký tự khác chữ, số, khoảng trắng, dấu -
+    .replace(/[^A-Za-z0-9 ]/g, '')   // bỏ mọi ký tự khác chữ, số, khoảng trắng
     .replace(/ +/g, ' ')
     .trim();
 }
