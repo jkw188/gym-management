@@ -4,6 +4,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { Types } from 'mongoose';
+import { ensureRefundsIntegrity } from '../src/modules/refunds/refunds-migration';
 import { origin, seedUs18World, startUs18App, stopUs18App, TEST_RECEIVING_ACCOUNTS, us18Api, Us18App, Us18World } from './helpers/us18-fixture';
 
 const SECRET = 'US68STEP6TESTSECRETUS68STEP6TEST';
@@ -87,7 +88,6 @@ describe('US-68 bước 6 – tiền cổng muộn/thừa: payment UNAPPLIED + r
   const transactionVersion = async (transactionId: string) =>
     Number((await db().collection('transactions').findOne({ _id: oid(transactionId) }))!.version ?? 0);
   const statusOf = async (transactionId: string) => (await db().collection('transactions').findOne({ _id: oid(transactionId) }))!.status;
-  const saleStatusOf = async (saleId: string) => (await db().collection('service_sales').findOne({ _id: oid(saleId) }))!.status;
   const paymentsOf = (transactionId: string) => db().collection('payments').find({ transaction_id: oid(transactionId) }).toArray();
   const refundsOf = (transactionId: string) => db().collection('refunds').find({ transaction_id: oid(transactionId) }).toArray();
   const casesOf = (attemptId: string) => db().collection('gateway_reconciliation_cases').find({ attempt_id: oid(attemptId) }).toArray();
@@ -141,9 +141,8 @@ describe('US-68 bước 6 – tiền cổng muộn/thừa: payment UNAPPLIED + r
 
     expectRsp(await ipn(signed(receipt(merchantRef))), '00');
     await expectUnappliedWithRefund(transactionId, attemptId, '14712345', 'LATE_GATEWAY_PAYMENT', 'LATE_PAYMENT');
-    // Nguồn không hồi sinh: không invoice, không membership, transaction và sale vẫn CANCELLED.
+    // Nguồn không hồi sinh: không invoice, không membership, transaction vẫn CANCELLED (sale không có trạng thái riêng).
     expect(await statusOf(transactionId)).toBe('CANCELLED');
-    expect(await saleStatusOf(saleId)).toBe('CANCELLED');
     expect(await countOf('invoices', { transaction_id: oid(transactionId) })).toBe(0);
     expect(await countOf('memberships', { service_sale_id: oid(saleId) })).toBe(0);
     expect((await paymentsOf(transactionId)).filter(payment => payment.allocation_status === 'APPLIED')).toHaveLength(0);
@@ -172,6 +171,64 @@ describe('US-68 bước 6 – tiền cổng muộn/thừa: payment UNAPPLIED + r
     expect(await statusOf(transactionId)).toBe('PENDING');
     expect(await countOf('invoices', { transaction_id: oid(transactionId) })).toBe(0);
     expect(await countOf('memberships', { service_sale_id: oid(saleId) })).toBe(0);
+  });
+
+  it('US-68-TC10: attempt FAILED (khách hủy 24/02) nhưng sau đó cổng báo thu tiền khi transaction còn PENDING → tiền muộn (D12), RspCode 00 (D11); không tự áp dụng, không cấp gói', async () => {
+    const { transactionId, saleId, attemptId, merchantRef } = await openAttempt();
+    expectRsp(await ipn(signed(receipt(merchantRef, { vnp_ResponseCode: '24', vnp_TransactionStatus: '02', vnp_TransactionNo: '0' }))), '00');
+    expect((await db().collection('payment_attempts').findOne({ _id: oid(attemptId) }))!.status).toBe('FAILED');
+    expect(await statusOf(transactionId)).toBe('PENDING');
+
+    expectRsp(await ipn(signed(receipt(merchantRef))), '00');
+    await expectUnappliedWithRefund(transactionId, attemptId, '14712345', 'LATE_GATEWAY_PAYMENT', 'LATE_PAYMENT');
+    expect(await statusOf(transactionId)).toBe('PENDING');
+    expect(await countOf('invoices', { transaction_id: oid(transactionId) })).toBe(0);
+    expect(await countOf('memberships', { service_sale_id: oid(saleId) })).toBe(0);
+  });
+
+  // D13: refund GYM/PT chỉ có transaction_id, không có đơn.
+  const lateRefund = async () => {
+    const { transactionId, saleId, merchantRef } = await openAttempt();
+    expect((await staffCancel(saleId)).status).toBe(200);
+    expectRsp(await ipn(signed(receipt(merchantRef))), '00');
+    const [refund] = await refundsOf(transactionId);
+    return { transactionId, refundId: String(refund._id) };
+  };
+  const refundsApi = (path: string) => request(server()).get(`/api/refunds${path}`).set('Origin', origin).set('Authorization', `Bearer ${world.tokens.STAFF}`);
+  const refundsPost = (path: string, body: Record<string, unknown>) => request(server()).post(`/api/refunds${path}`).set('Origin', origin)
+    .set('Authorization', `Bearer ${world.tokens.STAFF}`).set('Idempotency-Key', randomUUID()).send(body);
+
+  it('US-68-TC10: refund LATE_GATEWAY_PAYMENT ở danh sách và chi tiết US-46 → orderId null + transactionId đúng (D13)', async () => {
+    const { transactionId, refundId } = await lateRefund();
+    const list = await refundsApi('?status=PENDING').expect(200);
+    const item = list.body.items.find((row: { id: string }) => row.id === refundId);
+    expect(item).toMatchObject({ orderId: null, transactionId, source: 'LATE_GATEWAY_PAYMENT', status: 'PENDING', amount: '500000' });
+    const detail = await refundsApi(`/${refundId}`).expect(200);
+    expect(detail.body).toMatchObject({ id: refundId, orderId: null, transactionId, source: 'LATE_GATEWAY_PAYMENT' });
+  });
+
+  it('US-68-TC10: Staff chi tay (confirm/fail) refund LATE_GATEWAY_PAYMENT → 409 INVALID_REFUND_STATE, refund vẫn PENDING (D13, hoàn qua cổng ở bước 10)', async () => {
+    const { refundId } = await lateRefund();
+    const confirm = await refundsPost(`/${refundId}/confirm`, { version: 0, method: 'CASH', amount: '500000', paidOutAt: '2026-11-01T03:30:00.000Z',
+      evidenceNote: 'Đã chi tiền mặt hoàn cho hội viên', cashVoucherReference: `CASH-${randomUUID()}` });
+    expect(confirm.status).toBe(409);
+    expect(confirm.body.error.code).toBe('INVALID_REFUND_STATE');
+    const fail = await refundsPost(`/${refundId}/fail`, { version: 0, failureReason: 'Chứng từ chưa chi thành công', evidenceNote: 'Đã xác minh chưa chi' });
+    expect(fail.status).toBe(409);
+    expect(fail.body.error.code).toBe('INVALID_REFUND_STATE');
+    expect((await db().collection('refunds').findOne({ _id: oid(refundId) }))!.status).toBe('PENDING');
+  });
+
+  it('US-68-TC10: có refund LATE_GATEWAY_PAYMENT và EXCESS_GATEWAY_PAYMENT → kiểm toàn vẹn refunds của ensure-indexes vẫn chạy được (D13)', async () => {
+    await lateRefund();
+    // Đăng ký thứ hai (cái đầu đã hủy) rồi nhận hai receipt khác TransactionNo như TC14; trả 10:10 GMT+7 = 03:10Z.
+    const { merchantRef } = await openAttempt();
+    started.setNow(new Date('2026-11-01T03:12:00Z'));
+    const paid = { vnp_PayDate: '20261101101000' };
+    expectRsp(await ipn(signed(receipt(merchantRef, { ...paid, vnp_TransactionNo: '14800001', vnp_BankTranNo: 'VNP14800001' }))), '00');
+    expectRsp(await ipn(signed(receipt(merchantRef, { ...paid, vnp_TransactionNo: '14800002', vnp_BankTranNo: 'VNP14800002' }))), '00');
+    expect(await countOf('refunds', { reason: { $in: ['LATE_GATEWAY_PAYMENT', 'EXCESS_GATEWAY_PAYMENT'] } })).toBe(2);
+    await expect(ensureRefundsIntegrity(db())).resolves.toBeUndefined();
   });
 
   // ---------- TC11 ----------
