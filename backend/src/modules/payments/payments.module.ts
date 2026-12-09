@@ -33,6 +33,7 @@ import { VnpayQuerydrClient } from './vnpay-querydr.client';
 import { VnpayReconcileService } from './vnpay-reconcile.service';
 import { VnpayReconcileWorker } from './vnpay-reconcile.worker';
 import { VnpayReturnService } from './vnpay-return.service';
+import { VnpaySourceService } from './vnpay-source.service';
 
 @Module({
   // US-68 bước 4: PaymentAttemptsDataModule (payment_attempts), MembersDataModule (account → member của Member đang đăng nhập).
@@ -51,7 +52,9 @@ import { VnpayReturnService } from './vnpay-return.service';
   providers: [PaymentsQueryRepository, PaymentsQueryService, PaymentReviewService, SettlementRepository, SettlementService, InvoicesService,
     VnpayAttemptsService, GatewayCallbackService, VnpayIpnService,
     // US-68 bước 7: QUERYDR, Return, đối soát (Staff + worker).
-    VnpayQuerydrClient, VnpayReconcileService, VnpayReturnService, PaymentAttemptsService, VnpayReconcileWorker],
+    VnpayQuerydrClient, VnpayReconcileService, VnpayReturnService, PaymentAttemptsService, VnpayReconcileWorker,
+    // US-68 bước 8: nguồn RENEW/UPGRADE/đơn WEBSITE và hạn nguồn.
+    VnpaySourceService],
   exports: [PaymentReviewService],
 })
 export class PaymentsModule {}

@@ -2,6 +2,7 @@
 // Kiểm merchant/attempt/số tiền, phân loại kết quả, áp dụng tiền cho gói REGISTER qua hàm settle dùng chung với Staff (spec F05, F06, F09, F11).
 // Bước 6: tiền muộn/thừa → payment UNAPPLIED + nghĩa vụ hoàn + case đối soát (F07, F08).
 // Bước 7: QUERYDR dùng chung apply; ghi lịch đối soát backoff sau mỗi lần hỏi cổng.
+// Bước 8: thêm RENEW/UPGRADE (settle gói) và đơn WEBSITE (settle bán lẻ US-45); tiền sau hạn quote/giữ hàng là tiền muộn.
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClientSession, MongoServerError } from 'mongodb';
@@ -19,6 +20,9 @@ import { SettlementRepository } from './settlement.repository';
 import { SettlementService } from './settlement.service';
 import { toUnappliedPayment, VerifiedPayment } from './settlement.types';
 import { RefundsService } from '../refunds/refunds.service';
+import { OrdersRepository } from '../orders/orders.repository';
+import { RetailSettlementService } from '../orders/retail-settlement.service';
+import { VnpaySourceService } from './vnpay-source.service';
 import { VnpayConfig } from './vnpay.config';
 
 // Spec D07 (1.4-kit): mã vnp_ResponseCode là thất bại CHẮC CHẮN (không có tiền), chỉ khi đi kèm TransactionStatus 02.
@@ -61,7 +65,8 @@ export class GatewayCallbackService {
     private readonly guards: DataGuardsService, private readonly clock: ServerClock,
     private readonly attempts: PaymentAttemptsRepository, private readonly cases: ReconciliationCasesRepository,
     private readonly query: PaymentsQueryRepository, private readonly settlementData: SettlementRepository,
-    private readonly settlement: SettlementService, private readonly refunds: RefundsService) {}
+    private readonly settlement: SettlementService, private readonly refunds: RefundsService,
+    private readonly sources: VnpaySourceService, private readonly orders: OrdersRepository, private readonly retail: RetailSettlementService) {}
 
   // Gọi SAU khi nơi nhận (IPN/QUERYDR) đã kiểm chữ ký. Trả kết quả chỉ khi đã commit (F09: không ack trước rồi mới ghi).
   async apply(receipt: GatewayReceipt): Promise<CallbackResult> {
@@ -109,8 +114,9 @@ export class GatewayCallbackService {
     if (!found) return 'NOT_FOUND';
     const route = await this.query.transaction(found.transaction_id, session);
     if (!route?.member_id) throw new Error('US68_ATTEMPT_WITHOUT_TRANSACTION');
-    // US-68-F09: khóa member → transaction theo EN-02 rồi đọc lại attempt dưới khóa.
-    await this.guards.acquire(session, { members: [route.member_id], transactions: [route._id] });
+    // US-68-F09: khóa member → transaction (→ order nếu là đơn bán lẻ, bước 8) theo EN-02 rồi đọc lại attempt dưới khóa.
+    const orderId = await this.sources.orderIdToLock(route, session);
+    await this.guards.acquire(session, { members: [route.member_id], transactions: [route._id], ...(orderId ? { orders: [orderId] } : {}) });
     const attempt = (await this.attempts.findById(found._id, session))!;
     const now = this.clock.now();
     // US-68-D14: IPN theo D07 (ResponseCode + TransactionStatus); QUERYDR theo TransactionStatus.
@@ -150,18 +156,28 @@ export class GatewayCallbackService {
       return 'RECORDED';
     }
     const transaction = (await this.query.transaction(attempt.transaction_id, session))!;
-    const sale = await this.query.sale(transaction._id, session);
-    // Hiện chỉ gói REGISTER có attempt; RENEW/UPGRADE và đơn bán lẻ mở ở bước 8 → chưa ack (RspCode 99).
-    if (!sale || sale.operation !== 'REGISTER') throw new Error('US68_SOURCE_NOT_SUPPORTED_YET');
+    // Bước 8: nguồn là gói REGISTER/RENEW/UPGRADE hoặc đơn WEBSITE (attempt chỉ tạo được cho các nguồn này).
+    const source = await this.sources.load(transaction, session);
+    if (!source) throw new Error('US68_SOURCE_NOT_SUPPORTED');
     const verified: VerifiedPayment = { method: 'VNPAY', reference, amount: receipt.amount!, paidAt: receipt.payDate,
       verifiedAt: now, actor: { type: 'SYSTEM' }, providerTransactionNo: receipt.transactionNo, providerAttemptId: attempt._id,
       providerBankCode: receipt.bankCode };
 
-    // US-68-TC06, F06: attempt còn mở và giao dịch còn chờ trả → áp dụng tiền bằng cùng hàm settle với Staff
-    // (payment APPLIED SYSTEM, invoice, kích hoạt gói, SETTLED, thông báo trong một session).
-    if (isOpen(attempt) && transaction.status === 'PENDING') {
-      await this.settlement.settleServiceSaleWithinSession(session, transaction, sale,
-        async verifiedAt => ({ ...verified, verifiedAt }));
+    // US-68-TC06, TC07, TC21, F06: attempt còn mở, giao dịch còn chờ trả và nguồn còn trong hạn → áp dụng tiền bằng
+    // CÙNG hàm settle với Staff. Quá hạn quote UPGRADE / giữ hàng thì không áp dụng (TC10, F07: không nới hạn nguồn).
+    const deadline = this.sources.deadlineOf(source);
+    const sourceValid = (!deadline || now < deadline.at) &&
+      (source.kind === 'SALE' || this.sources.orderAwaitsPayment(source.order));
+    if (isOpen(attempt) && transaction.status === 'PENDING' && sourceValid) {
+      if (source.kind === 'SALE') {
+        // Gói: payment APPLIED SYSTEM, invoice, kích hoạt REGISTER/RENEW/UPGRADE (US-14/19/20), SETTLED, thông báo.
+        await this.settlement.settleServiceSaleWithinSession(session, transaction, source.sale,
+          async verifiedAt => ({ ...verified, verifiedAt }));
+      } else {
+        // Đơn WEBSITE (US-45): chỉ settlement – đơn vẫn chờ bàn giao, hạn giữ hàng và tồn kho không đổi (TC07).
+        await this.orders.assertPaymentIntegrity(transaction, session);
+        await this.retail.settleOrderWithinSession(session, source.order, transaction, verified);
+      }
       await this.markAttempt(attempt, { status: 'SUCCEEDED', reconciliation_state: 'NONE' }, session);
       return 'CONFIRMED';
     }
