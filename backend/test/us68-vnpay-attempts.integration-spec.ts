@@ -72,6 +72,17 @@ describe('US-68 bước 4 – tạo lần thanh toán VNPAY cho gói REGISTER v�
     expect(response.body.error.code).toBe(code);
   };
 
+  // US-68 bước 9: hướng dẫn thanh toán US-18 có thêm vnpayAvailable.
+  it('US-68-TC05 (bước 9): VNPAY đã cấu hình → GET /me/transactions/:id/payment-instructions trả vnpayAvailable=true, các field US-18 giữ nguyên', async () => {
+    const { transactionId } = await pendingRegistration();
+    const response = await request(world.app.getHttpServer()).get(`/api/me/transactions/${transactionId}/payment-instructions`)
+      .set('Origin', origin).set('Authorization', `Bearer ${world.tokens.member}`);
+    expect(response.status).toBe(200);
+    expect(response.body.vnpayAvailable).toBe(true);
+    expect(response.body.amountDue).toBe('500000');
+    expect(typeof response.body.transactionCode).toBe('string');
+  });
+
   it('US-68-TC01: Member tạo attempt cho transaction PENDING 500000 của mình → 201, attempt CREATED, URL ký đúng', async () => {
     const { transactionId } = await pendingRegistration();
     const transaction = await transactionOf(transactionId);
@@ -253,6 +264,14 @@ describe('US-68 bước 4 – VNPAY chưa cấu hình', () => {
     world = await seedUs18World(started.app, started.connection);
   });
   afterEach(() => jest.restoreAllMocks());
+
+  it('US-68-TC05 (bước 9): VNPAY chưa cấu hình → payment-instructions trả vnpayAvailable=false (UI ẩn nút)', async () => {
+    const sale = await api.register(api.selfInput({ preferredPaymentMethod: 'TRANSFER' })).expect(201);
+    const response = await request(world.app.getHttpServer()).get(`/api/me/transactions/${sale.body.transactionId}/payment-instructions`)
+      .set('Origin', origin).set('Authorization', `Bearer ${world.tokens.member}`);
+    expect(response.status).toBe(200);
+    expect(response.body.vnpayAvailable).toBe(false);
+  });
 
   it('US-68-TC01: thiếu cấu hình VNPAY → 503 VNPAY_NOT_CONFIGURED, không tạo attempt', async () => {
     const sale = await api.register(api.selfInput({ preferredPaymentMethod: 'TRANSFER' })).expect(201);

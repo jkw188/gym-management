@@ -350,6 +350,25 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     expect(within(within(guide).getByRole('article', { name: 'Techcombank' })).getByText(/9876543210/)).toBeDefined();
   });
 
+  // US-68 bước 9: hướng dẫn thanh toán có vnpayAvailable → hiện nút VNPayButton (src/features/payments/VnpayPayButton.tsx).
+  it('US-68-TC05 (UI): hướng dẫn thanh toán có vnpayAvailable=true → trong vùng hướng dẫn có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => cashInstructions({ vnpayAvailable: true });
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user);
+    const guide = await screen.findByRole('region', { name: 'Hướng dẫn thanh toán' });
+    expect(within(guide).getByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeDefined();
+  });
+
+  it('US-68-TC05 (UI): vnpayAvailable=false (VNPAY chưa cấu hình) → không có nút VNPAY', async () => {
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => cashInstructions({ vnpayAvailable: false });
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user);
+    const guide = await screen.findByRole('region', { name: 'Hướng dẫn thanh toán' });
+    expect(within(guide).queryByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeNull();
+  });
+
   it('US-18-TC07: Xem hướng dẫn thanh toán từ lịch sử bị 404 → báo không tìm thấy giao dịch, không hiện hướng dẫn', async () => {
     history = [historyItem('6'.repeat(24), 'Gym đang chờ')];
     handlers['GET /me/transactions/:id/payment-instructions'] = () => { throw apiError(404, 'TRANSACTION_NOT_FOUND', 'Không tìm thấy giao dịch'); };

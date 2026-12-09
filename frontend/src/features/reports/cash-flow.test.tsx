@@ -71,6 +71,20 @@ describe('US-51 TC15: cash flow report UI', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(paths.at(-1)).toContain('page=2'); expect(paths.at(-1)).toContain('fromDate=2026-11-01');
   });
+  // US-68-TC19 (bước 9): receipt VNPAY hiện nhãn "VNPay"; receipt UNAPPLIED có nhãn "Chưa áp dụng";
+  // tổng UNAPPLIED hiện riêng trong vùng aria-label "Khoản thu chưa áp dụng" (field mới unappliedReceipts {amount, count}).
+  it('US-68-TC19: receipt VNPAY nhãn "VNPay", khoản UNAPPLIED nhãn "Chưa áp dụng" và tổng UNAPPLIED hiện riêng', async () => {
+    const vnpay = structuredClone(page) as unknown as Record<string, unknown> & { items: Record<string, unknown>[] };
+    vnpay.items = [{ ...vnpay.items[0], method: 'VNPAY', allocationStatus: 'UNAPPLIED', lateReceipt: false, amount: '500000' }];
+    vnpay.unappliedReceipts = { amount: '500000', count: 1 };
+    vi.mocked(apiClient.request).mockResolvedValue(vnpay);
+    render(<CashFlowReportsPage />);
+    await screen.findByLabelText('KPI dòng tiền');
+    const row = screen.getByRole('button', { name: `Xem nguồn RECEIPT:${id}` }).closest('tr')!;
+    expect(within(row).getByText('VNPay')).toBeTruthy();
+    expect(within(row).getByText('Chưa áp dụng')).toBeTruthy();
+    expect(screen.getByLabelText('Khoản thu chưa áp dụng').textContent).toContain('500.000 ₫ / 1');
+  });
   it('drills down late receipt without a fabricated invoice, with a separately labeled snapshot', async () => {
     render(<CashFlowReportsPage />); await screen.findByLabelText('KPI dòng tiền');
     await userEvent.click(screen.getByRole('button', { name: `Xem nguồn RECEIPT:${id}` }));

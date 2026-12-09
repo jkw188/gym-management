@@ -231,6 +231,41 @@ describe('US-68 bước 6 – tiền cổng muộn/thừa: payment UNAPPLIED + r
     await expect(ensureRefundsIntegrity(db())).resolves.toBeUndefined();
   });
 
+  // ---------- TC19 (bước 9): báo cáo dòng tiền US-51 tính mọi receipt cổng SUCCEEDED một lần, UNAPPLIED hiện riêng ----------
+  // Hợp đồng test: báo cáo có thêm unappliedReceipts {amount, count}; byMethod.receipts có VNPAY; mỗi event RECEIPT có allocationStatus.
+  const cashFlow = () => request(server()).get('/api/reports/cash-flow/events?fromDate=2026-11-01&toDate=2026-11-01&kind=ALL'
+    + '&paymentMethod=ALL&payoutMethod=ALL&eventType=ALL&q=&page=1&limit=20').set('Origin', origin).set('Authorization', `Bearer ${world.tokens.ADMIN}`);
+
+  it('US-68-TC19: tiền cổng muộn UNAPPLIED → báo cáo dòng tiền tính 500000 một lần, hiện riêng ở unappliedReceipts và theo phương thức VNPAY; refund chưa chi không trừ', async () => {
+    const { saleId, merchantRef } = await openAttempt();
+    expect((await staffCancel(saleId)).status).toBe(200);
+    expectRsp(await ipn(signed(receipt(merchantRef))), '00');
+
+    const report = await cashFlow();
+    expect(report.status).toBe(200);
+    expect(report.body.invalidRecordCount).toBe(0);
+    expect(report.body.totals).toMatchObject({ grossReceipts: '500000', refundPaid: '0', netCash: '500000' });
+    expect(report.body.unappliedReceipts).toEqual({ amount: '500000', count: 1 });
+    expect(report.body.byMethod.receipts.VNPAY.totals.grossReceipts).toBe('500000');
+    const receipts = report.body.items.filter((item: { eventType: string }) => item.eventType === 'RECEIPT');
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0]).toMatchObject({ method: 'VNPAY', allocationStatus: 'UNAPPLIED', amount: '500000' });
+  });
+
+  it('US-68-TC19: hai receipt cổng (một APPLIED, một UNAPPLIED thừa) → tổng thu 1000000 (mỗi receipt một lần), unappliedReceipts chỉ khoản thừa', async () => {
+    const { merchantRef } = await openAttempt();
+    expectRsp(await ipn(signed(receipt(merchantRef))), '00');
+    expectRsp(await ipn(signed(receipt(merchantRef, { vnp_TransactionNo: '14799999', vnp_BankTranNo: 'VNP14799999' }))), '00');
+
+    const report = await cashFlow();
+    expect(report.status).toBe(200);
+    expect(report.body.totals.grossReceipts).toBe('1000000');
+    expect(report.body.unappliedReceipts).toEqual({ amount: '500000', count: 1 });
+    const statuses = report.body.items.filter((item: { eventType: string }) => item.eventType === 'RECEIPT')
+      .map((item: { allocationStatus: string }) => item.allocationStatus).sort();
+    expect(statuses).toEqual(['APPLIED', 'UNAPPLIED']);
+  });
+
   // ---------- TC11 ----------
   it('US-68-TC11: attempt FAILED, Staff đã thu tiền mặt (SETTLED), sau đó receipt cổng thành công vẫn đến → giữ cả hai; CASH APPLIED, VNPAY UNAPPLIED + refund EXCESS_GATEWAY_PAYMENT', async () => {
     const { transactionId, saleId, attemptId, merchantRef } = await openAttempt();
