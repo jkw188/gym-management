@@ -2,6 +2,7 @@
 // rồi gọi lại đúng REGISTER_V1/hủy của SalesService (US-14), không viết lại công thức giá/ngày/điều kiện cấp gói (US-18-F02).
 // Bước 2: ghi kênh SELF_SERVICE + cách trả dự kiến, Member tự hủy yêu cầu của mình, hướng dẫn thanh toán.
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApplicationError } from '../../common/errors/application-error';
 import { ReceivingAccountPolicy } from '../../common/utils/receiving-account';
 import { fromVndDecimal } from '../../common/utils/vnd-money';
@@ -18,7 +19,8 @@ const CASH_INSTRUCTION = 'Thanh toán tiền mặt tại quầy lễ tân, đọ
 @Injectable()
 export class MeSalesService {
   constructor(private readonly owners: MemberOwnerReader, private readonly sales: SalesService,
-    private readonly repository: SalesRepository, private readonly accounts: ReceivingAccountPolicy) {}
+    private readonly repository: SalesRepository, private readonly accounts: ReceivingAccountPolicy,
+    private readonly config: ConfigService) {}
 
   // US-18-TC01: quote giống hệt quầy vì dùng chung SalesService.preview.
   async preview(accountId: string, dto: MeRegisterSaleDto) {
@@ -72,6 +74,8 @@ export class MeSalesService {
     })) : [];
     return {
       transactionCode: transaction.code, amountDue, cashInstruction: CASH_INSTRUCTION,
+      // US-68 bước 9 (TC05): có cấu hình VNPAY Sandbox thì UI hiện nút VNPAY; version để nút gửi body {version} khi tạo attempt.
+      vnpayAvailable: this.config.get('vnpay') != null, transactionVersion: transaction.version ?? 0,
       ...(preferred ? { preferredPaymentMethod: preferred } : {}),
       ...(transferOptions.length > 0 ? { transferOptions } : {}),
     };

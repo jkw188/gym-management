@@ -6,6 +6,7 @@ import { ApiError } from '../../api/client';
 import { useAccountId } from '../notifications/inbox-signals';
 import { formatVnd } from '../../utils/money';
 import { Icon } from '../../components/Icon';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
 import type { PublicPlan } from '../services/services.api';
 import {
   isValidCancelReason, serviceRegistrationsApi, type CancelInput, type MySale, type PaymentInstructions, type PaymentMethod,
@@ -381,7 +382,7 @@ export function ServiceRegistrationPage() {
       {guideTransactionId && (guide || guideError) && <div className="modal-backdrop" onClick={closeGuide}>
         <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="payment-guide"
           onClick={event => event.stopPropagation()}>
-          <PaymentGuide guide={guide} error={guideError} onClose={closeGuide} />
+          <PaymentGuide guide={guide} error={guideError} onClose={closeGuide} transactionId={guideTransactionId} />
         </div>
       </div>}
 
@@ -421,7 +422,7 @@ function resultMessage(result: RegistrationResult) {
 }
 
 // US-18-TC07, TC08: hướng dẫn thanh toán; mỗi tài khoản nhận là một thẻ. Không có transferOptions thì không hiện tài khoản nào.
-function PaymentGuide({ guide, error, onClose }: { guide: PaymentInstructions | null; error: string; onClose: () => void }) {
+function PaymentGuide({ guide, error, onClose, transactionId }: { guide: PaymentInstructions | null; error: string; onClose: () => void; transactionId: string }) {
   return <section aria-labelledby="payment-guide">
     <div className="modal-head">
       <h3 id="payment-guide">Hướng dẫn thanh toán</h3>
@@ -439,6 +440,8 @@ function PaymentGuide({ guide, error, onClose }: { guide: PaymentInstructions | 
         <p>Nội dung chuyển khoản: {option.transferContent}</p>
       </article>)}
       <p className="hint">Sau khi chuyển khoản, nhân viên sẽ đối chiếu và xác nhận thu; trang này không tự xác nhận đã nhận tiền.</p>
+      {/* US-68-TC05: chỉ hiện nút VNPAY khi backend báo đã cấu hình (vnpayAvailable); thiếu cấu hình thì ẩn. */}
+      {guide.vnpayAvailable && <VnpayPayButton transactionId={transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
     </>}
   </section>;
 }

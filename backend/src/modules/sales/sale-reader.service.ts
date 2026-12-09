@@ -21,7 +21,9 @@ export class SaleReader {
     if (!transaction) throw new ApplicationError(503, 'SALE_DATA_NOT_READY', 'Dữ liệu giao dịch chưa đầy đủ');
     const membership = await this.repository.memberships.findOne({ service_sale_id: sale._id }).session(session).lean().exec();
     const invoice = await this.repository.invoices.findOne({ transaction_id: transaction._id }).session(session).lean().exec();
-    const payment = await this.repository.payments.findOne({ transaction_id: transaction._id, status: 'SUCCEEDED' }).session(session).lean().exec();
+    // US-68-TC14: khoản thu hiển thị của lần bán là khoản ĐÃ ÁP DỤNG; tiền cổng muộn/thừa UNAPPLIED không phải khoản thu của gói.
+    const payment = await this.repository.payments.findOne({ transaction_id: transaction._id, status: 'SUCCEEDED',
+      allocation_status: { $ne: 'UNAPPLIED' } }).session(session).lean().exec();
     const notificationState = await this.repository.notificationState(id.toLowerCase(), session);
     const quote = sale.operation === 'UPGRADE' ? readUpgradeQuote(sale.policy_snapshot) : null;
     return { saleId: sale._id.toHexString(), memberId: sale.member_id.toHexString(), planId: sale.plan_id.toHexString(),

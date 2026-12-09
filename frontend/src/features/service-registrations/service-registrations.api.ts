@@ -55,6 +55,9 @@ export interface PaymentInstructions {
   preferredPaymentMethod?: PaymentMethod;
   cashInstruction: string;
   transferOptions?: TransferOption[];
+  // US-68 bước 9: true khi backend đã cấu hình VNPAY Sandbox → hiện nút VNPAY; version gửi kèm khi tạo attempt.
+  vnpayAvailable?: boolean;
+  transactionVersion?: number;
 }
 
 // Một lần mua trong lịch sử (GET /api/me/service-sales). canCancel và transactionVersion do server tính (US-18-TC11).

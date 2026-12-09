@@ -57,6 +57,8 @@ import { CheckoutPage } from './features/checkout/CheckoutPage';
 import { MembershipReportsPage } from './features/reports/MembershipReportsPage';
 import { CashFlowReportsPage } from './features/reports/CashFlowReportsPage';
 import { TrainerPerformancePage } from './features/reports/TrainerPerformancePage';
+import { ReconciliationQueuePage } from './features/payments/ReconciliationQueuePage';
+import { VnpayResultPage } from './features/payments/VnpayResultPage';
 
 export default function App() {
   return <BrowserRouter><AuthProvider>
@@ -106,6 +108,8 @@ export default function App() {
       <Route element={<ProtectedRoute role="STAFF" />}><Route path="/staff/returns" element={<ReturnsPage />} /></Route>
       <Route element={<ProtectedRoute role="ADMIN" />}><Route path="/admin/refunds" element={<RefundsPage />} /></Route>
       <Route element={<ProtectedRoute role="STAFF" />}><Route path="/staff/refunds" element={<RefundsPage />} /></Route>
+      {/* US-68 bước 9: hàng đợi đối soát VNPay Sandbox. */}
+      <Route element={<ProtectedRoute role="STAFF" />}><Route path="/staff/payment-attempts" element={<ReconciliationQueuePage />} /></Route>
       <Route element={<ProtectedRoute role="STAFF" />}><Route path="/staff/stock-receipts" element={<StockReceiptsPage />} /></Route>
       <Route element={<ProtectedRoute role="ADMIN" />}><Route path="/admin/stock-receipts" element={<StockReceiptsPage />} /><Route path="/admin/stock-issues" element={<StockIssuesPage />} /></Route>
       <Route element={<ProtectedRoute role="ADMIN" />}><Route path="/admin/stock-adjustments" element={<StockAdjustmentsPage />} /></Route>
@@ -133,6 +137,8 @@ export default function App() {
         <Route path="/member/memberships/:id/upgrade" element={<MembershipUpgradePage />} />
         {/* US-18: member tự đăng ký gói, xem hướng dẫn chờ thu và tự hủy yêu cầu đang chờ. */}
         <Route path="/member/service-registrations" element={<ServiceRegistrationPage />} />
+        {/* US-68 bước 9: trang kết quả sau khi VNPAY Sandbox chuyển về (chỉ đọc trạng thái backend). */}
+        <Route path="/member/vnpay-result" element={<VnpayResultPage />} />
         {/* US-27: lịch PT riêng và xem giờ trống của PT. */}
         <Route path="/member/pt-bookings" element={<PtBookingsPage />} />
         <Route path="/member/orders" element={<MyOrdersPage />} />

@@ -8,6 +8,7 @@ export interface CashSource extends Document {
   _id: ObjectId; transaction_id?: ObjectId; payment_id?: ObjectId; order_id?: ObjectId; return_id?: ObjectId;
   amount?: unknown; paid_at?: unknown; refunded_at?: unknown; status?: string; method?: string;
   kind?: string; code?: string; invoice_no?: string; reference?: string; receipt_purpose?: string;
+  allocation_status?: string; // US-68 bước 9: APPLIED/UNAPPLIED (payment cổng muộn/thừa)
 }
 export interface CashFlowSources { payments: CashSource[]; refunds: CashSource[]; transactions: CashSource[]; orders: CashSource[]; invoices: CashSource[] }
 
@@ -24,7 +25,7 @@ export class CashFlowRepository {
 
   receipts(session: ClientSession) {
     return this.connection.db!.collection<CashSource>('payments').find({ status: 'SUCCEEDED' }, { session, readPreference: 'primary', timeoutMS: 5000,
-      projection: { _id: 1, transaction_id: 1, amount: 1, status: 1, method: 1, paid_at: 1, receipt_purpose: 1 } }).toArray();
+      projection: { _id: 1, transaction_id: 1, amount: 1, status: 1, method: 1, paid_at: 1, receipt_purpose: 1, allocation_status: 1 } }).toArray();
   }
   async sources(session: ClientSession): Promise<CashFlowSources> {
     // Sequential reads on the SAME primary snapshot. Each _id is read once, no unwind of items/attempts.
