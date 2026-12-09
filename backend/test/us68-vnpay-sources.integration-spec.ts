@@ -344,6 +344,65 @@ describe('US-68 bước 8 – VNPAY cho RENEW/UPGRADE và đơn bán lẻ WEBSIT
     expect((await findById('orders', order.orderId)).status).toBe('COMPLETED');
   });
 
+  // TC14 hồi quy (review bước 8): khoản UNAPPLIED đã có refund LATE/EXCESS riêng, luồng hủy/trả hàng gốc chỉ tính khoản ĐÃ ÁP DỤNG.
+  const appliedPayment = async (transactionId: string) =>
+    (await paymentsOf(transactionId)).find(payment => payment.allocation_status === 'APPLIED')!;
+
+  it('US-68-TC14: Member hủy đơn WEBSITE đã thu có khoản thừa UNAPPLIED → 200 CANCELLED; refund CANCELLATION chỉ cho khoản APPLIED, khoản thừa giữ đúng một refund EXCESS', async () => {
+    const order = await websiteOrder();
+    setNow('2026-11-01T03:05:00Z');
+    const attempt = await openAttempt(order.transactionId);
+    expectRsp(await payByIpn(attempt), '00');
+    expectRsp(await payByIpn(attempt, EXCESS), '00');
+    const version = Number((await findById('orders', order.orderId)).version ?? 0);
+    const cancelled = await memberPost(`/me/orders/${order.orderId}/cancel`, { version, reason: 'Tôi đổi ý, không cần mua nữa' });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.status).toBe('CANCELLED');
+
+    const applied = await appliedPayment(order.transactionId);
+    const unapplied = (await paymentsOf(order.transactionId)).find(payment => payment.allocation_status === 'UNAPPLIED')!;
+    const refunds = await db().collection('refunds').find({ payment_id: { $in: [applied._id, unapplied._id] } }).toArray();
+    const byPayment = (paymentId: Types.ObjectId) => refunds.filter(row => row.payment_id.equals(paymentId)).map(row => row.reason);
+    expect(byPayment(applied._id)).toEqual(['CANCELLATION']);
+    expect(byPayment(unapplied._id)).toEqual(['EXCESS_GATEWAY_PAYMENT']);
+  });
+
+  it('US-68-TC14: nhận hàng trả cho đơn WEBSITE đã bàn giao có khoản thừa UNAPPLIED → 201; refund RETURN trừ vào khoản APPLIED', async () => {
+    const order = await websiteOrder();
+    setNow('2026-11-01T03:05:00Z');
+    const attempt = await openAttempt(order.transactionId);
+    expectRsp(await payByIpn(attempt), '00');
+    expectRsp(await payByIpn(attempt, EXCESS), '00');
+    const version = async () => Number((await findById('orders', order.orderId)).version ?? 0);
+    await staffPost(`/orders/${order.orderId}/prepare`, { version: await version() }).expect(200);
+    await staffPost(`/orders/${order.orderId}/fulfill`, { version: await version() }).expect(200);
+
+    const items = await db().collection('order_items').find({ order_id: oid(order.orderId) }).toArray();
+    const received = await staffPost(`/orders/${order.orderId}/returns`, { version: await version(), reason: 'Tiếp nhận hàng trả theo yêu cầu khách',
+      items: items.map(item => ({ orderItemId: item._id.toHexString(), quantity: 1, restockable: true, conditionNote: 'Đã kiểm tra tình trạng sản phẩm thực tế' })) });
+    expect(received.status).toBe(201);
+    const applied = await appliedPayment(order.transactionId);
+    const returnRefunds = await db().collection('refunds').find({ reason: 'RETURN' }).toArray();
+    expect(returnRefunds).toHaveLength(1);
+    expect(returnRefunds[0].payment_id.equals(applied._id)).toBe(true);
+    expect(String(returnRefunds[0].amount)).toBe('25000');
+  });
+
+  it('US-68-TC14: Member hủy đề nghị UPGRADE còn PENDING đã nhận tiền muộn UNAPPLIED → 200; transaction CANCELLED, refund LATE giữ nguyên, nguồn không đổi', async () => {
+    const offer = await upgradeOffer();
+    setNow('2026-11-16T16:50:00Z');
+    const attempt = await openAttempt(offer.transactionId);
+    setNow('2026-11-16T17:05:00Z');
+    expectRsp(await payByIpn(attempt), '00');
+    const sale = await findById('service_sales', offer.saleId);
+    const cancelled = await memberPost(`/me/service-sales/${offer.saleId}/cancel`, { version: Number(sale.version ?? 0), reason: 'Muốn đổi kế hoạch nâng cấp' });
+    expect(cancelled.status).toBe(200);
+
+    expect(await statusOf(offer.transactionId)).toBe('CANCELLED');
+    expect((await refundsOf(offer.transactionId)).map(row => row.reason)).toEqual(['LATE_GATEWAY_PAYMENT']);
+    expect((await findById('memberships', offer.source.membershipId)).status).not.toBe('SUPERSEDED');
+  });
+
   // ---------- TC10 (phần dời từ bước 6): tiền đến sau khi quote/giữ hàng hết hạn ----------
   it('US-68-TC10: UPGRADE – khách trả sau khi quote đã hết hạn (00:05 ngày 17/11) → payment UNAPPLIED + refund LATE; nguồn không bị SUPERSEDED, không có gói mới', async () => {
     const offer = await upgradeOffer();
