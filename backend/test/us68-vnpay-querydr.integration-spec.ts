@@ -4,6 +4,7 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { Types } from 'mongoose';
+import { VnpayReconcileService } from '../src/modules/payments/vnpay-reconcile.service';
 import { origin, seedUs18World, startUs18App, stopUs18App, TEST_RECEIVING_ACCOUNTS, us18Api, Us18App, Us18World } from './helpers/us18-fixture';
 
 const SECRET = 'US68STEP7TESTSECRETUS68STEP7TEST';
@@ -269,6 +270,68 @@ describe('US-68 bước 7 – Return, QUERYDR, trạng thái attempt, reconcile 
     const again = await createAttempt(transactionId);
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('PAYMENT_IN_PROGRESS');
+  });
+
+  it('US-68-TC17: QUERYDR tra được, TransactionStatus 02 (giao dịch thất bại) → attempt FAILED (D14); không ghi tiền; Member tạo được attempt mới', async () => {
+    const { transactionId, saleId, attemptId } = await openAttempt();
+    answer = async q => queryResponse(q, { vnp_ResponseCode: '00', vnp_TransactionStatus: '02', vnp_TransactionNo: '0', vnp_PayDate: '' });
+    expect([200, 201]).toContain((await reconcile(attemptId)).status);
+    expect((await attemptOf(attemptId)).status).toBe('FAILED');
+    await expectNothingApplied(transactionId, saleId);
+    expect((await createAttempt(transactionId)).status).toBe(201);
+  });
+
+  it('US-68-TC17: QUERYDR tra không thành công (ResponseCode 99) dù TransactionStatus 02 → chưa biết, không FAILED (D14)', async () => {
+    const { transactionId, saleId, attemptId } = await openAttempt();
+    answer = async q => queryResponse(q, { vnp_ResponseCode: '99', vnp_TransactionStatus: '02', vnp_TransactionNo: '0', vnp_PayDate: '' });
+    await reconcile(attemptId);
+    expect(['PENDING', 'UNKNOWN']).toContain((await attemptOf(attemptId)).status);
+    await expectNothingApplied(transactionId, saleId);
+  });
+
+  // ---------- TC16: worker đối soát (D16: test gọi VnpayReconcileService.runDue()) ----------
+  const runWorker = () => world.app.get(VnpayReconcileService).runDue();
+
+  it('US-68-TC16: worker – Member đóng trình duyệt, không IPN/Return; URL chưa hết hạn thì chưa hỏi; hết hạn thì hỏi QUERYDR và settle như TC06; lượt sau không hỏi lại', async () => {
+    const { transactionId, saleId, attemptId, merchantRef } = await openAttempt();
+    answer = async q => queryResponse(q);
+    await runWorker();
+    expect(queries).toHaveLength(0);
+
+    // URL hết hạn sau 15 phút (03:15Z); URL hết hạn không chứng minh không có tiền nên vẫn phải hỏi cổng.
+    started.setNow(new Date('2026-11-01T03:16:00Z'));
+    await runWorker();
+    expect(queries.filter(q => q.vnp_TxnRef === merchantRef)).toHaveLength(1);
+    expect(await statusOf(transactionId)).toBe('SETTLED');
+    expect(await paymentsOf(transactionId)).toHaveLength(1);
+    expect(await countOf('memberships', { service_sale_id: oid(saleId) })).toBe(1);
+    expect((await attemptOf(attemptId)).status).toBe('SUCCEEDED');
+
+    started.setNow(new Date('2026-11-01T05:00:00Z'));
+    await runWorker();
+    expect(queries).toHaveLength(1);
+  });
+
+  it('US-68-TC16: worker – attempt chưa rõ được hỏi sau 1, 5, 15 phút; hỏi đủ 3 lần vẫn chưa rõ → MANUAL, không hỏi nữa, không FAILED, nằm trong hàng đợi', async () => {
+    const { transactionId, saleId, attemptId, merchantRef } = await openAttempt();
+    // IPN báo đang xử lý lúc 03:06Z → chưa rõ; cổng tiếp tục trả 01 cho mọi lần QUERYDR (answer mặc định).
+    expectRsp(await ipn(signed(receipt(merchantRef, { vnp_ResponseCode: '00', vnp_TransactionStatus: '01', vnp_TransactionNo: '14700001' }))), '00');
+    const asked = () => queries.filter(q => q.vnp_TxnRef === merchantRef).length;
+    const runAt = async (iso: string) => { started.setNow(new Date(iso)); await runWorker(); return asked(); };
+
+    expect(await runAt('2026-11-01T03:06:30Z')).toBe(0); // chưa đủ 1 phút
+    expect(await runAt('2026-11-01T03:07:00Z')).toBe(1); // lần 1: sau 1 phút
+    expect(await runAt('2026-11-01T03:11:30Z')).toBe(1); // chưa đủ 5 phút
+    expect(await runAt('2026-11-01T03:12:00Z')).toBe(2); // lần 2: sau 5 phút
+    expect(await runAt('2026-11-01T03:26:30Z')).toBe(2); // chưa đủ 15 phút
+    expect(await runAt('2026-11-01T03:27:00Z')).toBe(3); // lần 3: sau 15 phút
+    const attempt = await attemptOf(attemptId);
+    expect(attempt.reconciliation_state).toBe('MANUAL');
+    expect(['PENDING', 'UNKNOWN']).toContain(attempt.status);
+    expect(await runAt('2026-11-01T06:00:00Z')).toBe(3); // MANUAL: worker không hỏi nữa, chờ Staff
+
+    await expectNothingApplied(transactionId, saleId);
+    expect(JSON.stringify((await reconciliationQueue()).body)).toContain(attemptId);
   });
 
   it('US-68-TC17: QUERYDR chưa rõ → attempt được lên lịch đối soát (reconciliation_state không phải NONE/RESOLVED)', async () => {
