@@ -15,12 +15,14 @@ export function refundAmount(value: Types.Decimal128): bigint {
   } catch { throw refundIntegrityError(); }
 }
 // Must run after the original transaction/order gates. All statuses reserve the budget.
-export async function refundBudget(connection: Connection, orderId: Types.ObjectId, payment: Payment, session: ClientSession) {
+// orderId = null: refund tiền cổng GYM/PT không có đơn (US-68-D13) → mọi refund của payment phải cùng transaction_id.
+export async function refundBudget(connection: Connection, orderId: Types.ObjectId | null, payment: Payment, session: ClientSession) {
   if (payment.status !== 'SUCCEEDED') throw refundIntegrityError();
   const rows = await connection.db!.collection<Refund>('refunds').find({ payment_id: payment._id }, { session }).toArray();
   let obligated = 0n, refunded = 0n;
   for (const row of rows) {
-    if (!row.id?.equals(row._id) || !row.order_id?.equals(orderId) || !['PENDING', 'FAILED', 'SUCCEEDED'].includes(row.status) ||
+    const sameOwner = orderId ? row.order_id?.equals(orderId) : row.transaction_id?.equals(payment.transaction_id);
+    if (!row.id?.equals(row._id) || !sameOwner || !['PENDING', 'FAILED', 'SUCCEEDED'].includes(row.status) ||
       row.reference !== `RF:${row._id}` || !row.obligation_key ||
       (row.status === 'SUCCEEDED' ? !Number.isFinite(row.refunded_at?.getTime()) : row.refunded_at !== undefined)) throw refundIntegrityError();
     const amount = refundAmount(row.amount); obligated += amount;
