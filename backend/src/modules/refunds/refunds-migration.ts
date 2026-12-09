@@ -29,7 +29,7 @@ export async function ensureRefundsIntegrity(connection: Connection) {
     if (!payment || payment.amount?._bsontype !== 'Decimal128' ||
       (row.status === 'SUCCEEDED' ? !Number.isFinite(row.refunded_at?.getTime()) : row.refunded_at !== undefined) ||
       keys.has(row.obligation_key) || references.has(row.reference)) throw new Error('REFUNDS_RECONCILIATION_REQUIRED');
-    // US-68-D04: refund tiền cổng muộn/thừa (GYM/PT) không có đơn, chỉ có transaction_id → không tra orders.
+    // US-68-D04, D13, TC10: refund tiền cổng muộn/thừa (GYM/PT) không có đơn, chỉ có transaction_id → không tra orders.
     // Phải khớp payment UNAPPLIED cùng transaction, đúng obligation_key và reference như RefundsService.gatewayPayment tạo.
     const isGatewayRefund = row.reason === 'LATE_GATEWAY_PAYMENT' || row.reason === 'EXCESS_GATEWAY_PAYMENT';
     const order = isGatewayRefund ? null : await db.collection('orders').findOne({ _id: row.order_id, transaction_id: payment.transaction_id });

@@ -47,7 +47,7 @@ export class RefundPayoutService {
       await assertRefundIndexes(this.connection, [RefundSchema, RefundAttemptSchema, OperationRequestSchema, NotificationSchema, NotificationRecipientSchema, NotificationOutboxSchema]);
       const db = this.connection.db!, route = await db.collection<Refund>('refunds').findOne({ _id: target }, { session });
       if (!route) throw new ApplicationError(404, 'NOT_FOUND', 'Không tìm thấy nghĩa vụ hoàn');
-      // US-68-D04: refund tiền cổng muộn/thừa (GYM/PT) không có đơn, chỉ có transaction_id.
+      // US-68-D04, D13, TC10: refund tiền cổng muộn/thừa (GYM/PT) không có đơn, chỉ có transaction_id.
       // Chi tay theo đơn ở đây không áp dụng; hoàn qua cổng làm ở US-68 bước 10 (F12/F13).
       if (route.reason === 'LATE_GATEWAY_PAYMENT' || route.reason === 'EXCESS_GATEWAY_PAYMENT') {
         throw new ApplicationError(409, 'INVALID_REFUND_STATE', 'Hoàn qua cổng xử lý ở bước 10');
