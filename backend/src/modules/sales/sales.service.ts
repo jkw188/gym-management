@@ -14,6 +14,7 @@ import { SaleActivationService, invalidState } from './sale-activation.service';
 import { ZeroSettlement } from './zero-settlement.service';
 import { PlansReader } from '../plans/plans.reader';
 import { PreferredPaymentMethod, SaleChannel } from '../memberships/schemas/service-sale.schema';
+import { PaymentInProgressService } from '../payments/payment-in-progress.service';
 
 // Nguồn tạo sale do server đặt: kênh bán và cách trả dự kiến của Member (US-18-F05).
 export interface SaleOrigin { channel: SaleChannel; preferredPaymentMethod?: PreferredPaymentMethod }
@@ -23,7 +24,8 @@ export class SalesService {
   constructor(private readonly repository: SalesRepository, private readonly members: MembersRepository,
     private readonly commands: IdempotencyService, private readonly guards: DataGuardsService,
     private readonly clock: ServerClock, private readonly activation: SaleActivationService,
-    private readonly settlement: ZeroSettlement, private readonly reader: SaleReader, private readonly plans: PlansReader) {}
+    private readonly settlement: ZeroSettlement, private readonly reader: SaleReader, private readonly plans: PlansReader,
+    private readonly inProgress: PaymentInProgressService) {}
 
   async catalog() {
     const plans = await this.plans.activeCatalog();
@@ -105,13 +107,16 @@ export class SalesService {
     return this.reader.detail(id, session);
   }
 
-  cancel(actorId: string, id: string, dto: CancelSaleDto, key: string) {
+  // selfService = true khi Member tự hủy (US-18); Staff hủy tại quầy để false.
+  cancel(actorId: string, id: string, dto: CancelSaleDto, key: string, selfService = false) {
     const saleId = objectId(id);
     return this.commands.execute({ actorId, operation: 'SALE_CANCEL', clientKey: key,
       targetId: saleId.toHexString(), payload: { version: dto.version, reason: dto.reason.trim() } }, async session => {
       const sale = await this.repository.sales.findById(saleId).session(session).lean().exec();
       if (!sale) throw new ApplicationError(404, 'SALE_NOT_FOUND', 'Không tìm thấy lần bán gói');
       await this.guards.acquire(session, { members: [sale.member_id], transactions: [sale.transaction_id] });
+      // US-68-TC12: Member tự hủy khi còn lần thanh toán VNPAY chưa rõ kết quả → 409 PAYMENT_IN_PROGRESS.
+      if (selfService) await this.inProgress.assertNone(sale.transaction_id, session);
       const transaction = await this.repository.transactions.findById(sale.transaction_id).session(session).lean().exec();
       if (!transaction || transaction.status !== 'PENDING') throw invalidState();
       if ((transaction.version ?? 0) !== dto.version) throw new ApplicationError(409, 'VERSION_CONFLICT', 'Giao dịch đã thay đổi. Hãy tải lại');

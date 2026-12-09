@@ -19,16 +19,23 @@ import { PaymentSchema } from './schemas/payment.schema';
 import { TransactionSchema } from './schemas/transaction.schema';
 import { TransactionsController } from './transactions.controller';
 import { OrdersModule } from '../orders/orders.module';
+import { MembersDataModule } from '../members/members-data.module';
+import { PaymentAttemptsDataModule } from './payment-attempts-data.module';
+import { VnpayAttemptsController } from './vnpay-attempts.controller';
+import { VnpayAttemptsService } from './vnpay-attempts.service';
 
 @Module({
-  imports: [TransactionModule, SalesModule, OperationsModule, NotificationsModule, OrdersModule, MongooseModule.forFeature([
+  // US-68 bước 4: PaymentAttemptsDataModule (payment_attempts), MembersDataModule (account → member của Member đang đăng nhập).
+  imports: [TransactionModule, SalesModule, OperationsModule, NotificationsModule, OrdersModule, MembersDataModule, PaymentAttemptsDataModule,
+    MongooseModule.forFeature([
     { name: 'Member', schema: MemberSchema },
     { name: 'Transaction', schema: TransactionSchema }, { name: 'Payment', schema: PaymentSchema },
     { name: 'Invoice', schema: InvoiceSchema }, { name: 'ServiceSale', schema: ServiceSaleSchema },
     { name: 'Membership', schema: MembershipSchema },
   ])],
-  controllers: [TransactionsController, InvoicesController],
-  providers: [PaymentsQueryRepository, PaymentsQueryService, PaymentReviewService, SettlementRepository, SettlementService, InvoicesService],
+  controllers: [TransactionsController, InvoicesController, VnpayAttemptsController],
+  providers: [PaymentsQueryRepository, PaymentsQueryService, PaymentReviewService, SettlementRepository, SettlementService, InvoicesService,
+    VnpayAttemptsService],
   exports: [PaymentReviewService],
 })
 export class PaymentsModule {}

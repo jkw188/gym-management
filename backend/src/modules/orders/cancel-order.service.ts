@@ -11,6 +11,7 @@ import { InventoryWriter } from '../inventory/inventory-writer';
 import { NotificationsService } from '../notifications/notifications.service';
 import { IdempotencyService } from '../operations/idempotency.service';
 import { Payment } from '../payments/schemas/payment.schema';
+import { PaymentInProgressService } from '../payments/payment-in-progress.service';
 import { RefundSchema } from '../refunds/refund.schema';
 import { RefundsService } from '../refunds/refunds.service';
 import { CancelOrderDto } from './order-cancellation.dto';
@@ -23,7 +24,8 @@ export class CancelOrderService {
   constructor(private readonly repository: OrdersRepository, private readonly guards: DataGuardsService,
     private readonly inventory: InventoryWriter, private readonly idempotency: IdempotencyService,
     private readonly refunds: RefundsService, private readonly notifications: NotificationsService,
-    private readonly transactions: TransactionRunner, private readonly clock: ServerClock) {}
+    private readonly transactions: TransactionRunner, private readonly clock: ServerClock,
+    private readonly inProgress: PaymentInProgressService) {}
 
   async cancel(actorId: string, id: string, input: CancelOrderDto, key: string, own = false) {
     const target = new Types.ObjectId(validateObjectId(id)), reason = input.reason.trim();
@@ -52,6 +54,8 @@ export class CancelOrderService {
       const balances = route.status === 'CANCELLED' || route.status === 'COMPLETED' ? null : await this.inventory.lock(routingItems.map(item => String(item.product_id)), session);
       await this.guards.acquire(session, { transactions: [route.transaction_id], orders: [target] });
       if (command.own) await this.repository.assertOwner(command.actorId!, target, session);
+      // US-68-TC12: Member tự hủy khi còn lần thanh toán VNPAY chưa rõ kết quả → 409 (hết hạn giữ hàng vẫn chạy như cũ).
+      if (command.own) await this.inProgress.assertNone(route.transaction_id, session);
       const row = await this.repository.order(target, session);
       if (!row) throw orderIntegrityError();
       const transaction = await this.repository.transaction(row.transaction_id, session), items = await this.repository.lines(target, session);

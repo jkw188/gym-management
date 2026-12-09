@@ -46,7 +46,8 @@ export class MeSalesService {
     if (!isOwnSelfServiceRequest(sale, transaction, accountId)) {
       throw new ApplicationError(403, 'FORBIDDEN', 'Yêu cầu này do quầy tạo, hãy liên hệ nhân viên để hủy');
     }
-    return this.sales.cancel(accountId, saleId, dto, key);
+    // US-68-TC12: selfService = true để chặn tự hủy khi còn lần thanh toán VNPAY chưa rõ kết quả.
+    return this.sales.cancel(accountId, saleId, dto, key, true);
   }
 
   // US-18-TC07: hướng dẫn thanh toán của giao dịch của chính mình; số tiền và mã lấy từ giao dịch trên server.

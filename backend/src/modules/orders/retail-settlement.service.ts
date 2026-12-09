@@ -17,6 +17,7 @@ import { Invoice } from '../payments/schemas/invoice.schema';
 import { Payment } from '../payments/schemas/payment.schema';
 import { Transaction } from '../payments/schemas/transaction.schema';
 import { actorIdOf, toAppliedPayment, VerifiedPayment } from '../payments/settlement.types';
+import { PaymentInProgressService } from '../payments/payment-in-progress.service';
 import { assertOrderIntegrity, orderConflict, orderIntegrityError } from './order.policy';
 import { Order } from './order.schema';
 import { OrdersRepository } from './orders.repository';
@@ -31,7 +32,8 @@ export class RetailSettlementService {
     private readonly transactions: TransactionRunner, private readonly accounts: ReceivingAccountPolicy,
     private readonly notifications: NotificationsService, private readonly clock: ServerClock,
     @InjectModel('Payment') private readonly payments: Model<Payment>, @InjectModel('Invoice') private readonly invoices: Model<Invoice>,
-    @InjectModel('Transaction') private readonly transactionModel: Model<Transaction>) {}
+    @InjectModel('Transaction') private readonly transactionModel: Model<Transaction>,
+    private readonly inProgress: PaymentInProgressService) {}
   async review(id: Types.ObjectId, input: PaymentReviewDto, session?: ClientSession): Promise<RetailPaymentReview> {
     if (!session) return this.transactions.run(current => this.review(id, input, current));
     const transaction = await this.repository.transaction(id, session);
@@ -60,6 +62,8 @@ export class RetailSettlementService {
     const route = await this.repository.connection.db!.collection<Order>('orders').findOne({ transaction_id: id }, { session });
     if (!route) throw orderIntegrityError();
     await this.guards.acquire(session, { members: route.member_id ? [route.member_id] : [], transactions: [id], orders: [route._id] });
+    // US-68-TC12: còn lần thanh toán VNPAY chưa rõ kết quả thì Staff không thu tay chen vào.
+    await this.inProgress.assertNone(id, session);
     const order = await this.repository.order(route._id, session), transaction = await this.repository.transaction(id, session);
     if (!order || !transaction) throw orderIntegrityError();
     const result = await this.review(id, input, session);

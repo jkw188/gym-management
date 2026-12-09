@@ -92,6 +92,8 @@ const OPERATION_ROLES: Record<Operation, RoleCode[]> = {
   CART_REMOVE_ITEM: ACCESS_POLICY['cart.writeOwn'].roles,
   // US-41: key tạo đơn website chỉ MEMBER tra cứu được, theo quyền orders.createOwn.
   ORDER_CREATE_WEBSITE: ACCESS_POLICY['orders.createOwn'].roles,
+  // US-68 bước 4 (D01): key tạo lần thanh toán VNPAY chỉ MEMBER tra cứu được, theo quyền payments.vnpayOwn.
+  VNPAY_ATTEMPT_CREATE: ACCESS_POLICY['payments.vnpayOwn'].roles,
 };
 
 // Số lần thử lại khi hai request cùng key chạy đua và request này thua ở unique index.

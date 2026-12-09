@@ -17,6 +17,7 @@ import { PaymentsQueryRepository } from './payments-query.repository';
 import { parseTransactionId } from './payments-query.service';
 import { SettlementRepository } from './settlement.repository';
 import { actorIdOf, toAppliedPayment, VerifiedPayment } from './settlement.types';
+import { PaymentInProgressService } from './payment-in-progress.service';
 import { Transaction } from './schemas/transaction.schema';
 import { RetailSettlementService } from '../orders/retail-settlement.service';
 @Injectable()
@@ -24,7 +25,7 @@ export class SettlementService {
   constructor(private readonly commands: IdempotencyService, private readonly query: PaymentsQueryRepository,
     private readonly repository: SettlementRepository, private readonly review: PaymentReviewService,
     private readonly activation: SaleActivation, private readonly notifications: NotificationsService, private readonly clock: ServerClock,
-    private readonly retail: RetailSettlementService) {}
+    private readonly retail: RetailSettlementService, private readonly inProgress: PaymentInProgressService) {}
 
   async confirm(actorId: string, id: string, input: PaymentReviewDto, key: string) {
     const transactionId = parseTransactionId(id);
@@ -42,6 +43,8 @@ export class SettlementService {
         if (!await this.repository.member(transaction.member_id, session)) throw new ApplicationError(404, 'NOT_FOUND', 'Không tìm thấy hội viên');
         // Phần riêng của Staff: kiểm căn cứ và số tiền, chạy SAU khi đã khóa member → transaction.
         return this.settleServiceSaleWithinSession(session, transaction, sale, async verifiedAt => {
+          // US-68-TC12: còn lần thanh toán VNPAY chưa rõ kết quả thì Staff không thu tay chen vào.
+          await this.inProgress.assertNone(transactionId, session);
           const review = await this.review.review(id, input, session);
           if (!review.canConfirm) {
             const code = review.blockingCodes[0] ?? 'INVALID_TRANSACTION_STATE';

@@ -29,10 +29,12 @@ import { PosController } from './pos.controller';
 import { WebsiteOrderController } from './website-order.controller';
 import { CartModule } from '../cart/cart.module';
 import { MembersDataModule } from '../members/members-data.module';
+// US-68 bước 4: kiểm PAYMENT_IN_PROGRESS ở thu tay, late-receipt, Member tự hủy đơn.
+import { PaymentAttemptsDataModule } from '../payments/payment-attempts-data.module';
 
 // Cấu hình NestJS (US-41, dùng chung US-42–45/53): module đơn hàng – model orders/items/events, báo giá, tạo đơn POS/WEBSITE, thu RETAIL, hủy, bàn giao.
 // US-41 cần CartModule (đọc/xóa giỏ) và MembersDataModule (tìm Member của account đang đăng nhập).
-@Module({ imports: [TransactionModule, OperationsModule, NotificationsModule, InventoryModule, RefundsModule, CartModule, MembersDataModule,
+@Module({ imports: [TransactionModule, OperationsModule, NotificationsModule, InventoryModule, RefundsModule, CartModule, MembersDataModule, PaymentAttemptsDataModule,
   JwtModule.register({}), MongooseModule.forFeature([...ORDER_MODELS, { name: 'Payment', schema: PaymentSchema },
     { name: 'Transaction', schema: TransactionSchema }, { name: 'Invoice', schema: InvoiceSchema }])],
   controllers: [OrdersController, OrderCancellationController, MeOrdersController, PosController, WebsiteOrderController],
