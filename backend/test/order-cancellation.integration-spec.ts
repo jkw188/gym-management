@@ -370,4 +370,24 @@ describe('US-45: cancellation, expiry, late receipts and refund obligations on r
     await db().collection('refunds').updateOne({ _id: new ObjectId(response.body.refundId) }, { $set: { status: 'SUCCEEDED', refunded_at: new Date(NOW) } });
     rows.refunds = await db().collection('refunds').find().toArray(); expect(assertCommittedRows(rows)).toMatchObject({ gross: '50000', paidRefunds: '50000', cash: '0' });
   });
+  // US-68 bước 4 (spec US-68-F10): khi transaction còn một lần thanh toán VNPAY chưa rõ kết quả, không cho đường thu/hủy khác chen vào.
+  // Lần thử được ghi thẳng DB vì bước 4 chỉ mở API tạo attempt cho gói REGISTER, chưa cho đơn bán lẻ (bước 8).
+  async function unknownAttempt(transactionId: ObjectId) {
+    const attemptId = new ObjectId();
+    await db().collection('payment_attempts').insertOne({ _id: attemptId, id: attemptId, transaction_id: transactionId, owner_account_id: new ObjectId(member.id),
+      provider: 'VNPAY', environment: 'SANDBOX', merchant_code: 'GYMTEST1', merchant_ref: String(attemptId), expected_amount: Decimal128.fromString('50000'),
+      status: 'UNKNOWN', expires_at: new Date(Date.parse(NOW) + 900000), create_date: '20351115000000', version: new Int32(0),
+      reconciliation_state: 'SCHEDULED', reconcile_count: new Int32(0), client_key: randomUUID(), created_at: new Date(NOW) });
+  }
+  it('US-68-TC12: Staff ghi late-receipt khi attempt VNPAY UNKNOWN → 409 PAYMENT_IN_PROGRESS, không ghi payment/refund', async () => {
+    const row = await fixture({ paid: false }); await cancel(row.id).expect(200);
+    await unknownAttempt(row.transactionId); const before = await snapshot();
+    const response = await late(row.id).expect(409); expect(response.body.error.code).toBe('PAYMENT_IN_PROGRESS');
+    expect(await snapshot()).toEqual(before);
+  });
+  it('US-68-TC12: Member tự hủy đơn khi attempt VNPAY UNKNOWN → 409 PAYMENT_IN_PROGRESS, đơn và transaction giữ nguyên', async () => {
+    const row = await fixture({ paid: false }); await unknownAttempt(row.transactionId); const before = await snapshot();
+    const response = await cancel(row.id, 0, randomUUID(), member, true).expect(409); expect(response.body.error.code).toBe('PAYMENT_IN_PROGRESS');
+    expect(await snapshot()).toEqual(before);
+  });
 });
