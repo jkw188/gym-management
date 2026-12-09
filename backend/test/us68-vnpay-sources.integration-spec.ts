@@ -327,7 +327,7 @@ describe('US-68 bước 8 – VNPAY cho RENEW/UPGRADE và đơn bán lẻ WEBSIT
 
     await expectExcessKept(offer.transactionId);
     expect(await countOf('memberships', { service_sale_id: oid(offer.saleId) })).toBe(1);
-    expect(await countOf('memberships', { member_id: oid(world.memberId), status: 'SUPERSEDED' })).toBe(1);
+    expect((await findById('memberships', offer.source.membershipId)).status).toBe('SUPERSEDED');
   });
 
   it('US-68-TC14: đơn WEBSITE nhận hai receipt → khoản sau UNAPPLIED + refund EXCESS; Staff vẫn chuẩn bị và bàn giao được (khoản UNAPPLIED không chặn luồng gốc)', async () => {
