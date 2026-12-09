@@ -23,6 +23,9 @@ import { MembersDataModule } from '../members/members-data.module';
 import { PaymentAttemptsDataModule } from './payment-attempts-data.module';
 import { VnpayAttemptsController } from './vnpay-attempts.controller';
 import { VnpayAttemptsService } from './vnpay-attempts.service';
+import { GatewayCallbackService } from './gateway-callback.service';
+import { VnpayIpnController } from './vnpay-ipn.controller';
+import { VnpayIpnService } from './vnpay-ipn.service';
 
 @Module({
   // US-68 bước 4: PaymentAttemptsDataModule (payment_attempts), MembersDataModule (account → member của Member đang đăng nhập).
@@ -33,9 +36,9 @@ import { VnpayAttemptsService } from './vnpay-attempts.service';
     { name: 'Invoice', schema: InvoiceSchema }, { name: 'ServiceSale', schema: ServiceSaleSchema },
     { name: 'Membership', schema: MembershipSchema },
   ])],
-  controllers: [TransactionsController, InvoicesController, VnpayAttemptsController],
+  controllers: [TransactionsController, InvoicesController, VnpayAttemptsController, VnpayIpnController],
   providers: [PaymentsQueryRepository, PaymentsQueryService, PaymentReviewService, SettlementRepository, SettlementService, InvoicesService,
-    VnpayAttemptsService],
+    VnpayAttemptsService, GatewayCallbackService, VnpayIpnService],
   exports: [PaymentReviewService],
 })
 export class PaymentsModule {}

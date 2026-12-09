@@ -17,6 +17,10 @@ export interface VerifiedPayment {
   evidenceNote?: string;
   receivingAccountCode?: string;
   bankReference?: string;
+  // US-68-F08 (bước 5): chỉ có khi cổng VNPAY xác nhận.
+  providerTransactionNo?: string; // vnp_TransactionNo
+  providerAttemptId?: Types.ObjectId; // payment_attempts._id
+  providerBankCode?: string;      // vnp_BankCode
 }
 
 // Document payment SUCCEEDED + APPLIED để ghi vào MongoDB. verified_by chỉ có khi nhân viên xác nhận.
@@ -29,6 +33,9 @@ export function toAppliedPayment(paymentId: Types.ObjectId, transactionId: Types
     verified_at: payment.verifiedAt, paid_at: payment.paidAt, created_at: payment.verifiedAt,
     ...(payment.evidenceNote ? { evidence_note: payment.evidenceNote } : {}),
     ...(payment.receivingAccountCode ? { receiving_account_code: payment.receivingAccountCode, bank_reference: payment.bankReference } : {}),
+    ...(payment.providerTransactionNo ? { provider_transaction_no: payment.providerTransactionNo } : {}),
+    ...(payment.providerAttemptId ? { provider_attempt_id: payment.providerAttemptId } : {}),
+    ...(payment.providerBankCode ? { provider_bank_code: payment.providerBankCode } : {}),
   };
 }
 
