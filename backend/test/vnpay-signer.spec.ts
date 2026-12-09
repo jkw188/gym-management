@@ -2,7 +2,7 @@
 // Test tự tính chữ ký độc lập bằng node:crypto theo quy tắc VNPAY PAY 2.1.0 (spec US-68-F03), không dùng lại code nghiệp vụ.
 import { createHmac } from 'node:crypto';
 import {
-  buildPaymentUrl, formatVnpayDate, fromVnpayAmount, parseVnpayDate, signParams, toVnpayAmount, verifyQuery,
+  buildOrderInfo, buildPaymentUrl, formatVnpayDate, fromVnpayAmount, parseVnpayDate, signParams, toVnpayAmount, verifyQuery,
 } from '../src/modules/payments/vnpay-signer';
 import { readVnpayConfig } from '../src/modules/payments/vnpay.config';
 
@@ -152,5 +152,23 @@ describe('US-68 bước 1 – cấu hình chỉ cho Sandbox (AC05)', () => {
 
   it('US-68-TC24: host giả dạng sandbox (sandbox.vnpayment.vn.evil.com) bị từ chối', () => {
     expect(() => readVnpayConfig({ ...sandboxEnv(), VNPAY_PAY_URL: 'https://sandbox.vnpayment.vn.evil.com/paymentv2/vpcpay.html' })).toThrow();
+  });
+});
+
+describe('US-68 bước 1 – nội dung vnp_OrderInfo (F03)', () => {
+  it('US-68-TC01: mã giao dịch TX-<hex> bị bỏ dấu - → "Thanh toan giao dich TX<hex>"', () => {
+    expect(buildOrderInfo('TX-6b18f34edcc55c6ba74aca1f')).toBe('Thanh toan giao dich TX6b18f34edcc55c6ba74aca1f');
+  });
+  it('US-68-TC01: bỏ dấu tiếng Việt (kể cả đ/Đ) trong mã', () => {
+    expect(buildOrderInfo('Đơn-đặc-biệt')).toBe('Thanh toan giao dich Dondacbiet');
+  });
+  it("US-68-TC01: bỏ các ký tự encodeURIComponent để nguyên mà VNPAY encode (! ' ( ) * ~) và ký tự đặc biệt khác", () => {
+    expect(buildOrderInfo("GD!'()*~#&=+/0001")).toBe('Thanh toan giao dich GD0001');
+  });
+  it('US-68-TC01: gộp nhiều khoảng trắng thành một và bỏ khoảng trắng hai đầu', () => {
+    expect(buildOrderInfo('  GD   0001  ')).toBe('Thanh toan giao dich GD 0001');
+  });
+  it('US-68-TC01: kết quả chỉ còn chữ, số và khoảng trắng', () => {
+    expect(buildOrderInfo('TX-ab_c.12@3')).toMatch(/^[A-Za-z0-9 ]+$/);
   });
 });

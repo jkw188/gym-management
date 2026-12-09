@@ -93,7 +93,8 @@ describe('US-68 bước 4 – tạo lần thanh toán VNPAY cho gói REGISTER v�
     expect(params).toMatchObject({
       vnp_Version: '2.1.0', vnp_Command: 'pay', vnp_TmnCode: TMN_CODE, vnp_Amount: '50000000', vnp_CurrCode: 'VND',
       vnp_Locale: 'vn', vnp_OrderType: 'other', vnp_TxnRef: attempt.merchant_ref, vnp_ReturnUrl: RETURN_URL,
-      vnp_OrderInfo: `Thanh toan giao dich ${transaction!.code}`,
+      // Spec F03 (1.3-kit): mã giao dịch bỏ ký tự đặc biệt, ví dụ TX-abc → TXabc.
+      vnp_OrderInfo: `Thanh toan giao dich ${String(transaction!.code).replace(/[^A-Za-z0-9]/g, '')}`,
     });
     expect(params.vnp_IpAddr).toEqual(expect.any(String));
     expect(params.vnp_IpAddr).not.toBe('');
