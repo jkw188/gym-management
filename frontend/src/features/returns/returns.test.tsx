@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { apiClient, ApiError } from '../../api/client';
@@ -32,6 +33,15 @@ async function fillPayout() {
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }));
 }
 describe('US46 UI', () => {
+  it('tự tải điều kiện trả hàng và lọc lịch sử theo đơn từ liên kết', async () => {
+    const history = vi.spyOn(returnsApi, 'list').mockResolvedValue({ items: [], total: 0, totalPages: 0 });
+    const find = vi.spyOn(returnsApi, 'eligibility').mockResolvedValue(eligibility);
+    render(<MemoryRouter initialEntries={[`/staff/returns?orderId=${id}`]}><ReturnsPage /></MemoryRouter>);
+    await screen.findByText(/Còn trả: 1\/2/);
+    expect(screen.getByLabelText('ID đơn gốc')).toHaveProperty('value', id);
+    expect(find).toHaveBeenCalledWith(id, expect.any(AbortSignal));
+    expect(history).toHaveBeenCalledWith(expect.objectContaining({ orderId: id }), expect.any(AbortSignal));
+  });
   it('routes only Staff/Admin to returns', () => {
     expect(resolveReturnTo('/staff/returns', 'STAFF')).toBe('/staff/returns');
     expect(resolveReturnTo('/admin/returns', 'ADMIN')).toBe('/admin/returns');
@@ -40,8 +50,9 @@ describe('US46 UI', () => {
   it('receives actual condition with snapshot version, keeps goods and money wording separate', async () => {
     vi.spyOn(returnsApi, 'list').mockResolvedValue({ items: [], total: 0, totalPages: 0 }); vi.spyOn(returnsApi, 'eligibility').mockResolvedValue(eligibility);
     const send = vi.spyOn(apiClient, 'request').mockResolvedValue({ returnId: id, refundId, amount: '25000', refundState: 'PENDING', movementIds: [], orderVersion: 4 });
-    render(<ReturnsPage />); await screen.findByText('Chưa có phiếu trả phù hợp.'); await fillReturn();
+    render(<MemoryRouter initialEntries={['/staff/returns']}><ReturnsPage /></MemoryRouter>); await screen.findByText('Chưa có phiếu trả phù hợp.'); await fillReturn();
     await screen.findByText('Đã nhận hàng trả. Khoản hoàn được đối soát và xác minh thực chi riêng.');
+    expect(screen.getByRole('link', { name: 'Mở nghĩa vụ hoàn tiền' }).getAttribute('href')).toBe(`/staff/refunds?refundId=${refundId}`);
     expect(send).toHaveBeenCalledOnce(); const input = send.mock.calls[0][1]!;
     expect(JSON.parse(input.body as string)).toMatchObject({ version: 3, items: [{ orderItemId: itemId, quantity: 1, restockable: false, conditionNote: 'Hộp bị hỏng, không bán lại được' }] });
     expect(sessionStorage.length).toBe(0);
@@ -67,7 +78,7 @@ describe('US46 UI', () => {
     vi.spyOn(apiClient, 'getSnapshot').mockImplementation(() => auth);
     vi.spyOn(apiClient, 'subscribe').mockImplementation(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; });
     vi.spyOn(returnsApi, 'list').mockResolvedValue({ items: [], total: 0, totalPages: 0 }); vi.spyOn(returnsApi, 'eligibility').mockResolvedValue(eligibility);
-    render(<ReturnsPage />); await screen.findByText('Chưa có phiếu trả phù hợp.');
+    render(<MemoryRouter initialEntries={['/staff/returns']}><ReturnsPage /></MemoryRouter>); await screen.findByText('Chưa có phiếu trả phù hợp.');
     fireEvent.change(screen.getByLabelText('ID đơn gốc'), { target: { value: id } }); await userEvent.click(screen.getByRole('button', { name: 'Tìm đơn gốc' })); await screen.findByText(/Còn trả: 1\/2/);
     fireEvent.change(screen.getByLabelText('Tình trạng SKU1'), { target: { value: 'Nội dung chỉ nhân viên cũ thấy' } });
     act(() => { actor = 'new'; auth = { ...auth, user: { ...auth.user, id: actor } }; listeners.forEach(listener => listener()); });

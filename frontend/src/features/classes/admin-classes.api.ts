@@ -7,7 +7,7 @@ export interface AdminClass extends Omit<PublicSession, 'status'> {
   createdBy: string; updatedBy: string; publishedAt?: string; cancelledAt?: string; cancellationReason?: string;
 }
 export interface ClassInput { title: string; trainerId: string; subjectCode: string; location: string; startAt: string; endAt: string }
-export interface ClassQuery { fromDate: string; toDate: string; trainerId?: string; subjectCode?: string; status?: string; page: number }
+export interface ClassQuery { fromDate: string; toDate: string; trainerId?: string; subjectCode?: string; status?: string; page: number; limit?: number }
 export interface AdminClassPage { items: AdminClass[]; total: number; totalPages: number; page: number; limit: number }
 export type ClassCommand =
   | { operation: 'PUBLIC_SESSION_CREATE'; input: ClassInput }
@@ -18,7 +18,7 @@ const base = '/admin/public-sessions';
 export const adminClassesApi = {
   list(query: ClassQuery, signal?: AbortSignal) {
     const params = new URLSearchParams();
-    Object.entries(query).forEach(([key, value]) => { if (value !== '') params.set(key, String(value)); });
+    Object.entries(query).forEach(([key, value]) => { if (value !== undefined && value !== '') params.set(key, String(value)); });
     return apiClient.request<AdminClassPage>(`${base}?${params}`, { signal });
   },
   detail: (id: string) => apiClient.request<AdminClass>(`${base}/${encodeURIComponent(id)}`),

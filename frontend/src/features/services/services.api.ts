@@ -30,6 +30,7 @@ export interface ServicesQuery {
   minPrice: string;
   maxPrice: string;
   page: number;
+  limit?: number;
 }
 
 export const servicesApi = {
@@ -41,6 +42,7 @@ export const servicesApi = {
     if (query.minPrice) params.set('minPrice', query.minPrice);
     if (query.maxPrice) params.set('maxPrice', query.maxPrice);
     if (query.page > 1) params.set('page', String(query.page));
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
     const text = params.toString();
     return apiGet<PublicPlanPage>(text ? `/catalog/plans?${text}` : '/catalog/plans');
   },

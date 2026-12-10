@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { ApiError, apiClient } from '../../api/client';
 import type { MemberMembership } from '../members/members.api';
 import { salesApi, type SaleDetail } from './sales.api';
@@ -140,11 +140,12 @@ export function ServiceUpgradePanel({ memberId, source, onLockedChange, onRefres
     {result && <div><h5>{result.transactionCode}</h5>{result.quote && <QuoteDetails quote={result.quote} />}
       {result.transactionStatus === 'PENDING' && <><p>Đề nghị chờ thu — gói nguồn và lịch PT chưa chuyển.</p>
         {result.quote && now >= Date.parse(result.quote.quoteExpiresAt) && <p role="alert">{guidance.QUOTE_EXPIRED}</p>}
-        <p>Tìm {result.transactionCode} để đối chiếu/thu. Hủy chờ qua mục đăng ký gói, có lý do; hết hạn không tự hủy.</p>
-        <Link to={`/${apiClient.getSnapshot().user?.roleCode === 'ADMIN' ? 'admin' : 'staff'}/transactions`}>Đối chiếu và thu nâng cấp</Link></>}
+        <p>Hủy chờ qua mục đăng ký gói. Hết hạn báo giá không tự hủy đề nghị.</p>
+        <OperationsRecordLink record="transaction" id={result.transactionId} backParams={{ tab: 'memberships' }}>Đối chiếu và thu nâng cấp</OperationsRecordLink></>}
       {result.transactionStatus === 'SETTLED' && <><p>Đã thay thế gói nguồn (SUPERSEDED); kỳ mới: {result.startDate} → {result.endDate}</p>
         <p>Buổi đã dùng mang sang: {result.carriedSessionsUsed ?? 0}. COMPLETED/CANCELLED vẫn giữ gói cũ.</p>
-        <p>Membership mới: {result.membershipId} · Chứng từ: {result.invoiceNumber ?? result.invoiceId}</p></>}
+        <p>Membership mới: {result.membershipId} · Chứng từ: {result.invoiceNumber ?? result.invoiceId}</p>
+        <OperationsRecordLink record="invoice" id={result.invoiceId} backParams={{ tab: 'memberships' }}>Xem chứng từ nâng cấp</OperationsRecordLink></>}
       {result.transactionStatus === 'CANCELLED' && <p>Đề nghị đã hủy; gói nguồn giữ nguyên.</p>}
       <button type="button" disabled={busy || !!command} onClick={() => void run(async () => accepted(await salesApi.detail(result.saleId)))}>Tải kết quả chuyển gói</button>
     </div>}

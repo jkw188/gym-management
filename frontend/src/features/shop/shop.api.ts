@@ -36,6 +36,8 @@ export interface ShopQuery {
   q: string;
   categoryId: string;
   availability: string;
+  page?: number;
+  limit?: number;
 }
 
 export const shopApi = {
@@ -45,12 +47,15 @@ export const shopApi = {
     if (query.q) params.set('q', query.q);
     if (query.categoryId) params.set('categoryId', query.categoryId);
     if (query.availability) params.set('availability', query.availability);
+    if (query.page !== undefined && query.page > 1) params.set('page', String(query.page));
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
     const text = params.toString();
     return apiGet<PublicPage<PublicProduct>>(text ? `/products?${text}` : '/products');
   },
   // Lấy tối đa 100 danh mục cho ô chọn (limit tối đa của API).
-  listCategories() {
-    return apiGet<PublicPage<PublicCategory>>('/categories?limit=100');
+  listCategories(page = 1, signal?: AbortSignal) {
+    const pagination = page === 1 ? '' : `&page=${page}`;
+    return apiGet<PublicPage<PublicCategory>>(`/categories?limit=100${pagination}`, signal);
   },
   detail(id: string) {
     return apiGet<PublicProduct>(`/products/${encodeURIComponent(id)}`);

@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,8 +40,25 @@ async function fillCash() {
 }
 
 describe('US21 staff lookup and manual review', () => {
+  it('tải thẳng chứng từ từ liên kết và nối lại đơn bán lẻ', async () => {
+    const invoiceId = 'e'.repeat(24), orderId = 'f'.repeat(24);
+    const invoice = vi.spyOn(paymentsApi, 'invoice').mockResolvedValue({ id: invoiceId, invoiceNo: 'INV-001', issuedAt: item.createdAt,
+      totalAmount: item.amountDue, buyerSnapshot: 'Nguyễn An', transactionId: item.id, transactionCode: item.code, serviceLine: null,
+      orderId, orderCode: 'ORD-001', orderStatus: 'COMPLETED' });
+    render(<MemoryRouter initialEntries={[`/staff/transactions?invoiceId=${invoiceId}`]}><TransactionsPage /></MemoryRouter>);
+    await screen.findByRole('heading', { name: 'Chứng từ INV-001' });
+    expect(invoice).toHaveBeenCalledWith(invoiceId);
+    expect(screen.getByRole('link', { name: 'Mở đơn hàng' }).getAttribute('href')).toBe(`/staff/orders?orderId=${orderId}`);
+  });
+  it('mở đúng giao dịch từ liên kết, kể cả khi lượt tra cứu danh sách mặc định không chứa giao dịch', async () => {
+    render(<MemoryRouter initialEntries={[`/staff/transactions?transactionId=${item.id}`]}><TransactionsPage /></MemoryRouter>);
+    const detailRegion = await screen.findByRole('region', { name: 'Chi tiết giao dịch' });
+    await within(detailRegion).findByText(/TX-001 · Chờ thu/);
+    expect(paymentsApi.detail).toHaveBeenCalledWith(item.id);
+    expect(paymentsApi.list).not.toHaveBeenCalled();
+  });
   it('TC02/14: filters pending by default, paginates real API and opens detail snapshots', async () => {
-    const user = userEvent.setup(); render(<TransactionsPage />);
+    const user = userEvent.setup(); render(<MemoryRouter initialEntries={['/staff/transactions']}><TransactionsPage /></MemoryRouter>);
     await screen.findByRole('button', { name: 'Chi tiết TX-001' });
     expect(paymentsApi.list).toHaveBeenCalledWith(expect.objectContaining({ status: 'PENDING', page: 1 }));
     await user.click(screen.getByRole('button', { name: 'Trang sau' }));
@@ -93,7 +111,7 @@ describe('US21 staff lookup and manual review', () => {
   it('TC13/14: list network error offers Retry, not empty success; free/settled transaction has no collection form', async () => {
     vi.mocked(paymentsApi.list).mockRejectedValueOnce(new ApiError('Mất kết nối'));
     vi.mocked(paymentsApi.detail).mockResolvedValue({ ...detail, transaction: { ...item, amountDue: '0', status: 'SETTLED' } });
-    render(<TransactionsPage />); const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={['/staff/transactions']}><TransactionsPage /></MemoryRouter>); const user = userEvent.setup();
     await screen.findByRole('alert'); expect(screen.queryByText('Không có giao dịch phù hợp.')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     await user.click(await screen.findByRole('button', { name: 'Chi tiết TX-001' }));
@@ -118,7 +136,7 @@ describe('US21 staff lookup and manual review', () => {
   it('clears sensitive data on logout/account change and ignores late responses', async () => {
     let resolve!: (value: TransactionDetail) => void;
     vi.mocked(paymentsApi.detail).mockImplementation(() => new Promise(done => { resolve = done; }));
-    render(<TransactionsPage />); const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={['/staff/transactions']}><TransactionsPage /></MemoryRouter>); const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Chi tiết TX-001' }));
     act(() => { snapshot = { status: 'anonymous', user: null }; notify(); });
     await act(async () => resolve(detail));

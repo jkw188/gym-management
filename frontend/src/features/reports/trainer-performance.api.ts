@@ -32,10 +32,10 @@ export type SourceKind = 'shifts' | 'attendance' | 'bookings' | 'reviews';
 export interface PerformanceDetail extends PerformanceContext {
   trainer: PerformanceTrainer; summary: PerformanceMetrics; sourcePages: Record<SourceKind, PerformancePage<PerformanceSource>>;
 }
-export interface PerformanceFilter { trainerId: string; fromDate: string; toDate: string; q: string; page: number }
-export interface SourcePages { shiftPage: number; attendancePage: number; bookingPage: number; reviewPage: number }
-function params(values: Record<string, string | number>) {
-  return new URLSearchParams(Object.entries(values).filter(([, v]) => v !== '').map(([k, v]) => [k, String(v)])).toString();
+export interface PerformanceFilter { trainerId: string; fromDate: string; toDate: string; q: string; page: number; limit?: number }
+export interface SourcePages { shiftPage: number; attendancePage: number; bookingPage: number; reviewPage: number; limit?: number }
+function params(values: Record<string, string | number | undefined>) {
+  return new URLSearchParams(Object.entries(values).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
 }
 export const trainerPerformanceApi = {
   list: (filter: PerformanceFilter, signal?: AbortSignal) => apiClient.request<PerformanceList>(`/reports/trainers/performance?${params({ ...filter })}`, { signal }),

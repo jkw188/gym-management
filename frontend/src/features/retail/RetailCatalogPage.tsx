@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useViewportList } from '../../components/useViewportList';
 import { Link } from 'react-router-dom';
 import { retailApi, type CatalogKind, type Category, type Product, type RetailPage } from './retail.api';
 import { RetailForm } from './RetailForm';
@@ -8,19 +9,21 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
   const product = kind === 'products';
   const [q, setQ] = useState(''), [search, setSearch] = useState(''), [status, setStatus] = useState(''), [categoryId, setCategoryId] = useState('');
   const [page, setPage] = useState(1), [revision, setRevision] = useState(0);
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: product ? 96 : 72 });
   const [data, setData] = useState<RetailPage<Category | Product>>(), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [categories, setCategories] = useState<RetailPage<Category>>(), [categoryPage, setCategoryPage] = useState(1), [categoryError, setCategoryError] = useState('');
   const [form, setForm] = useState<{ initial?: Category | Product } | null>(null), [notice, setNotice] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
   const opening = useRef(false), generation = useRef(0);
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError(''); setData(undefined);
-    retailApi.list(kind, { page, limit: 20, q: search, status, ...(product ? { categoryId } : {}) }, controller.signal)
+    retailApi.list(kind, { page, limit: limit ?? 20, q: search, status, ...(product ? { categoryId } : {}) }, controller.signal)
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(failure => { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Không tải được danh sách.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => { controller.abort(); generation.current++; };
-  }, [kind, page, search, status, categoryId, revision, product]);
+  }, [kind, page, search, status, categoryId, revision, product, ready, limit]);
   useEffect(() => {
     if (!product) return;
     const controller = new AbortController(); setCategoryError('');
@@ -53,12 +56,14 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
       </>}
       <button type="submit">Tìm kiếm</button><button type="button" onClick={() => setRevision(value => value + 1)}>Tải lại danh sách</button>
     </form>
+    <div className="gm-viewport-list" ref={listRef}>
     {(loading || detailLoading) && <p role="status">Đang tải…</p>}{error && <p role="alert">{error}</p>}
     {!loading && data?.items.length === 0 && <p>Không có {product ? 'sản phẩm' : 'danh mục'} phù hợp.</p>}
     {!loading && data && data.items.length > 0 && <div className="users-table-wrap"><table className="users-table"><thead><tr><th>Tên</th>{product && <><th>Ảnh</th><th>SKU / Danh mục</th><th>Giá bán</th><th>Hiệu lực bán</th></>}<th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead>
       <tbody>{data.items.map(row => <tr key={row.id}><td>{row.name}</td>{'sku' in row && <><td><RetailImage url={row.imageUrl} name={row.name} /></td><td>{row.sku}<br />{row.categoryName} ({row.categoryStatus})</td><td>{new Intl.NumberFormat('vi-VN').format(BigInt(row.price))} ₫</td><td>{row.effectiveActive ? 'Đang bán' : row.status === 'ACTIVE' ? 'Ẩn do danh mục ngừng bán' : 'Ngừng bán'}</td></>}
-        <td>{row.status}</td><td>{row.version}</td><td><button type="button" disabled={Boolean(form) || detailLoading} onClick={() => void edit(row.id)}>Sửa {row.name}</button></td></tr>)}</tbody></table></div>}
+        <td>{row.status}</td><td>{row.version}</td><td><button type="button" aria-label={`Sửa ${row.name}`} disabled={Boolean(form) || detailLoading} onClick={() => void edit(row.id)}>Sửa</button></td></tr>)}</tbody></table></div>}
     <div className="pagination"><button type="button" disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}>Trang trước</button>
       <span>Trang {page} / {data?.totalPages ?? 0} · {data?.total ?? 0} kết quả</span><button type="button" disabled={loading || !data || page >= data.totalPages} onClick={() => setPage(value => value + 1)}>Trang sau</button></div>
+    </div>
   </section>;
 }

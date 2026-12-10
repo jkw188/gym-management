@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -127,7 +128,7 @@ describe('US-23 admin UI', () => {
   it('paginates blockers, filters kind and retries a failure', async () => {
     vi.mocked(trainersApi.blockers).mockResolvedValueOnce({ ...blockers, total: 21, totalPages: 2, counts: { ...blockers.counts, BOOKING: 21 },
       items: [{ id: 'c'.repeat(24), kind: 'BOOKING', startAt: trainer.createdAt!, endAt: trainer.createdAt!, status: 'BOOKED' }] });
-    render(<TrainerBlockers trainerId={trainer.id} />);
+    render(<MemoryRouter initialEntries={['/admin/trainers']}><TrainerBlockers trainerId={trainer.id} /></MemoryRouter>);
     await screen.findByRole('link', { name: 'Mở hủy hỗ trợ' });
     vi.mocked(trainersApi.blockers).mockRejectedValueOnce(new ApiError('Lỗi tải trở ngại'));
     await userEvent.click(screen.getByRole('button', { name: 'Trở ngại sau' }));

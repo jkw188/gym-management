@@ -13,5 +13,5 @@ export const refundsApi = {
     const params = new URLSearchParams(); for (const [key, value] of Object.entries(query)) if (value !== '') params.set(key, String(value));
     return apiClient.request<{ items: RefundSummary[]; total: number; totalPages: number }>(`/refunds?${params}`, { signal });
   },
-  detail(id: string) { return apiClient.request<RefundDetail>(`/refunds/${encodeURIComponent(id)}`); },
+  detail(id: string, signal?: AbortSignal) { return apiClient.request<RefundDetail>(`/refunds/${encodeURIComponent(id)}`, { signal }); },
 };

@@ -2,6 +2,7 @@
 // Mặc định xem theo tuần (đúng spec); có thêm chế độ "Tháng" dạng cuốn lịch (ClassesMonthView).
 // Chỉ xem: không có nút đăng ký/đặt chỗ, không gửi request ghi nào (US-26-F04, TC10).
 import { useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { addDays, mondayOf, vietnamDate, vietnamTime } from '../shifts/shift-time';
 import { classesApi, type PublicSession, type PublicSessionPage, type Subject } from './classes.api';
@@ -41,6 +42,7 @@ export function ClassesPage() {
   const [subjectCode, setSubjectCode] = useState('');
   const [page, setPage] = useState(1);
   // Tăng số này để tải lại danh sách với đúng bộ lọc hiện tại (nút "Thử lại", detail 404).
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 220, headerHeight: 20, grid: { minWidth: 260, gap: 16 } });
   const [reloadCount, setReloadCount] = useState(0);
 
   const [data, setData] = useState<PublicSessionPage | null>(null);
@@ -62,7 +64,7 @@ export function ClassesPage() {
   // Tải danh sách mỗi khi bộ lọc đổi hoặc bấm tải lại.
   useEffect(() => {
     // Chế độ tháng tự tải dữ liệu trong ClassesMonthView nên không gọi danh sách tuần.
-    if (view === 'month') return;
+    if (view === 'month' || !ready) return;
     // ignore = true khi bộ lọc đã đổi tiếp: bỏ kết quả cũ về muộn.
     let ignore = false;
     setLoading(true);
@@ -70,12 +72,12 @@ export function ClassesPage() {
     // US-26-TC12: đang tải hoặc lỗi thì không hiện lớp cũ như thể còn lịch.
     setData(null);
     // US-26-TC01, TC05: tuần thứ Hai → Chủ nhật, kèm bộ môn và trang; không gửi status.
-    classesApi.list({ fromDate: weekStart, toDate: addDays(weekStart, 6), subjectCode, page })
+    classesApi.list(withListLimit({ fromDate: weekStart, toDate: addDays(weekStart, 6), subjectCode, page }, limit))
       .then(result => { if (!ignore) setData(result); })
       .catch(error => { if (!ignore) setListError(errorText(error, 'Không tải được lịch lớp.')); })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
-  }, [view, weekStart, subjectCode, page, reloadCount]);
+  }, [view, weekStart, subjectCode, page, reloadCount, ready, limit]);
 
   // US-26-TC12: mọi lần đổi bộ lọc đều đóng hộp chi tiết, xóa thông báo cũ và tăng số lượt bộ lọc.
   function startNewFilterRound() {
@@ -156,7 +158,7 @@ export function ClassesPage() {
 
     {view === 'month' && <ClassesMonthView subjectCode={subjectCode} reloadCount={reloadCount} onOpen={id => void openDetail(id)} />}
 
-    {view === 'week' && <>
+    {view === 'week' && <div className="gm-viewport-list" ref={listRef}>
     {loading && <p>Đang tải lịch lớp...</p>}
 
     {/* US-26-TC12: lỗi DB/mạng có nút thử lại, giữ nguyên bộ lọc. */}
@@ -168,7 +170,7 @@ export function ClassesPage() {
 
     {/* US-26-TC05: giữ đúng thứ tự server trả (startAt rồi id). */}
     {data && data.items.length > 0 && <ul aria-label="Danh sách lớp" className="class-list">
-      {data.items.map(session => <li key={session.id} className="shift-item">
+      {data.items.map(session => <li data-list-row key={session.id} className="shift-item">
         <SessionInfo session={session} />
         <div className="shift-item-actions">
           <button type="button" className="secondary" onClick={() => openDetail(session.id)}>Xem chi tiết</button>
@@ -181,7 +183,7 @@ export function ClassesPage() {
       <span>Trang {data.page}/{data.totalPages}</span>
       {data.page < data.totalPages && <button type="button" className="secondary" onClick={() => changePage(page + 1)}><Icon name="next" label="Trang sau" /></button>}
     </div>}
-    </>}
+    </div>}
 
     {selected && <div role="dialog" aria-modal="true" aria-labelledby="class-detail-title" className="auth-card">
       <div className="modal-head">

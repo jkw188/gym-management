@@ -6,6 +6,7 @@ import { OrderCancellation } from './OrderCancellation';
 import { cancellationApi, type CancelResult } from './order-cancellation.api';
 import { MyOrdersPage } from './MyOrdersPage';
 import { myOrdersApi, type OwnOrderDetail, type OwnOrderListItem } from './my-orders.api';
+import { MemoryRouter } from 'react-router-dom';
 import { RefundsPage } from '../refunds/RefundsPage';
 import { refundsApi } from '../refunds/refunds.api';
 import { resolveReturnTo } from '../auth/auth.routes';
@@ -96,7 +97,7 @@ describe('US-45 TC16: deliberate cancel, immutable recovery keys and financial w
     const item = { id: result.refundId!, orderId: target.id, paymentId: 'c'.repeat(24), returnId: null, source: 'CANCELLATION', reference: `RF:${result.refundId}`, amount: '50000', status: 'PENDING', createdAt: result.cancelledAt, refundedAt: null };
     const list = vi.spyOn(refundsApi, 'list').mockResolvedValueOnce({ items: [], total: 0, totalPages: 0 }).mockResolvedValueOnce({ items: [item], total: 1, totalPages: 1 });
     vi.spyOn(refundsApi, 'detail').mockResolvedValue({ ...item, createdBy: null, actorType: 'SYSTEM', orderCode: result.code, cancellationReason: 'Hết hạn giữ hàng', cancelledAt: result.cancelledAt, payment: null });
-    render(<RefundsPage />); await screen.findByText('Không có nghĩa vụ phù hợp.');
+    render(<MemoryRouter initialEntries={['/staff/refunds']}><RefundsPage /></MemoryRouter>); await screen.findByText('Không có nghĩa vụ phù hợp.');
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
     await userEvent.click(await screen.findByRole('button', { name: `Xem ${item.reference}` })); await screen.findByRole('heading', { name: item.reference });
     expect(screen.getByRole('button', { name: 'Xác nhận đã hoàn tiền' })).toHaveProperty('disabled', true); expect(list).toHaveBeenCalledTimes(2);

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { paymentsApi, type InvoiceDetail, type PaymentSettlementResult } from './payments.api';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { buyerLabel, money, paymentError, timestamp } from './payments-format';
 
-export function InvoiceDetails({ id }: { id: string }) {
-  const [open, setOpen] = useState(false);
+export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false }: { id: string; initiallyOpen?: boolean; linkToOrder?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -20,7 +21,8 @@ export function InvoiceDetails({ id }: { id: string }) {
         <h4>Chứng từ {invoice.invoiceNo}</h4><p>Giao dịch: {invoice.transactionCode}</p>
         <p>Ngày lập: {timestamp(invoice.issuedAt)} · Tổng tiền: {money(invoice.totalAmount)}</p>
         <p>Người mua lúc lập: {buyerLabel(invoice.buyerSnapshot)}</p>
-        {invoice.orderCode && <p>Đơn {invoice.orderCode} · {invoice.orderStatus}</p>}
+        {invoice.orderCode && <p>Đơn {invoice.orderCode} · {invoice.orderStatus}{' '}
+          {linkToOrder && <OperationsRecordLink record="order" id={invoice.orderId}>Mở đơn hàng</OperationsRecordLink>}</p>}
         {invoice.retailLines?.map(line => <p key={line.productId}>{line.sku} · {line.name} · {line.quantity} × {money(line.unitPrice)} = {money(line.lineTotal)}</p>)}
         {invoice.refunds?.map(refund => <p key={refund.id}>Nghĩa vụ hoàn: {money(refund.amount)} · {refund.status}</p>)}
         {invoice.serviceLine && <><p>{invoice.serviceLine.kind} · {invoice.serviceLine.planName}</p>

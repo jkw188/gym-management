@@ -1,7 +1,7 @@
 import { apiClient } from '../../api/client';
 
 export interface MembershipReportFilter {
-  asOfAt: string; kind: 'ALL' | 'GYM' | 'PT'; activity: 'ALL' | 'ACTIVE' | 'INACTIVE'; q: string; page: number;
+  asOfAt: string; kind: 'ALL' | 'GYM' | 'PT'; activity: 'ALL' | 'ACTIVE' | 'INACTIVE'; q: string; page: number; limit?: number;
 }
 export interface MembershipReportSummary {
   asOfAt: string; observedAt: string; metricVersion: string; dataQuality: 'COMPLETE' | 'PARTIAL' | 'UNAVAILABLE';
@@ -28,7 +28,7 @@ export interface MembershipReportDetail extends MembershipReportSummary {
 }
 export const membershipReportsApi = {
   members: (filter: MembershipReportFilter, signal?: AbortSignal) => {
-    const params = new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== '').map(([key, value]) => [key, String(value)]));
+    const params = new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== undefined && value !== '').map(([key, value]) => [key, String(value)]));
     return apiClient.request<MembershipReportPage>(`/reports/memberships/members?${params}`, { signal });
   },
   detail: (id: string, asOfAt: string, signal?: AbortSignal) => {

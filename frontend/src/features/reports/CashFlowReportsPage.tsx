@@ -1,8 +1,21 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { LocalViewportList } from '../../components/LocalViewportList';
 import { ApiError, apiClient } from '../../api/client';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { reportChoice, reportPage, useReportQuery } from './report-query';
 import { cashFlowApi, type CashEvent, type CashFlowDetail, type CashFlowFilter, type CashFlowPage, type CashMetrics } from './cash-flow.api';
 
-const INITIAL: CashFlowFilter = { fromDate: '', toDate: '', kind: 'ALL', paymentMethod: 'ALL', payoutMethod: 'ALL', eventType: 'ALL', q: '', page: 1 };
+const methods = ['ALL', 'CASH', 'TRANSFER'] as const;
+function readFilter(search: URLSearchParams): CashFlowFilter {
+  return {
+    fromDate: search.get('fromDate') ?? '', toDate: search.get('toDate') ?? '', q: (search.get('q') ?? '').slice(0, 120),
+    kind: reportChoice(search, 'kind', ['ALL', 'GYM', 'PT', 'RETAIL'], 'ALL'),
+    paymentMethod: reportChoice(search, 'paymentMethod', methods, 'ALL'),
+    payoutMethod: reportChoice(search, 'payoutMethod', methods, 'ALL'),
+    eventType: reportChoice(search, 'eventType', ['ALL', 'RECEIPT', 'REFUND'], 'ALL'), page: reportPage(search),
+  };
+}
 const timestamp = (value: string | null) => value ? `${new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
   dateStyle: 'short', timeStyle: 'medium', hour12: false }).format(new Date(value))} (VN)` : 'Không xác định';
 // Format the exact integer string; never coerce report totals through Number.
@@ -19,8 +32,12 @@ export function CashFlowReportsPage() {
   </section>;
 }
 function CashFlowContent() {
-  const [form, setForm] = useState(INITIAL), [filter, setFilter] = useState(INITIAL);
+  const [filter, setFilter] = useReportQuery(readFilter);
+  const [form, setForm] = useState(filter);
   const [data, setData] = useState<CashFlowPage | null>(null), [detail, setDetail] = useState<CashFlowDetail | null>(null);
+  const { listRef, limit, ready } = useViewportList(() => {
+    if (filter.page !== 1) setFilter({ ...filter, fromDate: data?.range.fromDate ?? filter.fromDate, toDate: data?.range.toDate ?? filter.toDate, page: 1 });
+  }, { rowHeight: 76, headerHeight: 78, section: true });
   const [selected, setSelected] = useState<CashEvent | null>(null);
   const [loading, setLoading] = useState(false), [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState(''), [detailError, setDetailError] = useState(''), [revision, setRevision] = useState(0);
@@ -30,14 +47,15 @@ function CashFlowContent() {
     return () => { window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); };
   }, []);
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController();
     setLoading(true); setData(null); setSelected(null); setDetail(null); setError('');
-    cashFlowApi.events(filter, controller.signal).then(result => {
+    cashFlowApi.events(withListLimit(filter, limit), controller.signal).then(result => {
       if (!controller.signal.aborted) setData(result);
     }, err => { if (!controller.signal.aborted) setError(message(err)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [filter, revision]);
+  }, [filter, revision, ready, limit]);
   useEffect(() => {
     setDetail(null); setDetailError('');
     if (!selected || !data) { setDetailLoading(false); return; }
@@ -52,7 +70,7 @@ function CashFlowContent() {
   const paginate = (page: number) => data && setFilter({ ...filter, fromDate: data.range.fromDate, toDate: data.range.toDate, page });
   return <>
     <p>Dòng tiền thực nhận và thực chi, chưa phân bổ kế toán. “Thu trừ hoàn” có thể âm; không phải lợi nhuận.</p>
-    <form onSubmit={submit}>
+    <form className="gm-viewport-filters" onSubmit={submit}>
       <label>Từ ngày (VN)<input type="date" value={form.fromDate} onChange={e => setForm({ ...form, fromDate: e.target.value })} /></label>
       <label>Đến ngày (VN)<input type="date" value={form.toDate} onChange={e => setForm({ ...form, toDate: e.target.value })} /></label>
       <small>Để trống: tháng hiện tại tới hôm nay VN. Tối đa 366 ngày.</small>
@@ -82,8 +100,12 @@ function CashFlowContent() {
         <dt>Đã hoàn</dt><dd>{money(data.totals.refundPaid)}</dd><dt>Thu trừ hoàn</dt><dd>{money(data.totals.netCash)}</dd></dl>
       <h3>Theo loại dịch vụ</h3><table aria-label="Theo loại dịch vụ"><thead><tr><th>Loại</th><th>Thu</th><th>Đã hoàn</th><th>Thu trừ hoàn</th></tr></thead>
         <tbody>{Object.entries(data.byKind).map(([kind, metrics]) => <tr key={kind}><th>{kind}</th><MoneyCells metrics={metrics} /></tr>)}</tbody></table>
-      <h3>Theo ngày Việt Nam</h3><table aria-label="Theo ngày"><thead><tr><th>Ngày</th><th>Thu</th><th>Đã hoàn</th><th>Thu trừ hoàn</th></tr></thead>
-        <tbody>{data.byDate.map(row => <tr key={row.date}><th>{row.date}{!row.isComplete && ' (chưa kết thúc)'}</th><MoneyCells metrics={row} /></tr>)}</tbody></table>
+      <h3>Theo ngày Việt Nam</h3>
+      <LocalViewportList items={data.byDate} label="dòng tiền theo ngày" rowHeight={48} headerHeight={42}>
+        {days => <table aria-label="Theo ngày"><thead><tr><th>Ngày</th><th>Thu</th><th>Đã hoàn</th><th>Thu trừ hoàn</th></tr></thead>
+          <tbody>{days.map(row => <tr key={row.date}><th>{row.date}{!row.isComplete && ' (chưa kết thúc)'}</th><MoneyCells metrics={row} /></tr>)}</tbody>
+        </table>}
+      </LocalViewportList>
       <h3>Theo phương thức thực tế</h3><table aria-label="Theo phương thức"><thead><tr><th>Phương thức</th><th>Thu</th><th>Đã hoàn</th></tr></thead>
         <tbody>{(['CASH', 'TRANSFER', 'UNKNOWN'] as const).map(method => <tr key={method}><th>{method}</th>
           <td>{money(data.byMethod.receipts[method].totals.grossReceipts)}</td><td>{money(data.byMethod.refunds[method].totals.refundPaid)}</td></tr>)}</tbody></table>
@@ -92,7 +114,9 @@ function CashFlowContent() {
           Không áp dụng kỳ ngày hoặc phương thức thu/chi; không phải số dư cuối kỳ quá khứ.</p>
         <p>{money(data.currentOutstandingRefunds.outstandingRefundAmount)} / {data.currentOutstandingRefunds.count ?? 'Không xác định'} nghĩa vụ.</p>
         {data.currentOutstandingRefunds.dataQuality !== 'COMPLETE' && <p>Phần đã biết (PARTIAL): {money(data.currentOutstandingRefunds.knownAmount)} / {data.currentOutstandingRefunds.knownCount} nghĩa vụ.</p>}
-      </section>
+      </section>      </>}
+    <div className="gm-viewport-list" ref={listRef}>
+      {data && <>
       <h3>Sự kiện nguồn</h3><p>Bộ lọc bảng: {data.eventFilter.eventType}; {data.eventFilter.q || 'không tìm kiếm'}.</p>
       {!data.items.length ? <p>Không có sự kiện phù hợp.</p> : <table aria-label="Sự kiện nguồn"><thead><tr><th>Loại</th><th>Ngày thực tế (VN)</th><th>Số tiền</th><th>Nguồn</th><th>Chi tiết</th></tr></thead>
         <tbody>{data.items.map(event => <tr key={event.eventId}><td>{event.eventType === 'RECEIPT' ? 'Thu' : 'Hoàn'} / {event.kind} / {event.method}</td>
@@ -102,6 +126,7 @@ function CashFlowContent() {
         <span>{data.total} sự kiện; trang {data.totalPages ? data.page : 0}/{data.totalPages}</span>
         <button disabled={data.page >= data.totalPages} onClick={() => paginate(data.page + 1)}>Trang sau</button></div>
     </>}
+    </div>
     {detailLoading && <p role="status">Đang tải nguồn...</p>}{detailError && <p role="alert">{detailError}</p>}
     {detail && <section aria-label="Chi tiết nguồn"><h3>Chi tiết {detail.event.eventId}</h3>
       <p>Request chi tiết có snapshot riêng, observedAt: {timestamp(detail.observedAt)}.</p>
@@ -112,6 +137,13 @@ function CashFlowContent() {
         <dt>Đơn hàng</dt><dd>{detail.event.orderCode} ({detail.event.orderId ?? 'Không có'})</dd>
         <dt>Phiếu trả</dt><dd>{detail.event.returnId ?? 'Không có'}</dd><dt>Chứng từ</dt>
         <dd>{detail.event.invoiceCode ?? detail.event.invoiceId ?? 'Không có hóa đơn'}</dd></dl>
+      <div className="user-actions">
+        <OperationsRecordLink record="transaction" id={detail.event.transactionId}>Mở giao dịch</OperationsRecordLink>
+        <OperationsRecordLink record="invoice" id={detail.event.invoiceId}>Xem chứng từ</OperationsRecordLink>
+        <OperationsRecordLink record="order" id={detail.event.orderId}>Mở đơn hàng</OperationsRecordLink>
+        <OperationsRecordLink record="return" id={detail.event.returnId}>Mở phiếu trả</OperationsRecordLink>
+        <OperationsRecordLink record="refund" id={detail.event.refundId}>Mở nghĩa vụ hoàn tiền</OperationsRecordLink>
+      </div>
       {!!detail.event.warningCodes.length && <p role="alert">Nguồn cần đối chiếu: {detail.event.warningCodes.join(', ')}</p>}
     </section>}
   </>;

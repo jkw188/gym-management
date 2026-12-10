@@ -18,8 +18,8 @@ export const trainersApi = {
     return apiClient.request<TrainerPage<TrainerSummary>>(`/trainers?${params}`, { signal });
   },
   detail: (id: string, signal?: AbortSignal) => apiClient.request<Trainer>(path(id), { signal }),
-  blockers(id: string, page = 1, kind = '', signal?: AbortSignal) {
-    const params = new URLSearchParams({ page: String(page), limit: '20' });
+  blockers(id: string, page = 1, kind = '', signal?: AbortSignal, limit = 20) {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (kind) params.set('kind', kind);
     return apiClient.request<BlockerPage>(`${path(id)}/deactivation-blockers?${params}`, { signal });
   },

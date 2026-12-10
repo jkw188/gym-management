@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError, apiClient } from '../../api/client';
 import { formatAsOf } from '../pt-bookings/pt-booking-format';
 import type { AttendanceSource, BookingSource } from '../trainer-activity/trainer-activity.api';
@@ -52,6 +53,10 @@ function PerformanceContent() {
   const [form, setForm] = useState(INITIAL), [filter, setFilter] = useState(INITIAL);
   const [list, setList] = useState<PerformanceList | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(''), [pages, setPages] = useState(PAGES);
+  const { listRef, limit, ready } = useViewportList(() => {
+    if (filter.page !== 1) setFilter({ ...filter, fromDate: list?.range.fromDate ?? filter.fromDate, toDate: list?.range.toDate ?? filter.toDate, page: 1 });
+  }, { rowHeight: 135, headerHeight: 72, section: true });
+  const sources = useViewportList(() => setPages(PAGES), { rowHeight: 145, headerHeight: 72, section: true, grouped: true });
   const [detail, setDetail] = useState<PerformanceDetail | null>(null), [detailError, setDetailError] = useState(''), [detailLoading, setDetailLoading] = useState(false);
   const [revision, setRevision] = useState(0), [source, setSource] = useState<PerformanceSource | null>(null);
   const [sourceState, setSourceState] = useState<{ loading: boolean; error: string; data: AttendanceSource | BookingSource | AdminReview | null }>({ loading: false, error: '', data: null });
@@ -61,20 +66,21 @@ function PerformanceContent() {
     return () => { window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); };
   }, []);
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError(''); setList(null); setDetail(null); setSource(null);
-    trainerPerformanceApi.list(filter, controller.signal).then(data => { if (!controller.signal.aborted) setList(data); })
+    trainerPerformanceApi.list(withListLimit(filter, limit), controller.signal).then(data => { if (!controller.signal.aborted) setList(data); })
       .catch(e => { if (!controller.signal.aborted) setError(errorText(e)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [filter, revision]);
+  }, [filter, revision, ready, limit]);
   useEffect(() => {
     const controller = new AbortController(); setDetail(null); setDetailError(''); setDetailLoading(false); setSource(null);
-    if (list && selected) {
+    if (list && selected && sources.ready) {
       setDetailLoading(true);
-      trainerPerformanceApi.detail(selected, list.range, pages, controller.signal).then(data => { if (!controller.signal.aborted) setDetail(data); })
+      trainerPerformanceApi.detail(selected, list.range, withListLimit(pages, sources.limit), controller.signal).then(data => { if (!controller.signal.aborted) setDetail(data); })
         .catch(e => { if (!controller.signal.aborted) setDetailError(errorText(e)); }).finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
     }
     return () => controller.abort();
-  }, [selected, list, pages]);
+  }, [selected, list, pages, sources.ready, sources.limit]);
   useEffect(() => {
     const controller = new AbortController(); setSourceState({ loading: !!source, error: '', data: null });
     if (source) Promise.resolve().then(() => trainerPerformanceApi.source(source, controller.signal)).then(data => { if (!controller.signal.aborted) setSourceState({ loading: false, error: '', data }); })
@@ -84,7 +90,7 @@ function PerformanceContent() {
   function apply(event: FormEvent) { event.preventDefault(); setSelected(''); setPages(PAGES); setFilter({ ...form, page: 1 }); }
   function changePage(page: number) { if (list) setFilter({ ...filter, fromDate: list.range.fromDate, toDate: list.range.toDate, page }); }
   return <>
-    <form onSubmit={apply}>
+    <form className="gm-viewport-filters" onSubmit={apply}>
       <label>Từ ngày (VN)<input type="date" value={form.fromDate} onChange={e => setForm({ ...form, fromDate: e.target.value })} /></label>
       <label>Đến ngày (VN)<input type="date" value={form.toDate} onChange={e => setForm({ ...form, toDate: e.target.value })} /></label>
       <label>Mã PT (để trống xem tất cả)<input value={form.trainerId} onChange={e => setForm({ ...form, trainerId: e.target.value.trim() })} /></label>
@@ -98,7 +104,9 @@ function PerformanceContent() {
       <p>Kỳ đang hiển thị: {list.range.fromDate} – {list.range.toDate}; quan sát lúc {time(list.observedAt)}; {list.metricVersion}.</p>
       <p>Bộ lọc đang hiển thị: PT {list.filter.trainerId ?? 'Tất cả'}; tìm trong bảng: {list.filter.q || 'Không lọc'}.</p>
       {list.range.isOngoing && <p>Kỳ chưa kết thúc; chỉ tính tới {time(list.range.effectiveTo)}.</p>}
-      <h3>Tổng toàn tập báo cáo</h3><Summary value={list.totals} />
+      <h3>Tổng toàn tập báo cáo</h3><Summary value={list.totals} />      </>}
+    <div className="gm-viewport-list" ref={listRef}>
+      {list && <>
       {list.items.length === 0 ? <p>Không có PT phù hợp.</p> : <table aria-label="Hiệu suất theo PT"><thead><tr>
         <th>PT</th><th>Giờ ca</th><th>Giờ ca hoàn tất</th><th>Giờ buổi / số buổi</th><th>Giờ công</th><th>Sử dụng ca</th><th>Đánh giá</th><th>Nguồn</th>
       </tr></thead><tbody>{list.items.map(row => <tr key={row.id}>
@@ -110,10 +118,13 @@ function PerformanceContent() {
       </tr>)}</tbody></table>}
       <Pagination value={list} change={changePage} />
     </>}
+    </div>
     {detailLoading && <p role="status">Đang tải chi tiết…</p>}{detailError && <p role="alert">{detailError}</p>}
+    <div ref={sources.listRef}>
     {detail && <section aria-label="Chi tiết nguồn hiệu suất"><h3>{detail.trainer.displayName ?? detail.trainer.id}</h3>
       <p>Snapshot chi tiết: {time(detail.observedAt)}. Request chi tiết có thể thấy nguồn mới hơn bảng tổng.</p><Summary value={detail.summary} />
       {SOURCES.map(({ key, page, label }) => <section key={key} aria-label={label}><h4>{label}</h4>
+        <div className="gm-viewport-list" data-viewport-group>
         {detail.sourcePages[key].items.length === 0 ? <p>Không có nguồn trong kỳ.</p> : <table><thead><tr><th>ID / trạng thái</th><th>Thời gian gốc</th><th>Giao kỳ</th><th>Ghi nhận / xác nhận</th><th>Truy vết</th></tr></thead>
           <tbody>{detail.sourcePages[key].items.map(s => <tr key={s.id}><td>{s.id}<br />{s.status}{s.rating !== null && ` / ${s.rating} sao`}</td>
             <td>{time(s.startAt)} – {time(s.endAt)}<br />{s.rawMilliseconds === null ? 'Chưa có interval đầy đủ' : `${s.rawMilliseconds} ms`}</td>
@@ -122,8 +133,10 @@ function PerformanceContent() {
             <td>Ca: {s.shiftId ?? '—'}<br />Buổi: {s.bookingId ?? '—'}<br />{s.dataIssue.join(', ')}
               {s.sourceLink && <button onClick={() => setSource(s)}>Xem nguồn {s.id}</button>}</td></tr>)}</tbody></table>}
         <Pagination value={detail.sourcePages[key]} change={p => setPages({ ...pages, [page]: p })} />
+        </div>
       </section>)}
     </section>}
+    </div>
     {source && <section aria-label="Nguồn đối chiếu"><h3>Nguồn {source.id}</h3>
       {sourceState.loading && <p role="status">Đang tải nguồn…</p>}{sourceState.error && <p role="alert">{sourceState.error}</p>}
       {sourceState.data && <SourceAudit value={sourceState.data} />}

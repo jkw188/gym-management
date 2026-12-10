@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App';
 import { ApiError, apiClient } from '../../api/client';
 import { resolveReturnTo } from '../auth/auth.routes';
+import { shopApi } from '../shop/shop.api';
 import { stockReceiptsApi } from '../stock/stock-receipts.api';
 import { InventoryPage } from './InventoryPage';
 import { inventoryApi, type InventoryBalance, type Movement, type MovementPage } from './inventory.api';
@@ -25,6 +26,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
 
 describe('US-37 TC14: inventory UI, historical snapshots, loading/error/empty and protected source navigation', () => {
+  it('chọn tên danh mục qua các trang và giữ lọc ID danh mục ngừng bán', async () => {
+    const oldId = 'e'.repeat(24);
+    vi.spyOn(shopApi, 'listCategories').mockResolvedValueOnce({ items: [], page: 1, limit: 100, total: 101, totalPages: 2 })
+      .mockResolvedValueOnce({ items: [{ id: balance.categoryId, name: 'Đồ uống' }], page: 2, limit: 100, total: 101, totalPages: 2 });
+    show();
+    const select = screen.getByLabelText('Chọn danh mục theo tên');
+    fireEvent.focus(select);
+    await screen.findByRole('option', { name: 'Đồ uống' });
+    await userEvent.selectOptions(select, balance.categoryId);
+    await userEvent.click(screen.getByRole('button', { name: 'Lọc kho' }));
+    expect(inventoryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: balance.categoryId }), expect.any(AbortSignal));
+    fireEvent.change(screen.getByLabelText(/Mã danh mục/), { target: { value: oldId } });
+    await userEvent.click(screen.getByRole('button', { name: 'Lọc kho' }));
+    expect(inventoryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: oldId }), expect.any(AbortSignal));
+  });
   it('shows current balances, inactive status, submits literal filters and handles empty/error/retry', async () => {
     show(); expect(screen.getByRole('status').textContent).toContain('Đang tải tồn kho');
     await screen.findByRole('button', { name: 'Xem kho WATER' });

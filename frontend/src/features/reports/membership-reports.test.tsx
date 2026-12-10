@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +41,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe('US-50 TC15: membership report UI', () => {
   it('shows distinct member KPI, correct labels and exact VN timestamp', async () => {
-    render(<MembershipReportsPage />);
+    render(<MemoryRouter initialEntries={['/admin/reports/memberships']}><MembershipReportsPage /></MemoryRouter>);
     await screen.findByText('50%');
     expect(screen.getByText(/không phải số người đã check-in/)).toBeTruthy();
     expect(screen.getByText(/10:30:00,000/)).toBeTruthy();
@@ -49,7 +50,7 @@ describe('US-50 TC15: membership report UI', () => {
     expect(paths).toHaveLength(1); // KPI and rows are from one response.
   });
   it('converts datetime-local from VN regardless of browser timezone and reloads KPI/table together', async () => {
-    render(<MembershipReportsPage />); await screen.findByText('50%');
+    render(<MemoryRouter initialEntries={['/admin/reports/memberships']}><MembershipReportsPage /></MemoryRouter>); await screen.findByText('50%');
     fireEvent.change(screen.getByLabelText('Thời điểm theo giờ Việt Nam (UTC+07:00)'), { target: { value: '2026-11-10T10:29:59' } });
     await userEvent.selectOptions(screen.getByLabelText('Loại quyền'), 'PT');
     await userEvent.type(screen.getByLabelText('Tìm mã hoặc tên (chỉ lọc bảng)'), ' A ');
@@ -62,7 +63,7 @@ describe('US-50 TC15: membership report UI', () => {
     expect(new URLSearchParams(paths.at(-1)?.split('?')[1]).get('page')).toBe('2');
   });
   it('shows historical sources with separate observedAt and current status labels', async () => {
-    render(<MembershipReportsPage />);
+    render(<MemoryRouter initialEntries={['/admin/reports/memberships']}><MembershipReportsPage /></MemoryRouter>);
     await userEvent.click(await screen.findByRole('button', { name: 'Xem quyền nguồn Hội viên A' }));
     const region = await screen.findByRole('region', { name: 'Quyền nguồn' });
     expect(within(region).getByText(/request riêng, có observedAt riêng/)).toBeTruthy();
@@ -73,7 +74,7 @@ describe('US-50 TC15: membership report UI', () => {
   it('displays partial warning and unknown values without converting null to zero', async () => {
     vi.mocked(apiClient.request).mockResolvedValueOnce({ ...page, dataQuality: 'PARTIAL', activeMembers: null,
       activeMemberships: null, activeRate: null, warningCodes: ['SETTLED_AT_MISSING'], invalidRecordCount: 1 });
-    render(<MembershipReportsPage />);
+    render(<MemoryRouter initialEntries={['/admin/reports/memberships']}><MembershipReportsPage /></MemoryRouter>);
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText(/SETTLED_AT_MISSING/)).toBeTruthy();
     expect(screen.getByText(/chưa phải tổng đầy đủ/)).toBeTruthy();
@@ -82,7 +83,7 @@ describe('US-50 TC15: membership report UI', () => {
   it('zero denominator shows Không áp dụng and empty list', async () => {
     vi.mocked(apiClient.request).mockResolvedValueOnce({ ...page, totalMembers: 0, activeMembers: 0, inactiveMembers: 0,
       activeRate: null, activeMemberships: 0, items: [], total: 0, totalPages: 0 });
-    render(<MembershipReportsPage />);
+    render(<MemoryRouter initialEntries={['/admin/reports/memberships']}><MembershipReportsPage /></MemoryRouter>);
     expect(await screen.findByText('Không áp dụng')).toBeTruthy();
     expect(screen.getByText('Không có hội viên phù hợp bộ lọc bảng.')).toBeTruthy();
     expect(screen.getByText('0 hội viên; trang 0/0')).toBeTruthy();
@@ -90,7 +91,7 @@ describe('US-50 TC15: membership report UI', () => {
   it('loading/503/refresh and logout clear previous source data', async () => {
     let reject!: (error: unknown) => void;
     vi.mocked(apiClient.request).mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
-    render(<MembershipReportsPage />); expect(screen.getByText('Đang tải báo cáo...')).toBeTruthy();
+    render(<MemoryRouter initialEntries={['/admin/reports/memberships']}><MembershipReportsPage /></MemoryRouter>); expect(screen.getByText('Đang tải báo cáo...')).toBeTruthy();
     await act(async () => reject(new ApiError('Máy chủ chưa sẵn sàng', 503)));
     expect(await screen.findByRole('alert')).toBeTruthy(); expect(screen.queryByRole('table')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại dữ liệu nguồn' })); await screen.findByText('50%');

@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,7 +37,7 @@ async function preview() {
 }
 describe('US-53 TC14 POS counter workflow', () => {
   it('anonymous buyer allows empty contacts; create is separate from payment and handover, CASH amount is server due', async () => {
-    render(<PosPage />); await preview();
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await preview();
     expect(posApi.preview).toHaveBeenCalledWith({ preferredPaymentMethod: 'CASH', items: [{ productId, quantity: 1 }] });
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' }));
     await screen.findByText('Đã lập POS · Chưa bàn giao');
@@ -49,7 +50,7 @@ describe('US-53 TC14 POS counter workflow', () => {
   });
   it('member is explicitly selected and must be reselected after switching buyer type', async () => {
     vi.spyOn(membersApi, 'list').mockResolvedValue({ items: [{ id: 'd'.repeat(24), memberCode: 'HV-SELECTED', fullName: 'Hội viên đã chọn', phone: '+84901234567', accountLinked: true, entitlementSummary: { GYM: [], PT: [] } }], total: 1, page: 1, limit: 20, totalPages: 1, asOf: row.asOf, businessDate: '2035-11-15' });
-    render(<PosPage />); await userEvent.click(await screen.findByRole('button', { name: 'Thêm WATER' }));
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: 'Thêm WATER' }));
     await userEvent.selectOptions(screen.getByLabelText('Loại khách'), 'MEMBER');
     expect(screen.getByRole('button', { name: 'Xem báo giá POS' })).toHaveProperty('disabled', true);
     await userEvent.click(screen.getByRole('button', { name: 'Tìm hội viên' }));
@@ -66,7 +67,7 @@ describe('US-53 TC14 POS counter workflow', () => {
       vi.mocked(ordersApi.detail).mockResolvedValue(paid);
       return { kind: 'RETAIL', transactionId, transactionCode: 'TX-RETAIL', status: 'SETTLED', paymentId: 'payment', invoiceId: 'invoice', invoiceNo: 'INV-POS', orderId: id, orderCode: row.code, notificationState: 'NO_LINKED_ACCOUNT' };
     });
-    render(<PosPage />); await preview(); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' }));
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await preview(); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' }));
     await userEvent.type(await screen.findByLabelText('Căn cứ kiểm tra thực tế'), 'Đã đếm đủ tiền mặt tại quầy');
     await userEvent.click(screen.getByLabelText('Tôi đã thực đếm số tiền nhận.'));
     await userEvent.click(screen.getByRole('button', { name: 'Kiểm tra đối chiếu' }));
@@ -80,7 +81,7 @@ describe('US-53 TC14 POS counter workflow', () => {
     vi.mocked(posApi.preview).mockResolvedValue({ ...quote, total: '0', items: quote.items.map(item => ({ ...item, unitPrice: '0', lineTotal: '0' })) });
     const free: OrderDetail = { ...row, total: '0', transactionStatus: 'SETTLED', invoice: { id: 'e'.repeat(24), invoiceNo: 'INV-ZERO', totalAmount: '0', issuedAt: row.createdAt }, permittedActions: { ...row.permittedActions, fulfill: true, fulfillBlockedReason: null } };
     vi.mocked(ordersApi.detail).mockResolvedValue(free);
-    render(<PosPage />); await preview(); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' }));
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await preview(); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' }));
     const button = await screen.findByRole('button', { name: 'Xác nhận đã bàn giao' }); expect(button).toHaveProperty('disabled', true);
     expect(paymentsApi.detail).not.toHaveBeenCalled();
     const result = { id, code: row.code, status: 'COMPLETED' as const, reservationState: 'CONSUMED' as const, version: 1, fulfilledAt: row.asOf, fulfilledBy: 'staff', movementIds: ['movement'], notificationState: 'NO_LINKED_ACCOUNT' };
@@ -91,18 +92,18 @@ describe('US-53 TC14 POS counter workflow', () => {
   it('lost create response retains key, disables new intent and recovers after remount without storing quote token', async () => {
     vi.mocked(posApi.create).mockRejectedValue(new ApiError('Mất phản hồi', 503));
     const lookup = vi.spyOn(posApi, 'lookup').mockRejectedValueOnce(new ApiError('Chưa thấy kết quả', 404)).mockResolvedValue({ status: 'COMMITTED', responseBody: created });
-    render(<PosPage />); await preview(); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' }));
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await preview(); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' }));
     await screen.findByRole('button', { name: 'Tra cứu kết quả lập POS' });
     const key = vi.mocked(posApi.create).mock.calls[0][1]; expect(JSON.stringify(sessionStorage)).not.toContain(quote.quoteToken);
     await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả lập POS' })); await screen.findByText('Chưa thấy kết quả');
     expect(screen.queryByRole('button', { name: 'Xác nhận lập POS' })).toBeNull();
-    cleanup(); render(<PosPage />);
+    cleanup(); render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>);
     await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả lập POS' })); await screen.findByText('Đã lập POS · Chưa bàn giao');
     expect(lookup).toHaveBeenLastCalledWith(key); expect(posApi.create).toHaveBeenCalledOnce();
   });
   it('stale quote retains contacts and selection but requires a new preview; forbidden disables creation', async () => {
     vi.mocked(posApi.create).mockRejectedValue(new ApiError('Giá thay đổi', 409, undefined, undefined, undefined, 'QUOTE_STALE'));
-    render(<PosPage />); await userEvent.type(screen.getByLabelText('Tên khách (tùy chọn)'), 'Khách tại quầy'); await preview();
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await userEvent.type(screen.getByLabelText('Tên khách (tùy chọn)'), 'Khách tại quầy'); await preview();
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' })); await screen.findByText('Giá thay đổi');
     expect(screen.getByLabelText('Tên khách (tùy chọn)')).toHaveProperty('value', 'Khách tại quầy');
     expect(screen.getByLabelText('Số lượng WATER')).toHaveProperty('value', '1'); expect(screen.queryByRole('button', { name: 'Xác nhận lập POS' })).toBeNull();
@@ -112,7 +113,7 @@ describe('US-53 TC14 POS counter workflow', () => {
   });
   it('loading/empty and out-of-stock prevent selection', async () => {
     vi.mocked(posApi.products).mockResolvedValue({ items: [{ ...product, available: 0 }], total: 1, totalPages: 1, page: 1 });
-    render(<PosPage />); expect(screen.getByText('Đang tải sản phẩm…')).toBeDefined();
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); expect(screen.getByText('Đang tải sản phẩm…')).toBeDefined();
     expect(await screen.findByRole('button', { name: 'Thêm WATER' })).toHaveProperty('disabled', true);
     vi.mocked(posApi.products).mockResolvedValue({ items: [], total: 0, page: 1, totalPages: 0 });
     await userEvent.click(screen.getByRole('button', { name: 'Tìm sản phẩm' })); await screen.findByText('Không có sản phẩm đang bán phù hợp.');
@@ -122,7 +123,7 @@ describe('US-53 TC14 POS counter workflow', () => {
     const result: CancelResult = { id, code: created.code, status: 'CANCELLED', version: 1, reservationState: 'RELEASED', cancelledAt: '2035-11-14T18:00:00Z',
       transactionStatus: 'CANCELLED', refundState: 'NONE', refundAmount: '0', notificationState: 'STORED' };
     const send = vi.spyOn(cancellationApi, 'send').mockResolvedValue(result);
-    render(<PosPage />); await preview();
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await preview();
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập POS' }));
     await screen.findByText('Đã lập POS · Chưa bàn giao');
     expect(screen.queryByLabelText('Lý do hủy')).toBeNull();

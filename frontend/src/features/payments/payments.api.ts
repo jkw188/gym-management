@@ -8,7 +8,7 @@ export interface TransactionItem {
 }
 export interface TransactionPage { items: TransactionItem[]; page: number; limit: number; total: number; totalPages: number }
 export interface TransactionFilters {
-  kind: string; status: string; memberId: string; q: string; createdFrom: string; createdTo: string; page: number;
+  kind: string; status: string; memberId: string; q: string; createdFrom: string; createdTo: string; page: number; limit?: number;
 }
 export interface TransactionDetail {
   transaction: TransactionItem;
@@ -42,7 +42,7 @@ export interface InvoiceDetail {
   serviceLine: { saleId: string; planId: string; kind: 'GYM' | 'PT'; planName: string; benefits: string; policySnapshot: string;
     listPrice: string; creditAmount: string; sessions: number; startDate: string; endDate: string } | null;
   payment?: { id: string; method: string; reference: string; amount: string; paidAt?: string; verifiedAt?: string };
-  orderCode?: string; orderStatus?: string;
+  orderId?: string; orderCode?: string; orderStatus?: string;
   retailLines?: { productId: string; sku: string; name: string; quantity: number; unitPrice: string; lineTotal: string }[];
   refunds?: { id: string; status: string; amount: string }[];
 }
@@ -50,7 +50,7 @@ export interface InvoiceDetail {
 export const paymentsApi = {
   list(filters: TransactionFilters) {
     const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(filters)) if (value !== '') query.set(key, String(value));
+    for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== '') query.set(key, String(value));
     return apiClient.request<TransactionPage>(`/transactions?${query}`);
   },
   detail(id: string) { return apiClient.request<TransactionDetail>(`/transactions/${id}`); },

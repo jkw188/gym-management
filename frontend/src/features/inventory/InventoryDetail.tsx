@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { Link, useLocation } from 'react-router-dom';
 import { stockDate } from '../stock/stock-receipts.api';
 import { inventoryApi, inventoryError, inventoryNumber, inventoryState, type InventoryBalance, type Movement, type MovementPage, type MovementQuery } from './inventory.api';
@@ -15,13 +16,15 @@ export function InventoryDetail({ productId, revision, onClose }: { productId: s
       .finally(() => { if (!controller.signal.aborted) setBalanceLoading(false); });
     return () => controller.abort();
   }, [productId, revision, reload]);
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 90, headerHeight: 82, section: true });
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError(''); setMovementId(null);
-    inventoryApi.history(productId, query, controller.signal).then(result => { if (!controller.signal.aborted) setHistory(result); })
+    inventoryApi.history(productId, withListLimit(query, limit), controller.signal).then(result => { if (!controller.signal.aborted) setHistory(result); })
       .catch(failure => { if (!controller.signal.aborted) setError(inventoryError(failure)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [productId, query, revision, reload]);
+  }, [productId, query, revision, reload, ready, limit]);
   function filter(event: FormEvent) { event.preventDefault(); setQuery({ fromDate, toDate, kind: kind.trim(), page: 1, limit: 20 }); }
   return <section aria-label="Chi tiết kho"><h3>Số dư hiện tại và sổ biến động</h3><button type="button" onClick={onClose}>Đóng chi tiết kho</button>
     <button type="button" disabled={loading || balanceLoading} onClick={() => setReload(value => value + 1)}>Tải lại chi tiết kho</button>
@@ -30,10 +33,11 @@ export function InventoryDetail({ productId, revision, onClose }: { productId: s
       {balance.inventoryState !== 'VALID' && <p role="alert">Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư thiếu về 0.</p>}
       <dl className="info-grid"><dt>Tồn thực tế hiện tại</dt><dd>{inventoryNumber(balance.onHand)}</dd><dt>Đã giữ hiện tại</dt><dd>{inventoryNumber(balance.reserved)}</dd><dt>Khả dụng hiện tại</dt><dd>{inventoryNumber(balance.available)}</dd>
         <dt>Phiên bản kho</dt><dd>{inventoryNumber(balance.version)}</dd><dt>Thời điểm đọc hiện tại</dt><dd>{stockDate(balance.asOf)}</dd></dl></>}
-    <form onSubmit={filter}><label>Từ ngày biến động<input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label>
+    <form className="gm-viewport-filters" onSubmit={filter}><label>Từ ngày biến động<input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label>
       <label>Đến ngày biến động<input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label>
       <label>Loại biến động<input value={kind} maxLength={60} placeholder="Ví dụ: RECEIPT_POST" onChange={event => setKind(event.target.value)} /></label>
       <p>Để trống dùng 30 ngày gần nhất; tối đa 366 ngày, theo giờ Việt Nam. Số dư hiện tại không phải tồn cuối kỳ quá khứ.</p><button type="submit">Lọc biến động</button></form>
+    <div className="gm-viewport-list" ref={listRef}>
     {loading && <p role="status">Đang tải sổ biến động…</p>}{error && <p role="alert">{error}</p>}
     {!loading && !error && history && <><p>Kỳ {history.range.fromDate} – {history.range.toDate} · Đọc sổ tại {stockDate(history.asOf)} (giờ Việt Nam).</p>
       {history.items.length === 0 ? <p>Chưa có biến động trong kỳ đã chọn.</p> : <table><thead><tr><th>Sequence / thời gian</th><th>Loại / snapshot sản phẩm</th><th>Δ thực tế / giữ</th><th>Trước: thực tế / giữ</th><th>Sau: thực tế / giữ</th><th>Nguồn</th><th>Chi tiết</th></tr></thead><tbody>
@@ -42,6 +46,7 @@ export function InventoryDetail({ productId, revision, onClose }: { productId: s
           <td>{row.sourceType} · {row.sourceCode ?? row.sourceId}</td><td><button type="button" onClick={() => setMovementId(row.id)}>Xem biến động {row.sequence}</button></td></tr>)}</tbody></table>}
       <div className="user-actions"><button type="button" disabled={query.page <= 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Trang biến động trước</button><span>Trang {query.page} / {history.totalPages}</span>
         <button type="button" disabled={query.page >= history.totalPages} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Trang biến động sau</button></div></>}
+    </div>
     {movementId && <MovementDetail key={movementId} id={movementId} onClose={() => setMovementId(null)} />}
   </section>;
 }

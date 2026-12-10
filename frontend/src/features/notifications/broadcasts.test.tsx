@@ -31,6 +31,13 @@ describe('US-48: giao diện preview/confirm/resolve', () => {
     vi.spyOn(api, 'detail').mockResolvedValue(detail);
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  it('hiện hạn bản xem trước đã hết hạn từ chi tiết lịch sử', async () => {
+    vi.mocked(api.detail).mockResolvedValue({ ...detail, status: 'PREVIEW', dispatchStatus: null, expiresAt: new Date(Date.now() - 1000).toISOString() });
+    mount(`/admin/notifications/${preview.previewId}`);
+    expect(await screen.findByText(/Hết hạn: .*Đã hết hạn/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Soạn thông báo' }).getAttribute('href')).toBe('/admin/notifications/new');
+    expect(screen.queryByRole('button', { name: 'Xác nhận Gửi' })).toBeNull();
+  });
   it('chỉ gửi sau preview; nguyên văn HTML là text; sửa input phải xem trước lại', async () => {
     mount(); fill(); expect(screen.queryByRole('button', { name: 'Xác nhận Gửi' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Xem trước' }));

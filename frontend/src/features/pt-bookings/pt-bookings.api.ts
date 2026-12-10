@@ -138,6 +138,9 @@ export interface SupportPtBookingPage {
 
 // Bộ lọc tra cứu hỗ trợ; ngày để trống thì server mặc định tuần hiện tại.
 export interface SupportFilter {
+  limit?: number;
+  memberId?: string;
+  trainerId?: string;
   fromDate: string;
   toDate: string;
   status: PtBookingStatus | '';
@@ -256,10 +259,12 @@ export const ptBookingsApi = {
 
   // GET /api/pt-bookings (US-29, Staff/Admin): chỉ gửi bộ lọc đã chọn.
   listSupportBookings(filter: SupportFilter) {
-    const params = new URLSearchParams({ page: String(filter.page), limit: String(BOOKINGS_PAGE_SIZE) });
+    const params = new URLSearchParams({ page: String(filter.page), limit: String(filter.limit ?? BOOKINGS_PAGE_SIZE) });
     if (filter.fromDate) params.set('fromDate', filter.fromDate);
     if (filter.toDate) params.set('toDate', filter.toDate);
     if (filter.status) params.set('status', filter.status);
+    if (filter.memberId) params.set('memberId', filter.memberId);
+    if (filter.trainerId) params.set('trainerId', filter.trainerId);
     return apiClient.request<SupportPtBookingPage>(`/pt-bookings?${params.toString()}`);
   },
 

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useViewportList } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { membersApi, type MemberMembership, type MemberPage, type MemberTransaction } from './members.api';
 import { MemberReadTime, membershipStateNames } from './MemberEntitlements';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { Icon } from '../../components/Icon';
 import { ServiceRenewalPanel } from '../sales/ServiceRenewalPanel';
 import { ServiceUpgradePanel } from '../sales/ServiceUpgradePanel';
@@ -33,7 +35,7 @@ export function MemberHistory({ id, tab, revision = 0, onUpdated }: {
     <section className="gm-panel gm-profile-panel" id="gm-member-panel-transactions" role="tabpanel" hidden={tab !== 'transactions'}
       aria-labelledby="gm-member-tab-transactions" tabIndex={0}>
       <HistoryPage id={id} tab="transactions" active={tab === 'transactions'} revision={revision + refreshes} />
-      <p>Để xử lý giao dịch gói đang chờ, mở Đăng ký gói và chọn giao dịch theo mã.</p>
+      <p>Để hủy yêu cầu gói đang chờ, mở Đăng ký gói và chọn yêu cầu theo mã.</p>
     </section>
   </>;
 }
@@ -42,27 +44,29 @@ function HistoryPage({ id, tab, active, revision, onRenew, onUpgrade, renewalLoc
   active: boolean; revision: number; onRenew?: (source: MemberMembership) => void; onUpgrade?: (source: MemberMembership) => void;
   renewalLocked?: boolean }) {
   const [page, setPage] = useState(1);
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 170, headerHeight: 24, section: true });
   const [reload, setReload] = useState(0);
   const [data, setData] = useState<MemberPage<MemberMembership | MemberTransaction> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   useEffect(() => {
-    if (!active) return;
+    if (!active || !ready) return;
     const controller = new AbortController();
     setLoading(true); setError(''); setData(null);
-    const call = tab === 'memberships' ? membersApi.memberships(id, page, controller.signal) : membersApi.transactions(id, page, controller.signal);
+    const request = tab === 'memberships' ? membersApi.memberships : membersApi.transactions;
+    const call = limit === undefined ? request(id, page, controller.signal) : request(id, page, controller.signal, limit);
     call.then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof ApiError ? cause.message : 'Không tải được lịch sử.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [id, tab, page, reload, active, revision]);
-  return <div aria-busy={loading}>
+  }, [id, tab, page, reload, active, revision, ready, limit]);
+  return <div className="gm-viewport-list" ref={listRef} aria-busy={loading}>
     {loading && <p role="status">Đang tải lịch sử…</p>}
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setReload(value => value + 1)}>Thử lại lịch sử</button></div>}
     {data && <><MemberReadTime time={data} />
       {!data.items.length && <p>{data.total > 0 ? 'Trang này không có dữ liệu. Chọn trang trước hoặc tải lại.'
         : tab === 'memberships' ? 'Chưa có gói tập được cấp. Giao dịch chờ thanh toán chưa cấp gói.' : 'Chưa có giao dịch.'}</p>}
-      {!!data.items.length && <ul className="gm-history-list">{data.items.map(item => 'membershipId' in item ? <li key={item.membershipId}>
+      {!!data.items.length && <ul className="gm-history-list">{data.items.map(item => 'membershipId' in item ? <li data-list-row key={item.membershipId}>
         <strong>{item.planName} ({item.kind})</strong><p>{item.startDate} → {item.endDate}</p>
         <p>{item.timeState === 'NONE' ? 'Không cấp quyền hiện tại' : membershipStateNames[item.timeState]}
           {' · '}{storedStatusNames[item.storedStatus]} · {transactionStatusNames[item.transactionStatus]}</p>
@@ -72,11 +76,13 @@ function HistoryPage({ id, tab, active, revision, onRenew, onUpgrade, renewalLoc
           <button type="button" disabled={renewalLocked} onClick={() => onRenew?.(item)}>Gia hạn {item.planName}</button>}
         {item.storedStatus === 'ACTIVE' && item.transactionStatus === 'SETTLED' && item.timeState === 'CURRENT' &&
           <button type="button" disabled={renewalLocked} onClick={() => onUpgrade?.(item)}>Nâng cấp {item.planName}</button>}
-      </li> : <li key={item.id}>
+      </li> : <li data-list-row key={item.id}>
         <strong>{item.code} ({item.kind})</strong><p>{item.kind === 'RETAIL' && item.status === 'PENDING' ? 'Chờ thanh toán' : transactionStatusNames[item.status]}</p>
         <p>Cần thu: {formatVnd(item.amountDue)} · {new Date(item.createdAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</p>
         <p>{item.paymentId ? `Khoản thu đã xác nhận: ${item.paymentId}` : 'Chưa có khoản thu đã xác nhận.'}</p>
         <p>{item.invoiceId ? `Mã chứng từ: ${item.invoiceId}` : 'Chưa có chứng từ.'}</p>
+        <div className="user-actions"><OperationsRecordLink record="transaction" id={item.id} backParams={{ tab }}>Mở giao dịch {item.code}</OperationsRecordLink>
+          <OperationsRecordLink record="invoice" id={item.invoiceId} backParams={{ tab }}>Xem chứng từ {item.code}</OperationsRecordLink></div>
       </li>)}</ul>}
       <div className="gm-pagination"><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}><Icon name="prev" label="Lịch sử trước" /></button>
         <span>Trang {data.totalPages === 0 ? '0' : data.page}/{data.totalPages} · {data.total} bản ghi</span>

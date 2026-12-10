@@ -1,9 +1,19 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { LocalViewportList } from '../../components/LocalViewportList';
 import { ApiError, apiClient } from '../../api/client';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { reportChoice, reportPage, useReportQuery } from './report-query';
 import { membershipReportsApi, type MembershipReportDetail, type MembershipReportFilter,
   type MembershipReportPage, type MembershipReportSummary } from './membership-reports.api';
 
-const INITIAL: MembershipReportFilter = { asOfAt: '', kind: 'ALL', activity: 'ALL', q: '', page: 1 };
+function readFilter(search: URLSearchParams): MembershipReportFilter {
+  const asOfAt = search.get('asOfAt') ?? '';
+  return { asOfAt: /^\d{4}-\d{2}-\d{2}T.*Z$/.test(asOfAt) && Number.isFinite(Date.parse(asOfAt)) ? new Date(asOfAt).toISOString() : '',
+    kind: reportChoice(search, 'kind', ['ALL', 'GYM', 'PT'], 'ALL'),
+    activity: reportChoice(search, 'activity', ['ALL', 'ACTIVE', 'INACTIVE'], 'ALL'),
+    q: (search.get('q') ?? '').slice(0, 120), page: reportPage(search) };
+}
 const vnTimestamp = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit',
   day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, hour12: false });
 const time = (value: string | null) => value ? `${vnTimestamp.format(new Date(value))} (VN)` : 'Không đủ dữ liệu';
@@ -28,9 +38,14 @@ export function MembershipReportsPage() {
   </section>;
 }
 function ReportContent() {
-  const [form, setForm] = useState(INITIAL);
-  const [filter, setFilter] = useState(INITIAL);
+  const [filter, setFilter] = useReportQuery(readFilter);
+  const [form, setForm] = useState(() => ({ ...filter,
+    asOfAt: filter.asOfAt ? new Date(Date.parse(filter.asOfAt) + 7 * 3600000).toISOString().slice(0, 23) : '',
+  }));
   const [data, setData] = useState<MembershipReportPage | null>(null);
+  const { listRef, limit, ready } = useViewportList(() => {
+    if (filter.page !== 1) setFilter({ ...filter, asOfAt: data?.asOfAt ?? filter.asOfAt, page: 1 });
+  }, { rowHeight: 88, section: true });
   const [detail, setDetail] = useState<MembershipReportDetail | null>(null);
   const [selected, setSelected] = useState('');
   const [loading, setLoading] = useState(false);
@@ -44,14 +59,15 @@ function ReportContent() {
     return () => { window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); };
   }, []);
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController();
     setLoading(true); setError(''); setData(null); setSelected(''); setDetail(null);
-    membershipReportsApi.members(filter, controller.signal).then(result => {
+    membershipReportsApi.members(withListLimit(filter, limit), controller.signal).then(result => {
       if (!controller.signal.aborted) setData(result);
     }, err => { if (!controller.signal.aborted) setError(errorText(err)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [filter, revision]);
+  }, [filter, revision, ready, limit]);
   useEffect(() => {
     setDetail(null); setDetailError('');
     if (!selected || !data) { setDetailLoading(false); return; }
@@ -68,7 +84,7 @@ function ReportContent() {
   }
   return <>
     <p>“Có gói hiệu lực” là quyền sử dụng GYM/PT; không phải số người đã check-in. Quota PT và trạng thái đăng nhập không quyết định KPI này.</p>
-    <form onSubmit={submit}>
+    <form className="gm-viewport-filters" onSubmit={submit}>
       <label>Thời điểm theo giờ Việt Nam (UTC+07:00)<input type="datetime-local" step="1" value={form.asOfAt}
         onChange={e => setForm({ ...form, asOfAt: e.target.value })} /></label>
       <small>Để trống để dùng giờ server hiện tại.</small>
@@ -94,30 +110,38 @@ function ReportContent() {
         <dt>Hội viên GYM / số quyền GYM</dt><dd>{value(data.byKind.GYM.activeMembers)} / {value(data.byKind.GYM.activeMemberships)}</dd>
         <dt>Hội viên PT / số quyền PT</dt><dd>{value(data.byKind.PT.activeMembers)} / {value(data.byKind.PT.activeMemberships)}</dd>
       </dl>
-      <p>Hai nhóm GYM/PT có thể giao nhau, không cộng để suy tổng hội viên.</p>
+      <p>Hai nhóm GYM/PT có thể giao nhau, không cộng để suy tổng hội viên.</p>      </>}
+    <div className="gm-viewport-list" ref={listRef}>
+      {data && <>
       <h3>Danh sách hội viên distinct</h3>
       {!data.items.length && <p>Không có hội viên phù hợp bộ lọc bảng.</p>}
       {!!data.items.length && <table><thead><tr><th>Mã</th><th>Họ tên</th><th>Liên kết tài khoản</th><th>Quyền hiệu lực</th><th>Chi tiết</th></tr></thead>
         <tbody>{data.items.map(member => <tr key={member.memberId}><td>{member.code}</td><td>{member.displayName}</td>
           <td>{member.linkedAccount ? 'Có' : 'Chưa liên kết'}</td><td>{value(member.qualifyingMembershipCount)} ({member.activity === 'ACTIVE' ? 'Có gói hiệu lực' : member.activity === 'INACTIVE' ? 'Không có gói hiệu lực' : 'Chưa xác định'})</td>
-          <td><button onClick={() => setSelected(member.memberId)}>Xem quyền nguồn {member.displayName}</button></td></tr>)}</tbody></table>}
+          <td><div className="user-actions"><button onClick={() => setSelected(member.memberId)}>Xem quyền nguồn {member.displayName}</button>
+            <OperationsRecordLink record="member" id={member.memberId}>Mở hồ sơ {member.displayName}</OperationsRecordLink></div></td></tr>)}</tbody></table>}
       <div className="pagination"><button disabled={data.page <= 1} onClick={() => setFilter({ ...filter, asOfAt: data.asOfAt, page: data.page - 1 })}>Trang trước</button>
         <span>{data.total} hội viên; trang {data.totalPages ? data.page : 0}/{data.totalPages}</span>
         <button disabled={data.page >= data.totalPages} onClick={() => setFilter({ ...filter, asOfAt: data.asOfAt, page: data.page + 1 })}>Trang sau</button></div>
     </>}
+    </div>
     {detailLoading && <p role="status">Đang tải quyền nguồn...</p>}
     {detailError && <p role="alert">{detailError}</p>}
     {detail && <section aria-label="Quyền nguồn"><h3>Quyền nguồn của {detail.member.displayName}</h3>
       <p>Chi tiết được đọc bằng request riêng, có observedAt riêng; không coi là cùng snapshot với bảng.</p>
       <Quality data={detail} />
+      <OperationsRecordLink record="member" id={detail.member.memberId}>Mở hồ sơ hội viên</OperationsRecordLink>
       {!detail.memberships.length && <p>Hội viên chưa có quyền gói được cấp.</p>}
-      {detail.memberships.map((source, index) => <article key={source.membershipId ?? `missing-${index}`}>
+      <LocalViewportList items={detail.memberships} label="quyền gói nguồn" rowHeight={210} headerHeight={0}>
+      {sources => sources.map((source, index) => <article data-list-row key={source.membershipId ?? `missing-${index}`}>
         <h4>{source.planNameSnapshot ?? 'Thiếu snapshot tên gói'} ({source.kind ?? 'Chưa rõ loại'})</h4>
-        <p>Membership: {source.membershipId ?? 'Thiếu'}; sale: {source.serviceSaleId}; giao dịch: {source.transactionId ?? 'Thiếu'}.</p>
+        <p>Membership: {source.membershipId ?? 'Thiếu'}; sale: {source.serviceSaleId}; giao dịch: {source.transactionId ?? 'Thiếu'}.{' '}
+          <OperationsRecordLink record="transaction" id={source.transactionId}>Mở giao dịch</OperationsRecordLink></p>
         <p>Kỳ snapshot (VN): {source.startDate} – {source.endDate}. Hiệu lực [bắt đầu, kết thúc): {time(source.effectiveStart)} – {time(source.effectiveEnd)}.</p>
         <p>Tại mốc chọn: {source.qualifies === null ? 'Không đủ căn cứ' : source.qualifies ? 'Được tính' : 'Không được tính'}; {source.reasonCodes.join(', ')}.</p>
         <p>Trạng thái hiện tại của nguồn: membership {source.currentStatus ?? 'Thiếu'}, giao dịch {source.currentTransactionStatus ?? 'Thiếu'}.</p>
       </article>)}
+      </LocalViewportList>
     </section>}
   </>;
 }

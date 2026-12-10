@@ -1,38 +1,45 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { apiClient } from '../../api/client';
 import { paymentsApi, type PaymentSettlementResult, type TransactionDetail, type TransactionFilters, type TransactionPage } from './payments.api';
 import { PaymentReviewForm } from './PaymentReviewForm';
 import { buyerLabel, money, paymentError, timestamp } from './payments-format';
+import { useRecordId } from '../auth/OperationsRecordLink';
 import { InvoiceDetails, SettlementSummary } from './InvoiceDetails';
 
 const initialFilters: TransactionFilters = { kind: '', status: 'PENDING', memberId: '', q: '', createdFrom: '', createdTo: '', page: 1 };
 const statusLabels = { PENDING: 'Chờ thu', SETTLED: 'Đã hoàn tất', CANCELLED: 'Đã hủy' };
 
 export function TransactionsPage() {
+  const transactionId = useRecordId('transactionId');
+  const invoiceId = useRecordId('invoiceId');
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   const accountId = auth.status === 'authenticated' ? auth.user?.id : undefined;
-  return accountId ? <TransactionsContent key={accountId} /> : <p>Vui lòng đăng nhập để tra cứu thanh toán.</p>;
+  return accountId ? <TransactionsContent key={`${accountId}:${transactionId}:${invoiceId}`} transactionId={transactionId} invoiceId={invoiceId} /> : <p>Vui lòng đăng nhập để tra cứu thanh toán.</p>;
 }
 
-function TransactionsContent() {
+function TransactionsContent({ transactionId, invoiceId }: { transactionId: string; invoiceId: string }) {
+  const [focused, setFocused] = useState(Boolean(transactionId || invoiceId));
   const [form, setForm] = useState(initialFilters);
   const [filters, setFilters] = useState(initialFilters);
   const [retry, setRetry] = useState(0);
   const [page, setPage] = useState<TransactionPage | null>(null);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(transactionId);
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
   const [detailError, setDetailError] = useState('');
   const [detailRetry, setDetailRetry] = useState(0);
   const [settlement, setSettlement] = useState<PaymentSettlementResult | null>(null);
+  const { listRef, limit, ready } = useViewportList(() => setFilters(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 80 });
   const sequence = useRef(0);
 
   useEffect(() => {
+    if (focused || !ready) return;
     let active = true;
     setPage(null); setError('');
-    paymentsApi.list(filters).then(result => { if (active) setPage(result); }, reason => { if (active) setError(paymentError(reason)); });
+    paymentsApi.list(withListLimit(filters, limit)).then(result => { if (active) setPage(result); }, reason => { if (active) setError(paymentError(reason)); });
     return () => { active = false; };
-  }, [filters, retry]);
+  }, [filters, retry, focused, ready, limit]);
 
   useEffect(() => {
     const current = ++sequence.current;
@@ -44,7 +51,9 @@ function TransactionsContent() {
 
   return <section className="auth-card">
     <h2>Tra cứu và đối chiếu thanh toán</h2>
-    <form className="toolbar" onSubmit={event => { event.preventDefault(); setFilters({ ...form, page: 1 }); }}>
+    {focused && <button type="button" onClick={() => { setSelected(''); setFocused(false); }}>Về danh sách giao dịch</button>}
+    {focused && invoiceId && <InvoiceDetails id={invoiceId} initiallyOpen linkToOrder />}
+    {!focused && <><form className="toolbar" onSubmit={event => { event.preventDefault(); setFilters({ ...form, page: 1 }); }}>
       <label>Mã giao dịch <input value={form.q} maxLength={40} onChange={e => setForm({ ...form, q: e.target.value })} /></label>
       <label>ID hội viên <input value={form.memberId} onChange={e => setForm({ ...form, memberId: e.target.value })} /></label>
       <label>Loại dịch vụ <select value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value })}>
@@ -57,6 +66,7 @@ function TransactionsContent() {
     </form>
     <p>Ngày và thời gian hiển thị theo giờ Việt Nam. Đối chiếu không xác nhận khoản thu trong hệ thống.</p>
     <section aria-label="Danh sách giao dịch">
+      <div className="gm-viewport-list" ref={listRef}>
       {error ? <div role="alert">{error} <button onClick={() => setRetry(value => value + 1)}>Thử lại</button></div>
         : !page ? <p role="status">Đang tải danh sách…</p> : !page.items.length ? <p>Không có giao dịch phù hợp.</p>
           : <><table><thead><tr><th>Mã</th><th>Khách hàng</th><th>Loại</th><th>Phải thu</th><th>Trạng thái</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead>
@@ -67,7 +77,8 @@ function TransactionsContent() {
               <button disabled={page.page <= 1} onClick={() => setFilters({ ...filters, page: page.page - 1 })}>Trang trước</button>
               <span>Trang {page.page}/{page.totalPages} · {page.total} giao dịch</span>
               <button disabled={page.page >= page.totalPages} onClick={() => setFilters({ ...filters, page: page.page + 1 })}>Trang sau</button></div></>}
-    </section>
+      </div>
+    </section></>}
     {selected && <section aria-label="Chi tiết giao dịch"><h3>Chi tiết giao dịch</h3>
       {detailError ? <div role="alert">{detailError} <button onClick={() => setDetailRetry(value => value + 1)}>Tải lại chi tiết</button></div>
         : !detail ? <p>Đang tải chi tiết…</p> : <>
@@ -81,7 +92,7 @@ function TransactionsContent() {
             <p>{item.method} · {money(item.amount)} · {item.status} · {item.reference}</p>
             {item.paidAt && <p>Thực nhận: {timestamp(item.paidAt)}</p>}{item.evidenceNote && <p>Căn cứ: {item.evidenceNote}</p>}</article>)}
           {detail.invoice && <article><h4>Chứng từ {detail.invoice.invoiceNo}</h4><p>{money(detail.invoice.totalAmount)} · {timestamp(detail.invoice.issuedAt)}</p>
-            <p>Người mua lúc lập: {buyerLabel(detail.invoice.buyerSnapshot)}</p>{!settlement && <InvoiceDetails id={detail.invoice.id} />}</article>}
+            <p>Người mua lúc lập: {buyerLabel(detail.invoice.buyerSnapshot)}</p>{!settlement && <InvoiceDetails id={detail.invoice.id} linkToOrder />}</article>}
           {detail.membershipId && <p>ID gói hội viên: {detail.membershipId}</p>}
           {detail.transaction.status === 'PENDING' && detail.transaction.amountDue !== '0'
             ? <PaymentReviewForm key={`${selected}:${detailRetry}`} transaction={detail.transaction} onRefresh={() => {

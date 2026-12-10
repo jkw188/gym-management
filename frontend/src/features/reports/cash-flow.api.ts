@@ -4,7 +4,7 @@ export type CashKind = 'ALL' | 'GYM' | 'PT' | 'RETAIL';
 export type CashMethod = 'ALL' | 'CASH' | 'TRANSFER';
 export interface CashFlowFilter {
   fromDate: string; toDate: string; kind: CashKind; paymentMethod: CashMethod; payoutMethod: CashMethod;
-  eventType: 'ALL' | 'RECEIPT' | 'REFUND'; q: string; page: number;
+  eventType: 'ALL' | 'RECEIPT' | 'REFUND'; q: string; page: number; limit?: number;
 }
 export interface CashTotals { grossReceipts: string | null; refundPaid: string | null; netCash: string | null }
 export interface CashMetrics { totals: CashTotals; knownTotals: CashTotals & { label: 'COMPLETE' | 'PARTIAL' } }
@@ -35,7 +35,7 @@ function params(filter: CashFlowFilter, list: boolean) {
   const query = new URLSearchParams({ kind: filter.kind, paymentMethod: filter.paymentMethod, payoutMethod: filter.payoutMethod });
   if (filter.fromDate) query.set('fromDate', filter.fromDate);
   if (filter.toDate) query.set('toDate', filter.toDate);
-  if (list) { query.set('eventType', filter.eventType); query.set('q', filter.q); query.set('page', String(filter.page)); query.set('limit', '20'); }
+  if (list) { query.set('eventType', filter.eventType); query.set('q', filter.q); query.set('page', String(filter.page)); query.set('limit', String(filter.limit ?? 20)); }
   return query;
 }
 export const cashFlowApi = {

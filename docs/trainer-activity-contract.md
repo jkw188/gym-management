@@ -89,12 +89,13 @@ tới attendance/booking endpoint hiện hành, nên ca bắt đầu trước k�
 theo US-63. `ADMIN` có quyền sửa giờ công ở trang chấm công và quyền `ptBookings.correct`
 riêng cho xác nhận buổi.
 
-**Đề xuất UI.** Đặt hộp thoại xác nhận hỗ trợ hoặc rút xác nhận trong chi tiết nguồn booking
+Admin mở form xác nhận hỗ trợ hoặc rút xác nhận trong chi tiết nguồn booking
 ở `/admin/trainers/activity`. Dùng `POST /api/admin/pt-bookings/:id/corrections` với
 `{version, action, reason}` và key EN-02 của operation `PT_BOOKING_CORRECT`. `COMPLETE`
 áp dụng cho `BOOKED` đã hết giờ và còn đủ điều kiện. `REOPEN` áp dụng cho `COMPLETED`
 khi gói nguồn và quota đủ điều kiện. Nhập lý do 10–500 ký tự sau trim. Sau khi ghi
-thành công, tải lại chi tiết nguồn, quota, lịch sử và tổng.
+thành công, tải lại chi tiết nguồn, quota, lịch sử và tổng. Khi kết quả chưa rõ, tra cứu
+lệnh hoặc gửi lại cùng nội dung và khóa đã dùng.
 
 Khi `VERSION_CONFLICT`, tải lại phiên bản mới để Admin kiểm tra và xác nhận lại.
 Khi `COMPLETION_RECONCILIATION_REQUIRED` do review hoặc thay đổi gói nguồn, dừng thao

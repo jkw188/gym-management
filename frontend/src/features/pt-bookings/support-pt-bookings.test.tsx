@@ -62,6 +62,8 @@ async function fakeServer(path: string, init: RequestInit = {}): Promise<unknown
     return { items, page: 1, limit: Number(params.get('limit') ?? 20), total: items.length, totalPages: items.length ? 1 : 0 };
   }
   if (route === `/pt-bookings/${BOOKING_ID}`) return current;
+  if (route === '/work-shifts') return { trainers: [{ id: current.trainerId, displayName: current.trainerName }] };
+  if (route === '/members') return { items: [{ id: current.memberId, memberCode: current.memberCode, fullName: current.memberName }] };
   if (route.startsWith('/me/notifications') || route.startsWith('/notifications')) return { items: [], unreadCount: 0 };
   throw new Error(`Đường dẫn không có trong spec: ${path}`);
 }
@@ -87,7 +89,7 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
 
-const renderPage = () => render(<MemoryRouter initialEntries={['/staff/pt-bookings']}><SupportPtBookingsPage /></MemoryRouter>);
+const renderPage = (path = '/staff/pt-bookings') => render(<MemoryRouter initialEntries={[path]}><SupportPtBookingsPage /></MemoryRouter>);
 const getCalls = (prefix: string) => requestSpy.mock.calls
   .filter(call => !(call[1] as RequestInit | undefined)?.method || (call[1] as RequestInit).method === 'GET')
   .map(call => String(call[0])).filter(path => path.startsWith(prefix));
@@ -95,6 +97,22 @@ const lastQuery = (route: string) => {
   const list = getCalls(route).filter(path => path.split('?')[0] === route);
   return new URLSearchParams(list[list.length - 1]?.split('?')[1] ?? '');
 };
+
+it('lọc đúng hội viên và PT, mở thẳng booking và giữ quyền của Nhân viên', async () => {
+  renderPage(`/staff/pt-bookings?bookingId=${BOOKING_ID}`);
+  const user = userEvent.setup();
+  await screen.findByRole('region', { name: 'Chi tiết lịch PT' });
+  expect(getCalls(`/pt-bookings/${BOOKING_ID}`)).toHaveLength(1);
+  expect(screen.queryByRole('link', { name: 'Mở đối chiếu xác nhận buổi PT' })).toBeNull();
+  await user.click(screen.getByText('Lọc theo hội viên hoặc PT'));
+  await user.type(screen.getByLabelText('Tìm hội viên theo mã, tên hoặc số điện thoại'), 'HV-000123');
+  await user.click(screen.getByRole('button', { name: 'Tìm hội viên' }));
+  await screen.findByRole('option', { name: 'HV-000123 · Nguyễn Văn An' });
+  await user.selectOptions(screen.getByLabelText('Hội viên'), String(current.memberId));
+  await user.selectOptions(screen.getByLabelText('Huấn luyện viên'), String(current.trainerId));
+  await user.click(screen.getByRole('button', { name: 'Tìm' }));
+  expect(Object.fromEntries(lastQuery('/pt-bookings'))).toMatchObject({ memberId: current.memberId, trainerId: current.trainerId, page: '1' });
+});
 
 // Tra cứu ngày 25/11/2026 rồi mở chi tiết buổi đầu tiên.
 async function search(status?: string) {
