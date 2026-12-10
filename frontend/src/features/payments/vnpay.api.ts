@@ -13,6 +13,10 @@ export interface VnpayAttemptView {
   applicationState: 'APPLIED' | 'UNAPPLIED' | 'NONE';
   refundState?: string;
   expiresAt: string;
+  // US-68 D28: loại giao dịch để nhắc đúng việc tiếp theo; orderCode/pickupLocation null khi là gói tập.
+  sourceType?: 'ORDER' | 'SERVICE';
+  orderCode?: string | null;
+  pickupLocation?: string | null;
 }
 
 // Một dòng hàng đợi đối soát (GET /payment-attempts?reconciliation=open).

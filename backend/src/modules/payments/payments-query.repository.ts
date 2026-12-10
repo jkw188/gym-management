@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession } from 'mongodb';
-import { Model, Types } from 'mongoose';
+import { Connection, Model, Types } from 'mongoose';
 import { Member } from '../members/schemas/member.schema';
 import { Membership } from '../memberships/schemas/membership.schema';
 import { ServiceSale } from '../memberships/schemas/service-sale.schema';
@@ -25,7 +25,15 @@ export class PaymentsQueryRepository {
     @InjectModel('Member') private readonly members: Model<Member>,
     @InjectModel('Payment') private readonly payments: Model<Payment>,
     @InjectModel('Invoice') private readonly invoices: Model<Invoice>,
-    @InjectModel('Membership') private readonly memberships: Model<Membership>) {}
+    @InjectModel('Membership') private readonly memberships: Model<Membership>,
+    @InjectConnection() private readonly connection: Connection) {}
+
+  // US-68 D28: đơn bán lẻ của một giao dịch, chỉ mã đơn và quầy nhận (đọc thẳng collection để module payments
+  // không phải import module orders, tránh phụ thuộc vòng).
+  orderOfTransaction(transactionId: Types.ObjectId) {
+    return this.connection.db!.collection<{ code: string; pickup_location_snapshot: string }>('orders')
+      .findOne({ transaction_id: transactionId }, { projection: { _id: 0, code: 1, pickup_location_snapshot: 1 }, maxTimeMS: 5000 });
+  }
 
   async page(filter: Record<string, unknown>, page: number, limit: number) {
     const [result] = await this.transactions.aggregate<{ items: (Transaction & { sale_id?: Types.ObjectId })[]; count: { total: number }[] }>([

@@ -81,6 +81,13 @@ export class OrdersRepository {
     return this.connection.db!.collection<Payment>('payments').findOne({ transaction_id: transactionId, status: 'SUCCEEDED' }, { session,
       projection: { _id: 1, method: 1, amount: 1, paid_at: 1 } });
   }
+  // US-68 D28: cách trả của khoản thu đã áp dụng cho giao dịch. Khoản cổng UNAPPLIED (tiền muộn/thừa) không tính;
+  // khoản thu trước US-68 không có allocation_status nên vẫn được tính là đã áp dụng.
+  appliedPayment(transactionId: Types.ObjectId, session: ClientSession) {
+    return this.connection.db!.collection<Payment>('payments').findOne(
+      { transaction_id: transactionId, status: 'SUCCEEDED', allocation_status: { $ne: 'UNAPPLIED' } },
+      { session, projection: { _id: 1, method: 1 } });
+  }
   refunds(orderId: Types.ObjectId, session: ClientSession) {
     return this.connection.db!.collection<{ _id: Types.ObjectId; order_id: Types.ObjectId; amount: Types.Decimal128; status: string }>('refunds')
       .find({ order_id: orderId }, { session, projection: { _id: 1, amount: 1, status: 1 } }).sort({ _id: 1 }).toArray();

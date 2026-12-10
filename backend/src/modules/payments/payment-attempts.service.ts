@@ -21,6 +21,10 @@ export interface AttemptView {
   applicationState: 'APPLIED' | 'UNAPPLIED' | 'NONE'; // tiền cổng đã áp dụng cho giao dịch, chưa áp dụng (muộn/thừa), hay chưa có tiền
   refundState?: string;      // chỉ có khi tiền UNAPPLIED đã có nghĩa vụ hoàn
   expiresAt: string;
+  // US-68 D28: để trang kết quả biết nhắc gì sau khi trả xong.
+  sourceType: 'ORDER' | 'SERVICE'; // ORDER = đơn bán lẻ WEBSITE; SERVICE = đăng ký/gia hạn/nâng cấp gói
+  orderCode: string | null;        // mã đơn ORD-… (null khi SERVICE)
+  pickupLocation: string | null;   // quầy nhận hàng của đơn (null khi SERVICE)
 }
 
 @Injectable()
@@ -37,9 +41,13 @@ export class PaymentAttemptsService {
     const transaction = await this.query.transaction(attempt.transaction_id);
     if (!transaction) throw new Error('US68_ATTEMPT_WITHOUT_TRANSACTION');
     const payment = await this.query.paymentOfAttempt(attempt._id);
+    // US-68-TC05 (D28): giao dịch RETAIL là đơn WEBSITE → kèm mã đơn và quầy nhận; GYM/PT là gói tập.
+    const order = transaction.kind === 'RETAIL' ? await this.query.orderOfTransaction(transaction._id) : null;
     const view: AttemptView = {
       attemptId: attempt._id.toHexString(), status: attempt.status, transactionStatus: transaction.status,
       applicationState: payment ? payment.allocation_status ?? 'APPLIED' : 'NONE', expiresAt: attempt.expires_at.toISOString(),
+      sourceType: transaction.kind === 'RETAIL' ? 'ORDER' : 'SERVICE',
+      orderCode: order?.code ?? null, pickupLocation: order?.pickup_location_snapshot ?? null,
     };
     if (payment?.allocation_status === 'UNAPPLIED') {
       const refundState = await this.refunds.gatewayRefundStatus(payment._id);

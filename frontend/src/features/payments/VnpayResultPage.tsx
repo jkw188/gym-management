@@ -13,13 +13,29 @@ function isFinal(view: VnpayAttemptView): boolean {
   return ['SUCCEEDED', 'FAILED', 'EXPIRED'].includes(view.status) || ['SETTLED', 'CANCELLED'].includes(view.transactionStatus);
 }
 
+// Tiền cổng đã được áp dụng cho giao dịch (khoản UNAPPLIED không tính là thành công).
+function isSuccess(view: VnpayAttemptView): boolean {
+  return view.status === 'SUCCEEDED' && view.applicationState !== 'UNAPPLIED'
+    && (view.applicationState === 'APPLIED' || view.transactionStatus === 'SETTLED');
+}
+
+// US-68-TC05 (D28): sau khi trả thành công, nhắc việc tiếp theo theo loại giao dịch. Chưa thành công thì không nhắc.
+function nextStep(view: VnpayAttemptView): string | null {
+  if (!isSuccess(view)) return null;
+  if (view.sourceType === 'ORDER') {
+    return `Vui lòng ra quầy ${view.pickupLocation ?? ''} nhận hàng, đưa mã đơn ${view.orderCode ?? ''} hoặc màn hình thông báo này cho nhân viên.`;
+  }
+  if (view.sourceType === 'SERVICE') return 'Gói tập đã được ghi nhận, xem trong Gói tập của tôi.';
+  return null;
+}
+
 // Câu hiển thị theo trạng thái backend đã lưu (TC05, TC10, TC17).
 function describe(view: VnpayAttemptView): string {
   if (view.applicationState === 'UNAPPLIED') {
     return `Đã nhận tiền nhưng khoản này chưa được áp dụng cho giao dịch (giao dịch đã kết thúc hoặc đã thu bằng khoản khác).${
       view.refundState === 'PENDING' ? ' Chờ hoàn tiền: nhân viên sẽ liên hệ hoàn lại.' : ''}`;
   }
-  if (view.status === 'SUCCEEDED' && (view.applicationState === 'APPLIED' || view.transactionStatus === 'SETTLED')) return 'Thanh toán thành công. Giao dịch đã được ghi nhận.';
+  if (isSuccess(view)) return 'Thanh toán thành công. Giao dịch đã được ghi nhận.';
   if (view.status === 'FAILED') return 'Thanh toán không thành công. Bạn có thể thử lại từ hướng dẫn thanh toán.';
   if (view.status === 'EXPIRED') return 'Lần thanh toán đã hết hạn.';
   return 'Đang xác minh kết quả thanh toán với VNPAY…';
@@ -75,6 +91,7 @@ export function VnpayResultPage() {
     {problem === 'NOT_FOUND' && <p role="alert">Không tìm thấy lần thanh toán.</p>}
     {problem === 'NETWORK' && <p role="alert">Chưa xác minh được kết quả do lỗi kết nối. Hãy bấm Làm mới sau ít phút.</p>}
     {problem !== 'NOT_FOUND' && view && <p>{describe(view)}</p>}
+    {problem !== 'NOT_FOUND' && view && nextStep(view) && <p role="status"><strong>{nextStep(view)}</strong></p>}
     {problem === null && !view && attemptId && <p>Đang xác minh kết quả thanh toán với VNPAY…</p>}
     {/* Luôn có "Làm mới" để hỏi lại một lần, kể cả khi đã hết 20 lần tự hỏi. */}
     {attemptId && problem !== 'NOT_FOUND' && <button type="button" onClick={() => void load()}>Làm mới</button>}
