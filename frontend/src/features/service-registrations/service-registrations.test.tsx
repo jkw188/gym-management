@@ -675,11 +675,12 @@ describe('US-68 (D27): chọn VNPAY ngay ở trang đăng ký gói', () => {
   let assign: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     assign = vi.fn();
-    // jsdom không cho thay location.assign → bọc location bằng Proxy, chỉ thay hàm assign.
-    const proxy = new Proxy(realLocation, { get: (target, key) => {
+    // jsdom: location.assign không cấu hình được, Proxy bọc location thật không được trả hàm khác (vi phạm bất biến Proxy)
+    // → bọc object rỗng; assign là hàm giả, mọi thuộc tính khác đọc từ location thật (router vẫn thấy đúng địa chỉ).
+    const proxy = new Proxy({} as Location, { get: (_empty, key) => {
       if (key === 'assign') return assign;
-      const value = Reflect.get(target, key, target);
-      return typeof value === 'function' ? value.bind(target) : value;
+      const value = Reflect.get(realLocation, key);
+      return typeof value === 'function' ? value.bind(realLocation) : value;
     } });
     Object.defineProperty(window, 'location', { configurable: true, value: proxy });
     handlers['GET /me/transactions/:id/payment-instructions'] = () => ({ transactionCode: code, amountDue: '300000',

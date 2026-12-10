@@ -106,3 +106,22 @@ describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     await screen.findByText('Kết quả chưa khớp đơn. Giữ nguyên khóa để đối chiếu.'); expect(onCompleted).not.toHaveBeenCalled(); expect(sessionStorage.length).toBe(1);
   });
 });
+
+// US-68 D28: chi tiết đơn của nhân viên hiện cách khách đã trả (paymentMethod của khoản thu SUCCEEDED + APPLIED; null khi chưa thu).
+describe('US-68-TC19 (D28): chi tiết đơn của nhân viên hiện "Cách trả"', () => {
+  it.each([
+    ['CASH', 'Tiền mặt'],
+    ['TRANSFER', 'Chuyển khoản'],
+    ['VNPAY', 'VNPay'],
+  ] as const)('US-68-TC19 (D28): paymentMethod %s → hiện "Cách trả: %s"', async (method, label) => {
+    vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, paymentMethod: method } as OrderDetail);
+    await open();
+    expect(document.body.textContent).toMatch(new RegExp(`Cách trả:\\s*${label}`));
+  });
+
+  it('US-68-TC19 (D28): paymentMethod null (chưa thu) → không hiện "Cách trả"', async () => {
+    vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, transactionStatus: 'PENDING', paymentMethod: null } as OrderDetail);
+    await open();
+    expect(document.body.textContent).not.toMatch(/Cách trả:/);
+  });
+});

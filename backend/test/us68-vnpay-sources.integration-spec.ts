@@ -437,4 +437,67 @@ describe('US-68 bước 8 – VNPAY cho RENEW/UPGRADE và đơn bán lẻ WEBSIT
     expect((await findById('orders', order.orderId)).reservation_expires_at.toISOString()).toBe(new Date(order.reservationExpiresAt).toISOString());
     expect(Number((await inventoryOf(order.productId)).on_hand)).toBe(Number(stockBefore.on_hand));
   });
+  // ---------- D28 (spec 1.7-kit): thông báo sau khi trả VNPAY và cách trả trên đơn của nhân viên ----------
+  // Hợp đồng: GET /me/payment-attempts/:id thêm sourceType 'ORDER' | 'SERVICE', orderCode, pickupLocation (null khi SERVICE);
+  // GET /orders/:id (Staff/Admin) thêm paymentMethod = method của payment SUCCEEDED + APPLIED, null khi chưa thu; UNAPPLIED không tính.
+  const memberGet = (path: string, token = world.tokens.member) =>
+    request(server()).get(`/api${path}`).set('Origin', origin).set('Authorization', `Bearer ${token}`);
+  const staffOrder = (orderId: string) =>
+    request(server()).get(`/api/orders/${orderId}`).set('Origin', origin).set('Authorization', `Bearer ${world.tokens.STAFF}`);
+
+  it('US-68-TC05 (UI, D28): attempt của đơn WEBSITE → sourceType ORDER, orderCode và pickupLocation lấy từ đơn', async () => {
+    const order = await websiteOrder();
+    setNow('2026-11-01T03:05:00Z');
+    const attempt = await openAttempt(order.transactionId);
+    const view = await memberGet(`/me/payment-attempts/${attempt.attemptId}`).expect(200);
+    const saved = await findById('orders', order.orderId);
+    expect(view.body).toMatchObject({ attemptId: attempt.attemptId, sourceType: 'ORDER', orderCode: saved.code,
+      pickupLocation: saved.pickup_location_snapshot });
+    expect(view.body.orderCode).toMatch(/^ORD-/);
+    expect(view.body.pickupLocation).toBeTruthy();
+  });
+
+  it('US-68-TC05 (UI, D28): attempt của gia hạn gói → sourceType SERVICE, orderCode null, pickupLocation null', async () => {
+    const { transactionId } = await renewal();
+    const attempt = await openAttempt(transactionId);
+    const view = await memberGet(`/me/payment-attempts/${attempt.attemptId}`).expect(200);
+    expect(view.body).toMatchObject({ sourceType: 'SERVICE', orderCode: null, pickupLocation: null });
+  });
+
+  it('US-68-TC18 (D28): sau khi thu, view vẫn không có dữ liệu cổng/ngân hàng; attempt của Member khác vẫn 404', async () => {
+    const order = await websiteOrder();
+    setNow('2026-11-01T03:05:00Z');
+    const attempt = await openAttempt(order.transactionId);
+    expectRsp(await payByIpn(attempt), '00');
+    const view = await memberGet(`/me/payment-attempts/${attempt.attemptId}`).expect(200);
+    expect(view.body.sourceType).toBe('ORDER');
+    const text = JSON.stringify(view.body);
+    for (const leaked of [attempt.merchantRef, '14712345', 'VNP14712345', 'NCB', 'paymentUrl', 'vnp_']) expect(text).not.toContain(leaked);
+    expect((await memberGet(`/me/payment-attempts/${attempt.attemptId}`, world.tokens.otherMember)).status).toBe(404);
+  });
+
+  it('US-68-TC19 (D28): chi tiết đơn của Staff – chưa thu → paymentMethod null; thu qua VNPAY → "VNPAY"', async () => {
+    const order = await websiteOrder();
+    expect((await staffOrder(order.orderId).expect(200)).body.paymentMethod).toBeNull();
+    setNow('2026-11-01T03:05:00Z');
+    expectRsp(await payByIpn(await openAttempt(order.transactionId)), '00');
+    expect((await staffOrder(order.orderId).expect(200)).body.paymentMethod).toBe('VNPAY');
+  });
+
+  it('US-68-TC19 (D28): chi tiết đơn của Staff – Staff thu tiền mặt tại quầy → paymentMethod "CASH"', async () => {
+    const order = await websiteOrder();
+    await staffPost(`/transactions/${order.transactionId}/confirm-payment`,
+      { method: 'CASH', amount: '50000', evidenceNote: 'Đã đếm đủ tiền mặt thực nhận tại quầy' }).expect(200);
+    expect((await staffOrder(order.orderId).expect(200)).body.paymentMethod).toBe('CASH');
+  });
+
+  it('US-68-TC19 (D28): chỉ có khoản cổng UNAPPLIED (trả sau hạn giữ hàng) → paymentMethod vẫn null', async () => {
+    const order = await websiteOrder();
+    setNow(new Date(Date.parse(order.reservationExpiresAt) - 10 * 60_000).toISOString());
+    const attempt = await openAttempt(order.transactionId);
+    setNow(new Date(Date.parse(order.reservationExpiresAt) + 5 * 60_000).toISOString());
+    expectRsp(await payByIpn(attempt), '00');
+    expect((await paymentsOf(order.transactionId))[0].allocation_status).toBe('UNAPPLIED');
+    expect((await staffOrder(order.orderId).expect(200)).body.paymentMethod).toBeNull();
+  });
 });

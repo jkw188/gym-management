@@ -293,3 +293,49 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
     expect(await screen.findByText(/Không có lần thanh toán cần đối soát/)).toBeDefined();
   });
 });
+
+// ---------------- D28: lời nhắn sau khi trả thành công ----------------
+// Hợp đồng: GET /me/payment-attempts/:id có sourceType 'ORDER' | 'SERVICE', orderCode, pickupLocation (null khi SERVICE).
+describe('US-68-TC05 (UI, D28): VnpayResultPage – lời nhắn theo loại giao dịch', () => {
+  const renderResult = () =>
+    render(<MemoryRouter initialEntries={[`/member/vnpay-result?attempt=${attemptId}`]}><VnpayResultPage /></MemoryRouter>);
+  const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  const success = { status: 'SUCCEEDED', transactionStatus: 'SETTLED', applicationState: 'APPLIED' };
+  const orderFields = { sourceType: 'ORDER', orderCode: 'ORD-0001', pickupLocation: 'Quầy lễ tân tầng 1' };
+  const pickupSentence = 'Vui lòng ra quầy Quầy lễ tân tầng 1 nhận hàng, đưa mã đơn ORD-0001 hoặc màn hình thông báo này cho nhân viên.';
+  const text = () => document.body.textContent ?? '';
+
+  it('US-68-TC05 (UI, D28): đơn WEBSITE trả thành công → "Thanh toán thành công…" + câu ra quầy có tên quầy và mã đơn', async () => {
+    vi.useFakeTimers();
+    handlers['GET /me/payment-attempts/:id'] = () => view({ ...success, ...orderFields });
+    renderResult();
+    await flush();
+    expect(text()).toContain('Thanh toán thành công. Giao dịch đã được ghi nhận.');
+    expect(text()).toContain(pickupSentence);
+    expect(text()).not.toContain('Gói tập đã được ghi nhận');
+  });
+
+  it('US-68-TC05 (UI, D28): gói tập trả thành công → "Thanh toán thành công…" + "Gói tập đã được ghi nhận, xem trong Gói tập của tôi.", không có câu ra quầy', async () => {
+    vi.useFakeTimers();
+    handlers['GET /me/payment-attempts/:id'] = () => view({ ...success, sourceType: 'SERVICE', orderCode: null, pickupLocation: null });
+    renderResult();
+    await flush();
+    expect(text()).toContain('Thanh toán thành công. Giao dịch đã được ghi nhận.');
+    expect(text()).toContain('Gói tập đã được ghi nhận, xem trong Gói tập của tôi.');
+    expect(text()).not.toMatch(/Vui lòng ra quầy/);
+  });
+
+  it.each([
+    ['đang xác minh', {}],
+    ['thất bại', { status: 'FAILED' }],
+    ['hết hạn', { status: 'EXPIRED' }],
+    ['tiền muộn UNAPPLIED', { status: 'SUCCEEDED', transactionStatus: 'CANCELLED', applicationState: 'UNAPPLIED', refundState: 'PENDING' }],
+  ] as const)('US-68-TC05 (UI, D28): đơn WEBSITE %s → không hiện câu ra quầy', async (_label, extra) => {
+    vi.useFakeTimers();
+    handlers['GET /me/payment-attempts/:id'] = () => view({ ...orderFields, ...extra });
+    renderResult();
+    await flush();
+    expect(text()).not.toMatch(/Vui lòng ra quầy/);
+    expect(text()).not.toContain('Thanh toán thành công');
+  });
+});
