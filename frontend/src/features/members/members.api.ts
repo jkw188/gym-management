@@ -43,10 +43,10 @@ export const membersApi = {
     for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') params.set(key, String(value));
     return apiClient.request<MemberPage<MemberListItem>>(`/members?${params}`, { signal });
   },
-  memberships: (id: string, page: number, signal?: AbortSignal) => apiClient.request<MemberPage<MemberMembership>>(
-    `/members/${encodeURIComponent(id)}/memberships?${new URLSearchParams({ page: String(page), limit: '20' })}`, { signal }),
-  transactions: (id: string, page: number, signal?: AbortSignal) => apiClient.request<MemberPage<MemberTransaction>>(
-    `/members/${encodeURIComponent(id)}/transactions?${new URLSearchParams({ page: String(page), limit: '20' })}`, { signal }),
+  memberships: (id: string, page: number, signal?: AbortSignal, limit = 20) => apiClient.request<MemberPage<MemberMembership>>(
+    `/members/${encodeURIComponent(id)}/memberships?${new URLSearchParams({ page: String(page), limit: String(limit) })}`, { signal }),
+  transactions: (id: string, page: number, signal?: AbortSignal, limit = 20) => apiClient.request<MemberPage<MemberTransaction>>(
+    `/members/${encodeURIComponent(id)}/transactions?${new URLSearchParams({ page: String(page), limit: String(limit) })}`, { signal }),
   detail: (id: string, signal?: AbortSignal) => apiClient.request<MemberDetail>(`/members/${encodeURIComponent(id)}`, { signal }),
   update: (id: string, input: MemberUpdateInput) => apiClient.requestOnce<{ member: Member; changed: boolean }>(`/members/${encodeURIComponent(id)}`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),

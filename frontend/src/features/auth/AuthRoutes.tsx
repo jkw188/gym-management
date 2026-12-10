@@ -7,6 +7,7 @@ import { NotificationBell } from '../notifications/NotificationBell';
 import { Icon } from '../../components/Icon';
 import { HomePage } from '../home/HomePage';
 import { OperationsHome } from '../home/OperationsHome';
+import { OperationsBackLink } from './OperationsRecordLink';
 
 export function AuthChecking() {
   const auth = useAuth();
@@ -52,7 +53,7 @@ export function ProtectedRoute({ role }: { role: RoleCode }) {
   if (!auth.user) return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
   if (auth.user.roleCode !== role) return <section className="auth-card"><h2>Không có quyền truy cập</h2>
     <p role="alert">Tài khoản của bạn không có quyền truy cập trang này.</p></section>;
-  return <Outlet />;
+  return <>{(role === 'ADMIN' || role === 'STAFF') && <OperationsBackLink />}<Outlet /></>;
 }
 
 export function HomeRedirect() {

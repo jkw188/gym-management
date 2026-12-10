@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,11 +19,19 @@ const detail: OrderDetail = { ...row, ...prepared, permittedActions: { fulfill: 
 const page = { items: [row], total: 1, totalPages: 1, page: 1, limit: 20 };
 beforeEach(() => { vi.spyOn(ordersApi, 'list').mockResolvedValue(page); vi.spyOn(ordersApi, 'detail').mockResolvedValue(row); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
-async function open() { render(<OrdersPage />); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByRole('heading', { name: row.code }); }
+async function open() { render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByRole('heading', { name: row.code }); }
 async function check() { await userEvent.click(screen.getByLabelText('Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế')); }
 describe('US-43 TC12: list/detail, command recovery and separate operational/payment states', () => {
+  it('mở chi tiết đơn theo ID và nối đúng giao dịch, tiếp nhận trả, nghĩa vụ hoàn', async () => {
+    const refundId = 'f'.repeat(24);
+    vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, status: 'COMPLETED', transactionStatus: 'SETTLED', refunds: [{ id: refundId, status: 'PENDING', amount: '25000' }] });
+    render(<MemoryRouter initialEntries={[`/staff/orders?orderId=${row.id}`]}><OrdersPage /></MemoryRouter>);
+    expect((await screen.findByRole('link', { name: 'Mở giao dịch thanh toán' })).getAttribute('href')).toBe(`/staff/transactions?transactionId=${row.transactionId}`);
+    expect(screen.getByRole('link', { name: 'Tra cứu nhận hàng trả' }).getAttribute('href')).toBe(`/staff/returns?orderId=${row.id}`);
+    expect(screen.getByRole('link', { name: 'Mở nghĩa vụ hoàn tiền' }).getAttribute('href')).toBe(`/staff/refunds?refundId=${refundId}`);
+  });
   it('defaults WEBSITE/PENDING, loading, literal filter, VN dates, empty/error and retry', async () => {
-    render(<OrdersPage />); expect(screen.getByRole('status').textContent).toContain('Đang tải');
+    render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); expect(screen.getByRole('status').textContent).toContain('Đang tải');
     await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` });
     expect(ordersApi.list).toHaveBeenCalledWith(expect.objectContaining({ channel: 'WEBSITE', status: 'PENDING', page: 1, limit: 20 }), expect.any(AbortSignal));
     vi.mocked(ordersApi.list).mockResolvedValueOnce({ ...page, items: [], total: 0, totalPages: 0 });
@@ -85,7 +94,7 @@ describe('US-43 TC12: list/detail, command recovery and separate operational/pay
   });
   it('detail failure reports error and keeps list usable', async () => {
     vi.mocked(ordersApi.detail).mockRejectedValue(new ApiError('Không đọc được đơn'));
-    render(<OrdersPage />); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByText('Không đọc được đơn');
+    render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByText('Không đọc được đơn');
     expect(screen.getByRole('button', { name: `Xem chi tiết ${row.code}` })).toBeDefined();
   });
   it('does not describe a completed order as awaiting expiry cancellation', async () => {

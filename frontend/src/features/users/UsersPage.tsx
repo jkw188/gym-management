@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useViewportList } from '../../components/useViewportList';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, apiClient } from '../../api/client';
 import { useAuth } from '../auth/AuthProvider';
@@ -16,6 +17,7 @@ export function UsersPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [query, setQuery] = useState<UsersQuery>({ page: 1, limit: 20 });
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 88, headerHeight: 76 });
   const [q, setQ] = useState('');
   const [roleCode, setRoleCode] = useState('');
   const [status, setStatus] = useState('');
@@ -39,15 +41,16 @@ export function UsersPage() {
   };
 
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController();
     setLoading(true); setError(undefined); setData(null);
-    void usersApi.list(query, controller.signal).then(result => {
+    void usersApi.list({ ...query, limit: Math.min(query.limit, limit ?? query.limit) }, controller.signal).then(result => {
       if (!controller.signal.aborted) setData(result);
     }).catch(failure => {
       if (!controller.signal.aborted) setError(message(failure));
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [query, revision]);
+  }, [query, revision, ready, limit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -138,6 +141,7 @@ export function UsersPage() {
         <option value="">Tất cả trạng thái</option><option value="ACTIVE">Hoạt động</option><option value="LOCKED">Đã khóa</option>
       </select></div><button type="submit"><Icon name="filter" label="Áp dụng bộ lọc" showLabel /></button>
     </form>
+    <div className="gm-viewport-list" ref={listRef}>
     {loading && <p role="status">Đang tải danh sách…</p>}
     {error && <p className="form-error" role="alert">{error} Hãy dùng nút tải lại danh sách.</p>}
     {data && <>
@@ -154,9 +158,10 @@ export function UsersPage() {
         <button type="button" disabled={loading || query.page <= 1} onClick={() => setQuery(current => ({ ...current, page: current.page - 1 }))}><Icon name="prev" label="Trang trước" /></button>
         <span>Trang {data.page} / {data.totalPages}</span>
         <button type="button" disabled={loading || query.page >= data.totalPages} onClick={() => setQuery(current => ({ ...current, page: current.page + 1 }))}><Icon name="next" label="Trang sau" /></button>
-        <label htmlFor="users-limit">Mỗi trang</label><select id="users-limit" value={query.limit} onChange={event => setQuery(current => ({ ...current, page: 1, limit: Number(event.target.value) }))}>
+        <label htmlFor="users-limit">Tối đa mỗi trang</label><select id="users-limit" value={query.limit} onChange={event => setQuery(current => ({ ...current, page: 1, limit: Number(event.target.value) }))}>
           {[20, 50, 100].map(limit => <option key={limit} value={limit}>{limit}</option>)}</select>
       </div>
     </>}
+    </div>
   </section>;
 }

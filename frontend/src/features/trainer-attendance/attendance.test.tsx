@@ -30,6 +30,15 @@ async function select() { render(<TrainerAttendancePage />); await userEvent.cli
 const verify = () => userEvent.click(screen.getByRole('checkbox'));
 
 describe('US-63 attendance UI', () => {
+  it('gửi trạng thái ca và PT đã chọn khi lọc', async () => {
+    render(<TrainerAttendancePage />);
+    await screen.findByRole('option', { name: 'PT A' });
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText('Huấn luyện viên'), trainerId);
+    await user.selectOptions(screen.getByLabelText('Trạng thái ca'), 'CONFIRMED');
+    await user.click(screen.getByRole('button', { name: 'Tra cứu ca' }));
+    expect(attendanceApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'CONFIRMED', trainerId, page: 1 }), expect.any(AbortSignal));
+  });
   it('allows returning after login only to the attendance page for the current Staff/Admin role', () => {
     expect(resolveReturnTo('/staff/trainer-attendance', 'STAFF')).toBe('/staff/trainer-attendance');
     expect(resolveReturnTo('/admin/trainer-attendance', 'ADMIN')).toBe('/admin/trainer-attendance');

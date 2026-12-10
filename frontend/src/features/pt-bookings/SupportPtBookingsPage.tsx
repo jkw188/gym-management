@@ -1,25 +1,37 @@
 // Tầng giao diện – trang (US-29 bước 3): trang /staff/pt-bookings – Staff/Admin tra cứu lịch PT theo ngày/trạng thái, xem chi tiết
 // và hủy hỗ trợ có lý do (kể cả sát giờ hoặc đã qua giờ). Không có nút hoàn tất buổi trong S04. Luật hủy do server kiểm.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { formatDate, formatRange, STATUS_LABELS } from './pt-booking-format';
 import {
   isValidCancelReason, ptBookingsApi, type CancelBookingInput, type PtBookingStatus, type SupportFilter, type SupportPtBooking,
   type SupportPtBookingPage,
 } from './pt-bookings.api';
+import { OperationsRecordLink, useRecordId } from '../auth/OperationsRecordLink';
+import { MemberTrainerFilters } from './MemberTrainerFilters';
 import { Icon } from '../../components/Icon';
 
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 export function SupportPtBookingsPage() {
+  const bookingId = useRecordId('bookingId');
+  const memberId = useRecordId('memberId');
+  const trainerId = useRecordId('trainerId');
+  return <SupportBookingsContent key={`${bookingId}:${memberId}:${trainerId}`} bookingId={bookingId} memberId={memberId} trainerId={trainerId} />;
+}
+
+function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId: string; memberId: string; trainerId: string }) {
   // Bộ lọc đang gõ trên form và bộ lọc đã bấm "Tìm" (dùng để tải lại sau khi hủy).
-  const [form, setForm] = useState<SupportFilter>({ fromDate: '', toDate: '', status: '', page: 1 });
-  const [applied, setApplied] = useState<SupportFilter>({ fromDate: '', toDate: '', status: '', page: 1 });
+  const [form, setForm] = useState<SupportFilter>({ fromDate: '', toDate: '', status: '', page: 1, memberId, trainerId });
+  const [applied, setApplied] = useState<SupportFilter>({ fromDate: '', toDate: '', status: '', page: 1, memberId, trainerId });
+  const { listRef, limit, ready } = useViewportList(() => setApplied(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 190, headerHeight: 0 });
   const [results, setResults] = useState<SupportPtBookingPage | null>(null);
   const [resultsError, setResultsError] = useState('');
+  const [resultsRevision, setResultsRevision] = useState(0);
 
   // Chi tiết buổi đang xem.
-  const [detailId, setDetailId] = useState('');
+  const [detailId, setDetailId] = useState(bookingId);
   const [detail, setDetail] = useState<SupportPtBooking | null>(null);
   const [detailError, setDetailError] = useState('');
 
@@ -39,15 +51,17 @@ export function SupportPtBookingsPage() {
 
   // US-29-TC05: GET /pt-bookings theo bộ lọc đã áp dụng; để trống ngày thì server lấy tuần hiện tại.
   const loadResults = useCallback(async () => {
+    if (!ready) return;
     const loadNumber = ++latestResults.current;
+    setResults(null);
     setResultsError('');
     try {
-      const page = await ptBookingsApi.listSupportBookings(applied);
+      const page = await ptBookingsApi.listSupportBookings(withListLimit(applied, limit));
       if (loadNumber === latestResults.current) setResults(page);
     } catch (error) {
       if (loadNumber === latestResults.current) setResultsError(errorMessage(error, 'Không tải được danh sách lịch PT.'));
     }
-  }, [applied]);
+  }, [applied, ready, limit]);
 
   // US-29-TC05: GET /pt-bookings/:id – lấy version hiện tại để hủy.
   const loadDetail = useCallback(async () => {
@@ -62,7 +76,10 @@ export function SupportPtBookingsPage() {
     }
   }, [detailId]);
 
-  useEffect(() => { void loadResults(); }, [loadResults]);
+  useEffect(() => {
+    void loadResults();
+    return () => { latestResults.current++; };
+  }, [loadResults, resultsRevision]);
   useEffect(() => { void loadDetail(); }, [loadDetail]);
 
   // Bấm "Tìm": áp dụng bộ lọc trên form, về trang 1.
@@ -74,8 +91,8 @@ export function SupportPtBookingsPage() {
     setCancelOpen(false);
     setCancelSuccess('');
     setCancelError('');
-    setDetail(null);
-    setDetailId(id);
+    if (detailId !== id) { setDetail(null); setDetailId(id); }
+    else void loadDetail();
   }
 
   function openCancel() {
@@ -103,7 +120,7 @@ export function SupportPtBookingsPage() {
       pendingKey.current = null;
       setCancelOpen(false);
       setCancelSuccess(`Đã hủy lịch của ${detail.memberCode} – ${detail.memberName}.`);
-      await loadResults();
+      setResultsRevision(value => value + 1);
       await loadDetail();
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -112,7 +129,7 @@ export function SupportPtBookingsPage() {
         setCancelOpen(false);
         setCancelError(`${errorMessage(error, 'Không hủy được buổi này.')} Chi tiết đã được tải lại, vui lòng kiểm tra rồi hủy lại nếu cần.`);
         await loadDetail();
-        await loadResults();
+        setResultsRevision(value => value + 1);
       } else {
         // US-29-TC06 (403), TC12 (mất phản hồi/503): báo lỗi, giữ ô lý do và key, KHÔNG tự gửi lại.
         setCancelError(`${errorMessage(error, 'Không gửi được yêu cầu hủy.')} Bấm "Xác nhận hủy" để thử lại.`);
@@ -136,23 +153,28 @@ export function SupportPtBookingsPage() {
         <option value="COMPLETED">Đã hoàn thành</option>
         <option value="CANCELLED">Đã hủy</option>
       </select></label>
-      <button type="submit"><Icon name="search" label="Tìm" /></button>
+      <MemberTrainerFilters memberId={form.memberId ?? ''} trainerId={form.trainerId ?? ''}
+        onMember={memberId => setForm(current => ({ ...current, memberId }))}
+        onTrainer={trainerId => setForm(current => ({ ...current, trainerId }))} />
+      <button type="submit" disabled={cancelling}><Icon name="search" label="Tìm" /></button>
       <p className="hint">Để trống ngày thì xem tuần hiện tại (từ thứ Hai). Tối đa 31 ngày mỗi lần.</p>
     </form>
 
+    {bookingId && bookingDetail()}
     <section aria-labelledby="support-results">
       <h3 id="support-results">Kết quả</h3>
+      <div className="gm-viewport-list" ref={listRef}>
       {resultsError
         ? <div role="alert"><p>{resultsError}</p><button type="button" onClick={() => void loadResults()}><Icon name="retry" label="Thử lại" /></button></div>
         : !results ? <p>Đang tải…</p>
           : results.items.length === 0 ? <p>Không có buổi PT nào trong khoảng này.</p>
             : <>
-              {results.items.map(item => <article key={item.id}>
+              {results.items.map(item => <article data-list-row key={item.id}>
                 <p><strong>{item.memberCode}</strong> – {item.memberName}</p>
                 <p>PT: {item.trainerName}</p>
                 <p>{formatDate(item.startAt)} · {formatRange(item.startAt, item.endAt)}</p>
                 <p><span>{STATUS_LABELS[item.status]}</span></p>
-                <button type="button" onClick={() => openDetail(item.id)}>Chi tiết</button>
+                <button type="button" disabled={cancelling} onClick={() => openDetail(item.id)}>Chi tiết</button>
               </article>)}
               {results.totalPages > 1 && <p className="pagination">
                 <button type="button" disabled={applied.page <= 1}
@@ -162,9 +184,17 @@ export function SupportPtBookingsPage() {
                   onClick={() => setApplied(current => ({ ...current, page: current.page + 1 }))}><Icon name="next" label="Trang sau" /></button>
               </p>}
             </>}
+    </div>
     </section>
 
-    {detailId && <section aria-labelledby="support-detail">
+    {!bookingId && bookingDetail()}
+    {cancelSuccess && <p role="status">{cancelSuccess}</p>}
+    {cancelError && <p role="alert">{cancelError}</p>}
+  </section>;
+
+  function bookingDetail() {
+    if (!detailId) return null;
+    return <section aria-labelledby="support-detail">
       <h3 id="support-detail">Chi tiết lịch PT</h3>
       {detailError
         ? <div role="alert"><p>{detailError}</p><button type="button" onClick={() => void loadDetail()}><Icon name="retry" label="Thử lại" /></button></div>
@@ -177,6 +207,11 @@ export function SupportPtBookingsPage() {
               <li>Địa điểm: {detail.location}</li>
               <li>Trạng thái: <span>{STATUS_LABELS[detail.status]}</span></li>
             </ul>
+            <div className="user-actions">
+              <OperationsRecordLink record="member" id={detail.memberId}>Mở hồ sơ hội viên</OperationsRecordLink>
+              {(detail.status === 'COMPLETED' || detail.status === 'BOOKED' && Date.parse(detail.endAt) <= Date.now()) &&
+                <OperationsRecordLink record="bookingCorrection" id={detail.id}>Mở đối chiếu xác nhận buổi PT</OperationsRecordLink>}
+            </div>
             {/* US-29-F02, TC05: buổi BOOKED được hủy hỗ trợ kể cả sát giờ hoặc đã qua giờ; S04 không có nút hoàn tất buổi. */}
             {detail.status === 'BOOKED' && !cancelOpen && <button type="button" onClick={openCancel}>Hủy hỗ trợ</button>}
             {detail.status === 'BOOKED' && cancelOpen && <div>
@@ -187,9 +222,6 @@ export function SupportPtBookingsPage() {
               {' '}<button type="button" disabled={cancelling} onClick={() => setCancelOpen(false)}><Icon name="close" label="Đóng" /></button>
             </div>}
           </>}
-    </section>}
-
-    {cancelSuccess && <p role="status">{cancelSuccess}</p>}
-    {cancelError && <p role="alert">{cancelError}</p>}
-  </section>;
+    </section>;
+  }
 }

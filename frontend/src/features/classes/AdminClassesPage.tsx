@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { addDays, mondayOf, vietnamDate, vietnamTime } from '../shifts/shift-time';
 import { adminClassesApi, type AdminClass, type AdminClassPage, type ClassCommand, type ClassQuery } from './admin-classes.api';
@@ -11,6 +12,8 @@ const statuses = { DRAFT: 'Nháp', PUBLISHED: 'Đã công bố', CANCELLED: 'Đ�
 const time = (value: string) => `${vietnamDate(new Date(value))} ${vietnamTime(value)}`;
 export function AdminClassesPage() {
   const [query, setQuery] = useState<ClassQuery>(() => ({ fromDate: mondayOf(new Date()), toDate: addDays(mondayOf(new Date()), 6), page: 1 }));
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }),
+    { rowHeight: 190, headerHeight: 20, grid: { minWidth: 260, gap: 16 } });
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [data, setData] = useState<AdminClassPage>();
   const [loading, setLoading] = useState(true);
@@ -28,13 +31,14 @@ export function AdminClassesPage() {
   const command = useRef<{ value: ClassCommand; key: string } | undefined>(undefined);
   useEffect(() => subscribeClassChanges(() => setRevision(n => n + 1)), []);
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError(''); setData(undefined);
-    Promise.all([adminClassesApi.list(query, controller.signal), classesApi.subjects()])
+    Promise.all([adminClassesApi.list(withListLimit(query, limit), controller.signal), classesApi.subjects()])
       .then(([result, taxonomy]) => { if (!controller.signal.aborted) { setData(result); setSubjects(taxonomy); } })
       .catch(failure => { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Không tải được lớp.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [query, revision]);
+  }, [query, revision, ready, limit]);
   useEffect(() => () => { openingRound.current++; }, []);
   function saved() {
     command.current = undefined; setUnknown(false); setEditing(undefined); setSelected(undefined); setReason('');
@@ -97,10 +101,11 @@ export function AdminClassesPage() {
       </fieldset>
       <div className="user-actions"><button disabled={blocked || Boolean(selected) || !subjects.length} onClick={() => { setEditing('new'); setCommandError(undefined); setNotice(''); }}>Tạo lớp nháp</button>
         <button disabled={blocked} onClick={() => setRevision(n => n + 1)}>Tải lại lịch lớp</button></div>
+      <div className="gm-viewport-list" ref={listRef}>
       {loading && <p role="status">Đang tải lớp…</p>}{error && <div role="alert">{error} <button disabled={blocked} onClick={() => setRevision(n => n + 1)}>Thử lại</button></div>}
       {!loading && !error && data && <>
         {data.items.length === 0 && <p>Không có lớp nào trong khoảng này.</p>}
-        <ul className="class-list" aria-label="Lớp quản trị">{data.items.map(row => <li key={row.id} className="shift-item"><strong>{row.title}</strong>
+        <ul className="class-list" aria-label="Lớp quản trị">{data.items.map(row => <li data-list-row key={row.id} className="shift-item"><strong>{row.title}</strong>
           <span>{row.subjectLabel} · PT: {row.trainerName ?? 'Chưa có tên'}</span><span>{time(row.startAt)} – {time(row.endAt)}</span><span>{row.location}</span>
           <span>{statuses[row.status]} · Phiên bản {row.version}{row.ended ? ' · Đã kết thúc' : ''}</span>
           <div className="user-actions"><button disabled={blocked || Boolean(selected)} onClick={() => void open(row.id, 'detail')}>Chi tiết {row.title}</button>
@@ -112,6 +117,7 @@ export function AdminClassesPage() {
         <div className="pagination"><button disabled={blocked || Boolean(selected) || query.page <= 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Trang trước</button>
           <span>Trang {query.page}/{data.totalPages} · {data.total} lớp</span><button disabled={blocked || Boolean(selected) || query.page >= data.totalPages} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Trang sau</button></div>
       </>}
+    </div>
     </>}
     {selected && <section role="dialog" aria-modal="true" aria-label="Xác nhận lớp" className="auth-card">
       <h3>{selected.row.title} · {statuses[selected.row.status]}</h3><p>{time(selected.row.startAt)} – {time(selected.row.endAt)} (VN) · {selected.row.location}</p>

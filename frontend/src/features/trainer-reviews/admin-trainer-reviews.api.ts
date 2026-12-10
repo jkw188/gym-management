@@ -6,14 +6,14 @@ export interface ReviewMetrics {
 }
 export interface AdminReview extends TrainerReview { trainerId: string; trainerNameSnapshot: string }
 export interface AdminTrainerSummary extends ReviewMetrics { trainerId: string; currentTrainerName: string; status: string | null }
-export interface AdminReviewFilter { trainerId: string; fromDate: string; toDate: string; rating: string }
+export interface AdminReviewFilter { trainerId: string; fromDate: string; toDate: string; rating: string; limit?: number }
 export interface AdminReviewPage<T> {
   items: T[]; page: number; limit: number; total: number; totalPages: number; asOf: string;
   range: { fromDate: string; toDate: string }; totals: ReviewMetrics; invalidReviewCount: number;
 }
 const query = (filter: AdminReviewFilter, page: number) => {
   const params = new URLSearchParams({ page: String(page) });
-  for (const [key, value] of Object.entries(filter)) if (value) params.set(key, value);
+  for (const [key, value] of Object.entries(filter)) if (value) params.set(key, String(value));
   return params;
 };
 export const adminTrainerReviewsApi = {

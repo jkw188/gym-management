@@ -1,8 +1,9 @@
 import { apiClient } from '../../api/client';
+import type { ShiftStatus } from '../shifts/shifts.api';
 import type { ActivityShift, AttendanceSource } from '../trainer-activity/trainer-activity.api';
 
 export type AttendanceCommand = 'ATTENDANCE_CHECK_IN' | 'ATTENDANCE_CHECK_OUT' | 'ATTENDANCE_CORRECT';
-export interface AttendanceFilter { fromDate: string; toDate: string; trainerId: string; page: number }
+export interface AttendanceFilter { fromDate: string; toDate: string; trainerId: string; status?: ShiftStatus | ''; page: number; limit?: number }
 export interface AttendancePage {
   items: ActivityShift[]; trainers: { id: string; displayName: string | null }[];
   total: number; totalPages: number; page: number; limit: number; asOf: string;
@@ -18,7 +19,8 @@ const paths: Record<AttendanceCommand, string> = {
 export const attendanceApi = {
   list(filter: AttendanceFilter, signal?: AbortSignal) {
     const params = new URLSearchParams({ page: String(filter.page) });
-    for (const key of ['fromDate', 'toDate', 'trainerId'] as const) if (filter[key]) params.set(key, filter[key]);
+    if (filter.limit !== undefined) params.set('limit', String(filter.limit));
+    for (const key of ['fromDate', 'toDate', 'trainerId', 'status'] as const) if (filter[key]) params.set(key, filter[key]);
     return apiClient.request<AttendancePage>(`/work-shifts?${params}`, { signal });
   },
   detail(id: string, signal?: AbortSignal) { return apiClient.request<AttendanceDetail>(`/work-shifts/${encodeURIComponent(id)}/attendance`, { signal }); },

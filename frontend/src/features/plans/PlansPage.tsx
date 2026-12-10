@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { CatalogError, catalogError, PlanForm } from './PlanForm';
 import { PlanPicker, PolicyForm } from './PolicyForm';
@@ -12,6 +13,10 @@ export function PlansPage() {
   const [q, setQ] = useState('');
   const [from, setFrom] = useState('');
   const [policyPage, setPolicyPage] = useState(1);
+  const { listRef, limit, ready } = useViewportList(() => {
+    setQuery(current => current.page === 1 ? current : { ...current, page: 1 });
+    setPolicyPage(1);
+  }, { rowHeight: 100, headerHeight: 66 });
   const [plans, setPlans] = useState<CatalogPage<Plan>>();
   const [policies, setPolicies] = useState<CatalogPage<PlanPolicy>>();
   const [loading, setLoading] = useState(true);
@@ -21,13 +26,14 @@ export function PlansPage() {
   const [editingPolicy, setEditingPolicy] = useState<PlanPolicy | 'new'>();
   const [notice, setNotice] = useState('');
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError(null);
-    const task = tab === 'plans' ? plansApi.list(query, controller.signal).then(data => { if (!controller.signal.aborted) setPlans(data); })
-      : plansApi.policies({ page: policyPage, limit: 20, fromPlanId: from || undefined }, controller.signal).then(data => { if (!controller.signal.aborted) setPolicies(data); });
+    const task = tab === 'plans' ? plansApi.list(withListLimit(query, limit), controller.signal).then(data => { if (!controller.signal.aborted) setPlans(data); })
+      : plansApi.policies({ page: policyPage, limit: limit ?? 20, fromPlanId: from || undefined }, controller.signal).then(data => { if (!controller.signal.aborted) setPolicies(data); });
     task.catch(failure => { if (!controller.signal.aborted) setError(catalogError(failure)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [tab, query, policyPage, from, revision]);
+  }, [tab, query, policyPage, from, revision, ready, limit]);
   function saved() { setEditingPlan(undefined); setEditingPolicy(undefined); setNotice('Đã lưu danh mục.'); setRevision(value => value + 1); }
   const formOpen = Boolean(editingPlan || editingPolicy);
   const result = tab === 'plans' ? plans : policies;
@@ -49,6 +55,7 @@ export function PlansPage() {
         <button type="submit"><Icon name="search" label="Tìm kiếm" /></button></form><button onClick={() => { setNotice(''); setEditingPlan('new'); }}>Tạo gói</button></>
         : <><PlanPicker label="Lọc gói nguồn" value={from} onChange={id => { setFrom(id); setPolicyPage(1); }} />
           <div className="user-actions"><button onClick={() => { setFrom(''); setPolicyPage(1); }}>Tất cả chính sách</button><button onClick={() => { setNotice(''); setEditingPolicy('new'); }}>Tạo chính sách</button></div></>}
+      <div className="gm-viewport-list" ref={listRef}>
       {loading && <p role="status">Đang tải danh mục…</p>}
       <CatalogError error={error} />{error && <button onClick={() => setRevision(value => value + 1)}><Icon name="retry" label="Thử lại" /></button>}
       {!loading && !error && <>
@@ -60,6 +67,7 @@ export function PlansPage() {
         </tbody></table></div>}
         <div className="pagination"><button disabled={page <= 1} onClick={() => go(page - 1)}><Icon name="prev" label="Trang trước" /></button><span>Trang {page} / {result?.totalPages ?? 0} — {result?.total ?? 0} kết quả</span><button disabled={!result || page >= result.totalPages} onClick={() => go(page + 1)}><Icon name="next" label="Trang sau" /></button></div>
       </>}
+    </div>
     </>}
   </section>;
 }

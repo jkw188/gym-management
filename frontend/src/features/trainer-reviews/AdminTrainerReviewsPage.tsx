@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError, apiClient } from '../../api/client';
 import { formatAsOf } from '../pt-bookings/pt-booking-format';
 import { adminTrainerReviewsApi as api, type AdminReview, type AdminReviewFilter, type AdminReviewPage, type AdminTrainerSummary, type ReviewMetrics } from './admin-trainer-reviews.api';
@@ -47,6 +48,8 @@ function ReviewContent() {
   const [filter, setFilter] = useState<AdminReviewFilter>(INITIAL);
   const [summaryPage, setSummaryPage] = useState(1);
   const [reviewPage, setReviewPage] = useState(1);
+  const summaryViewport = useViewportList(() => setSummaryPage(1), { rowHeight: 235, headerHeight: 28, section: true });
+  const reviewViewport = useViewportList(() => setReviewPage(1), { rowHeight: 200, headerHeight: 28, section: true });
   const [reload, setReload] = useState(0);
   const [summary, setSummary] = useState<AdminReviewPage<AdminTrainerSummary> | null>(null);
   const [list, setList] = useState<AdminReviewPage<AdminReview> | null>(null);
@@ -58,24 +61,26 @@ function ReviewContent() {
   const [detailError, setDetailError] = useState('');
 
   useEffect(() => {
+    if (!summaryViewport.ready) return;
     const controller = new AbortController();
     setSummary(null); setSummaryError('');
-    api.summary(filter, summaryPage, controller.signal).then(
+    api.summary(withListLimit(filter, summaryViewport.limit), summaryPage, controller.signal).then(
       data => { if (!controller.signal.aborted) setSummary(data); },
       error => { if (!controller.signal.aborted) setSummaryError(errorText(error)); },
     );
     return () => controller.abort();
-  }, [filter, summaryPage, reload]);
+  }, [filter, summaryPage, reload, summaryViewport.ready, summaryViewport.limit]);
 
   useEffect(() => {
+    if (!reviewViewport.ready) return;
     const controller = new AbortController();
     setList(null); setListError('');
-    api.list(filter, reviewPage, controller.signal).then(
+    api.list(withListLimit(filter, reviewViewport.limit), reviewPage, controller.signal).then(
       data => { if (!controller.signal.aborted) setList(data); },
       error => { if (!controller.signal.aborted) setListError(errorText(error)); },
     );
     return () => controller.abort();
-  }, [filter, reviewPage, reload]);
+  }, [filter, reviewPage, reload, reviewViewport.ready, reviewViewport.limit]);
 
   useEffect(() => {
     const refresh = () => { setReload(value => value + 1); setDetailReload(value => value + 1); };
@@ -124,8 +129,11 @@ function ReviewContent() {
         <p>Kỳ gửi: {summary.range.fromDate} – {summary.range.toDate} · Giờ VN · Đọc lúc {formatAsOf(summary.asOf)}</p>
         <section aria-label="Tổng toàn tập lọc"><h4>Tổng toàn tập lọc</h4><Metrics value={summary.totals} /></section>
         {summary.invalidReviewCount > 0 && <p role="status">Có {summary.invalidReviewCount} đánh giá không hợp lệ đã loại khỏi điểm; xem log ID để đối soát.</p>}
+      </>}
+      <div className="gm-viewport-list" ref={summaryViewport.listRef}>
+      {summary && <>
         {summary.items.length === 0 && <p>Không có PT trong trang này.</p>}
-        {summary.items.map(trainer => <article key={trainer.trainerId} aria-label={`PT ${trainer.trainerId}`}>
+        {summary.items.map(trainer => <article data-list-row key={trainer.trainerId} aria-label={`PT ${trainer.trainerId}`}>
           <h4>{trainer.currentTrainerName || 'Chưa có tên PT hiện tại'}</h4>
           <p>Tên PT hiện tại · {trainer.status === 'INACTIVE' ? 'Ngừng hoạt động' : trainer.status === 'ACTIVE' ? 'Đang hoạt động' : 'Chưa có trạng thái'}</p>
           <p>Mã PT: {trainer.trainerId}</p><Metrics value={trainer} />
@@ -133,21 +141,24 @@ function ReviewContent() {
         </article>)}
         <Pagination data={summary} change={setSummaryPage} />
       </>}
+      </div>
     </section>
 
     <section aria-labelledby="admin-review-list">
       <h3 id="admin-review-list">Nhận xét gốc</h3>
       {listError && <p role="alert">{listError} <button onClick={() => setReload(value => value + 1)}>Thử lại</button></p>}
       {!list && !listError && <p>Đang tải nhận xét...</p>}
+      <div className="gm-viewport-list" ref={reviewViewport.listRef}>
       {list && <>
         <p>Kỳ gửi: {list.range.fromDate} – {list.range.toDate} · Đọc lúc {formatAsOf(list.asOf)}. Phân trang độc lập với tổng hợp.</p>
         {list.items.length === 0 && <p>Chưa có đánh giá trong trang này.</p>}
-        {list.items.map(review => <article key={review.id} aria-label={`Đánh giá ${review.id}`}>
+        {list.items.map(review => <article data-list-row key={review.id} aria-label={`Đánh giá ${review.id}`}>
           <ReviewSource review={review} />
           <button onClick={() => { setSelectedId(review.id); setDetail(null); setDetailReload(value => value + 1); }}>Mở đánh giá gốc</button>
         </article>)}
         <Pagination data={list} change={setReviewPage} />
       </>}
+      </div>
     </section>
     {selectedId && <section aria-labelledby="admin-review-detail">
       <h3 id="admin-review-detail">Chi tiết đánh giá</h3>

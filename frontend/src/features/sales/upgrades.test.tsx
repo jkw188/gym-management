@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.spyOn(upgradesApi, 'preview').mockResolvedValue(preview);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
-const mount = () => render(<ServiceUpgradePanel {...props} />, { wrapper: MemoryRouter });
+const mount = () => render(<MemoryRouter initialEntries={[`/admin/members/${props.memberId}`]}><ServiceUpgradePanel {...props} /></MemoryRouter>);
 async function open() {
   mount(); const user = userEvent.setup();
   await user.selectOptions(await screen.findByLabelText('Gói nâng cấp theo chính sách'), target.planId);
@@ -46,6 +46,7 @@ describe('US-16-TC17 upgrade UI and immutable financial commands', () => {
     expect(upgradesApi.preview).toHaveBeenCalledWith(input); expect(create).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' }));
     expect(await screen.findByText('Đề nghị chờ thu — gói nguồn và lịch PT chưa chuyển.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Đối chiếu và thu nâng cấp' }).getAttribute('href')).toBe(`/admin/transactions?transactionId=${sale.transactionId}`);
     expect(create.mock.calls[0][0]).toEqual(input);
     expect(screen.queryByText(/Đã thay thế gói nguồn/)).toBeNull();
   });

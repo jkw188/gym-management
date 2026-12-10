@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '../../api/client';
 import { resolveReturnTo } from '../auth/auth.routes';
 import { MemberDetailPage } from './MemberDetailPage';
@@ -12,10 +12,69 @@ const first: MemberListItem = { id: '123456789012345678901234', memberCode: 'HV-
   fullName: '<img src=x>', phone: '+84912345678', accountLinked: false, entitlementSummary: { GYM: ['CURRENT'], PT: ['EXPIRED'] } };
 const pageOf = <T,>(items: T[], page = 1, total = items.length): MemberPage<T> => ({ items, page, total, limit: 20,
   totalPages: Math.ceil(total / 20), asOf: '2026-11-08T18:00:00.000Z', businessDate: '2026-11-09' });
-function listPage() { render(<MemoryRouter initialEntries={['/staff/members']}><MembersPage /></MemoryRouter>); }
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
+function listPage(path = '/staff/members') { render(<MemoryRouter initialEntries={[path]}><MembersPage /></MemoryRouter>); }
+let viewportHeight: number;
+
+beforeEach(() => {
+  viewportHeight = 35 + 20 * 48;
+  const getRect = HTMLElement.prototype.getBoundingClientRect;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('gm-table-wrap') ? new DOMRect(0, 0, 1500, viewportHeight) : getRect.call(this);
+  });
+  const getStyles = window.getComputedStyle;
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+    const styles = getStyles(element, pseudo);
+    if (element.classList.contains('gm-table-wrap')) {
+      styles.setProperty('--gm-member-row-height', '48px');
+      styles.setProperty('--gm-member-header-height', '35px');
+    }
+    return styles;
+  });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('US-11 TC14: list debounce, stale responses, pagination, error/retry and detail integration', () => {
+  it('requests only whole rows that fit and reloads the filtered list when its capacity changes', async () => {
+    vi.useFakeTimers();
+    let reportResize!: () => void;
+    class TestResizeObserver {
+      constructor(measure: () => void) { reportResize = measure; }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', TestResizeObserver);
+    viewportHeight = 35 + 5 * 48 + 20;
+    let finishPrevious!: (value: MemberPage<MemberListItem>) => void;
+    const list = vi.spyOn(membersApi, 'list')
+      .mockReturnValueOnce(new Promise(resolve => { finishPrevious = resolve; }))
+      .mockResolvedValue({ ...pageOf([{ ...first, fullName: 'Danh sách sau resize' }], 1, 20), limit: 8, totalPages: 3 });
+    listPage('/staff/members?q=An&kind=PT&membershipState=EXPIRED&page=2');
+    await act(async () => { vi.advanceTimersByTime(300); });
+    const filters = { q: 'An', kind: 'PT', membershipState: 'EXPIRED' };
+    expect(list).toHaveBeenCalledExactlyOnceWith({ ...filters, page: 2, limit: 5 }, expect.any(AbortSignal));
+    const previousSignal = list.mock.calls[0][1];
+
+    viewportHeight += 8;
+    act(() => reportResize());
+    await act(async () => { vi.advanceTimersByTime(300); });
+    expect(list).toHaveBeenCalledTimes(1);
+
+    viewportHeight = 35 + 3 * 48;
+    act(() => reportResize());
+    expect(previousSignal?.aborted).toBe(true);
+    await act(async () => finishPrevious(pageOf([first], 2, 20)));
+    expect(screen.queryByText(first.fullName)).toBeNull();
+    await act(async () => { vi.advanceTimersByTime(100); });
+    viewportHeight = 35 + 8 * 48;
+    act(() => reportResize());
+    await act(async () => { vi.advanceTimersByTime(300); });
+
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(list).toHaveBeenLastCalledWith({ ...filters, page: 1, limit: 8 }, expect.any(AbortSignal));
+    expect(screen.getByText('Danh sách sau resize')).toBeTruthy();
+    expect(screen.getByText('Trang 1/3 · 20 hội viên')).toBeTruthy();
+  });
+
   it('debounces search and immediately invalidates an old response even before the new request starts', async () => {
     vi.useFakeTimers();
     let finish!: (value: MemberPage<MemberListItem>) => void;
@@ -79,7 +138,7 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
     vi.spyOn(membersApi, 'memberships').mockReturnValue(new Promise(resolve => { finish = resolve; }));
     const pending: MemberTransaction = { id: first.id, code: 'GD-01', kind: 'PT', status: 'PENDING', amountDue: '150000', createdAt: '2026-11-08T18:00:00Z' };
     vi.spyOn(membersApi, 'transactions').mockResolvedValue(pageOf([pending]));
-    const { rerender } = render(<MemberHistory id={first.id} tab="memberships" />);
+    const { rerender } = render(<MemberHistory id={first.id} tab="memberships" />, { wrapper: MemoryRouter });
     rerender(<MemberHistory id={first.id} tab="transactions" />);
     expect(await screen.findByText('GD-01 (PT)')).toBeTruthy();
     await act(async () => finish(pageOf([{ membershipId: first.id, saleId: first.id, kind: 'PT', planName: 'Gói cũ về trễ',
@@ -94,7 +153,7 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
       startDate: '2026-10-01', endDate: '2026-10-31', storedStatus: 'SUPERSEDED', timeState: 'NONE', sessionsQuota: 12, sessionsUsed: 3, transactionStatus: 'SETTLED' };
     const history = vi.spyOn(membersApi, 'memberships').mockRejectedValueOnce(new ApiError('Chưa tải được lịch sử', 503))
       .mockResolvedValue(pageOf([membership], 1, 21));
-    render(<MemberHistory id={first.id} tab="memberships" />);
+    render(<MemberHistory id={first.id} tab="memberships" />, { wrapper: MemoryRouter });
     await screen.findByRole('alert');
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại lịch sử' }));
     expect(await screen.findByText('Buổi đã dùng: 3/12')).toBeTruthy();

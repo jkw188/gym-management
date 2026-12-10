@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { ordersApi, orderDate, orderMoney, orderStatus, paymentMethodLabel, transactionStatus, type OrderDetail, type OrderQuery } from './orders.api';
+import { OperationsRecordLink, useRecordId } from '../auth/OperationsRecordLink';
 import { OrderFulfillment } from './OrderFulfillment';
 import { OrderCancellation } from './OrderCancellation';
 
@@ -8,20 +10,35 @@ const initialQuery: OrderQuery = { channel: 'WEBSITE', status: 'PENDING', transa
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Không thực hiện được yêu cầu';
 type Command = { id: string; version: number; key: string };
 export function OrdersPage() {
+  const orderId = useRecordId('orderId');
+  return <OrdersWorkspace key={orderId} orderId={orderId} />;
+}
+
+function OrdersWorkspace({ orderId }: { orderId: string }) {
   const [filter, setFilter] = useState(initialQuery), [query, setQuery] = useState(initialQuery), [revision, setRevision] = useState(0);
-  const [data, setData] = useState<Awaited<ReturnType<typeof ordersApi.list>>>(), [loading, setLoading] = useState(true), [opening, setOpening] = useState(false);
+  const [data, setData] = useState<Awaited<ReturnType<typeof ordersApi.list>>>(), [loading, setLoading] = useState(true), [opening, setOpening] = useState(Boolean(orderId));
   const [row, setRow] = useState<OrderDetail | null>(null), [error, setError] = useState(''), [success, setSuccess] = useState('');
   const [checked, setChecked] = useState(false), [pending, setPending] = useState(false), [unknown, setUnknown] = useState(false), [elapsed, setElapsed] = useState(0);
   const [fulfillmentLocked, setFulfillmentLocked] = useState(false);
   const [cancellationLocked, setCancellationLocked] = useState(false);
   const busy = useRef(false), command = useRef<Command | null>(null);
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 56, headerHeight: 38 });
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController(); setLoading(true);
-    ordersApi.list(query, controller.signal).then(result => { if (!controller.signal.aborted) setData(result); })
+    ordersApi.list(withListLimit(query, limit), controller.signal).then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(failure => { if (!controller.signal.aborted) { setData(undefined); setError(messageOf(failure)); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [query, revision]);
+  }, [query, revision, ready, limit]);
+  useEffect(() => {
+    if (!orderId) return;
+    const controller = new AbortController();
+    ordersApi.detail(orderId, controller.signal).then(result => { if (!controller.signal.aborted) setRow(result); })
+      .catch(failure => { if (!controller.signal.aborted) setError(messageOf(failure)); })
+      .finally(() => { if (!controller.signal.aborted) setOpening(false); });
+    return () => controller.abort();
+  }, [orderId]);
   useEffect(() => {
     setElapsed(0); const start = Date.now(), timer = setInterval(() => setElapsed(Date.now() - start), 1000);
     return () => clearInterval(timer);
@@ -65,6 +82,7 @@ export function OrdersPage() {
     <p>Hủy hỗ trợ áp dụng cho đơn Website/POS chưa bàn giao. Đơn đã hủy có khoản chuyển được phát hiện muộn cần ghi nhận và đối soát riêng.</p>
     {error && <p role="alert">{error}</p>}{success && <p role="status">{success}</p>}
     {opening && <p role="status">Đang tải chi tiết đơn…</p>}
+    {orderId && !row && !opening && error && <button type="button" onClick={() => void open(orderId)}>Tải lại đơn đã mở</button>}
     {row ? <section aria-label={`Chi tiết ${row.code}`}><h3>{row.code}</h3>
       <p>Trạng thái đơn: <strong>{orderStatus[row.status]}</strong></p><p>Thanh toán: <strong>{row.transactionStatus ? transactionStatus[row.transactionStatus] : 'Cần đối chiếu'}</strong></p>
       {/* US-68-TC19 (D28): khách đã trả bằng gì; chưa thu (null) thì không hiện. */}
@@ -77,7 +95,14 @@ export function OrdersPage() {
       <p>Tổng: {row.total !== null ? orderMoney(row.total) : 'Cần đối chiếu'}</p>
       {row.confirmedAt && <p>Đã chuẩn bị lúc {orderDate(row.confirmedAt)} · Người xác nhận: {row.confirmedBy}</p>}
       {row.invoice && <p>Chứng từ {row.invoice.invoiceNo} · {orderMoney(row.invoice.totalAmount)}</p>}
-      {row.refunds.map(refund => <p key={refund.id}>Khoản hoàn: {orderMoney(refund.amount)} · {refund.status === 'PENDING' ? 'Chờ hoàn' : refund.status === 'SUCCEEDED' ? 'Đã hoàn' : 'Hoàn thất bại'}</p>)}
+      {!pending && !unknown && !fulfillmentLocked && !cancellationLocked && <div className="user-actions">
+        <OperationsRecordLink record="transaction" id={row.transactionId}>Mở giao dịch thanh toán</OperationsRecordLink>
+        <OperationsRecordLink record="invoice" id={row.invoice?.id}>Xem chứng từ</OperationsRecordLink>
+        {row.status === 'COMPLETED' && <OperationsRecordLink record="returnOrder" id={row.id}>Tra cứu nhận hàng trả</OperationsRecordLink>}
+      </div>}
+      {row.refunds.map(refund => <p key={refund.id}>Khoản hoàn: {orderMoney(refund.amount)} · {refund.status === 'PENDING' ? 'Chờ hoàn' : refund.status === 'SUCCEEDED' ? 'Đã hoàn' : 'Hoàn thất bại'}
+        {!pending && !unknown && !cancellationLocked && !fulfillmentLocked && <> · <OperationsRecordLink record="refund" id={refund.id}>Mở nghĩa vụ hoàn tiền</OperationsRecordLink></>}
+      </p>)}
       {row.permittedActions.prepare && !expired && <><label><input type="checkbox" checked={checked} disabled={pending || unknown || cancellationLocked || fulfillmentLocked} onChange={event => setChecked(event.target.checked)} />Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế</label>
         <button type="button" disabled={!checked || pending || unknown || cancellationLocked || fulfillmentLocked} onClick={() => {
           if (busy.current || unknown || cancellationLocked || fulfillmentLocked) return;
@@ -95,7 +120,7 @@ export function OrdersPage() {
         <button type="button" className="secondary" disabled={pending || unknown || fulfillmentLocked || cancellationLocked} onClick={() => void open(row.id)}>Tải lại đơn</button>
         <button type="button" className="secondary" disabled={pending || unknown || fulfillmentLocked || cancellationLocked} onClick={() => { setRow(null); setChecked(false); setError(''); }}>Về danh sách</button>
       </div>
-    </section> : !opening && <><form onSubmit={apply}>
+    </section> : !opening && <><form className="gm-viewport-filters" onSubmit={apply}>
       <label>Mã đơn<input value={filter.q} maxLength={120} onChange={event => setFilter({ ...filter, q: event.target.value })} /></label>
       <label>Kênh<select value={filter.channel} onChange={event => setFilter({ ...filter, channel: event.target.value })}><option value="WEBSITE">Website</option><option value="POS">Tại quầy</option><option value="">Tất cả</option></select></label>
       <label>Trạng thái đơn<select value={filter.status} onChange={event => setFilter({ ...filter, status: event.target.value })}><option value="">Tất cả</option>{Object.entries(orderStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -105,6 +130,7 @@ export function OrdersPage() {
       <label>Đến ngày<input type="date" value={filter.toDate} onChange={event => setFilter({ ...filter, toDate: event.target.value })} /></label>
       <p>Ngày Việt Nam; để trống dùng 30 ngày gần nhất, tối đa 366 ngày.</p><button disabled={pending || unknown || cancellationLocked || fulfillmentLocked} type="submit">Lọc đơn</button>
       <button type="button" disabled={loading || pending || unknown} onClick={() => { setError(''); setRevision(value => value + 1); }}>Tải lại danh sách</button></form>
+      <div className="gm-viewport-list" ref={listRef}>
       {loading && <p role="status">Đang tải đơn…</p>}{!loading && data?.items.length === 0 && <p>Không có đơn phù hợp.</p>}
       {!loading && Boolean(data?.items.length) && <table><thead><tr><th>Hàng / mã đơn</th><th>Chuẩn bị / bàn giao</th><th>Thanh toán</th><th>Hạn giữ</th><th>Thao tác</th></tr></thead><tbody>
         {data?.items.map(item => <tr key={item.id}>
@@ -113,6 +139,7 @@ export function OrdersPage() {
           <td>{orderDate(item.reservationExpiresAt)}</td><td><button type="button" disabled={pending || unknown || cancellationLocked || fulfillmentLocked} aria-label={`Xem chi tiết ${item.code}`} className="secondary" onClick={() => void open(item.id)}>Xem chi tiết</button></td></tr>)}</tbody></table>}
       <div className="pagination"><button disabled={loading || query.page <= 1 || pending || unknown} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Trang trước</button>
         <span>Trang {query.page} / {data?.totalPages ?? 0} · {data?.total ?? 0} đơn</span><button disabled={loading || !data || query.page >= data.totalPages || pending || unknown} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Trang sau</button></div>
+    </div>
     </>}
     {pending && <p role="status">Đang xử lý yêu cầu…</p>}
     {unknown && <section><p>Chưa xác định kết quả. Giữ nguyên khóa {command.current?.key}; tra cứu chưa thấy không chứng minh thao tác thất bại.</p>

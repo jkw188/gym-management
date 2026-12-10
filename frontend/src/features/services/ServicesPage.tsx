@@ -1,6 +1,7 @@
 // Tầng giao diện – trang (US-13 bước 2): /services – Guest/Member xem gói GYM/PT đang bán, lọc loại/giá, tìm kiếm, xem chi tiết.
 // Chỉ xem: không có nút mua/thanh toán, không gửi request ghi nào; đăng ký làm tại quầy (US-13-F04, TC10).
 import { useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { formatVnd } from '../../utils/money';
@@ -40,6 +41,7 @@ export function ServicesPage() {
   const [maxPrice, setMaxPrice] = useState('');
   const [page, setPage] = useState(1);
   // Tăng số này để tải lại danh sách với đúng bộ lọc hiện tại (nút "Thử lại", detail 404).
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 310, headerHeight: 20, grid: { minWidth: 260, gap: 16 } });
   const [reloadCount, setReloadCount] = useState(0);
 
   const [data, setData] = useState<PublicPlanPage | null>(null);
@@ -75,13 +77,14 @@ export function ServicesPage() {
 
   // Tải danh sách mỗi khi bộ lọc đã chốt, trang đổi hoặc bấm tải lại.
   useEffect(() => {
+    if (!ready) return;
     // US-13-TC12: ignore = true khi bộ lọc đã đổi tiếp, để response cũ về muộn không ghi đè kết quả mới.
     let ignore = false;
     setLoading(true);
     setListError('');
     // US-13-TC11: đang tải hoặc lỗi thì không hiện danh sách cũ như thể vẫn đúng.
     setData(null);
-    servicesApi.list({ kind, q, minPrice, maxPrice, page })
+    servicesApi.list(withListLimit({ kind, q, minPrice, maxPrice, page }, limit))
       .then(result => { if (!ignore) setData(result); })
       .catch(error => {
         if (ignore) return;
@@ -90,7 +93,7 @@ export function ServicesPage() {
       })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
-  }, [kind, q, minPrice, maxPrice, page, reloadCount]);
+  }, [kind, q, minPrice, maxPrice, page, reloadCount, ready, limit]);
 
   // Mở chi tiết thì đưa focus vào tiêu đề vùng chi tiết (US-13-TC12).
   useEffect(() => {
@@ -183,6 +186,7 @@ export function ServicesPage() {
 
     {loading && <p>Đang tải danh mục...</p>}
 
+    <div className="gm-viewport-list" ref={listRef}>
     {/* US-13-TC11: lỗi DB/mạng có nút thử lại, giữ nguyên bộ lọc; không hiện danh mục rỗng hay giá 0.
         US-13-TC06: lỗi 400 (vd giá từ > giá đến) chỉ hiện lý do, không có nút thử lại. */}
     {listError && <div className="form-error" role="alert"><p>{listError}</p>
@@ -194,7 +198,7 @@ export function ServicesPage() {
     {/* US-13-TC07: giữ đúng thứ tự server trả (name rồi _id). US-13-TC08: dữ liệu hiển thị bằng {} nên luôn là chữ. */}
     {data && data.items.length > 0 && <ul aria-label="Danh sách dịch vụ" className="class-list">
       {/* Danh sách dạng hàng (DESIGN.md): không ảnh minh họa trong hàng; ảnh chỉ còn ở vùng chi tiết. */}
-      {data.items.map(plan => <li key={plan.id} className="shift-item">
+      {data.items.map(plan => <li data-list-row key={plan.id} className="shift-item">
         <strong>{plan.name}</strong>
         <span>{formatVnd(plan.price)}</span>
         <span>{plan.durationDays} ngày</span>
@@ -213,6 +217,7 @@ export function ServicesPage() {
       <span>Trang {data.page}/{data.totalPages}</span>
       {data.page < data.totalPages && <button type="button" className="secondary" onClick={() => changePage(page + 1)}><Icon name="next" label="Trang sau" /></button>}
     </div>}
+    </div>
 
     {/* US-13-F05: đang chờ GET chi tiết thì báo để người dùng biết đã bấm. */}
     {detailLoading && <p role="status">Đang tải chi tiết...</p>}

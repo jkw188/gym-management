@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { TrainerForm } from './TrainerForm';
 import { trainersApi, type Trainer, type TrainerPage, type TrainerQuery, type TrainerSummary } from './trainers.api';
 
@@ -14,13 +15,15 @@ export function TrainersPage() {
   const [notice, setNotice] = useState('');
   const detailRequest = useRef<AbortController | null>(null);
   useEffect(() => () => detailRequest.current?.abort(), []);
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 76 });
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError('');
-    trainersApi.list(query, controller.signal).then(result => { if (!controller.signal.aborted) setData(result); })
+    trainersApi.list(withListLimit(query, limit), controller.signal).then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(failure => { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Không tải được hồ sơ PT.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [query, revision]);
+  }, [query, revision, ready, limit]);
   async function open(id: string) {
     detailRequest.current?.abort();
     const controller = new AbortController(); detailRequest.current = controller;
@@ -38,6 +41,7 @@ export function TrainersPage() {
         <div><label htmlFor="trainer-filter-status">Lọc trạng thái PT</label><select id="trainer-filter-status" value={query.status ?? ''} onChange={e => setQuery({ ...query, status: e.target.value, page: 1 })}><option value="">Tất cả</option><option value="ACTIVE">Hoạt động</option><option value="INACTIVE">Ngừng hoạt động</option></select></div>
         <button type="submit">Tìm PT</button></form>
       <button disabled={opening} onClick={() => { setNotice(''); setEditing('new'); }}>Tạo hồ sơ PT</button>
+      <div className="gm-viewport-list" ref={listRef}>
       {(loading || opening) && <p role="status">Đang tải hồ sơ PT…</p>}{error && <><p role="alert">{error}</p><button onClick={() => setRevision(value => value + 1)}>Thử lại</button></>}
       {!loading && !error && data && <>
         {data.items.length === 0 ? <p>Chưa có hồ sơ PT phù hợp.</p> : <div className="users-table-wrap"><table className="users-table"><thead><tr><th>PT</th><th>Chuyên môn</th><th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
@@ -46,6 +50,7 @@ export function TrainersPage() {
         <div className="pagination"><button disabled={query.page <= 1 || opening} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Trang trước</button><span>Trang {query.page} / {data.totalPages} — {data.total} kết quả</span>
           <button disabled={query.page >= data.totalPages || opening} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Trang sau</button></div>
       </>}
+      </div>
     </>}
   </section>;
 }

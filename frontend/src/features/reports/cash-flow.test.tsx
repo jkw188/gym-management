@@ -1,3 +1,5 @@
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { OperationsBackLink } from '../auth/OperationsRecordLink';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,8 +45,26 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('US-51 TC15: cash flow report UI', () => {
+  it('mở đúng đơn từ báo cáo và giữ bộ lọc khi trở về', async () => {
+    render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><Routes>
+      <Route path="/admin/reports/cash-flow" element={<CashFlowReportsPage />} />
+      <Route path="/admin/orders" element={<OperationsBackLink />} />
+    </Routes></MemoryRouter>);
+    await screen.findByLabelText('KPI dòng tiền');
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText('Phương thức thu'), 'TRANSFER');
+    await user.click(screen.getByRole('button', { name: 'Xem báo cáo' }));
+    await user.click(await screen.findByRole('button', { name: `Xem nguồn RECEIPT:${id}` }));
+    const link = await screen.findByRole('link', { name: 'Mở đơn hàng' });
+    expect(link.getAttribute('href')).toBe(`/admin/orders?orderId=${page.items[0].orderId}`);
+    await user.click(link);
+    await user.click(screen.getByRole('link', { name: 'Quay về màn hình trước' }));
+    await screen.findByLabelText('KPI dòng tiền');
+    expect(screen.getByLabelText('Phương thức thu')).toHaveProperty('value', 'TRANSFER');
+    expect(paths.at(-1)).toContain('paymentMethod=TRANSFER');
+  });
   it('one response renders signed money, VN date, current obligations and separate actual payment/payout groups', async () => {
-    render(<CashFlowReportsPage />);
+    render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>);
     await screen.findByLabelText('KPI dòng tiền');
     const region = screen.getByLabelText('KPI dòng tiền');
     expect(within(region).getByText('-100.000 ₫')).toBeTruthy();
@@ -55,7 +75,7 @@ describe('US-51 TC15: cash flow report UI', () => {
     expect(paths).toHaveLength(1);
   });
   it('sends independent filters and preserves displayed range/observedAt until submit; paging resolves defaults', async () => {
-    render(<CashFlowReportsPage />); await screen.findByLabelText('KPI dòng tiền');
+    render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>); await screen.findByLabelText('KPI dòng tiền');
     fireEvent.change(screen.getByLabelText('Từ ngày (VN)'), { target: { value: '2026-11-02' } });
     fireEvent.change(screen.getByLabelText('Đến ngày (VN)'), { target: { value: '2026-11-03' } });
     await userEvent.selectOptions(screen.getByLabelText('Phương thức thu'), 'TRANSFER');
@@ -78,7 +98,7 @@ describe('US-51 TC15: cash flow report UI', () => {
     vnpay.items = [{ ...vnpay.items[0], method: 'VNPAY', allocationStatus: 'UNAPPLIED', lateReceipt: false, amount: '500000' }];
     vnpay.unappliedReceipts = { amount: '500000', count: 1 };
     vi.mocked(apiClient.request).mockResolvedValue(vnpay);
-    render(<CashFlowReportsPage />);
+    render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>);
     await screen.findByLabelText('KPI dòng tiền');
     const row = screen.getByRole('button', { name: `Xem nguồn RECEIPT:${id}` }).closest('tr')!;
     expect(within(row).getByText('VNPay')).toBeTruthy();
@@ -86,7 +106,7 @@ describe('US-51 TC15: cash flow report UI', () => {
     expect(screen.getByLabelText('Khoản thu chưa áp dụng').textContent).toContain('500.000 ₫ / 1');
   });
   it('drills down late receipt without a fabricated invoice, with a separately labeled snapshot', async () => {
-    render(<CashFlowReportsPage />); await screen.findByLabelText('KPI dòng tiền');
+    render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>); await screen.findByLabelText('KPI dòng tiền');
     await userEvent.click(screen.getByRole('button', { name: `Xem nguồn RECEIPT:${id}` }));
     const source = await screen.findByLabelText('Chi tiết nguồn');
     expect(source.textContent).toContain('Khoản thu muộn của đơn hủy.'); expect(source.textContent).toContain('Không có hóa đơn');
@@ -97,7 +117,7 @@ describe('US-51 TC15: cash flow report UI', () => {
     partial.warningCodes = ['EVENT_TIMESTAMP_INVALID']; partial.totals.grossReceipts = null; partial.totals.netCash = null;
     partial.knownTotals = { label: 'PARTIAL', grossReceipts: '9999999999990000', refundPaid: '1', netCash: '9999999999989999' };
     vi.mocked(apiClient.request).mockResolvedValue(partial);
-    render(<CashFlowReportsPage />);
+    render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>);
     expect(await screen.findByText('Dữ liệu PARTIAL')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('9.999.999.999.990.000 ₫');
     expect(within(screen.getByLabelText('KPI dòng tiền')).getAllByText('Không xác định')).toHaveLength(2);
@@ -105,7 +125,7 @@ describe('US-51 TC15: cash flow report UI', () => {
   it('distinguishes loading, empty and offline/503; online reloads the source', async () => {
     let resolve!: (value: CashFlowPage) => void;
     vi.mocked(apiClient.request).mockImplementationOnce(() => new Promise(r => { resolve = r; }));
-    render(<CashFlowReportsPage />); expect(screen.getByText('Đang tải báo cáo...')).toBeTruthy();
+    render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>); expect(screen.getByText('Đang tải báo cáo...')).toBeTruthy();
     await act(async () => resolve({ ...page, items: [], total: 0, totalPages: 0 }));
     expect(await screen.findByText('Không có sự kiện phù hợp.')).toBeTruthy();
     vi.mocked(apiClient.request).mockRejectedValueOnce(new ApiError('DB chưa sẵn sàng', 503));
@@ -117,7 +137,7 @@ describe('US-51 TC15: cash flow report UI', () => {
   it('ignores a stale period response and clears sensitive report data on logout', async () => {
     let oldResolve!: (value: CashFlowPage) => void;
     vi.mocked(apiClient.request).mockImplementationOnce(() => new Promise(r => { oldResolve = r; }));
-    render(<CashFlowReportsPage />);
+    render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText('Từ ngày (VN)'), { target: { value: '2026-11-02' } });
     await userEvent.click(screen.getByRole('button', { name: 'Xem báo cáo' })); await screen.findByLabelText('KPI dòng tiền');
     await act(async () => oldResolve({ ...page, observedAt: '2000-01-01T00:00:00Z' }));

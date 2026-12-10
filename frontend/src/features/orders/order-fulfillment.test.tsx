@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +25,7 @@ beforeEach(() => {
   vi.spyOn(ordersApi, 'detail').mockResolvedValue(row);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
-async function open() { render(<OrdersPage />); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByRole('heading', { name: row.code }); }
+async function open() { render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByRole('heading', { name: row.code }); }
 async function submit() { await userEvent.click(screen.getByLabelText(acknowledgment)); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã bàn giao' })); }
 
 describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and recovery', () => {

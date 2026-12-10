@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.spyOn(renewalsApi, 'preview').mockResolvedValue(preview);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
-function mount() { return render(<ServiceRenewalPanel memberId={memberId} source={source} {...options} />, { wrapper: MemoryRouter }); }
+function mount() { return render(<MemoryRouter initialEntries={[`/staff/members/${memberId}`]}><ServiceRenewalPanel memberId={memberId} source={source} {...options} /></MemoryRouter>); }
 async function open() {
   mount();
   const user = userEvent.setup();
@@ -47,7 +47,7 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
     expect(await screen.findByText(/chờ thu không kéo dài quyền kỳ cũ/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Xác nhận tạo gia hạn' }));
     expect(await screen.findByText('Gia hạn đang chờ thu — chưa cấp kỳ mới, kỳ cũ giữ nguyên.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Đối chiếu và thu gia hạn' }).getAttribute('href')).toBe('/staff/transactions');
+    expect(screen.getByRole('link', { name: 'Đối chiếu và thu gia hạn' }).getAttribute('href')).toBe(`/staff/transactions?transactionId=${result.transactionId}`);
     expect(create.mock.calls[0][0]).toEqual({ memberId, previousSaleId: source.saleId, planVersion: 2 });
     expect(screen.queryByText(/Đã cấp kỳ gia hạn riêng/)).toBeNull();
   });

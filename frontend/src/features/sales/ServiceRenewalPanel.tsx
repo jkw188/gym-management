@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { apiClient, ApiError } from '../../api/client';
 import type { MemberMembership } from '../members/members.api';
 import { renewalsApi, type RenewalInput, type RenewalPreview } from './renewals.api';
@@ -144,10 +144,10 @@ export function ServiceRenewalPanel({ memberId, source, onLockedChange, onRefres
       <p>Quyền lợi kỳ mới: {result.benefits} · Quota riêng {result.sessions} buổi</p>
       {result.transactionStatus === 'PENDING' && <><p>Gia hạn đang chờ thu — chưa cấp kỳ mới, kỳ cũ giữ nguyên.</p>
         <p>Kỳ dự kiến: {result.startDate} → {result.endDate}</p>
-        <p>Tìm mã {result.transactionCode} tại trang đối chiếu để thu hoặc mở giao dịch chờ ở mục đăng ký gói để hủy.</p>
-        <Link to={`/${apiClient.getSnapshot().user?.roleCode === 'ADMIN' ? 'admin' : 'staff'}/transactions`}>Đối chiếu và thu gia hạn</Link></>}
+        <OperationsRecordLink record="transaction" id={result.transactionId} backParams={{ tab: 'memberships' }}>Đối chiếu và thu gia hạn</OperationsRecordLink></>}
       {result.transactionStatus === 'SETTLED' && <><p>Đã cấp kỳ gia hạn riêng: {result.startDate} → {result.endDate}</p>
-        <p>Kỳ nguồn giữ nguyên lịch sử. Mã membership mới: {result.membershipId}</p><p>Chứng từ: {result.invoiceNumber ?? result.invoiceId}</p></>}
+        <p>Kỳ nguồn giữ nguyên lịch sử. Mã membership mới: {result.membershipId}</p><p>Chứng từ: {result.invoiceNumber ?? result.invoiceId}</p>
+        <OperationsRecordLink record="invoice" id={result.invoiceId} backParams={{ tab: 'memberships' }}>Xem chứng từ gia hạn</OperationsRecordLink></>}
       {result.transactionStatus === 'CANCELLED' && <p>Gia hạn đã hủy; kỳ nguồn giữ nguyên.</p>}
       <button type="button" disabled={busy || !!command} onClick={() => void refreshResult()}>Tải kết quả sau thanh toán</button>
     </div>}

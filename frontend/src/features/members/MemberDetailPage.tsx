@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { membersApi, type Member, type MemberDetail } from './members.api';
 import { MemberEntitlements, MemberReadTime } from './MemberEntitlements';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { MemberHistory } from './MemberHistory';
 import { ServiceSalePanel } from '../sales/ServiceSalePanel';
 import { Icon } from '../../components/Icon';
@@ -55,7 +56,7 @@ export function MemberDetailPage() {
 }
 
 function MemberProfileEditor({ id }: { id: string }) {
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
   const listPath = pathname.toLowerCase().startsWith('/admin') ? '/admin/members' : '/staff/members';
   const listSearch = typeof state?.memberListSearch === 'string' ? state.memberListSearch : '';
   const [member, setMember] = useState<Member | null>(null);
@@ -69,7 +70,10 @@ function MemberProfileEditor({ id }: { id: string }) {
   const [blocked, setBlocked] = useState(false);
   const [stopped, setStopped] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
-  const [tab, setTab] = useState<ProfileTab>('overview');
+  const [tab, setTab] = useState<ProfileTab>(() => {
+    const initialTab = new URLSearchParams(search).get('tab');
+    return profileTabs.find(item => item.id === initialTab)?.id ?? 'overview';
+  });
   const [linkLocked, setLinkLocked] = useState(false);
   const [linkRevision, setLinkRevision] = useState(0);
   const [historyRevision, setHistoryRevision] = useState(0);
@@ -190,6 +194,7 @@ function MemberProfileEditor({ id }: { id: string }) {
         <span className="gm-avatar" aria-hidden="true">{member.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}</span>
         <div><h2>{member.fullName}</h2><p><span>{member.memberCode}</span> · {member.phone}</p></div>
         <span className="gm-chip" data-state={member.accountId ? 'LINKED' : 'NONE'}>{member.accountId ? 'Đã liên kết' : 'Chưa liên kết'}</span>
+        {!editing && <OperationsRecordLink record="memberBookings" id={id}>Tra cứu lịch PT của hội viên</OperationsRecordLink>}
         {!editing && <button type="button" disabled={pending || blocked || linkLocked}
           onClick={() => { setTab('overview'); void load(true); }}>Chỉnh sửa</button>}
       </header>

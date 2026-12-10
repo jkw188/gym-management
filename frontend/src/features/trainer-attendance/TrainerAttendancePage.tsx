@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError, apiClient } from '../../api/client';
 import { attendanceApi, type AttendanceDetail, type AttendanceFilter, type AttendancePage, type PendingAttendance } from './attendance.api';
 
 const time = (value?: string | null) => value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : 'Chưa có dữ liệu';
 const localTime = (value?: string | null) => value ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 23) : '';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Không tải được dữ liệu';
-const initialFilter: AttendanceFilter = { fromDate: '', toDate: '', trainerId: '', page: 1 };
+const initialFilter: AttendanceFilter = { fromDate: '', toDate: '', trainerId: '', status: '', page: 1 };
+const shiftStatuses = { SCHEDULED: 'Ca nháp', CONFIRMED: 'Đã xác nhận', COMPLETED: 'Đã hoàn tất', CANCELLED: 'Đã hủy' };
 
 export function TrainerAttendancePage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
@@ -26,14 +28,16 @@ function AttendanceContent({ admin }: { admin: boolean }) {
   const [pending, setPending] = useState<PendingAttendance | null>(null), [busy, setBusy] = useState(false);
   const active = useRef(true), submitting = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const { listRef, limit, ready } = useViewportList(() => setFilter(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 100, headerHeight: 68 });
   useEffect(() => {
+    if (!ready) return;
     const controller = new AbortController();
     setLoading(true); setList(null); setListError('');
-    attendanceApi.list(filter, controller.signal).then(value => { if (!controller.signal.aborted) setList(value); },
+    attendanceApi.list(withListLimit(filter, limit), controller.signal).then(value => { if (!controller.signal.aborted) setList(value); },
       err => { if (!controller.signal.aborted) setListError(message(err)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [filter, revision]);
+  }, [filter, revision, ready, limit]);
   useEffect(() => {
     setDetail(null); setDetailError(''); setVerified(false); setCorrection(false); setNote('');
     if (!selected) return;
@@ -75,15 +79,18 @@ function AttendanceContent({ admin }: { admin: boolean }) {
   const locked = busy || pending !== null;
   return <>
     <p>Giờ hiển thị theo Việt Nam (UTC+7). Giờ vào/ra do máy chủ ghi nhận; giờ ca và giờ thực tế là hai nguồn riêng.</p>
-    <form onSubmit={event => { event.preventDefault(); setSelected(''); setFilter({ ...form, page: 1 }); }}>
+    <form className="gm-viewport-filters" onSubmit={event => { event.preventDefault(); setSelected(''); setFilter({ ...form, page: 1 }); }}>
       <fieldset disabled={locked}><legend>Chọn ngày và PT</legend>
         <label>Từ ngày<input type="date" value={form.fromDate} onChange={e => setForm({ ...form, fromDate: e.target.value })} /></label>
         <label>Đến ngày<input type="date" value={form.toDate} onChange={e => setForm({ ...form, toDate: e.target.value })} /></label>
         <label>Huấn luyện viên<select value={form.trainerId} onChange={e => setForm({ ...form, trainerId: e.target.value })}>
           <option value="">Tất cả PT</option>{list?.trainers.map(t => <option key={t.id} value={t.id}>{t.displayName ?? t.id}</option>)}</select></label>
+        <label>Trạng thái ca<select value={form.status ?? ''} onChange={e => setForm({ ...form, status: e.target.value as AttendanceFilter['status'] })}>
+          <option value="">Tất cả</option>{Object.entries(shiftStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <button type="submit">Tra cứu ca</button>
       </fieldset>
     </form>
+    <div className="gm-viewport-list" ref={listRef}>
     {loading && <p role="status">Đang tải ca…</p>}{listError && <p role="alert">{listError}</p>}
     <button disabled={locked || loading} onClick={() => setRevision(v => v + 1)}>Tải lại</button>
     {list && <><p>{list.total} ca; trang {list.totalPages ? list.page : 0}/{list.totalPages}</p>
@@ -94,6 +101,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
           <td><button disabled={locked} onClick={() => { setSelected(shift.id); setError(''); setSuccess(''); }}>Chọn ca</button></td></tr>)}</tbody></table>}
       <div className="pagination"><button disabled={locked || list.page <= 1} onClick={() => setFilter({ ...filter, page: filter.page - 1 })}>Trang trước</button>
       <button disabled={locked || list.page >= list.totalPages} onClick={() => setFilter({ ...filter, page: filter.page + 1 })}>Trang sau</button></div></>}
+    </div>
     {detailLoading && <p role="status">Đang tải chấm công…</p>}{detailError && <p role="alert">{detailError}</p>}
     {error && <p role="alert">{error}</p>}{success && <p role="status">{success}</p>}
     {pending && <div><p>Khóa tra cứu: {pending.key}</p>
