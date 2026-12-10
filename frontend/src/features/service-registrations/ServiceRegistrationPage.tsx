@@ -7,9 +7,10 @@ import { useAccountId } from '../notifications/inbox-signals';
 import { formatVnd } from '../../utils/money';
 import { Icon } from '../../components/Icon';
 import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
 import type { PublicPlan } from '../services/services.api';
 import {
-  isValidCancelReason, serviceRegistrationsApi, type CancelInput, type MySale, type PaymentInstructions, type PaymentMethod,
+  isValidCancelReason, serviceRegistrationsApi, type CancelInput, type MySale, type PaymentInstructions,
   type RegistrationInput, type RegistrationQuote, type RegistrationResult, type SaleStatus,
 } from './service-registrations.api';
 
@@ -66,7 +67,9 @@ export function ServiceRegistrationPage() {
   // Form chọn gói/ngày/cách trả.
   const [planId, setPlanId] = useState('');
   const [startDate, setStartDate] = useState(todayVn);
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [method, setMethod] = useState<PaymentChoice>('CASH');
+  // US-68 D27: chọn VNPAY thì tạo yêu cầu xong tự mở cổng VNPAY.
+  const vnpay = useVnpayRedirect();
 
   // Xem trước và tạo yêu cầu.
   const [quote, setQuote] = useState<RegistrationQuote | null>(null);
@@ -194,7 +197,7 @@ export function ServiceRegistrationPage() {
     const plan = plans?.find(item => item.id === planId);
     if (!plan) { setFormError('Hãy chọn gói tập.'); return; }
     if (!startDate) { setFormError('Hãy chọn ngày bắt đầu.'); return; }
-    const input: RegistrationInput = { planId: plan.id, planVersion: plan.version, startDate, preferredPaymentMethod: method };
+    const input: RegistrationInput = { planId: plan.id, planVersion: plan.version, startDate, preferredPaymentMethod: toPreferredMethod(method) };
     try {
       const preview = await serviceRegistrationsApi.preview(input);
       setQuote(preview);
@@ -225,7 +228,13 @@ export function ServiceRegistrationPage() {
       setGuideError('');
       setGuideTransactionId(null);
       // US-18-TC06: gói 0đ đã hoàn tất, không cần hướng dẫn thanh toán.
-      if (created.transactionStatus === 'PENDING' && created.amountDue !== '0') void loadGuide(created.transactionId);
+      const needsPayment = created.transactionStatus === 'PENDING' && created.amountDue !== '0';
+      // US-68 D27: chọn VNPAY → mở cổng VNPAY thay cho cửa sổ số tài khoản ngân hàng.
+      if (needsPayment && method === 'VNPAY') {
+        void vnpay.payFromInstructions(() => serviceRegistrationsApi.paymentInstructions(created.transactionId), created.transactionId);
+      } else if (needsPayment) {
+        void loadGuide(created.transactionId);
+      }
       void loadHistory();
     } catch (error) {
       if (isUnknownOutcome(error)) {
@@ -347,7 +356,10 @@ export function ServiceRegistrationPage() {
             <label><input type="radio" name="preferred-method" checked={method === 'CASH'}
               onChange={() => { setMethod('CASH'); clearQuote(); }} /> Tiền mặt tại quầy</label>
             <label><input type="radio" name="preferred-method" checked={method === 'TRANSFER'}
-              onChange={() => { setMethod('TRANSFER'); clearQuote(); }} /> Chuyển khoản</label>
+              onChange={() => { setMethod('TRANSFER'); clearQuote(); }} /> Chuyển khoản ngân hàng</label>
+            {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo yêu cầu. */}
+            <label><input type="radio" name="preferred-method" checked={method === 'VNPAY'}
+              onChange={() => { setMethod('VNPAY'); clearQuote(); }} /> Chuyển khoản qua VNPAY (Sandbox)</label>
           </fieldset>
           <button type="button" onClick={() => void handlePreview()}>Xem trước</button>
         </div>
@@ -376,6 +388,8 @@ export function ServiceRegistrationPage() {
           <p>Thời gian: {formatDay(result.startDate)} – {formatDay(result.endDate)}</p>
         </div>
         <p className="hint">{resultMessage(result)}</p>
+        {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
+        <VnpayRedirectStatus vnpay={vnpay} />
       </section>}
 
       {/* Hướng dẫn thanh toán mở thành cửa sổ nổi; chỉ để đọc nên bấm nền tối cũng đóng. */}

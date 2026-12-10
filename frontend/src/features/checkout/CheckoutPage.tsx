@@ -6,7 +6,9 @@ import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { formatVnd } from '../../utils/money';
 import { cartApi, isOutcomeUnknown, type Cart } from '../cart/cart.api';
-import { checkoutApi, type CreatedOrder, type CreateOrderCommand, type OrderPreview, type PaymentMethod } from './checkout.api';
+import { myOrdersApi } from '../orders/my-orders.api';
+import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
+import { checkoutApi, type CreatedOrder, type CreateOrderCommand, type OrderPreview } from './checkout.api';
 
 // US-41-F01: tên người nhận sau trim từ 2 đến 120 ký tự.
 const NAME_MIN = 2;
@@ -42,7 +44,9 @@ export function CheckoutPage() {
   // Thông tin người nhận: giữ nguyên khi tải lại giá (US-41-TC18).
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [method, setMethod] = useState<PaymentChoice>('CASH');
+  // US-68 D27: chọn VNPAY thì tạo đơn xong tự mở cổng VNPAY.
+  const vnpay = useVnpayRedirect();
   const [nameError, setNameError] = useState('');
 
   // Lỗi của lệnh tạo đơn; failedCommand còn giữ khi chưa biết kết quả để "Thử lại" cùng key.
@@ -91,6 +95,8 @@ export function CheckoutPage() {
       const result = await checkoutApi.create(command);
       setFailedCommand(null);
       setCreated(result);
+      // US-68 D27: đơn tạo với ý định VNPAY → đọc hướng dẫn thanh toán của đơn rồi mở VNPAY.
+      if (method === 'VNPAY') await vnpay.payFromInstructions(() => myOrdersApi.paymentInstructions(result.id), result.transactionId);
     } catch (failure) {
       if (isOutcomeUnknown(failure)) {
         // Lỗi mạng/503: chưa biết đơn đã tạo chưa → giữ đúng lệnh (cùng key, cùng body) cho nút "Thử lại".
@@ -122,7 +128,7 @@ export function CheckoutPage() {
     setNameError('');
     void send({ key: crypto.randomUUID(), body: {
       cartVersion: cart.version, quoteToken: preview.quoteToken, recipientName: name,
-      recipientPhone: recipientPhone.trim(), preferredPaymentMethod: method,
+      recipientPhone: recipientPhone.trim(), preferredPaymentMethod: toPreferredMethod(method),
     } });
   }
 
@@ -137,6 +143,8 @@ export function CheckoutPage() {
       <p>Thanh toán: {paymentStatusText(created.transactionStatus)}</p>
       <p>Tổng cộng: {formatVnd(created.total)}</p>
       <p>Giữ hàng tại quầy đến {vietnamTime(created.reservationExpiresAt)} (giờ Việt Nam).</p>
+      {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
+      <VnpayRedirectStatus vnpay={vnpay} />
       <Link to="/member/orders">Xem đơn hàng của tôi</Link>
     </section>;
   }
@@ -194,10 +202,12 @@ export function CheckoutPage() {
 
       <fieldset>
         <legend>Cách thanh toán dự kiến</legend>
-        <label><input type="radio" name="method" checked={method === 'CASH'} onChange={() => setMethod('CASH')} /> Tiền mặt</label>
-        <label><input type="radio" name="method" checked={method === 'TRANSFER'} onChange={() => setMethod('TRANSFER')} /> Chuyển khoản</label>
+        <label><input type="radio" name="method" checked={method === 'CASH'} onChange={() => setMethod('CASH')} /> Tiền mặt tại quầy</label>
+        <label><input type="radio" name="method" checked={method === 'TRANSFER'} onChange={() => setMethod('TRANSFER')} /> Chuyển khoản ngân hàng</label>
+        {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đơn. */}
+        <label><input type="radio" name="method" checked={method === 'VNPAY'} onChange={() => setMethod('VNPAY')} /> Chuyển khoản qua VNPAY (Sandbox)</label>
       </fieldset>
-      {/* US-41-F04: chuyển khoản chỉ là ý định; nhân viên xác minh mới ghi nhận đã trả. */}
+      {/* US-41-F04: chuyển khoản ngân hàng chỉ là ý định; nhân viên xác minh mới ghi nhận đã trả. */}
       {method === 'TRANSFER' && <p>Đơn chuyển khoản phải chờ nhân viên xác minh khoản tiền trước khi ghi nhận thanh toán.</p>}
 
       <button type="submit" disabled={busy}>Xác nhận đặt hàng</button>

@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { useAccountId } from '../notifications/inbox-signals';
-import type { PaymentInstructions, PaymentMethod } from '../service-registrations/service-registrations.api';
+import type { PaymentInstructions } from '../service-registrations/service-registrations.api';
 import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
 import { membershipsApi, type MyMembership } from './memberships.api';
 import { upgradesApi, type UpgradeInput, type UpgradeOption, type UpgradeQuote, type UpgradeResult } from './upgrades.api';
 
@@ -69,7 +70,9 @@ export function MembershipUpgradePage() {
 
   // Lựa chọn của Member.
   const [selected, setSelected] = useState<UpgradeOption | null>(null);
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [method, setMethod] = useState<PaymentChoice>('CASH');
+  // US-68 D27: chọn VNPAY thì tạo đề nghị nâng cấp xong tự mở cổng VNPAY.
+  const vnpay = useVnpayRedirect();
   const [agreed, setAgreed] = useState(false);
 
   // Báo giá, kết quả và lỗi.
@@ -145,7 +148,7 @@ export function MembershipUpgradePage() {
     setSelected(option);
     clearQuote();
   }
-  function changeMethod(value: PaymentMethod) {
+  function changeMethod(value: PaymentChoice) {
     setMethod(value);
     clearQuote();
   }
@@ -164,7 +167,7 @@ export function MembershipUpgradePage() {
     clearQuote();
     const input: UpgradeInput = {
       sourceMembershipId: membershipId, sourceVersion, targetPlanId: selected.targetPlanId,
-      targetPlanVersion: selected.targetPlanVersion, policyVersion: selected.policyVersion, preferredPaymentMethod: method,
+      targetPlanVersion: selected.targetPlanVersion, policyVersion: selected.policyVersion, preferredPaymentMethod: toPreferredMethod(method),
     };
     try {
       const preview = await upgradesApi.preview(input);
@@ -197,8 +200,13 @@ export function MembershipUpgradePage() {
       clearQuote();
       setResult(created);
       if (created.transactionStatus === 'PENDING') {
-        // US-20-TC09: phải thu > 0 → chờ Staff/Admin xác nhận thu, hiện hướng dẫn thanh toán.
-        void loadGuide(created.transactionId, account);
+        // US-68 D27: chọn VNPAY → mở cổng VNPAY thay cho hướng dẫn số tài khoản ngân hàng.
+        if (method === 'VNPAY') {
+          void vnpay.payFromInstructions(() => upgradesApi.paymentInstructions(created.transactionId), created.transactionId);
+        } else {
+          // US-20-TC09: phải thu > 0 → chờ Staff/Admin xác nhận thu, hiện hướng dẫn thanh toán.
+          void loadGuide(created.transactionId, account);
+        }
       } else {
         // US-20-TC06: phải thu 0 đã hoàn tất → tải lại danh sách gói để thấy gói mới.
         void load();
@@ -294,7 +302,10 @@ export function MembershipUpgradePage() {
           <label><input type="radio" name="upgrade-method" checked={method === 'CASH'} onChange={() => changeMethod('CASH')} />
             Tiền mặt tại quầy</label>
           <label><input type="radio" name="upgrade-method" checked={method === 'TRANSFER'} onChange={() => changeMethod('TRANSFER')} />
-            Chuyển khoản</label>
+            Chuyển khoản ngân hàng</label>
+          {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đề nghị. */}
+          <label><input type="radio" name="upgrade-method" checked={method === 'VNPAY'} onChange={() => changeMethod('VNPAY')} />
+            Chuyển khoản qua VNPAY (Sandbox)</label>
         </fieldset>
         <button type="button" disabled={!selected} onClick={() => void handlePreview()}>Xem báo giá</button>
       </div>
@@ -346,6 +357,8 @@ export function MembershipUpgradePage() {
           <p>Gói hiện tại vẫn còn hiệu lực theo kỳ cũ. Gói mới chỉ được cấp sau khi quầy xác nhận đã thu đủ tiền.</p>
         </>
         : <p>Nâng cấp đã hoàn tất. Gói mới đã có trong danh sách gói của bạn.</p>}
+      {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
+      <VnpayRedirectStatus vnpay={vnpay} />
       {guide && <div>
         <p>{guide.cashInstruction}</p>
         {guide.transferOptions?.map(option => <p key={option.receivingAccountCode}>
