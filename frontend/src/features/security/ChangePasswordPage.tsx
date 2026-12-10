@@ -116,9 +116,11 @@ export function ChangePasswordPage({ embedded = false }: { embedded?: boolean })
             <input id={id} type={shown ? 'text' : 'password'} autoComplete={field.autoComplete} value={values[field.name]}
               onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))}
               disabled={pending} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} required />
+            {/* Chữ trên nút ngắn ("Hiện"/"Ẩn") để ô nhập đủ rộng; aria-label giữ tên đầy đủ cho trình đọc màn hình. */}
             <button type="button" className="secondary" aria-controls={id} aria-pressed={shown} disabled={pending}
+              aria-label={`${shown ? 'Ẩn' : 'Hiện'} ${field.label.toLowerCase()}`}
               onClick={() => setVisible(current => ({ ...current, [field.name]: !shown }))}>
-              {`${shown ? 'Ẩn' : 'Hiện'} ${field.label.toLowerCase()}`}
+              {shown ? 'Ẩn' : 'Hiện'}
             </button>
           </div>
           {error && <p id={`${id}-error`} className="field-error" role="alert">{error}</p>}

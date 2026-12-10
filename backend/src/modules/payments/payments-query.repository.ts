@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession } from 'mongodb';
-import { Model, Types } from 'mongoose';
+import { Connection, Model, Types } from 'mongoose';
 import { Member } from '../members/schemas/member.schema';
 import { Membership } from '../memberships/schemas/membership.schema';
 import { ServiceSale } from '../memberships/schemas/service-sale.schema';
@@ -14,7 +14,9 @@ const transactionFields = { _id: 1, member_id: 1, code: 1, kind: 1, amount_due: 
   version: 1, settled_at: 1, cancelled_at: 1, cancel_reason: 1 };
 const saleFields = { _id: 1, transaction_id: 1, member_id: 1, plan_id: 1, operation: 1, previous_sale_id: 1, channel: 1, start_date: 1, end_date: 1,
   plan_name_snapshot: 1, benefits_snapshot: 1, list_price_snapshot: 1, credit_amount: 1, sessions_snapshot: 1,
-  policy_snapshot: 1, requested_start_date: 1, duration_days_snapshot: 1, kind_snapshot: 1 };
+  policy_snapshot: 1, requested_start_date: 1, duration_days_snapshot: 1, kind_snapshot: 1,
+  // US-68 bước 8: hạn báo giá UPGRADE để giới hạn hạn URL VNPAY và nhận biết tiền đến sau hạn.
+  quote_expires_at: 1 };
 
 @Injectable()
 export class PaymentsQueryRepository {
@@ -23,7 +25,15 @@ export class PaymentsQueryRepository {
     @InjectModel('Member') private readonly members: Model<Member>,
     @InjectModel('Payment') private readonly payments: Model<Payment>,
     @InjectModel('Invoice') private readonly invoices: Model<Invoice>,
-    @InjectModel('Membership') private readonly memberships: Model<Membership>) {}
+    @InjectModel('Membership') private readonly memberships: Model<Membership>,
+    @InjectConnection() private readonly connection: Connection) {}
+
+  // US-68 D28: đơn bán lẻ của một giao dịch, chỉ mã đơn và quầy nhận (đọc thẳng collection để module payments
+  // không phải import module orders, tránh phụ thuộc vòng).
+  orderOfTransaction(transactionId: Types.ObjectId) {
+    return this.connection.db!.collection<{ code: string; pickup_location_snapshot: string }>('orders')
+      .findOne({ transaction_id: transactionId }, { projection: { _id: 0, code: 1, pickup_location_snapshot: 1 }, maxTimeMS: 5000 });
+  }
 
   async page(filter: Record<string, unknown>, page: number, limit: number) {
     const [result] = await this.transactions.aggregate<{ items: (Transaction & { sale_id?: Types.ObjectId })[]; count: { total: number }[] }>([
@@ -45,12 +55,18 @@ export class PaymentsQueryRepository {
   memberRows(ids: Types.ObjectId[]) {
     return this.members.find({ _id: { $in: ids } }, { _id: 1, member_code: 1, full_name: 1, phone: 1 }).maxTimeMS(5000).lean<Member[]>().exec();
   }
+  // US-68 bước 7: khoản thu cổng ghi từ một attempt (mới nhất trước), để biết tiền đã áp dụng hay chưa.
+  paymentOfAttempt(attemptId: Types.ObjectId) {
+    return this.payments.findOne({ provider_attempt_id: attemptId }, { _id: 1, allocation_status: 1 })
+      .sort({ verified_at: -1, _id: -1 }).maxTimeMS(5000).lean<Payment>().exec();
+  }
   sale(id: Types.ObjectId, session?: ClientSession) {
     return this.sales.findOne({ transaction_id: id }, saleFields).session(session ?? null).maxTimeMS(5000).lean<ServiceSale>().exec();
   }
   paymentRows(id: Types.ObjectId, session?: ClientSession) {
     return this.payments.find({ transaction_id: id }, { _id: 1, method: 1, reference: 1, amount: 1, status: 1,
-      paid_at: 1, verified_by: 1, verified_at: 1, evidence_note: 1, receiving_account_code: 1, bank_reference: 1 })
+      paid_at: 1, verified_by: 1, verified_at: 1, evidence_note: 1, receiving_account_code: 1, bank_reference: 1,
+      allocation_status: 1 /* US-68: phân biệt khoản APPLIED và UNAPPLIED */ })
       .session(session ?? null).sort({ _id: -1 }).maxTimeMS(5000).lean<Payment[]>().exec();
   }
   referenceUsed(reference: string, session?: ClientSession) {

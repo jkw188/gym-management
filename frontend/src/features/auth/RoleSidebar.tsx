@@ -12,41 +12,29 @@ import './operations.css';
 interface MenuItem { to: string; label: string; icon: IconName }
 interface MenuGroup { title: string; items: MenuItem[] }
 
-// Nhóm "Khám phá": các trang công khai, vai trò nào cũng thấy.
-const exploreGroup: MenuGroup = {
-  title: 'Khám phá',
-  items: [
-    { to: '/', label: 'Trang chủ', icon: 'home' },
-    { to: '/classes', label: 'Lịch lớp', icon: 'calendar' },
-    { to: '/services', label: 'Gói dịch vụ', icon: 'dumbbell' },
-    { to: '/shop', label: 'Cửa hàng', icon: 'bag' },
-  ],
-};
-
-const MENUS: Record<Exclude<RoleCode, OperationsRole>, MenuGroup[]> = {
+// Menu trái của Member và PT: danh sách phẳng, không icon, đúng thứ tự DESIGN.md mục 5
+// (giao diện sáng riêng, KHÔNG dùng khung tối của Admin/Staff).
+const MENUS: Record<Exclude<RoleCode, OperationsRole>, { to: string; label: string }[]> = {
   MEMBER: [
     // US-17: gói tập, lịch sử mua và chứng từ. US-18: tự đăng ký mua gói. US-27: lịch PT và giờ trống của PT.
-    { title: 'Gói tập', items: [
-      { to: '/member/memberships', label: 'Gói tập của tôi', icon: 'dumbbell' },
-      { to: '/member/service-registrations', label: 'Đăng ký gói tập', icon: 'card' },
-      { to: '/member/pt-bookings', label: 'Lịch PT của tôi', icon: 'calendar' },
-    ] },
-    { title: 'Mua sắm', items: [
-      { to: '/member/cart', label: 'Giỏ hàng của tôi', icon: 'cart' },
-      { to: '/member/orders', label: 'Đơn hàng của tôi', icon: 'bag' },
-    ] },
-    { title: 'Tin nhắn', items: [{ to: '/member/notifications', label: 'Hộp thư thông báo', icon: 'bell' }] },
-    exploreGroup,
+    { to: '/member/memberships', label: 'Gói tập của tôi' },
+    { to: '/member/service-registrations', label: 'Đăng ký gói tập' },
+    { to: '/member/pt-bookings', label: 'Lịch PT của tôi' },
+    { to: '/member/cart', label: 'Giỏ hàng của tôi' },
+    { to: '/member/orders', label: 'Đơn hàng của tôi' },
+    { to: '/member/notifications', label: 'Hộp thư thông báo' },
+    // US-67: hồ sơ (kèm đổi mật khẩu) và trang đổi mật khẩu riêng – hai route có sẵn trong App.tsx.
+    { to: '/member/profile', label: 'Hồ sơ' },
+    { to: '/member/security', label: 'Bảo mật' },
   ],
   TRAINER: [
-    // US-24: ca làm việc. US-64: buổi dạy. US-30: học viên. US-31: đánh giá của học viên.
-    { title: 'Công việc', items: [
-      { to: '/trainer/shifts', label: 'Ca làm việc', icon: 'clock' },
-      { to: '/trainer/bookings', label: 'Buổi dạy của tôi', icon: 'calendar' },
-      { to: '/trainer/trainees', label: 'Học viên của tôi', icon: 'users' },
-      { to: '/trainer/reviews', label: 'Đánh giá của học viên', icon: 'star' },
-    ] },
-    exploreGroup,
+    // US-64: buổi dạy. US-24: ca làm việc. US-30: học viên. US-31: đánh giá của học viên.
+    { to: '/trainer/bookings', label: 'Buổi dạy của tôi' },
+    { to: '/trainer/shifts', label: 'Ca làm việc' },
+    { to: '/trainer/trainees', label: 'Học viên của tôi' },
+    { to: '/trainer/reviews', label: 'Đánh giá của học viên' },
+    { to: '/trainer/profile', label: 'Hồ sơ' },
+    { to: '/trainer/security', label: 'Bảo mật' },
   ],
 };
 
@@ -70,8 +58,23 @@ function PublicLayout({ children }: { children: ReactNode }) {
       <HeaderAccount />
     </div></header>
     <main>{children}</main>
-    <footer className="site-footer">© 2026 Gym Management – Nhóm 02 · <Link to="/health">Kiểm tra nền tảng</Link></footer>
+    <SiteFooter />
   </>;
+}
+
+// Chân trang nền navy (DESIGN.md mục 6): tên, giờ mở cửa, 4 link, bản quyền. Dùng cho Guest, Member, PT.
+function SiteFooter() {
+  return <footer className="site-footer"><div className="site-footer-inner">
+    <div>
+      <p className="site-footer-name" translate="no">Gym Management</p>
+      <p>Mở cửa mỗi ngày 5:30 – 22:00</p>
+    </div>
+    <nav aria-label="Liên kết chân trang">
+      <Link to="/classes">Lịch lớp</Link><Link to="/services">Gói dịch vụ</Link>
+      <Link to="/shop">Cửa hàng</Link><Link to="/health">Kiểm tra nền tảng</Link>
+    </nav>
+    <p className="site-footer-copy">© 2026 Gym Management – Nhóm 02</p>
+  </div></footer>;
 }
 
 // Thanh bên: logo + các nhóm menu. Bấm tên nhóm để thu gọn / mở lại nhóm đó.
@@ -148,7 +151,39 @@ export function AppLayout({ children }: { children: ReactNode }) {
     ];
     return <SignedInLayout groups={sidebarGroups}>{children}</SignedInLayout>;
   }
-  return <SignedInLayout groups={MENUS[role]}>{children}</SignedInLayout>;
+  return <MemberTrainerLayout user={user} role={role}>{children}</MemberTrainerLayout>;
+}
+
+// Member và PT: thanh trên cùng sáng (logo | trang công khai | tài khoản), menu dọc bên trái, nội dung bên phải, chân trang.
+function MemberTrainerLayout({ children, user, role }: {
+  children: ReactNode; user: AuthUser; role: Exclude<RoleCode, OperationsRole>;
+}) {
+  // Chữ cái đầu của tên (từ cuối cùng trong họ tên) để làm ảnh đại diện.
+  const initial = user.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase() ?? '?';
+  return <>
+    <header className="site-header"><div className="site-header-inner">
+      <Brand />
+      <nav aria-label="Điều hướng chính">
+        <NavLink to="/" end>Trang chính</NavLink><NavLink to="/classes">Lịch lớp</NavLink>
+        <NavLink to="/services">Gói dịch vụ</NavLink><NavLink to="/shop">Cửa hàng</NavLink>
+      </nav>
+      <HeaderAccount />
+    </div></header>
+    <div className="app-with-sidebar">
+      <aside className="role-sidebar">
+        <div className="role-sidebar-head">
+          <span className="account-avatar" aria-hidden="true">{initial}</span>
+          <span><strong>{user.fullName}</strong><small>{roleNames[role]}</small></span>
+        </div>
+        {/* NavLink "end" để mục cha không sáng khi đang ở trang con. */}
+        <nav aria-label="Menu chức năng">
+          {MENUS[role].map(item => <NavLink key={item.to} to={item.to} end>{item.label}</NavLink>)}
+        </nav>
+      </aside>
+      <main>{children}</main>
+    </div>
+    <SiteFooter />
+  </>;
 }
 
 function SignedInLayout({ children, groups }: { children: ReactNode; groups: MenuGroup[] }) {

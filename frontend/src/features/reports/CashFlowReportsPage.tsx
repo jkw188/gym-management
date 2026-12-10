@@ -6,6 +6,8 @@ const INITIAL: CashFlowFilter = { fromDate: '', toDate: '', kind: 'ALL', payment
 const timestamp = (value: string | null) => value ? `${new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh',
   dateStyle: 'short', timeStyle: 'medium', hour12: false }).format(new Date(value))} (VN)` : 'Không xác định';
 // Format the exact integer string; never coerce report totals through Number.
+// US-68-TC19: nhãn hiển thị của phương thức; VNPAY hiện là "VNPay".
+const methodLabel = (method: string) => method === 'VNPAY' ? 'VNPay' : method;
 const money = (value: string | null) => value === null ? 'Không xác định' : `${value.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ₫`;
 const message = (error: unknown) => error instanceof ApiError ? error.message : 'Không tải được báo cáo. Vui lòng thử lại.';
 function MoneyCells({ metrics }: { metrics: CashMetrics }) {
@@ -85,8 +87,16 @@ function CashFlowContent() {
       <h3>Theo ngày Việt Nam</h3><table aria-label="Theo ngày"><thead><tr><th>Ngày</th><th>Thu</th><th>Đã hoàn</th><th>Thu trừ hoàn</th></tr></thead>
         <tbody>{data.byDate.map(row => <tr key={row.date}><th>{row.date}{!row.isComplete && ' (chưa kết thúc)'}</th><MoneyCells metrics={row} /></tr>)}</tbody></table>
       <h3>Theo phương thức thực tế</h3><table aria-label="Theo phương thức"><thead><tr><th>Phương thức</th><th>Thu</th><th>Đã hoàn</th></tr></thead>
-        <tbody>{(['CASH', 'TRANSFER', 'UNKNOWN'] as const).map(method => <tr key={method}><th>{method}</th>
-          <td>{money(data.byMethod.receipts[method].totals.grossReceipts)}</td><td>{money(data.byMethod.refunds[method].totals.refundPaid)}</td></tr>)}</tbody></table>
+        <tbody>{(['CASH', 'TRANSFER', 'VNPAY', 'UNKNOWN'] as const).map(method => {
+          const receipts = data.byMethod.receipts[method], refunds = data.byMethod.refunds[method];
+          // Server cũ chưa có nhóm VNPAY thì bỏ qua hàng đó.
+          if (!receipts || !refunds) return null;
+          return <tr key={method}><th>{methodLabel(method)}</th>
+            <td>{money(receipts.totals.grossReceipts)}</td><td>{money(refunds.totals.refundPaid)}</td></tr>;
+        })}</tbody></table>
+      {/* US-68-TC19: tiền cổng muộn/thừa chưa áp dụng (chờ hoàn) – đã nằm trong Thu, hiện riêng để không nhầm là doanh thu. */}
+      {data.unappliedReceipts && <p aria-label="Khoản thu chưa áp dụng">Khoản thu chưa áp dụng (đã tính trong Thu, chờ hoàn):{' '}
+        {money(data.unappliedReceipts.amount)} / {data.unappliedReceipts.count}</p>}
       <section aria-label="Còn phải hoàn hiện tại"><h3>Còn phải hoàn hiện tại</h3>
         <p>PENDING/FAILED tại {timestamp(data.currentOutstandingRefunds.observedAt)}, loại {data.currentOutstandingRefunds.kind}.
           Không áp dụng kỳ ngày hoặc phương thức thu/chi; không phải số dư cuối kỳ quá khứ.</p>
@@ -95,7 +105,8 @@ function CashFlowContent() {
       </section>
       <h3>Sự kiện nguồn</h3><p>Bộ lọc bảng: {data.eventFilter.eventType}; {data.eventFilter.q || 'không tìm kiếm'}.</p>
       {!data.items.length ? <p>Không có sự kiện phù hợp.</p> : <table aria-label="Sự kiện nguồn"><thead><tr><th>Loại</th><th>Ngày thực tế (VN)</th><th>Số tiền</th><th>Nguồn</th><th>Chi tiết</th></tr></thead>
-        <tbody>{data.items.map(event => <tr key={event.eventId}><td>{event.eventType === 'RECEIPT' ? 'Thu' : 'Hoàn'} / {event.kind} / {event.method}</td>
+        <tbody>{data.items.map(event => <tr key={event.eventId}><td>{event.eventType === 'RECEIPT' ? 'Thu' : 'Hoàn'} / {event.kind} / <span>{methodLabel(event.method)}</span>
+          {event.allocationStatus === 'UNAPPLIED' && <> <span className="status-badge">Chưa áp dụng</span></>}</td>
           <td>{timestamp(event.occurredAt)}</td><td>{money(event.amount)}</td><td>{event.transactionCode ?? event.eventId}{event.lateReceipt && ' (thu muộn đơn hủy)'}</td>
           <td><button onClick={() => setSelected(event)}>Xem nguồn {event.eventId}</button></td></tr>)}</tbody></table>}
       <div className="pagination"><button disabled={data.page <= 1} onClick={() => paginate(data.page - 1)}>Trang trước</button>

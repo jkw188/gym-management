@@ -11,6 +11,7 @@ import { DataGuardsService } from '../../infrastructure/transaction/data-guards.
 import { NotificationsService } from '../notifications/notifications.service';
 import { IdempotencyService } from '../operations/idempotency.service';
 import { normalizePaymentIntent, normalizePaymentReview } from '../payments/payment-review.policy';
+import { PaymentInProgressService } from '../payments/payment-in-progress.service';
 import { Payment, PaymentSchema } from '../payments/schemas/payment.schema';
 import { RefundSchema } from '../refunds/refund.schema';
 import { RefundsService } from '../refunds/refunds.service';
@@ -23,7 +24,8 @@ export class LateReceiptService {
   constructor(private readonly repository: OrdersRepository, private readonly guards: DataGuardsService,
     private readonly idempotency: IdempotencyService, private readonly accounts: ReceivingAccountPolicy,
     @InjectModel('Payment') private readonly payments: Model<Payment>, private readonly refunds: RefundsService,
-    private readonly notifications: NotificationsService, private readonly clock: ServerClock) {}
+    private readonly notifications: NotificationsService, private readonly clock: ServerClock,
+    private readonly inProgress: PaymentInProgressService) {}
   async record(actorId: string, id: string, input: LateReceiptDto, key: string) {
     const target = new Types.ObjectId(validateObjectId(id)), intent = normalizePaymentIntent(input);
     try {
@@ -33,6 +35,8 @@ export class LateReceiptService {
         const route = await this.repository.order(target, session);
         if (!route) throw new ApplicationError(404, 'NOT_FOUND', 'Không tìm thấy đơn hàng');
         await this.guards.acquire(session, { members: route.member_id ? [route.member_id] : [], transactions: [route.transaction_id], orders: [target] });
+        // US-68-TC12: còn lần thanh toán VNPAY chưa rõ kết quả thì không ghi khoản thu muộn chen vào.
+        await this.inProgress.assertNone(route.transaction_id, session);
         const row = await this.repository.order(target, session);
         if (!row) throw orderIntegrityError();
         const transaction = await this.repository.transaction(row.transaction_id, session), items = await this.repository.lines(target, session), now = this.clock.now();

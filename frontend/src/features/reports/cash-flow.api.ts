@@ -10,10 +10,12 @@ export interface CashTotals { grossReceipts: string | null; refundPaid: string |
 export interface CashMetrics { totals: CashTotals; knownTotals: CashTotals & { label: 'COMPLETE' | 'PARTIAL' } }
 export interface CashEvent {
   eventId: string; id: string; eventType: 'RECEIPT' | 'REFUND'; occurredAt: string | null; amount: string | null;
-  kind: Exclude<CashKind, 'ALL'> | 'UNKNOWN'; method: Exclude<CashMethod, 'ALL'> | 'UNKNOWN'; status: string;
+  kind: Exclude<CashKind, 'ALL'> | 'UNKNOWN'; method: Exclude<CashMethod, 'ALL'> | 'VNPAY' | 'UNKNOWN'; status: string;
   paymentId: string | null; refundId: string | null; transactionId: string | null; transactionCode: string | null;
   orderId: string | null; orderCode: string | null; returnId: string | null; invoiceId: string | null; invoiceCode: string | null;
   lateReceipt: boolean; warningCodes: string[];
+  // US-68-TC19: APPLIED/UNAPPLIED với dòng thu, null với dòng hoàn.
+  allocationStatus?: 'APPLIED' | 'UNAPPLIED' | null;
 }
 export interface CashFlowSummary extends CashMetrics {
   range: { fromDate: string; toDate: string; timezone: string; start: string; endExclusive: string; effectiveTo: string; isOngoing: boolean };
@@ -22,7 +24,10 @@ export interface CashFlowSummary extends CashMetrics {
   filter: { kind: CashKind; paymentMethod: CashMethod; payoutMethod: CashMethod; paymentMethodScope: string; payoutMethodScope: string };
   byKind: Record<'GYM' | 'PT' | 'RETAIL' | 'UNKNOWN', CashMetrics>;
   byDate: (CashMetrics & { date: string; isComplete: boolean })[];
-  byMethod: { receipts: Record<'CASH' | 'TRANSFER' | 'UNKNOWN', CashMetrics>; refunds: Record<'CASH' | 'TRANSFER' | 'UNKNOWN', CashMetrics> };
+  // US-68-TC19: VNPAY là nhóm phương thức thu mới; tổng UNAPPLIED hiện riêng (vẫn nằm trong tổng thu).
+  byMethod: { receipts: Record<'CASH' | 'TRANSFER' | 'UNKNOWN', CashMetrics> & { VNPAY?: CashMetrics };
+    refunds: Record<'CASH' | 'TRANSFER' | 'UNKNOWN', CashMetrics> & { VNPAY?: CashMetrics } };
+  unappliedReceipts?: { amount: string; count: number };
   currentOutstandingRefunds: { scope: string; dateFilterApplied: boolean; methodFiltersApplied: boolean; kind: CashKind;
     observedAt: string; outstandingRefundAmount: string | null; count: number | null; knownAmount: string; knownCount: number; dataQuality: string };
 }

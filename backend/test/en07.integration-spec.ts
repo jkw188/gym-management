@@ -77,7 +77,7 @@ describe('EN-07 operator commands against a disposable real replica set', () => 
     expect(compareSnapshots(before, await snapshot(target))).toEqual({ matched: true, issues: [] });
     await target.db!.collection('orders').updateOne({}, { $set: { recipient_name: 'Changed after restore' } });
     expect(compareSnapshots(before, await snapshot(target)).issues).toContain('orders');
-    await target.db!.collection('payments').dropIndex('payments_succeeded_transaction_unique');
+    await target.db!.collection('payments').dropIndex('payments_applied_transaction_unique');
     expect(compareSnapshots(before, await snapshot(target)).issues).toContain('payments');
     await target.db!.collection('invoices').insertOne({ transaction_id: new mongoose.Types.ObjectId() });
     const orphaned = await snapshot(target);
@@ -86,7 +86,7 @@ describe('EN-07 operator commands against a disposable real replica set', () => 
   }, 60000);
 
   it('blocks the UAT HTTP process before listening when a required unique index is missing', async () => {
-    await source.db!.collection('payments').dropIndex('payments_succeeded_transaction_unique');
+    await source.db!.collection('payments').dropIndex('payments_applied_transaction_unique');
     const failed = await cli('dist/main.js', []);
     expect(failed.status).toBe(1); expect(failed.stderr).toContain('STARTUP_FAILED');
     expect(failed.stdout).not.toContain('APPLICATION_STARTED');

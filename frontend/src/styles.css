@@ -1,44 +1,80 @@
-/* Tầng giao diện – CSS chung theo bố cục "Monochrome Minimalist" (docs/stitch_monochrome_login_page/…/DESIGN.md), tông xanh dương hiện đại. */
-/* Nền trắng – xám nhạt, màu nhấn xanh dương (gradient), bo góc mềm 10–16px, bóng đổ nhẹ; font Geist (Google Fonts, có tiếng Việt). */
+/* Tầng giao diện – CSS chung cho Guest, Hội viên, PT theo docs/design-handoff (DESIGN.md). */
+/* Nền trắng xen nền --tone, một màu nhấn xanh, bo góc 6px, không viền khối, không bóng đổ, font Be Vietnam Pro. */
 
 /* ===== 1. Biến màu: đổi màu cả web chỉ cần sửa ở đây ===== */
+/* Tên trong DESIGN.md mục 1 → tên biến ở đây:
+   --bg → --bg/--surface, --tone → --tone/--surface-2, --ink (chữ) → --heading/--text, --sub → --muted, --blue → --ink. */
 :root {
-  --ink: #2563eb;           /* màu nhấn xanh dương: nút chính, trạng thái đang chọn, vạch nhấn */
-  --ink-2: #1d4ed8;         /* xanh đậm hơn khi rê chuột */
-  --ink-soft: #eff6ff;      /* nền xanh rất nhạt: mục menu đang chọn, nhãn trạng thái */
-  --gradient: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%); /* xanh dương → chàm: nút chính, logo, ảnh đại diện */
-  --radius-sm: 10px;        /* bo góc nút, ô nhập */
-  --radius-lg: 20px;        /* bo góc khối lớn (trang chủ) */
-  --shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 4px 16px rgb(15 23 42 / 6%);        /* bóng nhẹ của thẻ */
-  --shadow-hover: 0 2px 4px rgb(15 23 42 / 6%), 0 12px 28px rgb(37 99 235 / 14%); /* bóng khi rê chuột */
-  --heading: #0f172a;       /* chữ tiêu đề (xanh đen) */
-  --bg: #f8fafc;            /* nền trang */
-  --surface: #ffffff;       /* nền thẻ, bảng, form, ô nhập */
-  --surface-2: #f1f5f9;     /* nền phụ: tiêu đề bảng, khối ghi chú, ô chỉ đọc */
-  --border: #e2e8f0;        /* đường viền mảnh */
-  --text: #1e293b;          /* chữ thường */
-  --muted: #64748b;         /* nhãn, chữ phụ, link phụ */
+  /* Bảng màu gốc của DESIGN.md */
+  --tone: #f1f4f9;          /* nền vùng phụ: section xen kẽ, menu trái, hàng chẵn của bảng, khối gói tập */
+  --tone-2: #e6ecf5;        /* nút phụ, cột "hôm nay", avatar */
+  --blue: #1f5bd8;          /* màu nhấn duy nhất: nút chính, link, mục đang chọn */
+  --blue-2: #1748b0;        /* rê chuột lên nút/link xanh */
+  --navy: #0c1f3f;          /* nền banner và chân trang Guest */
+  --green: #1f7a43;         /* trạng thái tốt: Đang hiệu lực, Đã hoàn thành, Còn hàng… */
+  --amber: #8a5300;         /* trạng thái chờ: Chờ xác nhận, Nháp */
+  --amber-bg: #fdf3dc;      /* nền dòng báo chưa thanh toán */
+  --red: #b42318;           /* Hủy buổi, số đếm chưa đọc */
+
+  /* Tên cũ các trang đang dùng, trỏ sang màu mới */
+  --ink: var(--blue);       /* màu nhấn: nút chính, link, trạng thái đang chọn */
+  --ink-2: var(--blue-2);
+  --ink-soft: var(--tone);  /* nền nhạt cho mục đang chọn */
+  --gradient: var(--blue);  /* DESIGN.md: không gradient trang trí → tô phẳng một màu */
+  --heading: #0f1b2d;       /* chữ tiêu đề */
+  --text: #0f1b2d;          /* chữ thường */
+  --muted: #3d4a5c;         /* chữ phụ; không dùng xám nhạt hơn */
+  --bg: #ffffff;            /* nền trang */
+  --surface: #ffffff;       /* nền khối, form, ô nhập */
+  --surface-2: var(--tone); /* nền phụ */
+  --border: transparent;    /* DESIGN.md: không viền 1px → mọi viền khối dùng biến này đều biến mất; ô nhập tự đặt màu viền ở mục 27 */
+  --danger: var(--red);     /* báo lỗi */
+  --danger-bg: #fdecea;
+  --radius: 6px;            /* một kiểu bo góc cho mọi thứ */
+  --radius-sm: 6px;
+  --radius-lg: 6px;
+  --shadow: none;           /* DESIGN.md: không bóng đổ */
+  --shadow-hover: none;
   --content-width: 1200px;  /* bề rộng chung để menu, banner và nội dung thẳng hàng */
-  --danger: #ba1a1a;        /* màu duy nhất ngoài thang xám: báo lỗi */
-  --danger-bg: #ffdad6;
-  --radius: 14px;           /* bo góc thẻ, bảng, khung */
-  --font-body: 'Geist', system-ui, sans-serif;
+  --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+/* Khu Admin/Staff (khung gm-* của Cường) giữ nguyên màu cũ: đặt lại các biến cũ bên trong .gm-shell. */
+.gm-shell {
+  --ink: #2563eb; --ink-2: #1d4ed8; --ink-soft: #eff6ff;
+  --heading: #0f172a; --text: #1e293b; --muted: #64748b;
+  --bg: #f8fafc; --surface-2: #f1f5f9; --border: #e2e8f0;
+  --danger: #ba1a1a; --danger-bg: #ffdad6;
+  --radius: 14px; --radius-sm: 10px; --radius-lg: 20px;
+  --shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 4px 16px rgb(15 23 42 / 6%);
+  --shadow-hover: 0 2px 4px rgb(15 23 42 / 6%), 0 12px 28px rgb(37 99 235 / 14%);
 }
 
 /* ===== 2. Nền tảng ===== */
 * { box-sizing: border-box; }
-body { margin: 0; font-family: var(--font-body); font-size: 14px; line-height: 1.5; letter-spacing: -0.005em; color: var(--text); background: var(--bg); }
+/* Chữ nội dung 16px, dòng 1.55 (DESIGN.md mục 2). */
+body { margin: 0; font-family: var(--font-body); font-size: 16px; line-height: 1.55; color: var(--text); background: var(--bg); }
 #root { display: flex; flex-direction: column; min-height: 100vh; }
-/* Tiêu đề: in hoa, đậm vừa, khoảng chữ âm cho gọn như bản thiết kế. */
+/* Chỗ nào có ":where(#root > :not(.gm-shell))" ở đầu: luật chỉ áp cho trang Guest/Hội viên/PT, không áp vào khung Admin/Staff.
+   :where() không cộng thêm độ ưu tiên, nên luật riêng của từng trang phía dưới vẫn ghi đè được như trước. */
+/* Khung Admin/Staff vẫn dùng tiêu đề cũ (in hoa, chữ âm) nên giữ luật cũ cho nó. */
 h1, h2, h3, h4 { color: var(--heading); font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
 h2 { font-size: 1.75rem; text-transform: uppercase; }
 h3 { font-size: 1.15rem; font-weight: 500; letter-spacing: -0.015em; }
-/* Vài trang (cửa hàng, gói dịch vụ) dùng h1 làm tiêu đề trang: cùng cỡ với h2. */
 main h1 { margin-top: 0; font-size: 1.75rem; text-transform: uppercase; }
+/* Guest/Hội viên/PT: tiêu đề viết thường, không giãn chữ, xuống dòng cân đối; h1 30px, h2 22px. */
+:where(#root > :not(.gm-shell)) :is(h1, h2, h3, h4) { font-weight: 700; line-height: 1.25; letter-spacing: normal; text-transform: none; text-wrap: balance; }
+/* <main> là con trực tiếp của #root nên viết kiểu khác: main:where(:not(.gm-shell *)) = thẻ main không nằm trong khung Admin/Staff. */
+:where(#root > :not(.gm-shell)) h1, main:where(:not(.gm-shell *)) h1 { font-size: 30px; text-transform: none; }
+:where(#root > :not(.gm-shell)) h2 { font-size: 22px; }
+:where(#root > :not(.gm-shell)) :is(h3, h4) { font-size: 18px; font-weight: 600; }
 a { color: var(--ink); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+:where(#root > :not(.gm-shell)) a:hover { color: var(--ink-2); }
 small, .hint { color: var(--muted); }
+/* Tiền, giờ, số buổi: chữ số cùng bề rộng để cột thẳng hàng. */
+:where(#root > :not(.gm-shell)) :is(.num, time, td) { font-variant-numeric: tabular-nums; }
 
 /* ===== 3. Khung trang: thanh menu, banner, nội dung, chân trang ===== */
 .site-header { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); }
@@ -352,39 +388,15 @@ button:has(> .icon-label > .sr-only) { padding: 0 10px; line-height: 0; }
 
 /* ===== 19. Trang chủ Guest ===== */
 .eyebrow { margin: 0 0 6px; color: var(--muted); font-size: .7rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
-.home-hero { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
-.home-hero-text { padding: 48px; }
-.home-hero h1 { margin: 0 0 16px; font-size: clamp(2rem, 4.5vw, 3.25rem); letter-spacing: -0.04em; line-height: 1.05; }
-.home-hero-text > p { max-width: 520px; color: var(--muted); font-size: 1rem; }
-.home-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0; padding-bottom: 28px; border-bottom: 1px solid var(--border); }
 /* Link phụ trông như nút phụ (nền trắng viền xám). */
 .button-link.secondary-link { border: 1px solid var(--border); background: var(--surface); color: var(--heading); }
 .button-link.secondary-link:hover { border-color: var(--ink); background: var(--ink-soft); color: var(--ink); }
-.home-stats { display: flex; flex-wrap: wrap; gap: 40px; margin: 0; }
-.home-stats dt { margin: 0; color: var(--muted); font-size: .75rem; font-weight: 400; }
-.home-stats dd { margin: 2px 0 0; color: var(--heading); font-size: 1.15rem; font-weight: 600; }
-.home-section { margin-top: 48px; }
-.home-section-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; }
-.home-section-head h2, .home-cta h2 { margin: 0; }
-.home-grid { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.home-grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.home-grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.home-card .shop-image-placeholder { width: 100%; }
-.home-card { display: flex; flex-direction: column; gap: 6px; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); transition: border-color .15s; }
-.home-card:hover { border-color: var(--ink); }
-.home-card h3 { margin: 4px 0 0; }
-.home-card h3 a { color: var(--heading); }
-.home-card img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); }
-.home-price { margin: 4px 0 0; color: var(--heading); font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
 .tag { align-self: flex-start; padding: 2px 8px; border-radius: 2px; background: var(--ink-soft); color: var(--ink); font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.home-cta { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; margin-top: 48px; padding: 32px 40px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 
 /* ===== 20. Màn hình hẹp: header xuống dòng, menu tài khoản lên trên, trang chủ một cột ===== */
 @media (max-width: 900px) {
   .site-header-inner { flex-wrap: wrap; }
   .site-header nav { order: 3; flex-basis: 100%; justify-content: flex-start; }
-  .home-hero { grid-template-columns: 1fr; }
-  .home-hero-text { padding: 28px; }
 }
 
 /* Hộp thông báo realtime (NotificationToast) cho Admin/Staff/PT: nổi ở góc dưới phải, không đẩy nội dung xuống. */
@@ -397,37 +409,21 @@ button:has(> .icon-label > .sr-only) { padding: 0 10px; line-height: 0; }
 .site-header { background: rgb(255 255 255 / 85%); backdrop-filter: blur(12px); }
 .brand-mark, .account-avatar { border-radius: var(--radius-sm); background: var(--gradient); }
 
-/* Nút chính: gradient xanh, bo 10px; rê chuột thì nổi lên và có bóng xanh. Nút phụ giữ nền trắng. */
+/* Nút chính và link dạng nút: tô phẳng một màu (--gradient giờ là màu xanh phẳng), không nổi lên, không bóng khi rê chuột. */
 button, .button-link { border-radius: var(--radius-sm); }
-button:not(.secondary):not(.back-button):not(.month-event):not(.month-more):not(.bell-item):not(.notification-item):not(.close-x):not(.cancel-open):not(.nav-group-title):not(.menu-toggle):not(.logout-button):not([aria-pressed]) { border-color: transparent; background: var(--gradient); }
-button:not(.secondary):not(.back-button):not(.month-event):not(.month-more):not(.bell-item):not(.notification-item):not(.close-x):not(.cancel-open):not(.nav-group-title):not(.menu-toggle):not(.logout-button):not([aria-pressed]):hover:not(:disabled) { border-color: transparent; background: var(--gradient); box-shadow: 0 6px 16px rgb(37 99 235 / 30%); transform: translateY(-1px); }
+button:not(.secondary):not(.back-button):not(.month-event):not(.month-more):not(.bell-item):not(.notification-item):not(.close-x):not(.cancel-open):not(.nav-group-title):not(.menu-toggle):not(.logout-button):not(.danger):not([aria-pressed]) { border-color: transparent; background: var(--gradient); }
+button:not(.secondary):not(.back-button):not(.month-event):not(.month-more):not(.bell-item):not(.notification-item):not(.close-x):not(.cancel-open):not(.nav-group-title):not(.menu-toggle):not(.logout-button):not(.danger):not([aria-pressed]):hover:not(:disabled) { border-color: transparent; background: var(--ink-2); }
 .button-link:not(.secondary-link) { background: var(--gradient); }
-.button-link:not(.secondary-link):hover { background: var(--gradient); box-shadow: 0 6px 16px rgb(37 99 235 / 30%); }
+.button-link:not(.secondary-link):hover { background: var(--ink-2); }
 
-/* Ô nhập: bo 10px, khi đang nhập có vòng sáng xanh nhạt 4px thay cho viền đen. */
+/* Ô nhập: bo theo --radius-sm. */
 input, select, textarea { border-radius: var(--radius-sm); }
-input:focus, select:focus, textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 4px rgb(37 99 235 / 15%); }
 
-/* Thẻ và khung: bóng nhẹ; thẻ bấm được thì rê chuột nổi lên. */
+/* Thẻ và khung: bóng lấy từ --shadow (Guest/Hội viên/PT là "none"). Không còn hiệu ứng nhấc thẻ khi rê chuột. */
 .auth-card, .status-card, .toolbar, .stat-cards, .users-table-wrap, .membership-card, .quota, .slots, .pt-confirm,
 .renewal-panel, .home-card, .home-cta, .class-list > li, .pt-bookings article, .order-list > li, .shift-week, .month-grid { box-shadow: var(--shadow); }
-.home-card, .class-list > li { transition: box-shadow .2s, transform .2s, border-color .2s; }
-.home-card:hover, .class-list > li:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
 .shift-item, .header-bell, .account-chip, .back-button { border-radius: var(--radius-sm); }
 
-/* Nhãn trạng thái, tag: dạng viên thuốc bo tròn. */
-.tag, .session-ended, .pt-bookings article p:first-child span { border-radius: 999px; padding-left: 10px; padding-right: 10px; }
-
-/* Trang chủ: khối mở đầu bo 20px, ảnh phòng tập phủ kín nửa phải, chú thích dạng viên thuốc trên ảnh. */
-.home-hero { border-radius: var(--radius-lg); box-shadow: var(--shadow); }
-.home-hero h1 { background: linear-gradient(135deg, #0f172a 30%, #2563eb 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.home-hero-media { position: relative; min-height: 320px; margin: 0; }
-.home-hero-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.home-hero-media figcaption { position: absolute; left: 20px; bottom: 20px; padding: 6px 14px; border-radius: 999px; background: rgb(255 255 255 / 90%); color: var(--heading); font-size: .75rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; backdrop-filter: blur(6px); }
-.home-cta { border: 0; background: var(--gradient); color: #fff; }
-.home-cta h2, .home-cta .eyebrow { color: #fff; }
-.home-cta .button-link { background: #fff; color: var(--ink); }
-.home-cta .button-link:hover { background: #fff; color: var(--ink-2); }
 
 /* Hộp chi tiết lớp: nổi giữa màn hình, nền phía sau tối mờ. */
 .classes-page [role="dialog"] { position: fixed; top: 50%; left: 50%; z-index: 30; width: min(480px, calc(100% - 32px)); margin: 0; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax rgb(15 23 42 / 45%), 0 24px 48px rgb(15 23 42 / 25%); }
@@ -497,7 +493,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); box-shadow
 .brand-text strong { display: block; font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; text-transform: none; }
 .brand-text small { display: block; color: var(--muted); font-size: .72rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .app-sidebar .brand-text small { color: var(--nav-muted); }
-.brand-mark { width: 40px; height: 40px; border-radius: 12px; }
+.app-sidebar .brand-mark { width: 40px; height: 40px; border-radius: 12px; }
 .app-sidebar nav { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
 /* Tên nhóm: chữ nhỏ in hoa, bấm để thu gọn; mũi tên xoay khi nhóm đang đóng. */
 .app-sidebar .nav-group { margin-top: 10px; }
@@ -540,6 +536,28 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); box-shadow
 .app-content { display: flex; flex: 1; flex-direction: column; padding: 28px 32px 0; border-top-left-radius: 28px; background: var(--bg); }
 .app-content > main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 0; }
 .app-footer { padding: 24px 0; color: var(--muted); font-size: .75rem; text-align: center; }
+/* ===== 24b. Member và PT: giao diện sáng riêng – menu dọc bên trái (từ trên xuống), nội dung bên phải ===== */
+.app-with-sidebar { display: grid; flex: 1; grid-template-columns: 248px minmax(0, 1fr); gap: 24px; align-items: start; width: 100%; max-width: calc(var(--content-width) + 272px); margin: 32px auto 48px; padding: 0 32px; }
+.app-with-sidebar > main { max-width: none; margin: 0; padding: 0; }
+/* Menu dính khi cuộn trang. */
+.role-sidebar { position: sticky; top: 96px; max-height: calc(100vh - 120px); overflow-y: auto; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.role-sidebar-head { display: flex; gap: 12px; align-items: center; padding: 4px 4px 16px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.role-sidebar-head .account-avatar { flex: 0 0 auto; width: 40px; height: 40px; font-size: 1rem; }
+.role-sidebar-head strong { display: block; color: var(--heading); font-size: .875rem; line-height: 1.3; }
+.role-sidebar-head small { color: var(--muted); font-size: .7rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.role-sidebar nav { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; }
+.role-sidebar nav a { padding: 10px 12px; border-radius: var(--radius-sm); color: var(--text); font-size: .875rem; }
+.role-sidebar nav a:hover { background: var(--surface-2); text-decoration: none; }
+/* Mục đang mở: nền xanh nhạt, chữ xanh, vạch xanh bên trái. */
+.role-sidebar nav a.active { background: var(--ink-soft); color: var(--ink); font-weight: 500; box-shadow: inset 3px 0 0 var(--ink); }
+/* Máy tính bảng, điện thoại: menu lên trên thành một hàng cuộn ngang. */
+@media (max-width: 1023px) {
+  .app-with-sidebar { grid-template-columns: minmax(0, 1fr); margin: 24px auto; padding: 0 20px; }
+  .role-sidebar { position: static; max-height: none; padding: 8px; }
+  .role-sidebar-head { display: none; }
+  .role-sidebar nav { flex-direction: row; overflow-x: auto; }
+  .role-sidebar nav a { flex: 0 0 auto; white-space: nowrap; }
+}
 /* Dòng chào phía trên trang chủ sau khi đăng nhập. */
 .welcome-bar { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-bottom: 16px; color: var(--muted); font-size: .875rem; }
 .welcome-bar p { margin: 0; }
@@ -793,105 +811,458 @@ article.trainee-line { padding: 6px 0; border-top: 1px solid var(--border); }
 .review-actions > p { margin-right: auto; }
 .review-warning { color: var(--danger); font-size: .85rem; }
 
-/* ===== Đăng ký gói tập (/member/service-registrations): 3 lớp – khung chọn gói > khung xem trước/kết quả > thẻ lịch sử một hàng ===== */
-.service-registrations > h2 { margin-top: 0; }
-/* Khung (lớp 1, 2): nền xám nhẹ để tách khỏi thẻ trang. */
-.service-registrations .reg-panel { margin: 0 0 20px; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-.service-registrations .reg-panel h3 { margin: 0 0 12px; font-size: 1rem; }
-.service-registrations .reg-panel > .hint { margin: 8px 0 0; font-size: .8rem; }
-/* Hàng form: gói rộng nhất, ngày vừa, cách trả dạng 2 nhãn ngang, nút cuối hàng thẳng đáy với ô nhập. */
-.reg-form-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
-.reg-form-row > label { flex: 1 1 160px; margin: 0; }
-.reg-form-row > label.reg-plan { flex: 2 1 260px; }
-.reg-form-row > label :is(select, input) { margin-top: 6px; background: var(--surface); }
-.reg-form-row > button { min-height: 44px; margin: 0; }
-.reg-method { display: flex; flex-wrap: wrap; gap: 8px; }
-.reg-method legend { float: left; width: 100%; margin-bottom: 6px; padding: 0; font-size: .8125rem; font-weight: 500; color: var(--heading); }
-.reg-method label { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-weight: 400; white-space: nowrap; cursor: pointer; }
-.reg-method label:has(input:checked) { border-color: var(--ink); background: var(--ink-soft); color: var(--ink); }
-/* Hàng thông tin (xem trước, kết quả): các ý nằm ngang, nút canh phải. */
-.reg-info-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; line-height: 1.6; }
-.reg-info-row p { margin: 0; font-weight: 500; color: var(--heading); }
-.reg-info-row .reg-row-action { margin: 0 0 0 auto; }
-.reg-info-row .reg-blocked { flex-basis: 100%; color: var(--danger); font-weight: 400; }
-/* Lớp 3 – thẻ lịch sử: tên + nhãn | số tiền | thời gian | kênh | nút canh phải; viền trái theo trạng thái. */
-.reg-history h3 { margin: 28px 0 12px; }
-.service-registrations .sale-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin: 14px 0; padding: 18px 24px; line-height: 1.6; border: 1px solid var(--border); border-left: 3px solid var(--ink); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
-.service-registrations .sale-card.status-pending { border-left-color: #d97706; background: var(--surface); color: inherit; }
-.service-registrations .sale-card.status-settled { border-left-color: #16a34a; background: var(--surface); color: inherit; }
-.service-registrations .sale-card.status-cancelled { border-left-color: var(--border); background: var(--surface); color: inherit; opacity: .75; }
-.sale-card p { margin: 0; white-space: nowrap; }
-.sale-card-title { display: flex; align-items: center; gap: 12px; min-width: 260px; }
-.sale-card-title h4 { margin: 0; font-size: 1rem; }
-.sale-card-amount { font-weight: 600; color: var(--heading); }
-.sale-card-channel { color: var(--muted); font-size: .85rem; }
-.sale-card-actions { display: flex; gap: 10px; margin-left: auto; }
-.sale-card-actions button { min-height: 34px; margin: 0; padding: 6px 14px; }
-@media (max-width: 768px) {
-  .sale-card p { white-space: normal; }
-  .sale-card-actions { margin-left: 0; }
+/* ===== 27. Guest/Hội viên/PT – nút, ô nhập, bảng, bộ lọc, trạng thái (DESIGN.md mục 3–4) ===== */
+/* Mọi luật ở đây mở đầu bằng :where(#root > :not(.gm-shell)) để không đụng khung Admin/Staff (xem giải thích ở mục 2). */
+
+/* Viền bàn phím rõ ràng, không bao giờ xóa outline. */
+:where(#root > :not(.gm-shell)) :is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid #7aa4f0; outline-offset: 2px; }
+
+/* Nút chính: nền xanh, chữ trắng, cao 48px, không viền; chỉ đổi màu nền khi rê chuột (không transition: all). */
+:where(#root > :not(.gm-shell)) button { min-height: 48px; padding: 0 22px; border: 0; font-size: 16px; font-weight: 600; letter-spacing: normal; transition: background-color .15s, color .15s; }
+:where(#root > :not(.gm-shell)) button:active:not(:disabled) { transform: none; }
+/* Nút nhỏ (trong bảng, hàng thao tác, phân trang): cao 40px. */
+:where(#root > :not(.gm-shell)) :is(.users-table, .pagination, .user-actions, .btn-sm) button,
+:where(#root > :not(.gm-shell)) button.btn-sm { min-height: 40px; padding: 0 16px; font-size: 15px; }
+/* Nút phụ: nền --tone-2, chữ đậm màu chữ chính. */
+:where(#root > :not(.gm-shell)) .secondary { border: 0; background: var(--tone-2); color: var(--heading); }
+:where(#root > :not(.gm-shell)) .secondary:hover:not(:disabled) { border: 0; background: #d8e1ee; color: var(--heading); }
+/* Nút nguy hiểm (Hủy buổi): chữ đỏ, nền trong suốt. */
+:where(#root > :not(.gm-shell)) button.danger { padding: 0 12px; background: transparent; color: var(--red); }
+:where(#root > :not(.gm-shell)) button.danger:hover:not(:disabled) { background: #fdecea; color: var(--red); }
+/* Link dạng nút: cao bằng nút chính. */
+:where(#root > :not(.gm-shell)) .button-link { gap: 8px; min-height: 48px; padding: 0 22px; border-radius: var(--radius); font-size: 16px; font-weight: 600; }
+:where(#root > :not(.gm-shell)) .button-link.secondary-link { border: 0; background: var(--tone-2); color: var(--heading); }
+
+/* Nhãn và ô nhập: chữ 15px; ô nhập nền trắng, viền mảnh --tone-2 để còn thấy ô, đang nhập thì viền xanh. */
+:where(#root > :not(.gm-shell)) label { font-size: 15px; font-weight: 600; letter-spacing: normal; }
+:where(#root > :not(.gm-shell)) :is(input, select, textarea) { min-height: 48px; font-size: 16px; border-color: var(--tone-2); transition: border-color .15s; }
+:where(#root > :not(.gm-shell)) :is(input, select, textarea):hover { border-color: #c5d0e0; }
+:where(#root > :not(.gm-shell)) :is(input, select, textarea):focus { border-color: var(--ink); box-shadow: none; }
+:where(#root > :not(.gm-shell)) input:read-only:not([type="radio"]):not([type="checkbox"]) { background: var(--tone); }
+:where(#root > :not(.gm-shell)) :is(input[type="radio"], input[type="checkbox"]) { min-height: 0; }
+
+/* Bảng: không viền, không bóng; hàng chẵn nền --tone bo 6px hai đầu; tiêu đề cột chữ thường 15px màu chữ phụ. */
+:where(#root > :not(.gm-shell)) .users-table-wrap { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+:where(#root > :not(.gm-shell)) .users-table { border-collapse: separate; border-spacing: 0; background: transparent; }
+:where(#root > :not(.gm-shell)) .users-table caption { padding: 0 0 12px; color: var(--heading); font-size: 18px; font-weight: 600; letter-spacing: normal; text-transform: none; }
+:where(#root > :not(.gm-shell)) .users-table th { padding: 10px 14px; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; letter-spacing: normal; text-transform: none; }
+:where(#root > :not(.gm-shell)) .users-table td { padding: 14px; border-top: 0; }
+:where(#root > :not(.gm-shell)) .users-table tbody tr:nth-child(odd) td { background: var(--tone); }
+:where(#root > :not(.gm-shell)) .users-table tbody tr:hover { background: transparent; }
+:where(#root > :not(.gm-shell)) .users-table tbody td:first-child { border-radius: 6px 0 0 6px; }
+:where(#root > :not(.gm-shell)) .users-table tbody td:last-child { border-radius: 0 6px 6px 0; }
+/* Cột tiền: canh phải. */
+:where(#root > :not(.gm-shell)) .users-table .num { text-align: right; }
+
+/* Bộ lọc/tab dạng "segmented control": nền --tone, mục đang chọn nền trắng chữ đậm, không bóng. */
+:where(#root > :not(.gm-shell)) .view-switch { border-radius: var(--radius); background: var(--tone); }
+:where(#root > :not(.gm-shell)) .view-switch button { min-height: 40px; padding: 0 14px; border-radius: var(--radius); color: var(--muted); font-size: 15px; font-weight: 500; }
+:where(#root > :not(.gm-shell)) .view-switch button:hover:not(:disabled) { background: rgb(255 255 255 / 60%); color: var(--heading); }
+:where(#root > :not(.gm-shell)) .view-switch button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--surface); color: var(--heading); font-weight: 600; box-shadow: none; }
+
+/* Trạng thái: chấm tròn 8px + chữ cùng màu, không dùng nhãn viên thuốc.
+   Cách dùng: <span className="status status-good">Đang hiệu lực</span>; status-wait = chờ/nháp; status-bad = hủy; không thêm gì = trung tính. */
+.status { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.status::before { content: ""; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.status-good { color: var(--green); }
+.status-wait { color: var(--amber); }
+.status-bad { color: var(--red); }
+.status-info { color: var(--ink); }
+/* Nhãn .tag cũ: bỏ nền viên thuốc, chỉ còn chữ đậm màu nhấn cho tới khi từng trang đổi sang .status. */
+:where(#root > :not(.gm-shell)) .tag { padding: 0; border-radius: 0; background: transparent; font-size: 15px; letter-spacing: normal; text-transform: none; }
+
+/* Dòng báo cần chú ý (ví dụ: còn đăng ký chưa thanh toán): nền vàng nhạt, chữ nâu. */
+.notice-amber { padding: 14px 18px; border-radius: var(--radius); background: var(--amber-bg); color: var(--amber); }
+.notice-amber a { font-weight: 600; }
+
+/* Số đếm chưa đọc (chuông, giỏ): vòng đỏ chữ trắng. */
+.count-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red); color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Khối nền --tone tách vùng thay cho viền (khối gói tập, hàng ca làm…). */
+.tone-block { padding: 20px 24px; border-radius: var(--radius); background: var(--tone); }
+
+/* Thẻ, khung cũ: bỏ viền 1px và vạch màu bên trái, tách vùng bằng nền --tone. */
+:where(#root > :not(.gm-shell)) :is(.auth-card, .status-card, .membership-card, .quota, .slots, .pt-confirm, .renewal-panel, .form-error, .user-notice) { border: 0; }
+:where(#root > :not(.gm-shell)) :is(.auth-card, .status-card, .membership-card, .quota, .slots, .pt-confirm, .renewal-panel, .user-notice) { background: var(--tone); }
+:where(#root > :not(.gm-shell)) .form-error { background: #fdecea; }
+
+/* Nhãn nhỏ cũ đang in hoa, giãn chữ: DESIGN.md mục 2 muốn chữ thường, không giãn chữ. */
+:where(#root > :not(.gm-shell)) :is(.brand, .site-footer, .info-grid dt, .shift-day h3, .session-ended, .toolbar label,
+  .account-stack .auth-card[aria-labelledby="security-title"] h2, .pt-bookings article p:first-child span, .stat-cards dt,
+  .eyebrow, .home-hero-media figcaption, .month-weekday, .role-sidebar-head small, .trainee-detail-head h3) { letter-spacing: normal; text-transform: none; }
+:where(#root > :not(.gm-shell)) :is(.info-grid dt, .shift-day h3, .toolbar label, .stat-cards dt, .eyebrow, .month-weekday, .role-sidebar-head small, .trainee-detail-head h3) { font-size: 15px; }
+
+/* ===== 28. Guest: header, chân trang, trang chủ, trang /services /classes /shop (DESIGN.md mục 5–6) ===== */
+/* Header nền trắng, không viền, không kính mờ. Logo ô 36px nền xanh + "Gym Management". */
+.site-header { position: static; background: var(--surface); border-bottom: 0; backdrop-filter: none; }
+.site-header-inner { gap: 12px 24px; min-height: 0; padding: 14px 32px; }
+.site-header .brand { font-size: 17px; font-weight: 700; }
+.site-header .brand-mark { width: 36px; height: 36px; border-radius: 6px; background: var(--blue); }
+.site-header .brand-text small { display: none; }
+/* 4 link giữa: mục đang mở chữ xanh nền --tone (không gạch chân). */
+.site-header nav { gap: 4px; }
+.site-header nav a { padding: 10px 14px; border-radius: 6px; color: var(--heading); font-size: 16px; }
+.site-header nav a:hover { background: var(--tone); color: var(--heading); }
+.site-header nav a.active { background: var(--tone); color: var(--blue); font-weight: 600; box-shadow: none; }
+/* Khối bên phải: Đăng nhập (link) + Đăng ký (nút); khi đăng nhập: chuông, avatar + tên, Đăng xuất. */
+.site-header .header-link { padding: 10px 14px; color: var(--heading); font-size: 16px; font-weight: 500; }
+.site-header .header-account .button-link { min-height: 48px; padding: 0 22px; }
+.site-header .header-bell { width: 44px; height: 44px; border: 0; background: transparent; color: var(--heading); }
+.site-header .header-bell:hover { background: var(--tone); color: var(--heading); }
+.site-header .header-bell-count { background: var(--red); }
+.site-header .account-chip { gap: 10px; padding: 4px 12px 4px 4px; border: 0; background: transparent; color: var(--heading); }
+.site-header .account-chip:hover { background: var(--tone); }
+.site-header .account-name { display: inline; font-size: 15px; }
+.site-header .account-text .account-role { display: none; }
+.account-avatar { border-radius: 50%; background: var(--tone-2); color: var(--heading); font-weight: 700; }
+.site-header .header-account > button { min-height: 40px; padding: 0 14px; background: transparent; color: var(--muted); font-size: 15px; }
+.site-header .header-account > button:hover:not(:disabled) { background: var(--tone); color: var(--heading); }
+
+/* Chân trang nền navy: tên + giờ mở cửa bên trái, 4 link bên phải, bản quyền dòng dưới. */
+.site-footer { padding: 0; border-top: 0; background: var(--navy); color: #d5def0; font-size: 16px; letter-spacing: normal; text-transform: none; text-align: left; }
+.site-footer-inner { display: flex; flex-wrap: wrap; gap: 32px 64px; justify-content: space-between; max-width: var(--content-width); margin: 0 auto; padding: 56px 32px 40px; }
+.site-footer-inner p { margin: 0; }
+.site-footer-inner .site-footer-name { margin-bottom: 6px; color: #fff; font-size: 22px; font-weight: 700; }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; }
+.site-footer a, .site-footer a:hover { color: #fff; }
+.site-footer-inner .site-footer-copy { flex: 1 1 100%; margin-top: 16px; color: #9fb1d1; font-size: 15px; }
+.site-footer :focus-visible { outline-color: #9fc0ff; }
+
+/* --- Trang chủ: các section chạy hết bề ngang, nội dung nằm trong khung 1200px --- */
+main:has(> .home-page) { max-width: none; margin: 0; padding: 0; }
+.home-inner, .home-split, .home-band { max-width: var(--content-width); margin: 0 auto; padding: 0 32px; }
+.home-section { padding: 120px 0; }
+.home-tone { background: var(--tone); }
+.home-section h2 { margin: 0 0 14px; font-size: 32px; line-height: 1.15; }
+.home-section p { margin: 0; }
+.home-section-head { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between; margin-bottom: 32px; }
+.home-section-head h2 { margin-bottom: 10px; }
+.home-section-head p, .home-split-head > p { color: var(--muted); }
+/* Hai cột: tiêu đề + mô tả + nút/bộ lọc bên trái, danh sách bên phải. */
+.home-split { display: flex; flex-wrap: wrap; gap: 40px 64px; align-items: flex-start; }
+.home-split-head { flex: 1 1 300px; max-width: 380px; }
+.home-section .home-split-head > p { margin-bottom: 24px; }
+.home-split-body { flex: 2 1 520px; min-width: 0; }
+
+/* 1. Banner navy cao ~240px, ảnh chiếm nửa phải, chữ trắng bên trái. */
+.home-band { padding-top: 8px; }
+.home-hero { position: relative; overflow: hidden; border-radius: 6px; background: var(--navy); color: #fff; }
+.home-hero img { position: absolute; top: 0; right: 0; width: 58%; height: 100%; object-fit: cover; object-position: 70% 25%; }
+/* Lớp phủ để chữ đọc được trên ảnh: hòa nền navy sang ảnh (không phải gradient trang trí). */
+.home-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--navy) 0%, var(--navy) 42%, rgb(12 31 63 / 0%) 72%); }
+.home-hero-text { position: relative; z-index: 1; max-width: 520px; padding: 40px 44px; }
+:where(#root > :not(.gm-shell)) .home-hero h1 { margin: 0 0 10px; color: #fff; font-size: 34px; line-height: 1.15; }
+.home-hero-text > p { margin: 0 0 22px; color: #dbe5f7; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.home-hero-link, .home-hero-link:hover { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+/* 2. Dòng thông tin dưới banner. */
+.home-facts { display: flex; flex-wrap: wrap; gap: 12px 48px; margin: 0; padding: 20px 4px 0; }
+.home-facts dt { margin: 0; color: var(--muted); font-size: 15px; font-weight: 400; }
+.home-facts dd { margin: 0; color: var(--heading); font-weight: 600; }
+.home-band + .home-section { margin-top: 48px; padding-top: 96px; padding-bottom: 96px; }
+
+/* 3. Gói dịch vụ: hàng xen kẽ nền trắng / trong suốt. */
+.home-plan-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.home-plan-list li { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center; padding: 18px 20px; border-radius: 6px; }
+.home-plan-list li:nth-child(odd) { background: var(--surface); }
+.home-plan-list li > div { flex: 1 1 320px; min-width: 0; }
+.home-section .home-plan-name { font-size: 18px; font-weight: 600; }
+.home-plan-name span { color: var(--muted); font-weight: 400; }
+.home-section .home-plan-benefits { margin-top: 2px; color: var(--muted); }
+.home-section .home-plan-price { font-size: 20px; font-weight: 700; }
+.home-plan-list a, .home-more { font-weight: 600; }
+.home-more { display: inline-block; margin: 16px 20px 0; }
+
+/* 4. Lịch lớp: 5 cột ngày, cuộn ngang trên màn hẹp; cột hôm nay nền --tone-2, lớp đã qua mờ đi. */
+.home-week-scroll { overflow-x: auto; }
+.home-week { display: grid; grid-template-columns: repeat(5, minmax(180px, 1fr)); gap: 8px; min-width: 940px; }
+.home-day { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 6px; }
+.home-day.today { background: var(--tone-2); }
+.home-section .home-day-name { margin-bottom: 4px; font-weight: 600; }
+.home-day-empty { color: var(--muted); font-size: 15px; }
+.home-class { padding: 12px 14px; border-radius: 6px; background: var(--tone); }
+.home-day.today .home-class { background: var(--surface); }
+.home-class p { color: var(--muted); font-size: 15px; }
+.home-section .home-class .home-class-title { margin-top: 2px; color: var(--heading); font-size: 16px; font-weight: 600; }
+.home-class.ended { opacity: .55; }
+
+/* 5. Cửa hàng: hai cột danh mục, mỗi dòng tên · trạng thái · giá. */
+.home-shop { display: flex; flex-wrap: wrap; gap: 24px 48px; }
+.home-shop > div { flex: 1 1 260px; }
+.home-shop h3 { margin: 0 0 4px; font-size: 18px; }
+.home-product-list { margin: 0; padding: 0; list-style: none; }
+.home-product-list li { display: flex; gap: 16px; align-items: baseline; padding: 12px 0; }
+.home-product-list a { flex: 1; min-width: 0; color: var(--heading); font-weight: 500; }
+.home-product-price { flex: 0 0 110px; font-weight: 600; text-align: right; }
+
+/* 6. Dải tạo tài khoản: ảnh nhỏ trái, chữ giữa, nút phải. */
+.home-cta-wrap { padding-top: 72px; padding-bottom: 72px; }
+.home-cta { display: flex; flex-wrap: wrap; align-items: center; overflow: hidden; margin: 0; padding: 0; border: 0; border-radius: 6px; background: var(--tone); color: var(--heading); }
+.home-cta img { flex: 0 1 300px; min-width: 0; height: 168px; object-fit: cover; }
+.home-cta-text { flex: 1 1 320px; padding: 24px 32px; }
+.home-cta-text h2 { margin: 0 0 4px; font-size: 22px; }
+.home-cta-text p { margin: 0; color: var(--muted); }
+.home-cta > .button-link { margin: 0 32px 24px; }
+@media (min-width: 901px) { .home-cta > .button-link { margin-bottom: 0; } }
+
+/* --- Trang /services, /classes, /shop: bỏ khung thẻ, bộ lọc nền --tone, danh sách dạng hàng --- */
+:where(#root > :not(.gm-shell)) .page-frame { padding: 0; background: transparent; }
+:where(#root > :not(.gm-shell)) .page-frame .back-button { border: 0; background: var(--tone-2); color: var(--heading); }
+:where(#root > :not(.gm-shell)) .toolbar { padding: 16px 20px; border: 0; background: var(--tone); }
+:where(#root > :not(.gm-shell)) .toolbar label { color: var(--heading); font-weight: 600; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list { display: flex; flex-direction: column; gap: 4px; margin-top: 24px; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px 24px; align-items: center; margin: 0; padding: 16px 20px; border: 0; border-radius: 6px; background: transparent; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li:nth-child(odd) { background: var(--tone); }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li:hover { border: 0; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li > strong { flex: 1 1 240px; min-width: 0; color: var(--heading); font-size: 18px; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li > span { color: var(--muted); }
+:where(#root > :not(.gm-shell)) .classes-page .class-list .shift-time { flex: 0 0 auto; color: var(--heading); font-weight: 600; font-variant-numeric: tabular-nums; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list .shift-item-actions { margin: 0 0 0 auto; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list .shift-item-actions button { min-height: 40px; padding: 0 16px; font-size: 15px; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list .shift-item-actions a { font-weight: 600; }
+:where(#root > :not(.gm-shell)) .session-ended { padding: 0; background: transparent; color: var(--muted); font-size: 15px; }
+/* Cửa hàng: ảnh vuông nhỏ 64px đầu hàng, giá đậm. */
+:where(#root > :not(.gm-shell)) .shop-item img, :where(#root > :not(.gm-shell)) .shop-item .shop-image-placeholder { width: 64px; height: 64px; margin: 0; border: 0; font-size: 12px; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li.shop-item > .shop-price { order: 3; color: var(--heading); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li.shop-item > .status { order: 2; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li.shop-item > .shift-item-actions { order: 4; }
+
+/* Màn hẹp (điện thoại): banner thấp hơn, chữ phủ cả bề ngang, section bớt khoảng trống. */
+@media (max-width: 720px) {
+  .site-header-inner, .home-inner, .home-split, .home-band, .site-footer-inner { padding-left: 16px; padding-right: 16px; }
+  .home-section, .home-band + .home-section { padding: 64px 0; }
+  .home-hero img { width: 100%; opacity: .35; }
+  .home-hero::after { display: none; }
+  .home-hero-text { padding: 28px 24px; }
+  :where(#root > :not(.gm-shell)) .home-hero h1 { font-size: 28px; }
+  .home-section h2 { font-size: 26px; }
+  .home-cta img { flex-basis: 100%; height: 140px; }
+  .home-cta > .button-link { margin: 0 24px 24px; }
 }
 
-/* ===== Nâng cấp gói (/member/memberships/:id/upgrade): khung gói hiện tại một hàng, gói đích dạng lưới thẻ, cách trả + nút cùng hàng ===== */
-.membership-upgrade > h2 { margin-top: 0; }
-.membership-upgrade h3 { margin: 24px 0 12px; font-size: 1rem; }
-/* Gói hiện tại: tên đậm | quyền lợi | ngày hết hạn canh phải. */
-.upgrade-current { padding: 16px 20px; border: 1px solid var(--border); border-left: 3px solid var(--ink); border-radius: var(--radius); background: var(--surface-2); }
-.membership-upgrade .upgrade-current h3 { margin: 0 0 8px; font-size: .8rem; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.upgrade-current-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; }
-.upgrade-current-row p { margin: 0; }
-.upgrade-current-name { font-weight: 600; font-size: 1.05rem; color: var(--heading); }
-.upgrade-current-benefits { color: var(--muted); }
-.upgrade-current-end { margin-left: auto !important; font-weight: 500; white-space: nowrap; }
-/* Gói đích: thẻ cạnh nhau, nút luôn nằm đáy thẻ. */
-.upgrade-target-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.upgrade-target { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
-.upgrade-target.selected { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink), var(--shadow); }
-.upgrade-target p { margin: 0; }
-.upgrade-target-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.upgrade-target-head h4 { margin: 0; font-size: 1rem; }
-.upgrade-target-price { font-weight: 700; color: var(--heading); white-space: nowrap; }
-.upgrade-target-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: .85rem; }
-.upgrade-target-benefits { flex: 1; font-size: .9rem; }
-.upgrade-target button { width: 100%; margin: 4px 0 0; }
-/* Hàng cách trả + nút Xem báo giá, nút thẳng đáy với các nhãn. */
-.upgrade-pay-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-top: 20px; }
-.upgrade-pay-row > button { min-height: 44px; margin: 0; }
-/* Báo giá nâng cấp: khung nền xám, số liệu 2 cột, số tiền phải trả nổi bật. */
-.upgrade-quote { margin-top: 24px; padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-.membership-upgrade .upgrade-quote h3 { margin: 0 0 12px; }
-.upgrade-quote p { margin: 0; }
-.upgrade-quote-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 24px; }
-.upgrade-quote > .hint { margin: 8px 0; font-size: .8rem; }
-.upgrade-quote-due { font-size: 1.1rem; font-weight: 700; color: var(--heading); }
-.upgrade-quote ul { margin: 8px 0; padding-left: 18px; }
-.upgrade-quote > label { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
+/* ===== 29. Trang tài khoản Hội viên / PT: menu trái nền --tone, nội dung nền trắng (DESIGN.md mục 5) ===== */
+/* Menu trái rộng 260px sát lề trái, cao hết trang; vùng nội dung padding 32px 40px. */
+.app-with-sidebar { grid-template-columns: 260px minmax(0, 1fr); gap: 0; align-items: stretch; max-width: none; margin: 0; padding: 0; }
+.app-with-sidebar > main { padding: 32px 40px 64px; }
+.role-sidebar { position: static; max-height: none; overflow: visible; padding: 24px 16px; border: 0; border-radius: 0; background: var(--tone); box-shadow: none; }
+/* Đầu menu: avatar tròn 44px + họ tên + vai trò. */
+.role-sidebar-head { gap: 12px; margin: 0; padding: 0 14px 20px; border-bottom: 0; }
+.role-sidebar-head .account-avatar { width: 44px; height: 44px; font-size: 18px; }
+.role-sidebar-head strong { font-size: 16px; font-weight: 600; }
+:where(#root > :not(.gm-shell)) .role-sidebar-head small { display: block; color: var(--muted); font-weight: 400; }
+/* Mục menu cao 44px; đang chọn: nền trắng chữ xanh (không vạch trái). Menu dính khi cuộn trang dài. */
+.role-sidebar nav { position: sticky; top: 16px; gap: 2px; }
+.role-sidebar nav a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 6px; color: var(--heading); font-size: 16px; }
+.role-sidebar nav a:hover { background: rgb(255 255 255 / 60%); }
+.role-sidebar nav a.active { background: var(--surface); color: var(--blue); font-weight: 600; box-shadow: none; }
 
-/* ===== Gói tập của tôi: gói nâng cấp được thì thẻ đổi màu (viền trái xanh, nền xanh rất nhạt) và có dòng gợi ý ===== */
-.membership-card.can-upgrade { border-color: #93c5fd; border-left: 4px solid #2563eb; background: #f5f9ff; }
-.upgrade-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font-size: .875rem; }
-.upgrade-hint.can-upgrade { background: #dbeafe; color: #1e40af; font-weight: 500; }
-.upgrade-hint.can-upgrade span::before { content: "⬆ "; }
-.upgrade-hint a { margin-left: auto; font-weight: 600; }
-.upgrade-hint.can-upgrade a { padding: 4px 14px; border-radius: 999px; background: #2563eb; color: #fff; text-decoration: none; }
-/* Thẻ gói (Gói tập của tôi): hàng 1 tên + thời gian + nguồn, hàng 2 quyền lợi + số buổi + nút, hàng 3 gợi ý nâng cấp. */
-.my-memberships .membership-card { padding: 16px 20px; }
-.my-memberships .membership-card p { margin: 0; }
-.ms-head, .ms-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; }
-.ms-head h4 { margin: 0; font-size: 1.05rem; }
-.ms-period { font-weight: 500; color: var(--heading); white-space: nowrap; }
-.ms-source { color: var(--muted); font-size: .85rem; white-space: nowrap; }
-.ms-history-label strong { padding: 2px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: .75rem; }
-.ms-body { margin-top: 8px; }
-.ms-benefits { color: var(--text); }
-.ms-quota { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: .875rem; font-weight: 500; color: var(--heading); }
-.ms-quota li { padding: 2px 10px; border-radius: 999px; background: var(--surface-2); white-space: nowrap; }
-.ms-quota-none { color: var(--muted); font-size: .85rem; }
-.ms-body .ms-renew { min-height: 34px; margin: 0 0 0 auto; padding: 6px 16px; }
-.my-memberships .upgrade-hint { margin-top: 10px; }
-/* Lịch sử mua: Loại / Kỳ dự kiến / Số tiền xếp ngang thay vì mỗi dòng một mục. */
-.my-memberships .membership-card > .info-grid { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 10px 0; }
-.my-memberships .membership-card > .info-grid dt { margin-right: -22px; color: var(--muted); }
-.my-memberships .membership-card > .info-grid dt::after { content: ":"; }
-.my-memberships .membership-card > .info-grid dd { font-weight: 500; }
-.my-memberships .membership-card > button.secondary { min-height: 34px; margin: 0; padding: 6px 14px; }
+/* Khối nội dung trang tài khoản: không khung, tiêu đề 30px, các phần cách nhau 48px. */
+:where(#root > :not(.gm-shell)) .account-content .page-frame,
+:where(#root > :not(.gm-shell)) .app-with-sidebar .auth-card { padding: 0; border: 0; background: transparent; }
+:where(#root > :not(.gm-shell)) .app-with-sidebar main > :is(.auth-card, .page-frame) > :is(h1, h2):first-of-type,
+:where(#root > :not(.gm-shell)) .app-with-sidebar .page-frame > .auth-card > :is(h1, h2):first-of-type { margin: 0 0 20px; font-size: 30px; }
+:where(#root > :not(.gm-shell)) .app-with-sidebar section > section { margin-top: 48px; }
+:where(#root > :not(.gm-shell)) .app-with-sidebar section > section > :is(h2, h3):first-child { margin: 0 0 16px; font-size: 22px; }
+/* Đầu trang có nút bên phải (Gói tập của tôi). */
+.page-title-row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+:where(#root > :not(.gm-shell)) .page-title-row > :is(h1, h2) { margin: 0; font-size: 30px; }
+.notice-amber { margin: 0 0 8px; }
+
+/* Khối gói tập: nền --tone, không viền; trạng thái chấm màu ở dòng đầu. */
+:where(#root > :not(.gm-shell)) .membership-card { display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px; padding: 24px; border: 0; border-radius: 6px; background: var(--tone); }
+:where(#root > :not(.gm-shell)) .membership-card p { margin: 0; color: var(--muted); }
+:where(#root > :not(.gm-shell)) .membership-card > h4 { margin: 4px 0 0; color: var(--heading); font-size: 22px; font-weight: 700; }
+.pt-quota { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 8px 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.pt-quota li:first-child { color: var(--heading); font-weight: 600; }
+/* Thanh 2 màu: đã dùng = xanh, đang giữ = xanh nhạt, phần còn lại nền trắng. */
+.quota-bar { display: flex; height: 8px; margin-top: 6px; overflow: hidden; border-radius: 4px; background: var(--surface); }
+.quota-bar span { background: var(--blue); }
+.quota-bar .quota-bar-reserved { background: #8fb0ef; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.card-actions > * { margin: 0; }
+:where(#root > :not(.gm-shell)) .button-link.btn-sm { min-height: 40px; padding: 0 16px; font-size: 15px; }
+/* Ô "Nhãn – giá trị" trong khối lần mua / giao dịch: chữ thường. */
+:where(#root > :not(.gm-shell)) .membership-card .info-grid dt { color: var(--muted); font-size: 15px; }
+
+/* Nhãn trạng thái cũ (status-badge, nhãn buổi PT): đổi thành chấm 8px + chữ cùng màu, bỏ nền viên thuốc. */
+:where(#root > :not(.gm-shell)) :is(.status-badge, .pt-bookings article p:first-child span, .trainee-badge) { display: inline-flex; gap: 8px; align-items: center; padding: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; letter-spacing: normal; text-transform: none; }
+:where(#root > :not(.gm-shell)) :is(.status-badge, .pt-bookings article p:first-child span, .trainee-badge)::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+:where(#root > :not(.gm-shell)) .status-settled { background: transparent; color: var(--green); }
+:where(#root > :not(.gm-shell)) .status-pending { background: transparent; color: var(--amber); }
+:where(#root > :not(.gm-shell)) .status-cancelled { background: transparent; color: var(--muted); }
+
+/* Danh sách dạng hàng trong trang tài khoản: hàng xen nền --tone, bo 6px, không viền. */
+:where(#root > :not(.gm-shell)) :is(.order-list > li, .pt-bookings article, .cart-line, .trainee-row, .review-card, .notification-inbox li button) { border: 0; border-radius: 6px; background: var(--tone); box-shadow: none; }
+:where(#root > :not(.gm-shell)) :is(.order-list, .cart-lines) { display: flex; flex-direction: column; gap: 4px; }
+:where(#root > :not(.gm-shell)) .order-list > li { margin: 0; padding: 16px 20px; }
+:where(#root > :not(.gm-shell)) .order-row-title { font-size: 18px; font-weight: 600; }
+:where(#root > :not(.gm-shell)) :is(.order-row-meta, .cart-line-meta) { font-size: 15px; }
+:where(#root > :not(.gm-shell)) .pt-bookings article { margin: 0 0 4px; padding: 16px 20px; }
+:where(#root > :not(.gm-shell)) .notification-inbox li button { color: var(--heading); font-weight: 400; }
+:where(#root > :not(.gm-shell)) .notification-inbox li button:hover:not(:disabled) { background: var(--tone-2); color: var(--heading); }
+:where(#root > :not(.gm-shell)) :is(.quota, .slots, .pt-confirm, .renewal-panel, .detail-panel, .receipt-panel) { border: 0; border-radius: 6px; background: var(--tone); }
+
+/* ===== 30. Trang PT: buổi dạy, ca làm việc, học viên, đánh giá ===== */
+/* Thẻ số liệu (ca làm việc): khối nền --tone, số lớn. */
+:where(#root > :not(.gm-shell)) .stat-cards { gap: 8px; border: 0; background: transparent; }
+:where(#root > :not(.gm-shell)) .stat-cards > div { border: 0; border-radius: 6px; background: var(--tone); }
+:where(#root > :not(.gm-shell)) .stat-cards dd { font-size: 26px; font-weight: 700; }
+/* Lịch ca 7 cột: không kẻ ô, cột hôm nay nền --tone-2, mỗi ca là hàng nền --tone. */
+:where(#root > :not(.gm-shell)) .shift-week { gap: 8px; border: 0; background: transparent; }
+:where(#root > :not(.gm-shell)) .shift-day { border: 0; border-radius: 6px; }
+:where(#root > :not(.gm-shell)) .shift-day h3 { color: var(--heading); font-weight: 600; text-align: left; }
+:where(#root > :not(.gm-shell)) .shift-today { background: var(--tone-2); }
+:where(#root > :not(.gm-shell)) .shift-today h3 { margin: 0 0 10px; padding: 0; background: transparent; color: var(--heading); }
+:where(#root > :not(.gm-shell)) .shift-week .shift-item { border: 0; background: var(--tone); }
+:where(#root > :not(.gm-shell)) .shift-today .shift-item { background: var(--surface); }
+/* Học viên: hàng nền --tone, hàng đang mở thì vùng chi tiết nối liền bên dưới. */
+:where(#root > :not(.gm-shell)) .trainee-row { margin: 0 0 4px; padding: 14px 20px; }
+:where(#root > :not(.gm-shell)) .trainee-row.is-open { border: 0; }
+:where(#root > :not(.gm-shell)) .trainee-detail-panel { border: 0; border-radius: 0 0 6px 6px; background: var(--tone); }
+/* Đánh giá: bỏ vạch vàng bên trái; phần nhận xét nền trắng trên khối --tone. */
+:where(#root > :not(.gm-shell)) .review-card { margin: 0 0 8px; padding: 18px 20px; border-left: 0; }
+:where(#root > :not(.gm-shell)) .review-card .review-comment { background: var(--surface); }
+
+/* Màn hẹp: menu trái lên trên thành một hàng cuộn ngang; nội dung bớt lề. */
+@media (max-width: 1023px) {
+  .app-with-sidebar { grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; }
+  .app-with-sidebar > main { padding: 24px 16px 48px; }
+  .role-sidebar { padding: 8px 12px; }
+  .role-sidebar nav { position: static; flex-direction: row; overflow-x: auto; }
+}
+
+/* Buổi dạy của PT: mỗi buổi một hàng giờ · học viên · trạng thái · nút. */
+:where(#root > :not(.gm-shell)) .pt-bookings article.trainer-booking { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: center; }
+:where(#root > :not(.gm-shell)) .trainer-booking p { margin: 0; }
+:where(#root > :not(.gm-shell)) .trainer-booking .trainer-booking-time { flex: 0 0 auto; color: var(--heading); font-weight: 600; font-variant-numeric: tabular-nums; }
+:where(#root > :not(.gm-shell)) .trainer-booking > p:nth-child(2) { flex: 1 1 200px; }
+:where(#root > :not(.gm-shell)) .trainer-booking button { min-height: 40px; margin: 0 0 0 auto; padding: 0 16px; font-size: 15px; }
+:where(#root > :not(.gm-shell)) .pt-filter { padding: 16px 20px; border-radius: 6px; background: var(--tone); }
+
+/* Chữ phụ trong hàng danh sách 15px; giá gói dịch vụ đậm, to như cột giá ở bản mẫu. */
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li > span { font-size: 15px; }
+:where(#root > :not(.gm-shell)) .classes-page [aria-label="Danh sách dịch vụ"] > li > strong + span { order: 3; color: var(--heading); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+:where(#root > :not(.gm-shell)) .classes-page [aria-label="Danh sách dịch vụ"] > li > .shift-item-actions { order: 4; }
+
+/* ===== 31. Căn thẳng hàng, không xuống dòng vụn, kích thước đồng đều (L1–L6) ===== */
+/* L1 – Trang chủ, khối Cửa hàng: cột hẹp nên tên sản phẩm bị bẻ từng chữ.
+   Mỗi dòng thành lưới 2 cột: tên ở trên, tình trạng ở dưới (cột trái); giá canh phải, giữa hai dòng (cột phải). */
+.home-product-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--tone-2); }
+.home-product-list li:last-child { border-bottom: 0; }
+.home-product-list a { grid-column: 1; }
+.home-product-list .status { grid-column: 1; grid-row: 2; font-size: 15px; }
+.home-product-price { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap; }
+
+/* L2 – Trang có menu trái: thanh trên cùng trải hết bề ngang để logo thẳng với menu trái
+   (lề 30px = 16px đệm menu + 14px đệm mục) và menu trên bắt đầu đúng mép nội dung (260px + 40px − 14px đệm link). */
+@media (min-width: 1024px) {
+  #root:has(.app-with-sidebar) .site-header-inner { max-width: none; padding: 14px 40px 14px 30px; }
+  #root:has(.app-with-sidebar) .site-header .brand { flex: 0 0 256px; }
+  #root:has(.app-with-sidebar) .site-header nav { justify-content: flex-start; }
+}
+
+/* L3 – Mọi trang tài khoản dùng chung một cỡ tiêu đề trang: 30px, cách nội dung 20px. */
+:where(#root > :not(.gm-shell)) .page-frame > .auth-card > :is(h1, h2):first-of-type { margin: 0 0 20px; font-size: 30px; }
+
+/* L4 – Hàng tiêu đề: nút "Trở về" và nút hành động cùng cao 40px nên tâm thẳng nhau với tiêu đề. */
+:where(#root > :not(.gm-shell)) .page-frame-bar .back-button { min-height: 40px; padding: 0 14px 0 10px; }
+:where(#root > :not(.gm-shell)) .page-title-row .button-link { min-height: 40px; }
+
+/* L5 – Form trong trang tài khoản: ô chọn, ô ngày rộng tối đa 420px thay vì kéo hết bề ngang;
+   các lựa chọn radio (cách trả…) xếp ngang trên một hàng thay vì mỗi cái một dòng. */
+:where(#root > :not(.gm-shell)) .account-content section > label:has(> :is(select, input:not([type="radio"]):not([type="checkbox"]))) { max-width: 420px; }
+:where(#root > :not(.gm-shell)) fieldset:has(> label > input[type="radio"]) > label { display: inline-flex; gap: 8px; align-items: center; margin: 10px 28px 0 0; font-size: 15px; }
+/* Trong cửa sổ nổi hẹp (Gia hạn, Nâng cấp…) xếp ngang sẽ bị 2 cái trên 1 cái dưới, nên xếp dọc mỗi lựa chọn một dòng. */
+:where(#root > :not(.gm-shell)) .modal-card fieldset:has(> label > input[type="radio"]) > label { display: flex; margin: 10px 0 0; }
+
+/* L6 – Một kiểu thanh lọc chung (Cửa hàng, Đơn hàng, Lịch PT): nền --tone, nhãn 15px đậm,
+   các ô và nút canh đáy thẳng một hàng, nút cao bằng ô nhập. */
+:where(#root > :not(.gm-shell)) :is(.orders-page form, .pt-filters) { padding: 16px 20px; border: 0; border-radius: 6px; background: var(--tone); }
+:where(#root > :not(.gm-shell)) :is(.orders-page form, .pt-filters) label { color: var(--heading); font-size: 15px; font-weight: 600; }
+:where(#root > :not(.gm-shell)) .orders-page form > button { min-height: 48px; margin: 0; }
+
+/* L9 – Hộp thư thông báo (và danh sách ở chuông): mọi tiêu đề chừa sẵn 16px bên trái cho chấm "chưa đọc",
+   chấm nằm trong khoảng đó nên tiêu đề đã đọc và chưa đọc thẳng một mép. Cột giờ rộng cố định, canh trái. */
+:where(#root > :not(.gm-shell)) :is(.notification-item, .bell-item) .notification-text { position: relative; padding-left: 16px; }
+:where(#root > :not(.gm-shell)) .notification-unread .notification-text::before { position: absolute; top: .6em; left: 0; margin: 0; }
+:where(#root > :not(.gm-shell)) .notification-item time { flex: 0 0 120px; text-align: left; }
+:where(#root > :not(.gm-shell)) .bell-item time { flex: 0 0 108px; text-align: left; white-space: nowrap; }
+
+/* L10 – Form ngắn xếp nhiều ô một hàng thay vì mỗi ô một dòng; ô nào dài (.form-grid-wide) mới chiếm cả hàng.
+   auto-fit + minmax: màn hẹp tự rớt về 1 cột, không cần media query. */
+/* max(280px, 40%): mỗi cột rộng ít nhất 40% nên tối đa 2 cột một hàng (Họ tên | SĐT, Email | Ngày sinh). */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(280px, 40%), 1fr)); gap: 0 24px; }
+.form-grid > .form-grid-wide { grid-column: 1 / -1; }
+/* Đổi mật khẩu: 3 ô mật khẩu cùng một hàng; thông báo lỗi và nút "Đổi mật khẩu" ở hàng riêng bên dưới. */
+:where(#root > :not(.gm-shell)) .auth-card[aria-labelledby="security-title"] form { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 24px; }
+:where(#root > :not(.gm-shell)) .auth-card[aria-labelledby="security-title"] form > :not(div:has(> .password-field)) { grid-column: 1 / -1; justify-self: start; }
+/* Nút Hiện/Ẩn cùng bề rộng 72px nên bấm qua lại ô nhập không bị co giãn. */
+:where(#root > :not(.gm-shell)) .auth-card[aria-labelledby="security-title"] .password-field button { flex: 0 0 72px; padding: 0 8px; }
+
+/* L11 – "Yêu cầu mua gói của tôi": mỗi yêu cầu một hàng ngang, 5 cột cố định
+   (tên gói · trạng thái · số tiền · thời gian · kênh mua) nên các cột thẳng nhau; nút (nếu có) ở hàng thứ hai.
+   Hàng ngăn nhau bằng đường mảnh. Màn hẹp dưới 900px giữ kiểu xếp dọc cũ. */
+.sale-row { padding: 14px 4px; border-bottom: 1px solid var(--tone-2); }
+.sale-row:last-child { border-bottom: 0; }
+.sale-row > :is(h4, p) { margin: 0; }
+.sale-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.sale-actions button { margin: 0; }
+@media (min-width: 900px) {
+  .sale-row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 190px 300px 120px; gap: 0 24px; align-items: center; }
+  .sale-row > h4 { grid-column: 1; grid-row: 1; font-size: 17px; }
+  .sale-row > .sale-status { grid-column: 2; grid-row: 1; }
+  .sale-row > .sale-amount { grid-column: 3; grid-row: 1; white-space: nowrap; }
+  .sale-row > .sale-period { grid-column: 4; grid-row: 1; white-space: nowrap; }
+  .sale-row > .sale-channel { grid-column: 5; grid-row: 1; color: var(--muted); }
+  .sale-row > .sale-actions { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* M04 – Lịch PT: nút "Tải lại…" là việc phụ nên trông như link xanh có icon (không nền, không viền, thấp 36px),
+   không to ngang nút chính. Chữ trên nút giữ nguyên. */
+:where(#root > :not(.gm-shell)) .pt-panel-head button.secondary { min-height: 36px; padding: 0 8px; border: 0; background: transparent; color: var(--blue); font-size: 15px; font-weight: 600; }
+:where(#root > :not(.gm-shell)) .pt-panel-head button.secondary:hover:not(:disabled) { background: var(--tone); color: var(--blue-2); }
+
+/* M02 – Trang chủ, danh sách gói: bỏ nền trắng xen kẽ (trông như các thẻ lệch nhau),
+   các gói ngăn nhau bằng một đường mảnh, chữ thẳng mép trái với tiêu đề cột. */
+.home-plan-list { gap: 0; }
+.home-plan-list li, .home-plan-list li:nth-child(odd) { padding: 18px 0; border-radius: 0; background: transparent; border-bottom: 1px solid var(--tone-2); }
+.home-plan-list li:last-child { border-bottom: 0; }
+.home-more { margin-left: 0; }
+
+/* M02 – Trang Gói dịch vụ và Lịch lớp: bỏ nền xen kẽ như trang chủ, các hàng ngăn nhau bằng đường mảnh. */
+:where(#root > :not(.gm-shell)) .classes-page .class-list { gap: 0; }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li:not(.shop-item) { padding: 16px 4px; border-radius: 0; background: transparent; border-bottom: 1px solid var(--tone-2); }
+:where(#root > :not(.gm-shell)) .classes-page .class-list > li:not(.shop-item):last-child { border-bottom: 0; }
+/* Lịch lớp: Bộ môn · PT · Địa điểm thành một dòng chữ phụ; trong hộp chi tiết thì mỗi thông tin một dòng. */
+.session-meta span + span::before { content: " · "; }
+.class-detail .session-meta { display: flex; flex-direction: column; gap: 4px; }
+.class-detail .session-meta span + span::before { content: none; }
+
+/* L8 – Lưới cột cố định để mọi hàng thẳng cột (màn rộng từ 721px). */
+@media (min-width: 721px) {
+  /* Gói dịch vụ: tên · số ngày · số buổi · giá (canh phải) · nút. Thứ tự trong HTML là tên, giá, ngày, buổi nên đặt cột tường minh. */
+  :where(#root > :not(.gm-shell)) .classes-page [aria-label="Danh sách dịch vụ"] > li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 110px 140px 136px; gap: 0 24px; align-items: center; }
+  :where(#root > :not(.gm-shell)) .classes-page [aria-label="Danh sách dịch vụ"] > li > strong { grid-column: 1; grid-row: 1; }
+  :where(#root > :not(.gm-shell)) .classes-page [aria-label="Danh sách dịch vụ"] > li > span:nth-of-type(1) { grid-column: 4; grid-row: 1; text-align: right; white-space: nowrap; }
+  :where(#root > :not(.gm-shell)) .classes-page [aria-label="Danh sách dịch vụ"] > li > span:nth-of-type(2) { grid-column: 2; grid-row: 1; }
+  :where(#root > :not(.gm-shell)) .classes-page [aria-label="Danh sách dịch vụ"] > li > span:nth-of-type(3) { grid-column: 3; grid-row: 1; }
+  :where(#root > :not(.gm-shell)) .classes-page [aria-label="Danh sách dịch vụ"] > li > .shift-item-actions { grid-column: 5; grid-row: 1; margin: 0; text-align: right; }
+  /* Lịch lớp: giờ · (tên lớp, dưới là dòng phụ) · nhãn "Đã kết thúc" · nút. Giờ, nhãn, nút chiếm cả hai dòng nên canh giữa. */
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li:has(> .shift-time) { display: grid; grid-template-columns: 150px minmax(0, 1fr) 110px 136px; gap: 2px 24px; align-items: center; }
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li > .shift-time { grid-column: 1; grid-row: 1 / span 2; }
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li:has(> .shift-time) > strong { grid-column: 2; grid-row: 1; }
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li > .session-meta { grid-column: 2; grid-row: 2; color: var(--muted); font-size: 15px; }
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li > .session-ended { grid-column: 3; grid-row: 1 / span 2; align-self: center; margin: 0; }
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li:has(> .shift-time) > .shift-item-actions { grid-column: 4; grid-row: 1 / span 2; margin: 0; text-align: right; }
+  /* Nút "Xem chi tiết" luôn nằm trên một dòng. */
+  :where(#root > :not(.gm-shell)) .classes-page .class-list .shift-item-actions button { white-space: nowrap; }
+}
+
+/* L7 – Trang Cửa hàng: mỗi hàng là lưới 5 cột cố định (ảnh · tên · tình trạng · giá · nút) nên "Còn hàng",
+   giá và "Xem chi tiết" thẳng cột từ trên xuống, không xê dịch theo độ dài tên. Giá canh phải, số cùng bề rộng. */
+@media (min-width: 721px) {
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li.shop-item { display: grid; grid-template-columns: 64px minmax(0, 1fr) 130px 130px 110px; gap: 0 24px; align-items: center; }
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li.shop-item > .status { grid-column: 3; grid-row: 1; }
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li.shop-item > .shop-price { grid-column: 4; grid-row: 1; text-align: right; white-space: nowrap; }
+  :where(#root > :not(.gm-shell)) .classes-page .class-list > li.shop-item > .shift-item-actions { grid-column: 5; grid-row: 1; margin: 0; text-align: right; }
+}

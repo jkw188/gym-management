@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { TransactionModule } from '../../infrastructure/transaction/transaction.module';
 import { MembersDataModule } from '../members/members-data.module';
+// US-68 bước 4: kiểm PAYMENT_IN_PROGRESS khi Member tự hủy.
+import { PaymentAttemptsDataModule } from '../payments/payment-attempts-data.module';
 import { MembershipSchema } from '../memberships/schemas/membership.schema';
 import { ServiceSaleSchema } from '../memberships/schemas/service-sale.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -32,7 +34,7 @@ import { MeUpgradesController } from './me-upgrades.controller';
 import { MeUpgradesService } from './me-upgrades.service';
 
 @Module({
-  imports: [TransactionModule, MembersDataModule, OperationsModule, NotificationsModule, PlansModule, MongooseModule.forFeature([
+  imports: [TransactionModule, MembersDataModule, PaymentAttemptsDataModule, OperationsModule, NotificationsModule, PlansModule, MongooseModule.forFeature([
     { name: 'ServiceSale', schema: ServiceSaleSchema },
     { name: 'Membership', schema: MembershipSchema }, { name: 'Transaction', schema: TransactionSchema },
     { name: 'Invoice', schema: InvoiceSchema }, { name: 'Payment', schema: PaymentSchema },

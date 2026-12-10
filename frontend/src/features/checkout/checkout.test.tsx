@@ -19,7 +19,7 @@
 //   - Vai trò khác MEMBER mở /member/checkout: "Không có quyền truy cập", không gọi API đặt đơn.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Socket thông báo không liên quan US-41: thay bằng socket giả không làm gì.
 vi.mock('socket.io-client', () => {
@@ -61,19 +61,26 @@ const createdOf = (overrides: Record<string, unknown> = {}) => ({
   reservationExpiresAt: '2026-11-20T03:00:00.000Z', reservationState: 'HELD', cartVersion: 4, notificationState: 'PENDING', ...overrides,
 });
 
+// US-68 (D27): giao dịch của đơn, hướng dẫn thanh toán (me-orders, có transactionId/version/vnpayAvailable) và attempt VNPAY.
+const TX_ID = '690000000000000000000001';
+const PAYMENT_URL = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc&vnp_SecureHash=xyz';
+const instructionsOf = (overrides: Record<string, unknown> = {}) => ({ transactionCode: `TX-${TX_ID}`, amountDue: '60000',
+  preferredPaymentMethod: 'TRANSFER', pickupLocation: PICKUP, transactionId: TX_ID, transactionVersion: 2, vnpayAvailable: true, ...overrides });
+const attemptOf = () => ({ attemptId: '9'.repeat(24), paymentUrl: PAYMENT_URL, expiresAt: '2026-11-19T03:15:00.000Z' });
+
 type Call = { path: string; method: string; body?: Record<string, unknown>; headers: Headers };
 type Reply = unknown | Response | (() => Response | Promise<Response>);
 
 // Máy chủ giả: Member đăng nhập sẵn. GET /me/cart, POST preview, POST /me/orders trả lần lượt theo danh sách (hết thì giữ phần tử cuối).
-function fakeServer(options: { carts?: Reply[]; previews?: Reply[]; creates?: Reply[]; role?: 'MEMBER' | 'STAFF' } = {}) {
+function fakeServer(options: { carts?: Reply[]; previews?: Reply[]; creates?: Reply[]; instructions?: Reply[]; attempts?: Reply[]; role?: 'MEMBER' | 'STAFF' } = {}) {
   const calls: Call[] = [];
-  const counters = { cart: 0, preview: 0, create: 0 };
+  const counters = { cart: 0, preview: 0, create: 0, instructions: 0, attempt: 0 };
   const pick = async (list: Reply[], key: keyof typeof counters) => {
     const next = list[Math.min(counters[key], list.length - 1)];
     counters[key] += 1;
     if (next instanceof Response) return next.clone();
     if (typeof next === 'function') return (next as () => Response | Promise<Response>)();
-    return json(next, key === 'create' ? 201 : 200);
+    return json(next, key === 'create' || key === 'attempt' ? 201 : 200);
   };
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
     const target = new URL(String(input));
@@ -88,6 +95,9 @@ function fakeServer(options: { carts?: Reply[]; previews?: Reply[]; creates?: Re
     if (call.path === '/me/cart' && method === 'GET') return pick(options.carts ?? [cartOf(3)], 'cart');
     if (call.path === '/me/orders/preview' && method === 'POST') return pick(options.previews ?? [previewOf('quote-1')], 'preview');
     if (call.path === '/me/orders' && method === 'POST') return pick(options.creates ?? [createdOf()], 'create');
+    // US-68 (D27): hướng dẫn thanh toán của đơn và tạo attempt VNPAY.
+    if (call.path === `/me/orders/${ORDER_ID}/payment-instructions` && method === 'GET') return pick(options.instructions ?? [instructionsOf()], 'instructions');
+    if (call.path === `/me/transactions/${TX_ID}/vnpay-attempts` && method === 'POST') return pick(options.attempts ?? [attemptOf()], 'attempt');
     return json(pageOf([]));
   });
   return { fetcher, calls };
@@ -172,8 +182,8 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
     const server = fakeServer();
     await renderApp(server);
     await confirmButton();
-    expect((screen.getByRole('radio', { name: 'Tiền mặt' }) as HTMLInputElement).checked).toBe(true);
-    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản' }));
+    expect((screen.getByRole('radio', { name: 'Tiền mặt tại quầy' }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản ngân hàng' }));
     expect(text()).toMatch(/chờ nhân viên xác minh/i);
     noPaidClaimButton();
   });
@@ -193,7 +203,7 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
     await renderApp(server);
     await confirmButton();
     await fillRecipient('  Nguyễn Văn Nhận  ');
-    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản ngân hàng' }));
     await userEvent.click(await confirmButton());
 
     expect(await screen.findByText(/Đã tạo đơn/)).toBeTruthy();
@@ -295,5 +305,87 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
     await renderApp(server);
     expect(await screen.findByText(/Không có quyền truy cập/)).toBeTruthy();
     expect(server.calls.some(c => c.path.startsWith('/me/orders'))).toBe(false);
+  });
+});
+
+// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY (Sandbox)" khi đặt hàng ----------------
+// Hợp đồng: radio thứ ba; xác nhận → POST /me/orders với preferredPaymentMethod TRANSFER → GET /me/orders/:id/payment-instructions
+// → nếu vnpayAvailable thì POST /me/transactions/:transactionId/vnpay-attempts {version} + Idempotency-Key UUID v4 → window.location.assign(paymentUrl).
+describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
+  const realLocation = window.location;
+  let assign: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    assign = vi.fn();
+    // jsdom: location.assign không cấu hình được, Proxy bọc location thật không được trả hàm khác (vi phạm bất biến Proxy)
+    // → bọc object rỗng; assign là hàm giả, mọi thuộc tính khác đọc từ location thật (router vẫn thấy đúng địa chỉ).
+    const proxy = new Proxy({} as Location, { get: (_empty, key) => {
+      if (key === 'assign') return assign;
+      const value = Reflect.get(realLocation, key);
+      return typeof value === 'function' ? value.bind(realLocation) : value;
+    } });
+    Object.defineProperty(window, 'location', { configurable: true, value: proxy });
+  });
+  afterEach(() => { Object.defineProperty(window, 'location', { configurable: true, value: realLocation }); });
+  const attempts = (server: Server) => server.calls.filter(c => c.path === `/me/transactions/${TX_ID}/vnpay-attempts` && c.method === 'POST');
+  const instructionCalls = (server: Server) => server.calls.filter(c => c.path === `/me/orders/${ORDER_ID}/payment-instructions`);
+  async function orderWithVnpay(server: Server) {
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient();
+    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY (Sandbox)' }));
+    await userEvent.click(await confirmButton());
+  }
+
+  it('US-68-TC05 (UI, D27): có đủ 3 radio cách trả, "Tiền mặt tại quầy" chọn sẵn', async () => {
+    await renderApp(fakeServer());
+    await confirmButton();
+    expect((screen.getByRole('radio', { name: 'Tiền mặt tại quầy' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Chuyển khoản ngân hàng' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY (Sandbox)' })).toBeTruthy();
+  });
+
+  it('US-68-TC05 (UI, D27): chọn VNPAY rồi xác nhận → đơn TRANSFER → payment-instructions → attempt {version} + key UUID v4 → chuyển tới paymentUrl', async () => {
+    const server = fakeServer();
+    await orderWithVnpay(server);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(PAYMENT_URL));
+    expect(creates(server)).toHaveLength(1);
+    expect(creates(server)[0].body!.preferredPaymentMethod).toBe('TRANSFER');
+    expect(instructionCalls(server)).toHaveLength(1);
+    const [attempt] = attempts(server);
+    expect(attempt.body).toEqual({ version: 2 });
+    expect(attempt.headers.get('Idempotency-Key')).toMatch(UUID_V4);
+    const order = server.calls.map(c => `${c.method} ${c.path}`);
+    expect(order.indexOf('POST /me/orders')).toBeLessThan(order.indexOf(`GET /me/orders/${ORDER_ID}/payment-instructions`));
+    expect(order.indexOf(`GET /me/orders/${ORDER_ID}/payment-instructions`)).toBeLessThan(order.indexOf(`POST /me/transactions/${TX_ID}/vnpay-attempts`));
+  });
+
+  it('US-68-TC05 (UI, D27): vnpayAvailable=false → báo "VNPAY hiện không khả dụng", không tạo attempt, đơn vẫn được tạo', async () => {
+    const server = fakeServer({ instructions: [instructionsOf({ vnpayAvailable: false })] });
+    await orderWithVnpay(server);
+    expect(await screen.findByText(/VNPAY hiện không khả dụng/)).toBeTruthy();
+    expect(creates(server)).toHaveLength(1);
+    expect(attempts(server)).toHaveLength(0);
+    expect(text()).toContain(`ORD-${ORDER_ID}`);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('US-68-TC04 (UI, D27): tạo attempt bị 409 PAYMENT_IN_PROGRESS → báo đang có lần thanh toán VNPAY chờ kết quả, không chuyển trang', async () => {
+    const server = fakeServer({ attempts: [apiError('PAYMENT_IN_PROGRESS', 'Đang thanh toán', 409)] });
+    await orderWithVnpay(server);
+    expect(await screen.findByText(/đang có một lần thanh toán VNPAY chờ kết quả/)).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('US-68-TC04 (UI, D27): tạo attempt lỗi mạng → báo không kết nối được + "Thử lại" gửi lại CÙNG key, không tạo đơn lần hai', async () => {
+    const server = fakeServer({ attempts: [failNetwork, attemptOf()] });
+    await orderWithVnpay(server);
+    expect(await screen.findByText(/Không kết nối được máy chủ/)).toBeTruthy();
+    expect(assign).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(PAYMENT_URL));
+    const keys = attempts(server).map(c => c.headers.get('Idempotency-Key'));
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+    expect(creates(server)).toHaveLength(1);
   });
 });

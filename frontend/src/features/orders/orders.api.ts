@@ -15,6 +15,8 @@ export interface OrderDetail extends OrderSummary {
   items: { id: string; productId: string; skuSnapshot: string; nameSnapshot: string; quantity: number; unitPrice: string; lineTotal: string }[];
   invoice: { id: string; invoiceNo: string; totalAmount: string; issuedAt: string } | null;
   refunds: { id: string; status: string; amount: string }[];
+  // US-68 D28: cách trả của khoản thu đã áp dụng; null khi chưa thu.
+  paymentMethod?: 'CASH' | 'TRANSFER' | 'VNPAY' | null;
 }
 export interface OrderQuery { channel: string; status: string; transactionStatus: string; q: string; memberId: string; fromDate: string; toDate: string; page: number; limit: number }
 export interface PreparedOrder { id: string; code: string; status: 'CONFIRMED'; version: number; confirmedAt: string; confirmedBy: string; reservationExpiresAt: string; notificationState: string }
@@ -40,4 +42,6 @@ export const ordersApi = {
 export const orderDate = (value: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 export const orderMoney = (value: string) => `${new Intl.NumberFormat('vi-VN').format(BigInt(value))} VND`;
 export const orderStatus = { PENDING: 'Chờ chuẩn bị', CONFIRMED: 'Đã chuẩn bị', COMPLETED: 'Đã bàn giao', CANCELLED: 'Đã hủy' };
+// US-68 D28: nhãn cách trả hiển thị cho nhân viên.
+export const paymentMethodLabel = { CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản', VNPAY: 'VNPay' };
 export const transactionStatus = { PENDING: 'Chưa xác nhận thanh toán', SETTLED: 'Đã thanh toán', CANCELLED: 'Giao dịch đã hủy' };

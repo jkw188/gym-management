@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
 import { Connection, Model, Types } from 'mongoose';
 import { ApplicationError } from '../../common/errors/application-error';
 import { isDuplicateKey } from '../../common/http/http-error.filter';
@@ -16,6 +17,8 @@ import { IdempotencyService, transactionRequestKey } from '../operations/idempot
 import { OperationRequestSchema } from '../operations/schemas/operation-request.schema';
 import { Order } from '../orders/order.schema';
 import { Payment } from '../payments/schemas/payment.schema';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { RefundGatewayCheckRepository } from './refund-gateway-check.repository';
 import { Refund, RefundSchema } from './refund.schema';
 import { RefundAttempt, RefundAttemptSchema } from './refund-attempt.schema';
 import { assertRefundIndexes, refundAmount, refundBudget, refundIntegrityError } from './refund-integrity';
@@ -39,7 +42,7 @@ export class RefundPayoutService {
   constructor(@InjectConnection() private readonly connection: Connection, @InjectModel('Refund') private readonly refunds: Model<Refund>,
     @InjectModel('RefundAttempt') private readonly attempts: Model<RefundAttempt>, private readonly guards: DataGuardsService,
     private readonly idempotency: IdempotencyService, private readonly notifications: NotificationsService,
-    private readonly clock: ServerClock, private readonly config: ConfigService) {}
+    private readonly clock: ServerClock, private readonly config: ConfigService, private readonly gatewayChecks: RefundGatewayCheckRepository) {}
 
   async execute(actorId: string, id: string, input: ConfirmRefundDto | FailRefundDto, key: string, confirm: boolean) {
     const target = new Types.ObjectId(validateObjectId(id)), actor = new Types.ObjectId(actorId), operation = confirm ? 'REFUND_CONFIRM' : 'REFUND_FAIL';
@@ -47,23 +50,18 @@ export class RefundPayoutService {
       await assertRefundIndexes(this.connection, [RefundSchema, RefundAttemptSchema, OperationRequestSchema, NotificationSchema, NotificationRecipientSchema, NotificationOutboxSchema]);
       const db = this.connection.db!, route = await db.collection<Refund>('refunds').findOne({ _id: target }, { session });
       if (!route) throw new ApplicationError(404, 'NOT_FOUND', 'Không tìm thấy nghĩa vụ hoàn');
-      const orderRoute = await db.collection<Order>('orders').findOne({ _id: route.order_id }, { session });
-      if (!orderRoute) throw refundIntegrityError();
-      await this.guards.acquire(session, { members: orderRoute.member_id ? [orderRoute.member_id] : [], transactions: [orderRoute.transaction_id], orders: [orderRoute._id] });
-      const now = this.clock.now(), row = await db.collection<Refund>('refunds').findOne({ _id: target }, { session });
-      const order = await db.collection<Order>('orders').findOne({ _id: orderRoute._id }, { session });
-      const payment = row && await db.collection<Payment>('payments').findOne({ _id: row.payment_id }, { session });
-      const transaction = order && await db.collection('transactions').findOne({ _id: order.transaction_id }, { session });
-      if (!row || !order || !payment || !transaction || transaction.kind !== 'RETAIL' || !payment.transaction_id.equals(order.transaction_id) ||
-        !row.order_id.equals(order._id) || !row.id?.equals(row._id) || payment.status !== 'SUCCEEDED') throw refundIntegrityError();
-      if (row.reason === 'CANCELLATION') {
-        if (order.status !== 'CANCELLED' || order.reservation_state !== 'RELEASED' || row.return_id || row.obligation_key !== `CANCELLATION:${payment._id}`) throw refundIntegrityError();
-      } else {
-        const source = row.return_id && await db.collection('returns').findOne({ _id: row.return_id, order_id: order._id }, { session });
-        if (!source || order.status !== 'COMPLETED' || order.reservation_state !== 'CONSUMED' || row.obligation_key !== `RETURN:${row.return_id}:${payment._id}` ||
-          fromVndDecimal(source.amount_snapshot) !== fromVndDecimal(row.amount)) throw refundIntegrityError();
+      // Refund bán lẻ có đơn → khóa member → transaction → order; refund tiền cổng GYM/PT chỉ có transaction_id (US-68-D13).
+      const source = route.order_id ? await this.loadOrderRefund(session, target, route) : await this.loadTransactionRefund(session, target, route);
+      const { row, payment, budget } = source, now = this.clock.now();
+      // US-68-D26: refund của khoản thu VNPAY (kể cả tiền cổng muộn/thừa) chỉ được giải quyết tay khi cổng đã từ chối
+      // ít nhất một lệnh (FAILED) và không còn lệnh chưa rõ; ngược lại phải hoàn qua cổng (POST /refunds/:id/vnpay-refund).
+      const viaGateway = row.reason === 'LATE_GATEWAY_PAYMENT' || row.reason === 'EXCESS_GATEWAY_PAYMENT' || payment.method === 'VNPAY';
+      if (viaGateway) {
+        const attempts = await this.gatewayChecks.summary(target, session);
+        if (attempts.open > 0 || attempts.failed === 0) {
+          throw new ApplicationError(409, 'INVALID_REFUND_STATE', 'Nghĩa vụ này phải hoàn qua cổng VNPAY; chỉ chi tay khi cổng đã từ chối và không còn lệnh chờ kết quả');
+        }
       }
-      const budget = await refundBudget(this.connection, order._id, payment, session);
       if (row.status === 'SUCCEEDED') throw new ApplicationError(409, 'REFUND_ALREADY_SUCCEEDED', 'Khoản hoàn đã được thực chi', [{ field: 'status', message: row.status }]);
       if (!Number.isInteger(row.version) || row.version !== input.version || row.version >= 2147483647) throw new ApplicationError(409, 'VERSION_CONFLICT', 'Nghĩa vụ đã thay đổi hoặc cần migration, hãy tải lại');
       const set: Partial<Refund> = { status: confirm ? 'SUCCEEDED' : 'FAILED' };
@@ -87,15 +85,56 @@ export class RefundPayoutService {
       if (!updated) throw new ApplicationError(409, 'VERSION_CONFLICT', 'Nghĩa vụ đã thay đổi');
       await this.attempts.create([{ refund_id: target, operation_id: transactionRequestKey(actorId, operation, key), status_before: row.status,
         status_after: updated.status, actor_id: actor, occurred_at: now, evidence_note: input.evidenceNote,
-        ...(confirm ? { method: updated.method, payout_evidence: evidence, paid_out_at: updated.refunded_at } : { failure_reason: (input as FailRefundDto).failureReason }) }], { session });
+        ...(confirm ? { method: (input as ConfirmRefundDto).method, payout_evidence: evidence, paid_out_at: updated.refunded_at } : { failure_reason: (input as FailRefundDto).failureReason }) }], { session });
       if (confirm) {
-        const member = order.member_id ? await db.collection('members').findOne({ _id: order.member_id }, { session }) : null;
+        const member = source.memberId ? await db.collection('members').findOne({ _id: source.memberId }, { session }) : null;
         await this.notifications.persistBusinessEvent(session, { eventKey: `REFUND_SUCCEEDED:${target}`, title: 'Đã hoàn tiền',
-          body: `Khoản hoàn của đơn ${order.code} đã được xác minh thực chi.`, memberId: order.member_id ? String(order.member_id) : undefined,
-          transactionId: String(order.transaction_id), createdBy: actorId }, member?.account_id ? [String(member.account_id)] : []);
+          body: `Khoản hoàn của ${source.label} đã được xác minh thực chi.`, memberId: source.memberId ? String(source.memberId) : undefined,
+          transactionId: String(source.transactionId), createdBy: actorId }, member?.account_id ? [String(member.account_id)] : []);
       }
-      return { status: 200, body: { id, orderId: String(row.order_id), status: updated.status, version: updated.version, amount: fromVndDecimal(row.amount),
-        refundedAt: updated.refunded_at?.toISOString() ?? null, verifiedAt: updated.verified_at?.toISOString() ?? null }, resultIds: { refundId: target, orderId: row.order_id } };
+      // US-68-D13: refund không có đơn → orderId null.
+      return { status: 200, body: { id, orderId: row.order_id ? String(row.order_id) : null, status: updated.status, version: updated.version, amount: fromVndDecimal(row.amount),
+        refundedAt: updated.refunded_at?.toISOString() ?? null, verifiedAt: updated.verified_at?.toISOString() ?? null }, // resultIds chỉ nhận ObjectId: refund không có đơn thì ghi transactionId thay cho orderId.
+        resultIds: { refundId: target, ...(row.order_id ? { orderId: row.order_id } : { transactionId: source.transactionId }) } };
     }).catch(error => { if (isDuplicateKey(error)) throw new ApplicationError(409, 'PAYOUT_REFERENCE_USED', 'Chứng từ thực chi đã được dùng'); throw error; });
+  }
+
+  // Refund bán lẻ (US-46): khóa member → transaction → order rồi kiểm nghĩa vụ khớp đơn và khoản thu gốc.
+  private async loadOrderRefund(session: ClientSession, target: Types.ObjectId, route: Refund) {
+    const db = this.connection.db!;
+    const orderRoute = await db.collection<Order>('orders').findOne({ _id: route.order_id }, { session });
+    if (!orderRoute) throw refundIntegrityError();
+    await this.guards.acquire(session, { members: orderRoute.member_id ? [orderRoute.member_id] : [], transactions: [orderRoute.transaction_id], orders: [orderRoute._id] });
+    const row = await db.collection<Refund>('refunds').findOne({ _id: target }, { session });
+    const order = await db.collection<Order>('orders').findOne({ _id: orderRoute._id }, { session });
+    const payment = row && await db.collection<Payment>('payments').findOne({ _id: row.payment_id }, { session });
+    const transaction = order && await db.collection('transactions').findOne({ _id: order.transaction_id }, { session });
+    if (!row || !order || !payment || !transaction || transaction.kind !== 'RETAIL' || !payment.transaction_id.equals(order.transaction_id) ||
+      !row.order_id?.equals(order._id) || !row.id?.equals(row._id) || payment.status !== 'SUCCEEDED') throw refundIntegrityError();
+    if (row.reason === 'CANCELLATION') {
+      if (order.status !== 'CANCELLED' || order.reservation_state !== 'RELEASED' || row.return_id || row.obligation_key !== `CANCELLATION:${payment._id}`) throw refundIntegrityError();
+    } else {
+      const source = row.return_id && await db.collection('returns').findOne({ _id: row.return_id, order_id: order._id }, { session });
+      if (!source || order.status !== 'COMPLETED' || order.reservation_state !== 'CONSUMED' || row.obligation_key !== `RETURN:${row.return_id}:${payment._id}` ||
+        fromVndDecimal(source.amount_snapshot) !== fromVndDecimal(row.amount)) throw refundIntegrityError();
+    }
+    const budget = await refundBudget(this.connection, order._id, payment, session);
+    return { row, payment, budget, memberId: order.member_id, transactionId: order.transaction_id, label: `đơn ${order.code}` };
+  }
+
+  // US-68-D13, D26: refund tiền cổng muộn/thừa GYM/PT không có đơn → khóa member → transaction, kiểm khớp payment cùng transaction.
+  private async loadTransactionRefund(session: ClientSession, target: Types.ObjectId, route: Refund) {
+    const db = this.connection.db!;
+    const transactionRoute = route.transaction_id && await db.collection<Transaction>('transactions').findOne({ _id: route.transaction_id }, { session });
+    if (!transactionRoute) throw refundIntegrityError();
+    await this.guards.acquire(session, { members: transactionRoute.member_id ? [transactionRoute.member_id] : [], transactions: [transactionRoute._id] });
+    const row = await db.collection<Refund>('refunds').findOne({ _id: target }, { session });
+    const payment = row && await db.collection<Payment>('payments').findOne({ _id: row.payment_id }, { session });
+    const isGatewayReason = row?.reason === 'LATE_GATEWAY_PAYMENT' || row?.reason === 'EXCESS_GATEWAY_PAYMENT';
+    if (!row || !payment || !isGatewayReason || !row.id?.equals(row._id) || !row.transaction_id?.equals(transactionRoute._id) ||
+      !payment.transaction_id.equals(transactionRoute._id) || payment.status !== 'SUCCEEDED' ||
+      row.obligation_key !== `${row.reason}:${payment._id}`) throw refundIntegrityError();
+    const budget = await refundBudget(this.connection, null, payment, session);
+    return { row, payment, budget, memberId: transactionRoute.member_id, transactionId: transactionRoute._id, label: `giao dịch ${transactionRoute.code}` };
   }
 }

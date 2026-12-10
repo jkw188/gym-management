@@ -45,7 +45,9 @@ export class OrdersService {
       const row = await this.repository.order(target, session); if (!row) throw missing();
       const asOf = this.clock.now(), summary = await this.summary(row, session, asOf);
       const invoice = await this.repository.invoice(row.transaction_id, session), refunds = await this.repository.refunds(target, session);
-      return { ...summary, recipient: { name: row.recipient_name, phone: row.recipient_phone }, pickupLocation: row.pickup_location_snapshot,
+      // US-68-TC19 (D28): nhân viên biết khách đã trả bằng gì (tiền mặt, chuyển khoản, VNPAY); chưa thu thì null.
+      const applied = await this.repository.appliedPayment(row.transaction_id, session);
+      return { ...summary, paymentMethod: applied?.method ?? null, recipient: { name: row.recipient_name, phone: row.recipient_phone }, pickupLocation: row.pickup_location_snapshot,
         confirmedAt: row.confirmed_at?.toISOString() ?? null, confirmedBy: row.confirmed_by ? String(row.confirmed_by) : null,
         fulfilledAt: row.fulfilled_at?.toISOString() ?? null, fulfilledBy: row.fulfilled_by ? String(row.fulfilled_by) : null,
         cancelledAt: row.cancelled_at?.toISOString() ?? null, cancellationReason: row.cancellation_reason ?? null, cancellationSource: row.cancellation_source ?? null,

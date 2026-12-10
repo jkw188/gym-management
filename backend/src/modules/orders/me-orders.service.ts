@@ -2,6 +2,7 @@
 // và tự hủy đơn qua Cancel Order Service dùng chung của US-45 (bước 2). Các hàm đọc không đổi trạng thái, không giải phóng kho,
 // không đánh dấu thông báo đã đọc (US-42-F03).
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ClientSession, Filter } from 'mongodb';
 import { Types } from 'mongoose';
 import { ApplicationError } from '../../common/errors/application-error';
@@ -27,7 +28,7 @@ const notFound = () => new ApplicationError(404, 'NOT_FOUND', 'Không tìm thấ
 export class MeOrdersService {
   constructor(private readonly repository: OrdersRepository, private readonly owners: MemberOwnerReader,
     private readonly accounts: ReceivingAccountPolicy, private readonly transactions: TransactionRunner, private readonly clock: ServerClock,
-    private readonly cancellation: CancelOrderService) {}
+    private readonly cancellation: CancelOrderService, private readonly config: ConfigService) {}
 
   // POST /api/me/orders/:id/cancel – US-42-F04, bước 2: adapter mỏng, KHÔNG chép luật tồn/hoàn/trạng thái.
   // Toàn bộ luật nằm trong Cancel Order Service của US-45:
@@ -109,6 +110,8 @@ export class MeOrdersService {
         transactionCode: pending.code, amountDue: fromVndDecimal(pending.amount_due), preferredPaymentMethod: order.preferred_payment_method,
         pickupLocation: order.pickup_location_snapshot, cashInstructions: CASH_INSTRUCTION,
         ...(transferOptions.length > 0 ? { transferOptions } : {}),
+        // US-68 bước 9 (TC05): nút VNPAY của đơn WEBSITE cần id + version giao dịch và biết VNPAY đã cấu hình chưa.
+        transactionId: String(pending._id), transactionVersion: pending.version ?? 0, vnpayAvailable: this.config.get('vnpay') != null,
       };
     });
   }

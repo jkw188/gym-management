@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
-import { ordersApi, orderDate, orderMoney, orderStatus, transactionStatus, type OrderDetail, type OrderQuery } from './orders.api';
+import { ordersApi, orderDate, orderMoney, orderStatus, paymentMethodLabel, transactionStatus, type OrderDetail, type OrderQuery } from './orders.api';
 import { OrderFulfillment } from './OrderFulfillment';
 import { OrderCancellation } from './OrderCancellation';
 
@@ -67,6 +67,8 @@ export function OrdersPage() {
     {opening && <p role="status">Đang tải chi tiết đơn…</p>}
     {row ? <section aria-label={`Chi tiết ${row.code}`}><h3>{row.code}</h3>
       <p>Trạng thái đơn: <strong>{orderStatus[row.status]}</strong></p><p>Thanh toán: <strong>{row.transactionStatus ? transactionStatus[row.transactionStatus] : 'Cần đối chiếu'}</strong></p>
+      {/* US-68-TC19 (D28): khách đã trả bằng gì; chưa thu (null) thì không hiện. */}
+      {row.paymentMethod && <p>Cách trả: <strong>{paymentMethodLabel[row.paymentMethod]}</strong></p>}
       <p>Hạn giữ hàng (giờ Việt Nam): {orderDate(row.reservationExpiresAt)}</p><p>Giữ hàng: {row.reservationState} · Phiên bản: {row.version}</p>
       {awaitingExpiryCancellation && <p role="alert">Đã hết hạn giữ hàng, chờ xử lý hủy. Không thể gia hạn, chuẩn bị hoặc bàn giao.</p>}
       <p>Người nhận: {row.recipient.name} · {row.recipient.phone}</p><p>Nhận tại: {row.pickupLocation}</p>

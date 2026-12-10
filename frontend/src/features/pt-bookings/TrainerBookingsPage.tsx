@@ -112,10 +112,13 @@ export function TrainerBookingsPage() {
       <h3 id="trainer-list-title">Danh sách buổi dạy</h3>
       {loadError && <p role="alert">{loadError}</p>}
       {items !== null && items.length === 0 && <p>Chưa có buổi dạy trong khoảng ngày này.</p>}
-      {items?.map(booking => <article key={booking.id}>
+      {/* Mỗi buổi một hàng: giờ · học viên · trạng thái (chấm màu) · nút (DESIGN.md mục 6). */}
+      {items?.map(booking => <article key={booking.id} className="trainer-booking">
+        <p className="trainer-booking-time">{sessionTime(booking)}</p>
         <p><strong>{booking.memberName}</strong></p>
-        <p>{sessionTime(booking)}</p>
-        <p>{TRAINER_STATUS_LABELS[booking.status]}</p>
+        <p><span className={booking.status === 'COMPLETED' ? 'status status-good' : booking.status === 'BOOKED' ? 'status status-info' : 'status'}>
+          {TRAINER_STATUS_LABELS[booking.status]}
+        </span></p>
         {/* US-64-TC15: buổi hoàn tất muộn hiện giờ xác nhận riêng, tách khỏi giờ buổi. */}
         {booking.status === 'COMPLETED' && booking.completedAt && <p>Xác nhận lúc: {formatAsOf(booking.completedAt)}</p>}
         {booking.permittedActions.includes('COMPLETE') &&

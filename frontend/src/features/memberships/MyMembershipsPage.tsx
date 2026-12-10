@@ -13,7 +13,6 @@ import {
 import { Icon } from '../../components/Icon';
 import { RenewalPanel, type RenewalTarget } from './RenewalPanel';
 import { buyerLabel } from '../payments/payments-format';
-import { upgradesApi } from './upgrades.api';
 
 // membershipsTotal/salesTotal là total server trả về, để biết còn bản ghi chưa tải (US-17-TC10).
 interface PageData {
@@ -52,54 +51,51 @@ function historyLabel(item: MyMembership): string {
   return 'Đã hết hạn';
 }
 
-// upgradeTargets: tên các gói đích server cho phép nâng cấp (undefined = chưa biết hoặc không hỏi được).
-function MembershipCard({ item, inHistory, onRenew, upgradeTargets }: {
-  item: MyMembership; inHistory: boolean; onRenew: (item: MyMembership) => void; upgradeTargets?: string[];
-}) {
-  // Có ít nhất 1 gói đích thì thẻ đổi màu (lớp can-upgrade) để hội viên nhìn là biết gói này nâng cấp được.
-  const canUpgrade = isCurrent(item) && upgradeTargets !== undefined && upgradeTargets.length > 0;
-  return <article aria-label={item.planName} className={canUpgrade ? 'membership-card can-upgrade' : 'membership-card'}>
-    {/* Hàng 1: tên gói | nhãn lịch sử | thời gian | nguồn. */}
-    <div className="ms-head">
-      <h4>{item.planName}</h4>
-      {inHistory && <p className="ms-history-label"><strong>{historyLabel(item)}</strong></p>}
-      {/* US-17-TC12: ngày cuối vẫn được dùng nên ghi "đến hết ngày". */}
-      <p className="ms-period">Từ {formatDate(item.startDate)} đến hết ngày {formatDate(item.endDate)}</p>
-      <p className="ms-source">Nguồn: {OPERATION_LABELS[item.operation]}</p>
-    </div>
-    {/* Hàng 2: quyền lợi | số buổi PT (nằm ngang) | nút Gia hạn canh phải. */}
-    <div className="ms-body">
-      <p className="ms-benefits">{item.benefits}</p>
-      {item.kind === 'PT'
-        ? <ul className="ms-quota">
+function MembershipCard({ item, inHistory, onRenew }: { item: MyMembership; inHistory: boolean; onRenew: (item: MyMembership) => void }) {
+  // Trạng thái dạng chấm màu + chữ (DESIGN.md mục 3): đang hiệu lực xanh lá, chờ hiệu lực vàng, lịch sử màu chữ phụ.
+  const status = inHistory ? { text: historyLabel(item), tone: 'status' }
+    : isCurrent(item) ? { text: 'Đang hiệu lực', tone: 'status status-good' } : { text: 'Chờ hiệu lực', tone: 'status status-wait' };
+  // Thanh 2 màu của gói PT: phần trăm đã dùng (xanh) và đang giữ (xanh nhạt) trên tổng số buổi.
+  const usedPercent = item.sessionsQuota > 0 ? (item.sessionsUsed / item.sessionsQuota) * 100 : 0;
+  const reservedPercent = item.sessionsQuota > 0 ? (item.sessionsReserved / item.sessionsQuota) * 100 : 0;
+  return <article aria-label={item.planName} className="membership-card">
+    <p><span className={status.tone}>{status.text}</span></p>
+    <h4>{item.planName}</h4>
+    {/* US-17-TC12: ngày cuối vẫn được dùng nên ghi "đến hết ngày". */}
+    <p>Từ {formatDate(item.startDate)} đến hết ngày {formatDate(item.endDate)}</p>
+    <p>Nguồn: {OPERATION_LABELS[item.operation]}</p>
+    <p>{item.benefits}</p>
+    {item.kind === 'PT'
+      ? <>
+        <ul className="pt-quota">
           <li>Đã dùng: {item.sessionsUsed}/{item.sessionsQuota} buổi</li>
           <li>Đang giữ chỗ: {item.sessionsReserved} buổi</li>
           {/* Gói trong lịch sử không còn đặt buổi được nên không hiện số còn lại. */}
           {!inHistory && <li>Còn đặt được: {item.sessionsAvailable} buổi</li>}
         </ul>
-        // US-17-TC12: gói GYM có quota 0 nhưng vẫn tập được, không ghi "hết buổi".
-        : <p className="ms-quota-none">Không áp dụng số buổi PT</p>}
+        <div className="quota-bar" role="img"
+          aria-label={`Đã dùng ${item.sessionsUsed}, đang giữ ${item.sessionsReserved} trên ${item.sessionsQuota} buổi`}>
+          <span style={{ width: `${usedPercent}%` }} />
+          <span className="quota-bar-reserved" style={{ width: `${reservedPercent}%` }} />
+        </div>
+      </>
+      // US-17-TC12: gói GYM có quota 0 nhưng vẫn tập được, không ghi "hết buổi".
+      : <p>Không áp dụng số buổi PT</p>}
+    {(item.renewal || isCurrent(item)) && <div className="card-actions">
       {/* US-19-TC12: chỉ kỳ đuôi còn gia hạn được (server trả renewal) mới có nút. */}
-      {item.renewal && <button type="button" className="ms-renew" onClick={() => onRenew(item)}>Gia hạn</button>}
-    </div>
-    {/* US-20-TC01: chỉ gói đang hiệu lực có link "Nâng cấp"; gói đích được phép vẫn do server quyết định.
-        Dòng gợi ý: có gói đích → nền màu + tên các gói; không có → chữ xám "Chưa có gói để nâng cấp". */}
-    {isCurrent(item) && <div className={canUpgrade ? 'upgrade-hint can-upgrade' : 'upgrade-hint'}>
-      {canUpgrade && <span>Nâng cấp được lên: {upgradeTargets.join(', ')}</span>}
-      {upgradeTargets !== undefined && upgradeTargets.length === 0 && <span>Chưa có gói để nâng cấp</span>}
-      <Link to={`/member/memberships/${item.id}/upgrade`}>Nâng cấp</Link>
+      {item.renewal && <button type="button" className="secondary btn-sm" onClick={() => onRenew(item)}>Gia hạn</button>}
+      {/* US-20-TC01: chỉ gói đang hiệu lực có link "Nâng cấp"; gói đích được phép vẫn do server quyết định. */}
+      {isCurrent(item) && <Link className="button-link secondary-link btn-sm" to={`/member/memberships/${item.id}/upgrade`}>Nâng cấp</Link>}
     </div>}
   </article>;
 }
 
-function MembershipGroup({ title, id, items, inHistory, emptyText, onRenew, upgradeTargets }: {
+function MembershipGroup({ title, id, items, inHistory, emptyText, onRenew }: {
   title: string; id: string; items: MyMembership[]; inHistory: boolean; emptyText: string; onRenew: (item: MyMembership) => void;
-  upgradeTargets: Record<string, string[] | undefined>;
 }) {
   return <section aria-labelledby={id}>
     <h3 id={id}>{title}</h3>
-    {items.length === 0 ? <p>{emptyText}</p> : items.map(item => <MembershipCard key={item.id} item={item} inHistory={inHistory}
-      onRenew={onRenew} upgradeTargets={upgradeTargets[item.id]} />)}
+    {items.length === 0 ? <p>{emptyText}</p> : items.map(item => <MembershipCard key={item.id} item={item} inHistory={inHistory} onRenew={onRenew} />)}
   </section>;
 }
 
@@ -113,8 +109,6 @@ export function MyMembershipsPage() {
   const [detailError, setDetailError] = useState('');
   // US-19: kỳ đang mở vùng gia hạn (chép lại lúc bấm, để tải lại danh sách không làm mất vùng đang dùng).
   const [renewTarget, setRenewTarget] = useState<RenewalTarget | null>(null);
-  // US-20: id gói đang hiệu lực → tên các gói đích được nâng cấp (hỏi server qua upgrade-options).
-  const [upgradeTargets, setUpgradeTargets] = useState<Record<string, string[] | undefined>>({});
   // Số thứ tự lần tải mới nhất: kết quả cũ về muộn (ví dụ của account trước) thì bỏ qua.
   const latestLoad = useRef(0);
   // Account hiện tại, để bỏ kết quả xem giao dịch/chứng từ về sau khi đã đổi account.
@@ -133,17 +127,6 @@ export function MyMembershipsPage() {
         memberLinked: memberships.memberLinked, memberships: memberships.items, sales: sales.items,
         membershipsTotal: memberships.total, salesTotal: sales.total,
       });
-      // Hỏi gói đích cho từng gói đang hiệu lực. Hỏi lỗi thì để undefined: không tô màu, link "Nâng cấp" vẫn còn.
-      const currentIds = memberships.items.filter(isCurrent).map(item => item.id);
-      const entries = await Promise.all(currentIds.map(async id => {
-        try {
-          const options = await upgradesApi.options(id);
-          return [id, options.items.map(option => option.name)] as const;
-        } catch {
-          return [id, undefined] as const;
-        }
-      }));
-      if (loadNumber === latestLoad.current) setUpgradeTargets(Object.fromEntries(entries));
     } catch (error) {
       // US-17-TC11: lỗi mạng/server là lỗi, KHÔNG hiện như "chưa có gói" hay "chưa liên kết".
       if (loadNumber === latestLoad.current) setLoadError(errorMessage(error, 'Không tải được dữ liệu gói tập.'));
@@ -155,7 +138,6 @@ export function MyMembershipsPage() {
   // US-17-TC11: đổi account thì xóa ngay dữ liệu của account trước, rồi mới tải lại.
   useEffect(() => {
     setData(null);
-    setUpgradeTargets({});
     setTransaction(null);
     setInvoice(null);
     setDetailError('');
@@ -235,7 +217,16 @@ export function MyMembershipsPage() {
   const pendingSales = sales.filter(sale => sale.status === 'PENDING');
 
   return <section className="auth-card my-memberships">
-    <h2>Gói tập của tôi</h2>
+    {/* Đầu trang: tiêu đề bên trái, nút đăng ký gói mới bên phải (DESIGN.md mục 6). */}
+    <div className="page-title-row">
+      <h2>Gói tập của tôi</h2>
+      <Link to="/member/service-registrations" className="button-link">Đăng ký gói mới</Link>
+    </div>
+
+    {/* Dòng báo nền vàng khi còn lần mua chưa thanh toán (giao dịch PENDING); bấm để xuống phần chi tiết. */}
+    {pendingSales.length > 0 && <p className="notice-amber">
+      Bạn có {pendingSales.length} đăng ký chưa thanh toán. <a href="#sales-pending">Xem giao dịch chờ xác nhận</a>
+    </p>}
 
     {loading && <p>Đang tải…</p>}
     {loadError && <div role="alert">{loadError} <button type="button" onClick={() => void load()}><Icon name="retry" label="Thử lại" /></button></div>}
@@ -251,11 +242,11 @@ export function MyMembershipsPage() {
       {data.membershipsTotal > memberships.length &&
         <p role="note">Đang hiện {memberships.length} gói gần nhất trên tổng {data.membershipsTotal}.</p>}
       <MembershipGroup title="Gói hiện hành" id="memberships-current" items={memberships.filter(isCurrent)}
-        inHistory={false} emptyText="Không có gói đang hiệu lực." onRenew={openRenewal} upgradeTargets={upgradeTargets} />
+        inHistory={false} emptyText="Không có gói đang hiệu lực." onRenew={openRenewal} />
       <MembershipGroup title="Gói chờ hiệu lực" id="memberships-scheduled" items={memberships.filter(isScheduled)}
-        inHistory={false} emptyText="Không có gói chờ hiệu lực." onRenew={openRenewal} upgradeTargets={upgradeTargets} />
+        inHistory={false} emptyText="Không có gói chờ hiệu lực." onRenew={openRenewal} />
       <MembershipGroup title="Lịch sử gói" id="memberships-history"
-        items={memberships.filter(item => !isCurrent(item) && !isScheduled(item))} inHistory emptyText="Chưa có gói cũ." onRenew={openRenewal} upgradeTargets={upgradeTargets} />
+        items={memberships.filter(item => !isCurrent(item) && !isScheduled(item))} inHistory emptyText="Chưa có gói cũ." onRenew={openRenewal} />
 
       {/* US-17-F02, TC06: lần mua PENDING chỉ là chờ thu, không phải gói đã có. */}
       <section aria-labelledby="sales-pending">

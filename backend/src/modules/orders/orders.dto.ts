@@ -97,6 +97,8 @@ export class OrderDetailResponseDto extends OrderSummaryResponseDto {
   @ApiProperty({ nullable: true, type: String }) cancellationSource!: string | null;
   @ApiProperty({ type: OrderRecipientResponseDto }) recipient!: OrderRecipientResponseDto;
   @ApiProperty() pickupLocation!: string;
+  // US-68 D28: cách trả của khoản thu đã áp dụng; null khi chưa thu.
+  @ApiProperty({ nullable: true, enum: ['CASH', 'TRANSFER', 'VNPAY'] }) paymentMethod!: string | null;
   @ApiProperty({ nullable: true, type: String }) confirmedAt!: string | null;
   @ApiProperty({ nullable: true, type: String }) confirmedBy!: string | null;
   @ApiProperty({ nullable: true, type: String }) fulfilledAt!: string | null;

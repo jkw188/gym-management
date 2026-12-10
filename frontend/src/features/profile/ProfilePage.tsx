@@ -115,12 +115,13 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     <p>Thông tin đăng nhập và liên hệ của tài khoản. Hồ sơ hội viên/PT được quản lý riêng. Đổi số điện thoại hoặc email sẽ phải đăng nhập lại.</p>
     {notice && <p role="status" className="user-notice">{notice}</p>}
     <form onSubmit={review} noValidate aria-busy={pending}>
-      <fieldset disabled={pending}>
-        <label htmlFor="profile-fullName">Họ tên</label><input {...attributes('fullName')} autoComplete="name" />{fieldError('fullName')}
-        <label htmlFor="profile-phone">Số điện thoại</label><input {...attributes('phone')} type="tel" maxLength={32} autoComplete="tel" />{fieldError('phone')}
-        <label htmlFor="profile-email">Email (tùy chọn)</label><input {...attributes('email')} type="email" autoComplete="email" />{fieldError('email')}
-        <label htmlFor="profile-birthDate">Ngày sinh (tùy chọn)</label><input {...attributes('birthDate')} type="date" max={todayInVietnam()} autoComplete="bday" />{fieldError('birthDate')}
-        <label htmlFor="profile-address">Địa chỉ (tùy chọn)</label><input {...attributes('address')} maxLength={255} autoComplete="street-address" />{fieldError('address')}
+      {/* Mỗi ô bọc trong một div (nhãn + ô + lỗi) để CSS .form-grid xếp 2 ô một hàng; Địa chỉ dài nên chiếm cả hàng. */}
+      <fieldset disabled={pending} className="form-grid">
+        <div><label htmlFor="profile-fullName">Họ tên</label><input {...attributes('fullName')} autoComplete="name" />{fieldError('fullName')}</div>
+        <div><label htmlFor="profile-phone">Số điện thoại</label><input {...attributes('phone')} type="tel" maxLength={32} autoComplete="tel" />{fieldError('phone')}</div>
+        <div><label htmlFor="profile-email">Email (tùy chọn)</label><input {...attributes('email')} type="email" autoComplete="email" />{fieldError('email')}</div>
+        <div><label htmlFor="profile-birthDate">Ngày sinh (tùy chọn)</label><input {...attributes('birthDate')} type="date" max={todayInVietnam()} autoComplete="bday" />{fieldError('birthDate')}</div>
+        <div className="form-grid-wide"><label htmlFor="profile-address">Địa chỉ (tùy chọn)</label><input {...attributes('address')} maxLength={255} autoComplete="street-address" />{fieldError('address')}</div>
       </fieldset>
       {error && <div className="form-error" role="alert"><p>{error.message}</p>
         {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}

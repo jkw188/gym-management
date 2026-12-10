@@ -7,7 +7,8 @@ import { CashFlowQueryDto } from './cash-flow.dto';
 import { CashFlowSources, CashSource } from './cash-flow.repository';
 
 export const CASH_KINDS = ['GYM', 'PT', 'RETAIL', 'UNKNOWN'] as const;
-export const CASH_METHODS = ['CASH', 'TRANSFER', 'UNKNOWN'] as const;
+// US-68-TC19 (bước 9): VNPAY là phương thức thu riêng (receipt cổng Sandbox).
+export const CASH_METHODS = ['CASH', 'TRANSFER', 'VNPAY', 'UNKNOWN'] as const;
 type Kind = typeof CASH_KINDS[number];
 type Method = typeof CASH_METHODS[number];
 export interface CashEvent {
@@ -16,6 +17,8 @@ export interface CashEvent {
   paymentId: string | null; refundId: string | null; transactionId: string | null; transactionCode: string | null;
   orderId: string | null; orderCode: string | null; returnId: string | null; invoiceId: string | null; invoiceCode: string | null;
   lateReceipt: boolean; warningCodes: string[];
+  // US-68-TC19: khoản thu đã áp dụng cho giao dịch (APPLIED) hay tiền cổng muộn/thừa chờ hoàn (UNAPPLIED); null với dòng hoàn tiền.
+  allocationStatus: 'APPLIED' | 'UNAPPLIED' | null;
 }
 const DAY = 86400000;
 const id = (value: unknown) => value instanceof ObjectId ? value.toHexString() : null;
@@ -57,6 +60,8 @@ export function resolveCashFlow(sources: CashFlowSources, query: CashFlowQueryDt
   const days = new Map<string, Bucket>();
   for (let day = range.fromDate; day <= range.toDate; day = addCalendarDays(day, 1)) days.set(day, bucket());
   const invalid = new Set<string>(), warnings = new Set<string>(), events: CashEvent[] = [];
+  // US-68-TC19: tổng khoản thu UNAPPLIED trong kỳ/bộ lọc – vẫn nằm trong tổng thu (mỗi receipt tính một lần), chỉ hiện riêng.
+  let unappliedAmount = 0n, unappliedCount = 0;
   let outstanding = 0n, outstandingCount = 0, badOutstanding = false, badOutstandingCount = false, knownCount = 0;
   const warn = (key: string, codes: string[]) => { if (codes.length) { invalid.add(key); codes.forEach(code => warnings.add(code)); } };
 
@@ -85,6 +90,8 @@ export function resolveCashFlow(sources: CashFlowSources, query: CashFlowQueryDt
     const certain = value !== null && occurred !== null && kind !== 'UNKNOWN' && (method !== 'UNKNOWN' || selectedMethod === 'ALL');
     const canAdd = value !== null && occurred !== null && (query.kind === 'ALL' || kind === query.kind) && (selectedMethod === 'ALL' || method === selectedMethod);
     if (certain) knownCount++;
+    const allocationStatus = eventType === 'RECEIPT' ? (row.allocation_status === 'UNAPPLIED' ? 'UNAPPLIED' : 'APPLIED') : null;
+    if (allocationStatus === 'UNAPPLIED' && canAdd) { unappliedAmount += value!; unappliedCount++; }
     function accumulate(b: Bucket, add: boolean) {
       if (canAdd && add) b[eventType === 'RECEIPT' ? 'receipt' : 'refund'] += value!;
       if (!certain) b[eventType === 'RECEIPT' ? 'badReceipt' : 'badRefund'] = true;
@@ -105,7 +112,7 @@ export function resolveCashFlow(sources: CashFlowSources, query: CashFlowQueryDt
       paymentId: id(payment?._id) ?? (eventType === 'REFUND' ? id(row.payment_id) : null), refundId: eventType === 'REFUND' ? id(row._id) : null,
       transactionId: txId, transactionCode: transaction?.code ?? null, orderId: id(row.order_id) ?? id(order?._id),
       orderCode: order?.code ?? null, returnId: id(row.return_id), invoiceId: id(invoice?._id), invoiceCode: invoice?.invoice_no ?? null,
-      lateReceipt: payment?.receipt_purpose === 'LATE_CANCELLED_ORDER', warningCodes: codes });
+      lateReceipt: payment?.receipt_purpose === 'LATE_CANCELLED_ORDER', warningCodes: codes, allocationStatus });
   }
   for (const row of sources.payments) if (row.status === 'SUCCEEDED') accept(row, 'RECEIPT');
   for (const row of sources.refunds) {
@@ -126,6 +133,7 @@ export function resolveCashFlow(sources: CashFlowSources, query: CashFlowQueryDt
     knownTotals: { ...view(total).knownTotals, label: invalid.size ? 'PARTIAL' as const : 'COMPLETE' as const },
     filter: { kind: query.kind, paymentMethod: query.paymentMethod, payoutMethod: query.payoutMethod,
       paymentMethodScope: 'RECEIPTS_ONLY', payoutMethodScope: 'SUCCEEDED_REFUNDS_ONLY' },
+    unappliedReceipts: { amount: String(unappliedAmount), count: unappliedCount },
     byKind: Object.fromEntries(CASH_KINDS.map(k => [k, view(kinds[k])])),
     byDate: [...days].map(([day, b]) => ({ date: day, isComplete: day < vnDate(observedAt), ...view(b) })),
     byMethod: { receipts: Object.fromEntries(CASH_METHODS.map(m => [m, view(methods.RECEIPT[m])])),

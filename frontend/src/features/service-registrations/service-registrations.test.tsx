@@ -40,6 +40,9 @@ import { ApiError, apiClient } from '../../api/client';
 import type { AuthSnapshot, AuthUser } from '../auth/auth.types';
 import { ServiceRegistrationPage } from './ServiceRegistrationPage';
 
+// US-68 (D27): ba lựa chọn cách trả; VNPAY gửi preferredPaymentMethod TRANSFER rồi tạo attempt và chuyển sang cổng.
+const PAYMENT_RADIO = { CASH: 'Tiền mặt tại quầy', TRANSFER: 'Chuyển khoản ngân hàng', VNPAY: 'Chuyển khoản qua VNPAY (Sandbox)' } as const;
+type PayChoice = keyof typeof PAYMENT_RADIO;
 const userA: AuthUser = { id: 'a'.repeat(24), fullName: 'Hội viên A', phone: '+84901234567', roleCode: 'MEMBER' };
 const userB: AuthUser = { id: 'b'.repeat(24), fullName: 'Hội viên B', phone: '+84907654321', roleCode: 'MEMBER' };
 const asOf = '2026-11-01T03:00:00.000Z';
@@ -139,12 +142,12 @@ const switchAccount = (user: AuthUser) => act(() => {
 });
 
 // Điền form: chọn gói, ngày, cách trả.
-async function fillForm(user: ReturnType<typeof userEvent.setup>, options: { plan?: string; date?: string; method?: 'CASH' | 'TRANSFER' } = {}) {
+async function fillForm(user: ReturnType<typeof userEvent.setup>, options: { plan?: string; date?: string; method?: PayChoice } = {}) {
   const select = await screen.findByLabelText('Gói tập');
   await screen.findByRole('option', { name: new RegExp(options.plan ?? gymPlan.name) });
   await user.selectOptions(select, screen.getByRole('option', { name: new RegExp(options.plan ?? gymPlan.name) }));
   fireEvent.change(screen.getByLabelText('Ngày bắt đầu'), { target: { value: options.date ?? '2026-11-05' } });
-  await user.click(screen.getByRole('radio', { name: (options.method ?? 'CASH') === 'CASH' ? /Tiền mặt tại quầy/ : /Chuyển khoản/ }));
+  await user.click(screen.getByRole('radio', { name: PAYMENT_RADIO[options.method ?? 'CASH'] }));
 }
 
 async function previewThenConfirm(user: ReturnType<typeof userEvent.setup>, options: Parameters<typeof fillForm>[1] = {}) {
@@ -350,6 +353,25 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     expect(within(within(guide).getByRole('article', { name: 'Techcombank' })).getByText(/9876543210/)).toBeDefined();
   });
 
+  // US-68 bước 9: hướng dẫn thanh toán có vnpayAvailable → hiện nút VNPayButton (src/features/payments/VnpayPayButton.tsx).
+  it('US-68-TC05 (UI): hướng dẫn thanh toán có vnpayAvailable=true → trong vùng hướng dẫn có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => cashInstructions({ vnpayAvailable: true });
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user);
+    const guide = await screen.findByRole('region', { name: 'Hướng dẫn thanh toán' });
+    expect(within(guide).getByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeDefined();
+  });
+
+  it('US-68-TC05 (UI): vnpayAvailable=false (VNPAY chưa cấu hình) → không có nút VNPAY', async () => {
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => cashInstructions({ vnpayAvailable: false });
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user);
+    const guide = await screen.findByRole('region', { name: 'Hướng dẫn thanh toán' });
+    expect(within(guide).queryByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeNull();
+  });
+
   it('US-18-TC07: Xem hướng dẫn thanh toán từ lịch sử bị 404 → báo không tìm thấy giao dịch, không hiện hướng dẫn', async () => {
     history = [historyItem('6'.repeat(24), 'Gym đang chờ')];
     handlers['GET /me/transactions/:id/payment-instructions'] = () => { throw apiError(404, 'TRANSACTION_NOT_FOUND', 'Không tìm thấy giao dịch'); };
@@ -377,7 +399,7 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     expect(screen.getAllByText(/Tiền mặt/).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Xác nhận đăng ký' })).toBeNull();
 
-    await user.click(screen.getByRole('radio', { name: /Tiền mặt tại quầy/ }));
+    await user.click(screen.getByRole('radio', { name: PAYMENT_RADIO.CASH }));
     await user.click(screen.getByRole('button', { name: 'Xem trước' }));
     expect(await screen.findByRole('button', { name: 'Xác nhận đăng ký' })).toBeDefined();
   });
@@ -640,5 +662,97 @@ describe('US-18 bước 4: kết quả và hướng dẫn theo trạng thái m�
     await within(within(region('Yêu cầu mua gói của tôi')).getByRole('article', { name: 'PT yêu cầu cũ' })).findByText(/Đã hủy/);
     expect(within(region('Kết quả đăng ký')).getByText(/Chờ nhân viên xác nhận thu/)).toBeDefined();
     expect(screen.getByRole('region', { name: 'Hướng dẫn thanh toán' })).toBeDefined();
+  });
+});
+
+// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY (Sandbox)" ở trang đăng ký gói ----------------
+// Hợp đồng: radio thứ ba; xác nhận → tạo giao dịch với preferredPaymentMethod TRANSFER → GET payment-instructions
+// → nếu vnpayAvailable thì POST /me/transactions/:id/vnpay-attempts {version} + Idempotency-Key UUID v4 → window.location.assign(paymentUrl).
+describe('US-68 (D27): chọn VNPAY ngay ở trang đăng ký gói', () => {
+  const paymentUrl = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc&vnp_SecureHash=xyz';
+  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const realLocation = window.location;
+  let assign: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    assign = vi.fn();
+    // jsdom: location.assign không cấu hình được, Proxy bọc location thật không được trả hàm khác (vi phạm bất biến Proxy)
+    // → bọc object rỗng; assign là hàm giả, mọi thuộc tính khác đọc từ location thật (router vẫn thấy đúng địa chỉ).
+    const proxy = new Proxy({} as Location, { get: (_empty, key) => {
+      if (key === 'assign') return assign;
+      const value = Reflect.get(realLocation, key);
+      return typeof value === 'function' ? value.bind(realLocation) : value;
+    } });
+    Object.defineProperty(window, 'location', { configurable: true, value: proxy });
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => ({ transactionCode: code, amountDue: '300000',
+      preferredPaymentMethod: 'TRANSFER', vnpayAvailable: true, transactionVersion: 2 });
+    handlers['POST /me/transactions/:id/vnpay-attempts'] = () => ({ attemptId: '9'.repeat(24), paymentUrl, expiresAt: '2026-11-01T03:15:00.000Z' });
+  });
+  afterEach(() => { Object.defineProperty(window, 'location', { configurable: true, value: realLocation }); });
+  const routeOrder = () => calls.map(call => `${call.method} ${call.route}`);
+
+  it('US-68-TC05 (UI, D27): có đủ 3 radio "Tiền mặt tại quầy" / "Chuyển khoản ngân hàng" / "Chuyển khoản qua VNPAY (Sandbox)"', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByLabelText('Gói tập');
+    for (const name of Object.values(PAYMENT_RADIO)) expect(screen.getByRole('radio', { name })).toBeDefined();
+    void user;
+  });
+
+  it('US-68-TC05 (UI, D27): chọn VNPAY rồi xác nhận → tạo giao dịch TRANSFER → payment-instructions → tạo attempt {version} + key UUID v4 → chuyển tới paymentUrl', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user, { method: 'VNPAY' });
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(paymentUrl));
+    const created = callsTo('POST', '/me/service-registrations');
+    expect(created).toHaveLength(1);
+    expect(created[0].body!.preferredPaymentMethod).toBe('TRANSFER');
+    const [attempt] = callsTo('POST', '/me/transactions/:id/vnpay-attempts');
+    expect(attempt.path).toBe(`/me/transactions/${transactionId}/vnpay-attempts`);
+    expect(attempt.body).toEqual({ version: 2 });
+    expect(attempt.headers.get('Idempotency-Key')).toMatch(UUID_V4);
+    const order = routeOrder();
+    expect(order.indexOf('POST /me/service-registrations')).toBeLessThan(order.indexOf('GET /me/transactions/:id/payment-instructions'));
+    expect(order.indexOf('GET /me/transactions/:id/payment-instructions')).toBeLessThan(order.indexOf('POST /me/transactions/:id/vnpay-attempts'));
+  });
+
+  it('US-68-TC05 (UI, D27): vnpayAvailable=false → báo "VNPAY hiện không khả dụng", không tạo attempt, giao dịch vẫn được tạo', async () => {
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => ({ transactionCode: code, amountDue: '300000',
+      preferredPaymentMethod: 'TRANSFER', vnpayAvailable: false, transactionVersion: 2 });
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user, { method: 'VNPAY' });
+    expect(await screen.findByText(/VNPAY hiện không khả dụng/)).toBeDefined();
+    expect(callsTo('POST', '/me/service-registrations')).toHaveLength(1);
+    expect(callsTo('POST', '/me/transactions/:id/vnpay-attempts')).toHaveLength(0);
+    expect(document.body.textContent).toContain(code);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('US-68-TC04 (UI, D27): tạo attempt bị 409 PAYMENT_IN_PROGRESS → báo đang có lần thanh toán VNPAY chờ kết quả, không chuyển trang', async () => {
+    handlers['POST /me/transactions/:id/vnpay-attempts'] = () => { throw apiError(409, 'PAYMENT_IN_PROGRESS', 'Đang thanh toán'); };
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user, { method: 'VNPAY' });
+    expect(await screen.findByText(/đang có một lần thanh toán VNPAY chờ kết quả/)).toBeDefined();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('US-68-TC04 (UI, D27): tạo attempt lỗi mạng → báo không kết nối được + nút "Thử lại" (cùng key), không chuyển trang', async () => {
+    let first = true;
+    handlers['POST /me/transactions/:id/vnpay-attempts'] = () => {
+      if (first) { first = false; throw networkError(); }
+      return { attemptId: '9'.repeat(24), paymentUrl, expiresAt: '2026-11-01T03:15:00.000Z' };
+    };
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user, { method: 'VNPAY' });
+    expect(await screen.findByText(/Không kết nối được máy chủ/)).toBeDefined();
+    expect(assign).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(paymentUrl));
+    const keys = callsTo('POST', '/me/transactions/:id/vnpay-attempts').map(call => call.headers.get('Idempotency-Key'));
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+    expect(callsTo('POST', '/me/service-registrations')).toHaveLength(1);
   });
 });

@@ -22,6 +22,10 @@ import { FINANCIAL_INDEXES, hasFinancialIndex } from '../../infrastructure/trans
 export class OrdersRepository {
   constructor(@InjectConnection() readonly connection: Connection,
     @InjectModel('Order') readonly orders: Model<Order>, @InjectModel('OrderEvent') readonly events: Model<OrderEvent>) {}
+  // US-68 bước 8: đơn của một giao dịch bán lẻ (mỗi đơn đúng một transaction); session bỏ trống khi đọc ngoài transaction.
+  orderOfTransaction(transactionId: Types.ObjectId, session?: ClientSession) {
+    return this.connection.db!.collection<Order>('orders').findOne({ transaction_id: transactionId }, session ? { session } : {});
+  }
   order(id: Types.ObjectId, session: ClientSession) { return this.connection.db!.collection<Order>('orders').findOne({ _id: id }, { session }); }
   transaction(id: Types.ObjectId, session: ClientSession) { return this.connection.db!.collection<Transaction>('transactions').findOne({ _id: id }, { session }); }
   lines(id: Types.ObjectId, session: ClientSession) { return this.connection.db!.collection<OrderItem>('order_items').find({ order_id: id }, { session }).sort({ _id: 1 }).toArray(); }
@@ -77,6 +81,13 @@ export class OrdersRepository {
     return this.connection.db!.collection<Payment>('payments').findOne({ transaction_id: transactionId, status: 'SUCCEEDED' }, { session,
       projection: { _id: 1, method: 1, amount: 1, paid_at: 1 } });
   }
+  // US-68 D28: cách trả của khoản thu đã áp dụng cho giao dịch. Khoản cổng UNAPPLIED (tiền muộn/thừa) không tính;
+  // khoản thu trước US-68 không có allocation_status nên vẫn được tính là đã áp dụng.
+  appliedPayment(transactionId: Types.ObjectId, session: ClientSession) {
+    return this.connection.db!.collection<Payment>('payments').findOne(
+      { transaction_id: transactionId, status: 'SUCCEEDED', allocation_status: { $ne: 'UNAPPLIED' } },
+      { session, projection: { _id: 1, method: 1 } });
+  }
   refunds(orderId: Types.ObjectId, session: ClientSession) {
     return this.connection.db!.collection<{ _id: Types.ObjectId; order_id: Types.ObjectId; amount: Types.Decimal128; status: string }>('refunds')
       .find({ order_id: orderId }, { session, projection: { _id: 1, amount: 1, status: 1 } }).sort({ _id: 1 }).toArray();
@@ -85,14 +96,15 @@ export class OrdersRepository {
     if (!['PENDING', 'SETTLED'].includes(transaction.status)) return;
     try {
       const allPayments = await this.connection.db!.collection<Payment>('payments').find({ transaction_id: transaction._id }, { session }).toArray();
-      const payments = allPayments.filter(payment => payment.status === 'SUCCEEDED');
+      // US-68-TC14: chỉ khoản ĐÃ ÁP DỤNG mới là "đã thu"; khoản cổng UNAPPLIED (muộn/thừa, có nghĩa vụ hoàn) không chặn luồng đơn.
+      const payments = allPayments.filter(payment => payment.status === 'SUCCEEDED' && payment.allocation_status !== 'UNAPPLIED');
       const invoice = await this.invoice(transaction._id, session), due = fromVndDecimal(transaction.amount_due);
       if (transaction.status === 'PENDING') {
         if (due === '0' || payments.length || invoice) throw orderIntegrityError();
       } else if (!Number.isFinite(transaction.settled_at?.getTime()) || !invoice || invoice.total_amount?._bsontype !== 'Decimal128' ||
         !Number.isFinite(invoice.issued_at?.getTime()) || !invoice.invoice_no || fromVndDecimal(invoice.total_amount) !== due ||
         (due === '0' ? allPayments.length !== 0 : payments.length !== 1 || payments[0].amount?._bsontype !== 'Decimal128' ||
-          fromVndDecimal(payments[0].amount) !== due || !(payments[0].verified_by instanceof Types.ObjectId) || !Number.isFinite(payments[0].paid_at?.getTime()))) throw orderIntegrityError();
+          fromVndDecimal(payments[0].amount) !== due || !verifiedByOk(payments[0]) || !Number.isFinite(payments[0].paid_at?.getTime()))) throw orderIntegrityError();
     } catch { throw orderIntegrityError(); }
   }
   fulfillmentMovements(orderId: Types.ObjectId, session: ClientSession) {
@@ -132,4 +144,9 @@ export class OrdersRepository {
       }
     }
   }
+}
+
+// US-68 (F06): payment Staff xác minh (USER) phải có verified_by; payment cổng VNPAY do SYSTEM ghi thì không có người xác minh.
+function verifiedByOk(payment: Payment): boolean {
+  return payment.verified_actor_type === 'SYSTEM' ? payment.verified_by === undefined || payment.verified_by === null : payment.verified_by instanceof Types.ObjectId;
 }

@@ -1,5 +1,5 @@
 import { isEmail } from 'class-validator';
-import { ConfigurationError } from './configuration';
+import { ConfigurationError } from './configuration-error';
 
 export function readAuthConfiguration(env: NodeJS.ProcessEnv) {
   const invalid: string[] = [];

@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
-import type { PaymentInstructions, PaymentMethod } from '../service-registrations/service-registrations.api';
+import type { PaymentInstructions } from '../service-registrations/service-registrations.api';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
 import { renewalsApi, type RenewalInput, type RenewalQuote, type RenewalResult } from './renewals.api';
 
 // Kỳ được gia hạn: tên gói để hiển thị và dữ liệu renewal server trả trong /me/memberships.
@@ -53,7 +55,9 @@ export function RenewalPanel({ target, onCreated, onReload, onClose }: {
   onReload: () => void;    // đóng vùng gia hạn và tải lại dữ liệu mới
   onClose?: () => void;    // nút X: đóng cửa sổ gia hạn
 }) {
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [method, setMethod] = useState<PaymentChoice>('CASH');
+  // US-68 D27: chọn VNPAY thì tạo giao dịch gia hạn xong tự mở cổng VNPAY.
+  const vnpay = useVnpayRedirect();
   const [quote, setQuote] = useState<RenewalQuote | null>(null);
   const [quotedInput, setQuotedInput] = useState<RenewalInput | null>(null);
   const [error, setError] = useState('');
@@ -73,7 +77,7 @@ export function RenewalPanel({ target, onCreated, onReload, onClose }: {
   }, []);
 
   // Đổi cách trả thì báo giá cũ không còn đúng → phải xem trước lại.
-  function changeMethod(value: PaymentMethod) {
+  function changeMethod(value: PaymentChoice) {
     setMethod(value);
     resetQuote();
   }
@@ -98,7 +102,7 @@ export function RenewalPanel({ target, onCreated, onReload, onClose }: {
   // US-19-TC01: Xem trước gửi ĐÚNG 3 field; chưa tạo gì.
   async function handlePreview() {
     resetQuote();
-    const input: RenewalInput = { previousSaleId: target.previousSaleId, planVersion: target.planVersion, preferredPaymentMethod: method };
+    const input: RenewalInput = { previousSaleId: target.previousSaleId, planVersion: target.planVersion, preferredPaymentMethod: toPreferredMethod(method) };
     try {
       const preview = await renewalsApi.preview(input);
       if (!alive.current) return;
@@ -126,7 +130,13 @@ export function RenewalPanel({ target, onCreated, onReload, onClose }: {
       setQuotedInput(null);
       setResult(created);
       // US-19-TC08: giá 0 đã hoàn tất, không cần hướng dẫn thanh toán.
-      if (created.transactionStatus === 'PENDING' && created.amountDue !== '0') void loadGuide(created.transactionId);
+      const needsPayment = created.transactionStatus === 'PENDING' && created.amountDue !== '0';
+      // US-68 D27: chọn VNPAY → mở cổng VNPAY thay cho hướng dẫn số tài khoản ngân hàng.
+      if (needsPayment && method === 'VNPAY') {
+        void vnpay.payFromInstructions(() => renewalsApi.paymentInstructions(created.transactionId), created.transactionId);
+      } else if (needsPayment) {
+        void loadGuide(created.transactionId);
+      }
       onCreated();
     } catch (rejection) {
       if (!alive.current) return;
@@ -168,7 +178,10 @@ export function RenewalPanel({ target, onCreated, onReload, onClose }: {
         <label><input type="radio" name="renewal-method" checked={method === 'CASH'} onChange={() => changeMethod('CASH')} />
           Tiền mặt tại quầy</label>
         <label><input type="radio" name="renewal-method" checked={method === 'TRANSFER'} onChange={() => changeMethod('TRANSFER')} />
-          Chuyển khoản</label>
+          Chuyển khoản ngân hàng</label>
+        {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo giao dịch. */}
+        <label><input type="radio" name="renewal-method" checked={method === 'VNPAY'} onChange={() => changeMethod('VNPAY')} />
+          Chuyển khoản qua VNPAY (Sandbox)</label>
       </fieldset>
       <button type="button" onClick={() => void handlePreview()}>Xem trước</button>
 
@@ -197,11 +210,15 @@ export function RenewalPanel({ target, onCreated, onReload, onClose }: {
       {result.transactionStatus === 'PENDING'
         ? <p>Chờ xác nhận thu – {formatVnd(result.amountDue)}. Gói mới chỉ có hiệu lực sau khi quầy xác nhận đã thu đủ.</p>
         : <p>Gia hạn đã hoàn tất. Kỳ mới đã có trong danh sách gói của bạn.</p>}
+      {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
+      <VnpayRedirectStatus vnpay={vnpay} />
       {guide && <div>
         <p>{guide.cashInstruction}</p>
         {guide.transferOptions?.map(option => <p key={option.receivingAccountCode}>
           {option.bankName} – {option.accountNumber} – {option.accountName}. Nội dung chuyển khoản: {option.transferContent}
         </p>)}
+        {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
+        {guide.vnpayAvailable && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
       </div>}
     </section>}
   </section>;

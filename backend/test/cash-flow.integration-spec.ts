@@ -222,7 +222,7 @@ describe('US-51 / UC-38 / S08-C01 (MongoDB replica set + real JWT)', () => {
       const explain = await db().collection(name).find({ status: 'SUCCEEDED', [field]: { $gte: new Date('2026-11-01Z') } }).sort({ [field]: -1, _id: -1 }).hint(index).explain('executionStats');
       expect(JSON.stringify(explain.queryPlanner.winningPlan)).toContain('IXSCAN');
     }
-    expect(await db().collection('payments').indexes()).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'payments_succeeded_transaction_unique', unique: true })]));
+    expect(await db().collection('payments').indexes()).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'payments_applied_transaction_unique', unique: true })]));
     expect(await db().collection('refunds').indexes()).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'refunds_obligation_unique', unique: true })]));
   });
 });

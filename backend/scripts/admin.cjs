@@ -25,6 +25,10 @@ const { NotificationOutboxSchema } = require('../dist/modules/notifications/sche
 const { NotificationCounterSchema } = require('../dist/modules/notifications/schemas/notification-counter.schema');
 const { EnvironmentCheck } = require('../dist/infrastructure/environment/environment-check');
 const { ensureFinancialIntegrity } = require('../dist/infrastructure/transaction/financial-integrity');
+const { migrateGatewayPayments } = require('../dist/infrastructure/transaction/gateway-payments-migration');
+const { PaymentAttemptSchema } = require('../dist/modules/payments/schemas/payment-attempt.schema');
+const { GatewayReconciliationCaseSchema } = require('../dist/modules/payments/schemas/gateway-reconciliation-case.schema');
+const { RefundGatewayAttemptSchema } = require('../dist/modules/payments/schemas/refund-gateway-attempt.schema');
 const { ensureRemindersIntegrity } = require('../dist/modules/reminders/reminders-migration');
 const { ensureMembersQueryIndexes } = require('../dist/modules/members/members-query.indexes');
 const { ensureSchedulingIntegrity } = require('../dist/modules/scheduling/scheduling-migration');
@@ -71,8 +75,15 @@ async function run() {
       serverSelectionTimeoutMS: 10000, autoIndex: false, autoCreate: false });
     try {
       await connection.asPromise();
+      // US-68 bước 2: backfill payment cũ APPLIED/USER, đổi index payments sang bản APPLIED (phải chạy TRƯỚC EN-02).
+      await migrateGatewayPayments(connection);
       // EN-02: preflight duplicates, install constraints, backfill missing BSON Int64 revisions.
       await ensureFinancialIntegrity(connection);
+      // US-68 bước 2: index payment_attempts (merchant_ref, một attempt chưa rõ/transaction) và hàng đợi đối soát.
+      await connection.model('PaymentAttempt', PaymentAttemptSchema).createIndexes();
+      await connection.model('GatewayReconciliationCase', GatewayReconciliationCaseSchema).createIndexes();
+      // US-68 bước 10: index refund_gateway_attempts (request_id duy nhất, một lệnh chưa rõ / refund).
+      await connection.model('RefundGatewayAttempt', RefundGatewayAttemptSchema).createIndexes();
       await ensureRemindersIntegrity(connection);
       await ensureMembersQueryIndexes(connection);
       await ensureTrainersIntegrity(connection);

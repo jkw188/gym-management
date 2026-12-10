@@ -193,8 +193,8 @@ export function ServicesPage() {
 
     {/* US-13-TC07: giữ đúng thứ tự server trả (name rồi _id). US-13-TC08: dữ liệu hiển thị bằng {} nên luôn là chữ. */}
     {data && data.items.length > 0 && <ul aria-label="Danh sách dịch vụ" className="class-list">
+      {/* Danh sách dạng hàng (DESIGN.md): không ảnh minh họa trong hàng; ảnh chỉ còn ở vùng chi tiết. */}
       {data.items.map(plan => <li key={plan.id} className="shift-item">
-        <PlanImage kind={plan.kind} />
         <strong>{plan.name}</strong>
         <span>{formatVnd(plan.price)}</span>
         <span>{plan.durationDays} ngày</span>

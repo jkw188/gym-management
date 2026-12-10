@@ -6,9 +6,11 @@ import { ApiError } from '../../api/client';
 import { useAccountId } from '../notifications/inbox-signals';
 import { formatVnd } from '../../utils/money';
 import { Icon } from '../../components/Icon';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
 import type { PublicPlan } from '../services/services.api';
 import {
-  isValidCancelReason, serviceRegistrationsApi, type CancelInput, type MySale, type PaymentInstructions, type PaymentMethod,
+  isValidCancelReason, serviceRegistrationsApi, type CancelInput, type MySale, type PaymentInstructions,
   type RegistrationInput, type RegistrationQuote, type RegistrationResult, type SaleStatus,
 } from './service-registrations.api';
 
@@ -65,7 +67,9 @@ export function ServiceRegistrationPage() {
   // Form chọn gói/ngày/cách trả.
   const [planId, setPlanId] = useState('');
   const [startDate, setStartDate] = useState(todayVn);
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [method, setMethod] = useState<PaymentChoice>('CASH');
+  // US-68 D27: chọn VNPAY thì tạo yêu cầu xong tự mở cổng VNPAY.
+  const vnpay = useVnpayRedirect();
 
   // Xem trước và tạo yêu cầu.
   const [quote, setQuote] = useState<RegistrationQuote | null>(null);
@@ -193,7 +197,7 @@ export function ServiceRegistrationPage() {
     const plan = plans?.find(item => item.id === planId);
     if (!plan) { setFormError('Hãy chọn gói tập.'); return; }
     if (!startDate) { setFormError('Hãy chọn ngày bắt đầu.'); return; }
-    const input: RegistrationInput = { planId: plan.id, planVersion: plan.version, startDate, preferredPaymentMethod: method };
+    const input: RegistrationInput = { planId: plan.id, planVersion: plan.version, startDate, preferredPaymentMethod: toPreferredMethod(method) };
     try {
       const preview = await serviceRegistrationsApi.preview(input);
       setQuote(preview);
@@ -224,7 +228,13 @@ export function ServiceRegistrationPage() {
       setGuideError('');
       setGuideTransactionId(null);
       // US-18-TC06: gói 0đ đã hoàn tất, không cần hướng dẫn thanh toán.
-      if (created.transactionStatus === 'PENDING' && created.amountDue !== '0') void loadGuide(created.transactionId);
+      const needsPayment = created.transactionStatus === 'PENDING' && created.amountDue !== '0';
+      // US-68 D27: chọn VNPAY → mở cổng VNPAY thay cho cửa sổ số tài khoản ngân hàng.
+      if (needsPayment && method === 'VNPAY') {
+        void vnpay.payFromInstructions(() => serviceRegistrationsApi.paymentInstructions(created.transactionId), created.transactionId);
+      } else if (needsPayment) {
+        void loadGuide(created.transactionId);
+      }
       void loadHistory();
     } catch (error) {
       if (isUnknownOutcome(error)) {
@@ -324,69 +334,65 @@ export function ServiceRegistrationPage() {
     <h2>Đăng ký gói tập</h2>
 
     {memberLinked === false ? <p className="hint">{NOT_LINKED}</p> : <>
-      {/* Lớp 1 – khung chọn gói: gói, ngày, cách trả và nút Xem trước nằm cùng một hàng. */}
-      <section className="reg-panel" aria-labelledby="registration-form">
+      <section aria-labelledby="registration-form">
         <h3 id="registration-form">Chọn gói</h3>
         {plansError && <p role="alert">{plansError}</p>}
-        <div className="reg-form-row">
-          <label className="reg-plan">Gói tập
-            <select value={planId} onChange={event => { setPlanId(event.target.value); clearQuote(); }}>
-              <option value="">-- Chọn gói --</option>
-              {(plans ?? []).map(plan => <option key={plan.id} value={plan.id}>
-                {plan.name} ({plan.kind}) – {formatVnd(plan.price)}
-              </option>)}
-            </select>
-          </label>
-          <label>Ngày bắt đầu
-            <input type="date" value={startDate} min={todayVn()}
-              onChange={event => { setStartDate(event.target.value); clearQuote(); }} />
-          </label>
-          <fieldset className="reg-method">
-            <legend>Cách trả dự kiến</legend>
-            <label><input type="radio" name="preferred-method" checked={method === 'CASH'}
-              onChange={() => { setMethod('CASH'); clearQuote(); }} /> Tiền mặt tại quầy</label>
-            <label><input type="radio" name="preferred-method" checked={method === 'TRANSFER'}
-              onChange={() => { setMethod('TRANSFER'); clearQuote(); }} /> Chuyển khoản</label>
-          </fieldset>
-          <button type="button" onClick={() => void handlePreview()}>Xem trước</button>
-        </div>
+        <label>Gói tập
+          <select value={planId} onChange={event => { setPlanId(event.target.value); clearQuote(); }}>
+            <option value="">-- Chọn gói --</option>
+            {(plans ?? []).map(plan => <option key={plan.id} value={plan.id}>
+              {plan.name} ({plan.kind}) – {formatVnd(plan.price)}
+            </option>)}
+          </select>
+        </label>
+        <label>Ngày bắt đầu
+          <input type="date" value={startDate} min={todayVn()}
+            onChange={event => { setStartDate(event.target.value); clearQuote(); }} />
+        </label>
+        <fieldset>
+          <legend>Cách trả dự kiến</legend>
+          <label><input type="radio" name="preferred-method" checked={method === 'CASH'}
+            onChange={() => { setMethod('CASH'); clearQuote(); }} /> Tiền mặt tại quầy</label>
+          <label><input type="radio" name="preferred-method" checked={method === 'TRANSFER'}
+            onChange={() => { setMethod('TRANSFER'); clearQuote(); }} /> Chuyển khoản ngân hàng</label>
+          {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo yêu cầu. */}
+          <label><input type="radio" name="preferred-method" checked={method === 'VNPAY'}
+            onChange={() => { setMethod('VNPAY'); clearQuote(); }} /> Chuyển khoản qua VNPAY (Sandbox)</label>
+        </fieldset>
+        <button type="button" onClick={() => void handlePreview()}>Xem trước</button>
         {formError && <p role="alert">{formError}</p>}
         {canRetry && <button type="button" disabled={submitting} onClick={() => void handleConfirm()}>Thử lại</button>}
       </section>
 
-      {/* Lớp 2 – xem trước: số tiền, thời gian và nút xác nhận cùng một hàng. */}
-      {quote && <section className="reg-panel" aria-labelledby="registration-preview">
+      {quote && <section aria-labelledby="registration-preview">
         <h3 id="registration-preview">Xem trước</h3>
-        <div className="reg-info-row">
-          <p>Số tiền phải trả: {formatVnd(quote.amountDue)}</p>
-          <p>Thời gian dự kiến: {formatDay(quote.requestedStartDate)} – {formatDay(quote.expectedEndDate)}</p>
-          {quote.canProceed
-            ? <button type="button" className="reg-row-action" disabled={submitting} onClick={() => void handleConfirm()}>Xác nhận đăng ký</button>
-            : <p className="reg-blocked">{(quote.blockingCode && BLOCKING_LABELS[quote.blockingCode]) || 'Hiện chưa thể đăng ký gói này.'}</p>}
-        </div>
+        <p>Số tiền phải trả: {formatVnd(quote.amountDue)}</p>
+        <p>Thời gian dự kiến: {formatDay(quote.requestedStartDate)} – {formatDay(quote.expectedEndDate)}</p>
         <p className="hint">Số tiền và ngày do hệ thống tính. Gói chỉ có hiệu lực sau khi nhân viên xác nhận đã thu đủ tiền.</p>
+        {quote.canProceed
+          ? <button type="button" disabled={submitting} onClick={() => void handleConfirm()}>Xác nhận đăng ký</button>
+          : <p>{(quote.blockingCode && BLOCKING_LABELS[quote.blockingCode]) || 'Hiện chưa thể đăng ký gói này.'}</p>}
       </section>}
 
-      {result && <section className="reg-panel" aria-labelledby="registration-result">
+      {result && <section aria-labelledby="registration-result">
         <h3 id="registration-result">Kết quả đăng ký</h3>
-        <div className="reg-info-row">
-          <p>Mã giao dịch: {result.transactionCode}</p>
-          {result.transactionStatus !== 'CANCELLED' && <p>Số tiền: {formatVnd(result.amountDue)}</p>}
-          <p>Thời gian: {formatDay(result.startDate)} – {formatDay(result.endDate)}</p>
-        </div>
-        <p className="hint">{resultMessage(result)}</p>
+        <p>Mã giao dịch: {result.transactionCode}</p>
+        {result.transactionStatus !== 'CANCELLED' && <p>Số tiền: {formatVnd(result.amountDue)}</p>}
+        <p>Thời gian: {formatDay(result.startDate)} – {formatDay(result.endDate)}</p>
+        <p>{resultMessage(result)}</p>
+        {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
+        <VnpayRedirectStatus vnpay={vnpay} />
       </section>}
 
       {/* Hướng dẫn thanh toán mở thành cửa sổ nổi; chỉ để đọc nên bấm nền tối cũng đóng. */}
       {guideTransactionId && (guide || guideError) && <div className="modal-backdrop" onClick={closeGuide}>
         <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="payment-guide"
           onClick={event => event.stopPropagation()}>
-          <PaymentGuide guide={guide} error={guideError} onClose={closeGuide} />
+          <PaymentGuide guide={guide} error={guideError} onClose={closeGuide} transactionId={guideTransactionId} />
         </div>
       </div>}
 
-      {/* Lớp 3 – lịch sử: mỗi yêu cầu là một thẻ nằm gọn trên một hàng. */}
-      <section className="reg-history" aria-labelledby="registration-history">
+      <section aria-labelledby="registration-history">
         <h3 id="registration-history">Yêu cầu mua gói của tôi</h3>
         {historyError && <p role="alert">{historyError}</p>}
         {/* Cửa sổ hủy đang mở thì lỗi hiện trong cửa sổ; đã đóng (server từ chối) thì hiện ở đây. */}
@@ -421,7 +427,7 @@ function resultMessage(result: RegistrationResult) {
 }
 
 // US-18-TC07, TC08: hướng dẫn thanh toán; mỗi tài khoản nhận là một thẻ. Không có transferOptions thì không hiện tài khoản nào.
-function PaymentGuide({ guide, error, onClose }: { guide: PaymentInstructions | null; error: string; onClose: () => void }) {
+function PaymentGuide({ guide, error, onClose, transactionId }: { guide: PaymentInstructions | null; error: string; onClose: () => void; transactionId: string }) {
   return <section aria-labelledby="payment-guide">
     <div className="modal-head">
       <h3 id="payment-guide">Hướng dẫn thanh toán</h3>
@@ -439,24 +445,22 @@ function PaymentGuide({ guide, error, onClose }: { guide: PaymentInstructions | 
         <p>Nội dung chuyển khoản: {option.transferContent}</p>
       </article>)}
       <p className="hint">Sau khi chuyển khoản, nhân viên sẽ đối chiếu và xác nhận thu; trang này không tự xác nhận đã nhận tiền.</p>
+      {/* US-68-TC05: chỉ hiện nút VNPAY khi backend báo đã cấu hình (vnpayAvailable); thiếu cấu hình thì ẩn. */}
+      {guide.vnpayAvailable && <VnpayPayButton transactionId={transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
     </>}
   </section>;
 }
 
-// Một lần mua trong lịch sử, các phần nằm ngang một hàng: tên + nhãn trạng thái | số tiền | thời gian | kênh | nút.
-// Nút "Hủy yêu cầu" chỉ khi server báo canCancel (US-18-TC11).
+// Một lần mua trong lịch sử. Nút "Hủy yêu cầu" chỉ khi server báo canCancel (US-18-TC11).
 function SaleCard({ sale, onShowGuide, onOpenCancel }: { sale: MySale; onShowGuide: () => void; onOpenCancel: () => void }) {
-  // Lớp CSS theo trạng thái để tô màu viền trái và nhãn: status-pending / status-settled / status-cancelled.
-  const statusClass = sale.status ? `status-${sale.status.toLowerCase()}` : '';
-  return <article className={`sale-card ${statusClass}`} aria-label={sale.planName}>
-    <div className="sale-card-title">
-      <h4>{sale.planName}</h4>
-      <span className={`status-badge ${statusClass}`}>{sale.status ? STATUS_LABELS[sale.status] : 'Chưa rõ trạng thái'}</span>
-    </div>
-    {sale.amountDue !== undefined && <p className="sale-card-amount">Số tiền: {formatVnd(sale.amountDue)}</p>}
-    <p>Thời gian: {formatDay(sale.startDate)} – {formatDay(sale.endDate)}</p>
-    <p className="sale-card-channel">{sale.channel === 'SELF_SERVICE' ? 'Tự đăng ký' : 'Mua tại quầy'}</p>
-    {(sale.status === 'PENDING' || sale.canCancel) && <div className="sale-card-actions">
+  // className của từng dòng chỉ để CSS xếp mỗi yêu cầu thành một hàng ngang thẳng cột (.sale-row).
+  return <article aria-label={sale.planName} className="sale-row">
+    <h4>{sale.planName}</h4>
+    <p className="sale-status">{sale.status ? STATUS_LABELS[sale.status] : 'Chưa rõ trạng thái'}</p>
+    {sale.amountDue !== undefined && <p className="sale-amount">Số tiền: {formatVnd(sale.amountDue)}</p>}
+    <p className="sale-period">Thời gian: {formatDay(sale.startDate)} – {formatDay(sale.endDate)}</p>
+    <p className="sale-channel">{sale.channel === 'SELF_SERVICE' ? 'Tự đăng ký' : 'Mua tại quầy'}</p>
+    {(sale.status === 'PENDING' || sale.canCancel) && <div className="sale-actions">
       {sale.status === 'PENDING' && <button type="button" onClick={onShowGuide}>Xem hướng dẫn thanh toán</button>}
       {sale.canCancel && <button type="button" className="secondary" onClick={onOpenCancel}>Hủy yêu cầu</button>}
     </div>}

@@ -26,15 +26,25 @@ export async function ensureRefundsIntegrity(connection: Connection) {
       payouts.add(row.payout_reference_key);
     }
     const payment = await db.collection<Payment>('payments').findOne({ _id: row.payment_id, status: 'SUCCEEDED' });
-    const order = payment && await db.collection('orders').findOne({ _id: row.order_id, transaction_id: payment.transaction_id });
-    if (!payment || payment.amount?._bsontype !== 'Decimal128' || !order || row.reason === 'CANCELLATION' && (order.status !== 'CANCELLED' || row.obligation_key !== `CANCELLATION:${row.payment_id}` || row.reference !== `RF:${row._id}`) ||
+    if (!payment || payment.amount?._bsontype !== 'Decimal128' ||
       (row.status === 'SUCCEEDED' ? !Number.isFinite(row.refunded_at?.getTime()) : row.refunded_at !== undefined) ||
       keys.has(row.obligation_key) || references.has(row.reference)) throw new Error('REFUNDS_RECONCILIATION_REQUIRED');
+    // US-68-D04, D13, TC10: refund tiền cổng muộn/thừa (GYM/PT) không có đơn, chỉ có transaction_id → không tra orders.
+    // Phải khớp payment UNAPPLIED cùng transaction, đúng obligation_key và reference như RefundsService.gatewayPayment tạo.
+    const isGatewayRefund = row.reason === 'LATE_GATEWAY_PAYMENT' || row.reason === 'EXCESS_GATEWAY_PAYMENT';
+    const order = isGatewayRefund ? null : await db.collection('orders').findOne({ _id: row.order_id, transaction_id: payment.transaction_id });
+    if (isGatewayRefund) {
+      if (!row.transaction_id || !payment.transaction_id.equals(row.transaction_id) || payment.allocation_status !== 'UNAPPLIED' ||
+        row.obligation_key !== `${row.reason}:${row.payment_id}` || row.reference !== `RF:${row._id}`) throw new Error('REFUNDS_RECONCILIATION_REQUIRED');
+    } else if (!order || row.reason === 'CANCELLATION' && (order.status !== 'CANCELLED' || row.obligation_key !== `CANCELLATION:${row.payment_id}` || row.reference !== `RF:${row._id}`)) {
+      throw new Error('REFUNDS_RECONCILIATION_REQUIRED');
+    }
+    // amount ≤ payment.amount: cộng dồn mọi refund của cùng payment (áp dụng cho cả refund bán lẻ và refund cổng).
     const id = String(payment._id), total = (totals.get(id) ?? 0n) + BigInt(fromVndDecimal(row.amount));
     if (total > BigInt(fromVndDecimal(payment.amount))) throw new Error('REFUNDS_EXCEED_PAYMENT');
     if (row.reason === 'RETURN') {
       const source = row.return_id && await db.collection('returns').findOne({ _id: row.return_id, order_id: row.order_id });
-      if (!source || order.status !== 'COMPLETED' || row.reference !== `RF:${row._id}` || row.obligation_key !== `RETURN:${row.return_id}:${row.payment_id}` ||
+      if (!source || !order || order.status !== 'COMPLETED' || row.reference !== `RF:${row._id}` || row.obligation_key !== `RETURN:${row.return_id}:${row.payment_id}` ||
         fromVndDecimal(source.amount_snapshot) !== fromVndDecimal(row.amount)) throw new Error('REFUNDS_RETURN_RECONCILIATION_REQUIRED');
     }
     totals.set(id, total); keys.add(row.obligation_key); references.add(row.reference);

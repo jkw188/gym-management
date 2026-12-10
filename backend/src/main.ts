@@ -7,6 +7,7 @@ import { ConfigurationError } from './config/configuration';
 import { NotificationOutboxService } from './modules/notifications/notification-outbox.service';
 import { OrderExpiryWorker } from './modules/orders/order-expiry.worker';
 import { RemindersWorker } from './modules/reminders/reminders.worker';
+import { VnpayReconcileWorker } from './modules/payments/vnpay-reconcile.worker';
 import { EnvironmentCheck } from './infrastructure/environment/environment-check';
 
 async function bootstrap() {
@@ -27,6 +28,8 @@ async function bootstrap() {
   app.get(NotificationOutboxService).start();
   app.get(OrderExpiryWorker).start();
   app.get(RemindersWorker).start();
+  // US-68 bước 7: worker đối soát QUERYDR (không làm gì khi VNPAY chưa cấu hình).
+  app.get(VnpayReconcileWorker).start();
   console.info(JSON.stringify({ timestamp: new Date().toISOString(), code: 'APPLICATION_STARTED' }));
 }
 void bootstrap().catch((error: unknown) => {

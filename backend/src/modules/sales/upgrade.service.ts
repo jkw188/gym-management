@@ -173,7 +173,9 @@ export class UpgradeService {
     if (state.blockingCode) throw conflict(state.blockingCode, 'Quota hoặc lịch PT không còn phù hợp');
     if (await this.repository.memberships.exists({ service_sale_id: target.saleId }).session(session)) throw invalidState();
     if (fromVndDecimal(state.transaction.amount_due) !== '0') {
-      const payment = await this.repository.payments.findOne({ transaction_id: target.transactionId, status: 'SUCCEEDED' }).session(session).lean().exec();
+      // US-68-TC14: chỉ khoản đã áp dụng mới là "đã thu"; bỏ qua khoản cổng UNAPPLIED.
+      const payment = await this.repository.payments.findOne({ transaction_id: target.transactionId, status: 'SUCCEEDED',
+        allocation_status: { $ne: 'UNAPPLIED' } }).session(session).lean().exec();
       if (!payment || fromVndDecimal(payment.amount) !== fromVndDecimal(state.transaction.amount_due)) throw invalidState();
     }
     const membershipId = new Types.ObjectId(), old = state.source.membership;

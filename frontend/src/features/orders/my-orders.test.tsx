@@ -232,6 +232,21 @@ describe('US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán', () 
     expect(instructionCalls(server)).toEqual([]);
   });
 
+  // US-68 bước 9: hướng dẫn thanh toán đơn WEBSITE có transactionId/transactionVersion/vnpayAvailable → nút VNPAY.
+  it('US-68-TC05 (UI): đơn chờ thu, hướng dẫn có vnpayAvailable=true → có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
+    const server = fakeServer({ instructions: [instructionsOf({ transactionId: '690000000000000000000001', transactionVersion: 0, vnpayAvailable: true })] });
+    await openDetail(server);
+    await screen.findByText(new RegExp(TX_CODE));
+    expect(await screen.findByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeDefined();
+  });
+
+  it('US-68-TC05 (UI): đơn chờ thu, vnpayAvailable=false → không có nút VNPAY', async () => {
+    const server = fakeServer({ instructions: [instructionsOf({ transactionId: '690000000000000000000001', transactionVersion: 0, vnpayAvailable: false })] });
+    await openDetail(server);
+    await screen.findByText(new RegExp(TX_CODE));
+    expect(screen.queryByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeNull();
+  });
+
   it('US-42-TC07: đơn chờ thu (paymentAllowed) → hiện mã giao dịch, số tiền, quầy, hướng dẫn tiền mặt và số tài khoản cấu hình; không có nút "Tôi đã chuyển khoản"', async () => {
     const server = fakeServer();
     await openDetail(server);
