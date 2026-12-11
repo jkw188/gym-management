@@ -222,23 +222,27 @@ export function ServicesPage() {
     {/* US-13-F05: đang chờ GET chi tiết thì báo để người dùng biết đã bấm. */}
     {detailLoading && <p role="status">Đang tải chi tiết...</p>}
 
-    {selected && <section aria-label="Chi tiết dịch vụ" className="auth-card">
-      {/* Trang có h1 "Gói dịch vụ" nên tiêu đề vùng chi tiết là h2, không nhảy bậc. */}
+    {selected && <section aria-label="Chi tiết dịch vụ" className="auth-card plan-detail-layout">
+      {/* Ảnh gói ở cột trái, thông tin gói ở cột phải. */}
       <PlanImage kind={selected.kind} />
-      <h2 ref={detailHeading} tabIndex={-1}>{selected.name}</h2>
-      <dl className="class-detail">
-        <dt>Mã gói</dt><dd>{selected.code}</dd>
-        <dt>Giá</dt><dd>{formatVnd(selected.price)}</dd>
-        <dt>Thời hạn</dt><dd>{selected.durationDays} ngày</dd>
-        {selected.kind === 'PT' && <><dt>Số buổi</dt><dd>{sessionsText(selected)}</dd></>}
-        {/* US-13-TC08: quyền lợi hiện dạng chữ, không chèn HTML. */}
-        <dt>Quyền lợi</dt><dd className="plan-benefits">{selected.benefits}</dd>
-      </dl>
-      {/* US-13-TC10: chỉ hướng dẫn, không gọi API bán hàng/thanh toán. */}
-      {showGuide && <p>Vui lòng đến quầy lễ tân để nhân viên tư vấn và đăng ký gói tại quầy. Giá sẽ được kiểm tra lại khi đăng ký.</p>}
-      <div className="user-actions">
-        <button type="button" onClick={() => setShowGuide(true)}>Hướng dẫn đăng ký</button>
-        <button type="button" className="secondary" onClick={closeDetail}>Quay lại danh mục</button>
+      <div className="plan-detail-info">
+        {/* Trang có h1 "Gói dịch vụ" nên tiêu đề vùng chi tiết là h2, không nhảy bậc. */}
+        <h2 ref={detailHeading} tabIndex={-1}>{selected.name}</h2>
+        {/* Nhãn và giá trị nằm cùng một hàng (lưới 2 cột) cho gọn. */}
+        <dl className="class-detail plan-detail-grid">
+          <dt>Mã gói</dt><dd>{selected.code}</dd>
+          <dt>Giá</dt><dd>{formatVnd(selected.price)}</dd>
+          <dt>Thời hạn</dt><dd>{selected.durationDays} ngày</dd>
+          {selected.kind === 'PT' && <><dt>Số buổi</dt><dd>{sessionsText(selected)}</dd></>}
+          {/* US-13-TC08: quyền lợi hiện dạng chữ, không chèn HTML. */}
+          <dt>Quyền lợi</dt><dd className="plan-benefits">{selected.benefits}</dd>
+        </dl>
+        {/* US-13-TC10: chỉ hướng dẫn, không gọi API bán hàng/thanh toán. */}
+        {showGuide && <p>Vui lòng đến quầy lễ tân để nhân viên tư vấn và đăng ký gói tại quầy. Giá sẽ được kiểm tra lại khi đăng ký.</p>}
+        <div className="user-actions">
+          <button type="button" onClick={() => setShowGuide(true)}>Hướng dẫn đăng ký</button>
+          <button type="button" className="secondary" onClick={closeDetail}>Quay lại danh mục</button>
+        </div>
       </div>
     </section>}
   </section>;

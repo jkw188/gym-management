@@ -242,6 +242,14 @@ dd { margin: 4px 0; color: var(--heading); overflow-wrap: anywhere; }
 
 /* US-31: danh mục gói tập. */
 .plan-benefits { white-space: pre-wrap; }
+/* Chi tiết gói: cột trái là nhãn, cột phải là giá trị, không xuống dòng giữa hai phần. */
+.plan-detail-grid { display: grid; grid-template-columns: max-content 1fr; gap: 10px 24px; align-items: baseline; }
+.plan-detail-grid dt, .plan-detail-grid dd { margin: 0; }
+/* Chi tiết gói: ảnh cột trái, thông tin cột phải; màn hình hẹp thì xếp dọc lại. */
+.plan-detail-layout { display: grid; grid-template-columns: minmax(220px, 2fr) 3fr; gap: 24px 32px; align-items: start; }
+.plan-detail-layout > .plan-image { margin-bottom: 0; }
+.plan-detail-info h2 { margin-top: 0; }
+@media (max-width: 720px) { .plan-detail-layout { grid-template-columns: 1fr; } }
 
 /* US-65: nhận xét đánh giá buổi PT giữ xuống dòng của Member (vẫn là chữ thường, React escape). */
 .review-comment { white-space: pre-wrap; }
