@@ -100,7 +100,9 @@ describe('US-09 AC04 / TC15: separate create/link with recoverable intentions', 
     expect(link).not.toHaveBeenCalled();
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Xác nhận liên kết' }));
-    expect(await screen.findByText(candidate.id)).toBeTruthy();
+    // Sửa lỗi chạy thử: dòng "Tài khoản" hiện "Đã liên kết", không hiện ID database.
+    expect(await screen.findByText('Đã liên kết')).toBeTruthy();
+    expect(screen.queryByText(candidate.id)).toBeNull();
     expect(link).toHaveBeenCalledWith(member.id, { accountId: candidate.id, version: 0,
       verificationMethod: 'IN_PERSON_DOCUMENT', verificationNote: 'Đối chiếu giấy tờ trực tiếp tại quầy' }, expect.any(String));
   });
@@ -123,7 +125,8 @@ describe('US-09 AC04 / TC15: separate create/link with recoverable intentions', 
     await screen.findByRole('alert');
     expect(screen.getByText(member.memberCode)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Tra cứu kết quả / thử lại cùng khóa' }));
-    await screen.findByText(candidate.id);
+    await screen.findByText('Đã liên kết');
+    expect(screen.queryByText(candidate.id)).toBeNull();
     expect(lookup).toHaveBeenCalledWith('MEMBER_LINK', link.mock.calls[0][2]); expect(link).toHaveBeenCalledTimes(1);
   });
 

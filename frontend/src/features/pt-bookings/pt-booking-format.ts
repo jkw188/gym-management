@@ -17,3 +17,10 @@ export const formatAsOf = (iso: string) => `${formatTime(iso)} ${formatDate(iso)
 // US-64 bước 4: ngày hôm nay theo giờ VN dạng YYYY-MM-DD (định dạng en-CA in đúng dạng này), làm mặc định cho ô ngày.
 const vnIsoDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' });
 export const todayInVietnam = () => vnIsoDate.format(new Date());                          // "2026-11-25"
+
+// Cộng n ngày vào chuỗi "YYYY-MM-DD" (tính theo UTC để không lệch múi giờ), ví dụ ("2026-11-30", 2) → "2026-12-02".
+export function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}

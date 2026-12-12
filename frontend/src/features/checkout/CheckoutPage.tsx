@@ -48,6 +48,7 @@ export function CheckoutPage() {
   // US-68 D27: chọn VNPAY thì tạo đơn xong tự mở cổng VNPAY.
   const vnpay = useVnpayRedirect();
   const [nameError, setNameError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
 
   // Lỗi của lệnh tạo đơn; failedCommand còn giữ khi chưa biết kết quả để "Thử lại" cùng key.
   const [alert, setAlert] = useState('');
@@ -120,15 +121,20 @@ export function CheckoutPage() {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!cart || !preview || busyRef.current) return;
+    // Kiểm tra TẤT CẢ các ô rồi mới dừng, để người dùng thấy hết lỗi trong một lần bấm.
+    // Đây chỉ là kiểm tra sơ bộ; server vẫn chuẩn hóa và kiểm số điện thoại theo EN01-D01 (US-41-F01).
     const name = recipientName.trim();
-    if (name.length < NAME_MIN || name.length > NAME_MAX) {
-      setNameError(`Tên người nhận từ ${NAME_MIN} đến ${NAME_MAX} ký tự`);
-      return;
-    }
-    setNameError('');
+    const phone = recipientPhone.trim();
+    const nameMessage = name.length < NAME_MIN || name.length > NAME_MAX ? `Tên người nhận từ ${NAME_MIN} đến ${NAME_MAX} ký tự` : '';
+    let phoneMessage = '';
+    if (!phone) phoneMessage = 'Vui lòng nhập số điện thoại người nhận';
+    else if (!/^[+\d\s.()-]+$/.test(phone)) phoneMessage = 'Số điện thoại người nhận không hợp lệ';
+    setNameError(nameMessage);
+    setPhoneError(phoneMessage);
+    if (nameMessage || phoneMessage) return;
     void send({ key: crypto.randomUUID(), body: {
       cartVersion: cart.version, quoteToken: preview.quoteToken, recipientName: name,
-      recipientPhone: recipientPhone.trim(), preferredPaymentMethod: toPreferredMethod(method),
+      recipientPhone: phone, preferredPaymentMethod: toPreferredMethod(method),
     } });
   }
 
@@ -199,6 +205,7 @@ export function CheckoutPage() {
       <label>Số điện thoại người nhận
         <input value={recipientPhone} onChange={event => setRecipientPhone(event.target.value)} autoComplete="tel" inputMode="tel" />
       </label>
+      {phoneError && <p className="form-error">{phoneError}</p>}
 
       <fieldset>
         <legend>Cách thanh toán dự kiến</legend>

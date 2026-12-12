@@ -198,6 +198,30 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
     expect(creates(server)).toHaveLength(0);
   });
 
+  // Sửa lỗi chạy thử: kiểm tra hết các ô rồi mới dừng, một lần bấm thấy đủ lỗi.
+  it('Sửa lỗi chạy thử: để trống tên và số điện thoại → hiện CẢ HAI lỗi, không gửi POST', async () => {
+    const server = fakeServer();
+    await renderApp(server);
+    await confirmButton();
+    await userEvent.clear(screen.getByLabelText('Tên người nhận'));
+    await userEvent.clear(screen.getByLabelText('Số điện thoại người nhận'));
+    await userEvent.click(await confirmButton());
+    expect(await screen.findByText('Tên người nhận từ 2 đến 120 ký tự')).toBeTruthy();
+    expect(screen.getByText('Vui lòng nhập số điện thoại người nhận')).toBeTruthy();
+    expect(creates(server)).toHaveLength(0);
+  });
+
+  it('Sửa lỗi chạy thử: tên hợp lệ, số điện thoại "abc" → "Số điện thoại người nhận không hợp lệ", không gửi POST', async () => {
+    const server = fakeServer();
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient('Nguyễn Văn Nhận', 'abc');
+    await userEvent.click(await confirmButton());
+    expect(await screen.findByText('Số điện thoại người nhận không hợp lệ')).toBeTruthy();
+    expect(screen.queryByText('Tên người nhận từ 2 đến 120 ký tự')).toBeNull();
+    expect(creates(server)).toHaveLength(0);
+  });
+
   it('US-41-TC18: xác nhận gửi POST /me/orders đúng body và Idempotency-Key UUID v4; xong hiện mã đơn, trạng thái đơn và tiền tách riêng', async () => {
     const server = fakeServer();
     await renderApp(server);

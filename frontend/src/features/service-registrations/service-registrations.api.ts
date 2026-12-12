@@ -69,6 +69,8 @@ export interface MySale {
   startDate: string;
   endDate: string;
   amountDue?: string;
+  // Số buổi PT của gói (server trả sẵn); gói GYM là 0. Trang đặt lịch PT dùng để nhận ra yêu cầu mua gói PT.
+  sessionsQuota?: number;
   channel: 'COUNTER' | 'SELF_SERVICE';
   canCancel: boolean;
   transactionVersion?: number;

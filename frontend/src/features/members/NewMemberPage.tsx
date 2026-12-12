@@ -1,3 +1,5 @@
+// Tầng giao diện – trang (US-09): /staff/members/new và /admin/members/new – nhân viên tạo hồ sơ hội viên tại quầy,
+// rồi liên kết tài khoản ở bước riêng sau khi đối chiếu (MemberAccountLink). Không hiện ID database cho người dùng.
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { isMemberOutcomeUnknown, MemberAccountLink, memberErrorMessage, recoverMemberOperation } from './MemberAccountLink';
@@ -62,7 +64,7 @@ export function NewMemberPage() {
       {duplicate && <p>Không gửi lại yêu cầu tạo. Vui lòng tra cứu hồ sơ có sẵn để tiếp tục phục vụ.</p>}
     </fieldset></form> : <>
       <dl><dt>Mã hội viên</dt><dd>{member.memberCode}</dd><dt>Họ tên</dt><dd>{member.fullName}</dd>
-        <dt>Số điện thoại</dt><dd>{member.phone}</dd><dt>Tài khoản</dt><dd>{member.accountId ?? 'Chưa liên kết'}</dd></dl>
+        <dt>Số điện thoại</dt><dd>{member.phone}</dd><dt>Tài khoản</dt><dd>{member.accountId ? 'Đã liên kết' : 'Chưa liên kết'}</dd></dl>
       <a href={member.id}>Xem và chỉnh sửa hồ sơ</a>
       {!member.accountId && <><h3>Liên kết tài khoản sau đối chiếu</h3>
         <MemberAccountLink key={member.version} member={member} onReloaded={setMember} onLinked={saved => {

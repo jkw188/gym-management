@@ -2,7 +2,7 @@
 // Nút "Xác nhận đã dạy" chỉ hiện theo permittedActions của server; giờ, quyền và quota do server kiểm, trang không tự tính.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
-import { formatAsOf, formatDate, formatRange, todayInVietnam } from './pt-booking-format';
+import { addDays, formatAsOf, formatDate, formatRange, todayInVietnam } from './pt-booking-format';
 import { ptBookingsApi, type PtBookingStatus, type TrainerBooking } from './pt-bookings.api';
 import { Icon } from '../../components/Icon';
 
@@ -17,9 +17,9 @@ const errorMessage = (error: unknown, fallback: string) => (error instanceof Api
 type Notice = { kind: 'success' | 'error'; text: string } | null;
 
 export function TrainerBookingsPage() {
-  // Mặc định xem hôm nay theo giờ VN.
+  // Mặc định xem 7 ngày tính từ hôm nay (giờ VN) để PT thấy cả lịch sắp tới, không chỉ hôm nay.
   const [fromDate, setFromDate] = useState(todayInVietnam);
-  const [toDate, setToDate] = useState(todayInVietnam);
+  const [toDate, setToDate] = useState(() => addDays(todayInVietnam(), 6));
   const [items, setItems] = useState<TrainerBooking[] | null>(null);
   const [loadError, setLoadError] = useState('');
 

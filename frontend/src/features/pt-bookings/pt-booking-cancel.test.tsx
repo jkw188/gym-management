@@ -49,6 +49,7 @@ const ptMembership = (reserved: number) => ({
 let snapshot: AuthSnapshot;
 let bookings: Booking[];
 let reserved: number;
+let slots: Record<string, unknown>[];
 let posts: PostCall[];
 let onPost: (call: PostCall) => Promise<unknown>;
 let requestSpy: ReturnType<typeof vi.fn>;
@@ -63,11 +64,18 @@ async function fakeServer(path: string, init: RequestInit = {}): Promise<unknown
     posts.push(call);
     return onPost(call);
   }
+  // Đặt lịch (US-28) – chỉ dùng trong test "đặt rồi hủy" của phần sửa lỗi chạy thử.
+  if (init.method === 'POST' && route === '/me/pt-bookings') {
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    bookings = [booking({ startAt: String(body.startAt), endAt: plus1h(String(body.startAt)) })];
+    slots = [];
+    return { ...booking({ startAt: String(body.startAt) }), memberId: 'e'.repeat(24), notificationState: 'STORED' };
+  }
   if (init.method && init.method !== 'GET') throw new Error(`Không có trong spec: ${init.method} ${path}`);
   if (route === '/me/pt-bookings') return { memberLinked: true, ...page(bookings) };
   if (route === '/me/pt-trainers') return page([trainerA]);
   const match = /^\/me\/pt-trainers\/([^/]+)\/availability$/.exec(route);
-  if (match) return { trainerId: match[1], memberLinked: true, asOf, slots: [] };
+  if (match) return { trainerId: match[1], memberLinked: true, asOf, slots };
   if (route === '/me/memberships') return { memberLinked: true, ...page([ptMembership(reserved)]) };
   if (route.startsWith('/me/notifications')) return { items: [], unreadCount: 0, asOf };
   throw new Error(`Đường dẫn không có trong spec: ${path}`);
@@ -80,6 +88,7 @@ beforeEach(() => {
   snapshot = { status: 'authenticated', user: member };
   bookings = [booking()];
   reserved = 1;
+  slots = [];
   posts = [];
   onPost = async () => {
     // Server commit: buổi chuyển CANCELLED, quota giữ chỗ giảm 1 trong lần tải lại sau.
@@ -323,5 +332,39 @@ describe('US-29 bước 3: Member hủy buổi PT trên trang /member/pt-booking
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts[1].body.version).toBe(1);
     expect(posts[1].key).not.toBe(posts[0].key);
+  });
+});
+
+// Sửa lỗi chạy thử: đặt lịch xong rồi hủy thì câu "Đã đặt lịch…" cũ phải mất, chỉ còn câu "Đã hủy lịch…".
+describe('Sửa lỗi chạy thử: thông báo sau khi đặt rồi hủy', () => {
+  it('đặt lịch thành công rồi hủy thành công → chỉ còn "Đã hủy lịch…", không còn chữ "Đã đặt lịch"', async () => {
+    bookings = [];
+    slots = [{ shiftId: 'c'.repeat(24), startAt: START, endAt: plus1h(START), location: 'Phòng PT 1', bookable: true }];
+    renderPage();
+
+    // Chọn PT, ngày 25/11/2026, gói rồi đặt slot 09:00–10:00.
+    const panel = await screen.findByRole('region', { name: 'Đặt lịch PT' });
+    const trainerSelect = await within(panel).findByLabelText('Chọn PT');
+    await within(trainerSelect).findByRole('option', { name: trainerA.displayName });
+    await userEvent.selectOptions(trainerSelect, trainerA.displayName);
+    fireEvent.change(within(panel).getByLabelText('Ngày'), { target: { value: '2026-11-25' } });
+    const planSelect = within(panel).getByLabelText('Gói PT');
+    // Server giả của file này trả cùng gói cho cả lần lọc CURRENT và SCHEDULED nên có thể có 2 option trùng tên → chọn theo id gói.
+    await within(planSelect).findAllByRole('option', { name: 'PT 10 buổi' });
+    await userEvent.selectOptions(planSelect, MEMBERSHIP_ID);
+    await userEvent.click(await screen.findByRole('button', { name: /09:00\s*[–-]\s*10:00/ }));
+    const bookDialog = await screen.findByRole('region', { name: 'Xác nhận đặt lịch' });
+    await userEvent.click(within(bookDialog).getByRole('button', { name: 'Xác nhận đặt' }));
+    await waitFor(() => expect(screen.getAllByRole('status').some(node => /Đã đặt lịch/.test(node.textContent ?? ''))).toBe(true));
+
+    // Hủy buổi vừa đặt.
+    const card = await bookingCard();
+    await userEvent.click(await within(card).findByRole('button', { name: 'Hủy lịch' }));
+    const dialog = await confirmRegion();
+    fireEvent.change(within(dialog).getByLabelText('Lý do hủy'), { target: { value: REASON } });
+    await userEvent.click(confirmButton(dialog));
+
+    await waitFor(() => expect(screen.getAllByRole('status').some(node => /Đã hủy lịch/.test(node.textContent ?? ''))).toBe(true));
+    expect(screen.queryByText(/Đã đặt lịch/)).toBeNull();
   });
 });

@@ -3,14 +3,16 @@
 // Quota, asOf, bookable, cancelAllowed lấy nguyên từ server, React không tự tính (US-27-TC12, US-29-TC02).
 // US-65 bước 3: nút "Đánh giá"/"Xem đánh giá" theo reviewState của server; form đánh giá nằm ở PtReviewPanel.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import type { MyMembership } from '../memberships/memberships.api';
+import { serviceRegistrationsApi } from '../service-registrations/service-registrations.api';
 import { useAccountId } from '../notifications/inbox-signals';
 import {
   isValidCancelReason, ptBookingsApi, type BookingFilter, type CancelBookingInput, type CreateBookingInput, type MyPtBooking,
   type PtAvailability, type PtBookingStatus, type PtSlot, type PtTrainer, type SlotReason,
 } from './pt-bookings.api';
-import { formatAsOf, formatDate, formatRange, STATUS_LABELS } from './pt-booking-format';
+import { addDays, formatAsOf, formatDate, formatRange, STATUS_LABELS } from './pt-booking-format';
 import { Icon } from '../../components/Icon';
 import { PtReviewPanel, type ReviewMode } from './PtReviewPanel';
 import { subscribeClassChanges } from '../classes/class-signals';
@@ -25,11 +27,15 @@ const REASON_LABELS: Record<SlotReason, string> = {
 // Xem giờ trống trong 1, 3, 7 hoặc 14 ngày kể từ ngày đã chọn (mặc định 1 ngày như spec US-27).
 const SPAN_OPTIONS = [1, 3, 7, 14];
 
-// Cộng n ngày vào chuỗi "YYYY-MM-DD" (tính theo UTC để không lệch múi giờ), ví dụ ("2026-11-30", 2) → "2026-12-02".
-function addDays(day: string, days: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+// Có yêu cầu mua gói PT (số buổi > 0) đang chờ thu tiền không? Chỉ để chọn câu hướng dẫn;
+// lỗi tải thì coi như không có, vẫn hiện câu "liên hệ quầy" như cũ.
+async function findPendingPtSale(): Promise<boolean> {
+  try {
+    const sales = await serviceRegistrationsApi.listMySales();
+    return sales.items.some(sale => sale.status === 'PENDING' && (sale.sessionsQuota ?? 0) > 0);
+  } catch {
+    return false;
+  }
 }
 
 // Nhóm slot theo ngày hiển thị (giữ thứ tự server trả), để xem nhiều ngày không bị lẫn.
@@ -105,6 +111,8 @@ export function PtBookingsPage() {
   // Danh mục PT và gói PT dùng được.
   const [trainers, setTrainers] = useState<PtTrainer[]>([]);
   const [plans, setPlans] = useState<{ memberLinked: boolean; asOf: string; items: MyMembership[] } | null>(null);
+  // true khi chưa có gói PT dùng được nhưng có yêu cầu mua gói PT đang chờ nhân viên thu tiền (US-18).
+  const [hasPendingPtSale, setHasPendingPtSale] = useState(false);
   const [baseError, setBaseError] = useState('');
 
   // Lựa chọn của Member và slot của lựa chọn đó.
@@ -164,10 +172,13 @@ export function PtBookingsPage() {
     setBaseError('');
     try {
       const [trainerPage, usablePlans] = await Promise.all([ptBookingsApi.listTrainers(), ptBookingsApi.listUsablePtMemberships()]);
+      // Chưa có gói PT dùng được thì xem có yêu cầu mua gói PT đang chờ thu tiền không.
+      const pendingPtSale = usablePlans.items.length === 0 ? await findPendingPtSale() : false;
       // Kết quả của lần tải cũ (ví dụ của account trước) về muộn thì bỏ qua, không hiện gói/số buổi của người khác.
       if (loadNumber !== latestBase.current) return;
       setTrainers(trainerPage.items);
       setPlans(usablePlans);
+      setHasPendingPtSale(pendingPtSale);
     } catch (error) {
       if (loadNumber === latestBase.current) setBaseError(errorMessage(error, 'Không tải được danh sách PT và gói tập.'));
     }
@@ -191,6 +202,7 @@ export function PtBookingsPage() {
   useEffect(() => {
     setBookings(null);
     setPlans(null);
+    setHasPendingPtSale(false);
     setTrainers([]);
     setTrainerId('');
     setMembershipId('');
@@ -281,6 +293,8 @@ export function PtBookingsPage() {
       // Thành công: bỏ key, đóng bảng xác nhận; trạng thái thẻ, quota và giờ trống hiện theo số server sau khi tải lại.
       pendingCancelKey.current = null;
       setCancelTarget(null);
+      // Bỏ câu "Đã đặt lịch…" của lần đặt trước để không hiện song song với câu "Đã hủy lịch…".
+      setBookSuccess('');
       setCancelSuccess(`Đã hủy lịch ${formatRange(cancelTarget.startAt, cancelTarget.endAt)} ngày ${formatDate(cancelTarget.startAt)}.`);
       await refreshAll();
     } catch (error) {
@@ -401,7 +415,9 @@ export function PtBookingsPage() {
               ? `Đang xem giờ trống ngày ${formatDate(`${day}T00:00:00+07:00`)}.`
               : `Đang xem giờ trống từ ${formatDate(`${day}T00:00:00+07:00`)} đến ${formatDate(`${addDays(day, spanDays - 1)}T00:00:00+07:00`)} (${spanDays} ngày).`
             : 'Chọn "Ngày" là ngày bắt đầu, rồi chọn xem bao nhiêu ngày tính từ ngày đó.'}</p>
-          {plans && !notLinked && plans.items.length === 0 && <p>Bạn chưa có gói PT nào đang dùng được. Vui lòng liên hệ quầy để mua gói PT.</p>}
+          {plans && !notLinked && plans.items.length === 0 && (hasPendingPtSale
+            ? <p>Yêu cầu mua gói PT của bạn đang chờ nhân viên xác nhận thu tiền. Gói có hiệu lực sau khi thu đủ, khi đó bạn đặt lịch được. <Link to="/member/service-registrations">Xem yêu cầu mua gói</Link></p>
+            : <p>Bạn chưa có gói PT nào đang dùng được. Vui lòng liên hệ quầy để mua gói PT.</p>)}
 
           {/* US-27-TC12: số buổi lấy nguyên từ server (US-17), không đếm từ lịch đang thấy vì lịch có phân trang. */}
           {selectedPlan && plans && <div className="quota">

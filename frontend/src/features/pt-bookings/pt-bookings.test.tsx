@@ -58,6 +58,8 @@ let bookingsTotal: number | null;
 let memberships: Membership[];
 let availability: (trainerId: string, params: URLSearchParams) => Slot[];
 let failNext: Error | null;
+let sales: Record<string, unknown>[];
+let salesError: Error | null;
 let requestSpy: ReturnType<typeof vi.fn>;
 
 const page = <T,>(items: T[], params: URLSearchParams, total = items.length) => {
@@ -86,6 +88,11 @@ async function fakeServer(path: string, init: RequestInit = {}): Promise<unknown
     return { memberLinked, ...page(items, params) };
   }
   if (route.startsWith('/me/notifications')) return { items: [], unreadCount: 0, asOf };
+  // Sửa lỗi chạy thử: yêu cầu mua gói (US-18) để trang nhận ra gói PT đang chờ thu tiền.
+  if (route === '/me/service-sales') {
+    if (salesError) throw salesError;
+    return page(sales, params);
+  }
   throw new Error(`Đường dẫn không có trong spec US-27: ${path}`);
 }
 
@@ -97,6 +104,8 @@ beforeEach(() => {
   memberships = [ptMembership('m1', 'PT 10 buổi')];
   availability = () => [];
   failNext = null;
+  sales = [];
+  salesError = null;
   vi.spyOn(apiClient, 'getSnapshot').mockImplementation(() => snapshot);
   vi.spyOn(apiClient, 'subscribe').mockImplementation(() => () => {});
   requestSpy = vi.fn(fakeServer);
@@ -340,5 +349,46 @@ describe('US-27 bước 3: trang /member/pt-bookings', () => {
     await choose(trainerA.displayName, DAY);
 
     expect(await slotButton('08:10', '09:10')).toBeDefined();
+  });
+});
+
+// Sửa lỗi chạy thử: chưa có gói PT dùng được nhưng đã gửi yêu cầu mua gói PT (US-18) đang chờ thu tiền
+// → hướng dẫn chờ nhân viên thu tiền + link xem yêu cầu, thay cho câu "liên hệ quầy".
+describe('Sửa lỗi chạy thử: nhắc yêu cầu mua gói PT đang chờ thu tiền', () => {
+  const gymOnly = () => [ptMembership('g1', 'GYM 3 tháng', { kind: 'GYM', sessionsQuota: 0, sessionsUsed: 0, sessionsReserved: 0, sessionsAvailable: 0 })];
+  const sale = (extra: Record<string, unknown> = {}) => ({
+    id: 's1', transactionId: 't1', status: 'PENDING', planName: 'PT 10 buổi', startDate: '2026-11-25', endDate: '2027-01-24',
+    sessionsQuota: 10, channel: 'SELF_SERVICE', canCancel: true, ...extra,
+  });
+
+  it('có sale PENDING với sessionsQuota > 0 → "đang chờ nhân viên xác nhận thu tiền" + link "Xem yêu cầu mua gói"', async () => {
+    memberships = gymOnly();
+    sales = [sale()];
+    renderPage();
+
+    expect(await screen.findByText(/đang chờ nhân viên xác nhận thu tiền/)).toBeDefined();
+    const link = screen.getByRole('link', { name: 'Xem yêu cầu mua gói' });
+    expect(link.getAttribute('href')).toBe('/member/service-registrations');
+    expect(screen.queryByText(/Vui lòng liên hệ quầy để mua gói PT/)).toBeNull();
+  });
+
+  it('sale PENDING nhưng sessionsQuota = 0 (gói GYM) → vẫn "Vui lòng liên hệ quầy để mua gói PT"', async () => {
+    memberships = gymOnly();
+    sales = [sale({ planName: 'GYM 3 tháng', sessionsQuota: 0 })];
+    renderPage();
+
+    expect(await screen.findByText(/Vui lòng liên hệ quầy để mua gói PT/)).toBeDefined();
+    expect(screen.queryByText(/đang chờ nhân viên xác nhận thu tiền/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Xem yêu cầu mua gói' })).toBeNull();
+  });
+
+  it('GET /me/service-sales lỗi → vẫn "Vui lòng liên hệ quầy để mua gói PT", không báo lỗi trang', async () => {
+    memberships = gymOnly();
+    salesError = new ApiError('Lỗi', 503, 'req-1');
+    renderPage();
+
+    expect(await screen.findByText(/Vui lòng liên hệ quầy để mua gói PT/)).toBeDefined();
+    expect(screen.queryByText(/đang chờ nhân viên xác nhận thu tiền/)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

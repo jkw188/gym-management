@@ -3,7 +3,7 @@
 // giữ key khi mất phản hồi, 409 tải lại danh sách, buổi hoàn tất hiện giờ buổi và giờ xác nhận riêng (giờ VN), route chỉ TRAINER (TC15, F05, UI mục 3).
 // Hợp đồng test đặt ra cho Builder (US-64 bước 4, theo đoạn UI mục 3 và GET /api/me/trainer-bookings bản 1.1 của spec):
 //   File frontend/src/features/pt-bookings/TrainerBookingsPage.tsx, export TrainerBookingsPage; gọi API qua apiClient (pt-bookings.api.ts).
-//   Trang có tiêu đề "Buổi dạy của tôi", hai ô <input type="date"> nhãn "Từ ngày", "Đến ngày" (mặc định hôm nay theo giờ VN).
+//   Trang có tiêu đề "Buổi dạy của tôi", hai ô <input type="date"> nhãn "Từ ngày", "Đến ngày" (mặc định từ hôm nay đến hôm nay + 6 ngày, giờ VN – sửa lỗi chạy thử).
 //   Tải GET /me/trainer-bookings?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD; đổi ngày thì tải lại với ngày mới.
 //   Vùng <section aria-labelledby> tên "Danh sách buổi dạy": mỗi buổi một <article> có tên hội viên, giờ buổi "HH:mm–HH:mm dd/mm/yyyy" (giờ VN)
 //     và nhãn trạng thái (BOOKED "Đã đặt", COMPLETED "Đã hoàn tất", CANCELLED "Đã hủy"). Không có buổi → chữ "Chưa có buổi dạy".
@@ -122,6 +122,23 @@ describe('US-64 bước 4: danh sách buổi dạy của PT', () => {
     expect(params.get('toDate')).toMatch(DATE);
     expect(screen.getByLabelText('Từ ngày')).toBeDefined();
     expect(screen.getByLabelText('Đến ngày')).toBeDefined();
+  });
+
+  it('Sửa lỗi chạy thử: mặc định tải 7 ngày từ hôm nay giờ VN (fromDate = hôm nay, toDate = hôm nay + 6), qua cả năm mới', async () => {
+    // 20:00 UTC ngày 31/12/2026 = 03:00 ngày 01/01/2027 giờ VN. Chỉ giả Date để waitFor/findBy vẫn chạy timer thật.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T20:00:00.000Z'));
+    try {
+      renderPage();
+      await waitFor(() => expect(listCalls().length).toBeGreaterThan(0));
+      const params = new URLSearchParams(listCalls()[0].split('?')[1]);
+      expect(params.get('fromDate')).toBe('2027-01-01');
+      expect(params.get('toDate')).toBe('2027-01-07');
+      expect((screen.getByLabelText('Từ ngày') as HTMLInputElement).value).toBe('2027-01-01');
+      expect((screen.getByLabelText('Đến ngày') as HTMLInputElement).value).toBe('2027-01-07');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('US-64-TC15: đổi "Từ ngày"/"Đến ngày" → tải lại với ngày mới', async () => {
