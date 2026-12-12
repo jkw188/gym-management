@@ -300,3 +300,25 @@ describe('US-29 bước 3: route /staff/pt-bookings', () => {
     expect(requestSpy.mock.calls.map(call => String(call[0])).filter(path => path.startsWith('/pt-bookings'))).toHaveLength(0);
   });
 });
+
+describe('US-64-F03: nhắc buổi quá giờ chưa xác nhận trên trang hỗ trợ', () => {
+  // START là 25/11/2026, đã qua so với thời điểm chạy test → buổi BOOKED này đã quá giờ.
+  it('buổi BOOKED đã hết giờ → hiện nhãn "Quá giờ chưa xác nhận"', async () => {
+    const results = await search();
+    expect(await within(results).findByText('Quá giờ chưa xác nhận')).toBeTruthy();
+  });
+
+  it('buổi BOOKED chưa tới giờ → không hiện nhãn', async () => {
+    current = item({ startAt: '2099-01-01T02:00:00.000Z', endAt: '2099-01-01T03:00:00.000Z' });
+    const results = await search();
+    await within(results).findByRole('article');
+    expect(within(results).queryByText('Quá giờ chưa xác nhận')).toBeNull();
+  });
+
+  it('buổi đã hoàn thành dù đã qua giờ → không hiện nhãn', async () => {
+    current = item({ status: 'COMPLETED' });
+    const results = await search();
+    await within(results).findByRole('article');
+    expect(within(results).queryByText('Quá giờ chưa xác nhận')).toBeNull();
+  });
+});

@@ -14,6 +14,11 @@ import { Icon } from '../../components/Icon';
 
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
+// US-64-F03: buổi vẫn "Đã đặt" mà đã hết giờ học → PT chưa xác nhận, Staff/Admin cần xử lý (hủy hỗ trợ hoặc xác nhận thay).
+// Chỉ dùng để HIỂN THỊ nhắc nhở; quyết định hủy/xác nhận vẫn do server kiểm.
+const isOverdue = (booking: { status: PtBookingStatus; endAt: string }) =>
+  booking.status === 'BOOKED' && Date.parse(booking.endAt) <= Date.now();
+
 export function SupportPtBookingsPage() {
   const bookingId = useRecordId('bookingId');
   const memberId = useRecordId('memberId');
@@ -174,6 +179,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
                 <p>PT: {item.trainerName}</p>
                 <p>{formatDate(item.startAt)} · {formatRange(item.startAt, item.endAt)}</p>
                 <p><span>{STATUS_LABELS[item.status]}</span></p>
+                {isOverdue(item) && <p className="review-warning">Quá giờ chưa xác nhận</p>}
                 <button type="button" disabled={cancelling} onClick={() => openDetail(item.id)}>Chi tiết</button>
               </article>)}
               {results.totalPages > 1 && <p className="pagination">
@@ -209,7 +215,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
             </ul>
             <div className="user-actions">
               <OperationsRecordLink record="member" id={detail.memberId}>Mở hồ sơ hội viên</OperationsRecordLink>
-              {(detail.status === 'COMPLETED' || detail.status === 'BOOKED' && Date.parse(detail.endAt) <= Date.now()) &&
+              {(detail.status === 'COMPLETED' || isOverdue(detail)) &&
                 <OperationsRecordLink record="bookingCorrection" id={detail.id}>Mở đối chiếu xác nhận buổi PT</OperationsRecordLink>}
             </div>
             {/* US-29-F02, TC05: buổi BOOKED được hủy hỗ trợ kể cả sát giờ hoặc đã qua giờ; S04 không có nút hoàn tất buổi. */}
