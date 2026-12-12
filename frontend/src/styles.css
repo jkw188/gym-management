@@ -411,8 +411,8 @@ button:has(> .icon-label > .sr-only) { padding: 0 10px; line-height: 0; }
 
 /* Nút chính và link dạng nút: tô phẳng một màu (--gradient giờ là màu xanh phẳng), không nổi lên, không bóng khi rê chuột. */
 button, .button-link { border-radius: var(--radius-sm); }
-button:not(.secondary):not(.back-button):not(.month-event):not(.month-more):not(.bell-item):not(.notification-item):not(.close-x):not(.cancel-open):not(.nav-group-title):not(.menu-toggle):not(.logout-button):not(.danger):not([aria-pressed]) { border-color: transparent; background: var(--gradient); }
-button:not(.secondary):not(.back-button):not(.month-event):not(.month-more):not(.bell-item):not(.notification-item):not(.close-x):not(.cancel-open):not(.nav-group-title):not(.menu-toggle):not(.logout-button):not(.danger):not([aria-pressed]):hover:not(:disabled) { border-color: transparent; background: var(--ink-2); }
+button:not(:where(.chatbot-widget button)):not(.secondary):not(.back-button):not(.month-event):not(.month-more):not(.bell-item):not(.notification-item):not(.close-x):not(.cancel-open):not(.nav-group-title):not(.menu-toggle):not(.logout-button):not(.danger):not([aria-pressed]) { border-color: transparent; background: var(--gradient); }
+button:not(:where(.chatbot-widget button)):not(.secondary):not(.back-button):not(.month-event):not(.month-more):not(.bell-item):not(.notification-item):not(.close-x):not(.cancel-open):not(.nav-group-title):not(.menu-toggle):not(.logout-button):not(.danger):not([aria-pressed]):hover:not(:disabled) { border-color: transparent; background: var(--ink-2); }
 .button-link:not(.secondary-link) { background: var(--gradient); }
 .button-link:not(.secondary-link):hover { background: var(--ink-2); }
 

@@ -1,0 +1,82 @@
+[
+  {
+    "sourceId": "us69-plan-selection",
+    "title": "Cách chọn gói tập cho người mới",
+    "author": "Nhóm Gym Management • US-69",
+    "sourceUri": "docs/PM/ADVANCED SPRINT/[GM]Requirement_US-69_Chatbot_RAG_V1.0.docx#US-69-F01",
+    "effectiveAt": "2026-12-06",
+    "version": 1,
+    "audience": "PUBLIC",
+    "content": "Để tư vấn gói tập cho người mới, làm rõ mục tiêu tăng cơ, giảm mỡ hay duy trì, kinh nghiệm, thời gian có thể tập, ngân sách và nhu cầu có huấn luyện viên. Người muốn tự tập có thể xem nhóm gói Gym; người muốn được kèm riêng có thể xem nhóm gói PT rồi so sánh quyền lợi đang hiển thị. Hỏi lại tiêu chí còn thiếu nếu chưa thể đề xuất phù hợp.\n\nChỉ giới thiệu gói đang bán và có quyền lợi phù hợp với nhu cầu đã nêu. Giá, thời hạn, số buổi, quyền lợi cụ thể và điều kiện đăng ký lấy từ danh mục hiện tại. Nếu không có gói khớp, có thể hỏi người dùng muốn điều chỉnh ngân sách hoặc loại gói để tìm lại."
+  },
+  {
+    "sourceId": "us69-plan-registration",
+    "title": "Xem quyền lợi và đăng ký gói tập",
+    "author": "Nhóm Gym Management • US-69",
+    "sourceUri": "docs/PM/ADVANCED SPRINT/[GM]Requirement_US-69_Chatbot_RAG_V1.0.docx#US-69-F03",
+    "effectiveAt": "2026-12-06",
+    "version": 1,
+    "audience": "PUBLIC",
+    "content": "Khách chưa đăng nhập có thể xem tư vấn và danh mục gói công khai. Để đăng ký gói đã chọn, người dùng cần đăng nhập rồi thực hiện thủ tục ở màn hình đăng ký dịch vụ. Hệ thống kiểm lại giá và điều kiện đăng ký tại thời điểm thao tác.\n\nThông tin quyền lợi, thời hạn và số buổi khác nhau theo gói. Đối chiếu chi tiết gói đang bán trước khi chọn. Chatbot giải thích lựa chọn nhưng không tự tạo đơn, thu tiền hoặc đặt lịch tập."
+  },
+  {
+    "sourceId": "us69-acsm-strength-start",
+    "title": "Bắt đầu tập sức mạnh để tăng cơ",
+    "author": "American College of Sports Medicine",
+    "sourceUri": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/",
+    "effectiveAt": "2026-03-05",
+    "version": 1,
+    "audience": "PUBLIC",
+    "content": "Với người trưởng thành khỏe mạnh mới tập, tập sức mạnh đều đặn cho các nhóm cơ chính là bước khởi đầu để tăng cơ và cải thiện sức mạnh. Chọn hình thức dễ duy trì như máy tập, tạ, dây kháng lực hoặc bài tập với trọng lượng cơ thể. Bắt đầu với mức thử thách phù hợp khả năng và tăng dần khối lượng tập khi đã quen.\n\nCó thể trao đổi thêm về kinh nghiệm, số ngày rảnh và thiết bị sẵn có để định hướng cách bắt đầu. Một buổi tập đến kiệt sức không phải điều kiện bắt buộc để đạt tiến bộ. Kết quả còn tùy mức độ đều đặn và khả năng thích nghi của mỗi người."
+  },
+  {
+    "sourceId": "us69-who-diet-foundations",
+    "title": "Nguyên tắc ăn uống lành mạnh",
+    "author": "Tổ chức Y tế Thế giới (WHO)",
+    "sourceUri": "https://www.who.int/en/news-room/fact-sheets/detail/healthy-diet",
+    "effectiveAt": "2026-12-06",
+    "version": 1,
+    "audience": "PUBLIC",
+    "content": "Chế độ ăn lành mạnh cần đáp ứng nhu cầu dinh dưỡng, cân bằng, có chừng mực và đa dạng. Có thể chọn thực phẩm theo thói quen và điều kiện chuẩn bị, ưu tiên thực phẩm ít chế biến.\n\nRau, trái cây, đậu và ngũ cốc nguyên hạt giúp tăng sự đa dạng và bổ sung chất xơ. Có thể luân phiên nguồn thực phẩm thay vì dựa vào một nhóm duy nhất. Cách ăn phù hợp còn phụ thuộc mức vận động, nhu cầu và bối cảnh từng người."
+  },
+  {
+    "sourceId": "us69-who-food-choices",
+    "title": "Chọn chất bột đường, chất béo và đồ uống",
+    "author": "Tổ chức Y tế Thế giới (WHO)",
+    "sourceUri": "https://www.who.int/en/news-room/fact-sheets/detail/healthy-diet",
+    "effectiveAt": "2026-12-06",
+    "version": 1,
+    "audience": "PUBLIC",
+    "content": "Khi chọn nguồn carbohydrate, ưu tiên ngũ cốc nguyên hạt, rau, trái cây và các loại đậu. Có thể dùng trái cây nguyên quả thay cho nước ép vì nước ép cũng có đường tự do. Hạn chế đồ uống có thêm đường.\n\nƯu tiên nguồn chất béo không bão hòa như cá, hạt và dầu thực vật phù hợp thay cho thực phẩm nhiều chất béo bão hòa hoặc chất béo chuyển hóa. Chọn thực phẩm và cách chế biến để giảm lượng muối, đường tự do và chất béo chuyển hóa trong chế độ ăn."
+  },
+  {
+    "sourceId": "us69-issn-protein-training",
+    "title": "Vai trò của protein khi tập tăng cơ",
+    "author": "Jäger và cộng sự • ISSN",
+    "sourceUri": "https://pubmed.ncbi.nlm.nih.gov/28642676/",
+    "effectiveAt": "2017-06-20",
+    "version": 1,
+    "audience": "PUBLIC",
+    "content": "Ở người trưởng thành khỏe mạnh đang tập luyện, bài tập sức mạnh và protein trong chế độ ăn đều hỗ trợ quá trình tổng hợp protein cơ. Định hướng tăng cơ nên kết hợp tập đều với chế độ ăn có nguồn đạm phù hợp.\n\nCó thể nhận protein từ thực phẩm trong các bữa ăn. Thực phẩm bổ sung là một cách thuận tiện trong một số tình huống và không phải điều kiện bắt buộc để bắt đầu. Việc chọn nguồn đạm và cách phân bổ qua các bữa cần xét sở thích, dị ứng, chế độ kiêng và khả năng chuẩn bị bữa."
+  },
+  {
+    "sourceId": "us69-mifflin-resting-energy",
+    "title": "Hiểu đúng năng lượng nghỉ Mifflin–St Jeor",
+    "author": "Mifflin, St Jeor và cộng sự",
+    "sourceUri": "https://pubmed.ncbi.nlm.nih.gov/2305711/",
+    "effectiveAt": "1990-02-01",
+    "version": 1,
+    "audience": "PUBLIC",
+    "content": "Phương trình Mifflin–St Jeor dùng thông tin như tuổi, cân nặng, chiều cao và nhóm công thức để ước tính năng lượng cơ thể sử dụng lúc nghỉ. Kết quả là ước tính, khác với phép đo trực tiếp.\n\nNăng lượng nghỉ chưa bao gồm nhu cầu từ hoạt động hằng ngày và tập luyện. Chỉ số này không phải mục tiêu ăn cá nhân. Muốn chuyển sang mức ăn và phân bổ dưỡng chất cần một phương pháp và chính sách đã duyệt riêng."
+  },
+  {
+    "sourceId": "us69-inbody-confirmed-fields",
+    "title": "Đọc và xác nhận chỉ số InBody",
+    "author": "Nhóm Gym Management • US-69",
+    "sourceUri": "docs/PM/ADVANCED SPRINT/[GM]Requirement_US-69_Chatbot_RAG_V1.0.docx#US-69-I03",
+    "effectiveAt": "2026-12-06",
+    "version": 1,
+    "audience": "PUBLIC",
+    "content": "Sau khi tải ảnh hoặc PDF InBody, đối chiếu số liệu trích xuất với phiếu gốc. Phân biệt phần trăm mỡ với khối lượng mỡ, cơ xương với khối lượng nạc, và năng lượng nghỉ từ thiết bị với lượng ăn mục tiêu. Kiểm tra ngày đo, đơn vị và dấu thập phân trước khi xác nhận.\n\nNếu ô bị mờ, thiếu hoặc mâu thuẫn, sửa theo phiếu hoặc để trống. Luồng tư vấn chỉ dùng số liệu đã xác nhận. Có thể nhập tay, và báo cáo InBody của thiết bị không đủ để chẩn đoán một bệnh."
+  }
+]

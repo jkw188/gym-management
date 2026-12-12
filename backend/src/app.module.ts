@@ -30,6 +30,7 @@ import { TraineesModule } from './modules/trainees/trainees.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { StockModule } from './modules/stock/stock.module';
 import { CartModule } from './modules/cart/cart.module';
+import { ChatbotModule } from './modules/chatbot/chatbot.module';
 
 @Module({
   imports: [
@@ -64,6 +65,7 @@ import { CartModule } from './modules/cart/cart.module';
     TraineesModule,
     ReviewsModule,
     CartModule,
+    ChatbotModule,
   ],
 })
 export class AppModule {}

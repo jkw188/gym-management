@@ -11,9 +11,12 @@
     "build": "nest build",
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
+    "evaluate:chatbot": "npm run build && node scripts/evaluate-chatbot.cjs",
+    "test:us69-files": "npm run build && node --test test/us69-inbody-file.test.cjs",
     "uat": "node scripts/uat.cjs",
     "seed:demo": "npm run build && node scripts/uat.cjs seed-demo",
     "seed:sample": "npm run build && node scripts/seed-sample.cjs",
+    "seed:chatbot-knowledge": "npm run build && node scripts/seed-chatbot-knowledge.cjs",
     "seed:reviews": "npm run build && node scripts/seed-reviews.cjs",
     "seed:pending-reviews": "npm run build && node scripts/seed-reviews.cjs pending",
     "ensure-indexes": "npm run build && node scripts/admin.cjs ensure-indexes",
@@ -55,8 +58,10 @@
     "nodemailer": "10.1.7",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "pdfjs-dist": "6.5.438",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "0.35.6",
     "socket.io": "4.8.3"
   },
   "overrides": {

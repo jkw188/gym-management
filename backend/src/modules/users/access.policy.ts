@@ -100,6 +100,7 @@ export const ACCESS_POLICY = {
   'cart.writeOwn': { name: 'Thêm, sửa, xóa dòng giỏ hàng của mình', roles: ['MEMBER'] },
   'plans.manage':{ name: 'Quản lý gói dịch vụ', roles: ['ADMIN'] },
   'planPolicies.manage': { name: 'Quản lý chính sách gói', roles: ['ADMIN'] },
+  'knowledge.manage': { name: 'Quản lý nguồn tri thức chatbot', roles: ['ADMIN'] },
 } satisfies Record<string, { name: string; roles: RoleCode[] }>;
 
 export type PermissionCode = keyof typeof ACCESS_POLICY;

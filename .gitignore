@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 .cache/
+/backend/.local/
 .env
 .env.*
 !.env.example

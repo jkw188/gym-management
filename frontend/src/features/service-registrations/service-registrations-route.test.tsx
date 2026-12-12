@@ -46,6 +46,20 @@ describe('US-18 bước 3: route /member/service-registrations', () => {
     expect(await screen.findByRole('heading', { name: 'Đăng ký gói tập' })).toBeDefined();
   });
 
+  it('US-69: chọn trước gói chatbot từ danh mục hiện tại và chờ hội viên xem trước', async () => {
+    const id = 'f'.repeat(24);
+    const plan = { id, code: 'GYM69', name: 'Gói Gym thử nghiệm', kind: 'GYM', durationDays: 30,
+      sessionsQuota: 0, price: '350000', benefits: 'Tập Gym', version: 2 };
+    requestSpy.mockImplementation(async (path: string) => path.startsWith('/catalog/plans')
+      ? { items: [plan], page: 1, limit: 20, total: 1, totalPages: 1 } : { memberLinked: true, items: [], unreadCount: 0 });
+    signIn({ status: 'authenticated', user: userOf('MEMBER') });
+    window.history.pushState({}, '', '/member/service-registrations?plan=' + id);
+    render(<App />);
+    const select = await screen.findByRole('combobox', { name: 'Gói tập' }) as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe(id));
+    expect(personalCalls()).not.toContain('/me/service-registrations/preview');
+  });
+
   it.each(['TRAINER', 'STAFF', 'ADMIN'] as const)('US-18-TC02: %s gõ thẳng /member/service-registrations → không mở trang, không gọi API cá nhân', async role => {
     signIn({ status: 'authenticated', user: userOf(role) });
     render(<App />);

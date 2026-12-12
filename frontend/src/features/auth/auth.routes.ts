@@ -12,7 +12,7 @@ export function resolveReturnTo(value: unknown, role: RoleCode): string {
     const parsed = new URL(value, 'https://gym.invalid');
     const allowed = [home,
       // US-40: Member đăng nhập lại được quay về giỏ hàng của mình.
-      ...(role === 'MEMBER' ? ['/member/orders', '/member/cart'] : []),
+      ...(role === 'MEMBER' ? ['/member/orders', '/member/cart', '/member/service-registrations', '/chatbot'] : []),
       ...(role === 'MEMBER' || role === 'TRAINER' ? [`${home}/profile`, `${home}/security`] : [])];
     if (role === 'ADMIN' || role === 'STAFF') {
       const { pinned, groups, account } = operationsNavigation(role, home);
