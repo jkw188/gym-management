@@ -50,6 +50,8 @@ const { TransactionSchema } = require('../dist/modules/payments/schemas/transact
 const { PaymentSchema } = require('../dist/modules/payments/schemas/payment.schema');
 const { PlanPolicySchema } = require('../dist/modules/plans/schemas/plan-policy.schema');
 const { mapError } = require('../dist/common/http/http-error.filter');
+const { CHATBOT_MODELS } = require('../dist/modules/chatbot/chatbot.schema');
+const { KNOWLEDGE_MODELS } = require('../dist/modules/chatbot/knowledge/knowledge.schema');
 
 async function run() {
   // Tests and UAT use explicit configuration; never fill missing test settings from a personal .env.
@@ -75,6 +77,9 @@ async function run() {
       serverSelectionTimeoutMS: 10000, autoIndex: false, autoCreate: false });
     try {
       await connection.asPromise();
+      for (const { name, schema } of [...CHATBOT_MODELS, ...KNOWLEDGE_MODELS]) {
+        await connection.model(name, schema).createIndexes();
+      }
       // US-68 bước 2: backfill payment cũ APPLIED/USER, đổi index payments sang bản APPLIED (phải chạy TRƯỚC EN-02).
       await migrateGatewayPayments(connection);
       // EN-02: preflight duplicates, install constraints, backfill missing BSON Int64 revisions.

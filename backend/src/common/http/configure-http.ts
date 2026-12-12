@@ -26,7 +26,8 @@ export function configureHttp(app: INestApplication): void {
   app.use((req: Request & { requestId?: string }, res: Response, next: NextFunction) => {
     req.requestId = randomUUID();
     res.setHeader('X-Request-Id', req.requestId);
-    if (req.path === '/api/auth' || req.path.startsWith('/api/auth/')) res.setHeader('Cache-Control', 'no-store');
+    if (req.path === '/api/auth' || req.path.startsWith('/api/auth/') ||
+        req.path === '/api/chatbot' || req.path.startsWith('/api/chatbot/')) res.setHeader('Cache-Control', 'no-store');
     next();
   });
   app.enableCors({ origin: config.getOrThrow<string>('frontendOrigin'), credentials: true, exposedHeaders: ['X-Request-Id', 'Retry-After'] });

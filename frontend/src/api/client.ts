@@ -48,14 +48,14 @@ export class ApiClient {
     }
   }
 
-  private async send<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async send<T>(path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<T> {
     if (!/^https?:\/\//.test(this.url) || !this.url.endsWith('/api') || !path.startsWith('/') || path.startsWith('//')) {
       throw new ApiError('Cấu hình VITE_API_BASE_URL phải trỏ đến /api của backend.');
     }
     let response: Response;
     try {
       response = await this.transport.call(globalThis, `${this.url}${path}`, { ...init,
-        signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000) });
+        signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) });
     } catch (error) {
       if (init.signal?.aborted) throw error;
       throw new ApiError('Không kết nối được máy chủ. Vui lòng kiểm tra kết nối và thử lại.');
@@ -157,11 +157,11 @@ export class ApiClient {
 
   // US-67-TC11, TC13: gửi đúng một lần, không refresh rồi gửi lại khi gặp 401.
   // credentials: 'include' để trình duyệt nhận lệnh xóa cookie gym_refresh từ phản hồi.
-  async requestOnce<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async requestOnce<T>(path: string, init: RequestInit = {}, timeoutMs?: number): Promise<T> {
     if (this.snapshot.status === 'loggingOut') throw new ApiError('Đang đăng xuất.');
     const headers = new Headers(init.headers);
     if (this.accessToken) headers.set('Authorization', `Bearer ${this.accessToken}`);
-    return this.send<T>(path, { ...init, headers, credentials: 'include' });
+    return this.send<T>(path, { ...init, headers, credentials: 'include' }, timeoutMs);
   }
 
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {

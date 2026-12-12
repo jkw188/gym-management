@@ -2,6 +2,7 @@
 // xem trước giá do server tính, tạo yêu cầu mua, xem hướng dẫn chờ thu, lịch sử mua và tự hủy yêu cầu đúng quyền.
 // Giá, ngày kết thúc, canCancel, version lấy nguyên từ server; trang không tự tính và không bao giờ gọi confirm-payment (US-18-F03).
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { useAccountId } from '../notifications/inbox-signals';
 import { formatVnd } from '../../utils/money';
@@ -56,6 +57,9 @@ function isUnknownOutcome(error: unknown) {
 
 export function ServiceRegistrationPage() {
   const accountId = useAccountId();
+  const [params] = useSearchParams();
+  const suggestedPlan = params.get('plan');
+  const initialPlan = suggestedPlan && /^[a-f0-9]{24}$/i.test(suggestedPlan) ? suggestedPlan : '';
 
   // Dữ liệu từ server.
   const [plans, setPlans] = useState<PublicPlan[] | null>(null);
@@ -65,7 +69,7 @@ export function ServiceRegistrationPage() {
   const [historyError, setHistoryError] = useState('');
 
   // Form chọn gói/ngày/cách trả.
-  const [planId, setPlanId] = useState('');
+  const [planId, setPlanId] = useState(initialPlan);
   const [startDate, setStartDate] = useState(todayVn);
   const [method, setMethod] = useState<PaymentChoice>('CASH');
   // US-68 D27: chọn VNPAY thì tạo yêu cầu xong tự mở cổng VNPAY.
@@ -152,7 +156,7 @@ export function ServiceRegistrationPage() {
     setPlans(null);
     setMemberLinked(null);
     setHistory(null);
-    setPlanId('');
+    setPlanId(initialPlan);
     setQuote(null);
     setQuotedInput(null);
     setFormError('');
@@ -167,7 +171,7 @@ export function ServiceRegistrationPage() {
     pendingKey.current = null;
     pendingCancelKey.current = null;
     guideLoad.current += 1;
-  }, [accountId]);
+  }, [accountId, initialPlan]);
 
   useEffect(() => { void loadPlans(); }, [loadPlans]);
   useEffect(() => { void loadHistory(); }, [loadHistory]);

@@ -46,6 +46,6 @@ import { MeUpgradesService } from './me-upgrades.service';
   controllers: [SalesController, RenewalsController, UpgradesController, MeSalesController, MeRenewalsController, MeUpgradesController],
   providers: [MeSalesService, MeRenewalsService, MeUpgradesService, SalesRepository, SaleReader, SalesService, RenewalService, RenewalsRepository, SaleActivationService, UpgradeService, UpgradesRepository, UpgradeBookingsAdapter,
     { provide: SaleActivation, useExisting: SaleActivationService }, { provide: ZeroSettlement, useClass: ZeroSettlementService }],
-  exports: [SaleActivation, SalesRepository, RenewalService, RenewalsRepository, UpgradeService],
+  exports: [SaleActivation, SalesRepository, RenewalService, RenewalsRepository, UpgradeService, MeSalesService],
 })
 export class SalesModule {}

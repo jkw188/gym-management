@@ -64,6 +64,7 @@ import { CashFlowReportsPage } from "./features/reports/CashFlowReportsPage";
 import { TrainerPerformancePage } from "./features/reports/TrainerPerformancePage";
 import { ReconciliationQueuePage } from "./features/payments/ReconciliationQueuePage";
 import { VnpayResultPage } from "./features/payments/VnpayResultPage";
+import { ChatbotPage } from "./features/chatbot/ChatbotPage";
 
 export default function App() {
   return (
@@ -95,6 +96,7 @@ export default function App() {
               <Route path="/classes" element={<ClassesPage />} />
               {/* US-13: danh mục gói GYM/PT công khai, KHÔNG bọc ProtectedRoute nên Guest xem được. */}
               <Route path="/services" element={<ServicesPage />} />
+              <Route path="/chatbot" element={null} />
               {/* US-35: cửa hàng bán lẻ công khai, KHÔNG bọc ProtectedRoute nên Guest xem được. */}
               <Route path="/shop" element={<ShopPage />} />
               <Route path="/shop/:id" element={<ProductDetailPage />} />
@@ -404,6 +406,7 @@ export default function App() {
             </Routes>
           </PageFrame>
         </AppLayout>
+        <ChatbotPage />
       </AuthProvider>
     </BrowserRouter>
   );

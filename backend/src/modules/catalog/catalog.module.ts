@@ -16,5 +16,6 @@ import { RETAIL_MODELS } from './retail-catalog.schema';
   imports: [OperationsModule, TransactionModule, MongooseModule.forFeature([{ name: 'Plan', schema: PlanSchema }, ...RETAIL_MODELS])],
   controllers: [CatalogController, RetailCategoriesController, RetailProductsController],
   providers: [CatalogService, CatalogRepository, RetailCatalogRepository, RetailCatalogService],
+  exports: [CatalogService],
 })
 export class CatalogModule {}

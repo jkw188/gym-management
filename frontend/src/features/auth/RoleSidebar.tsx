@@ -19,6 +19,7 @@ const MENUS: Record<Exclude<RoleCode, OperationsRole>, { to: string; label: stri
     // US-17: gói tập, lịch sử mua và chứng từ. US-18: tự đăng ký mua gói. US-27: lịch PT và giờ trống của PT.
     { to: '/member/memberships', label: 'Gói tập của tôi' },
     { to: '/member/service-registrations', label: 'Đăng ký gói tập' },
+    { to: '/chatbot', label: 'Tư vấn gói tập' },
     { to: '/member/pt-bookings', label: 'Lịch PT của tôi' },
     { to: '/member/cart', label: 'Giỏ hàng của tôi' },
     { to: '/member/orders', label: 'Đơn hàng của tôi' },
@@ -54,6 +55,7 @@ function PublicLayout({ children }: { children: ReactNode }) {
       <nav aria-label="Điều hướng chính">
         <NavLink to="/" end>Trang chính</NavLink><NavLink to="/classes">Lịch lớp</NavLink>
         <NavLink to="/services">Gói dịch vụ</NavLink><NavLink to="/shop">Cửa hàng</NavLink>
+        <NavLink to="/chatbot">Tư vấn gói tập</NavLink>
       </nav>
       <HeaderAccount />
     </div></header>
