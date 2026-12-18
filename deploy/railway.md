@@ -14,6 +14,8 @@ Với service có tên mặc định **Mongo Single Replica**, đặt `MONGODB_U
 
 Nếu log báo `Invalid environment variables: MONGODB_URI`, kiểm tra giá trị mà app nhận được. URI private hoàn chỉnh bắt đầu bằng `mongodb://`, trỏ đến hostname `.railway.internal` và chứa đầy đủ thông tin xác thực. Trong trường hợp tham chiếu không được phân giải, có thể chép giá trị đã phân giải của `REPLICA_SET_PRIVATE_URI` trực tiếp vào `MONGODB_URI` trên Railway. Sau khi đổi mật khẩu MongoDB, cập nhật URI đã dán và deploy lại. [Biến tham chiếu Railway](https://docs.railway.com/variables#reference-variables)
 
+Với tài khoản admin do template MongoDB Railway tạo, đặt rõ `authSource=admin`, nhất là khi URI có tên database sau hostname. Nếu URI để trống phần tên database, MongoDB mặc định xác thực trong `admin`. Với tài khoản được tạo trong `gym_uat_demo`, dùng `authSource=gym_uat_demo`. App chọn database nghiệp vụ bằng `MONGODB_DB=gym_uat_demo`. Nếu `ensure-indexes` báo `DATABASE_UNAVAILABLE`, `stage` trong Deploy Logs cho biết lỗi khi kết nối (`connect`) hay khi cài index (`apply-indexes`). `mongoCode=18` là lỗi xác thực và `mongoCode=13` là lỗi quyền. [Tùy chọn xác thực MongoDB](https://www.mongodb.com/docs/manual/reference/connection-string-options/#authentication-options)
+
 Dùng các giá trị demo đã chuẩn bị trong phần [MongoDB và biến môi trường](render.md#mongodb-và-biến-môi-trường) và khai báo trực tiếp ở **Variables** của Railway.
 
 | Biến | Giá trị |
