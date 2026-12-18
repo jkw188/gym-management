@@ -30,14 +30,21 @@ describe('US-66 admin UI', () => {
   it('filters, shows VN time, handles empty/error and reloads without stale data', async () => {
     render(<AdminClassesPage />);
     await screen.findByRole('button', { name: 'Chi tiết Yoga sáng' });
+    expect(screen.getByText('2035-11-16')).toBeDefined();
+    expect(screen.getByText('08:00 – 08:45')).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
+    await screen.findByLabelText('Lọc trạng thái lớp');
+    await waitFor(() => expect(trainersApi.list).toHaveBeenCalled());
     expect(trainersApi.list).toHaveBeenLastCalledWith({ page: 1, limit: 20, q: '' }, expect.any(AbortSignal));
-    expect(screen.getByText('2035-11-16 08:00 – 2035-11-16 08:45')).toBeDefined();
     vi.mocked(adminClassesApi.list).mockResolvedValueOnce(page([]));
     fireEvent.change(screen.getByLabelText('Lọc trạng thái lớp'), { target: { value: 'CANCELLED' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await screen.findByText('Không có lớp nào trong khoảng này.');
     expect(adminClassesApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'CANCELLED', page: 1 }), expect.any(AbortSignal));
     vi.mocked(adminClassesApi.list).mockRejectedValueOnce(new ApiError('DB chưa sẵn sàng', 503));
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Lọc bộ môn'), { target: { value: 'YOGA' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await screen.findByRole('alert'); expect(screen.queryByRole('button', { name: 'Chi tiết Yoga sáng' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' })); await screen.findByText('Yoga sáng');
   });

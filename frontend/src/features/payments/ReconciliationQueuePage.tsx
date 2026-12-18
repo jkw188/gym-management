@@ -1,9 +1,13 @@
 // Tầng giao diện – trang: US-68 bước 9, /staff/payment-attempts – hàng đợi đối soát VNPay Sandbox của Staff/Admin.
 // Hiện attempt chưa rõ quá hạn/cần xử lý tay và case OPEN; nút "Đối soát" nhờ backend hỏi QUERYDR (TC16, TC18).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { formatVnd } from '../../utils/money';
 import { vnpayApi, type ReconciliationItem } from './vnpay.api';
+import { LocalPuzzlerTable } from '../../components/LocalPuzzlerTable';
+import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
 
 // Nhãn tiếng Việt cho lý do mở case (spec mục 4).
 const CASE_LABELS: Record<string, string> = {
@@ -14,8 +18,18 @@ const STATE_LABELS: Record<string, string> = { NONE: 'Chưa lên lịch', SCHEDU
 
 export function ReconciliationQueuePage() {
   const [items, setItems] = useState<ReconciliationItem[] | null>(null);
+  const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const visibleItems = useMemo(() => {
+    const list = items ?? [];
+    const term = search.trim().toLowerCase();
+    if (!term) return list;
+    return list.filter(item =>
+      `${item.attemptId} ${item.transactionId} ${item.status} ${STATE_LABELS[item.reconciliationState] ?? item.reconciliationState} ${item.openCases.map(found => CASE_LABELS[found.cause] ?? found.cause).join(' ')}`
+        .toLowerCase().includes(term));
+  }, [items, search]);
 
   const load = useCallback(async () => {
     try {
@@ -42,16 +56,25 @@ export function ReconciliationQueuePage() {
 
   return <section aria-labelledby="reconciliation-queue">
     <h2 id="reconciliation-queue">Hàng đợi đối soát VNPay</h2>
-    <p className="hint">Môi trường thử nghiệm VNPAY Sandbox. Chỉ backend xác nhận đã thu; nút Đối soát hỏi lại cổng (QUERYDR).</p>
     {error && <p role="alert">{error}</p>}
-    {items?.length === 0 && <p>Không có lần thanh toán cần đối soát.</p>}
-    {items?.map(item => <article key={item.attemptId} aria-label={item.attemptId} className="card">
-      <p>Lần thanh toán {item.attemptId} · Giao dịch {item.transactionId}</p>
-      <p>Số tiền: {formatVnd(item.expectedAmount)} · Trạng thái: {item.status} · {STATE_LABELS[item.reconciliationState] ?? item.reconciliationState}</p>
-      {item.openCases.length > 0 && <ul>
-        {item.openCases.map(found => <li key={found.caseId}>{CASE_LABELS[found.cause] ?? found.cause}</li>)}
-      </ul>}
-      <button type="button" disabled={busyId !== null} onClick={() => void reconcile(item.attemptId)}>Đối soát</button>
-    </article>)}
+    <div className="gm-desk-list">
+      <div className="jk-filter-bar">
+        <div className="jk-filter-search">
+          <SearchField label="Tìm lần thanh toán" placeholder="Mã lần thanh toán, giao dịch hoặc lý do" value={search} onChange={event => setSearch(event.target.value)} />
+        </div>
+      </div>
+      <LocalPuzzlerTable items={visibleItems} label="Hàng đợi đối soát VNPay"
+        loading={items === null && !error}
+        emptyText={items !== null && visibleItems.length === 0 ? (items.length === 0 ? 'Không có lần thanh toán cần đối soát.' : 'Không có lần thanh toán phù hợp.') : undefined}
+        headers={['Lần thanh toán', 'Giao dịch', 'Số tiền', 'Trạng thái', 'Đối soát', 'Lý do', 'Thao tác']}
+        row={item => <tr key={item.attemptId} aria-label={item.attemptId}>
+          <td>{item.attemptId}</td><td>{item.transactionId}</td><td>{formatVnd(item.expectedAmount)}</td>
+          <td><StatusChip tone={item.status === 'SUCCEEDED' ? 'good' : item.status === 'FAILED' ? 'bad' : 'warn'}>{item.status}</StatusChip></td>
+          <td><StatusChip tone={item.reconciliationState === 'RESOLVED' ? 'good' : item.reconciliationState === 'MANUAL' ? 'bad' : 'info'}>{STATE_LABELS[item.reconciliationState] ?? item.reconciliationState}</StatusChip></td>
+          <td>{item.openCases.map(found => CASE_LABELS[found.cause] ?? found.cause).join(' · ') || '—'}</td>
+          <td><button type="button" className="gm-row-link" aria-label={`Đối soát ${item.attemptId}`} disabled={busyId !== null}
+            onClick={() => void reconcile(item.attemptId)}>Đối soát <Icon name="next" /></button></td>
+        </tr>} />
+    </div>
   </section>;
 }

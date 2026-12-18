@@ -102,7 +102,7 @@ describe('US-39 F01–05 / TC12: count UI and operation recovery', () => {
     await screen.findByRole('button', { name: `Mở ${row.code}` });
     vi.mocked(api.list).mockResolvedValueOnce(page([]));
     fireEvent.change(screen.getByLabelText('Tìm mã phiếu / chứng từ'), { target: { value: 'COUNT.*' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc phiếu' })); await screen.findByText('Không có phiếu kiểm kê phù hợp.');
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm' })); await screen.findByText('Không có phiếu kiểm kê phù hợp.');
     expect(api.list).toHaveBeenCalledWith(expect.objectContaining({ q: 'COUNT.*', page: 1 }), expect.any(AbortSignal));
     vi.mocked(api.list).mockRejectedValueOnce(new ApiError('Không tải được'));
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại danh sách' })); await screen.findByText('Không tải được');

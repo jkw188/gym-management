@@ -40,7 +40,13 @@ const REVIEWS = [
 
 async function main() {
   const env = process.env;
-  if (env.NODE_ENV === 'production') throw new Error('SAMPLE_SEED_DEV_ONLY');
+  const mongoAuthority = env.MONGODB_URI?.split('://')[1]?.split(/[/?]/)[0]?.split('@').at(-1);
+  if (env.NODE_ENV !== 'development' || (env.DEPLOYMENT_ENV && env.DEPLOYMENT_ENV !== 'development') ||
+      !env.MONGODB_URI?.startsWith('mongodb://') ||
+      !mongoAuthority?.split(',').every(host => /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) ||
+      !/^gym_management(?:_dev(?:_[a-z0-9_]+)?)?$/.test(env.MONGODB_DB ?? '')) {
+    throw new Error('SAMPLE_SEED_LOCAL_DEV_ONLY');
+  }
   const samplePassword = env.SAMPLE_PASSWORD;
   const adminPhone = env.SAMPLE_ADMIN_PHONE || env.SEED_ADMIN_PHONE, adminPassword = env.SAMPLE_ADMIN_PASSWORD || env.SEED_ADMIN_PASSWORD;
   if (!samplePassword || !adminPhone || !adminPassword) throw new Error('Cần SAMPLE_PASSWORD và SAMPLE_ADMIN_PHONE / SAMPLE_ADMIN_PASSWORD trong backend/.env');
@@ -99,8 +105,9 @@ async function main() {
     if (marker?.status === 'COMPLETED') { console.info('Dữ liệu này đã được thêm trước đó, không làm lại.'); return; }
     await db.collection('_seed_markers').updateOne({ _id: MARKER_ID }, { $set: { status: 'RUNNING', startedAt: new Date() } }, { upsert: true });
 
-    const plan = await db.collection('plans').findOne({ code: 'PT_8', status: 'ACTIVE' });
-    if (!plan) throw new Error('Không có gói PT_8 đang bán');
+    const plan = await db.collection('plans').findOne({ code: 'PT_8', status: 'ACTIVE' }) ??
+      await db.collection('plans').findOne({ code: 'PT_24', status: 'ACTIVE' });
+    if (!plan) throw new Error('Không có gói PT mẫu đang bán');
     const trainerIds = [];
     for (const phone of TRAINER_PHONES) {
       const account = await db.collection('accounts').findOne({ phone: toE164(phone) });

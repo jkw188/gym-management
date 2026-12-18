@@ -38,6 +38,7 @@ export interface SupportPtBookingRow extends PtBooking {
 
 // Bộ lọc service đã kiểm: khoảng UTC [from, to) theo ngày VN và các điều kiện tùy chọn.
 export interface SupportBookingFilter {
+  q?: string;
   from: Date;
   to: Date;
   memberId?: Types.ObjectId;

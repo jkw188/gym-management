@@ -39,17 +39,20 @@ export function ForgotPasswordPage() {
     }
   }
 
-  return <section className="auth-card" aria-labelledby="forgot-title">
-    <h2 id="forgot-title">Quên mật khẩu</h2>
+  return <section className="jk-recovery" aria-labelledby="forgot-title">
+    <h1 id="forgot-title">Quên mật khẩu</h1>
+    <div className="auth-card jk-recovery-card">
+    <h2>Nhận mã xác thực</h2>
     <p>Nhập số điện thoại hoặc email của tài khoản. Mã xác thực sẽ được gửi đến email đã lưu.</p>
     <form onSubmit={event => void submit(event)} noValidate aria-busy={pending}>
       <label htmlFor="reset-identifier">Số điện thoại hoặc email</label>
       <input id="reset-identifier" autoComplete="username" value={identifier} maxLength={190}
         onChange={event => setIdentifier(event.target.value)} disabled={pending} required />
       {error && <div className="form-error" role="alert"><p>{error}</p></div>}
-      <button type="submit" disabled={pending}>Gửi mã</button>
+      <button type="submit" className="jk-button" disabled={pending}>Gửi mã <span aria-hidden="true">↗</span></button>
     </form>
     <p>Không còn dùng được email đã lưu? Vui lòng liên hệ quầy lễ tân.</p>
-    <Link to="/login">Quay lại đăng nhập</Link>
+    <Link className="jk-button jk-button--light" to="/login">Quay lại đăng nhập <span aria-hidden="true">↗</span></Link>
+    </div>
   </section>;
 }

@@ -142,82 +142,103 @@ export function CheckoutPage() {
 
   // Tạo đơn xong: hiện mã đơn, trạng thái đơn và trạng thái tiền riêng. Chưa bàn giao (US-44).
   if (created) {
-    return <section className="auth-card">
-      <h1>Đặt hàng</h1>
-      <p role="status"><strong>Đã tạo đơn {created.code}</strong></p>
-      <p>Trạng thái đơn: {orderStatusText(created.status)}</p>
-      <p>Thanh toán: {paymentStatusText(created.transactionStatus)}</p>
-      <p>Tổng cộng: {formatVnd(created.total)}</p>
-      <p>Giữ hàng tại quầy đến {vietnamTime(created.reservationExpiresAt)} (giờ Việt Nam).</p>
-      {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
-      <VnpayRedirectStatus vnpay={vnpay} />
-      <Link to="/member/orders">Xem đơn hàng của tôi</Link>
+    return <section className="auth-card jk-checkout-page">
+      <div className="jk-screen-bar"><h1>Đặt hàng</h1></div>
+      <div className="jk-glass-panel jk-checkout-result">
+        <p role="status"><strong>Đã tạo đơn {created.code}</strong></p>
+        <p>Trạng thái đơn: {orderStatusText(created.status)}</p>
+        <p>Thanh toán: {paymentStatusText(created.transactionStatus)}</p>
+        <p>Tổng cộng: {formatVnd(created.total)}</p>
+        <p>Giữ hàng tại quầy đến {vietnamTime(created.reservationExpiresAt)} (giờ Việt Nam).</p>
+        {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
+        <VnpayRedirectStatus vnpay={vnpay} />
+        <div className="jk-checkout-actions">
+          <Link to="/member/orders" className="jk-work-primary">Xem đơn hàng của tôi</Link>
+        </div>
+      </div>
     </section>;
   }
 
   if (cart && !cart.memberLinked) {
-    return <section className="auth-card">
-      <h1>Đặt hàng</h1>
-      <p>Tài khoản của bạn chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân để liên kết trước khi đặt hàng.</p>
+    return <section className="auth-card jk-checkout-page">
+      <div className="jk-screen-bar"><h1>Đặt hàng</h1></div>
+      <div className="jk-glass-panel">
+        <p>Tài khoản của bạn chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân để liên kết trước khi đặt hàng.</p>
+      </div>
     </section>;
   }
 
   if (empty) {
-    return <section className="auth-card">
-      <h1>Đặt hàng</h1>
-      <p>Giỏ hàng trống</p>
-      <Link to="/member/cart">Quay lại giỏ hàng</Link>
+    return <section className="auth-card jk-checkout-page">
+      <div className="jk-screen-bar"><h1>Đặt hàng</h1></div>
+      <div className="jk-glass-panel">
+        <p>Giỏ hàng trống</p>
+        <Link to="/member/cart" className="jk-cart-continue">Quay lại giỏ hàng</Link>
+      </div>
     </section>;
   }
 
   if (!preview) {
-    return <section className="auth-card">
-      <h1>Đặt hàng</h1>
-      {loadError
-        ? <div className="form-error" role="alert"><p>{loadError}</p>
-          <button type="button" onClick={() => void load()}><Icon name="retry" label="Thử lại" /></button></div>
-        : <p>Đang tải giá đơn hàng...</p>}
+    return <section className="auth-card jk-checkout-page">
+      <div className="jk-screen-bar"><h1>Đặt hàng</h1></div>
+      <div className="jk-glass-panel">
+        {loadError
+          ? <div className="form-error" role="alert"><p>{loadError}</p>
+            <button type="button" onClick={() => void load()}><Icon name="retry" label="Thử lại" /></button></div>
+          : <p>Đang tải giá đơn hàng...</p>}
+      </div>
     </section>;
   }
 
-  return <section className="auth-card">
-    <h1>Đặt hàng</h1>
+  return <section className="auth-card jk-checkout-page">
+    <div className="jk-screen-bar">
+      <h1>Đặt hàng</h1>
+      <Link to="/member/cart" className="jk-cart-continue">Sửa giỏ hàng</Link>
+    </div>
 
     {alert && <div className="form-error" role="alert"><p>{alert}</p>
       {failedCommand && <button type="button" disabled={busy} onClick={() => void send(failedCommand)}>
         <Icon name="retry" label="Thử lại" /></button>}</div>}
 
-    <ul aria-label="Dòng đơn hàng" className="cart-lines">
-      {preview.items.map(item => <li key={item.productId}>
-        <p><strong>{item.name}</strong> – Mã: {item.sku}</p>
-        <p>Số lượng: {item.quantity} × {formatVnd(item.unitPrice)}</p>
-        <p>Thành tiền: {formatVnd(item.lineTotal)}</p>
-      </li>)}
-    </ul>
-    <p><strong>Tổng cộng: {formatVnd(preview.total)}</strong></p>
-    <p>Nhận tại: {preview.pickupLocation}</p>
+    <div className="jk-work-columns jk-cart-columns">
+      <div className="jk-glass-panel">
+        <h2>Thông tin nhận tại quầy</h2>
+        <form onSubmit={submit} noValidate>
+          <label>Tên người nhận
+            <input value={recipientName} onChange={event => setRecipientName(event.target.value)} autoComplete="name" />
+          </label>
+          {nameError && <p className="form-error">{nameError}</p>}
+          <label>Số điện thoại người nhận
+            <input value={recipientPhone} onChange={event => setRecipientPhone(event.target.value)} autoComplete="tel" inputMode="tel" />
+          </label>
+          {phoneError && <p className="form-error">{phoneError}</p>}
 
-    <form onSubmit={submit} noValidate>
-      <label>Tên người nhận
-        <input value={recipientName} onChange={event => setRecipientName(event.target.value)} autoComplete="name" />
-      </label>
-      {nameError && <p className="form-error">{nameError}</p>}
-      <label>Số điện thoại người nhận
-        <input value={recipientPhone} onChange={event => setRecipientPhone(event.target.value)} autoComplete="tel" inputMode="tel" />
-      </label>
-      {phoneError && <p className="form-error">{phoneError}</p>}
+          <fieldset className="jk-payment-methods">
+            <legend>Cách thanh toán dự kiến</legend>
+            <label><input type="radio" name="method" checked={method === 'CASH'} onChange={() => setMethod('CASH')} /> Tiền mặt tại quầy</label>
+            <label><input type="radio" name="method" checked={method === 'TRANSFER'} onChange={() => setMethod('TRANSFER')} /> Chuyển khoản ngân hàng</label>
+            {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đơn. */}
+            <label><input type="radio" name="method" checked={method === 'VNPAY'} onChange={() => setMethod('VNPAY')} /> Chuyển khoản qua VNPAY (Sandbox)</label>
+          </fieldset>
+          {/* US-41-F04: chuyển khoản ngân hàng chỉ là ý định; nhân viên xác minh mới ghi nhận đã trả. */}
+          {method === 'TRANSFER' && <p>Đơn chuyển khoản phải chờ nhân viên xác minh khoản tiền trước khi ghi nhận thanh toán.</p>}
 
-      <fieldset>
-        <legend>Cách thanh toán dự kiến</legend>
-        <label><input type="radio" name="method" checked={method === 'CASH'} onChange={() => setMethod('CASH')} /> Tiền mặt tại quầy</label>
-        <label><input type="radio" name="method" checked={method === 'TRANSFER'} onChange={() => setMethod('TRANSFER')} /> Chuyển khoản ngân hàng</label>
-        {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đơn. */}
-        <label><input type="radio" name="method" checked={method === 'VNPAY'} onChange={() => setMethod('VNPAY')} /> Chuyển khoản qua VNPAY (Sandbox)</label>
-      </fieldset>
-      {/* US-41-F04: chuyển khoản ngân hàng chỉ là ý định; nhân viên xác minh mới ghi nhận đã trả. */}
-      {method === 'TRANSFER' && <p>Đơn chuyển khoản phải chờ nhân viên xác minh khoản tiền trước khi ghi nhận thanh toán.</p>}
+          <button type="submit" className="jk-work-primary" disabled={busy}>Xác nhận đặt hàng</button>
+        </form>
+      </div>
 
-      <button type="submit" disabled={busy}>Xác nhận đặt hàng</button>
-    </form>
+      <aside className="jk-glass-panel cart-summary" aria-label="Tóm tắt đơn hàng">
+        <h2>Tóm tắt đơn hàng</h2>
+        <ul aria-label="Dòng đơn hàng" className="cart-lines">
+          {preview.items.map(item => <li key={item.productId}>
+            <p><strong>{item.name}</strong> – Mã: {item.sku}</p>
+            <p>Số lượng: {item.quantity} × {formatVnd(item.unitPrice)}</p>
+            <p>Thành tiền: {formatVnd(item.lineTotal)}</p>
+          </li>)}
+        </ul>
+        <p className="jk-checkout-total"><strong>Tổng cộng: {formatVnd(preview.total)}</strong></p>
+        <p>Nhận tại: {preview.pickupLocation}</p>
+      </aside>
+    </div>
   </section>;
 }

@@ -1,5 +1,11 @@
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
 // Tầng giao diện – trang (US-42 bước 3): /member/orders – Member lọc lịch sử đơn → xem chi tiết → làm theo hướng dẫn thanh toán
 // hoặc hủy có lý do → tải lại. Ba lớp trạng thái (đơn, tiền, hoàn) hiển thị riêng; mọi cờ và số liệu lấy từ server.
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { useViewportList, withListLimit } from "../../components/useViewportList";
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { formatVnd } from '../../utils/money';
 import { notificationFeed } from '../notifications/notification-feed';
@@ -30,13 +36,14 @@ export function MyOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { listRef, limit, ready } = useViewportList(() => setFilter(value => ({ ...value, page: 1 })), { rowHeight: 56, headerHeight: 39 });
 
   useEffect(() => {
-    if (selectedId) return;
+    if (selectedId || !ready) return;
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    myOrdersApi.list(filter, controller.signal)
+    myOrdersApi.list(withListLimit(filter, limit), controller.signal)
       .then(result => { if (!controller.signal.aborted) setData(result); })
       .catch(cause => {
         if (controller.signal.aborted) return;
@@ -46,60 +53,63 @@ export function MyOrdersPage() {
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [filter, reloadCount, selectedId]);
+  }, [filter, limit, ready, reloadCount, selectedId]);
 
   // Spec mục 2: socket báo thông báo mới hoặc vừa kết nối lại chỉ là TÍN HIỆU tải lại REST; dữ liệu luôn thay bằng kết quả server nên không trùng.
   useEffect(() => notificationFeed.subscribe(() => setReloadCount(value => value + 1)), []);
 
-  function applyFilter(event: FormEvent) {
+  function applyFilter(event: FormEvent, fromDialog: boolean) {
     event.preventDefault();
-    setFilter({ status: statusInput, q: qInput, page: 1 });
+    const q = qInput.trim();
+    setFilter(current => ({ status: fromDialog ? statusInput : current.status, q, page: 1 }));
   }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFilter(current => {
+      const q = qInput.trim();
+      return current.q === q ? current : { ...current, q, page: 1 };
+    }), 280);
+    return () => window.clearTimeout(timer);
+  }, [qInput]);
 
   if (selectedId) return <OwnOrderDetailView id={selectedId} onBack={() => setSelectedId(null)} />;
 
   return <section className="auth-card orders-page">
-    <h1>Đơn hàng của tôi</h1>
-    {/* US-42-TC06: lọc theo trạng thái và một phần mã đơn. */}
-    <form onSubmit={applyFilter}>
-      <label>Trạng thái đơn
-        <select value={statusInput} onChange={event => setStatusInput(event.target.value)}>
+    <div className="jk-screen-bar"><h2>Lịch sử đơn hàng</h2>
+      <FilterBar liveSearch onSubmit={applyFilter} onOpen={() => setStatusInput(filter.status)}
+        search={<SearchField hideLabel label="Tìm mã đơn hoặc sản phẩm" placeholder="Mã đơn hoặc sản phẩm" value={qInput} maxLength={120} onChange={event => setQInput(event.target.value)} />}>
+        <label>Trạng thái đơn
+        <select id="own-order-status" value={statusInput} onChange={event => setStatusInput(event.target.value)}>
           <option value="">Tất cả</option>
           {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      </label>
-      <label>Tìm mã đơn<input value={qInput} maxLength={120} onChange={event => setQInput(event.target.value)} /></label>
-      <button type="submit" disabled={loading}>Lọc</button>
-    </form>
-    {loading && <p role="status">Đang tải đơn hàng…</p>}
-    {error && <><p role="alert">{error}</p><button type="button" onClick={() => setReloadCount(value => value + 1)}>Thử lại</button></>}
-    {/* US-42-TC03: tài khoản chưa liên kết hồ sơ – không tự liên kết, chỉ hướng dẫn. */}
-    {!loading && data?.memberLinked === false && <p>Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy để liên kết.</p>}
-    {!loading && data?.memberLinked && data.items.length === 0 && <p>Chưa có đơn hàng</p>}
-    {data && data.items.length > 0 && <ul className="order-list">
-      {/* Mỗi đơn một thẻ: tên hàng làm tiêu đề, mã đơn và ngày đặt chữ nhỏ; bên phải là tổng tiền và nút xem chi tiết. */}
-      {data.items.map(item => <li key={item.id} className="order-row">
-        <div className="order-row-main">
-          {/* Server cũ chưa có itemsSummary thì hiện mã đơn làm tiêu đề. */}
-          <strong className="order-row-title">{item.itemsSummary || item.code}</strong>
-          <span className="order-row-meta">{item.code} · {orderDate(item.createdAt)}</span>
-          <span className="order-row-meta">
-            Đơn: {ORDER_LABEL[item.status]} · Tiền: {transactionLabel(item.transactionStatus)}
-            {item.refundState !== 'NONE' && <> · Hoàn: {REFUND_LABEL[item.refundState]}</>}
-          </span>
-        </div>
-        <div className="order-row-side">
-          <strong>{moneyOrUnknown(item.total)}</strong>
-          {/* Chữ trên nút là "Xem chi tiết"; aria-label giữ mã đơn để trình đọc màn hình biết đang mở đơn nào. */}
-          <button type="button" className="secondary" aria-label={`Xem ${item.code}`} onClick={() => setSelectedId(item.id)}>Xem chi tiết</button>
-        </div>
-      </li>)}
-    </ul>}
-    {data && data.totalPages > 1 && <p className="pagination">
-      <button type="button" disabled={loading || filter.page <= 1} onClick={() => setFilter({ ...filter, page: filter.page - 1 })}>Trang trước</button>
-      <span> Trang {filter.page} / {data.totalPages} </span>
-      <button type="button" disabled={loading || filter.page >= data.totalPages} onClick={() => setFilter({ ...filter, page: filter.page + 1 })}>Trang sau</button>
-    </p>}
+        </select></label>
+      </FilterBar>
+    </div>
+    {loading && <p className="sr-only" role="status">Đang tải đơn hàng…</p>}
+    {error ? <><p role="alert">{error}</p><button type="button" onClick={() => setReloadCount(value => value + 1)}>Thử lại</button></>
+      : <div ref={listRef} className="jk-paged-list puzzler-shell" aria-busy={loading || undefined}>
+      <div className="puzzler-scroll">
+        {/* US-42-TC03: tài khoản chưa liên kết hồ sơ – không tự liên kết, chỉ hướng dẫn. */}
+        {!loading && data?.memberLinked === false && <PuzzlerEmpty><p>Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy để liên kết.</p></PuzzlerEmpty>}
+        {!loading && data?.memberLinked && data.items.length === 0 && <PuzzlerEmpty><p>Chưa có đơn hàng</p></PuzzlerEmpty>}
+        <table className="puzzler-table puzzler-rows-56" aria-label="Danh sách đơn hàng">
+          <thead><tr><th scope="col">Mã đơn</th><th scope="col">Sản phẩm</th><th scope="col">Thanh toán</th><th scope="col">Trạng thái</th><th scope="col">Tổng tiền</th><th scope="col">Thao tác</th></tr></thead>
+          <tbody>{data?.items.map(item => <tr key={item.id}>
+            <td><strong>{item.code}</strong><small className="jk-table-date">{orderDate(item.createdAt)}</small></td>
+            <td className="jk-wrap-cell">{item.itemsSummary || '—'}</td>
+            <td><StatusChip tone={item.transactionStatus === 'SETTLED' ? 'good' : item.transactionStatus === 'CANCELLED' ? 'bad' : 'warn'}>{transactionLabel(item.transactionStatus)}</StatusChip>
+              {item.refundState !== 'NONE' && <small className="jk-table-date">{REFUND_LABEL[item.refundState]}</small>}</td>
+            <td><StatusChip tone={item.status === 'COMPLETED' ? 'good' : item.status === 'CANCELLED' ? 'bad' : item.status === 'CONFIRMED' ? 'info' : 'warn'}>{ORDER_LABEL[item.status]}</StatusChip></td>
+            <td><strong>{moneyOrUnknown(item.total)}</strong></td>
+            <td><button type="button" className="gm-row-link" aria-label={`Xem ${item.code}`} onClick={() => setSelectedId(item.id)}>Xem <Icon name="next" /></button></td>
+          </tr>)}
+            <PuzzlerBlanks columns={6} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
+          </tbody>
+        </table>
+      </div>
+      <PuzzlerPagination page={filter.page} totalPages={data?.totalPages ?? 1} busy={loading || !data} label="Phân trang đơn hàng"
+        onPage={page => setFilter(current => ({ ...current, page }))} />
+      </div>}
   </section>;
 }
 
@@ -175,7 +185,7 @@ function OwnOrderDetailView({ id, onBack }: { id: string; onBack: () => void }) 
         <OrderCancellation key={order.id} own dialog allowed={order.cancelAllowed} onLockedChange={setLocked} onChanged={load}
           order={{ id: order.id, status: order.status, version: order.version, total: order.total, transactionStatus: order.transactionStatus,
             reservationState: order.reservationState, refunds: [] }} />
-        <button type="button" className="secondary" disabled={locked || loading} onClick={() => void load()}>Tải lại đơn</button>
+        <button type="button" className="secondary" title="Tải lại đơn" disabled={locked || loading} onClick={() => void load()}><Icon name="retry" label="Tải lại đơn" /></button>
         <button type="button" className="secondary" disabled={locked} onClick={onBack}>Về danh sách</button>
       </div>
     </>}

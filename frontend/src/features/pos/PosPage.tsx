@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useViewportList } from '../../components/useViewportList';
+import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { apiClient, ApiError } from '../../api/client';
 import { membersApi, type MemberListItem, type MemberPage } from '../members/members.api';
 import { OrderCancellation } from '../orders/OrderCancellation';
@@ -13,6 +17,8 @@ import { posApi, type PosCreated, type PosInput, type PosProduct, type PosQuote 
 
 type Recovery = { key: string } | { orderId: string };
 const message = (cause: unknown) => cause instanceof Error ? cause.message : 'Không thể kết nối máy chủ';
+const methodLabels: Record<'CASH' | 'TRANSFER', string> = { CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản' };
+
 function recover(storageKey: string): Recovery | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') as Recovery | null;
@@ -20,32 +26,45 @@ function recover(storageKey: string): Recovery | null {
   } catch { /* Keep the screen usable when storage is unavailable. */ }
   return null;
 }
+
 export function PosPage() {
   const storageKey = `pos:${apiClient.getSnapshot().user?.id ?? 'session'}`;
   const [recovery, setRecovery] = useState(() => recover(storageKey));
   const [order, setOrder] = useState<OrderDetail | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [pending, setPending] = useState(false), [denied, setDenied] = useState(false);
   const [q, setQ] = useState(''), [search, setSearch] = useState(''), [page, setPage] = useState(1), [reload, setReload] = useState(0);
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 64, headerHeight: 0, section: true });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 62, headerHeight: 0, section: true });
   const [products, setProducts] = useState<Awaited<ReturnType<typeof posApi.products>>>(), [loading, setLoading] = useState(true);
   const [lines, setLines] = useState<{ product: PosProduct; quantity: number }[]>([]);
+  const [deskTab, setDeskTab] = useState<'buyer' | 'products' | 'cart'>('buyer');
   const [buyerType, setBuyerType] = useState('ANONYMOUS'), [buyerName, setBuyerName] = useState(''), [phone, setPhone] = useState('');
   const [memberQuery, setMemberQuery] = useState(''), [member, setMember] = useState<MemberListItem | null>(null);
   const [memberSearch, setMemberSearch] = useState<{ q: string; page: number }>();
   const [members, setMembers] = useState<MemberPage<MemberListItem>>(), [memberLoading, setMemberLoading] = useState(false);
   const memberViewport = useViewportList(() => setMemberSearch(current => current && current.page !== 1 ? { ...current, page: 1 } : current),
-    { rowHeight: 52, headerHeight: 0, section: true });
+    { rowHeight: 46, headerHeight: 0, section: true });
   const [method, setMethod] = useState<'CASH' | 'TRANSFER'>('CASH'), [quote, setQuote] = useState<PosQuote | null>(null);
   const [paymentLocked, setPaymentLocked] = useState(false), [fulfillLocked, setFulfillLocked] = useState(false), [cancelLocked, setCancelLocked] = useState(false);
   const [payment, setPayment] = useState<Awaited<ReturnType<typeof paymentsApi.detail>> | null>(null);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const busy = useRef(false), command = useRef<(PosInput & { quoteToken: string }) | null>(null);
   const locked = pending || Boolean(recovery && 'key' in recovery) || paymentLocked || fulfillLocked || cancelLocked;
   const expired = Boolean(order && (order.expired || Date.parse(order.asOf) + elapsed >= Date.parse(order.reservationExpiresAt)));
+  const quantitiesValid = lines.every(({ product, quantity }) =>
+    Number.isInteger(quantity) && quantity >= 1 && quantity <= Math.min(999, product.available));
+  const estimatedTotal = quantitiesValid && lines.every(({ product }) => /^\d+$/.test(product.price))
+    ? lines.reduce((sum, { product, quantity }) => sum + BigInt(product.price) * BigInt(quantity), 0n).toString()
+    : null;
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const step = order ? 3 : quote ? 2 : 1;
+
   useEffect(() => {
     setElapsed(0); const start = Date.now(), timer = setInterval(() => setElapsed(Date.now() - start), 1000);
     return () => clearInterval(timer);
   }, [order]);
+
   function keep(value: Recovery | null) {
     setRecovery(value);
     try { if (value) sessionStorage.setItem(storageKey, JSON.stringify(value)); else sessionStorage.removeItem(storageKey); }
@@ -80,9 +99,11 @@ export function PosPage() {
       .finally(() => { if (!controller.signal.aborted) setMemberLoading(false); });
     return () => controller.abort();
   }, [memberSearch, memberViewport.ready, memberViewport.limit, buyerType, recovery, order]);
+
   const input: PosInput = { ...(buyerType === 'MEMBER' ? { memberId: member?.id } : {
     ...(buyerName.trim() ? { buyerName: buyerName.trim() } : {}), ...(phone.trim() ? { recipientPhone: phone.trim() } : {}) }),
     preferredPaymentMethod: method, items: lines.map(line => ({ productId: line.product.id, quantity: line.quantity })) };
+
   async function preview() {
     if (busy.current || locked || denied) return;
     busy.current = true; setPending(true); setError(''); setQuote(null);
@@ -91,7 +112,7 @@ export function PosPage() {
   async function complete(result: PosCreated) {
     if (result.channel !== 'POS' || !result.id) throw new ApiError('Kết quả không khớp đơn POS; giữ khóa để đối soát');
     keep({ orderId: result.id }); command.current = null; setQuote(null); setLines([]);
-    setNotice('Đã lập POS. Thanh toán và bàn giao được xác nhận riêng.');
+    setNotice('Đã lập đơn tại quầy. Xác nhận thu tiền và bàn giao hàng bên dưới.');
     try { await loadOrder(result.id); } catch (cause) { report(cause); }
   }
   async function send(key: string) {
@@ -109,71 +130,199 @@ export function PosPage() {
     busy.current = true; setPending(true); setError('');
     try { await complete((await posApi.lookup(recovery.key)).responseBody); } catch (cause) { report(cause); } finally { busy.current = false; setPending(false); }
   }
-  return <section><h2>Bán sản phẩm tại quầy</h2><p>Lập đơn giữ hàng → Đối soát thu tiền → Bàn giao đủ sản phẩm.</p>
-    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}{pending && <p role="status">Đang xử lý…</p>}
-    {recovery && 'key' in recovery ? <section><p>Chưa xác định kết quả lập POS. Khóa: {recovery.key}. Tra cứu chưa thấy không chứng minh thất bại; giữ nguyên ý định, không tạo đơn mới.</p>
-      <button disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả lập POS</button>
-      {command.current && <button disabled={pending || denied} onClick={() => void send(recovery.key)}>Gửi lại cùng yêu cầu lập POS</button>}
-    </section> : order ? <section aria-label="Đơn POS hiện tại"><h3>{order.code}</h3>
-      <p>Đã lập POS · {order.status === 'COMPLETED' ? 'Đã bàn giao' : order.status === 'CANCELLED' ? 'Đã hủy' : 'Chưa bàn giao'}</p>
-      <p>{order.transactionStatus === 'SETTLED' ? 'Đã thanh toán' : 'Chưa xác nhận thanh toán'} · {orderMoney(order.total ?? '0')}</p>
-      <p>Người mua: {order.recipient.name} {order.recipient.phone} · Quầy: {order.pickupLocation}</p>
-      <p>Hạn giữ: {orderDate(order.reservationExpiresAt)} {expired && '· Đã hết hạn'}</p>
-      {order.items.map(line => <p key={line.id}>{line.skuSnapshot} · {line.nameSnapshot} · {line.quantity} × {orderMoney(line.unitPrice)} = {orderMoney(line.lineTotal)}</p>)}
-      {order.invoice && <InvoiceDetails id={order.invoice.id} />}
-      {!locked && <div className="user-actions">
-        {order.status === 'COMPLETED' && <OperationsRecordLink record="returnOrder" id={order.id}>Tra cứu nhận hàng trả</OperationsRecordLink>}
-        {order.refunds.map(refund => <OperationsRecordLink key={refund.id} record="refund" id={refund.id}>Mở nghĩa vụ hoàn tiền</OperationsRecordLink>)}
-      </div>}
-      {payment && <fieldset disabled={denied || expired || fulfillLocked || cancelLocked}><PaymentReviewForm key={order.transactionId} transaction={payment.transaction}
-        onLockedChange={setPaymentLocked} onRefresh={() => { void loadOrder(order.id).catch(report); }} onSettled={() => { setPaymentLocked(false); void loadOrder(order.id).catch(report); }} /></fieldset>}
-      <fieldset disabled={denied || paymentLocked || cancelLocked}><OrderFulfillment order={order} expired={expired} onLockedChange={setFulfillLocked}
-        onConflict={async text => { setError(text); await loadOrder(order.id); }} onCompleted={async () => { setNotice('Đã bàn giao đủ sản phẩm.'); await loadOrder(order.id); }} /></fieldset>
-      {/* Hàng nút cuối đơn POS (giống trang Đơn hàng): Tải lại, Lập đơn mới bên trái; Hủy đơn mở cửa sổ nổi, nằm bên phải. */}
-      <div className="order-actions">
-        <OrderCancellation order={order} dialog disabled={denied || paymentLocked || fulfillLocked} onLockedChange={setCancelLocked} onChanged={() => loadOrder(order.id)} />
-        <button className="secondary" disabled={locked} onClick={() => void loadOrder(order.id).catch(report)}>Tải lại đơn POS</button>
-        <button className="secondary" disabled={locked || denied} onClick={() => { keep(null); setOrder(null); setPayment(null); setQuote(null); setNotice(''); setReload(value => value + 1); }}>Lập đơn POS mới</button>
+
+  function addProduct(product: PosProduct) {
+    setQuote(null);
+    setLines(current => current.some(line => line.product.id === product.id)
+      ? current.map(line => line.product.id === product.id ? { product, quantity: Math.min(Math.min(999, product.available), line.quantity + 1) } : line)
+      : [...current, { product, quantity: 1 }]);
+  }
+  function updateQty(productId: string, nextQty: number) {
+    setQuote(null);
+    if (nextQty <= 0) setLines(current => current.filter(item => item.product.id !== productId));
+    else setLines(current => current.map(item => item.product.id === productId ? { ...item, quantity: nextQty } : item));
+  }
+
+  return <section className="gm-pos"><h2>Bán sản phẩm tại quầy</h2>
+    <ol className="gm-pos-steps" aria-label="Tiến độ lập đơn">
+      <li className={step > 1 ? 'is-done' : undefined} aria-current={step === 1 ? 'step' : undefined}>Khách và hàng</li>
+      <li className={step > 2 ? 'is-done' : undefined} aria-current={step === 2 ? 'step' : undefined}>Báo giá và lập đơn</li>
+      <li aria-current={step === 3 ? 'step' : undefined}>Thu và bàn giao</li>
+    </ol>
+    {error && <p role="alert" className="gm-form-alert" style={{ marginBottom: 12 }}>{error}</p>}
+    {notice && <p role="status" className="gm-form-note">{notice}</p>}
+    {pending && <p role="status" className="sr-only">Đang xử lý…</p>}
+
+    {recovery && 'key' in recovery ? <section className="gm-panel gm-pos-card">
+      <p>Chưa xác định kết quả lập POS. Khóa: <strong>{recovery.key}</strong>. Tra cứu chưa thấy không chứng minh thất bại; giữ nguyên ý định, không tạo đơn mới.</p>
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả lập POS</button>
+        {command.current && <button type="button" className="gm-primary" disabled={pending || denied} onClick={() => void send(recovery.key)}>Gửi lại cùng yêu cầu</button>}
       </div>
-    </section> : recovery && 'orderId' in recovery ? <button onClick={() => void loadOrder(recovery.orderId).catch(report)}>Tải lại đơn POS đã lập</button> : <>
-      <fieldset disabled={locked || denied}><legend>1. Khách mua và sản phẩm</legend>
-        <label>Loại khách<select value={buyerType} onChange={event => { setBuyerType(event.target.value); setQuote(null); setMember(null); }}><option value="ANONYMOUS">Khách lẻ</option><option value="MEMBER">Hội viên đã tồn tại</option></select></label>
-        {buyerType === 'ANONYMOUS' ? <><label>Tên khách (tùy chọn)<input value={buyerName} maxLength={120} onChange={event => { setBuyerName(event.target.value); setQuote(null); }} /></label>
-          <label>Điện thoại (tùy chọn)<input value={phone} onChange={event => { setPhone(event.target.value); setQuote(null); }} /></label></> : <>
-          <label>Tra hội viên<input value={memberQuery} onChange={event => setMemberQuery(event.target.value)} /></label>
-          <button type="button" disabled={memberLoading} onClick={() => setMemberSearch({ q: memberQuery.trim(), page: 1 })}>Tìm hội viên</button>
-          <div className="gm-viewport-list" ref={memberViewport.listRef}>
-            {memberLoading && <p role="status">Đang tìm hội viên…</p>}
-            {members?.items.length === 0 && <p>Không có hội viên phù hợp.</p>}
-            {members?.items.map(item => <div data-list-row key={item.id}>
-              <button type="button" onClick={() => { setMember(item); setQuote(null); }}>{item.memberCode} · {item.fullName} · {item.phone}</button>
-            </div>)}
-            {members && members.totalPages > 1 && <div className="pagination">
-              <button type="button" disabled={members.page <= 1} onClick={() => setMemberSearch(current => current && ({ ...current, page: current.page - 1 }))}>Trang hội viên trước</button>
-              <span>Trang {members.page}/{members.totalPages}</span>
-              <button type="button" disabled={members.page >= members.totalPages} onClick={() => setMemberSearch(current => current && ({ ...current, page: current.page + 1 }))}>Trang hội viên sau</button>
-            </div>}
+    </section> : order ? <div className="gm-pos-columns">
+      <section className="gm-panel gm-pos-card" aria-label="Đơn POS hiện tại">
+        <div className="gm-pos-card-head">
+          <div><h3>Đơn {order.code}</h3><small>{order.recipient.name}{order.recipient.phone ? ` · ${order.recipient.phone}` : ''} · {order.pickupLocation}</small></div>
+          <button type="button" className="secondary" title="Tải lại đơn POS" disabled={locked} onClick={() => void loadOrder(order.id).catch(report)}><Icon name="retry" label="Tải lại đơn POS" /></button>
+        </div>
+        <div className="gm-pos-summary-line"><span>Đơn hàng</span><StatusChip tone={order.status === 'COMPLETED' ? 'good' : order.status === 'CANCELLED' ? 'bad' : 'info'}>{order.status === 'COMPLETED' ? 'Đã bàn giao' : order.status === 'CANCELLED' ? 'Đã hủy' : 'Chờ bàn giao'}</StatusChip></div>
+        <div className="gm-pos-summary-line"><span>Thanh toán</span><StatusChip tone={order.transactionStatus === 'SETTLED' ? 'good' : order.transactionStatus === 'CANCELLED' ? 'bad' : 'warn'}>{order.transactionStatus === 'SETTLED' ? 'Đã thanh toán' : order.transactionStatus === 'CANCELLED' ? 'Đã hủy' : 'Chờ thu'}</StatusChip></div>
+        <div className="gm-pos-summary-line"><span>Hạn giữ hàng</span><strong>{orderDate(order.reservationExpiresAt)}{expired ? ' (Hết hạn)' : ''}</strong></div>
+        {order.invoice && <div className="gm-pos-summary-line"><span>Chứng từ</span><button type="button" className="gm-row-link" onClick={() => setInvoiceModalOpen(true)}>Xem {order.invoice.invoiceNo} <Icon name="next" /></button></div>}
+        {!locked && (order.status === 'COMPLETED' || order.refunds.length > 0) && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+          {order.status === 'COMPLETED' && <OperationsRecordLink record="returnOrder" id={order.id}>Tra cứu nhận hàng trả</OperationsRecordLink>}
+          {order.refunds.map(refund => <OperationsRecordLink key={refund.id} record="refund" id={refund.id}>Mở nghĩa vụ hoàn tiền</OperationsRecordLink>)}
+        </div>}
+        {order.status !== 'COMPLETED' && order.status !== 'CANCELLED' && order.transactionStatus === 'SETTLED' && <div className="gm-form-meta" style={{ marginTop: 14, marginBottom: 0 }}>
+          <fieldset disabled={denied || paymentLocked || cancelLocked} style={{ margin: 0, padding: 0, border: 0 }}>
+            <OrderFulfillment order={order} expired={expired} onLockedChange={setFulfillLocked}
+              onConflict={async text => { setError(text); await loadOrder(order.id); }}
+              onCompleted={async () => { setNotice('Đã bàn giao đủ sản phẩm.'); await loadOrder(order.id); }} />
+          </fieldset>
+        </div>}
+        <div className="jk-dialog-actions">
+          <OrderCancellation order={order} dialog disabled={denied || paymentLocked || fulfillLocked} onLockedChange={setCancelLocked} onChanged={() => loadOrder(order.id)} />
+          {payment && !expired && <button type="button" className="gm-primary" disabled={denied || fulfillLocked || cancelLocked} onClick={() => setPaymentModalOpen(true)}>Xác nhận thu tiền</button>}
+          {(order.status === 'COMPLETED' || order.status === 'CANCELLED') && <button type="button" className="gm-primary" disabled={locked || denied} onClick={() => { keep(null); setOrder(null); setPayment(null); setQuote(null); setNotice(''); setReload(value => value + 1); }}><Icon name="plus" />Tạo đơn mới</button>}
+          {order.status !== 'COMPLETED' && order.status !== 'CANCELLED' && <button type="button" className="secondary" disabled={locked || denied} onClick={() => { keep(null); setOrder(null); setPayment(null); setQuote(null); setNotice(''); setReload(value => value + 1); }}>Lập đơn mới</button>}
+        </div>
+      </section>
+
+      <section className="gm-panel gm-pos-card" aria-label="Chi tiết sản phẩm đơn POS">
+        <div className="gm-pos-card-head"><h3>Giỏ hàng</h3><small>{order.items.reduce((sum, i) => sum + i.quantity, 0)} sản phẩm</small></div>
+        {order.items.map(line => <div className="gm-pos-cart-row" key={line.id}>
+          <div className="gm-pos-row-label"><strong>{line.nameSnapshot}</strong><small>{orderMoney(line.unitPrice)} / sản phẩm · SL {line.quantity}</small></div>
+          <span className="gm-pos-money">{orderMoney(line.lineTotal)}</span>
+        </div>)}
+        <div className="jk-pos-subtotal"><span>Tổng tiền</span><strong>{orderMoney(order.total ?? '0')}</strong></div>
+      </section>
+
+      {paymentModalOpen && payment && <WorkspaceDialog title="Đối chiếu thanh toán" busy={paymentLocked} onClose={() => setPaymentModalOpen(false)}>
+        <PaymentReviewForm key={order.transactionId} transaction={payment.transaction}
+          onLockedChange={setPaymentLocked}
+          onRefresh={() => { void loadOrder(order.id).catch(report); }}
+          onSettled={() => { setPaymentLocked(false); setPaymentModalOpen(false); void loadOrder(order.id).catch(report); }} />
+      </WorkspaceDialog>}
+
+      {invoiceModalOpen && order.invoice && <WorkspaceDialog title={`Chứng từ · ${order.invoice.invoiceNo}`} onClose={() => setInvoiceModalOpen(false)}>
+        <InvoiceDetails id={order.invoice.id} initiallyOpen headless />
+        <div className="jk-dialog-actions"><button type="button" className="secondary" onClick={() => setInvoiceModalOpen(false)}>Đóng</button></div>
+      </WorkspaceDialog>}
+    </div> : recovery && 'orderId' in recovery ? <div className="gm-panel gm-pos-card">
+      <button type="button" className="gm-primary" onClick={() => void loadOrder(recovery.orderId).catch(report)}>Tải lại đơn POS đã lập</button>
+    </div> : <>
+      {!quote && <div className="jk-desk-tabs" role="group" aria-label="Lập đơn tại quầy">
+        <button type="button" aria-pressed={deskTab === 'buyer'} onClick={() => setDeskTab('buyer')}>Thông tin khách</button>
+        <button type="button" aria-pressed={deskTab === 'products'} onClick={() => setDeskTab('products')}>Sản phẩm</button>
+        <button type="button" aria-pressed={deskTab === 'cart'} onClick={() => setDeskTab('cart')}>Giỏ hàng ({itemCount})</button>
+      </div>}
+
+      <div className={!quote && deskTab === 'cart' ? 'gm-pos-columns is-cart-only' : 'gm-pos-columns'}>
+        {quote ? <section className="gm-panel gm-pos-card" aria-label="Báo giá POS">
+          <div className="gm-pos-card-head"><div><h3>Kiểm tra báo giá</h3><small>Xác nhận thông tin trước khi lập đơn.</small></div></div>
+          <dl className="gm-facts">
+            <div><dt>Người mua</dt><dd>{quote.buyer.name}{quote.buyer.phone ? ` · ${quote.buyer.phone}` : ''}</dd></div>
+            <div><dt>Phương thức thu</dt><dd>{methodLabels[method]}</dd></div>
+            <div><dt>Điểm bàn giao</dt><dd>{quote.pickupLocation}</dd></div>
+            <div><dt>Báo giá hết hạn lúc</dt><dd>{orderDate(quote.quoteExpiresAt)}</dd></div>
+            <div className="gm-facts-wide"><dt>Tổng tiền từ máy chủ</dt><dd style={{ fontSize: 16, color: '#1b4cb8' }}>{orderMoney(quote.total)}</dd></div>
+          </dl>
+          <p className="gm-form-note" style={{ marginTop: 14, marginBottom: 0 }}>Tồn kho được giữ 24 giờ sau khi lập đơn.</p>
+          <div className="jk-dialog-actions">
+            <button type="button" className="secondary" disabled={locked} onClick={() => setQuote(null)}>Sửa giỏ hàng</button>
+            <button type="button" className="gm-primary" disabled={locked || denied} onClick={() => { if (!busy.current) { command.current = { ...input, quoteToken: quote.quoteToken }; void send(crypto.randomUUID()); } }}>Xác nhận lập đơn</button>
           </div>
-          {member && <p>Đã đối chiếu chọn: {member.memberCode} · {member.fullName} · {member.phone}</p>}</>}
-        <label>Phương thức dự kiến<select value={method} onChange={event => { setMethod(event.target.value as 'CASH' | 'TRANSFER'); setQuote(null); }}><option value="CASH">Tiền mặt</option><option value="TRANSFER">Chuyển khoản</option></select></label>
-        <form onSubmit={event => { event.preventDefault(); setSearch(q.trim()); setPage(1); setReload(value => value + 1); }}><label>Tìm sản phẩm<input value={q} onChange={event => setQ(event.target.value)} /></label><button>Tìm sản phẩm</button></form>
-        <div className="gm-viewport-list" ref={listRef}>
-        {loading ? <p role="status">Đang tải sản phẩm…</p> : !products?.items.length ? <p>Không có sản phẩm đang bán phù hợp.</p> : products.items.map(product => <p data-list-row key={product.id}>{product.sku} · {product.name} · {orderMoney(product.price)} · Khả dụng {product.available}{' '}
-          <button disabled={product.available <= (lines.find(line => line.product.id === product.id)?.quantity ?? 0) || (lines.find(line => line.product.id === product.id)?.quantity ?? 0) >= 999 || lines.length >= 100 && !lines.some(line => line.product.id === product.id)} onClick={() => {
-            setQuote(null); setLines(current => current.some(line => line.product.id === product.id) ? current.map(line => line.product.id === product.id ? { product, quantity: line.quantity + 1 } : line) : [...current, { product, quantity: 1 }]);
-          }}>Thêm {product.sku}</button></p>)}
-        <div className="pagination"><button disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}>Trang sản phẩm trước</button><span> Trang {page}/{products?.totalPages ?? 0} </span><button disabled={loading || !products || page >= products.totalPages} onClick={() => setPage(value => value + 1)}>Trang sản phẩm sau</button></div>
-    </div>
-        {lines.map(line => <p key={line.product.id}>{line.product.sku} · {line.product.name}<label>Số lượng {line.product.sku}<input type="number" min={1} max={Math.min(999, line.product.available)} value={line.quantity} onChange={event => {
-          const quantity = Number(event.target.value); setQuote(null); setLines(current => current.map(item => item.product.id === line.product.id ? { ...item, quantity } : item));
-        }} /></label><button onClick={() => { setQuote(null); setLines(current => current.filter(item => item.product.id !== line.product.id)); }}>Bỏ {line.product.sku}</button></p>)}
-        <button disabled={!lines.length || lines.some(line => !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > Math.min(999, line.product.available)) || buyerType === 'MEMBER' && !member} onClick={() => void preview()}>Xem báo giá POS</button>
-      </fieldset>
-      {quote && <section aria-label="Báo giá POS"><h3>Xác nhận giá trước khi lập đơn</h3><p>{quote.buyer.name} · {quote.buyer.phone} · {quote.pickupLocation}</p>
-        {quote.items.map(line => <p key={line.productId}>{line.sku} · {line.name} · {line.quantity} × {orderMoney(line.unitPrice)} = {orderMoney(line.lineTotal)}</p>)}
-        <p>Tổng từ máy chủ: <strong>{orderMoney(quote.total)}</strong></p><p>Báo giá đến {orderDate(quote.quoteExpiresAt)}. Giữ hàng 24 giờ tính từ lúc tạo đơn.</p>
-        <button disabled={locked || denied} onClick={() => { if (!busy.current) { command.current = { ...input, quoteToken: quote.quoteToken }; void send(crypto.randomUUID()); } }}>Xác nhận lập POS</button>
-      </section>}
+        </section> : deskTab !== 'cart' && <div className="gm-pos-catalog">
+          <section className="gm-panel gm-pos-card" hidden={deskTab !== 'buyer'}>
+            <div className="gm-pos-card-head"><h3>Thông tin khách</h3></div>
+            <fieldset className="gm-pos-customer" disabled={locked || denied}><legend className="sr-only">Thông tin khách</legend>
+              <label>Loại khách<select value={buyerType} onChange={event => { setBuyerType(event.target.value); setQuote(null); setMember(null); }}><option value="ANONYMOUS">Khách lẻ</option><option value="MEMBER">Hội viên</option></select></label>
+              <label>Phương thức thu<select value={method} onChange={event => { setMethod(event.target.value as 'CASH' | 'TRANSFER'); setQuote(null); }}><option value="CASH">Tiền mặt</option><option value="TRANSFER">Chuyển khoản</option></select></label>
+              {buyerType === 'ANONYMOUS' ? <>
+                <label>Tên khách<input placeholder="Khách lẻ" value={buyerName} maxLength={120} onChange={event => { setBuyerName(event.target.value); setQuote(null); }} /></label>
+                <label>Điện thoại<input placeholder="Không bắt buộc" value={phone} onChange={event => { setPhone(event.target.value); setQuote(null); }} /></label>
+              </> : <>
+                <div className="gm-pos-member-search-row">
+                  <SearchField label="Tra hội viên" placeholder="Mã hội viên, tên hoặc số điện thoại" value={memberQuery} onChange={event => setMemberQuery(event.target.value)} />
+                  <button type="button" className="secondary" disabled={memberLoading} onClick={() => setMemberSearch({ q: memberQuery.trim(), page: 1 })}>Tìm</button>
+                </div>
+                <div className="gm-viewport-list gm-pos-member-list" ref={memberViewport.listRef}>
+                  {memberLoading && <p role="status">Đang tìm hội viên…</p>}
+                  {members?.items.length === 0 && <p>Không có hội viên phù hợp.</p>}
+                  {members?.items.map(item => <div className="gm-pos-product" data-list-row key={item.id}>
+                    <div className="gm-pos-row-label"><strong>{item.fullName}</strong><small>{item.memberCode} · {item.phone}</small></div>
+                    <button type="button" className="gm-row-link" onClick={() => { setMember(item); setQuote(null); }}>Chọn <Icon name="next" /></button>
+                  </div>)}
+                  {members && members.totalPages > 1 && <div className="gm-form-inline-pager" style={{ marginTop: 8 }}>
+                    <span>Trang {members.page}/{members.totalPages}</span>
+                    <div className="gm-row-actions">
+                      <button type="button" className="secondary" disabled={members.page <= 1} onClick={() => setMemberSearch(current => current && ({ ...current, page: current.page - 1 }))}>Trước</button>
+                      <button type="button" className="secondary" disabled={members.page >= members.totalPages} onClick={() => setMemberSearch(current => current && ({ ...current, page: current.page + 1 }))}>Sau</button>
+                    </div>
+                  </div>}
+                </div>
+                {member && <p className="gm-form-note" style={{ margin: 0, gridColumn: '1 / -1' }}>Đã chọn: <strong>{member.memberCode} · {member.fullName}</strong> ({member.phone})</p>}
+              </>}
+              <div className="jk-dialog-actions" style={{ gridColumn: '1 / -1', borderTop: 0, paddingTop: 4, marginTop: 4 }}>
+                <button type="button" className="gm-primary" onClick={() => setDeskTab('products')}>Chọn sản phẩm <Icon name="next" /></button>
+              </div>
+            </fieldset>
+          </section>
+
+          <section className="gm-panel gm-pos-card" hidden={deskTab !== 'products'}>
+            <div className="gm-pos-card-head"><h3>Chọn sản phẩm</h3></div>
+            <fieldset disabled={locked || denied} style={{ margin: 0, padding: 0, border: 0 }}><legend className="sr-only">Sản phẩm</legend>
+              <form className="gm-pos-search-bar" onSubmit={event => { event.preventDefault(); setSearch(q.trim()); setPage(1); setReload(value => value + 1); }}>
+                <SearchField label="Tìm sản phẩm" placeholder="Tên hoặc mã SKU" value={q} onChange={event => setQ(event.target.value)} />
+                <button type="submit" className="secondary" aria-label="Tìm sản phẩm"><Icon name="search" label="Tìm" /></button>
+              </form>
+              <div className="gm-viewport-list" ref={listRef}>
+                {loading ? <p role="status" className="gm-movement-empty">Đang tải sản phẩm…</p>
+                  : !products?.items.length ? <p className="gm-movement-empty">Không có sản phẩm đang bán phù hợp.</p>
+                    : products.items.map(product => {
+                      const inCart = lines.find(line => line.product.id === product.id)?.quantity ?? 0;
+                      const maxReached = product.available <= inCart || inCart >= 999 || (lines.length >= 100 && inCart === 0);
+                      return <div className="gm-pos-product" data-list-row key={product.id}>
+                        <span className="gm-icon-tile"><Icon name="bag" /></span>
+                        <div className="gm-pos-row-label"><strong>{product.name}</strong><small>{product.sku} · Khả dụng {product.available}</small></div>
+                        <span className="gm-pos-money">{orderMoney(product.price)}</span>
+                        <button type="button" className="secondary gm-pos-icon-btn" aria-label={`Thêm ${product.name}`} disabled={maxReached} onClick={() => addProduct(product)}>
+                          <Icon name="plus" label={`Thêm ${product.name}`} />
+                        </button>
+                      </div>;
+                    })}
+                {products && products.totalPages > 1 && <div className="gm-form-inline-pager" style={{ marginTop: 12 }}>
+                  <span>Trang {page} / {products.totalPages}</span>
+                  <div className="gm-row-actions">
+                    <button type="button" className="secondary" disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}>Trước</button>
+                    <button type="button" className="secondary" disabled={loading || page >= products.totalPages} onClick={() => setPage(value => value + 1)}>Sau</button>
+                  </div>
+                </div>}
+              </div>
+            </fieldset>
+          </section>
+        </div>}
+
+        <section className="gm-panel gm-pos-card gm-pos-summary" aria-label="Giỏ hàng tại quầy">
+          <div className="gm-pos-card-head"><h3>Giỏ hàng</h3><small>{itemCount} sản phẩm</small></div>
+          <fieldset disabled={locked || denied} style={{ margin: 0, padding: 0, border: 0 }}>
+            {!lines.length && <div className="jk-pos-empty"><Icon name="bag" /><strong>Giỏ hàng đang trống</strong><span>Chọn sản phẩm để lập đơn.</span></div>}
+            {lines.map(line => <div className="gm-pos-cart-row" key={line.product.id}>
+              <div className="gm-pos-row-label"><strong>{line.product.name}</strong><small>{orderMoney(line.product.price)} / sản phẩm</small></div>
+              {!quote ? <span className="gm-pos-qty">
+                <button type="button" className="secondary gm-pos-qty-btn" aria-label={`Giảm ${line.product.name}`} onClick={() => updateQty(line.product.id, line.quantity - 1)}>−</button>
+                <strong>{line.quantity}</strong>
+                <button type="button" className="secondary gm-pos-qty-btn" aria-label={`Tăng ${line.product.name}`} disabled={line.quantity >= Math.min(999, line.product.available)} onClick={() => updateQty(line.product.id, line.quantity + 1)}>+</button>
+              </span> : <span className="gm-pos-qty"><strong>×{line.quantity}</strong></span>}
+              <span className="gm-pos-money">{orderMoney((BigInt(line.product.price) * BigInt(line.quantity)).toString())}</span>
+            </div>)}
+            <div className="jk-pos-subtotal"><span>Tổng tiền</span><strong>{estimatedTotal === null ? '—' : orderMoney(estimatedTotal)}</strong></div>
+            {!quote && <button type="button" className="gm-primary jk-pos-preview" disabled={!lines.length || !quantitiesValid || (buyerType === 'MEMBER' && !member)} onClick={() => void preview()}>
+              Xem báo giá <Icon name="next" />
+            </button>}
+          </fieldset>
+        </section>
+      </div>
     </>}
   </section>;
 }

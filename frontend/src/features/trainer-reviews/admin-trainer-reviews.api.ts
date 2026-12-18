@@ -6,7 +6,7 @@ export interface ReviewMetrics {
 }
 export interface AdminReview extends TrainerReview { trainerId: string; trainerNameSnapshot: string }
 export interface AdminTrainerSummary extends ReviewMetrics { trainerId: string; currentTrainerName: string; status: string | null }
-export interface AdminReviewFilter { trainerId: string; fromDate: string; toDate: string; rating: string; limit?: number }
+export interface AdminReviewFilter { q?: string; trainerId: string; fromDate: string; toDate: string; rating: string; limit?: number }
 export interface AdminReviewPage<T> {
   items: T[]; page: number; limit: number; total: number; totalPages: number; asOf: string;
   range: { fromDate: string; toDate: string }; totals: ReviewMetrics; invalidReviewCount: number;

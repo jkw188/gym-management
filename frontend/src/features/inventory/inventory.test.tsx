@@ -31,14 +31,16 @@ describe('US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
     vi.spyOn(shopApi, 'listCategories').mockResolvedValueOnce({ items: [], page: 1, limit: 100, total: 101, totalPages: 2 })
       .mockResolvedValueOnce({ items: [{ id: balance.categoryId, name: 'Đồ uống' }], page: 2, limit: 100, total: 101, totalPages: 2 });
     show();
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     const select = screen.getByLabelText('Chọn danh mục theo tên');
     fireEvent.focus(select);
     await screen.findByRole('option', { name: 'Đồ uống' });
     await userEvent.selectOptions(select, balance.categoryId);
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc kho' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     expect(inventoryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: balance.categoryId }), expect.any(AbortSignal));
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText(/Mã danh mục/), { target: { value: oldId } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc kho' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     expect(inventoryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ categoryId: oldId }), expect.any(AbortSignal));
   });
   it('shows current balances, inactive status, submits literal filters and handles empty/error/retry', async () => {
@@ -49,9 +51,10 @@ describe('US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
     expect(within(row).getByText(/INACTIVE/)).toBeDefined(); expect(screen.queryByRole('button', { name: /Sửa tồn/ })).toBeNull();
     vi.mocked(inventoryApi.list).mockResolvedValueOnce({ ...page, items: [], total: 0, totalPages: 0 });
     fireEvent.change(screen.getByLabelText('Tìm SKU / tên sản phẩm'), { target: { value: ' WATER.* ' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Trạng thái sản phẩm'), { target: { value: 'INACTIVE' } });
     fireEvent.change(screen.getByLabelText('Tình trạng tồn'), { target: { value: 'ERROR' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc kho' })); await screen.findByText('Không có sản phẩm phù hợp.');
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' })); await screen.findByText('Không có sản phẩm phù hợp.');
     expect(inventoryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'WATER.*', productStatus: 'INACTIVE', stockState: 'ERROR', page: 1 }), expect.any(AbortSignal));
     vi.mocked(inventoryApi.list).mockRejectedValueOnce(new ApiError('Kho tạm không sẵn sàng', 503));
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại kho' })); await screen.findByRole('alert');
@@ -70,11 +73,12 @@ describe('US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
     const detail = await screen.findByRole('region', { name: 'Chi tiết kho' });
     await screen.findByText('Tên lúc nhập', { exact: false });
     expect(within(detail).getByText('Khả dụng hiện tại').nextElementSibling?.textContent).toBe('7');
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày biến động'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('Đến ngày biến động'), { target: { value: '2026-11-01' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc biến động' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(inventoryApi.history).toHaveBeenLastCalledWith(id, expect.objectContaining({ fromDate: '2026-11-01', toDate: '2026-11-01', page: 1 }), expect.any(AbortSignal)));
-    await userEvent.click(screen.getByRole('button', { name: 'Trang biến động sau' }));
+    await userEvent.click(within(detail).getByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(inventoryApi.history).toHaveBeenLastCalledWith(id, expect.objectContaining({ page: 2 }), expect.any(AbortSignal)));
     expect(within(detail).getByText('5 / 3')).toBeDefined(); expect(within(detail).getByText('10 / 3')).toBeDefined();
     await userEvent.click(screen.getByRole('button', { name: 'Xem biến động 2' }));

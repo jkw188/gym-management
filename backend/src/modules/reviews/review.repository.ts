@@ -77,6 +77,7 @@ export class ReviewRepository {
   async findTrainerReviewPage(filter: TrainerReviewFilter): Promise<TrainerReviewPage> {
     const match: Record<string, unknown> = { trainer_id: filter.trainerId, created_at: { $gte: filter.from, $lt: filter.to } };
     if (filter.rating !== undefined) match.rating = filter.rating;
+    if (filter.q) match.member_display_name_snapshot = new RegExp(filter.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
     const [result] = await this.reviews.aggregate<FacetResult>([
       { $match: match },

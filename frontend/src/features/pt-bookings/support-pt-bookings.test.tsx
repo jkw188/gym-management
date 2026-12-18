@@ -104,28 +104,30 @@ it('lọc đúng hội viên và PT, mở thẳng booking và giữ quyền củ
   await screen.findByRole('region', { name: 'Chi tiết lịch PT' });
   expect(getCalls(`/pt-bookings/${BOOKING_ID}`)).toHaveLength(1);
   expect(screen.queryByRole('link', { name: 'Mở đối chiếu xác nhận buổi PT' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Bộ lọc' }));
   await user.click(screen.getByText('Lọc theo hội viên hoặc PT'));
   await user.type(screen.getByLabelText('Tìm hội viên theo mã, tên hoặc số điện thoại'), 'HV-000123');
   await user.click(screen.getByRole('button', { name: 'Tìm hội viên' }));
   await screen.findByRole('option', { name: 'HV-000123 · Nguyễn Văn An' });
   await user.selectOptions(screen.getByLabelText('Hội viên'), String(current.memberId));
   await user.selectOptions(screen.getByLabelText('Huấn luyện viên'), String(current.trainerId));
-  await user.click(screen.getByRole('button', { name: 'Tìm' }));
+  await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
   expect(Object.fromEntries(lastQuery('/pt-bookings'))).toMatchObject({ memberId: current.memberId, trainerId: current.trainerId, page: '1' });
 });
 
 // Tra cứu ngày 25/11/2026 rồi mở chi tiết buổi đầu tiên.
 async function search(status?: string) {
   renderPage();
+  await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
   fireEvent.change(await screen.findByLabelText('Từ ngày'), { target: { value: '2026-11-25' } });
   fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-25' } });
   if (status) await userEvent.selectOptions(screen.getByLabelText('Trạng thái'), status);
-  await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
   return screen.findByRole('region', { name: 'Kết quả' });
 }
 async function openDetail() {
   const results = await search();
-  await userEvent.click(within(await within(results).findByRole('article')).getByRole('button', { name: 'Chi tiết' }));
+  await userEvent.click(within(await within(results).findByRole('row', { name: /^Buổi PT/ })).getByRole('button', { name: 'Chi tiết' }));
   return screen.findByRole('region', { name: 'Chi tiết lịch PT' });
 }
 async function openCancel(reason = REASON) {
@@ -146,7 +148,7 @@ describe('US-29 bước 3: trang hỗ trợ /staff/pt-bookings', () => {
     expect(query.get('fromDate')).toBe('2026-11-25');
     expect(query.get('toDate')).toBe('2026-11-25');
     expect(query.get('status')).toBe('BOOKED');
-    const card = await within(results).findByRole('article');
+    const card = await within(results).findByRole('row', { name: /^Buổi PT/ });
     expect(within(card).getByText(/HV-000123/)).toBeDefined();
     expect(within(card).getByText(/Nguyễn Văn An/)).toBeDefined();
     expect(within(card).getByText(/PT Trần Văn Bình/)).toBeDefined();
@@ -311,14 +313,14 @@ describe('US-64-F03: nhắc buổi quá giờ chưa xác nhận trên trang hỗ
   it('buổi BOOKED chưa tới giờ → không hiện nhãn', async () => {
     current = item({ startAt: '2099-01-01T02:00:00.000Z', endAt: '2099-01-01T03:00:00.000Z' });
     const results = await search();
-    await within(results).findByRole('article');
+    await within(results).findByRole('row', { name: /^Buổi PT/ });
     expect(within(results).queryByText('Quá giờ chưa xác nhận')).toBeNull();
   });
 
   it('buổi đã hoàn thành dù đã qua giờ → không hiện nhãn', async () => {
     current = item({ status: 'COMPLETED' });
     const results = await search();
-    await within(results).findByRole('article');
+    await within(results).findByRole('row', { name: /^Buổi PT/ });
     expect(within(results).queryByText('Quá giờ chưa xác nhận')).toBeNull();
   });
 });

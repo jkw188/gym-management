@@ -112,7 +112,7 @@ const getCalls = (prefix: string) => requestSpy.mock.calls
 const myBookings = () => screen.findByRole('region', { name: 'Lịch của tôi' });
 const bookingCard = async () => {
   const region = await myBookings();
-  return within(region).findByRole('article');
+  return within(region).findByRole('row', { name: /^Buổi PT/ });
 };
 const confirmRegion = () => screen.findByRole('region', { name: 'Xác nhận hủy lịch' });
 

@@ -1,6 +1,9 @@
 import { stockIssuesApi, type IssueOperation, type StockIssue } from './stock-issues.api';
 import { inventoryApi, inventoryNumber, type InventoryBalance } from '../inventory/inventory.api';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerPagination } from '../../components/Puzzler';
+import { StatusChip } from '../../components/StatusChip';
 import { ApiError } from '../../api/client';
 import { stockReceiptsApi, stockMoney, stockDate, type Receipt, type ReceiptInput, type ReceiptOperation, type ProductOption, type StockPage } from './stock-receipts.api';
 
@@ -14,6 +17,7 @@ const content = (reason: string, sourceReference: string, lines: Line[]) => JSON
 export function StockDocumentEditor({ initial, onClose, onChanged, issue = false }: { issue?: boolean; initial?: StockIssue; onClose: () => void; onChanged: () => void }) {
   const api = issue ? stockIssuesApi : stockReceiptsApi;
   const [balances, setBalances] = useState<InventoryBalance[]>([]);
+  const [postedPage, setPostedPage] = useState(1);
   const [row, setRow] = useState(initial), [reason, setReason] = useState(initial?.reason ?? ''), [sourceReference, setSourceReference] = useState(initial?.sourceReference ?? '');
   const [lines, setLines] = useState<Line[]>(formLines(initial)), [baseline, setBaseline] = useState(content(initial?.reason ?? '', initial?.sourceReference ?? '', formLines(initial)));
   const [options, setOptions] = useState<StockPage<ProductOption>>(), [q, setQ] = useState(''), [page, setPage] = useState(1), [picked, setPicked] = useState('');
@@ -99,62 +103,154 @@ export function StockDocumentEditor({ initial, onClose, onChanged, issue = false
     if (!option || lines.length >= 100 || lines.some(line => line.productId === option.id)) return;
     setLines([...lines, { productId: option.id, sku: option.sku, name: option.name, quantity: '1', unitCost: '0', inactiveWarning: !option.effectiveActive }]); setPicked('');
   }
-  return <section aria-label={issue ? 'Phiếu xuất' : 'Phiếu nhập'}><h3>{row?.code ?? (issue ? 'Tạo phiếu xuất' : 'Tạo phiếu nhập')}</h3>
-    <p><strong>{posted ? 'Đã ghi sổ' : issue ? 'Nháp chưa trừ tồn' : 'Nháp chưa cộng tồn'}</strong>{row && ` · Phiên bản ${row.version}`}</p>
-    {success && <p role="status">{success}</p>}
-    {error && <div role="alert"><p>{error.message}</p>{error.details?.map(item => <p key={item.field}>{item.field}: {item.message}</p>)}{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}</div>}
-    {needsReload && <p>Đã giữ bản nhập. Tải lại sẽ thay bản nhập bằng dữ liệu mới nhất để đối chiếu.{issue && ' Tải lại phiếu rồi kiểm tra lại tồn khả dụng trước khi tiếp tục.'}</p>}
-    <form onSubmit={save}><fieldset disabled={pending || unknown || posted || confirm}>
-      <label>Lý do / chứng từ nguồn<textarea required minLength={10} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
-      <label>Mã chứng từ nguồn<input maxLength={100} value={sourceReference} onChange={event => setSourceReference(event.target.value)} /></label>
-      <p>{issue ? 'Chỉ xuất ngoài bán: hao hụt, hư hỏng hoặc sử dụng nội bộ. Ghi rõ căn cứ và chứng từ nguồn; không lập phiếu này để xuất lại đơn bán đã bàn giao. Giá ghi nhận do Admin nhập, không phải giá vốn bình quân.' : 'Đối chiếu chứng từ và hàng thực nhận để tránh lập hai phiếu cho cùng lô hàng. Hàng tặng có giá nhập 0 cần ghi căn cứ trong lý do.'}</p>
-      {!posted && <><label>Tìm SKU hoặc tên (gồm hàng ngừng bán)<input value={q} onChange={event => { setQ(event.target.value); setPage(1); }} maxLength={120} /></label>
-        {pickerLoading && <p role="status">Đang tải SKU…</p>}{pickerError && <p role="alert">{pickerError}</p>}
-        {!pickerLoading && options?.items.length === 0 && <p>Không có SKU phù hợp.</p>}
-        <label>Chọn SKU<select value={picked} onChange={event => setPicked(event.target.value)} disabled={pickerLoading || Boolean(pickerError)}>
-          <option value="">{issue ? 'Chọn hàng xuất ngoài bán' : 'Chọn hàng thực nhận'}</option>{options?.items.map(option => <option key={option.id} value={option.id} disabled={lines.some(line => line.productId === option.id) || issue && option.inventoryState !== 'VALID'}>
-            {option.sku} · {option.name}{!option.effectiveActive ? ' · Ngừng bán' : ''}{option.inventoryState !== 'VALID' ? ' · Cần đối chiếu kho' : ''}</option>)}
-        </select></label>
-        <div className="user-actions"><button type="button" disabled={!picked || lines.length >= 100} onClick={add}>Thêm dòng</button>
-          <button type="button" disabled={pickerLoading || page <= 1} onClick={() => setPage(value => value - 1)}>SKU trước</button>
-          <span>Trang SKU {page} / {options?.totalPages ?? 0}</span><button type="button" disabled={pickerLoading || !options || page >= options.totalPages} onClick={() => setPage(value => value + 1)}>SKU sau</button>
-          <button type="button" onClick={() => setPickerRevision(value => value + 1)}>Tải lại SKU</button></div></>}
-      {lines.length === 0 ? <p>Chưa có dòng hàng.</p> : lines.map((line, index) => <div key={line.productId} className="form-section">
-        <p><strong>{line.sku} · {line.name}</strong></p>{line.inactiveWarning && <p>{issue ? 'Hàng hoặc danh mục ngừng bán vẫn được xuất ngoài bán khi kho hợp lệ.' : 'Hàng hoặc danh mục đang ngừng bán. Nhập kho không tự bật bán lại.'}</p>}
-        <label>Số lượng {line.sku}<input required type="number" min={1} max={issue ? 999 : 1000000} step={1} value={line.quantity} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, quantity: event.target.value } : item))} /></label>
-        <label>{issue ? 'Giá ghi nhận VND' : 'Giá nhập VND'} {line.sku}<input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={line.unitCost} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, unitCost: event.target.value } : item))} /></label>
-        {!posted && <button type="button" onClick={() => setLines(lines.filter(item => item.productId !== line.productId))}>Bỏ dòng {line.sku}</button>}
-      </div>)}
-    </fieldset>
-    {issue && !posted && <><button type="button" disabled={pending || unknown || confirm || needsReload || lines.length === 0} onClick={() => void checkAvailability()}>Kiểm tra tồn khả dụng</button>
-      {balances.filter(balance => lines.some(line => line.productId === balance.productId)).map(balance => <p key={balance.productId}>{balance.sku}: thực tế {inventoryNumber(balance.onHand)}, đang giữ {inventoryNumber(balance.reserved)}, khả dụng {inventoryNumber(balance.available)} · {stockDate(balance.asOf)}</p>)}
-      <p>Số lượng nhập dương; biến động ghi sổ âm. Tồn được kiểm tra lại khi ghi sổ; không giảm hàng đang giữ cho đơn.</p></>}
-    {row && <><p>Tổng phiếu đã lưu: <strong>{stockMoney(row.totalCost)}</strong>. Tổng do server tính.</p>
-      <p>Người lập: {row.createdBy} · {stockDate(row.createdAt)}</p>
-      <ul>{row.items.map(item => <li key={item.id}>{item.skuSnapshot}: {item.quantity} × {stockMoney(item.unitCost)} = {stockMoney(item.lineTotalCost)}</li>)}</ul></>}
-    {issue && row?.audit && <><h4>Lịch sử chứng từ</h4><ul>{row.audit.map(event => <li key={event.id}>{event.action} · {event.actorId} · {stockDate(event.occurredAt)} · Phiên bản {event.before?.version ?? '—'} → {event.after.version} · {event.after.reason}</li>)}</ul></>}
-    {dirty && row && <p>Có chỉnh sửa chưa lưu. Lưu nháp trước khi ghi sổ.</p>}
-    {posted && <><p>Người ghi sổ: {row.postedBy} · {stockDate(row.postedAt!)}</p>
-      <p>Phiếu đã ghi sổ bất biến. Sai sót cần đối chiếu và xử lý bằng nghiệp vụ điều chỉnh.</p>
-      <h4>Biến động kho nguồn</h4>{row.movements.length === 0 ? <p>Chưa có biến động để hiển thị. Hãy tải lại phiếu để đối chiếu.</p> :
-        <table><thead><tr><th>SKU / movement</th><th>Sequence</th><th>Tồn thực tế trước → sau</th><th>Giữ trước → sau</th><th>Nguồn</th></tr></thead>
-          <tbody>{row.movements.map(movement => <tr key={movement.id}><td>{movement.skuSnapshot} · {movement.nameSnapshot}<br /><code>{movement.id}</code></td>
-            <td>{movement.sequence}</td><td>{movement.beforeOnHand} → {movement.afterOnHand} ({movement.onHandDelta > 0 ? '+' : ''}{movement.onHandDelta})</td>
-            <td>{movement.beforeReserved} → {movement.afterReserved} ({movement.reservedDelta})</td><td>Nguồn: {movement.sourceCode}<br />Dòng: <code>{movement.documentItemId}</code><br />{stockDate(movement.createdAt)}</td></tr>)}</tbody></table>}</>}
-    {confirm && <section role="dialog" aria-label="Xác nhận ghi sổ"><h4>{issue ? 'Xác nhận xuất ngoài bán hàng' : 'Xác nhận hàng đã thực nhận'}</h4>
-      <p>Ghi sổ {row?.code} với {lines.length} dòng, tổng {row && stockMoney(row.totalCost)} sẽ {issue ? 'trừ tồn khả dụng, giữ nguyên hàng đang giữ' : 'cộng tồn'}. Phiếu đã ghi sổ không thể sửa hoặc hủy.</p>
-      <button type="button" disabled={pending || unknown} onClick={() => {
-        if (busy.current || !row || unknown) return;
-        const next: Command = { key: crypto.randomUUID(), operation: issue ? 'STOCK_ISSUE_POST' : 'STOCK_RECEIPT_POST', id: row.id, input: { version: row.version } };
-        command.current = next; void send(next);
-      }}>Xác nhận ghi sổ</button><button type="button" disabled={pending || unknown} onClick={() => setConfirm(false)}>Quay lại</button></section>}
-    {unknown && <><p>Chưa xác định kết quả. Giữ nguyên khóa yêu cầu; tra cứu chưa thấy không chứng minh thao tác thất bại.</p>
-      <button type="button" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả</button>
-      <button type="button" disabled={pending} onClick={() => command.current && void send(command.current)}>Gửi lại cùng yêu cầu</button></>}
-    <div className="user-actions">{!posted && <><button type="submit" disabled={pending || unknown || confirm || needsReload}>Lưu nháp</button>
-      <button type="button" disabled={!row || dirty || pending || unknown || confirm || needsReload} onClick={() => issue ? void checkAvailability(true) : setConfirm(true)}>Ghi sổ</button></>}
-      {row && <button type="button" disabled={pending || unknown} onClick={() => void reload()}>Tải lại phiếu</button>}
-      <button type="button" disabled={pending || unknown} onClick={onClose}>Đóng form</button></div>
-    {pending && <p role="status">Đang xử lý phiếu…</p>}</form>
+  return <section aria-label={issue ? 'Phiếu xuất' : 'Phiếu nhập'}>
+    {success && <p role="status" className="gm-form-note">{success}</p>}
+    {error && <div role="alert" className="gm-form-alert" style={{ marginBottom: 10 }}><p>{error.message}</p>{error.details?.map(item => <p key={item.field}>{item.field}: {item.message}</p>)}{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}</div>}
+    {needsReload && <p className="gm-form-note">Đã giữ bản nhập. Tải lại sẽ thay bản nhập bằng dữ liệu mới nhất để đối chiếu.</p>}
+
+    {posted && row ? (() => {
+      const pageSize = 5;
+      const totalPages = Math.max(1, Math.ceil(row.items.length / pageSize));
+      const safePage = Math.min(postedPage, totalPages);
+      const visibleItems = row.items.slice((safePage - 1) * pageSize, safePage * pageSize);
+      const movementByItem = new Map(row.movements.map(m => [m.documentItemId, m]));
+      return <>
+        <dl className="gm-facts gm-facts-3">
+          <div><dt>Mã phiếu</dt><dd>{row.code}</dd></div>
+          <div><dt>Trạng thái</dt><dd><StatusChip tone="good">Đã ghi sổ</StatusChip></dd></div>
+          <div><dt>{issue ? 'Tổng giá ghi nhận' : 'Tổng giá nhập'}</dt><dd>{stockMoney(row.totalCost)}</dd></div>
+          <div><dt>Mã chứng từ nguồn</dt><dd>{row.sourceReference || '—'}</dd></div>
+          <div><dt>Người lập</dt><dd>{row.createdBy} · {stockDate(row.createdAt)}</dd></div>
+          <div><dt>Người ghi sổ</dt><dd>{row.postedBy} · {stockDate(row.postedAt!)}</dd></div>
+          <div className="gm-facts-wide"><dt>Lý do</dt><dd style={{ fontWeight: 500 }}>{row.reason}</dd></div>
+        </dl>
+        <div className="gm-dialog-table-wrap">
+          <div className="puzzler-scroll">
+            <table className="puzzler-table" aria-label="Chi tiết hàng hóa và biến động kho">
+              <thead><tr><th>SKU / Sản phẩm</th><th>SL</th><th>{issue ? 'Giá ghi nhận' : 'Đơn giá'}</th><th>Thành tiền</th><th>Biến động kho</th></tr></thead>
+              <tbody key={safePage}>{visibleItems.map(item => {
+                const m = movementByItem.get(item.id) ?? row.movements.find(mv => mv.skuSnapshot === item.skuSnapshot);
+                return <tr key={item.id}>
+                  <td><strong>{item.skuSnapshot}</strong>{m?.nameSnapshot && <small className="jk-table-date">{m.nameSnapshot}</small>}</td>
+                  <td>{item.quantity}</td>
+                  <td>{stockMoney(item.unitCost)}</td>
+                  <td><strong>{stockMoney(item.lineTotalCost)}</strong></td>
+                  <td>{m ? <><strong>#{m.sequence}</strong> · {m.beforeOnHand} → <strong>{m.afterOnHand}</strong> ({m.onHandDelta > 0 ? `+${m.onHandDelta}` : m.onHandDelta})</> : '—'}</td>
+                </tr>;
+              })}
+              {totalPages > 1 && <PuzzlerBlanks columns={5} count={pageSize - visibleItems.length} />}
+              </tbody>
+            </table>
+          </div>
+          {totalPages > 1 && <PuzzlerPagination page={safePage} totalPages={totalPages} label="Phân trang hàng hóa phiếu kho" onPage={setPostedPage} />}
+        </div>
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" title="Tải lại phiếu" disabled={pending || unknown} onClick={() => void reload()}><Icon name="retry" label="Tải lại phiếu" /></button>
+          <button type="button" className="secondary" disabled={pending || unknown} onClick={onClose}>Đóng</button>
+        </div>
+      </>;
+    })() : <form onSubmit={save}>
+      <div className="gm-dialog-split">
+        <div className="gm-dialog-col">
+          {row && <div className="gm-form-meta" style={{ marginBottom: 0 }}><dl className="gm-facts">
+            <div><dt>Trạng thái</dt><dd><StatusChip tone="warn">{issue ? 'Nháp chưa trừ tồn' : 'Nháp chưa cộng tồn'}</StatusChip></dd></div>
+            <div><dt>Tổng đã lưu</dt><dd>{stockMoney(row.totalCost)}</dd></div>
+            <div><dt>Phiên bản</dt><dd>v{row.version}</dd></div>
+            <div><dt>Ngày lập</dt><dd>{stockDate(row.createdAt)}</dd></div>
+          </dl></div>}
+          <fieldset disabled={pending || unknown || confirm}>
+            <div className="gm-form-grid">
+              <div className="gm-form-field gm-form-wide"><label>Mã chứng từ nguồn<input maxLength={100} placeholder="Ví dụ HD-NCC-001" value={sourceReference} onChange={event => setSourceReference(event.target.value)} /></label></div>
+              <div className="gm-form-field gm-form-wide"><label>Lý do / căn cứ (10–500 ký tự) *<textarea required minLength={10} maxLength={500} placeholder={issue ? 'Hao hụt, hư hỏng hoặc sử dụng nội bộ...' : 'Nhập lô hàng mới từ nhà cung cấp...'} value={reason} onChange={event => setReason(event.target.value)} /></label></div>
+            </div>
+          </fieldset>
+          {dirty && row && <p className="gm-form-note" style={{ marginBottom: 0 }}>Có chỉnh sửa chưa lưu. Hãy bấm <strong>Lưu nháp</strong> trước khi ghi sổ.</p>}
+          {issue && row?.audit && row.audit.length > 0 && <div className="gm-form-meta" style={{ marginBottom: 0 }}>
+            <strong style={{ display: 'block', fontSize: 12, color: '#354666', marginBottom: 4 }}>Lịch sử chứng từ</strong>
+            {row.audit.map(event => <p key={event.id} style={{ margin: '4px 0 0', fontSize: 12, color: '#425a79' }}>{event.action} · {stockDate(event.occurredAt)} · v{event.after.version}</p>)}
+          </div>}
+        </div>
+
+        <div className="gm-dialog-col">
+          <fieldset disabled={pending || unknown || confirm} className="gm-form-meta" style={{ marginBottom: 0 }}>
+            <strong style={{ display: 'block', fontSize: 12, color: '#354666', marginBottom: 8 }}>Thêm dòng hàng hóa</strong>
+            <div className="gm-form-grid">
+              <div className="gm-form-field gm-form-wide"><input value={q} onChange={event => { setQ(event.target.value); setPage(1); }} maxLength={120} placeholder="Lọc nhanh SKU hoặc tên sản phẩm..." aria-label="Tìm SKU hoặc tên" /></div>
+              <div className="gm-form-field gm-form-wide">
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <select value={picked} onChange={event => setPicked(event.target.value)} disabled={pickerLoading || Boolean(pickerError)}>
+                    <option value="">{pickerLoading ? 'Đang tải SKU…' : issue ? 'Chọn hàng xuất ngoài bán' : 'Chọn hàng thực nhận'}</option>
+                    {options?.items.map(option => <option key={option.id} value={option.id} disabled={lines.some(line => line.productId === option.id) || (issue && option.inventoryState !== 'VALID')}>
+                      {option.sku} · {option.name}{!option.effectiveActive ? ' (Ngừng bán)' : ''}{option.inventoryState !== 'VALID' ? ' (Lỗi kho)' : ''}
+                    </option>)}
+                  </select>
+                  <button type="button" className="gm-primary" style={{ flex: 'none' }} disabled={!picked || lines.length >= 100} onClick={add}>Thêm</button>
+                </div>
+              </div>
+            </div>
+            {pickerError && <p role="alert" className="gm-form-alert">{pickerError}</p>}
+            {(options?.totalPages ?? 0) > 1 && <div className="gm-form-inline-pager" style={{ marginTop: 8 }}>
+              <span>Trang SKU {page} / {options?.totalPages ?? 0}</span>
+              <div className="gm-row-actions">
+                <button type="button" className="secondary" disabled={pickerLoading || page <= 1} onClick={() => setPage(value => value - 1)}>Trước</button>
+                <button type="button" className="secondary" disabled={pickerLoading || !options || page >= options.totalPages} onClick={() => setPage(value => value + 1)}>Sau</button>
+                <button type="button" className="secondary" onClick={() => setPickerRevision(value => value + 1)}>Tải lại</button>
+              </div>
+            </div>}
+          </fieldset>
+
+          <fieldset disabled={pending || unknown || confirm} className="gm-form-meta" style={{ marginBottom: 0 }}>
+            <strong style={{ display: 'block', fontSize: 12, color: '#354666', marginBottom: 4 }}>Dòng hàng ({lines.length})</strong>
+            {lines.length === 0 ? <p style={{ margin: '6px 0 0', fontSize: 12, color: '#526783' }}>Chưa có dòng hàng nào. Chọn SKU phía trên để thêm.</p>
+              : lines.map((line, index) => <div key={line.productId} className="gm-stock-line">
+                <div className="gm-stock-line-title">
+                  <strong>{line.sku}</strong>
+                  <small>{line.name}{line.inactiveWarning ? ' · Ngừng bán' : ''}</small>
+                </div>
+                <label>SL<input required type="number" min={1} max={issue ? 999 : 1000000} step={1} value={line.quantity} aria-label={`Số lượng ${line.sku}`} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, quantity: event.target.value } : item))} /></label>
+                <label>{issue ? 'Giá ghi nhận' : 'Đơn giá ₫'}<input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={line.unitCost} aria-label={`${issue ? 'Giá ghi nhận VND' : 'Giá nhập VND'} ${line.sku}`} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, unitCost: event.target.value } : item))} /></label>
+                <button type="button" className="secondary gm-pos-icon-btn" aria-label={`Bỏ dòng ${line.sku}`} title="Bỏ dòng" onClick={() => setLines(lines.filter(item => item.productId !== line.productId))}><Icon name="close" label={`Bỏ dòng ${line.sku}`} /></button>
+              </div>)}
+          </fieldset>
+
+          {issue && balances.filter(balance => lines.some(line => line.productId === balance.productId)).length > 0 && <div className="gm-form-note" style={{ marginBottom: 0 }}>
+            {balances.filter(balance => lines.some(line => line.productId === balance.productId)).map(balance => <p key={balance.productId} style={{ margin: '2px 0' }}>
+              <strong>{balance.sku}</strong>: thực tế {inventoryNumber(balance.onHand)}, giữ {inventoryNumber(balance.reserved)}, khả dụng <strong>{inventoryNumber(balance.available)}</strong>
+            </p>)}
+          </div>}
+        </div>
+      </div>
+
+      {confirm && <div className="gm-form-meta" role="dialog" aria-label="Xác nhận ghi sổ" style={{ marginTop: 12, marginBottom: 0 }}>
+        <p className="gm-form-note" style={{ marginBottom: 8 }}>
+          Ghi sổ <strong>{row?.code}</strong> ({lines.length} dòng, tổng <strong>{row && stockMoney(row.totalCost)}</strong>) sẽ {issue ? 'trừ tồn khả dụng' : 'cộng tồn kho'}. Phiếu đã ghi sổ không thể sửa hoặc hủy.
+        </p>
+        <div className="jk-dialog-actions" style={{ marginTop: 8, paddingTop: 8 }}>
+          <button type="button" className="secondary" disabled={pending || unknown} onClick={() => setConfirm(false)}>Quay lại</button>
+          <button type="button" className="gm-primary" disabled={pending || unknown} onClick={() => {
+            if (busy.current || !row || unknown) return;
+            const next: Command = { key: crypto.randomUUID(), operation: issue ? 'STOCK_ISSUE_POST' : 'STOCK_RECEIPT_POST', id: row.id, input: { version: row.version } };
+            command.current = next; void send(next);
+          }}>Xác nhận ghi sổ</button>
+        </div>
+      </div>}
+
+      {unknown && <div className="gm-form-alert">
+        <p>Chưa xác định kết quả. Giữ nguyên khóa yêu cầu để tra cứu hoặc gửi lại.</p>
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả</button>
+          <button type="button" className="gm-primary" disabled={pending} onClick={() => command.current && void send(command.current)}>Gửi lại</button>
+        </div>
+      </div>}
+
+      {!confirm && <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending || unknown} onClick={onClose}>Quay lại</button>
+        {row && <button type="button" className="secondary" title="Tải lại phiếu" disabled={pending || unknown} onClick={() => void reload()}><Icon name="retry" label="Tải lại phiếu" /></button>}
+        {issue && <button type="button" className="secondary" disabled={pending || unknown || needsReload || lines.length === 0} onClick={() => void checkAvailability()}>Kiểm tra tồn</button>}
+        <button type="submit" className={row && !dirty ? 'secondary' : 'gm-primary'} disabled={pending || unknown || needsReload}>Lưu nháp</button>
+        {row && <button type="button" className="gm-primary" disabled={dirty || pending || unknown || needsReload} onClick={() => issue ? void checkAvailability(true) : setConfirm(true)}>Ghi sổ</button>}
+      </div>}
+      {pending && <p role="status" className="sr-only">Đang xử lý phiếu…</p>}
+    </form>}
   </section>;
 }

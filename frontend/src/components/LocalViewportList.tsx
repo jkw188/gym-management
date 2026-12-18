@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { PuzzlerPagination } from "./Puzzler";
 import { useViewportList } from './useViewportList';
 
 export function LocalViewportList<Item>({ items, label, rowHeight, headerHeight, children }: {
@@ -6,7 +7,7 @@ export function LocalViewportList<Item>({ items, label, rowHeight, headerHeight,
   label: string;
   rowHeight: number;
   headerHeight: number;
-  children: (visibleItems: readonly Item[]) => ReactNode;
+  children: (visibleItems: readonly Item[], slotCount: number, currentPage: number) => ReactNode;
 }) {
   const [page, setPage] = useState(1);
   const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight, headerHeight, section: true });
@@ -14,15 +15,11 @@ export function LocalViewportList<Item>({ items, label, rowHeight, headerHeight,
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const offset = (currentPage - 1) * pageSize;
+  const visible = items.slice(offset, offset + pageSize);
+  const slotCount = limit ?? Math.max(1, visible.length);
 
   return <div className="gm-viewport-list" ref={listRef}>
-    {ready && children(items.slice(offset, offset + pageSize))}
-    {totalPages > 1 && <div className="pagination" aria-label={`Phân trang ${label}`}>
-      <button type="button" aria-label={`Trang trước — ${label}`} disabled={currentPage <= 1}
-        onClick={() => setPage(currentPage - 1)}>Trang trước</button>
-      <span>Trang {currentPage}/{totalPages}</span>
-      <button type="button" aria-label={`Trang sau — ${label}`} disabled={currentPage >= totalPages}
-        onClick={() => setPage(currentPage + 1)}>Trang sau</button>
-    </div>}
+    {ready && children(visible, slotCount, currentPage)}
+    {totalPages > 1 && <PuzzlerPagination page={currentPage} totalPages={totalPages} onPage={setPage} label={"Phân trang " + label} context={label} />}
   </div>;
 }

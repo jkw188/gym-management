@@ -3,6 +3,8 @@ import { apiClient, ApiError } from '../../api/client';
 import { vietnamDate } from '../shifts/shift-time';
 import { salesApi, type PendingSales, type SaleDetail, type SaleInput, type SalePlan, type SalePreview } from './sales.api';
 import { Icon } from '../../components/Icon';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { formatVnd } from '../../utils/money';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 
 type Command = { type: 'create'; key: string; input: SaleInput } |
@@ -25,27 +27,23 @@ function recoverCommand(storageKey: string, memberId: string): Command | null {
   return null;
 }
 
-export function ServiceSalePanel({ memberId, heading, disabled, onUpdated }: {
-  memberId: string; heading?: ReactNode; disabled?: boolean; onUpdated?: () => void;
+export function ServiceSalePanel({ memberId, heading, headerClassName = 'gm-page-head', disabled, onUpdated }: {
+  memberId: string; heading?: ReactNode; headerClassName?: string; disabled?: boolean; onUpdated?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [started, setStarted] = useState(false);
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (open) title.current?.focus(); }, [open]);
   return <section>
-    <div className="gm-page-head">{heading ?? <h3>Đăng ký gói tại quầy</h3>}
-      <button type="button" className="gm-primary" aria-expanded={open} aria-controls="gm-sale-wizard"
-        onClick={() => { setStarted(true); setOpen(value => !value); }} disabled={disabled}>
-        <Icon name={open ? 'close' : 'plus'} />{open ? 'Ẩn đăng ký gói' : 'Đăng ký gói'}
+    <div className={headerClassName}>{heading ?? <h3>Đăng ký gói tại quầy</h3>}
+      <button type="button" className="gm-primary" aria-haspopup="dialog" aria-expanded={open}
+        onClick={() => setOpen(true)} disabled={disabled}>
+        <Icon name="plus" />Đăng ký gói
       </button></div>
-    {started && <div className="gm-panel gm-profile-panel" id="gm-sale-wizard" hidden={!open}>
-      <h3 ref={title} tabIndex={-1}>Đăng ký gói và xử lý giao dịch chờ</h3>
-      <SaleWizard key={memberId} memberId={memberId} onUpdated={onUpdated} />
-    </div>}
+    {open && <WorkspaceDialog title="Đăng ký gói" onClose={() => setOpen(false)}>
+      <SaleWizard key={memberId} memberId={memberId} onUpdated={onUpdated} onClose={() => setOpen(false)} />
+    </WorkspaceDialog>}
   </section>;
 }
 
-function SaleWizard({ memberId, onUpdated }: { memberId: string; onUpdated?: () => void }) {
+function SaleWizard({ memberId, onUpdated, onClose }: { memberId: string; onUpdated?: () => void; onClose?: () => void }) {
   const storageKey = `service-sale:${apiClient.getSnapshot().user?.id ?? 'session'}:${memberId}`;
   const [plans, setPlans] = useState<SalePlan[]>([]);
   const [pendingSales, setPendingSales] = useState<PendingSales | null>(null);
@@ -150,58 +148,83 @@ function SaleWizard({ memberId, onUpdated }: { memberId: string; onUpdated?: () 
       {error.code === 'PLAN_CHANGED' && <p>Điều khoản đã đổi. Tải lại danh mục và xem trước lần nữa.</p>}
       {error.code === 'VERSION_CONFLICT' && <p>Giao dịch đã đổi. Tải lại giao dịch trước khi thao tác tiếp.</p>}
     </div>}
-    {command && !busy && <div><p>Chưa xác định kết quả. Giữ nguyên yêu cầu để tránh tạo giao dịch trùng.</p>
-      <button type="button" onClick={() => void send(command)}>Kiểm tra / gửi lại cùng yêu cầu</button></div>}
-    <button type="button" disabled={busy || !!command} onClick={() => void load()}><Icon name="retry" label="Tải lại danh mục và giao dịch chờ" showLabel /></button>
-    <fieldset disabled={busy || !!command}><legend>Điều khoản đăng ký</legend>
-      <label htmlFor="sale-plan">Gói đang bán</label>
-      <select id="sale-plan" value={planId} onChange={event => { changeSelection(); setPlanId(event.target.value); }}>
-        <option value="">Chọn gói</option>{plans.map(item => <option key={item.id} value={item.id}>{item.name} ({item.kind})</option>)}
-      </select>
-      {!plans.length && !busy && <p>Chưa có gói ACTIVE để bán.</p>}
-      {plan && <><p>Giá: {plan.price} VND · Thời hạn: {plan.durationDays} ngày · Quota: {plan.sessions} buổi</p><p>Quyền lợi: {plan.benefits}</p></>}
-      <label htmlFor="sale-start">Ngày bắt đầu yêu cầu (Việt Nam)</label>
-      <input id="sale-start" type="date" min={vietnamDate(new Date())} value={startDate}
-        onChange={event => { changeSelection(); setStartDate(event.target.value); }} />
-      <button type="button" disabled={!plan || !startDate} onClick={() => void previewSale()}>Xem trước đăng ký</button>
+    {command && !busy && <div className="gm-form-alert"><p>Chưa xác định kết quả. Giữ nguyên yêu cầu để tránh tạo giao dịch trùng.</p>
+      <div className="jk-dialog-actions"><button type="button" className="gm-primary" onClick={() => void send(command)}>Kiểm tra / gửi lại cùng yêu cầu</button></div></div>}
+    <fieldset disabled={busy || !!command} style={{ margin: 0, padding: 0, border: 0 }}>
+      <div className="gm-form-grid">
+        <div className="gm-form-field gm-form-wide">
+          <label htmlFor="sale-plan">Gói đang bán *</label>
+          <select id="sale-plan" value={planId} onChange={event => { changeSelection(); setPlanId(event.target.value); }}>
+            <option value="">Chọn gói</option>{plans.map(item => <option key={item.id} value={item.id}>{item.name} ({item.kind}) · {formatVnd(item.price)}</option>)}
+          </select>
+        </div>
+        <div className="gm-form-field gm-form-wide">
+          <label htmlFor="sale-start">Ngày bắt đầu (VN) *</label>
+          <input id="sale-start" type="date" min={vietnamDate(new Date())} value={startDate}
+            onChange={event => { changeSelection(); setStartDate(event.target.value); }} />
+        </div>
+      </div>
+      {!plans.length && !busy && <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>Chưa có gói đang bán.</p>}
+      {plan && !preview && <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}><dl className="gm-facts">
+        <div><dt>Giá gói</dt><dd>{formatVnd(plan.price)}</dd></div>
+        <div><dt>Thời hạn / Quota</dt><dd>{plan.durationDays} ngày{plan.sessions ? ` · ${plan.sessions} buổi` : ''}</dd></div>
+        <div className="gm-facts-wide"><dt>Quyền lợi</dt><dd>{plan.benefits}</dd></div>
+      </dl></div>}
     </fieldset>
-    {preview && <div><p>Kỳ dự kiến: {preview.requestedStartDate} → {preview.expectedEndDate} · Cần thu: {preview.amountDue} VND</p>
-      {!preview.canProceed && <p role="alert">{blockingText[preview.blockingCode ?? ''] ?? 'Không thể đăng ký gói này.'}</p>}
-      {preview.amountDue === '0' && <p>Miễn phí theo giá 0 của gói đã xác nhận. Hệ thống cấp gói và chứng từ, không tạo khoản thu 0.</p>}
-      <button type="button" disabled={!preview.canProceed || busy || !!command || !plan} onClick={() => {
+    {preview && <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}><dl className="gm-facts">
+      <div><dt>Kỳ dự kiến</dt><dd>{preview.requestedStartDate} → {preview.expectedEndDate}</dd></div>
+      <div><dt>Số tiền phải thu</dt><dd>{formatVnd(preview.amountDue)}</dd></div>
+    </dl>
+      {!preview.canProceed && <p role="alert" className="gm-form-alert">{blockingText[preview.blockingCode ?? ''] ?? 'Không thể đăng ký gói này.'}</p>}
+      {preview.amountDue === '0' && <p className="gm-form-note" style={{ marginTop: 8, marginBottom: 0 }}>Miễn phí 0 đồng: cấp gói và chứng từ ngay.</p>}
+    </div>}
+    <div className="jk-dialog-actions">
+      {onClose && <button type="button" className="secondary" disabled={busy || !!command} onClick={onClose}>Quay lại</button>}
+      <button type="button" className="secondary" title="Tải lại danh mục" disabled={busy || !!command} onClick={() => void load()}><Icon name="retry" label="Tải lại danh mục và giao dịch chờ" /></button>
+      {!preview && <button type="button" className="gm-primary" disabled={!plan || !startDate || busy || !!command} onClick={() => void previewSale()}>Xem báo giá</button>}
+      {preview && <button type="button" className="gm-primary" disabled={!preview.canProceed || busy || !!command || !plan} onClick={() => {
         if (!plan || sending.current) return;
         void send({ type: 'create', key: crypto.randomUUID(), input: { memberId, planId: plan.id, planVersion: preview.planVersion, startDate } });
-      }}>Xác nhận tạo đăng ký</button>
-    </div>}
-    {result && <section aria-label="Kết quả đăng ký"><h4>{result.transactionCode}</h4><p>{result.planName} · {result.amountDue} VND</p>
-      <p>Quyền lợi đã chốt: {result.benefits} · Quota: {result.sessions} buổi</p>
-      {result.transactionStatus === 'PENDING' && <><p>Chờ thu tiền — chưa cấp gói.</p>
-        <p>Kỳ dự kiến: {result.startDate} → {result.endDate}. Kỳ thực tế được xác định khi hoàn tất thu.</p>
-        <OperationsRecordLink record="transaction" id={result.transactionId}>Đối chiếu thanh toán</OperationsRecordLink>
-        <button type="button" disabled={busy || !!command} onClick={() => setConfirmCancel(true)}>Hủy đăng ký chờ</button></>}
-      {result.transactionStatus === 'SETTLED' && <><p>Đã hoàn tất. Kỳ thực tế: {result.startDate} → {result.endDate} (bao gồm ngày cuối).</p>
-        <p>Ngày yêu cầu: {result.requestedStartDate} · Mã membership: {result.membershipId}</p>
-        <p>Chứng từ: {result.invoiceNumber ?? result.invoiceId}</p>
-        <OperationsRecordLink record="invoice" id={result.invoiceId}>Xem chứng từ</OperationsRecordLink>
-        <p>{result.notificationState === 'NO_LINKED_ACCOUNT' ? 'Thông báo đã lưu; hội viên chưa có tài khoản nhận.' : 'Thông báo đã được lưu.'}</p></>}
-      {result.transactionStatus === 'CANCELLED' && <p>Đã hủy đăng ký chờ. Lý do: {result.cancelReason}</p>}
-      <button type="button" disabled={busy || !!command} onClick={() => void openSale(result.saleId)}><Icon name="retry" label="Tải lại giao dịch" showLabel /></button>
-      {confirmCancel && result.transactionStatus === 'PENDING' && <div role="dialog" aria-modal="true" aria-label="Xác nhận hủy đăng ký">
+      }}>Lập giao dịch chờ</button>}
+    </div>
+    {result && <section aria-label="Kết quả đăng ký" className="gm-form-meta" style={{ marginTop: 14, marginBottom: 0 }}>
+      <dl className="gm-facts">
+        <div><dt>Mã giao dịch</dt><dd>{result.transactionCode}</dd></div>
+        <div><dt>Số tiền</dt><dd>{formatVnd(result.amountDue)}</dd></div>
+        <div><dt>Gói tập</dt><dd>{result.planName}</dd></div>
+        <div><dt>Kỳ tập</dt><dd>{result.startDate} → {result.endDate}</dd></div>
+      </dl>
+      {result.transactionStatus === 'PENDING' && <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>Chờ thu tiền — chưa cấp gói.</p>}
+      {result.transactionStatus === 'SETTLED' && <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>Đã hoàn tất. Chứng từ: {result.invoiceNumber ?? result.invoiceId}.</p>}
+      {result.transactionStatus === 'CANCELLED' && <p className="gm-form-alert">Đã hủy đăng ký chờ. Lý do: {result.cancelReason}</p>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        {result.transactionStatus === 'PENDING' && <>
+          <OperationsRecordLink record="transaction" id={result.transactionId}>Đối chiếu thanh toán</OperationsRecordLink>
+          <button type="button" className="secondary" disabled={busy || !!command} onClick={() => setConfirmCancel(true)}>Hủy đăng ký chờ</button>
+        </>}
+        {result.transactionStatus === 'SETTLED' && <OperationsRecordLink record="invoice" id={result.invoiceId}>Xem chứng từ</OperationsRecordLink>}
+        <button type="button" className="secondary" title="Tải lại giao dịch" disabled={busy || !!command} onClick={() => void openSale(result.saleId)}><Icon name="retry" label="Tải lại giao dịch" /></button>
+      </div>
+      {confirmCancel && result.transactionStatus === 'PENDING' && <div style={{ marginTop: 12 }}>
         <label htmlFor="sale-cancel-reason">Lý do hủy (10–500 ký tự)</label>
-        <textarea id="sale-cancel-reason" disabled={busy || !!command} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
-        <button type="button" disabled={busy || !!command || reason.trim().length < 10} onClick={() => {
-          if (sending.current) return;
-          void send({ type: 'cancel', key: crypto.randomUUID(), saleId: result.saleId,
-            input: { version: result.transactionVersion, reason: reason.trim() } });
-        }}>Xác nhận hủy</button>
-        <button type="button" disabled={busy || !!command} onClick={() => setConfirmCancel(false)}>Giữ đăng ký</button>
+        <textarea id="sale-cancel-reason" style={{ width: '100%', marginTop: 4 }} disabled={busy || !!command} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" disabled={busy || !!command} onClick={() => setConfirmCancel(false)}>Giữ đăng ký</button>
+          <button type="button" className="danger" disabled={busy || !!command || reason.trim().length < 10} onClick={() => {
+            if (sending.current) return;
+            void send({ type: 'cancel', key: crypto.randomUUID(), saleId: result.saleId,
+              input: { version: result.transactionVersion, reason: reason.trim() } });
+          }}>Xác nhận hủy</button>
+        </div>
       </div>}
     </section>}
-    {pendingSales && <section><h4>Đăng ký chờ xử lý ({pendingSales.total})</h4>
-      {!pendingSales.items.length && <p>Không có đăng ký chờ.</p>}
-      <ul>{pendingSales.items.map(item => <li key={item.saleId}>{item.transactionCode} ({item.kind}){' '}
-        <button type="button" disabled={busy || !!command} onClick={() => void openSale(item.saleId)}>Mở đăng ký chờ</button></li>)}</ul>
-      {(pendingSales.total > 20 || pendingSales.page > 1) && <div className="gm-pagination">
+    {pendingSales && pendingSales.items.length > 0 && <section style={{ marginTop: 14 }}>
+      <strong style={{ fontSize: 13 }}>Đăng ký chờ xử lý ({pendingSales.total})</strong>
+      <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', display: 'grid', gap: 6 }}>{pendingSales.items.map(item => <li key={item.saleId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
+        <span><strong>{item.transactionCode}</strong> ({item.kind})</span>
+        <button type="button" className="gm-row-link" disabled={busy || !!command} onClick={() => void openSale(item.saleId)}>Mở <Icon name="next" /></button>
+      </li>)}</ul>
+      {(pendingSales.total > 20 || pendingSales.page > 1) && <div className="gm-pagination" style={{ marginTop: 8 }}>
         <button type="button" disabled={busy || !!command || pendingSales.page <= 1} onClick={() => void changePendingPage(pendingSales.page - 1)}>
           <Icon name="prev" label="Trang giao dịch chờ trước" /></button>
         <span>Trang {pendingSales.page}/{Math.max(1, Math.ceil(pendingSales.total / 20))}</span>

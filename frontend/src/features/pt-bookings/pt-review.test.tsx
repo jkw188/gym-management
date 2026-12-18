@@ -109,7 +109,7 @@ const renderPage = () => render(<MemoryRouter initialEntries={['/member/pt-booki
 const getCalls = (prefix: string) => requestSpy.mock.calls
   .filter(call => !(call[1] as RequestInit | undefined)?.method || (call[1] as RequestInit).method === 'GET')
   .map(call => String(call[0])).filter(path => path.split('?')[0] === prefix);
-const bookingCard = async () => within(await screen.findByRole('region', { name: 'Lịch của tôi' })).findByRole('article');
+const bookingCard = async () => within(await screen.findByRole('region', { name: 'Lịch của tôi' })).findByRole('row', { name: /^Buổi PT/ });
 const formRegion = () => screen.findByRole('region', { name: 'Đánh giá buổi PT' });
 const reviewRegion = () => screen.findByRole('region', { name: 'Đánh giá của bạn' });
 const button = (scope: HTMLElement, name: string) => within(scope).getByRole('button', { name }) as HTMLButtonElement;

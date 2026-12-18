@@ -6,7 +6,7 @@ import { useAuth } from "./AuthProvider";
 import { resolveReturnTo } from "./auth.routes";
 import { Icon } from "../../components/Icon";
 
-export function LoginPage() {
+export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
   const auth = useAuth();
   const [params] = useSearchParams();
   const [phone, setPhone] = useState("");
@@ -71,8 +71,8 @@ export function LoginPage() {
 
   return (
     <section className="auth-card" aria-labelledby="login-title">
-      <h2 id="login-title">Đăng nhập</h2>
-      <p>Dùng số điện thoại và mật khẩu của tài khoản phòng Gym.</p>
+      {embedded ? <h1 id="login-title">Chào mừng trở lại</h1> : <h2 id="login-title">Đăng nhập</h2>}
+      <p>{embedded ? "Đăng nhập để xem lịch tập và gói của bạn." : "Dùng số điện thoại và mật khẩu của tài khoản phòng Gym."}</p>
       {/* US-42-TC11: phiên bị thu hồi/hết hiệu lực khi đang thao tác. */}
       {params.get("reason") === SESSION_EXPIRED && (
         <p role="status">
@@ -152,14 +152,15 @@ export function LoginPage() {
             type="button"
             className="secondary"
             onClick={() => setVisible((value) => !value)}
+            aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
             aria-controls="password"
             aria-pressed={visible}
             disabled={pending}
           >
-            <Icon
+            {embedded ? <span aria-hidden="true">{visible ? "Ẩn" : "Hiện"}</span> : <Icon
               name={visible ? "eyeOff" : "eye"}
               label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-            />
+            />}
           </button>
         </div>
         {fields.password && (
@@ -173,14 +174,15 @@ export function LoginPage() {
             {requestId && <small>Mã tra cứu: {requestId}</small>}
           </div>
         )}
+        {embedded && <Link className="jk-auth-forgot" to="/forgot-password">Quên mật khẩu?</Link>}
         <button type="submit" disabled={pending}>
-          {pending ? "Đang đăng nhập…" : "Đăng nhập"}
+          {pending ? "Đang đăng nhập…" : "Đăng nhập"}{embedded && <span aria-hidden="true">↗</span>}
         </button>
       </form>
-      <Link to="/forgot-password">Quên mật khẩu?</Link>
-      <p>
-        Chưa có tài khoản? <Link to="/register">Đăng ký tài khoản</Link>
-      </p>
+      {!embedded && <>
+        <Link to="/forgot-password">Quên mật khẩu?</Link>
+        <p>Chưa có tài khoản? <Link to="/register">Đăng ký tài khoản</Link></p>
+      </>}
     </section>
   );
 }

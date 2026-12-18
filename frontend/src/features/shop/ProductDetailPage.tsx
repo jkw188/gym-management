@@ -25,6 +25,7 @@ export function ProductDetailPage() {
   const auth = useAuth();
   const navigate = useNavigate();
   const [product, setProduct] = useState<PublicProduct | null>(null);
+  const [zoomed, setZoomed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notAvailable, setNotAvailable] = useState(false);
   const [error, setError] = useState('');
@@ -50,6 +51,7 @@ export function ProductDetailPage() {
     setError('');
     setNotAvailable(false);
     setProduct(null);
+    setZoomed(false);
     shopApi.detail(id)
       .then(result => { if (!ignore) setProduct(result); })
       .catch(failure => {
@@ -149,23 +151,32 @@ export function ProductDetailPage() {
   // Bố cục 2 cột: ảnh bên trái, thông tin và nút mua bên phải (màn hẹp thì xếp chồng).
   return <section className="auth-card product-detail">
     <Link className="product-back" to="/shop"><span aria-hidden="true">← </span>Quay lại cửa hàng</Link>
+    <p className="jk-product-eyebrow">Chi tiết sản phẩm</p>
     <div className="product-detail-grid">
-      <div className="product-detail-media">
-        <ShopImage url={product.imageUrl} name={product.name} size={560} />
+      <div className="jk-product-gallery">
+        <div className="jk-product-views" role="group" aria-label="Góc xem sản phẩm">
+          <button type="button" aria-label="Ảnh toàn cảnh" aria-pressed={!zoomed} onClick={() => setZoomed(false)}>
+            <ShopImage url={product.imageUrl} name="" size={58} />
+          </button>
+          <button type="button" aria-label="Ảnh cận cảnh" aria-pressed={zoomed} onClick={() => setZoomed(true)}>
+            <ShopImage url={product.imageUrl} name="" size={58} />
+          </button>
+        </div>
+        <div className="product-detail-media" data-zoomed={zoomed}>
+          <ShopImage url={product.imageUrl} name={product.name} size={560} />
+        </div>
       </div>
 
       <div className="product-detail-info">
+        <span className="jk-product-sku">{product.sku}</span>
         <h1>{product.name}</h1>
-        {/* US-35-TC12: giá "0" hiện "0 ₫". */}
-        <p className="product-detail-price">{formatVnd(product.price)}</p>
+        <p className="jk-product-category">{product.category.name}</p>
         <span className={canBuy ? 'product-stock in-stock' : 'product-stock out-of-stock'}>{AVAILABILITY_TEXT[product.availability]}</span>
         {/* US-35-TC04: mô tả hiện bằng {} nên là chữ nguyên văn, không chèn HTML. */}
         {product.description && <p className="shop-description">{product.description}</p>}
 
-        <dl className="product-detail-meta">
-          <dt>Mã</dt><dd>{product.sku}</dd>
-          <dt>Danh mục</dt><dd>{product.category.name}</dd>
-        </dl>
+        <p className="product-detail-price">{formatVnd(product.price)}</p>
+        <p className="jk-product-pickup">Nhận sản phẩm tại quầy JiKang.</p>
 
         {showBuy && <div className="product-buy">
           <label>Số lượng

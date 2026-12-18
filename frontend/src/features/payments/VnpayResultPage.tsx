@@ -1,7 +1,7 @@
 // Tầng giao diện – trang: US-68 bước 9, trang kết quả /member/vnpay-result?attempt=<id> sau khi VNPAY chuyển về.
 // Chỉ đọc tham số `attempt`, KHÔNG đọc vnp_* trên URL (F04: Return không quyết định đã thu); hỏi backend mỗi 3 giây, tối đa 20 lần.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { vnpayApi, type VnpayAttemptView } from './vnpay.api';
 
@@ -85,15 +85,19 @@ export function VnpayResultPage() {
     };
   }, [attemptId, load]);
 
-  return <section aria-labelledby="vnpay-result">
+  return <section className="jk-glass-panel jk-vnpay-result" aria-labelledby="vnpay-result">
     <h2 id="vnpay-result">Kết quả thanh toán VNPAY</h2>
     <p className="hint">Môi trường thử nghiệm VNPAY Sandbox – không phải giao dịch thật.</p>
-    {problem === 'NOT_FOUND' && <p role="alert">Không tìm thấy lần thanh toán.</p>}
-    {problem === 'NETWORK' && <p role="alert">Chưa xác minh được kết quả do lỗi kết nối. Hãy bấm Làm mới sau ít phút.</p>}
-    {problem !== 'NOT_FOUND' && view && <p>{describe(view)}</p>}
+    {problem === 'NOT_FOUND' && <p className="form-error" role="alert">Không tìm thấy lần thanh toán.</p>}
+    {problem === 'NETWORK' && <p className="form-error" role="alert">Chưa xác minh được kết quả do lỗi kết nối. Hãy bấm Làm mới sau ít phút.</p>}
+    {problem !== 'NOT_FOUND' && view && <p className={isSuccess(view) ? 'jk-vnpay-status is-success' : 'jk-vnpay-status'}>{describe(view)}</p>}
     {problem !== 'NOT_FOUND' && view && nextStep(view) && <p role="status"><strong>{nextStep(view)}</strong></p>}
     {problem === null && !view && attemptId && <p>Đang xác minh kết quả thanh toán với VNPAY…</p>}
-    {/* Luôn có "Làm mới" để hỏi lại một lần, kể cả khi đã hết 20 lần tự hỏi. */}
-    {attemptId && problem !== 'NOT_FOUND' && <button type="button" onClick={() => void load()}>Làm mới</button>}
+    <div className="jk-checkout-actions">
+      {/* Luôn có "Làm mới" để hỏi lại một lần, kể cả khi đã hết 20 lần tự hỏi. */}
+      {attemptId && problem !== 'NOT_FOUND' && <button type="button" className="jk-work-primary" onClick={() => void load()}>Làm mới</button>}
+      <Link to="/member/orders" className="jk-cart-continue">Đơn hàng của tôi</Link>
+      <Link to="/member/service-registrations" className="jk-cart-continue">Yêu cầu mua gói</Link>
+    </div>
   </section>;
 }

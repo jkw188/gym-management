@@ -199,7 +199,7 @@ describe('US-40 bước 3: trang giỏ /member/cart – hiển thị', () => {
     const server = fakeServer({ carts: [cartOf([line()], { readyForOrder: true, canCheckout: true })] });
     await renderApp(server);
     await lineOf('Nước suối');
-    const link = await screen.findByRole('link', { name: 'Đặt hàng' });
+    const link = await screen.findByRole('link', { name: 'Tiếp tục đặt hàng' });
     expect(link.getAttribute('href')).toBe('/member/checkout');
     expect(server.calls.some(c => c.path.startsWith('/me/orders'))).toBe(false);
   });
@@ -477,6 +477,7 @@ describe('US-40 bước 3: đổi tài khoản và lưu trữ trình duyệt', (
     render(<App />);
 
     expect(await screen.findByText('Hàng riêng của A')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }));
     await userEvent.click(await button('Đăng xuất'));
     await waitFor(() => expect(screen.queryByText('Hàng riêng của A')).toBeNull());
 

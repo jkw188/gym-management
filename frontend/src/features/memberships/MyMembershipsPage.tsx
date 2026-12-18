@@ -2,6 +2,11 @@
 // giao dịch chờ xác nhận, lịch sử mua và chứng từ của chính Member. timeState và số buổi lấy từ server, React không tự tính.
 // US-19: nút "Gia hạn" mở RenewalPanel; kỳ nào có nút do server quyết định qua field renewal.
 // US-20: gói đang hiệu lực có link "Nâng cấp" sang trang MembershipUpgradePage.
+import { WorkspacePills } from "../../components/WorkspacePills";
+import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
+import { StatusChip } from "../../components/StatusChip";
+import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -84,6 +89,8 @@ function MembershipCard({ item, inHistory, onRenew }: { item: MyMembership; inHi
     {(item.renewal || isCurrent(item)) && <div className="card-actions">
       {/* US-19-TC12: chỉ kỳ đuôi còn gia hạn được (server trả renewal) mới có nút. */}
       {item.renewal && <button type="button" className="secondary btn-sm" onClick={() => onRenew(item)}>Gia hạn</button>}
+      {item.kind === 'PT' && isCurrent(item) && item.sessionsAvailable > 0 &&
+        <Link className="button-link secondary-link btn-sm" to="/member/pt-bookings">Đặt lịch PT</Link>}
       {/* US-20-TC01: chỉ gói đang hiệu lực có link "Nâng cấp"; gói đích được phép vẫn do server quyết định. */}
       {isCurrent(item) && <Link className="button-link secondary-link btn-sm" to={`/member/memberships/${item.id}/upgrade`}>Nâng cấp</Link>}
     </div>}
@@ -94,8 +101,10 @@ function MembershipGroup({ title, id, items, inHistory, emptyText, onRenew }: {
   title: string; id: string; items: MyMembership[]; inHistory: boolean; emptyText: string; onRenew: (item: MyMembership) => void;
 }) {
   return <section aria-labelledby={id}>
-    <h3 id={id}>{title}</h3>
-    {items.length === 0 ? <p>{emptyText}</p> : items.map(item => <MembershipCard key={item.id} item={item} inHistory={inHistory} onRenew={onRenew} />)}
+    <h3 id={id} className="sr-only">{title}</h3>
+    {items.length === 0 ? <p>{emptyText}</p> : <div className="jk-membership-cards">
+      {items.map(item => <MembershipCard key={item.id} item={item} inHistory={inHistory} onRenew={onRenew} />)}
+    </div>}
   </section>;
 }
 
@@ -215,20 +224,29 @@ export function MyMembershipsPage() {
   const memberships = data?.memberships ?? [];
   const sales = data?.sales ?? [];
   const pendingSales = sales.filter(sale => sale.status === 'PENDING');
+  const [screen, setScreen] = useState<"manage" | "history">("manage");
+  const [group, setGroup] = useState<"current" | "scheduled" | "past">("current");
 
   return <section className="auth-card my-memberships">
     {/* Đầu trang: tiêu đề bên trái, nút đăng ký gói mới bên phải (DESIGN.md mục 6). */}
-    <div className="page-title-row">
-      <h2>Gói tập của tôi</h2>
-      <Link to="/member/service-registrations" className="button-link">Đăng ký gói mới</Link>
+    <h2 className="sr-only">Gói tập của tôi</h2>
+    <div className="jk-screen-bar">
+      <WorkspacePills label="Màn hình gói tập" value={screen} onChange={setScreen}
+        options={[{ value: "manage", label: "Gói đang quản lý" }, { value: "history", label: "Lịch sử mua" }]} />
+      {screen === "manage" && <div className="jk-screen-actions">
+        <Link to="/member/service-registrations" className="button-link jk-work-primary">Đăng ký gói mới</Link>
+        <WorkspacePills label="Trạng thái gói" value={group} onChange={setGroup} options={[
+          { value: "current", label: "Đang hiệu lực" },
+          { value: "scheduled", label: "Chờ hiệu lực" }, { value: "past", label: "Đã kết thúc" }]} />
+      </div>}
     </div>
 
     {/* Dòng báo nền vàng khi còn lần mua chưa thanh toán (giao dịch PENDING); bấm để xuống phần chi tiết. */}
-    {pendingSales.length > 0 && <p className="notice-amber">
+    {screen === "manage" && pendingSales.length > 0 && <p className="notice-amber">
       Bạn có {pendingSales.length} đăng ký chưa thanh toán. <a href="#sales-pending">Xem giao dịch chờ xác nhận</a>
     </p>}
 
-    {loading && <p>Đang tải…</p>}
+    {loading && <p className={screen === "history" ? "sr-only" : undefined} role="status">Đang tải…</p>}
     {loadError && <div role="alert">{loadError} <button type="button" onClick={() => void load()}><Icon name="retry" label="Thử lại" /></button></div>}
 
     {/* US-17-F01, TC12: chưa liên kết là trạng thái bình thường, hướng dẫn ra quầy, không phải lỗi. */}
@@ -237,53 +255,49 @@ export function MyMembershipsPage() {
     </p>}
 
     {data && data.memberLinked && <>
-      {memberships.length === 0 && <p>Bạn chưa có gói tập nào.</p>}
+      <div hidden={screen !== "manage"}>
       {/* US-17-TC10: chỉ tải trang đầu; còn bản ghi chưa tải thì nói rõ, không lặng lẽ bỏ. Số lấy từ server. */}
       {data.membershipsTotal > memberships.length &&
         <p role="note">Đang hiện {memberships.length} gói gần nhất trên tổng {data.membershipsTotal}.</p>}
-      <MembershipGroup title="Gói hiện hành" id="memberships-current" items={memberships.filter(isCurrent)}
-        inHistory={false} emptyText="Không có gói đang hiệu lực." onRenew={openRenewal} />
-      <MembershipGroup title="Gói chờ hiệu lực" id="memberships-scheduled" items={memberships.filter(isScheduled)}
-        inHistory={false} emptyText="Không có gói chờ hiệu lực." onRenew={openRenewal} />
-      <MembershipGroup title="Lịch sử gói" id="memberships-history"
-        items={memberships.filter(item => !isCurrent(item) && !isScheduled(item))} inHistory emptyText="Chưa có gói cũ." onRenew={openRenewal} />
+      {group === "current" && <MembershipGroup title="Gói hiện hành" id="memberships-current" items={memberships.filter(isCurrent)}
+        inHistory={false} emptyText="Không có gói đang hiệu lực." onRenew={openRenewal} />}
+      {group === "scheduled" && <MembershipGroup title="Gói chờ hiệu lực" id="memberships-scheduled" items={memberships.filter(isScheduled)}
+        inHistory={false} emptyText="Không có gói chờ hiệu lực." onRenew={openRenewal} />}
+      {group === "past" && <MembershipGroup title="Lịch sử gói" id="memberships-history"
+        items={memberships.filter(item => !isCurrent(item) && !isScheduled(item))} inHistory emptyText="Chưa có gói cũ." onRenew={openRenewal} />}
 
       {/* US-17-F02, TC06: lần mua PENDING chỉ là chờ thu, không phải gói đã có. */}
-      <section aria-labelledby="sales-pending">
+      {pendingSales.length > 0 && <section aria-labelledby="sales-pending">
         <h3 id="sales-pending">Giao dịch chờ xác nhận</h3>
-        {pendingSales.length === 0 ? <p>Không có giao dịch chờ xác nhận.</p> : pendingSales.map(sale =>
+        {pendingSales.map(sale =>
           <article key={sale.id} aria-label={sale.planName} className="membership-card">
             <h4>{sale.planName}</h4>
             <p>Chờ xác nhận thu{sale.amountDue ? ` – ${formatVnd(sale.amountDue)}` : ''}</p>
           </article>)}
-      </section>
+      </section>}
 
-      <section aria-labelledby="sales-history">
-        <h3 id="sales-history">Lịch sử mua</h3>
-        {data.salesTotal > sales.length &&
-          <p role="note">Đang hiện {sales.length} lần mua gần nhất trên tổng {data.salesTotal}.</p>}
-        {/* Mỗi lần mua là một thẻ (lớp 1); giao dịch mở ra nằm ngay trong thẻ (lớp 2), chứng từ lồng trong giao dịch (lớp 3). */}
-        {sales.length === 0 ? <p>Chưa có lần mua nào.</p> : sales.map(sale =>
-          <article key={sale.id} aria-label={sale.planName} className="membership-card">
-            <div className="card-head">
-              <h4>{sale.planName}</h4>
-              {sale.status && <span className={`status-badge status-${sale.status.toLowerCase()}`}>{SALE_STATUS_LABELS[sale.status]}</span>}
-            </div>
-            <dl className="info-grid">
-              <dt>Loại</dt><dd>{OPERATION_LABELS[sale.operation]}</dd>
-              <dt>Kỳ dự kiến</dt><dd>{formatDate(sale.startDate)} – {formatDate(sale.endDate)}</dd>
-              {sale.amountDue && <><dt>Số tiền</dt><dd className="info-money">{formatVnd(sale.amountDue)}</dd></>}
-            </dl>
-            {/* aria-expanded báo cho trình đọc màn hình biết khung giao dịch đang mở hay đóng. */}
-            <button type="button" className="secondary" aria-expanded={transaction?.id === sale.transactionId}
-              onClick={() => toggleTransaction(sale.transactionId)}>
-              {transaction?.id === sale.transactionId ? 'Ẩn giao dịch' : 'Xem giao dịch'}
-            </button>
-            {transaction && transaction.id === sale.transactionId && <TransactionPanel transaction={transaction}
-              invoice={invoice} onToggleInvoice={toggleInvoice} />}
-          </article>)}
-      </section>
+      </div>
     </>}
+      {screen === "history" && <section aria-label="Lịch sử mua">
+        {(data?.salesTotal ?? 0) > sales.length &&
+          <p role="note">Đang hiện {sales.length} lần mua gần nhất trên tổng {data?.salesTotal}.</p>}
+        <LocalPuzzlerTable items={sales} label="Lịch sử mua gói" rowHeight={56}
+          loading={loading && !data} busy={loading}
+          emptyText={!loading && !loadError && sales.length === 0 ? "Chưa có lần mua nào." : undefined}
+          headers={['Gói tập', 'Ngày mua', 'Trạng thái', 'Thao tác']}
+          row={sale => <tr key={sale.id} aria-label={sale.planName}>
+            <td><strong>{sale.planName}</strong><small className="jk-table-date">{OPERATION_LABELS[sale.operation]}</small></td>
+            <td>{sale.createdAt ? formatAsOf(sale.createdAt) : '—'}</td>
+            <td>{sale.status && <StatusChip tone={sale.status === 'SETTLED' ? 'good' : sale.status === 'CANCELLED' ? 'bad' : 'warn'}>{SALE_STATUS_LABELS[sale.status]}</StatusChip>}</td>
+            <td><button type="button" className="gm-row-link" aria-label={`Xem giao dịch ${sale.planName}`} aria-haspopup="dialog"
+              onClick={() => toggleTransaction(sale.transactionId)}>Xem <Icon name="next" /></button></td>
+          </tr>} />
+      </section>}
+
+    {screen === "history" && transaction && <WorkspaceDialog title="Giao dịch mua gói" onClose={() => toggleTransaction(transaction.id)}>
+      <TransactionPanel transaction={transaction} invoice={invoice} onToggleInvoice={toggleInvoice} />
+      {detailError && <p role="alert">{detailError}</p>}
+    </WorkspaceDialog>}
 
     {/* Gia hạn mở thành cửa sổ nổi giữa màn hình, không nằm cuối trang.
         Không đóng khi bấm nền tối, để tránh lỡ tay mất kết quả gia hạn; đóng bằng nút X hoặc phím Esc.
@@ -295,7 +309,7 @@ export function MyMembershipsPage() {
       </div>
     </div>}
 
-    {detailError && <p role="alert">{detailError}</p>}
+    {!transaction && detailError && <p role="alert">{detailError}</p>}
   </section>;
 }
 

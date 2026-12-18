@@ -46,9 +46,15 @@ export function isOutcomeUnknown(error: unknown): boolean {
   return error.status === undefined || error.status >= 500;
 }
 
+export const CART_UPDATED = 'gm:cart-updated';
+
 export const cartApi = {
-  get(signal?: AbortSignal) {
-    return apiClient.request<Cart>('/me/cart', { signal });
+  async get(signal?: AbortSignal) {
+    const cart = await apiClient.request<Cart>('/me/cart', { signal });
+    if (typeof window !== 'undefined' && !signal?.aborted) {
+      window.dispatchEvent(new CustomEvent(CART_UPDATED, { detail: cart.items.reduce((sum, item) => sum + item.quantity, 0) }));
+    }
+    return cart;
   },
 
   // Gửi một lệnh ghi; thành công thì trang tự GET lại giỏ để thấy tổng và trạng thái dòng mới.

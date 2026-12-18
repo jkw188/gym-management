@@ -36,8 +36,9 @@ describe('US-43 TC12: list/detail, command recovery and separate operational/pay
     expect(ordersApi.list).toHaveBeenCalledWith(expect.objectContaining({ channel: 'WEBSITE', status: 'PENDING', page: 1, limit: 20 }), expect.any(AbortSignal));
     vi.mocked(ordersApi.list).mockResolvedValueOnce({ ...page, items: [], total: 0, totalPages: 0 });
     fireEvent.change(screen.getByLabelText('Mã đơn'), { target: { value: ' .* ' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2035-11-15' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc đơn' })); await screen.findByText('Không có đơn phù hợp.');
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' })); await screen.findByText('Không có đơn phù hợp.');
     expect(ordersApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ q: '.*', fromDate: '2035-11-15', page: 1 }), expect.any(AbortSignal));
     vi.mocked(ordersApi.list).mockRejectedValueOnce(new ApiError('Không tải được đơn'));
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại danh sách' })); await screen.findByText('Không tải được đơn');

@@ -8,6 +8,7 @@ export class AttendanceIdDto {
   @ApiProperty() @Matches(/^[a-f\d]{24}$/i) id!: string;
 }
 export class AttendanceListDto extends ShiftListQueryDto {
+  @ApiPropertyOptional({ maxLength: 120 }) @IsOptional() @IsString() @MaxLength(120) q?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(/^[a-f\d]{24}$/i) trainerId?: string;
 }
 export class AttendanceNoteDto {

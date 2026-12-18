@@ -99,7 +99,7 @@ describe('US-38 TC12: receipt UI and operation recovery', () => {
     await screen.findByRole('button', { name: `Mở ${row.code}` });
     vi.mocked(stockIssuesApi.list).mockResolvedValueOnce(page([]));
     fireEvent.change(screen.getByLabelText('Tìm mã phiếu / chứng từ'), { target: { value: 'SOURCE.*' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc phiếu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
     await screen.findByText('Không có phiếu xuất phù hợp.');
     expect(stockIssuesApi.list).toHaveBeenCalledWith(expect.objectContaining({ q: 'SOURCE.*', page: 1 }), expect.any(AbortSignal));
     vi.mocked(stockIssuesApi.list).mockRejectedValueOnce(new ApiError('Không tải được phiếu'));

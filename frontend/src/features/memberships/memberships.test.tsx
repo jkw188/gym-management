@@ -143,7 +143,9 @@ describe('US-17 bước 3: trang /member/memberships', () => {
     await screen.findByRole('region', { name: 'Gói hiện hành' });
 
     expect(await within(region('Gói hiện hành')).findByRole('article', { name: 'GYM 1 tháng đang dùng' })).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Chờ hiệu lực' }));
     expect(within(region('Gói chờ hiệu lực')).getByRole('article', { name: 'GYM tháng sau' })).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Đã kết thúc' }));
     expect(within(region('Lịch sử gói')).getByRole('article', { name: 'GYM tháng trước' })).toBeDefined();
     const pending = within(region('Giao dịch chờ xác nhận')).getByRole('article', { name: 'PT 10 buổi chờ thu' });
     expect(within(pending).getByText(/Chờ xác nhận thu/)).toBeDefined();
@@ -196,6 +198,7 @@ describe('US-17 bước 3: trang /member/memberships', () => {
       ],
     };
     renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Đã kết thúc' }));
     await screen.findByRole('article', { name: 'PT cũ đã nâng cấp' });
 
     const history = region('Lịch sử gói');
@@ -205,6 +208,7 @@ describe('US-17 bước 3: trang /member/memberships', () => {
       expect(within(card).getByText(label)).toBeDefined();
       expect(within(card).queryByText(/Còn đặt được/)).toBeNull();
     }
+    await userEvent.click(screen.getByRole('button', { name: 'Đang hiệu lực' }));
     expect(within(region('Gói hiện hành')).queryByRole('article')).toBeNull();
   });
 
@@ -250,7 +254,8 @@ describe('US-17 bước 3: trang /member/memberships', () => {
       },
     };
     renderPage();
-    const purchase = await within(await screen.findByRole('region', { name: 'Lịch sử mua' })).findByRole('article', { name: 'GYM 1 tháng' });
+    await userEvent.click(screen.getByRole('button', { name: 'Lịch sử mua' }));
+    const purchase = await within(await screen.findByRole('region', { name: 'Lịch sử mua' })).findByRole('row', { name: 'GYM 1 tháng' });
 
     await userEvent.click(within(purchase).getByRole('button', { name: 'Xem giao dịch' }));
     expect(await screen.findByText(/GD-2026-0001/)).toBeDefined();

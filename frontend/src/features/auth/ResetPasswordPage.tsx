@@ -114,8 +114,9 @@ export function ResetPasswordPage() {
     setError([failure.message, ...details].join(' '));
   }
 
-  return <section className="auth-card" aria-labelledby="reset-title">
-    <h2 id="reset-title">Đặt lại mật khẩu</h2>
+  return <section className="jk-recovery" aria-labelledby="reset-title">
+    <h1 id="reset-title">Đặt lại mật khẩu</h1>
+    <div className="auth-card jk-recovery-card">
     <p role="status">{flow.message}</p>
     <form onSubmit={event => void submit(event)} noValidate aria-busy={pending}>
       {/* US-05-TC05: ô văn bản (không phải type="number") để giữ số 0 đầu. */}
@@ -129,7 +130,7 @@ export function ResetPasswordPage() {
       <input id="reset-confirm-password" type="password" autoComplete="new-password" value={confirmPassword}
         onChange={event => setConfirmPassword(event.target.value)} disabled={pending} required />
       {error && <div className="form-error" role="alert"><p>{error}</p></div>}
-      <button type="submit" disabled={pending}>Đặt lại mật khẩu</button>
+      <button type="submit" className="jk-button" disabled={pending}>Đặt lại mật khẩu <span aria-hidden="true">↗</span></button>
     </form>
     <button type="button" className="secondary" onClick={() => void resend()} disabled={pending || secondsLeft > 0}>
       {secondsLeft > 0 ? `Gửi lại mã (${secondsLeft} giây)` : 'Gửi lại mã'}
@@ -139,6 +140,7 @@ export function ResetPasswordPage() {
       <button type="button" className="secondary" onClick={restart} disabled={pending}>Xác nhận bắt đầu lại</button>
       <button type="button" className="secondary" onClick={() => setConfirmRestart(false)} disabled={pending}>Giữ mã hiện tại</button>
     </div> : <button type="button" className="secondary" onClick={() => setConfirmRestart(true)} disabled={pending}>Bắt đầu lại</button>}
-    <Link to="/login">Đến trang đăng nhập</Link>
+    <Link className="jk-button jk-button--light" to="/login">Đến trang đăng nhập <span aria-hidden="true">↗</span></Link>
+    </div>
   </section>;
 }

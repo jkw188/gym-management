@@ -82,46 +82,64 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
   const targetCategory = categories?.items.find(category => category.id === categoryId);
   const effective = status === 'ACTIVE' && (targetCategory?.status ?? existing?.categoryStatus) === 'ACTIVE';
   return <section aria-label={product ? 'Biểu mẫu sản phẩm' : 'Biểu mẫu danh mục'}><h3>{row ? 'Sửa' : 'Tạo'} {product ? 'sản phẩm' : 'danh mục'}</h3>
-    {row && <p>Phiên bản {row.version}</p>}
+    {row && <p className="gm-form-note">Phiên bản hiện tại: <strong>v{row.version}</strong>{product ? <> · Hiệu lực bán dự kiến: <strong>{effective ? 'Đang bán' : 'Ẩn'}</strong></> : null}</p>}
     <form onSubmit={event => void prepare(event)}><fieldset disabled={pending || unknown || Boolean(preview)}>
-      <label>Tên<input required maxLength={120} value={name} onChange={event => setName(event.target.value)} /></label>
-      <label>Trạng thái<select value={status} onChange={event => setStatus(event.target.value as RetailStatus)}><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Ngừng bán</option></select></label>
-      {product && <>
-        <label>SKU<input required disabled={Boolean(row)} maxLength={40} pattern="[A-Za-z0-9_\-]+" value={sku} onChange={event => setSku(event.target.value)} /></label>
-        <p>SKU không đổi sau khi tạo. Tồn kho khởi tạo bằng 0 và được quản lý qua nghiệp vụ kho.</p>
-        {categoryLoading && <p role="status">Đang tải danh mục…</p>}
-        {categoryError && <p role="alert">{categoryError}</p>}
-        <label>Danh mục<select required value={categoryId} onChange={event => setCategoryId(event.target.value)}>
-          <option value="">Chọn danh mục</option>
-          {existing && !categories?.items.some(category => category.id === existing.categoryId) && <option value={existing.categoryId}>{existing.categoryName} ({existing.categoryStatus})</option>}
-          {categories?.items.map(category => <option key={category.id} value={category.id}>{category.name} ({category.status})</option>)}
-        </select></label>
-        {!categoryLoading && categories?.items.length === 0 && <p>Chưa có danh mục. Tạo danh mục trước khi tạo sản phẩm.</p>}
-        <div className="user-actions"><button type="button" disabled={categoryPage <= 1} onClick={() => setCategoryPage(value => value - 1)}>Danh mục trước</button>
-          <span>Trang danh mục {categoryPage} / {categories?.totalPages ?? 0}</span>
-          <button type="button" disabled={!categories || categoryPage >= categories.totalPages} onClick={() => setCategoryPage(value => value + 1)}>Danh mục sau</button>
-          <button type="button" onClick={() => setRevision(value => value + 1)}>Tải lại danh mục</button></div>
-        <label>Giá bán VND<input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={price} onChange={event => setPrice(event.target.value)} /></label>
-        <label>Mô tả<textarea maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} /></label>
-        <label>URL ảnh HTTPS<input maxLength={500} value={imageUrl} onChange={event => setImageUrl(event.target.value)} /></label>
-        <p>Hiệu lực bán dự kiến: {effective ? 'Đang bán' : 'Ẩn'}. Sản phẩm chỉ xuất hiện khi cả sản phẩm và danh mục đều đang bán.</p>
-      </>}
+      <div className="gm-form-grid">
+        <div className="gm-form-field gm-form-wide"><label>Tên *<input required maxLength={120} value={name} onChange={event => setName(event.target.value)} /></label></div>
+        {product && <div className="gm-form-field"><label>SKU *<input required disabled={Boolean(row)} maxLength={40} pattern="[A-Za-z0-9_\-]+" value={sku} onChange={event => setSku(event.target.value)} /></label></div>}
+        <div className={product ? 'gm-form-field' : 'gm-form-field gm-form-wide'}><label>Trạng thái<select value={status} onChange={event => setStatus(event.target.value as RetailStatus)}><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Ngừng bán</option></select></label></div>
+        {product && <>
+          <div className="gm-form-field"><label>Danh mục *<select required value={categoryId} onChange={event => setCategoryId(event.target.value)}>
+            <option value="">Chọn danh mục</option>
+            {existing && !categories?.items.some(category => category.id === existing.categoryId) && <option value={existing.categoryId}>{existing.categoryName} ({existing.categoryStatus})</option>}
+            {categories?.items.map(category => <option key={category.id} value={category.id}>{category.name} ({category.status})</option>)}
+          </select></label></div>
+          <div className="gm-form-field"><label>Giá bán (VND) *<input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={price} onChange={event => setPrice(event.target.value)} /></label></div>
+          {categoryLoading && <p role="status" className="gm-form-wide" style={{ margin: 0, fontSize: 12 }}>Đang tải danh mục…</p>}
+          {categoryError && <p role="alert" className="gm-form-wide gm-form-alert" style={{ margin: 0 }}>{categoryError}</p>}
+          {!categoryLoading && categories?.items.length === 0 && <p className="gm-form-wide gm-form-note" style={{ margin: 0 }}>Chưa có danh mục. Tạo danh mục trước khi tạo sản phẩm.</p>}
+          {(categories?.totalPages ?? 0) > 1 && <div className="gm-form-wide gm-form-inline-pager">
+            <span>Trang danh mục {categoryPage} / {categories?.totalPages ?? 0}</span>
+            <div className="gm-row-actions">
+              <button type="button" className="secondary" disabled={categoryPage <= 1} onClick={() => setCategoryPage(value => value - 1)}>Trước</button>
+              <button type="button" className="secondary" disabled={!categories || categoryPage >= categories.totalPages} onClick={() => setCategoryPage(value => value + 1)}>Sau</button>
+              <button type="button" className="secondary" onClick={() => setRevision(value => value + 1)}>Tải lại</button>
+            </div>
+          </div>}
+          <div className="gm-form-field gm-form-wide"><label>URL ảnh HTTPS<input maxLength={500} placeholder="https://..." value={imageUrl} onChange={event => setImageUrl(event.target.value)} /></label></div>
+          <div className="gm-form-field gm-form-wide"><label>Mô tả<textarea maxLength={2000} value={description} onChange={event => setDescription(event.target.value)} /></label></div>
+        </>}
+      </div>
     </fieldset>
-      {error && <div role="alert"><p>{error.message}</p>{error.details?.map(detail => <p key={detail.field}>{detail.message}</p>)}{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}</div>}
-      {error?.code === 'VERSION_CONFLICT' && <p>Bản nhập được giữ lại. Tải lại dữ liệu sẽ thay bản nhập bằng phiên bản mới; hãy đối chiếu trước khi tiếp tục.</p>}
-      {preview && <section aria-label="Xem trước thay đổi"><h4>Xem trước thay đổi</h4><p>{name} · {status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}</p>
-        {product && <><p>SKU: {sku} · Giá: {price} VND</p><p>{description}</p><RetailImage url={imageUrl} name={name} /></>}
-        {!product && row && status !== row.status && <p>{affected} sản phẩm có trạng thái ACTIVE sẽ {status === 'ACTIVE' ? 'xuất hiện lại' : 'bị ẩn'}. Trạng thái từng sản phẩm được giữ nguyên.</p>}
-        <button type="button" disabled={pending || unknown} onClick={() => {
-          if (busy.current || unknown) return;
-          const next = { key: crypto.randomUUID(), input: preview }; command.current = next; void send(next);
-        }}>Xác nhận lưu</button>
-        <button type="button" disabled={pending || unknown} onClick={() => setPreview(null)}>Quay lại sửa</button></section>}
-      {unknown && <><p>Chưa xác định kết quả. Giữ nguyên khóa yêu cầu; kết quả tra cứu chưa thấy không có nghĩa thao tác thất bại.</p>
-        <button type="button" disabled={pending} onClick={() => command.current && void send(command.current)}>Gửi lại cùng yêu cầu</button>
-        <button type="button" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả</button></>}
-      <div className="user-actions"><button type="submit" disabled={pending || unknown || Boolean(preview) || error?.code === 'VERSION_CONFLICT' || (product && categoryLoading)}>Xem trước</button>
-        {row && <button type="button" disabled={pending || unknown} onClick={() => void reload()}>Tải lại dữ liệu</button>}
-        <button type="button" disabled={pending || unknown} onClick={onClose}>Đóng form</button></div>
+      {error && <div className="gm-form-alert" role="alert"><p>{error.message}</p>{error.details?.map(detail => <p key={detail.field}>{detail.message}</p>)}{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}</div>}
+      {error?.code === 'VERSION_CONFLICT' && <p className="gm-form-note" style={{ marginTop: 12 }}>Bản nhập được giữ lại. Tải lại dữ liệu sẽ thay bản nhập bằng phiên bản mới; hãy đối chiếu trước khi tiếp tục.</p>}
+      {preview && <section aria-label="Xem trước thay đổi" className="gm-form-meta" style={{ marginTop: 14 }}>
+        <dl className="gm-facts">
+          <div className="gm-facts-wide"><dt>Tên</dt><dd>{name}</dd></div>
+          <div><dt>Trạng thái</dt><dd>{status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}</dd></div>
+          {product && <><div><dt>SKU</dt><dd>{sku}</dd></div><div><dt>Giá bán</dt><dd>{price} VND</dd></div></>}
+          {product && description && <div className="gm-facts-wide"><dt>Mô tả</dt><dd>{description}</dd></div>}
+        </dl>
+        {product && <div style={{ marginTop: 10 }}><RetailImage url={imageUrl} name={name} /></div>}
+        {!product && row && status !== row.status && <p style={{ margin: '10px 0 0', fontSize: 12 }}>{affected} sản phẩm có trạng thái ACTIVE sẽ {status === 'ACTIVE' ? 'xuất hiện lại' : 'bị ẩn'}.</p>}
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" disabled={pending || unknown} onClick={() => setPreview(null)}>Quay lại sửa</button>
+          <button type="button" className="gm-primary" disabled={pending || unknown} onClick={() => {
+            if (busy.current || unknown) return;
+            const next = { key: crypto.randomUUID(), input: preview }; command.current = next; void send(next);
+          }}>Xác nhận lưu</button>
+        </div>
+      </section>}
+      {unknown && <div className="gm-form-alert"><p>Chưa xác định kết quả. Giữ nguyên khóa yêu cầu; kết quả tra cứu chưa thấy không có nghĩa thao tác thất bại.</p>
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả</button>
+          <button type="button" className="gm-primary" disabled={pending} onClick={() => command.current && void send(command.current)}>Gửi lại cùng yêu cầu</button>
+        </div>
+      </div>}
+      {!preview && <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending || unknown} onClick={onClose}>Quay lại</button>
+        {row && <button type="button" className="secondary" disabled={pending || unknown} onClick={() => void reload()}>Tải lại</button>}
+        <button type="submit" disabled={pending || unknown || error?.code === 'VERSION_CONFLICT' || (product && categoryLoading)}>Xem trước & lưu</button>
+      </div>}
     </form></section>;
 }

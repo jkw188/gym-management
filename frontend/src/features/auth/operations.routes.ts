@@ -19,7 +19,6 @@ export const publicPages: OperationsItem[] = [
 
 const operationsGroups: { label: string; routes: OperationsRoute[]; public?: boolean }[] = [
   { label: 'Vận hành', routes: [
-    { to: '/members/new', label: 'Tạo hồ sơ hội viên', icon: 'plus' },
     { to: '/transactions', label: 'Đối chiếu thanh toán', icon: 'cash' },
     { to: '/pt-bookings', label: 'Tra cứu lịch PT', icon: 'calendar' },
     { to: '/trainer-attendance', label: 'Chấm công PT', icon: 'clock', keywords: 'Chấm công huấn luyện viên' },
@@ -51,7 +50,7 @@ const operationsGroups: { label: string; routes: OperationsRoute[]; public?: boo
     { to: '/reports/cash-flow', label: 'Báo cáo thu & hoàn', icon: 'chart', keywords: 'Báo cáo khoản thu và hoàn tiền', adminOnly: true },
     { to: '/reports/trainers', label: 'Hiệu suất huấn luyện viên', icon: 'chart', keywords: 'Báo cáo hiệu suất huấn luyện viên', adminOnly: true },
   ] },
-  { label: 'Danh mục công khai', routes: publicPages, public: true },
+  { label: 'Danh mục công khai', routes: publicPages.filter(page => page.to !== '/'), public: true },
 ];
 
 export function operationsNavigation(role: OperationsRole, home: string) {

@@ -55,7 +55,10 @@ export class TrainerActivityService {
     this.checkPage(query.page, query.limit);
     return this.transactions.run(async session => {
       const asOf = this.clock.now().toISOString();
-      const rows = await this.overview(range, session, query.trainerId ? new ObjectId(query.trainerId) : undefined);
+      const allRows = await this.overview(range, session, query.trainerId ? new ObjectId(query.trainerId) : undefined);
+      const text = query.q?.trim().toLocaleLowerCase('vi');
+      const rows = text ? allRows.filter(row => row.id.toLowerCase().includes(text)
+        || row.displayName?.toLocaleLowerCase('vi').includes(text)) : allRows;
       const summary = emptyActivitySummary();
       for (const row of rows) for (const metric of ACTIVITY_METRICS) summary[metric] += row.summary[metric];
       return { ...this.page(rows.slice((query.page - 1) * query.limit, query.page * query.limit), rows.length, query.page, query.limit, asOf),

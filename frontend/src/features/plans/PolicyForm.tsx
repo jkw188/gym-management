@@ -69,16 +69,25 @@ export function PolicyForm({ initial, onClose, onSaved }: { initial?: PlanPolicy
   }
   const fieldError = (field: string) => error?.details?.filter(detail => detail.field === field).map((detail, i) => <p key={i} className="field-error">{detail.message}</p>);
   return <section aria-label="Chính sách chuyển đổi"><h3>{policy ? 'Sửa chính sách' : 'Tạo chính sách'}</h3>
-    <p>Công thức cố định: PRORATED_REMAINING_DAYS_V1. Bật khi hai gói đang bán, cùng loại, giá đích cao hơn; quota PT đích không thấp hơn.</p>
+    <p className="gm-form-note">Công thức cố định: PRORATED_REMAINING_DAYS_V1. Bật khi hai gói đang bán, cùng loại, giá đích cao hơn; quota PT đích không thấp hơn.</p>
     <form onSubmit={event => void submit(event)}><fieldset disabled={pending || uncertain}>
-      {policy ? <p>Gói nguồn: {from} → Gói đích: {to} (không thể thay đổi)</p> : <><PlanPicker label="Gói nguồn" value={from} onChange={setFrom} />{fieldError('fromPlanId')}
-        <PlanPicker label="Gói đích" value={to} onChange={setTo} />{fieldError('toPlanId')}</>}
-      <label htmlFor="policy-status">Trạng thái chính sách</label><select id="policy-status" value={status} onChange={e => setStatus(e.target.value as CatalogStatus)}><option value="INACTIVE">Ngừng áp dụng</option><option value="ACTIVE">Đang áp dụng</option></select>{fieldError('status')}
-      <label htmlFor="policy-note">Ghi chú</label><textarea id="policy-note" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />{fieldError('note')}
-    </fieldset><CatalogError error={error} />{notice && <p role="status">{notice}</p>}
-      {error?.code === 'VERSION_CONFLICT' && <><p>Bản nhập được giữ. Tải lại sẽ bỏ bản nhập để lấy phiên bản mới.</p><button type="button" disabled={pending} onClick={() => void lookup(true)}>Bỏ bản nhập và tải lại chính sách</button></>}
-      {uncertain && <button type="button" disabled={pending} onClick={() => void lookup(false)}>Tra cứu cặp chính sách trước khi thử lại</button>}
-      <div className="user-actions"><button type="submit" disabled={pending || uncertain || error?.code === 'VERSION_CONFLICT'}>{pending ? 'Đang xử lý…' : 'Lưu chính sách'}</button>
-        <button type="button" className="secondary" disabled={pending} onClick={onClose}><Icon name="close" label="Đóng" /></button></div>
+      <div className="gm-form-grid">
+        {policy ? <div className="gm-form-field gm-form-wide"><div className="gm-form-meta" style={{ margin: 0 }}><dl className="gm-facts">
+          <div><dt>Gói nguồn</dt><dd>{from}</dd></div>
+          <div><dt>Gói đích</dt><dd>{to}</dd></div>
+        </dl></div></div> : <>
+          <div className="gm-form-field"><PlanPicker label="Gói nguồn" value={from} onChange={setFrom} />{fieldError('fromPlanId')}</div>
+          <div className="gm-form-field"><PlanPicker label="Gói đích" value={to} onChange={setTo} />{fieldError('toPlanId')}</div>
+        </>}
+        <div className="gm-form-field gm-form-wide"><label htmlFor="policy-status">Trạng thái chính sách</label><select id="policy-status" value={status} onChange={e => setStatus(e.target.value as CatalogStatus)}><option value="INACTIVE">Ngừng áp dụng</option><option value="ACTIVE">Đang áp dụng</option></select>{fieldError('status')}</div>
+        <div className="gm-form-field gm-form-wide"><label htmlFor="policy-note">Ghi chú</label><textarea id="policy-note" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />{fieldError('note')}</div>
+      </div>
+    </fieldset><CatalogError error={error} />{notice && <p role="status" className="gm-form-note" style={{ marginTop: 12 }}>{notice}</p>}
+      {error?.code === 'VERSION_CONFLICT' && <div className="gm-form-alert"><p>Bản nhập được giữ. Tải lại sẽ bỏ bản nhập để lấy phiên bản mới.</p><button type="button" className="secondary" disabled={pending} onClick={() => void lookup(true)}>Bỏ bản nhập và tải lại chính sách</button></div>}
+      {uncertain && <div className="gm-form-alert"><button type="button" className="secondary" disabled={pending} onClick={() => void lookup(false)}>Tra cứu cặp chính sách trước khi thử lại</button></div>}
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending} onClick={onClose}>Quay lại</button>
+        <button type="submit" disabled={pending || uncertain || error?.code === 'VERSION_CONFLICT'}>{pending ? 'Đang xử lý…' : 'Lưu chính sách'}</button>
+      </div>
     </form></section>;
 }

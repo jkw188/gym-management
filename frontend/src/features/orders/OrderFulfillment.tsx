@@ -56,22 +56,33 @@ export function OrderFulfillment({ order, expired, onLockedChange, onCompleted, 
     try { setObserved(await ordersApi.detail(order.id)); }
     catch (cause) { setError(messageOf(cause)); } finally { busy.current = false; setPending(false); }
   }
+  const hasActiveBlock = Boolean(command || (order.permittedActions.fulfill && !expired && !denied) || error || notice ||
+    (!command && ['ORDER_INTEGRITY_ERROR', 'INVENTORY_INTEGRITY_ERROR'].includes(order.permittedActions.fulfillBlockedReason ?? '')));
+  if (!hasActiveBlock) return null;
+
   return <section aria-label={order.channel === 'POS' ? 'Bàn giao đơn tại quầy' : 'Bàn giao đơn website'} aria-busy={pending}>
-    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    {order.fulfilledAt && <p>Đã bàn giao lúc {orderDate(order.fulfilledAt)} · Nhân viên: {order.fulfilledBy}</p>}
-    {order.status === 'COMPLETED' && <p>Đơn đã hoàn tất. Trả hàng cần quy trình riêng; hiện chưa hỗ trợ hủy hoặc mở lại bàn giao.</p>}
-    {command ? <><p>Chưa xác định kết quả bàn giao. Không giao lại sản phẩm vì mất phản hồi; cần tra cứu và xác minh thực tế tại quầy.</p>
-      <p>Khóa tra cứu: {command.key} · Phiên bản đã gửi: {command.version}</p>
-      <button type="button" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả bàn giao</button>
-      <button type="button" disabled={pending || denied} onClick={() => void send(command)}>Gửi lại cùng yêu cầu bàn giao</button>
-      <button type="button" disabled={pending} onClick={() => void inspect()}>Kiểm tra trạng thái đơn</button>
-      {observed && <p>Trạng thái hiện tại: {orderStatus[observed.status]}{observed.fulfilledAt && ` · Bàn giao lúc ${orderDate(observed.fulfilledAt)} · Nhân viên ${observed.fulfilledBy}`}. Vẫn giữ khóa để đối chiếu kết quả yêu cầu.</p>}
-    </> : order.permittedActions.fulfill && !expired && !denied && <>
-      <p>Đối chiếu mã đơn, người nhận/liên hệ, chứng từ và đủ sản phẩm thực tế. Bàn giao toàn bộ đơn trong một lần.</p>
-      <label><input type="checkbox" checked={checked} disabled={pending} onChange={event => setChecked(event.target.checked)} />Tôi đã đối chiếu người nhận, chứng từ thu hợp lệ và bàn giao đủ sản phẩm thực tế</label>
-      <button type="button" disabled={!checked || pending} onClick={() => { if (checked && !busy.current) void send({ key: crypto.randomUUID(), version: order.version }); }}>Xác nhận đã bàn giao</button>
-    </>}
-    {!command && ['ORDER_INTEGRITY_ERROR', 'INVENTORY_INTEGRITY_ERROR'].includes(order.permittedActions.fulfillBlockedReason ?? '') && <p role="alert">Cần đối chiếu dữ liệu đơn, chứng từ hoặc tồn kho trước khi bàn giao. Không thể ép xuất âm.</p>}
-    {pending && <p role="status">Đang xử lý bàn giao…</p>}
+    {error && <p role="alert" className="gm-form-alert">{error}</p>}
+    {notice && <p role="status" className="gm-form-note">{notice}</p>}
+    {command ? <div className="gm-form-alert">
+      <p>Chưa xác định kết quả bàn giao. Không giao lại sản phẩm vì mất phản hồi; cần tra cứu và xác minh thực tế tại quầy.</p>
+      <p>Khóa tra cứu: <strong>{command.key}</strong> · Phiên bản: {command.version}</p>
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending} onClick={() => void inspect()}>Kiểm tra đơn</button>
+        <button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả</button>
+        <button type="button" className="gm-primary" disabled={pending || denied} onClick={() => void send(command)}>Gửi lại</button>
+      </div>
+      {observed && <p style={{ marginTop: 8 }}>Trạng thái hiện tại: <strong>{orderStatus[observed.status]}</strong>{observed.fulfilledAt && ` · Bàn giao lúc ${orderDate(observed.fulfilledAt)} · ${observed.fulfilledBy}`}.</p>}
+    </div> : order.permittedActions.fulfill && !expired && !denied && <div className="gm-form-meta" style={{ marginBottom: 0 }}>
+      <p className="gm-form-note" style={{ marginBottom: 10 }}>Đối chiếu mã đơn, người nhận, chứng từ và đủ sản phẩm thực tế trước khi bàn giao.</p>
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, fontWeight: 600, color: '#274467' }}>
+        <input type="checkbox" style={{ width: 16, height: 16, marginTop: 2, flex: 'none' }} checked={checked} disabled={pending} onChange={event => setChecked(event.target.checked)} />
+        Tôi đã đối chiếu người nhận, chứng từ thu hợp lệ và bàn giao đủ sản phẩm thực tế
+      </label>
+      <div style={{ marginTop: 10 }}>
+        <button type="button" className="gm-primary" disabled={!checked || pending} onClick={() => { if (checked && !busy.current) void send({ key: crypto.randomUUID(), version: order.version }); }}>Xác nhận đã bàn giao</button>
+      </div>
+    </div>}
+    {!command && ['ORDER_INTEGRITY_ERROR', 'INVENTORY_INTEGRITY_ERROR'].includes(order.permittedActions.fulfillBlockedReason ?? '') && <p role="alert" className="gm-form-alert">Cần đối chiếu dữ liệu đơn, chứng từ hoặc tồn kho trước khi bàn giao.</p>}
+    {pending && <p role="status" className="sr-only">Đang xử lý bàn giao…</p>}
   </section>;
 }

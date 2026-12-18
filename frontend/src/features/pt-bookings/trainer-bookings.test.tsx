@@ -97,7 +97,7 @@ const listCalls = () => requestSpy.mock.calls
   .filter(call => !(call[1] as RequestInit | undefined)?.method || (call[1] as RequestInit).method === 'GET')
   .map(call => String(call[0])).filter(path => path.startsWith('/me/trainer-bookings'));
 const listRegion = () => screen.findByRole('region', { name: 'Danh sách buổi dạy' });
-const bookingCard = async () => within(await listRegion()).findByRole('article');
+const bookingCard = async () => within(await listRegion()).findByRole('row', { name: /^Buổi dạy của/ });
 const confirmRegion = () => screen.findByRole('region', { name: 'Xác nhận buổi đã dạy' });
 
 async function openConfirm() {
@@ -120,6 +120,7 @@ describe('US-64 bước 4: danh sách buổi dạy của PT', () => {
     const params = new URLSearchParams(listCalls()[0].split('?')[1]);
     expect(params.get('fromDate')).toMatch(DATE);
     expect(params.get('toDate')).toMatch(DATE);
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     expect(screen.getByLabelText('Từ ngày')).toBeDefined();
     expect(screen.getByLabelText('Đến ngày')).toBeDefined();
   });
@@ -134,6 +135,7 @@ describe('US-64 bước 4: danh sách buổi dạy của PT', () => {
       const params = new URLSearchParams(listCalls()[0].split('?')[1]);
       expect(params.get('fromDate')).toBe('2027-01-01');
       expect(params.get('toDate')).toBe('2027-01-07');
+      fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
       expect((screen.getByLabelText('Từ ngày') as HTMLInputElement).value).toBe('2027-01-01');
       expect((screen.getByLabelText('Đến ngày') as HTMLInputElement).value).toBe('2027-01-07');
     } finally {
@@ -145,8 +147,10 @@ describe('US-64 bước 4: danh sách buổi dạy của PT', () => {
     renderPage();
     await bookingCard();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-11-20' } });
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-27' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
 
     await waitFor(() => expect(listCalls().some(path => path.includes('fromDate=2026-11-20') && path.includes('toDate=2026-11-27'))).toBe(true));
   });
@@ -175,7 +179,7 @@ describe('US-64 bước 4: danh sách buổi dạy của PT', () => {
     items = [item(), item({ id: 'e'.repeat(24), memberName: 'Trần Văn Nam', permittedActions: [] })];
     renderPage();
     const region = await listRegion();
-    const cards = await within(region).findAllByRole('article');
+    const cards = await within(region).findAllByRole('row', { name: /^Buổi dạy của/ });
 
     expect(within(cards[0]).getByRole('button', { name: 'Xác nhận đã dạy' })).toBeDefined();
     expect(within(cards[1]).queryByRole('button', { name: 'Xác nhận đã dạy' })).toBeNull();

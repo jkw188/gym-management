@@ -96,9 +96,12 @@ describe('US-36 TC16: receipt UI and operation recovery', () => {
     await screen.findByRole('button', { name: `Mở ${row.code}` });
     vi.mocked(stockReceiptsApi.list).mockResolvedValueOnce(page([]));
     fireEvent.change(screen.getByLabelText('Tìm mã phiếu / chứng từ'), { target: { value: 'SOURCE.*' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc phiếu' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
+    await userEvent.selectOptions(screen.getByLabelText('Trạng thái'), 'POSTED');
+    await userEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
     await screen.findByText('Không có phiếu nhập phù hợp.');
-    expect(stockReceiptsApi.list).toHaveBeenCalledWith(expect.objectContaining({ q: 'SOURCE.*', page: 1 }), expect.any(AbortSignal));
+    expect(stockReceiptsApi.list).toHaveBeenCalledWith(expect.objectContaining({ q: 'SOURCE.*', status: '', page: 1 }), expect.any(AbortSignal));
     vi.mocked(stockReceiptsApi.list).mockRejectedValueOnce(new ApiError('Không tải được phiếu'));
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại danh sách' })); await screen.findByText('Không tải được phiếu');
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại danh sách' }));

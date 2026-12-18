@@ -50,9 +50,9 @@ export const broadcastsApi = {
   }); },
   lookup(key: string) { return apiClient.request<{ responseBody: BroadcastSent }>(`/operations/NOTIFICATION_BROADCAST_SEND/${encodeURIComponent(key)}`); },
   detail(id: string, signal?: AbortSignal) { return apiClient.request<BroadcastDetail>(`${base}/${encodeURIComponent(id)}`, { signal }); },
-  list(query: { status: string; fromDate: string; toDate: string; page: number; limit: number }, signal?: AbortSignal) {
+  list(query: { q?: string; status: string; fromDate: string; toDate: string; page: number; limit: number }, signal?: AbortSignal) {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query)) if (value !== '') params.set(key, String(value));
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') params.set(key, String(value));
     return apiClient.request<BroadcastPage>(`${base}?${params}`, { signal });
   },
 };

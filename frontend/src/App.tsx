@@ -5,7 +5,7 @@ import { StockIssuesPage } from "./features/stock/StockIssuesPage";
 import { StockAdjustmentsPage } from "./features/stock/StockAdjustmentsPage";
 // Tầng giao diện – khung chung: thông báo nổi, khung trang (AppLayout) và khai báo mọi route.
 import { FoundationStatus } from "./features/foundation/FoundationStatus";
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./features/auth/AuthProvider";
 import {
   AccountInfoPage,
@@ -16,6 +16,7 @@ import {
 import { AppLayout } from "./features/auth/RoleSidebar";
 import { AccountLayout } from "./features/auth/AccountLayout";
 import { PageFrame } from "./components/BackButton";
+import { AuthScreen } from "./features/auth/AuthScreen";
 import { LoginPage } from "./features/auth/LoginPage";
 import { RegisterPage } from "./features/auth/RegisterPage";
 import { ForgotPasswordPage } from "./features/auth/ForgotPasswordPage";
@@ -34,7 +35,6 @@ import { TrainerBookingsPage } from "./features/pt-bookings/TrainerBookingsPage"
 import { ClassesPage } from "./features/classes/ClassesPage";
 import { AdminClassesPage } from "./features/classes/AdminClassesPage";
 import { ServicesPage } from "./features/services/ServicesPage";
-import { NewMemberPage } from "./features/members/NewMemberPage";
 import { MyMembershipsPage } from "./features/memberships/MyMembershipsPage";
 import { MembershipUpgradePage } from "./features/memberships/MembershipUpgradePage";
 import { PtBookingsPage } from "./features/pt-bookings/PtBookingsPage";
@@ -89,8 +89,10 @@ export default function App() {
                 />
               </Route>
               <Route path="/" element={<HomeRedirect />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
+              <Route element={<AuthScreen />}>
+                <Route path="/login" element={<LoginPage embedded />} />
+                <Route path="/register" element={<RegisterPage embedded />} />
+              </Route>
               <Route path="/health" element={<FoundationStatus />} />
               {/* US-26: lịch lớp miễn phí công khai, KHÔNG bọc ProtectedRoute nên Guest xem được. */}
               <Route path="/classes" element={<ClassesPage />} />
@@ -271,10 +273,10 @@ export default function App() {
                 <Route path="/staff/members" element={<MembersPage />} />
               </Route>
               <Route element={<ProtectedRoute role="ADMIN" />}>
-                <Route path="/admin/members/new" element={<NewMemberPage />} />
+                <Route path="/admin/members/new" element={<Navigate to="/admin/members" replace state={{ createMember: true }} />} />
               </Route>
               <Route element={<ProtectedRoute role="STAFF" />}>
-                <Route path="/staff/members/new" element={<NewMemberPage />} />
+                <Route path="/staff/members/new" element={<Navigate to="/staff/members" replace state={{ createMember: true }} />} />
               </Route>
               <Route element={<ProtectedRoute role="ADMIN" />}>
                 <Route
@@ -308,7 +310,7 @@ export default function App() {
                   <Route
                     path="/member/profile"
                     element={
-                      <div className="account-stack">
+                      <div className="account-stack jk-profile-columns">
                         <ProfilePage role="MEMBER" />
                         <ChangePasswordPage embedded />
                       </div>
@@ -361,7 +363,7 @@ export default function App() {
                   <Route
                     path="/trainer/profile"
                     element={
-                      <div className="account-stack">
+                      <div className="account-stack jk-profile-columns">
                         <ProfilePage role="TRAINER" />
                         <ChangePasswordPage embedded />
                       </div>

@@ -85,33 +85,37 @@ export function MemberAccountLink({ member, onLinked, onReloaded, onLockChange }
     finally { busy.current = false; setPending(false); onLockChange?.(false); }
   }
   const frozen = pending || uncertain || stale;
-  return <section aria-label="Liên kết tài khoản">
-    {error && <p role="alert">{error}</p>}
-    {pending && <p role="status">Đang xử lý liên kết…</p>}
-    {stale && <div><p>Tải lại hồ sơ để lấy phiên bản mới nhất trước khi đối chiếu lại.</p>
-      <button type="button" disabled={pending} onClick={() => void reload()}>Tải lại dữ liệu liên kết</button></div>}
-    {uncertain && <div><p>Chưa xác định kết quả. Giữ nguyên dữ liệu và khóa yêu cầu trong trang này.</p>
-      <button type="button" disabled={pending} onClick={() => intent.current && void run(intent.current, true)}>Tra cứu kết quả / thử lại cùng khóa</button></div>}
-    <form onSubmit={search}><fieldset disabled={frozen}><legend>Tìm tài khoản</legend>
-      <label>Số điện thoại tài khoản<input required type="tel" value={phone}
-        onChange={event => { setPhone(event.target.value); clearSelection(); }} /></label>
-      <button type="submit"><Icon name="search" label="Tìm chính xác số điện thoại" showLabel /></button>
+  return <section aria-label="Liên kết tài khoản" style={{ marginTop: 10 }}>
+    {error && <p role="alert" className="gm-form-alert" style={{ marginBottom: 10 }}>{error}</p>}
+    {pending && <p role="status" className="gm-form-note">Đang xử lý liên kết…</p>}
+    {stale && <div className="gm-form-alert" style={{ marginBottom: 10 }}><p>Tải lại hồ sơ để lấy phiên bản mới nhất trước khi đối chiếu lại.</p>
+      <button type="button" className="secondary" disabled={pending} onClick={() => void reload()}>Tải lại dữ liệu liên kết</button></div>}
+    {uncertain && <div className="gm-form-alert" style={{ marginBottom: 10 }}><p>Chưa xác định kết quả. Giữ nguyên dữ liệu và khóa yêu cầu trong trang này.</p>
+      <button type="button" className="gm-primary" disabled={pending} onClick={() => intent.current && void run(intent.current, true)}>Tra cứu / thử lại cùng khóa</button></div>}
+    <form onSubmit={search}><fieldset disabled={frozen} style={{ margin: 0, padding: 0, border: 0 }}>
+      <div className="gm-pos-search-bar">
+        <input required type="tel" placeholder="Nhập chính xác số điện thoại tài khoản" aria-label="Số điện thoại tài khoản" value={phone}
+          onChange={event => { setPhone(event.target.value); clearSelection(); }} />
+        <button type="submit" className="secondary"><Icon name="search" label="Tìm chính xác số điện thoại" /></button>
+      </div>
     </fieldset></form>
-    {candidates?.length === 0 && <p>Không tìm thấy tài khoản MEMBER đang hoạt động.</p>}
-    {!!candidates?.length && <form onSubmit={link}><fieldset disabled={frozen}><legend>Đối chiếu trực tiếp tại quầy</legend>
-      {candidates.map(candidate => <label key={candidate.id}><input type="radio" name="account" required disabled={!candidate.canLink}
+    {candidates?.length === 0 && <p className="gm-form-note" style={{ marginBottom: 0 }}>Không tìm thấy tài khoản MEMBER đang hoạt động.</p>}
+    {!!candidates?.length && <form onSubmit={link} className="gm-form-meta" style={{ marginTop: 10, marginBottom: 0 }}><fieldset disabled={frozen} style={{ margin: 0, padding: 0, border: 0, display: 'grid', gap: 10 }}>
+      {candidates.map(candidate => <label key={candidate.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="radio" name="account" required disabled={!candidate.canLink}
         checked={selectedId === candidate.id} onChange={() => { setSelectedId(candidate.id); setConfirmed(false); }} />
-        {candidate.fullName} — {candidate.phone}{!candidate.canLink && ' — Không đủ điều kiện liên kết'}</label>)}
-      <p>Nhân viên phải xác minh đúng chủ thể trực tiếp tại quầy.</p>
-      <label>Cách đối chiếu<select required value={method} onChange={event => { setMethod(event.target.value as typeof method); setConfirmed(false); }}>
-        <option value="">Chọn cách đối chiếu</option><option value="IN_PERSON_ACCOUNT">Đối chiếu tài khoản trực tiếp</option>
-        <option value="IN_PERSON_DOCUMENT">Đối chiếu giấy tờ trực tiếp</option></select></label>
-      <label>Ghi nhận đối chiếu<textarea required minLength={10} maxLength={500} value={note}
-        onChange={event => { setNote(event.target.value); setConfirmed(false); }} /></label>
-      <p>Chỉ mô tả cách đối chiếu. Tránh ghi số CCCD hoặc tải ảnh giấy tờ.</p>
-      <label><input type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
+        <span><strong>{candidate.fullName}</strong> — {candidate.phone}{!candidate.canLink && ' (Không đủ điều kiện liên kết)'}</span></label>)}
+      <div className="gm-form-grid">
+        <div className="gm-form-field gm-form-wide"><label>Cách đối chiếu *<select required value={method} onChange={event => { setMethod(event.target.value as typeof method); setConfirmed(false); }}>
+          <option value="">Chọn cách đối chiếu</option><option value="IN_PERSON_ACCOUNT">Đối chiếu tài khoản trực tiếp</option>
+          <option value="IN_PERSON_DOCUMENT">Đối chiếu giấy tờ trực tiếp</option></select></label></div>
+        <div className="gm-form-field gm-form-wide"><label>Ghi nhận đối chiếu (10–500 ký tự) *<textarea required minLength={10} maxLength={500} placeholder="Mô tả cách đối chiếu tại quầy (tránh ghi số CCCD)" value={note}
+          onChange={event => { setNote(event.target.value); setConfirmed(false); }} /></label></div>
+      </div>
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, fontWeight: 600 }}><input type="checkbox" style={{ width: 16, height: 16, marginTop: 2, flex: 'none' }} required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />
         Tôi đã đối chiếu trực tiếp và xác nhận đúng người</label>
-      <button type="submit" disabled={!selectedId || !method || !confirmed || note.trim().length < 10}>Xác nhận liên kết</button>
+      <div className="jk-dialog-actions" style={{ marginTop: 4, paddingTop: 10 }}>
+        <button type="submit" className="gm-primary" disabled={!selectedId || !method || !confirmed || note.trim().length < 10}>Xác nhận liên kết</button>
+      </div>
     </fieldset></form>}
   </section>;
 }

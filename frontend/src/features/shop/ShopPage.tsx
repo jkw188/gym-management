@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
+import { FilterBar } from '../../components/FilterBar';
 import { Icon } from '../../components/Icon';
+import { PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
 import { formatVnd } from '../../utils/money';
 import { shopApi, type PublicCategory, type PublicPage, type PublicProduct } from './shop.api';
 import { AVAILABILITY_TEXT, canRetry, ShopImage } from './ShopParts';
@@ -22,8 +25,10 @@ export function ShopPage() {
   const [q, setQ] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [page, setPage] = useState(1);
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 460, headerHeight: 20, grid: { minWidth: 260, gap: 16 } });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 280, grid: { minWidth: 205, gap: 12 } });
   const [availability, setAvailability] = useState('');
+  const [draftCategoryId, setDraftCategoryId] = useState('');
+  const [draftAvailability, setDraftAvailability] = useState('');
   // Tăng số này để tải lại đúng bộ lọc hiện tại (nút "Thử lại").
   const [reloadCount, setReloadCount] = useState(0);
 
@@ -67,57 +72,60 @@ export function ShopPage() {
     return () => { ignore = true; };
   }, [q, categoryId, availability, reloadCount, page, ready, limit]);
 
-  return <section className="auth-card classes-page">
+  return <section className="auth-card classes-page jk-catalog-page">
     <h1>Cửa hàng</h1>
     <p>Giá và tình trạng hàng tại thời điểm xem. Xem sản phẩm không giữ hàng hay giữ giá.</p>
 
-    {/* US-35-F02: các bộ lọc kết hợp AND; đổi một ô không làm mất giá trị các ô khác. */}
-    <div className="toolbar">
-      <label>Tìm sản phẩm
-        <input type="search" maxLength={120} value={searchText} onChange={event => setSearchText(event.target.value)} />
-      </label>
-      <label>Danh mục
-        <select value={categoryId} onChange={event => { setCategoryId(event.target.value); setPage(1); }}>
-          <option value="">Tất cả</option>
-          {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-        </select>
-      </label>
-      <label>Tình trạng
-        <select value={availability} onChange={event => { setAvailability(event.target.value); setPage(1); }}>
-          <option value="">Tất cả</option>
-          <option value="IN_STOCK">Còn hàng</option>
-          <option value="OUT_OF_STOCK">Hết hàng</option>
-        </select>
-      </label>
-    </div>
+    <div className="gm-desk-list">
+      <FilterBar title="Bộ lọc sản phẩm"
+        onOpen={() => { setDraftCategoryId(categoryId); setDraftAvailability(availability); }}
+        onSubmit={(event, fromDialog) => {
+          event.preventDefault();
+          setQ(searchText.trim());
+          setPage(1);
+          if (fromDialog) {
+            setCategoryId(draftCategoryId);
+            setAvailability(draftAvailability);
+          }
+        }}
+        search={<SearchField label="Tìm sản phẩm" placeholder="Nhập tên hoặc mã sản phẩm" maxLength={120} value={searchText} onChange={event => setSearchText(event.target.value)} />}>
+        <label>Danh mục
+          <select value={draftCategoryId} onChange={event => setDraftCategoryId(event.target.value)}>
+            <option value="">Tất cả</option>
+            {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+          </select>
+        </label>
+        <label>Tình trạng
+          <select value={draftAvailability} onChange={event => setDraftAvailability(event.target.value)}>
+            <option value="">Tất cả</option>
+            <option value="IN_STOCK">Còn hàng</option>
+            <option value="OUT_OF_STOCK">Hết hàng</option>
+          </select>
+        </label>
+      </FilterBar>
 
-    <div className="gm-viewport-list" ref={listRef}>
-    {loading && <p>Đang tải sản phẩm...</p>}
+      <div className="gm-viewport-list" ref={listRef}>
+      {loading && <p>Đang tải sản phẩm...</p>}
 
-    {/* US-35-TC12: lỗi mạng/503 có nút thử lại, giữ nguyên bộ lọc; không hiện danh sách giả. */}
-    {error && <div className="form-error" role="alert"><p>{error}</p>
-      {retry && <button type="button" onClick={() => setReloadCount(count => count + 1)}><Icon name="retry" label="Thử lại" /></button>}</div>}
+      {error && <div className="form-error" role="alert"><p>{error}</p>
+        {retry && <button type="button" onClick={() => setReloadCount(count => count + 1)}><Icon name="retry" label="Thử lại" /></button>}</div>}
 
-    {data && data.items.length === 0 && <p>Không tìm thấy sản phẩm phù hợp</p>}
+      {data && data.items.length === 0 && <p>Không tìm thấy sản phẩm phù hợp.</p>}
 
-    {/* Giữ đúng thứ tự server trả. Dữ liệu hiển thị bằng {} nên luôn là chữ, không chèn HTML (US-35-TC04). */}
-    {data && data.items.length > 0 && <ul aria-label="Danh sách sản phẩm" className="class-list">
-      {data.items.map(product => <li data-list-row key={product.id} className="shift-item shop-item">
-        {/* Ảnh nhỏ đầu hàng; danh sách dạng hàng theo DESIGN.md. */}
-        <ShopImage url={product.imageUrl} name={product.name} size={64} />
-        <strong>{product.name}</strong>
-        {/* US-35-TC12: giá "0" vẫn hiện "0 ₫", không đổi thành "Liên hệ". */}
-        <span className="shop-price">{formatVnd(product.price)}</span>
-        {/* Trạng thái: chấm màu + chữ (DESIGN.md mục 3); còn hàng màu xanh lá. */}
-        <span className={product.availability === 'IN_STOCK' ? 'status status-good' : 'status'}>{AVAILABILITY_TEXT[product.availability]}</span>
-        <div className="shift-item-actions"><Link to={`/shop/${product.id}`}>Xem chi tiết</Link></div>
-      </li>)}
-    </ul>}
-    {limit !== undefined && data && (page > 1 || data.totalPages > 1) && <div className="pagination">
-      <button type="button" className="secondary" disabled={page <= 1} onClick={() => setPage(value => value - 1)}><Icon name="prev" label="Trang trước" /></button>
-      <span>Trang {data.page}/{data.totalPages}</span>
-      <button type="button" className="secondary" disabled={page >= data.totalPages} onClick={() => setPage(value => value + 1)}><Icon name="next" label="Trang sau" /></button>
-    </div>}
+      {data && data.items.length > 0 && <ul aria-label="Danh sách sản phẩm" className="jk-catalog-grid">
+        {data.items.map(product => <li data-list-row key={product.id} className="jk-catalog-product">
+          <div className="jk-catalog-media"><ShopImage url={product.imageUrl} name={product.name} size={320} /></div>
+          <div className="jk-catalog-copy">
+          <h2>{product.name}</h2>
+          <small>{product.category.name} · {product.sku}</small>
+          <span className="shop-price">{formatVnd(product.price)}</span>
+          <span className={product.availability === 'IN_STOCK' ? 'status status-good' : 'status'}>{AVAILABILITY_TEXT[product.availability]}</span>
+          <Link className="jk-cart-continue" to={`/shop/${product.id}`}>Xem chi tiết</Link>
+          </div>
+        </li>)}
+      </ul>}
+      {data && (page > 1 || data.totalPages > 1) && <PuzzlerPagination page={data.page} totalPages={data.totalPages} label="Phân trang cửa hàng" onPage={setPage} />}
+      </div>
     </div>
   </section>;
 }

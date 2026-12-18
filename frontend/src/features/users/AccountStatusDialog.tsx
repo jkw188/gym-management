@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, apiClient } from '../../api/client';
 import { usersApi, type ChangeStatusResult, type UserAccount } from './users.api';
 import { Icon } from '../../components/Icon';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 
 interface Props {
   id: string; ownAccount: boolean; onClose: () => void;
@@ -17,16 +19,6 @@ export function AccountStatusDialog({ id, ownAccount, onClose, onSaved, onUnauth
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState('');
   const busy = useRef(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const initialFocus = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const previousFocus = document.activeElement;
-    if (typeof dialog.current?.showModal === 'function') dialog.current.showModal();
-    else dialog.current?.setAttribute('open', '');
-    initialFocus.current?.focus();
-    return () => { if (previousFocus instanceof HTMLElement) previousFocus.focus(); };
-  }, []);
 
   function failureMessage(failure: unknown) {
     return failure instanceof Error ? `${failure.message}${failure instanceof ApiError && failure.requestId ? ` Mã tra cứu: ${failure.requestId}` : ''}` : 'Không thể tải trạng thái.';
@@ -74,26 +66,45 @@ export function AccountStatusDialog({ id, ownAccount, onClose, onSaved, onUnauth
   }
 
   const locking = account?.status === 'ACTIVE';
-  return <dialog ref={dialog} aria-modal="true" aria-labelledby="account-status-title" className="status-card account-status-dialog"
-    onCancel={event => { event.preventDefault(); if (!busy.current) onClose(); }}>
-    <h3 id="account-status-title">Khóa / Mở khóa tài khoản</h3>
-    {loading && <p role="status">Đang tải trạng thái hiện tại…</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
+  const title = !account ? 'Khóa / Mở khóa tài khoản' : locking ? 'Khóa tài khoản' : 'Mở khóa tài khoản';
+
+  return <WorkspaceDialog title={title} busy={pending} onClose={onClose}>
+    {loading && <p role="status" className="gm-form-note">Đang tải trạng thái hiện tại…</p>}
+    {error && <p role="alert" className="gm-form-alert" style={{ marginBottom: 10 }}>{error}</p>}
     {account && <>
-      <p>{account.fullName} ({account.phone}) — {account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'} — phiên bản {account.version}.</p>
-      <p>Thao tác chỉ thay đổi quyền truy cập. Hồ sơ PT, gói tập, lịch hẹn và đơn hàng được giữ nguyên; lịch tương lai cần xử lý tại module vận hành tương ứng.</p>
-      {ownAccount && locking && <p role="alert">Bạn đang tự khóa tài khoản. Sau khi xác nhận thành công, bạn sẽ mất quyền truy cập và phải nhờ Admin khác mở khóa để đăng nhập lại.</p>}
+      <div className="gm-form-meta"><dl className="gm-facts">
+        <div><dt>Tài khoản</dt><dd>{account.fullName}</dd></div>
+        <div><dt>Số điện thoại</dt><dd>{account.phone}</dd></div>
+        <div><dt>Trạng thái hiện tại</dt><dd><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></dd></div>
+        <div><dt>Phiên bản</dt><dd>v{account.version}</dd></div>
+      </dl></div>
+      <p className="gm-form-note">Thao tác chỉ thay đổi quyền truy cập. Hồ sơ, gói tập, lịch hẹn và đơn hàng vẫn được giữ nguyên.</p>
+      {ownAccount && locking && <p role="alert" className="gm-form-alert" style={{ marginBottom: 10 }}>Bạn đang tự khóa tài khoản của mình. Sau khi xác nhận, bạn sẽ mất quyền truy cập và cần Admin khác mở khóa.</p>}
       <form onSubmit={submit}>
-        <label htmlFor="account-status-reason">Lý do khóa / mở khóa</label>
-        <textarea id="account-status-reason" value={reason} maxLength={500} disabled={pending || loading} onChange={event => setReason(event.target.value)} />
-        <label className="account-status-confirm"><input type="checkbox" checked={confirmed} disabled={pending || loading || blocked} onChange={event => setConfirmed(event.target.checked)} />
-          Tôi xác nhận {locking ? 'khóa' : 'mở khóa'} tài khoản{ownAccount && locking ? ' của mình và mất quyền truy cập' : ''}.</label>
-        <button type="submit" disabled={pending || loading || blocked || !confirmed}>{pending ? 'Đang xử lý…' : locking ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}</button>
+        <fieldset disabled={pending || loading}>
+          <div className="gm-form-grid">
+            <div className="gm-form-field gm-form-wide">
+              <label htmlFor="account-status-reason">Lý do {locking ? 'khóa' : 'mở khóa'} (10–500 ký tự) *</label>
+              <textarea id="account-status-reason" placeholder="Nhập lý do rõ ràng..." value={reason} maxLength={500} onChange={event => setReason(event.target.value)} />
+            </div>
+            <div className="gm-form-field gm-form-wide">
+              <label className="account-status-confirm"><input type="checkbox" checked={confirmed} disabled={blocked} onChange={event => setConfirmed(event.target.checked)} />
+                Tôi xác nhận {locking ? 'khóa' : 'mở khóa'} tài khoản{ownAccount && locking ? ' của mình và mất quyền truy cập' : ''}.</label>
+            </div>
+          </div>
+        </fieldset>
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" disabled={pending} onClick={onClose}>Quay lại</button>
+          <button type="button" className="secondary" title="Tải lại trạng thái" disabled={pending || loading} onClick={() => void reload()}><Icon name="retry" label="Tải lại trạng thái" /></button>
+          <button type="submit" className={locking ? 'danger' : 'gm-primary'} disabled={pending || loading || blocked || !confirmed}>
+            {pending ? 'Đang xử lý…' : locking ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
+          </button>
+        </div>
       </form>
     </>}
-    <div className="user-actions">
-      <button ref={initialFocus} type="button" disabled={pending || loading} onClick={() => void reload()}><Icon name="retry" label="Tải lại trạng thái" showLabel /></button>
-      <button type="button" className="secondary" disabled={pending} onClick={onClose}><Icon name="close" label="Đóng" /></button>
-    </div>
-  </dialog>;
+    {!account && !loading && <div className="jk-dialog-actions">
+      <button type="button" className="secondary" disabled={pending} onClick={onClose}>Đóng</button>
+      <button type="button" className="secondary" title="Tải lại trạng thái" disabled={pending} onClick={() => void reload()}><Icon name="retry" label="Tải lại trạng thái" /></button>
+    </div>}
+  </WorkspaceDialog>;
 }

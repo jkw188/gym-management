@@ -34,6 +34,8 @@ export interface TrainerReviewPage {
 
 // Bộ lọc người dùng chọn: chuỗi rỗng = không lọc theo field đó.
 export interface TrainerReviewFilter {
+  q?: string;
+  limit?: number;
   fromDate: string;
   toDate: string;
   rating: string;
@@ -47,6 +49,8 @@ export const trainerReviewsApi = {
     if (filter.fromDate) params.set('fromDate', filter.fromDate);
     if (filter.toDate) params.set('toDate', filter.toDate);
     if (filter.rating) params.set('rating', filter.rating);
+    if (filter.q) params.set('q', filter.q);
+    if (filter.limit !== undefined) params.set('limit', String(filter.limit));
     params.set('page', String(filter.page));
     return apiClient.request<TrainerReviewPage>(`/me/trainer-reviews?${params.toString()}`);
   },

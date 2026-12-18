@@ -36,8 +36,10 @@ export function toMeMembership(membership: Membership, sale: ServiceSale, state:
 // US-18-TC11: canCancel do service tính; mapper chỉ chép. transactionVersion để Member gửi body.version khi hủy.
 export function toMeServiceSale(sale: ServiceSale, transaction: Transaction | undefined, membership: Membership | undefined,
   canCancel: boolean): MeServiceSaleDto {
+  const createdAt = sale.created_at ?? transaction?.created_at;
   return {
     id: sale._id.toHexString(),
+    ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
     transactionId: sale.transaction_id.toHexString(),
     ...(sale.previous_sale_id ? { previousSaleId: sale.previous_sale_id.toHexString() } : {}),
     ...(membership ? { membershipId: membership._id.toHexString() } : {}),

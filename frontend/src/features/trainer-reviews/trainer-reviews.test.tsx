@@ -129,7 +129,7 @@ const reviewCalls = () => requestSpy.mock.calls.map(call => String(call[0])).fil
 const lastListParams = () => new URLSearchParams(reviewCalls().filter(path => path.split('?')[0] === '/me/trainer-reviews').at(-1)!.split('?')[1] ?? '');
 const listRegion = () => screen.findByRole('region', { name: 'Danh sách đánh giá' });
 const summaryRegion = () => screen.findByRole('region', { name: 'Tổng quan đánh giá' });
-const cards = async () => within(await listRegion()).findAllByRole('article');
+const cards = async () => within(await listRegion()).findAllByRole('row', { name: /^Đánh giá / });
 const detailRegion = () => screen.findByRole('region', { name: 'Chi tiết đánh giá' });
 const switchAccount = (next: AuthSnapshot) => act(() => {
   snapshot = next;
@@ -147,17 +147,15 @@ async function openDetail(index = 0) {
 // Danh sách, tổng quan và bộ lọc (giao diện của TC05–TC07)
 // =====================================================================
 describe('US-31 bước 3: danh sách và tổng quan đánh giá', () => {
-  it('US-31-TC07: trang tải GET /me/trainer-reviews, hiện mỗi review một thẻ: tên, điểm, nhận xét, giờ gửi, giờ buổi (giờ VN)', async () => {
+  it('US-31-TC07: bảng đánh giá hiển thị tên, điểm và ngày gửi theo giờ Việt Nam', async () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Đánh giá của học viên' })).toBeDefined();
     const [first, second] = await cards();
     const text = first.textContent ?? '';
     expect(text).toContain('Nguyễn Thị Hoa');
-    expect(text).toMatch(/Điểm:\s*5\/5/);
-    expect(text).toContain('PT nhiệt tình, chỉ kỹ thuật rõ');
-    expect(text).toContain('Gửi lúc 10:05 20/11/2026');
-    expect(text).toContain('Buổi tập: 09:00–10:00 18/11/2026');
+    expect(text).toMatch(/5\s*\/\s*5/);
+    expect(text).toContain('10:05 20/11/2026');
     expect(second.textContent).toContain('Trần Văn Minh');
     expect(reviewCalls()[0].split('?')[0]).toBe('/me/trainer-reviews');
   });
@@ -193,7 +191,8 @@ describe('US-31 bước 3: danh sách và tổng quan đánh giá', () => {
     renderPage();
 
     expect(await screen.findByText('Chưa có đánh giá')).toBeDefined();
-    expect(within(await listRegion()).queryAllByRole('article')).toHaveLength(0);
+    expect(within(await listRegion()).queryAllByRole('row', { name: /^Đánh giá / })).toHaveLength(0);
+    expect(within(await listRegion()).getByRole('table')).toBeDefined();
     const summary = await summaryRegion();
     expect(summary.textContent).toMatch(/Số lượt:\s*0/);
     expect(summary.textContent).not.toMatch(/Điểm trung bình:\s*0/);
@@ -207,10 +206,11 @@ describe('US-31 bước 3: danh sách và tổng quan đánh giá', () => {
     expect(first.get('toDate')).toBeNull();
     expect(first.get('rating')).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-30' } });
     await userEvent.selectOptions(screen.getByLabelText('Điểm'), '5');
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
 
     await waitFor(() => expect(lastListParams().get('rating')).toBe('5'));
     const last = lastListParams();
@@ -285,9 +285,10 @@ describe('US-31 bước 3: lỗi bộ lọc và refresh sau reconnect (spec 1.4)
     renderPage();
     await cards();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2025-01-01' } });
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-30' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
 
     expect(await screen.findByText(RANGE_MESSAGE)).toBeDefined();
     expect(within(await listRegion()).queryByText(RANGE_MESSAGE)).toBeNull();
@@ -299,13 +300,15 @@ describe('US-31 bước 3: lỗi bộ lọc và refresh sau reconnect (spec 1.4)
     rejectList = params => (params.get('fromDate') === '2025-01-01' ? tooLong() : null);
     renderPage();
     await cards();
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2025-01-01' } });
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-30' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await screen.findByText(RANGE_MESSAGE);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-11-01' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
 
     await waitFor(() => expect(screen.queryByText(RANGE_MESSAGE)).toBeNull());
     expect(await cards()).toHaveLength(2);
@@ -323,8 +326,9 @@ describe('US-31 bước 3: lỗi bộ lọc và refresh sau reconnect (spec 1.4)
   it('US-31-TC11: trình duyệt có mạng lại (sự kiện "online") → tải lại danh sách theo bộ lọc hiện tại và hiện review mới', async () => {
     renderPage();
     await cards();
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     await userEvent.selectOptions(screen.getByLabelText('Điểm'), '5');
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(async () => expect(await cards()).toHaveLength(1));
     const callsBefore = reviewCalls().length;
 
@@ -360,8 +364,9 @@ describe('US-31 bước 3: an toàn và chỉ đọc', () => {
     renderPage();
 
     const [card] = await cards();
-    expect(within(card).getByText(html)).toBeDefined();
     expect(within(card).getByText('<b>Hoa</b>')).toBeDefined();
+    await userEvent.click(within(card).getByRole('button', { name: 'Xem chi tiết' }));
+    expect(await within(await detailRegion()).findByText(html)).toBeDefined();
     expect(document.querySelector('img')).toBeNull();
     expect(document.querySelector('script')).toBeNull();
     expect(card.querySelector('b')).toBeNull();
@@ -373,8 +378,10 @@ describe('US-31 bước 3: an toàn và chỉ đọc', () => {
     renderPage();
 
     const [card] = await cards();
-    expect(within(card).getByText(withUrl)).toBeDefined();
-    expect(within(card).queryByRole('link')).toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: 'Xem chi tiết' }));
+    const detail = await detailRegion();
+    expect(await within(detail).findByText(withUrl)).toBeDefined();
+    expect(within(detail).queryByRole('link')).toBeNull();
   });
 
   it('US-31-TC10: danh sách và chi tiết không có nút sửa/xóa/ẩn/trả lời; mọi request đều là GET, không gửi trainerId/accountId', async () => {

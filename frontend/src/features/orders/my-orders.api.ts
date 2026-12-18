@@ -31,12 +31,12 @@ export interface OwnPaymentInstructions {
   transactionId?: string; transactionVersion?: number; vnpayAvailable?: boolean;
 }
 // Bộ lọc danh sách; chuỗi rỗng nghĩa là không lọc.
-export interface OwnOrderFilter { status: string; q: string; page: number }
+export interface OwnOrderFilter { status: string; q: string; page: number; limit?: number }
 
 export const myOrdersApi = {
   // GET /api/me/orders – US-42-TC06: q cắt khoảng trắng, trống thì không gửi (server trả 400 nếu q rỗng).
   list(filter: OwnOrderFilter, signal?: AbortSignal) {
-    const params = new URLSearchParams({ page: String(filter.page), limit: '20' });
+    const params = new URLSearchParams({ page: String(filter.page), limit: String(filter.limit ?? 20) });
     if (filter.status) params.set('status', filter.status);
     const q = filter.q.trim();
     if (q) params.set('q', q);

@@ -452,7 +452,7 @@ describe('US-13 bước 2: hướng dẫn đăng ký, không tự mua', () => {
 
     await userEvent.click(within(detail).getByRole('button', { name: 'Hướng dẫn đăng ký' }));
 
-    expect(await screen.findByText(/tại quầy/i)).toBeDefined();
+    expect(await within(detail).findByText(/tại quầy/i)).toBeDefined();
     expect(writeRequests(fetcher)).toHaveLength(0);
     expect(requestsOf(fetcher).some(r => /sale|payment|checkout|invoice/i.test(r.url.pathname))).toBe(false);
   });

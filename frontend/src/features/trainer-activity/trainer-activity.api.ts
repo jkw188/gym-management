@@ -23,7 +23,7 @@ export interface ActivityDetail {
   trainer: ActivityTrainer; range: ActivityRange; asOf: string; summary: ActivitySummary;
   shiftsPage: Page<ActivityShift>; bookingsPage: Page<ActivityBooking>;
 }
-export interface ActivityFilter { trainerId: string; fromDate: string; toDate: string; page: number; limit?: number }
+export interface ActivityFilter { q?: string; trainerId: string; fromDate: string; toDate: string; page: number; limit?: number }
 export interface AttendanceEvent {
   id: string | null; action: string; actorId: string | null; occurredAt: string | null; reason: string | null;
   before: { checkInAt: string | null; checkOutAt: string | null; version: number | null } | null;

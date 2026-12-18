@@ -9,7 +9,7 @@ import { Icon } from '../../components/Icon';
 
 const fieldOrder = ['fullName', 'phone', 'email', 'password', 'confirmPassword'];
 
-export function RegisterPage() {
+export function RegisterPage({ embedded = false }: { embedded?: boolean } = {}) {
   const auth = useAuth();
   const navigate = useNavigate();
   const form = useRef<HTMLFormElement>(null);
@@ -68,24 +68,34 @@ export function RegisterPage() {
   const fieldError = (name: string) => fields[name] && <p id={`register-${name}-error`} className="field-error" role="alert">{fields[name]}</p>;
 
   return <section className="auth-card" aria-labelledby="register-title">
-    <h2 id="register-title">Đăng ký tài khoản</h2>
-    <p>Tạo tài khoản để đăng nhập. Vui lòng liên hệ quầy để được hỗ trợ hồ sơ hội viên và gói tập.</p>
+    {embedded ? <h1 id="register-title">Tạo tài khoản</h1> : <h2 id="register-title">Đăng ký tài khoản</h2>}
+    <p>{embedded ? "Bắt đầu hành trình tập luyện cùng JiKang." : "Tạo tài khoản để đăng nhập. Vui lòng liên hệ quầy để được hỗ trợ hồ sơ hội viên và gói tập."}</p>
     <form ref={form} onSubmit={event => void submit(event)} noValidate aria-busy={pending}>
-      <fieldset disabled={pending}>
-        <label htmlFor="register-fullName">Họ tên</label>
-        <input {...attributes('fullName')} autoComplete="name" value={fullName} onChange={event => setFullName(event.target.value)} />{fieldError('fullName')}
-        <label htmlFor="register-phone">Số điện thoại</label>
-        <input {...attributes('phone')} type="tel" inputMode="tel" autoComplete="username" maxLength={32} value={phone} onChange={event => setPhone(event.target.value)} />{fieldError('phone')}
-        <label htmlFor="register-email">Email (tùy chọn)</label>
-        <input {...attributes('email')} type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} />{fieldError('email')}
-        <label htmlFor="register-password">Mật khẩu</label>
-        <div className="password-field"><input {...attributes('password')} type={visible ? 'text' : 'password'} autoComplete="new-password"
-          value={password} onChange={event => setPassword(event.target.value)} />
-          <button type="button" className="secondary" aria-controls="register-password register-confirmPassword" aria-pressed={visible}
-            onClick={() => setVisible(value => !value)}><Icon name={visible ? 'eyeOff' : 'eye'} label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} /></button></div>{fieldError('password')}
-        <label htmlFor="register-confirmPassword">Xác nhận mật khẩu</label>
-        <input {...attributes('confirmPassword')} type={visible ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword}
-          onChange={event => setConfirmPassword(event.target.value)} />{fieldError('confirmPassword')}
+      <fieldset className={embedded ? "jk-register-fields" : undefined} disabled={pending}>
+        <div className="jk-register-field">
+          <label htmlFor="register-fullName">Họ tên</label>
+          <input {...attributes('fullName')} autoComplete="name" value={fullName} onChange={event => setFullName(event.target.value)} />{fieldError('fullName')}
+        </div>
+        <div className="jk-register-field">
+          <label htmlFor="register-phone">Số điện thoại</label>
+          <input {...attributes('phone')} type="tel" inputMode="tel" autoComplete="username" maxLength={32} value={phone} onChange={event => setPhone(event.target.value)} />{fieldError('phone')}
+        </div>
+        <div className="jk-register-field">
+          <label htmlFor="register-email">Email (tùy chọn)</label>
+          <input {...attributes('email')} type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} />{fieldError('email')}
+        </div>
+        <div className="jk-register-field">
+          <label htmlFor="register-password">Mật khẩu</label>
+          <div className="password-field"><input {...attributes('password')} type={visible ? 'text' : 'password'} autoComplete="new-password"
+            value={password} onChange={event => setPassword(event.target.value)} />
+            <button type="button" className="secondary" aria-controls="register-password register-confirmPassword" aria-pressed={visible}
+              onClick={() => setVisible(value => !value)}><Icon name={visible ? 'eyeOff' : 'eye'} label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} /></button></div>{fieldError('password')}
+        </div>
+        <div className="jk-register-field">
+          <label htmlFor="register-confirmPassword">Xác nhận mật khẩu</label>
+          <input {...attributes('confirmPassword')} type={visible ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword}
+            onChange={event => setConfirmPassword(event.target.value)} />{fieldError('confirmPassword')}
+        </div>
       </fieldset>
       {error && <div ref={errorBox} tabIndex={-1} className="form-error" role="alert">
         <p>{error.status === undefined || (error.status >= 500 && error.code !== 'SERVICE_UNAVAILABLE')
@@ -94,8 +104,8 @@ export function RegisterPage() {
         {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
         <Link to="/login">Chuyển sang đăng nhập</Link>
       </div>}
-      <button type="submit" disabled={pending}>{pending ? 'Đang đăng ký…' : 'Đăng ký'}</button>
+      <button type="submit" disabled={pending}>{pending ? 'Đang đăng ký…' : 'Đăng ký'}{embedded && <span aria-hidden="true">↗</span>}</button>
     </form>
-    <p>Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
+    {!embedded && <p>Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>}
   </section>;
 }

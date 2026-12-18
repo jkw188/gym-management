@@ -1,3 +1,9 @@
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip, type StatusTone } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
@@ -18,11 +24,12 @@ function OrdersWorkspace({ orderId }: { orderId: string }) {
   const [filter, setFilter] = useState(initialQuery), [query, setQuery] = useState(initialQuery), [revision, setRevision] = useState(0);
   const [data, setData] = useState<Awaited<ReturnType<typeof ordersApi.list>>>(), [loading, setLoading] = useState(true), [opening, setOpening] = useState(Boolean(orderId));
   const [row, setRow] = useState<OrderDetail | null>(null), [error, setError] = useState(''), [success, setSuccess] = useState('');
+  const [itemPage, setItemPage] = useState(1);
   const [checked, setChecked] = useState(false), [pending, setPending] = useState(false), [unknown, setUnknown] = useState(false), [elapsed, setElapsed] = useState(0);
   const [fulfillmentLocked, setFulfillmentLocked] = useState(false);
   const [cancellationLocked, setCancellationLocked] = useState(false);
   const busy = useRef(false), command = useRef<Command | null>(null);
-  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 56, headerHeight: 38 });
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 56, headerHeight: 39 });
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController(); setLoading(true);
@@ -78,69 +85,111 @@ function OrdersWorkspace({ orderId }: { orderId: string }) {
     catch (failure) { setError(messageOf(failure)); } finally { busy.current = false; setPending(false); }
   }
   function apply(event: FormEvent) { event.preventDefault(); setError(''); setQuery({ ...filter, q: filter.q.trim(), page: 1 }); }
-  return <section><h2>Chuẩn bị và bàn giao đơn hàng website</h2><p>Kiểm tra hàng thực tế trước khi xác nhận. Chuẩn bị không xác nhận thu tiền hoặc bàn giao và không gia hạn giữ hàng.</p>
-    <p>Hủy hỗ trợ áp dụng cho đơn Website/POS chưa bàn giao. Đơn đã hủy có khoản chuyển được phát hiện muộn cần ghi nhận và đối soát riêng.</p>
+  const orderTone = (status: string): StatusTone => status === 'COMPLETED' ? 'good' : status === 'CANCELLED' ? 'bad' : status === 'CONFIRMED' ? 'info' : 'warn';
+  const txTone = (status: string | null): StatusTone => status === 'SETTLED' ? 'good' : status === 'CANCELLED' ? 'bad' : 'warn';
+  return <section><h2>Chuẩn bị và bàn giao đơn hàng website</h2>
     {error && <p role="alert">{error}</p>}{success && <p role="status">{success}</p>}
-    {opening && <p role="status">Đang tải chi tiết đơn…</p>}
+    {opening && <p className={data ? 'sr-only' : undefined} role="status">Đang tải chi tiết đơn…</p>}
     {orderId && !row && !opening && error && <button type="button" onClick={() => void open(orderId)}>Tải lại đơn đã mở</button>}
-    {row ? <section aria-label={`Chi tiết ${row.code}`}><h3>{row.code}</h3>
-      <p>Trạng thái đơn: <strong>{orderStatus[row.status]}</strong></p><p>Thanh toán: <strong>{row.transactionStatus ? transactionStatus[row.transactionStatus] : 'Cần đối chiếu'}</strong></p>
-      {/* US-68-TC19 (D28): khách đã trả bằng gì; chưa thu (null) thì không hiện. */}
-      {row.paymentMethod && <p>Cách trả: <strong>{paymentMethodLabel[row.paymentMethod]}</strong></p>}
-      <p>Hạn giữ hàng (giờ Việt Nam): {orderDate(row.reservationExpiresAt)}</p><p>Giữ hàng: {row.reservationState} · Phiên bản: {row.version}</p>
-      {awaitingExpiryCancellation && <p role="alert">Đã hết hạn giữ hàng, chờ xử lý hủy. Không thể gia hạn, chuẩn bị hoặc bàn giao.</p>}
-      <p>Người nhận: {row.recipient.name} · {row.recipient.phone}</p><p>Nhận tại: {row.pickupLocation}</p>
-      <table><thead><tr><th>SKU / tên khi đặt</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
-        <tbody>{row.items.map(item => <tr key={item.id}><td>{item.skuSnapshot} · {item.nameSnapshot}</td><td>{item.quantity}</td><td>{orderMoney(item.unitPrice)}</td><td>{orderMoney(item.lineTotal)}</td></tr>)}</tbody></table>
-      <p>Tổng: {row.total !== null ? orderMoney(row.total) : 'Cần đối chiếu'}</p>
-      {row.confirmedAt && <p>Đã chuẩn bị lúc {orderDate(row.confirmedAt)} · Người xác nhận: {row.confirmedBy}</p>}
-      {row.invoice && <p>Chứng từ {row.invoice.invoiceNo} · {orderMoney(row.invoice.totalAmount)}</p>}
-      {!pending && !unknown && !fulfillmentLocked && !cancellationLocked && <div className="user-actions">
-        <OperationsRecordLink record="transaction" id={row.transactionId}>Mở giao dịch thanh toán</OperationsRecordLink>
-        <OperationsRecordLink record="invoice" id={row.invoice?.id}>Xem chứng từ</OperationsRecordLink>
-        {row.status === 'COMPLETED' && <OperationsRecordLink record="returnOrder" id={row.id}>Tra cứu nhận hàng trả</OperationsRecordLink>}
-      </div>}
-      {row.refunds.map(refund => <p key={refund.id}>Khoản hoàn: {orderMoney(refund.amount)} · {refund.status === 'PENDING' ? 'Chờ hoàn' : refund.status === 'SUCCEEDED' ? 'Đã hoàn' : 'Hoàn thất bại'}
-        {!pending && !unknown && !cancellationLocked && !fulfillmentLocked && <> · <OperationsRecordLink record="refund" id={refund.id}>Mở nghĩa vụ hoàn tiền</OperationsRecordLink></>}
-      </p>)}
-      {row.permittedActions.prepare && !expired && <><label><input type="checkbox" checked={checked} disabled={pending || unknown || cancellationLocked || fulfillmentLocked} onChange={event => setChecked(event.target.checked)} />Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế</label>
-        <button type="button" disabled={!checked || pending || unknown || cancellationLocked || fulfillmentLocked} onClick={() => {
-          if (busy.current || unknown || cancellationLocked || fulfillmentLocked) return;
-          const next = { id: row.id, version: row.version, key: crypto.randomUUID() }; command.current = next; void send(next);
-        }}>Xác nhận đã chuẩn bị</button></>}
-      {row.permittedActions.prepareBlockedReason === 'ORDER_INTEGRITY_ERROR' && <p role="alert">Dữ liệu đơn cần đối chiếu trước khi thao tác.</p>}
-      <fieldset disabled={cancellationLocked || pending || unknown}><OrderFulfillment key={row.id} order={row} expired={expired} onLockedChange={setFulfillmentLocked}
-        onConflict={async message => { setError(message); await refresh(row.id); }} onCompleted={async result => {
-          setError(''); setSuccess(`Đã bàn giao đủ sản phẩm lúc ${orderDate(result.fulfilledAt)} · Nhân viên: ${result.fulfilledBy}.`); await refresh(result.id);
-        }} /></fieldset>
-      {/* Hàng nút cuối chi tiết đơn (giống trang của Member): Tải lại đơn, Về danh sách bên trái; Hủy đơn mở cửa sổ nổi, nằm bên phải. */}
-      <div className="order-actions">
+    {row && <WorkspaceDialog wide title={`Chi tiết · ${row.code}`} busy={pending || unknown || cancellationLocked || fulfillmentLocked}
+      onClose={() => { setRow(null); setChecked(false); setError(''); }}>
+      <div className="gm-dialog-split">
+        <div className="gm-dialog-col">
+          <dl className="gm-facts">
+            <div><dt>Đơn hàng</dt><dd>{row.code}</dd></div>
+            <div><dt>Trạng thái đơn</dt><dd><StatusChip tone={orderTone(row.status)}>{orderStatus[row.status]}</StatusChip></dd></div>
+            <div><dt>Thanh toán</dt><dd><StatusChip tone={txTone(row.transactionStatus)}>{row.transactionStatus ? transactionStatus[row.transactionStatus] : 'Cần đối chiếu'}</StatusChip></dd></div>
+            <div><dt>Tổng tiền</dt><dd>{row.total !== null ? orderMoney(row.total) : 'Cần đối chiếu'}</dd></div>
+            <div><dt>Người nhận</dt><dd>{row.recipient.name}{row.recipient.phone ? ` · ${row.recipient.phone}` : ''}</dd></div>
+            <div><dt>Điểm nhận</dt><dd>{row.pickupLocation}</dd></div>
+            <div><dt>Hạn giữ hàng (VN)</dt><dd>{orderDate(row.reservationExpiresAt)}</dd></div>
+            {row.paymentMethod && <div><dt>Phương thức</dt><dd>{paymentMethodLabel[row.paymentMethod]}</dd></div>}
+            {row.invoice && <div><dt>Chứng từ</dt><dd>{row.invoice.invoiceNo}</dd></div>}
+            {row.confirmedAt && <div><dt>Đã chuẩn bị</dt><dd>{orderDate(row.confirmedAt)}</dd></div>}
+            {row.fulfilledAt && <div><dt>Đã bàn giao</dt><dd>{orderDate(row.fulfilledAt)}</dd></div>}
+          </dl>
+          {awaitingExpiryCancellation && <p role="alert" className="gm-form-alert">Đã hết hạn giữ hàng, chờ xử lý hủy. Không thể chuẩn bị hoặc bàn giao.</p>}
+          {!pending && !unknown && !fulfillmentLocked && !cancellationLocked && <div className="gm-dialog-links">
+            <OperationsRecordLink record="transaction" id={row.transactionId}>Mở giao dịch</OperationsRecordLink>
+            {row.invoice && <OperationsRecordLink record="invoice" id={row.invoice.id}>Xem chứng từ</OperationsRecordLink>}
+            {row.status === 'COMPLETED' && <OperationsRecordLink record="returnOrder" id={row.id}>Nhận hàng trả</OperationsRecordLink>}
+            {row.refunds.map(refund => <OperationsRecordLink key={refund.id} record="refund" id={refund.id}>Mở nghĩa vụ hoàn</OperationsRecordLink>)}
+          </div>}
+        </div>
+        <div className="gm-dialog-col">
+          <div className="gm-dialog-table-wrap" style={{ marginTop: 0 }}>
+            <div className="puzzler-scroll">
+              <table className="puzzler-table" aria-label="Sản phẩm trong đơn">
+                <thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+                {(() => {
+                  const safeOrderPage = Math.min(itemPage, Math.max(1, Math.ceil(row.items.length / 4)));
+                  const visibleOrderItems = row.items.slice((safeOrderPage - 1) * 4, safeOrderPage * 4);
+                  return <tbody key={safeOrderPage}>{visibleOrderItems.map(item => <tr key={item.id}>
+                    <td><strong>{item.nameSnapshot}</strong><small className="jk-table-date">{item.skuSnapshot}</small></td>
+                    <td>{item.quantity}</td>
+                    <td>{orderMoney(item.unitPrice)}</td>
+                    <td><strong>{orderMoney(item.lineTotal)}</strong></td>
+                  </tr>)}{row.items.length > 4 && <PuzzlerBlanks columns={4} count={4 - visibleOrderItems.length} />}</tbody>;
+                })()}
+              </table>
+            </div>
+            {row.items.length > 4 && <PuzzlerPagination page={Math.min(itemPage, Math.ceil(row.items.length / 4))} totalPages={Math.ceil(row.items.length / 4)} label="Phân trang sản phẩm đơn" onPage={setItemPage} />}
+          </div>
+          {row.permittedActions.prepare && !expired && <div className="gm-form-meta" style={{ marginBottom: 0 }}>
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, fontWeight: 600, color: '#274467' }}>
+              <input type="checkbox" style={{ width: 16, height: 16, marginTop: 2, flex: 'none' }} checked={checked} disabled={pending || unknown || cancellationLocked || fulfillmentLocked} onChange={event => setChecked(event.target.checked)} />
+              Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế tại quầy
+            </label>
+            <div style={{ marginTop: 10 }}><button type="button" className="gm-primary" disabled={!checked || pending || unknown || cancellationLocked || fulfillmentLocked} onClick={() => {
+              if (busy.current || unknown || cancellationLocked || fulfillmentLocked) return;
+              const next = { id: row.id, version: row.version, key: crypto.randomUUID() }; command.current = next; void send(next);
+            }}>Xác nhận đã chuẩn bị</button></div>
+          </div>}
+          {row.permittedActions.prepareBlockedReason === 'ORDER_INTEGRITY_ERROR' && <p role="alert" className="gm-form-alert">Dữ liệu đơn cần đối chiếu trước khi thao tác.</p>}
+          <fieldset disabled={cancellationLocked || pending || unknown} style={{ margin: 0, padding: 0, border: 0 }}><OrderFulfillment key={row.id} order={row} expired={expired} onLockedChange={setFulfillmentLocked}
+            onConflict={async message => { setError(message); await refresh(row.id); }} onCompleted={async result => {
+              setError(''); setSuccess(`Đã bàn giao đủ sản phẩm lúc ${orderDate(result.fulfilledAt)} · Nhân viên: ${result.fulfilledBy}.`); await refresh(result.id);
+            }} /></fieldset>
+        </div>
+      </div>
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending || unknown || fulfillmentLocked || cancellationLocked} onClick={() => { setRow(null); setChecked(false); setError(''); }}>Đóng</button>
+        <button type="button" className="secondary" title="Tải lại đơn" disabled={pending || unknown || fulfillmentLocked || cancellationLocked} onClick={() => void open(row.id)}><Icon name="retry" label="Tải lại đơn" /></button>
         <OrderCancellation key={`cancel:${row.id}`} order={row} dialog disabled={pending || unknown || fulfillmentLocked} onLockedChange={setCancellationLocked}
           onChanged={async () => { setRow(await ordersApi.detail(row.id)); setRevision(value => value + 1); }} />
-        <button type="button" className="secondary" disabled={pending || unknown || fulfillmentLocked || cancellationLocked} onClick={() => void open(row.id)}>Tải lại đơn</button>
-        <button type="button" className="secondary" disabled={pending || unknown || fulfillmentLocked || cancellationLocked} onClick={() => { setRow(null); setChecked(false); setError(''); }}>Về danh sách</button>
       </div>
-    </section> : !opening && <><form className="gm-viewport-filters" onSubmit={apply}>
-      <label>Mã đơn<input value={filter.q} maxLength={120} onChange={event => setFilter({ ...filter, q: event.target.value })} /></label>
+    </WorkspaceDialog>}
+    <div className="gm-desk-list"><FilterBar actions={<button type="button" className="secondary" title="Tải lại danh sách" disabled={loading || pending || unknown} onClick={() => { setError(''); setRevision(value => value + 1); }}><Icon name="retry" label="Tải lại danh sách" /></button>}
+      onSubmit={apply}
+      search={<SearchField label="Tìm đơn hàng" placeholder="Mã đơn hoặc người nhận" value={filter.q} maxLength={120} onChange={event => setFilter({ ...filter, q: event.target.value })} />}
+      onCancel={() => setFilter(current => ({ ...query, q: current.q }))} disabled={pending || unknown || cancellationLocked || fulfillmentLocked}>
       <label>Kênh<select value={filter.channel} onChange={event => setFilter({ ...filter, channel: event.target.value })}><option value="WEBSITE">Website</option><option value="POS">Tại quầy</option><option value="">Tất cả</option></select></label>
       <label>Trạng thái đơn<select value={filter.status} onChange={event => setFilter({ ...filter, status: event.target.value })}><option value="">Tất cả</option>{Object.entries(orderStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>Thanh toán<select value={filter.transactionStatus} onChange={event => setFilter({ ...filter, transactionStatus: event.target.value })}><option value="">Tất cả</option>{Object.entries(transactionStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label>ID hội viên<input value={filter.memberId} onChange={event => setFilter({ ...filter, memberId: event.target.value })} /></label>
       <label>Từ ngày<input type="date" value={filter.fromDate} onChange={event => setFilter({ ...filter, fromDate: event.target.value })} /></label>
       <label>Đến ngày<input type="date" value={filter.toDate} onChange={event => setFilter({ ...filter, toDate: event.target.value })} /></label>
-      <p>Ngày Việt Nam; để trống dùng 30 ngày gần nhất, tối đa 366 ngày.</p><button disabled={pending || unknown || cancellationLocked || fulfillmentLocked} type="submit">Lọc đơn</button>
-      <button type="button" disabled={loading || pending || unknown} onClick={() => { setError(''); setRevision(value => value + 1); }}>Tải lại danh sách</button></form>
-      <div className="gm-viewport-list" ref={listRef}>
-      {loading && <p role="status">Đang tải đơn…</p>}{!loading && data?.items.length === 0 && <p>Không có đơn phù hợp.</p>}
-      {!loading && Boolean(data?.items.length) && <table><thead><tr><th>Hàng / mã đơn</th><th>Chuẩn bị / bàn giao</th><th>Thanh toán</th><th>Hạn giữ</th><th>Thao tác</th></tr></thead><tbody>
-        {data?.items.map(item => <tr key={item.id}>
-          {/* Tên hàng làm dòng chính, mã đơn chữ nhỏ bên dưới (giống danh sách của Member). Server cũ chưa có itemsSummary thì chỉ hiện mã. */}
-          <td><strong>{item.itemsSummary || item.code}</strong>{item.itemsSummary && <><br /><small className="order-row-meta">{item.code}</small></>}</td><td>{orderStatus[item.status]}{item.expired && item.reservationState === 'HELD' && ['PENDING', 'CONFIRMED'].includes(item.status) && ' · Hết hạn, chờ xử lý hủy'}</td><td>{item.transactionStatus ? transactionStatus[item.transactionStatus] : 'Cần đối chiếu'}</td>
-          <td>{orderDate(item.reservationExpiresAt)}</td><td><button type="button" disabled={pending || unknown || cancellationLocked || fulfillmentLocked} aria-label={`Xem chi tiết ${item.code}`} className="secondary" onClick={() => void open(item.id)}>Xem chi tiết</button></td></tr>)}</tbody></table>}
-      <div className="pagination"><button disabled={loading || query.page <= 1 || pending || unknown} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Trang trước</button>
-        <span>Trang {query.page} / {data?.totalPages ?? 0} · {data?.total ?? 0} đơn</span><button disabled={loading || !data || query.page >= data.totalPages || pending || unknown} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Trang sau</button></div>
+      <p>Ngày Việt Nam; để trống dùng 30 ngày gần nhất, tối đa 366 ngày.</p>
+    </FilterBar>
+      <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
+      {loading && <p className="sr-only" role="status">Đang tải đơn…</p>}
+      <div className="puzzler-scroll">
+        {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có đơn phù hợp.</p></PuzzlerEmpty>}
+        <table className="puzzler-table puzzler-rows-56"><thead><tr><th>Đơn hàng</th><th>Kênh</th><th>Trạng thái</th><th>Thanh toán</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead><tbody>
+          {data?.items.map(item => <tr key={item.id}>
+            {/* Tên hàng làm dòng chính, mã đơn chữ nhỏ bên dưới (giống danh sách của Member). Server cũ chưa có itemsSummary thì chỉ hiện mã. */}
+            <td><strong>{item.code}</strong>{item.itemsSummary && <small className="jk-table-date" title={item.itemsSummary}>{item.itemsSummary}</small>}</td>
+            <td><StatusChip tone={item.channel === 'WEBSITE' ? 'info' : 'neutral'}>{item.channel === 'WEBSITE' ? 'Website' : 'Tại quầy'}</StatusChip></td>
+            <td><StatusChip tone={orderTone(item.status)}>{orderStatus[item.status]}</StatusChip>
+              {item.expired && item.reservationState === 'HELD' && ['PENDING', 'CONFIRMED'].includes(item.status) && <small className="jk-table-date">Hết hạn, chờ xử lý hủy</small>}</td>
+            <td><StatusChip tone={txTone(item.transactionStatus)}>{item.transactionStatus ? transactionStatus[item.transactionStatus] : 'Cần đối chiếu'}</StatusChip></td>
+            <td>{item.total === null ? '—' : orderMoney(item.total)}</td>
+            <td><button type="button" disabled={pending || unknown || cancellationLocked || fulfillmentLocked} aria-label={`Xem chi tiết ${item.code}`} className="gm-row-link" onClick={() => void open(item.id)}>Xem <Icon name="next" /></button></td></tr>)}<PuzzlerBlanks columns={6} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} /></tbody></table>
+      </div>
+      <PuzzlerPagination page={query.page} totalPages={data?.totalPages ?? 1} busy={loading || !data || pending || unknown} label="Phân trang đơn hàng"
+        onPage={page => setQuery(current => ({ ...current, page }))} />
     </div>
-    </>}
+    </div>
     {pending && <p role="status">Đang xử lý yêu cầu…</p>}
     {unknown && <section><p>Chưa xác định kết quả. Giữ nguyên khóa {command.current?.key}; tra cứu chưa thấy không chứng minh thao tác thất bại.</p>
       <button type="button" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả</button>

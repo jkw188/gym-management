@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
-export function useReportQuery<T extends { page: number }>(read: (search: URLSearchParams) => T) {
+export function useReportQuery<T extends { page: number }>(read: (search: URLSearchParams) => T, preservedKey?: string) {
   const [search, setSearch] = useSearchParams();
   const [filter, setFilter] = useState(() => read(search));
 
   function apply(next: T) {
     const query = new URLSearchParams();
+    if (preservedKey && search.has(preservedKey)) query.set(preservedKey, search.get(preservedKey) ?? '');
     for (const [key, value] of Object.entries(next)) {
       const text = String(value);
       if (text) query.set(key, text);

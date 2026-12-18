@@ -55,9 +55,9 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 const renderPage = () => render(<MemoryRouter initialEntries={['/trainer/shifts']}><ShiftsPage /></MemoryRouter>);
 const timeRange = (from: string, to: string) => new RegExp(`${from}\\s*[–-]\\s*${to}`);
-const dayRegion = (name: string) => screen.getByRole('region', { name });
-const shiftItem = (region: HTMLElement, from: string, to: string) =>
-  within(region).getAllByRole('listitem').find(item => timeRange(from, to).test(item.textContent ?? ''))!;
+const shiftRows = (day: string) => screen.queryAllByRole('row').filter(row => row.firstElementChild?.textContent?.startsWith(day));
+const shiftItem = (day: string, from: string, to: string) =>
+  shiftRows(day).find(row => timeRange(from, to).test(row.textContent ?? ''))!;
 
 async function openForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: 'Thêm ca nháp' }));
@@ -89,54 +89,57 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     expect(screen.getByText(/Đang tải/)).toBeTruthy();
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ fromDate: '2026-11-02', toDate: '2026-11-08' }));
     await act(async () => resolve(pageOf(weekItems)));
-    expect(await screen.findByRole('region', { name: 'Thứ Hai 02/11' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Chủ nhật 08/11' })).toBeTruthy();
+    expect(await screen.findByText(/Thứ Hai 02\/11/)).toBeTruthy();
+    expect(screen.getByText(/Chủ nhật 08\/11/)).toBeTruthy();
   });
 
   it('US-24-TC12: "Tuần sau" tải 09/11–15/11, "Tuần trước" hai lần tải 26/10–01/11', async () => {
     const user = userEvent.setup();
     const list = vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));
     renderPage();
-    await screen.findByRole('region', { name: 'Thứ Hai 02/11' });
+    await screen.findByText(/Thứ Hai 02\/11/);
     await user.click(screen.getByRole('button', { name: 'Tuần sau' }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ fromDate: '2026-11-09', toDate: '2026-11-15' })));
-    expect(await screen.findByRole('region', { name: 'Thứ Hai 09/11' })).toBeTruthy();
+    expect(await screen.findByText(/Thứ Hai 09\/11/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Tuần trước' }));
     await user.click(screen.getByRole('button', { name: 'Tuần trước' }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ fromDate: '2026-10-26', toDate: '2026-11-01' })));
-    expect(await screen.findByRole('region', { name: 'Thứ Hai 26/10' })).toBeTruthy();
+    expect(await screen.findByText(/Thứ Hai 26\/10/)).toBeTruthy();
   });
 
   it('US-24-TC12: giờ hiển thị theo Asia/Ho_Chi_Minh và ca được xếp đúng ngày Việt Nam', async () => {
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf(weekItems));
     renderPage();
-    const thursday = await screen.findByRole('region', { name: 'Thứ Năm 05/11' });
+    await screen.findByRole('cell', { name: /^05\/11/ });
+    const thursday = '05/11';
     expect(shiftItem(thursday, '08:10', '10:40')).toBeTruthy();
     // 23:00 UTC ngày 03/11 là 06:00 sáng thứ Tư 04/11 giờ Việt Nam.
-    expect(shiftItem(dayRegion('Thứ Tư 04/11'), '06:00', '07:00')).toBeTruthy();
-    expect(within(dayRegion('Thứ Ba 03/11')).queryByText(timeRange('06:00', '07:00'))).toBeNull();
+    expect(shiftItem('04/11', '06:00', '07:00')).toBeTruthy();
+    expect(shiftItem('03/11', '06:00', '07:00')).toBeUndefined();
   });
 
   it('US-24-TC12: nhãn trạng thái Nháp / Công bố / Hoàn tất / Hủy rõ ràng', async () => {
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf(weekItems));
     renderPage();
-    const thursday = await screen.findByRole('region', { name: 'Thứ Năm 05/11' });
+    await screen.findByRole('cell', { name: /^05\/11/ });
+    const thursday = '05/11';
     expect(within(shiftItem(thursday, '08:10', '10:40')).getByText('Nháp')).toBeTruthy();
-    expect(within(shiftItem(dayRegion('Thứ Sáu 06/11'), '09:00', '10:00')).getByText('Công bố')).toBeTruthy();
-    expect(within(shiftItem(dayRegion('Thứ Ba 03/11'), '07:00', '08:00')).getByText('Hoàn tất')).toBeTruthy();
-    expect(within(shiftItem(dayRegion('Thứ Bảy 07/11'), '14:00', '15:00')).getByText('Hủy')).toBeTruthy();
+    expect(within(shiftItem('06/11', '09:00', '10:00')).getByText('Công bố')).toBeTruthy();
+    expect(within(shiftItem('03/11', '07:00', '08:00')).getByText('Hoàn tất')).toBeTruthy();
+    expect(within(shiftItem('07/11', '14:00', '15:00')).getByText('Hủy')).toBeTruthy();
   });
 
   it('US-24-TC12: chỉ ca Nháp chưa bắt đầu có nút "Sửa"; ca Công bố/Hoàn tất/Hủy không có', async () => {
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf(weekItems));
     renderPage();
-    const thursday = await screen.findByRole('region', { name: 'Thứ Năm 05/11' });
+    await screen.findByRole('cell', { name: /^05\/11/ });
+    const thursday = '05/11';
     expect(within(shiftItem(thursday, '08:10', '10:40')).getByRole('button', { name: 'Sửa' })).toBeTruthy();
     // 06:00–07:00 thứ Tư đã qua lúc 10:00 thứ Tư: ca nháp đã bắt đầu thì không sửa được.
-    expect(within(shiftItem(dayRegion('Thứ Tư 04/11'), '06:00', '07:00')).queryByRole('button', { name: 'Sửa' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Sáu 06/11'), '09:00', '10:00')).queryByRole('button', { name: 'Sửa' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Ba 03/11'), '07:00', '08:00')).queryByRole('button', { name: 'Sửa' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Bảy 07/11'), '14:00', '15:00')).queryByRole('button', { name: 'Sửa' })).toBeNull();
+    expect(within(shiftItem('04/11', '06:00', '07:00')).queryByRole('button', { name: 'Sửa' })).toBeNull();
+    expect(within(shiftItem('06/11', '09:00', '10:00')).queryByRole('button', { name: 'Sửa' })).toBeNull();
+    expect(within(shiftItem('03/11', '07:00', '08:00')).queryByRole('button', { name: 'Sửa' })).toBeNull();
+    expect(within(shiftItem('07/11', '14:00', '15:00')).queryByRole('button', { name: 'Sửa' })).toBeNull();
   });
 
   it('US-24-TC12: tải danh sách lỗi mạng thì hiện lỗi và "Thử lại"; bấm thì tải lại được', async () => {
@@ -147,7 +150,7 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     renderPage();
     expect(await screen.findByRole('alert')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(shiftItem(await screen.findByRole('region', { name: 'Thứ Năm 05/11' }), '08:10', '10:40')).toBeTruthy();
+    expect(await waitFor(() => { const row = shiftItem('05/11', '08:10', '10:40'); expect(row).toBeTruthy(); return row; })).toBeTruthy();
     expect(list).toHaveBeenCalledTimes(2);
   });
 
@@ -192,7 +195,7 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     expect((await screen.findByRole('status')).textContent).toMatch(/Đã lưu ca nháp/i);
     expect(screen.queryByRole('button', { name: 'Lưu ca nháp' })).toBeNull();
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
-    expect(shiftItem(await screen.findByRole('region', { name: 'Thứ Năm 05/11' }), '08:10', '10:40')).toBeTruthy();
+    expect(await waitFor(() => { const row = shiftItem('05/11', '08:10', '10:40'); expect(row).toBeTruthy(); return row; })).toBeTruthy();
   });
 
   it('US-24-TC12: lưu ca nháp không báo là ca đã công bố', async () => {
@@ -205,7 +208,7 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     await save(user);
     await screen.findByRole('status');
     expect(screen.queryByText(/đã công bố/i)).toBeNull();
-    expect(within(shiftItem(await screen.findByRole('region', { name: 'Thứ Năm 05/11' }), '08:10', '10:40')).getByText('Nháp')).toBeTruthy();
+    expect(within(await waitFor(() => { const row = shiftItem('05/11', '08:10', '10:40'); expect(row).toBeTruthy(); return row; })).getByText('Nháp')).toBeTruthy();
   });
 
   it('US-24-TC12: đang gửi thì nút bị khóa, bấm nhiều lần chỉ gọi API một lần', async () => {
@@ -295,7 +298,8 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([draftThu]));
     const update = vi.spyOn(shiftsApi, 'update').mockResolvedValue({ ...draftThu, location: 'Phòng PT 2', version: 1 });
     renderPage();
-    const thursday = await screen.findByRole('region', { name: 'Thứ Năm 05/11' });
+    await screen.findByRole('cell', { name: /^05\/11/ });
+    const thursday = '05/11';
     await user.click(within(shiftItem(thursday, '08:10', '10:40')).getByRole('button', { name: 'Sửa' }));
     expect((screen.getByLabelText('Ngày') as HTMLInputElement).value).toBe('2026-11-05');
     expect((screen.getByLabelText('Giờ bắt đầu') as HTMLInputElement).value).toBe('08:10');
@@ -321,7 +325,8 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
       .mockResolvedValueOnce(pageOf([{ ...draftThu, location: 'Phòng do tab khác sửa', version: 1 }]));
     vi.spyOn(shiftsApi, 'update').mockRejectedValue(new ApiError('Ca đã được thay đổi. Vui lòng tải lại', 409, 'req-2', undefined, undefined, 'VERSION_CONFLICT'));
     renderPage();
-    const thursday = await screen.findByRole('region', { name: 'Thứ Năm 05/11' });
+    await screen.findByRole('cell', { name: /^05\/11/ });
+    const thursday = '05/11';
     await user.click(within(shiftItem(thursday, '08:10', '10:40')).getByRole('button', { name: 'Sửa' }));
     await fillForm(user, { location: 'Phòng PT 2' });
     await save(user);

@@ -80,39 +80,57 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
     finally { busy.current = false; setPending(false); }
   }
   return <section aria-label={trainer ? 'Sửa hồ sơ PT' : 'Tạo hồ sơ PT'}><h3>{trainer ? `Hồ sơ ${trainer.fullName}` : 'Tạo hồ sơ PT'}</h3>
-    {trainer && <p>{trainer.phone} {trainer.email} · Tài khoản: {trainer.accountStatus} / {trainer.roleCode} · Phiên bản {trainer.version}</p>}
-    <p>Tên và liên hệ lấy từ tài khoản. Hồ sơ chuyên môn không thay đổi các thông tin này.</p>
+    {trainer && <div className="gm-form-meta"><dl className="gm-facts">
+      <div><dt>Điện thoại</dt><dd>{trainer.phone}</dd></div>
+      <div><dt>Email</dt><dd>{trainer.email || '—'}</dd></div>
+      <div><dt>Tài khoản</dt><dd>{trainer.accountStatus} · {trainer.roleCode}</dd></div>
+      <div><dt>Phiên bản</dt><dd>v{trainer.version}</dd></div>
+    </dl></div>}
     <form onSubmit={submit}><fieldset disabled={pending || unknown}>
-      {!trainer && <>
-        <label htmlFor="trainer-account-search">Tìm tài khoản PT</label><input id="trainer-account-search" maxLength={120} value={q} onChange={e => setQ(e.target.value)} />
-        <button type="button" onClick={() => { setSearch(q); setAccountId(''); setAccountPage(1); setAccountRevision(value => value + 1); }}>Tìm tài khoản</button>
-        {accountLoading && <p role="status">Đang tải tài khoản…</p>}{accountError && <p role="alert">{accountError}</p>}
-        {accountError && <button type="button" onClick={() => setAccountRevision(value => value + 1)}>Tải lại tài khoản</button>}
-        {!accountLoading && !accountError && <>
-          {accounts?.items.length === 0 && <p>Không có tài khoản PT đang hoạt động phù hợp.</p>}
-          <label htmlFor="trainer-account">Tài khoản PT</label><select id="trainer-account" value={accountId} required onChange={e => setAccountId(e.target.value)}>
-            <option value="">Chọn tài khoản</option>{accounts?.items.map(account => <option key={account.id} value={account.id}>{account.fullName} — {account.phone}</option>)}</select>
-          <p>Tài khoản phải chưa liên kết hồ sơ PT; máy chủ kiểm tra khi tạo.</p>
-          <div className="user-actions"><button type="button" disabled={accountPage <= 1} onClick={() => { setAccountId(''); setAccountPage(value => value - 1); }}>Tài khoản trước</button>
-            <span>Trang {accountPage} / {accounts?.totalPages ?? 0}</span><button type="button" disabled={!accounts || accountPage >= accounts.totalPages} onClick={() => { setAccountId(''); setAccountPage(value => value + 1); }}>Tài khoản sau</button></div>
+      <div className="gm-form-grid">
+        {!trainer && <>
+          <div className="gm-form-field gm-form-wide">
+            <label htmlFor="trainer-account-search">Tìm tài khoản PT</label>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input id="trainer-account-search" maxLength={120} placeholder="Nhập tên hoặc số điện thoại" value={q} onChange={e => setQ(e.target.value)} />
+              <button type="button" className="secondary" onClick={() => { setSearch(q); setAccountId(''); setAccountPage(1); setAccountRevision(value => value + 1); }}>Tìm</button>
+            </div>
+          </div>
+          {accountLoading && <p role="status" className="gm-form-wide" style={{ margin: 0, fontSize: 12 }}>Đang tải tài khoản…</p>}
+          {accountError && <div role="alert" className="gm-form-wide gm-form-alert" style={{ margin: 0 }}>{accountError} <button type="button" className="secondary" onClick={() => setAccountRevision(value => value + 1)}>Tải lại</button></div>}
+          {!accountLoading && !accountError && <>
+            <div className="gm-form-field gm-form-wide">
+              <label htmlFor="trainer-account">Tài khoản PT *</label>
+              <select id="trainer-account" value={accountId} required onChange={e => setAccountId(e.target.value)}>
+                <option value="">Chọn tài khoản</option>{accounts?.items.map(account => <option key={account.id} value={account.id}>{account.fullName} — {account.phone}</option>)}
+              </select>
+            </div>
+            {(accounts?.totalPages ?? 0) > 1 && <div className="gm-form-wide gm-form-inline-pager">
+              <span>Trang {accountPage} / {accounts?.totalPages ?? 0}</span>
+              <div className="gm-row-actions">
+                <button type="button" className="secondary" disabled={accountPage <= 1} onClick={() => { setAccountId(''); setAccountPage(value => value - 1); }}>Trước</button>
+                <button type="button" className="secondary" disabled={!accounts || accountPage >= accounts.totalPages} onClick={() => { setAccountId(''); setAccountPage(value => value + 1); }}>Sau</button>
+              </div>
+            </div>}
+          </>}
         </>}
-      </>}
-      <label htmlFor="trainer-specialty">Chuyên môn</label><textarea id="trainer-specialty" required maxLength={255} value={specialty} onChange={e => setSpecialty(e.target.value)} />
-      <label htmlFor="trainer-status">Trạng thái PT</label><select id="trainer-status" value={status} onChange={e => setStatus(e.target.value as TrainerStatus)}><option value="ACTIVE">Hoạt động</option><option value="INACTIVE">Ngừng hoạt động</option></select>
-      {status === 'INACTIVE' && <p>PT ngừng hoạt động sẽ không nhận lịch mới. Lịch sử được giữ nguyên; chỉ lưu khi không còn lịch đang chặn.</p>}
+        <div className="gm-form-field gm-form-wide"><label htmlFor="trainer-status">Trạng thái PT</label><select id="trainer-status" value={status} onChange={e => setStatus(e.target.value as TrainerStatus)}><option value="ACTIVE">Hoạt động</option><option value="INACTIVE">Ngừng hoạt động</option></select></div>
+        <div className="gm-form-field gm-form-wide"><label htmlFor="trainer-specialty">Chuyên môn *</label><textarea id="trainer-specialty" required maxLength={255} value={specialty} onChange={e => setSpecialty(e.target.value)} /></div>
+      </div>
+      {status === 'INACTIVE' && <p className="gm-form-note" style={{ margin: 0 }}>PT ngừng hoạt động sẽ không nhận lịch mới; chỉ lưu khi không còn lịch đang chặn.</p>}
     </fieldset>
-      {error && <div role="alert"><p>{error.message}</p>{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
+      {error && <div className="gm-form-alert" role="alert"><p>{error.message}</p>{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
         {error.details?.filter(detail => !['blockersUrl', 'managementUrl'].includes(detail.field)).map(detail => <p key={detail.field}>
           {detail.field === 'counts.BOOKING' ? `${blockerNames.BOOKING}: ` : detail.field === 'counts.SHIFT' ? `${blockerNames.SHIFT}: ` : detail.field === 'counts.PUBLIC_SESSION' ? `${blockerNames.PUBLIC_SESSION}: ` : ''}{detail.message}
         </p>)}</div>}
-      {error?.code === 'VERSION_CONFLICT' && <p>Bản nhập được giữ lại. Tải lại hồ sơ sẽ thay bản nhập bằng dữ liệu mới; hãy đối chiếu trước khi lưu tiếp.</p>}
-      {unknown && <p>Chưa xác định kết quả. Giữ nguyên yêu cầu để tra cứu hoặc gửi lại cùng khóa.</p>}
-      <div className="user-actions">
+      {error?.code === 'VERSION_CONFLICT' && <p className="gm-form-note" style={{ marginTop: 12 }}>Bản nhập được giữ lại. Tải lại hồ sơ sẽ thay bản nhập bằng dữ liệu mới.</p>}
+      {unknown && <p className="gm-form-alert">Chưa xác định kết quả. Giữ nguyên yêu cầu để tra cứu hoặc gửi lại cùng khóa.</p>}
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending || unknown} onClick={onClose}>Quay lại</button>
+        {trainer && <button type="button" className="secondary" onClick={() => setShowBlockers(value => !value)}>{showBlockers ? 'Ẩn trở ngại' : 'Xem trở ngại'}</button>}
+        {trainer && !unknown && <button type="button" className="secondary" disabled={pending} onClick={() => void reload()}>Tải lại</button>}
+        {unknown && <><button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>Tra cứu</button><button type="button" className="gm-primary" disabled={pending} onClick={() => command.current && void send(command.current)}>Gửi lại</button></>}
         <button disabled={pending || unknown || error?.code === 'VERSION_CONFLICT' || (!trainer && accountLoading)} type="submit">{pending ? 'Đang xử lý…' : 'Lưu hồ sơ PT'}</button>
-        {unknown && <><button type="button" disabled={pending} onClick={() => command.current && void send(command.current)}>Gửi lại cùng yêu cầu</button><button type="button" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả</button></>}
-        {trainer && !unknown && <button type="button" disabled={pending} onClick={() => void reload()}>Tải lại hồ sơ</button>}
-        {trainer && <button type="button" onClick={() => setShowBlockers(value => !value)}>{showBlockers ? 'Ẩn trở ngại' : 'Xem trở ngại'}</button>}
-        <button type="button" disabled={pending || unknown} onClick={onClose}>Đóng form</button>
       </div>
     </form>
     {trainer && showBlockers && <TrainerBlockers trainerId={trainer.id} />}

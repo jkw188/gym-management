@@ -6,6 +6,7 @@ import type { RoleCode } from './auth.types';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { Icon } from '../../components/Icon';
 import { HomePage } from '../home/HomePage';
+import { TrainerDashboard } from '../home/TrainerDashboard';
 import { OperationsHome } from '../home/OperationsHome';
 import { OperationsBackLink } from './OperationsRecordLink';
 
@@ -70,6 +71,8 @@ export function RoleShell({ role }: { role: RoleCode }) {
   if (user && (role === 'ADMIN' || role === 'STAFF')) {
     return <><p className="sr-only" role="status">Đăng nhập thành công.</p><OperationsHome role={role} name={user.fullName} /></>;
   }
+  if (role === 'MEMBER') return <><p className="sr-only" role="status">Đăng nhập thành công.</p><HomePage /></>;
+  if (role === 'TRAINER' && user) return <><p className="sr-only" role="status">Đăng nhập thành công.</p><TrainerDashboard key={user.id} name={user.fullName.trim().split(/\s+/).slice(-2).join(' ')} /></>;
   // Đăng nhập xong vào thẳng trang chủ; phía trên chỉ có một dòng chào. Các chức năng nằm ở menu bên trái (AppLayout).
   return <div className="role-home">
     <div className="welcome-bar"><p role="status">Đăng nhập thành công.</p><p>Xin chào, <strong>{user?.fullName}</strong>.</p></div>
@@ -80,9 +83,19 @@ export function RoleShell({ role }: { role: RoleCode }) {
 // Trang riêng hiện thông tin tài khoản đang đăng nhập (Admin/Staff), lấy từ phiên đăng nhập nên không gọi API.
 export function AccountInfoPage({ role }: { role: RoleCode }) {
   const { user } = useAuth();
-  return <section className="auth-card"><h2>Thông tin tài khoản</h2>
-    <dl className="info-grid"><dt>Họ tên</dt><dd>{user?.fullName}</dd><dt>Số điện thoại</dt><dd>{user?.phone}</dd>
-      <dt>Vai trò</dt><dd>{roleNames[role]}</dd>{user?.email && <><dt>Email</dt><dd>{user.email}</dd></>}</dl>
+  const initials = user?.fullName.trim().split(/\s+/).slice(-2).map(part => part.charAt(0)).join('').toUpperCase();
+  return <section className="gm-panel gm-account-profile" aria-label="Thông tin tài khoản">
+    <header>
+      <span className="gm-avatar" aria-hidden="true">{initials}</span>
+      <div><h2>{user?.fullName}</h2><p>{roleNames[role]}</p></div>
+      <span className="gm-chip" data-state="CURRENT">Đang hoạt động</span>
+    </header>
+    <dl className="gm-profile-facts">
+      <div><dt>Họ tên</dt><dd>{user?.fullName}</dd></div>
+      <div><dt>Điện thoại</dt><dd>{user?.phone}</dd></div>
+      <div><dt>Email</dt><dd>{user?.email || 'Chưa cập nhật'}</dd></div>
+      <div><dt>Vai trò</dt><dd>{roleNames[role]}</dd></div>
+    </dl>
   </section>;
 }
 

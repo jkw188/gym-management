@@ -250,105 +250,118 @@ export function MembershipUpgradePage() {
     }
   }
 
-  return <section className="auth-card membership-upgrade">
-    <h2>Nâng cấp gói</h2>
+  return <section className="auth-card membership-upgrade jk-upgrade-page">
+    <div className="jk-screen-bar">
+      <h2>Nâng cấp gói</h2>
+      <Link to="/member/memberships" className="jk-cart-continue">Quay lại gói tập</Link>
+    </div>
 
-    {loadError && <div role="alert">{loadError}</div>}
+    {loadError && <div className="form-error" role="alert">{loadError}</div>}
 
-    {/* US-20 mục 2: quyền lợi gói hiện tại để so sánh với gói đích. */}
-    {current && <section aria-label="Gói hiện tại">
-      <h3>Gói hiện tại</h3>
-      <p>{current.planName}</p>
-      <p>{current.benefits}</p>
-      <p>Hiệu lực đến hết ngày {formatDate(current.endDate)}</p>
-    </section>}
+    <div className="jk-work-columns">
+      <div className="jk-upgrade-side">
+        {/* US-20 mục 2: quyền lợi gói hiện tại để so sánh với gói đích. */}
+        {current && <section className="jk-glass-panel" aria-label="Gói hiện tại">
+          <h3>Gói hiện tại</h3>
+          <p><strong>{current.planName}</strong></p>
+          <p>{current.benefits}</p>
+          <p>Hiệu lực đến hết ngày {formatDate(current.endDate)}</p>
+        </section>}
 
-    {options && options.length === 0 && <p>Chưa có gói nào để nâng cấp từ gói này.</p>}
+        {/* US-20-TC06, TC13: hiện đúng số server trả; phần dư không hoàn, không thành ví. */}
+        {quote && <section className="jk-glass-panel" aria-label="Báo giá nâng cấp">
+          <h3>Báo giá nâng cấp</h3>
+          <p>Số ngày còn lại của gói hiện tại: {quote.remainingDays}/{quote.totalDays} ngày (tính cả hôm nay)</p>
+          <p>Giá trị còn lại của gói hiện tại: {formatVnd(quote.rawCredit)}</p>
+          <p>Được trừ vào gói mới: {formatVnd(quote.appliedCredit)}</p>
+          <p>Phần dư không dùng được: {formatVnd(quote.excessCredit)}</p>
+          <p>Phần dư không được hoàn tiền và không chuyển thành ví.</p>
+          <p><strong>Số tiền phải trả: {formatVnd(quote.amountDue)}</strong></p>
+          {/* US-20-TC13: gói PT mang sang số buổi đã dùng, không reset về 0. */}
+          {quote.targetSessions > 0 && <ul>
+            <li>Buổi PT đã dùng: {quote.quotaSummary.used} (mang sang gói mới)</li>
+            <li>Buổi PT đang giữ chỗ: {quote.quotaSummary.reserved}</li>
+          </ul>}
+          <p>Ngày báo giá: {formatDate(quote.asOfDate)}. Báo giá có hiệu lực đến {formatVietnamTime(quote.quoteExpiresAt)} (giờ Việt Nam).</p>
 
-    {!result && options && options.length > 0 && <>
-      {/* US-20-TC01: chỉ hiện các gói đích server cho phép. */}
-      <section aria-labelledby="upgrade-targets-title">
-        <h3 id="upgrade-targets-title">Gói có thể nâng cấp</h3>
-        {options.map(option => <article key={option.targetPlanId} aria-label={option.name}>
-          <h4>{option.name}</h4>
-          <p>Giá: {formatVnd(option.price)}</p>
-          <p>Thời hạn: {option.durationDays} ngày</p>
-          {option.sessionsQuota > 0 && <p>Số buổi PT: {option.sessionsQuota}</p>}
-          {/* US-20 spec bản 1.1: quyền lợi gói đích để so sánh với gói hiện tại. */}
-          <p>{option.benefits}</p>
-          <button type="button" aria-pressed={selected?.targetPlanId === option.targetPlanId} onClick={() => choose(option)}>
-            Chọn gói này
-          </button>
-        </article>)}
-      </section>
+          {quote.canProceed
+            ? <div className="jk-upgrade-confirm">
+              <label><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} />
+                Tôi đồng ý điều khoản nâng cấp</label>
+              <button type="button" className="jk-work-primary" disabled={!agreed || submitting} onClick={() => void handleSubmit()}>Gửi đề nghị nâng cấp</button>
+            </div>
+            // US-20-TC08: không đủ điều kiện thì nói lý do, không có nút gửi.
+            : <p>{(quote.blockingCode && REASON_LABELS[quote.blockingCode]) || 'Hiện chưa thể nâng cấp sang gói này.'}</p>}
+        </section>}
+      </div>
 
-      <fieldset>
-        <legend>Cách thanh toán dự kiến</legend>
-        <label><input type="radio" name="upgrade-method" checked={method === 'CASH'} onChange={() => changeMethod('CASH')} />
-          Tiền mặt tại quầy</label>
-        <label><input type="radio" name="upgrade-method" checked={method === 'TRANSFER'} onChange={() => changeMethod('TRANSFER')} />
-          Chuyển khoản ngân hàng</label>
-        {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đề nghị. */}
-        <label><input type="radio" name="upgrade-method" checked={method === 'VNPAY'} onChange={() => changeMethod('VNPAY')} />
-          Chuyển khoản qua VNPAY (Sandbox)</label>
-      </fieldset>
-      <button type="button" disabled={!selected} onClick={() => void handlePreview()}>Xem báo giá</button>
-    </>}
+      <div className="jk-upgrade-main">
+        {options && options.length === 0 && <div className="jk-glass-panel"><p>Chưa có gói nào để nâng cấp từ gói này.</p></div>}
 
-    {/* US-20-TC06, TC13: hiện đúng số server trả; phần dư không hoàn, không thành ví. */}
-    {quote && <section aria-label="Báo giá nâng cấp">
-      <h3>Báo giá nâng cấp</h3>
-      <p>Số ngày còn lại của gói hiện tại: {quote.remainingDays}/{quote.totalDays} ngày (tính cả hôm nay)</p>
-      <p>Giá trị còn lại của gói hiện tại: {formatVnd(quote.rawCredit)}</p>
-      <p>Được trừ vào gói mới: {formatVnd(quote.appliedCredit)}</p>
-      <p>Phần dư không dùng được: {formatVnd(quote.excessCredit)}</p>
-      <p>Phần dư không được hoàn tiền và không chuyển thành ví.</p>
-      <p>Số tiền phải trả: {formatVnd(quote.amountDue)}</p>
-      {/* US-20-TC13: gói PT mang sang số buổi đã dùng, không reset về 0. */}
-      {quote.targetSessions > 0 && <ul>
-        <li>Buổi PT đã dùng: {quote.quotaSummary.used} (mang sang gói mới)</li>
-        <li>Buổi PT đang giữ chỗ: {quote.quotaSummary.reserved}</li>
-      </ul>}
-      <p>Ngày báo giá: {formatDate(quote.asOfDate)}. Báo giá có hiệu lực đến {formatVietnamTime(quote.quoteExpiresAt)} (giờ Việt Nam).</p>
+        {!result && options && options.length > 0 && <div className="jk-glass-panel">
+          {/* US-20-TC01: chỉ hiện các gói đích server cho phép. */}
+          <section aria-labelledby="upgrade-targets-title">
+            <h3 id="upgrade-targets-title">Gói có thể nâng cấp</h3>
+            <div className="jk-upgrade-options">
+              {options.map(option => <article key={option.targetPlanId} className={selected?.targetPlanId === option.targetPlanId ? 'jk-upgrade-option is-selected' : 'jk-upgrade-option'} aria-label={option.name}>
+                <h4>{option.name}</h4>
+                <p>Giá: <strong>{formatVnd(option.price)}</strong></p>
+                <p>Thời hạn: {option.durationDays} ngày</p>
+                {option.sessionsQuota > 0 && <p>Số buổi PT: {option.sessionsQuota}</p>}
+                {/* US-20 spec bản 1.1: quyền lợi gói đích để so sánh với gói hiện tại. */}
+                <p>{option.benefits}</p>
+                <button type="button" className={selected?.targetPlanId === option.targetPlanId ? 'jk-work-primary' : 'secondary'} aria-pressed={selected?.targetPlanId === option.targetPlanId} onClick={() => choose(option)}>
+                  Chọn gói này
+                </button>
+              </article>)}
+            </div>
+          </section>
 
-      {quote.canProceed
-        ? <>
-          <label><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} />
-            Tôi đồng ý điều khoản nâng cấp</label>
-          <button type="button" disabled={!agreed || submitting} onClick={() => void handleSubmit()}>Gửi đề nghị nâng cấp</button>
-        </>
-        // US-20-TC08: không đủ điều kiện thì nói lý do, không có nút gửi.
-        : <p>{(quote.blockingCode && REASON_LABELS[quote.blockingCode]) || 'Hiện chưa thể nâng cấp sang gói này.'}</p>}
-    </section>}
+          <fieldset className="jk-payment-methods">
+            <legend>Cách thanh toán dự kiến</legend>
+            <label><input type="radio" name="upgrade-method" checked={method === 'CASH'} onChange={() => changeMethod('CASH')} />
+              Tiền mặt tại quầy</label>
+            <label><input type="radio" name="upgrade-method" checked={method === 'TRANSFER'} onChange={() => changeMethod('TRANSFER')} />
+              Chuyển khoản ngân hàng</label>
+            {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đề nghị. */}
+            <label><input type="radio" name="upgrade-method" checked={method === 'VNPAY'} onChange={() => changeMethod('VNPAY')} />
+              Chuyển khoản qua VNPAY (Sandbox)</label>
+          </fieldset>
+          <button type="button" className="jk-work-primary" disabled={!selected} onClick={() => void handlePreview()}>Xem báo giá</button>
+        </div>}
 
-    {error && <div role="alert">
-      {error}
-      {errorKind === 'stale' && <button type="button" onClick={reload}>Tải lại</button>}
-      {errorKind === 'expired' && <button type="button" onClick={() => void handlePreview()}>Xem báo giá mới</button>}
-      {errorKind === 'retry' && <button type="button" disabled={submitting} onClick={() => void handleSubmit()}>Thử lại</button>}
-    </div>}
+        {error && <div className="form-error" role="alert">
+          {error}
+          {errorKind === 'stale' && <button type="button" onClick={reload}>Tải lại</button>}
+          {errorKind === 'expired' && <button type="button" onClick={() => void handlePreview()}>Xem báo giá mới</button>}
+          {errorKind === 'retry' && <button type="button" disabled={submitting} onClick={() => void handleSubmit()}>Thử lại</button>}
+        </div>}
 
-    {/* US-20-TC13: PENDING chỉ là chờ thu – gói cũ vẫn hiệu lực, không hiện ngày hết hạn mới như quyền đã cấp. */}
-    {result && <section aria-label="Kết quả nâng cấp">
-      <h3>Kết quả nâng cấp</h3>
-      <p>Mã giao dịch: {result.transactionCode}</p>
-      {result.transactionStatus === 'PENDING'
-        ? <>
-          <p>Chờ xác nhận thu – {formatVnd(result.amountDue)}</p>
-          <p>Gói hiện tại vẫn còn hiệu lực theo kỳ cũ. Gói mới chỉ được cấp sau khi quầy xác nhận đã thu đủ tiền.</p>
-        </>
-        : <p>Nâng cấp đã hoàn tất. Gói mới đã có trong danh sách gói của bạn.</p>}
-      {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
-      <VnpayRedirectStatus vnpay={vnpay} />
-      {guide && <div>
-        <p>{guide.cashInstruction}</p>
-        {guide.transferOptions?.map(option => <p key={option.receivingAccountCode}>
-          {option.bankName} – {option.accountNumber} – {option.accountName}. Nội dung chuyển khoản: {option.transferContent}
-        </p>)}
-        {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
-        {guide.vnpayAvailable && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
-      </div>}
-      <Link to="/member/memberships">Lịch sử giao dịch</Link>
-    </section>}
+        {/* US-20-TC13: PENDING chỉ là chờ thu – gói cũ vẫn hiệu lực, không hiện ngày hết hạn mới như quyền đã cấp. */}
+        {result && <section className="jk-glass-panel" aria-label="Kết quả nâng cấp">
+          <h3>Kết quả nâng cấp</h3>
+          <p>Mã giao dịch: <strong>{result.transactionCode}</strong></p>
+          {result.transactionStatus === 'PENDING'
+            ? <>
+              <p>Chờ xác nhận thu – {formatVnd(result.amountDue)}</p>
+              <p>Gói hiện tại vẫn còn hiệu lực theo kỳ cũ. Gói mới chỉ được cấp sau khi quầy xác nhận đã thu đủ tiền.</p>
+            </>
+            : <p>Nâng cấp đã hoàn tất. Gói mới đã có trong danh sách gói của bạn.</p>}
+          {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
+          <VnpayRedirectStatus vnpay={vnpay} />
+          {guide && <div>
+            <p>{guide.cashInstruction}</p>
+            {guide.transferOptions?.map(option => <p key={option.receivingAccountCode}>
+              {option.bankName} – {option.accountNumber} – {option.accountName}. Nội dung chuyển khoản: {option.transferContent}
+            </p>)}
+            {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
+            {guide.vnpayAvailable && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
+          </div>}
+          <div className="jk-checkout-actions">
+            <Link to="/member/memberships" className="jk-work-primary">Lịch sử giao dịch</Link>
+          </div>
+        </section>}
+      </div>
+    </div>
   </section>;
 }

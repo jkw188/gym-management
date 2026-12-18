@@ -3,10 +3,20 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { membersApi, type MemberListItem, type MemberPage, type MembershipState } from './members.api';
 import { EntitlementChips, MemberReadTime, membershipStateNames } from './MemberEntitlements';
+import { NewMemberPage } from "./NewMemberPage";
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { Icon } from '../../components/Icon';
 
 export function MembersPage() {
-  const { pathname, search, key } = useLocation();
+  const { pathname, search, key, state } = useLocation();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  const [createOpen, setCreateOpen] = useState(Boolean(state?.createMember));
+  useLayoutEffect(() => {
+    if (!createOpen || !dialog.current || dialog.current.open) return;
+    if (typeof dialog.current.showModal === "function") dialog.current.showModal();
+    else dialog.current.open = true;
+  }, [createOpen]);
   const base = pathname.toLowerCase().startsWith('/admin') ? '/admin/members' : '/staff/members';
   const [params, setParams] = useSearchParams();
   const nextParams = useRef(params);
@@ -102,39 +112,47 @@ export function MembersPage() {
   }, [q, kind, membershipState, page, limit, reload, key]);
 
   return <section className="gm-members">
-    <div className="gm-page-head"><div><h1>Tra cứu hội viên</h1><p>Tìm hồ sơ theo mã, họ tên hoặc số điện thoại.</p></div>
-      <Link className="gm-primary" to={`${base}/new`}><Icon name="plus" />Tạo hồ sơ hội viên</Link></div>
-    <div className="gm-member-total gm-panel" aria-live="polite">
-      <span className="gm-icon-tile"><Icon name="users" /></span><span>Tổng hồ sơ theo bộ lọc <strong>{data?.total ?? '—'}</strong></span>
+    <h1 className="sr-only">Tra cứu hội viên</h1>
+    <div className="gm-member-metrics" aria-live="polite">
+      <div className="gm-member-total gm-panel"><span className="gm-icon-tile"><Icon name="users" /></span><span>Tổng hồ sơ<strong>{data?.total ?? '—'}</strong></span></div>
+      <div className="gm-member-total gm-panel"><span className="gm-icon-tile"><Icon name="weights" /></span><span>Có gói hiệu lực<strong>{data?.activeTotal ?? '—'}</strong></span></div>
+      <div className="gm-member-total gm-panel"><span className="gm-icon-tile"><Icon name="user" /></span><span>Đã liên kết tài khoản<strong>{data?.linkedTotal ?? '—'}</strong></span></div>
     </div>
     <section className="gm-panel gm-member-results" aria-label="Kết quả tra cứu hội viên">
     <div className="gm-filters" role="search" aria-label="Bộ lọc hội viên">
-    <div className="gm-member-search"><label htmlFor="member-search">Mã, tên hoặc số điện thoại</label>
-      <div><Icon name="search" /><input id="member-search" value={q} maxLength={120} placeholder="Nhập từ khóa"
-        onChange={event => setFilter('q', event.target.value)} /></div></div>
-    <div><label htmlFor="member-kind">Loại dịch vụ</label>
-    <select id="member-kind" value={kind} onChange={event => setFilter('kind', event.target.value)}>
-      <option value="">Tất cả loại</option><option value="GYM">GYM</option><option value="PT">PT</option>
-    </select></div>
-    <div><label htmlFor="member-state">Trạng thái gói</label>
-    <select id="member-state" value={membershipState} onChange={event => setFilter('membershipState', event.target.value)}>
-      <option value="">Tất cả trạng thái</option>
-      {Object.entries(membershipStateNames).map(([value, label]) => <option key={value} value={value}>{value === 'NONE' ? 'Không có gói' : label}</option>)}
-    </select></div>
-    <button type="button" disabled={!hasFilters && page === 1} onClick={() => applyParams(new URLSearchParams())}>Xóa lọc</button>
+      <div className="gm-member-search"><label htmlFor="member-search">Tìm hội viên</label>
+        <div><Icon name="search" /><input id="member-search" aria-label="Mã, tên hoặc số điện thoại" value={q} maxLength={120} placeholder="Mã, tên hoặc số điện thoại"
+          onChange={event => setFilter('q', event.target.value)} /></div>
+      </div>
+      <div><label htmlFor="member-kind">Loại dịch vụ</label>
+        <select id="member-kind" value={kind} onChange={event => setFilter('kind', event.target.value)}>
+          <option value="">Tất cả loại</option><option value="GYM">GYM</option><option value="PT">PT</option>
+        </select>
+      </div>
+      <div><label htmlFor="member-state">Trạng thái gói</label>
+        <select id="member-state" value={membershipState} onChange={event => setFilter('membershipState', event.target.value)}>
+          <option value="">Tất cả trạng thái</option>
+          {Object.entries(membershipStateNames).map(([value, label]) => <option key={value} value={value}>{value === 'NONE' ? 'Không có gói' : label}</option>)}
+        </select>
+      </div>
+      <div className="gm-member-filter-actions">
+        <button type="button" className="secondary" disabled={!hasFilters && page === 1} onClick={() => applyParams(new URLSearchParams())}>Xóa lọc</button>
+        <button ref={createButton} type="button" className="gm-primary" aria-label="Tạo hồ sơ hội viên" onClick={() => setCreateOpen(true)}><Icon name="plus" />Tạo hồ sơ</button>
+      </div>
     </div>
-    <div className="gm-table-wrap" ref={listViewport}>
-    {loading && <p className="gm-empty" role="status">Đang tải hội viên…</p>}
-    {error && <div className="gm-empty" role="alert"><p>{error}</p>
-      <button type="button" onClick={() => change(() => setReload(value => value + 1))}><Icon name="retry" label="Thử lại" showLabel /></button></div>}
-    {data && (data.items.length === 0 ? <div className="gm-empty">
+    <div className="gm-table-wrap" ref={listViewport} aria-busy={loading || undefined}>
+    {loading && <p className="sr-only" role="status">Đang tải hội viên…</p>}
+    {error && <PuzzlerEmpty><div role="alert"><p>{error}</p>
+      <button type="button" onClick={() => change(() => setReload(value => value + 1))}><Icon name="retry" label="Thử lại" showLabel /></button></div></PuzzlerEmpty>}
+    {!loading && !error && data?.items.length === 0 && <PuzzlerEmpty>
         <p>{hasFilters ? 'Không tìm thấy hội viên phù hợp.' : page > 1 ? 'Trang này không có hội viên.' : 'Chưa có hồ sơ hội viên.'}</p>
         {hasFilters ? <p>Sửa từ khóa hoặc chọn Xóa lọc.</p> : page === 1 &&
-          <Link to={`${base}/new`}>Tạo hồ sơ đầu tiên</Link>}
-      </div> : <table className="gm-member-table" aria-label="Danh sách hội viên">
+          <button type="button" className="secondary" onClick={() => setCreateOpen(true)}>Tạo hồ sơ đầu tiên</button>}
+      </PuzzlerEmpty>}
+      <table className="gm-member-table" aria-label="Danh sách hội viên">
         <thead><tr><th scope="col">Mã hội viên</th><th scope="col">Họ tên</th><th scope="col">Điện thoại</th>
           <th scope="col">Tài khoản</th><th scope="col">Gói GYM</th><th scope="col">Gói PT</th><th scope="col">Thao tác</th></tr></thead>
-        <tbody>{data.items.map(member => <tr key={member.id}>
+        <tbody>{data?.items.map(member => <tr key={member.id}>
           <td className="gm-member-code" title={member.memberCode}>{member.memberCode}</td>
           <td className="gm-member-name"><Link to={`${base}/${member.id}`} state={{ memberListSearch: search }}
             aria-label={`${member.memberCode} — ${member.fullName}`}>
@@ -147,17 +165,21 @@ export function MembersPage() {
           <td><EntitlementChips kind="PT" states={member.entitlementSummary.PT} /></td>
           <td className="gm-member-open"><Link to={`${base}/${member.id}`} state={{ memberListSearch: search }}>
             Xem hồ sơ <Icon name="next" /></Link></td>
-        </tr>)}</tbody>
-      </table>)}
+        </tr>)}<PuzzlerBlanks count={(limit ?? 5) - (data?.items.length ?? 0)} columns={7} loading={loading && !data} /></tbody>
+      </table>
     </div>
-      <div className="gm-list-footer" aria-hidden={!data}>
-        <div>{data && <MemberReadTime time={data} />}</div>
-        <div className="gm-pagination">
-          <button type="button" disabled={!data || page <= 1} onClick={() => setPage(page - 1)}><Icon name="prev" label="Trang trước" /></button>
-          {data && <span>Trang {data.totalPages === 0 ? '0' : data.page}/{data.totalPages} · {data.total} hội viên</span>}
-          <button type="button" disabled={!data || page >= data.totalPages} onClick={() => setPage(page + 1)}><Icon name="next" label="Trang sau" /></button>
-        </div>
-      </div>
+      {data && <div className="sr-only"><MemberReadTime time={data} /></div>}
+      <PuzzlerPagination page={page} totalPages={data?.totalPages ?? 1} busy={!data || loading}
+        onPage={setPage} label="Phân trang hội viên" />
     </section>
+    {createOpen && <dialog ref={dialog} className="gm-dialog gm-member-create-dialog" aria-labelledby="member-create-title"
+      onClose={() => { setCreateOpen(false); createButton.current?.focus(); }}>
+      <button type="button" className="secondary gm-member-dialog-close" onClick={() => {
+        dialog.current?.close?.(); setCreateOpen(false); createButton.current?.focus();
+      }}><Icon name="close" label="Đóng" /></button>
+      <NewMemberPage base={base} onCreated={() => setReload(value => value + 1)} onCancel={() => {
+        dialog.current?.close?.(); setCreateOpen(false); createButton.current?.focus();
+      }} />
+    </dialog>}
   </section>;
 }

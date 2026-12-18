@@ -34,7 +34,13 @@ export class AdminTrainerReviewsService {
     const trainerId = query.trainerId ? new Types.ObjectId(query.trainerId) : undefined;
     const { response, invalid } = await this.transactions.run(async session => {
       const asOf = this.clock.now().toISOString();
-      const data = await this.repository.page({ ...range, ...query, trainerId }, session, !summary);
+      const text = query.q?.trim().toLocaleLowerCase('vi');
+      const profiles = summary ? await this.repository.trainers(session, trainerId) : [];
+      const trainers = summary && text ? profiles.filter(profile => profile._id.toHexString().includes(text)
+        || profile.currentTrainerName?.toLocaleLowerCase('vi').includes(text)) : profiles;
+      const data = await this.repository.page({ ...range, ...query, trainerId,
+        ...(summary ? { q: undefined, ...(text ? { trainerIds: trainers.map(trainer => trainer._id) } : {}) } : {}),
+      }, session, !summary);
       const totals = metrics();
       for (const row of data.groups) {
         totals.reviewCount += row.reviewCount; totals.ratingSum += row.ratingSum;
@@ -48,7 +54,6 @@ export class AdminTrainerReviewsService {
         const total = data.counts[0]?.total ?? 0;
         return { response: { ...common, items: data.items.map(reviewView), total, totalPages: Math.ceil(total / query.limit) }, invalid: data.invalid };
       }
-      const trainers = await this.repository.trainers(session, trainerId);
       const groups = new Map(data.groups.map(row => [row._id.toHexString(), row]));
       const items = trainers.slice((query.page - 1) * query.limit, query.page * query.limit).map(trainer => ({
         trainerId: trainer._id.toHexString(), currentTrainerName: trainer.currentTrainerName ?? '', status: trainer.status ?? null,

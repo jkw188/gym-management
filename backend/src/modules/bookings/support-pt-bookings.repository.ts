@@ -5,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, PipelineStage, Types } from 'mongoose';
 import { ClientSession } from 'mongodb';
+import { literalSearch } from '../../common/utils/literal-search';
 import { BookingEvent } from './schemas/booking-event.schema';
 import { PtBooking } from './schemas/pt-booking.schema';
 import { SupportBookingFilter, SupportPtBookingRow } from './support-pt-bookings.types';
@@ -25,6 +26,16 @@ const WITH_MEMBER: PipelineStage[] = [
   { $unset: 'member' },
 ];
 
+function searchBooking(filter: SupportBookingFilter): PipelineStage[] {
+  const text = literalSearch(filter.q);
+  if (!text) return [];
+  const id = filter.q!.trim();
+  return [...WITH_MEMBER,
+    { $match: { $or: [{ member_code: text }, { member_name: text }, { trainer_name_snapshot: text },
+      ...(/^[a-f\d]{24}$/i.test(id) ? [{ _id: new Types.ObjectId(id) }] : [])] } },
+  ];
+}
+
 @Injectable()
 export class SupportPtBookingsRepository {
   constructor(
@@ -35,16 +46,25 @@ export class SupportPtBookingsRepository {
 
   // Một trang, sắp startAt ASC rồi _id ASC để phân trang không rơi hay trùng buổi cùng giờ (spec mục 2).
   findPage(filter: SupportBookingFilter, skip: number, limit: number): Promise<SupportPtBookingRow[]> {
+    const search = searchBooking(filter);
     return this.bookings.aggregate<SupportPtBookingRow>([
       { $match: supportCondition(filter) },
+      ...search,
       { $sort: { start_at: 1, _id: 1 } },
       { $skip: skip },
       { $limit: limit },
-      ...WITH_MEMBER,
+      ...(search.length ? [] : WITH_MEMBER),
     ]).option({ maxTimeMS: 5000 }).exec();
   }
 
-  count(filter: SupportBookingFilter): Promise<number> {
+  async count(filter: SupportBookingFilter): Promise<number> {
+    const search = searchBooking(filter);
+    if (search.length) {
+      const [result] = await this.bookings.aggregate<{ total: number }>([
+        { $match: supportCondition(filter) }, ...search, { $count: 'total' },
+      ]).option({ maxTimeMS: 5000 }).exec();
+      return result?.total ?? 0;
+    }
     return this.bookings.countDocuments(supportCondition(filter)).maxTimeMS(5000).exec();
   }
 

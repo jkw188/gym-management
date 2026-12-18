@@ -34,11 +34,13 @@ describe('US-23 admin UI', () => {
     await screen.findByText('PT An');
     vi.mocked(trainersApi.list).mockResolvedValueOnce(page([]));
     fireEvent.change(screen.getByLabelText('Tìm tên, số điện thoại hoặc chuyên môn'), { target: { value: 'literal.*' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Tìm PT' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
     await screen.findByText('Chưa có hồ sơ PT phù hợp.');
     expect(trainersApi.list).toHaveBeenLastCalledWith({ page: 1, limit: 20, q: 'literal.*' }, expect.any(AbortSignal));
     vi.mocked(trainersApi.list).mockRejectedValueOnce(new ApiError('Mất kết nối'));
-    fireEvent.change(screen.getByLabelText('Lọc trạng thái PT'), { target: { value: 'INACTIVE' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
+    await userEvent.selectOptions(screen.getByLabelText('Lọc trạng thái PT'), 'INACTIVE');
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Mất kết nối');
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await screen.findByText('PT An');

@@ -3,7 +3,9 @@
 // Chạy: npm run seed:sample   (cần SAMPLE_PASSWORD trong .env; tài khoản Admin lấy từ SAMPLE_ADMIN_* hoặc SEED_ADMIN_*)
 require('dotenv').config({ quiet: true });
 
-const MARKER_ID = 'sample-data-v1';
+const MEMBER_ORDERS_ONLY = process.argv.includes('--member-orders');
+const RETAIL_ONLY = process.argv.includes('--retail-only') || MEMBER_ORDERS_ONLY;
+const MARKER_ID = MEMBER_ORDERS_ONLY ? 'sample-dev-member-orders-v1' : RETAIL_ONLY ? 'sample-dev-retail-v1' : 'sample-data-v1';
 
 // ---------- Dữ liệu mẫu (tên giả, số điện thoại giả dải 0912 000 xxx) ----------
 const STAFF = [
@@ -42,6 +44,12 @@ const WALK_IN_MEMBERS = [
   { fullName: 'Tạ Quang Vinh', phone: '0912000403', gym: 'GYM_1M' },
   { fullName: 'Kiều Ngọc Mai', phone: '0912000404', gym: null },
   { fullName: 'La Thành Công', phone: '0912000405', gym: 'GYM_6M' },
+  ...['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Võ', 'Đặng'].flatMap((surname, group) =>
+    ['Minh Anh', 'Quang Huy', 'Thảo Linh', 'Hoàng Nam', 'Ngọc Mai', 'Thanh Tú', 'Đức Phúc', 'Gia Hân'].map((name, index) => ({
+      fullName: `${surname} ${name}`,
+      phone: `09120006${String(group * 8 + index + 1).padStart(2, '0')}`,
+      gym: index % 3 === 0 ? 'GYM_1M' : null,
+    }))),
 ];
 const NEW_PLANS = [
   { code: 'GYM_6M', name: 'Gói Gym 6 tháng', kind: 'GYM', durationDays: 180, sessionsQuota: 0, price: '2600000', benefits: 'Tập không giới hạn, tủ đồ riêng, 1 buổi đo InBody mỗi tháng' },
@@ -51,6 +59,14 @@ const NEW_PLANS = [
 const NEW_CATEGORY = 'Trang phục thể thao';
 const IMG = id => `https://images.unsplash.com/photo-${id}?w=600&h=600&fit=crop&q=80`;
 const NEW_PRODUCTS = [
+  { category: 'Thực phẩm bổ sung', sku: 'WHEY_1KG', name: 'Whey protein vani 1kg', price: '790000' },
+  { category: 'Thực phẩm bổ sung', sku: 'PROTEIN_BAR', name: 'Thanh protein cacao', price: '35000' },
+  { category: 'Thực phẩm bổ sung', sku: 'BCAA_300', name: 'BCAA vị đào 300g', price: '460000' },
+  { category: 'Nước uống', sku: 'WATER_500', name: 'Nước suối 500ml', price: '10000' },
+  { category: 'Nước uống', sku: 'ISO_DRINK', name: 'Nước điện giải chanh', price: '24000' },
+  { category: 'Phụ kiện tập luyện', sku: 'SHAKER', name: 'Bình lắc 650ml', price: '89000' },
+  { category: 'Phụ kiện tập luyện', sku: 'TOWEL', name: 'Khăn tập microfiber', price: '80000' },
+  { category: 'Phụ kiện tập luyện', sku: 'GLOVES', name: 'Găng tay tập gym', price: '135000' },
   { category: 'Thực phẩm bổ sung', sku: 'MEAL_SHAKE', name: 'Sữa lắc thay bữa 1kg', price: '690000', imageUrl: IMG('1579722821273-0f6c7d44362f'), description: 'Bổ sung đạm và chất xơ, vị dâu.' },
   { category: 'Thực phẩm bổ sung', sku: 'CREATINE_300', name: 'Creatine Monohydrate 300g', price: '520000', imageUrl: IMG('1693996045838-980674653385'), description: 'Hỗ trợ sức mạnh cho bài tập nặng.' },
   { category: 'Thực phẩm bổ sung', sku: 'MASS_3KG', name: 'Mass Gainer 3kg', price: '1150000', imageUrl: IMG('1704650311190-7eeb9c4f6e11'), description: 'Tăng cân, tăng cơ cho người gầy.' },
@@ -74,7 +90,13 @@ const CLASS_TEMPLATES = [
 
 async function main() {
   const env = process.env;
-  if (env.NODE_ENV === 'production') throw new Error('SAMPLE_SEED_DEV_ONLY');
+  const mongoAuthority = env.MONGODB_URI?.split('://')[1]?.split(/[/?]/)[0]?.split('@').at(-1);
+  if (env.NODE_ENV !== 'development' || (env.DEPLOYMENT_ENV && env.DEPLOYMENT_ENV !== 'development') ||
+      !env.MONGODB_URI?.startsWith('mongodb://') ||
+      !mongoAuthority?.split(',').every(host => /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) ||
+      !/^gym_management(?:_dev(?:_[a-z0-9_]+)?)?$/.test(env.MONGODB_DB ?? '')) {
+    throw new Error('SAMPLE_SEED_LOCAL_DEV_ONLY');
+  }
   const samplePassword = env.SAMPLE_PASSWORD;
   if (!samplePassword || samplePassword.length < 12) throw new Error('Cần đặt SAMPLE_PASSWORD (ít nhất 12 ký tự) trong backend/.env');
   const adminPhone = env.SAMPLE_ADMIN_PHONE || env.SEED_ADMIN_PHONE, adminPassword = env.SAMPLE_ADMIN_PASSWORD || env.SEED_ADMIN_PASSWORD;
@@ -131,6 +153,13 @@ async function main() {
     await login('ADMIN', adminPhone, adminPassword);
     const today = vnDate(0);
 
+    const memberIds = {};
+    if (RETAIL_ONLY) {
+      const phones = [...MEMBERS, ...WALK_IN_MEMBERS].map(person => toE164(person.phone));
+      for (const member of await db.collection('members').find({ phone: { $in: phones } }).toArray()) {
+        memberIds['0' + member.phone.slice(3)] = String(member._id);
+      }
+    } else {
     // 1. Gói dịch vụ mới
     for (const plan of NEW_PLANS) {
       if (await db.collection('plans').findOne({ code: plan.code })) continue;
@@ -153,18 +182,17 @@ async function main() {
 
     // 3. Hồ sơ PT
     const trainerIds = [];
-    for (const person of TRAINERS) {
+    for (const [index, person] of TRAINERS.entries()) {
       await step(`trainer profile ${person.phone}`, async () => {
         if (!accountIds[person.phone]) return;
         const existing = await db.collection('trainers').findOne({ account_id: new ObjectId(accountIds[person.phone]) });
-        if (existing) { trainerIds.push(String(existing._id)); return; }
+        if (existing) { trainerIds[index] = String(existing._id); return; }
         const trainer = await call('ADMIN', '/trainers', { accountId: accountIds[person.phone], specialty: person.specialty, status: 'ACTIVE' });
-        trainerIds.push(trainer.id); count('trainers');
+        trainerIds[index] = trainer.id; count('trainers');
       });
     }
 
     // 4. Hồ sơ hội viên (+ liên kết tài khoản) và bán gói, thu tiền mặt
-    const memberIds = {};
     async function ensureMember(person, linkAccount) {
       let member = await db.collection('members').findOne({ phone: toE164(person.phone) });
       if (!member) {
@@ -262,10 +290,12 @@ async function main() {
     }
 
     // 8. Danh mục, sản phẩm mới và phiếu nhập kho cho mọi sản phẩm đang bán
-    await step('category', async () => {
-      if (await db.collection('categories').findOne({ name: NEW_CATEGORY })) return;
-      await call('ADMIN', '/admin/categories', { name: NEW_CATEGORY, status: 'ACTIVE' }); count('categories');
-    });
+    for (const name of new Set(NEW_PRODUCTS.map(product => product.category))) {
+      await step(`category ${name}`, async () => {
+        if (await db.collection('categories').findOne({ name })) return;
+        await call('ADMIN', '/admin/categories', { name, status: 'ACTIVE' }); count('categories');
+      });
+    }
     for (const product of NEW_PRODUCTS) {
       await step(`product ${product.sku}`, async () => {
         if (await db.collection('products').findOne({ sku: product.sku })) return;
@@ -275,15 +305,17 @@ async function main() {
         await call('ADMIN', '/admin/products', { ...body, categoryId: String(category._id), status: 'ACTIVE' }); count('products');
       });
     }
-    const products = await db.collection('products').find({ status: 'ACTIVE' }).toArray();
+    const products = await db.collection('products').find({ status: 'ACTIVE', sku: { $in: NEW_PRODUCTS.map(product => product.sku) } }).toArray();
     await step('stock receipt', async () => {
       const items = products.map(row => ({ productId: String(row._id), quantity: 60 + (row.sku.length * 7) % 60,
         unitCost: String(Math.round(Number(row.price.toString()) * 0.6 / 1000) * 1000 || 1000) }));
       const receipt = await call('ADMIN', '/stock-receipts', { reason: 'Nhập hàng đầu tháng (dữ liệu mẫu demo)', sourceReference: 'PN-DEMO-01', items });
       await call('ADMIN', `/stock-receipts/${receipt.id}/post`, { version: receipt.version ?? 0 }); count('stock receipts');
     });
+    }
 
     // 9. Đơn bán tại quầy: thu tiền và bàn giao
+    const products = await db.collection('products').find({ status: 'ACTIVE', sku: { $in: NEW_PRODUCTS.map(product => product.sku) } }).toArray();
     const productBySku = Object.fromEntries(products.map(row => [row.sku, String(row._id)]));
     const POS_ORDERS = [
       { member: '0912000301', items: [['WHEY_1KG', 1], ['SHAKER', 1]] },
@@ -299,7 +331,7 @@ async function main() {
       { member: '0912000312', items: [['BAND_SET', 1], ['JUMP_ROPE', 1]] },
       { buyer: 'Khách lẻ', items: [['ISO_DRINK', 1], ['TOWEL', 1]] },
     ];
-    for (const [index, spec] of POS_ORDERS.entries()) {
+    for (const [index, spec] of (MEMBER_ORDERS_ONLY ? [] : POS_ORDERS).entries()) {
       await step(`pos order ${index + 1}`, async () => {
         const items = spec.items.filter(([sku]) => productBySku[sku]).map(([sku, quantity]) => ({ productId: productBySku[sku], quantity }));
         if (!items.length) return;
@@ -314,22 +346,30 @@ async function main() {
         if (index < POS_ORDERS.length - 2) {
           const detail = await call('ADMIN', `/orders/${order.id}`, undefined, 'GET');
           await call('ADMIN', `/pos/orders/${order.id}/fulfill`, { version: detail.version });
+          if (index % 3 === 0) {
+            const fulfilled = await call('ADMIN', `/orders/${order.id}`, undefined, 'GET');
+            await call('ADMIN', `/orders/${order.id}/returns`, { version: fulfilled.version, reason: 'DEV: khách đổi sản phẩm',
+              items: [{ orderItemId: fulfilled.items[0].id, quantity: 1, restockable: true, conditionNote: 'DEV: hàng còn nguyên' }] });
+            count('returns');
+          }
         }
         count('pos orders');
       });
     }
 
     // 10. Đơn website do hội viên tự đặt (chờ thanh toán khi nhận hàng)
-    const WEB_ORDERS = [
+    const WEB_ORDERS = MEMBER_ORDERS_ONLY
+      ? products.slice(0, 16).map(product => ['0912000302', [[product.sku, 1]]])
+      : [
       ['0912000302', [['WHEY_1KG', 1], ['SHAKER', 1]]],
       ['0912000304', [['MEAL_SHAKE', 1]]],
       ['0912000308', [['GLOVES', 1], ['TOWEL', 2]]],
       ['0912000311', [['DUMBBELL_5KG', 2]]],
     ];
-    for (const [phone, lines] of WEB_ORDERS) {
+    for (const [index, [phone, lines]] of WEB_ORDERS.entries()) {
       const person = MEMBERS.find(row => row.phone === phone);
       const who = `M${phone}`;
-      await step(`web order ${phone}`, async () => {
+      await step(`web order ${index + 1}`, async () => {
         if (!tokens[who]) await login(who, phone, samplePassword);
         let cart = await call(who, '/me/cart', undefined, 'GET');
         for (const [sku, quantity] of lines) {
@@ -348,7 +388,7 @@ async function main() {
       { title: 'Lịch lớp miễn phí tuần này đã có', body: 'Phòng tập mở thêm các lớp Yoga, Zumba và Tập chức năng buổi tối. Xem lịch và đăng ký tại mục Lịch lớp.' },
       { title: 'Ưu đãi gói Sinh viên', body: 'Từ tháng này phòng tập có gói Sinh viên 1 tháng giá 350.000đ, tập từ 6h đến 16h. Mang thẻ sinh viên khi đăng ký tại quầy.' },
     ];
-    for (const broadcast of BROADCASTS) {
+    for (const broadcast of RETAIL_ONLY ? [] : BROADCASTS) {
       await step(`broadcast ${broadcast.title}`, async () => {
         const preview = await call('ADMIN', '/admin/notification-broadcasts/preview', { audience: 'ALL_ACTIVE', ...broadcast });
         await call('ADMIN', `/admin/notification-broadcasts/${preview.previewId}/send`, { version: preview.version });

@@ -146,8 +146,9 @@ describe('US-06 Admin route and list/detail integration', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(usersApi.list).toHaveBeenLastCalledWith({ page: 2, limit: 20 }, expect.any(AbortSignal)));
     fireEvent.change(screen.getByLabelText('Tìm tên, email hoặc số điện thoại'), { target: { value: '[.*]' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Lọc vai trò'), { target: { value: 'ADMIN' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(usersApi.list).toHaveBeenLastCalledWith({ page: 1, limit: 20, q: '[.*]', roleCode: 'ADMIN', status: '' }, expect.any(AbortSignal)));
     await userEvent.click(await screen.findByRole('button', { name: 'Xem và sửa Test Admin' }));
     expect(await screen.findByRole('heading', { name: 'Thông tin tài khoản' })).toBeDefined();

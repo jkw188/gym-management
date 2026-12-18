@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession } from 'mongodb';
 import { Connection, Model, PipelineStage, Types } from 'mongoose';
+import { literalSearch } from '../../common/utils/literal-search';
 import { TrainerReview } from './schemas/trainer-review.schema';
 import { TrainerReviewRow } from './review.types';
 
-export interface AdminReviewFilter { trainerId?: Types.ObjectId; from: Date; to: Date; rating?: number; page: number; limit: number }
+export interface AdminReviewFilter { trainerId?: Types.ObjectId; trainerIds?: Types.ObjectId[]; q?: string; from: Date; to: Date; rating?: number; page: number; limit: number }
 export interface AdminReviewRow extends TrainerReviewRow { trainer_id: Types.ObjectId; trainer_name_snapshot?: string }
 export interface ReviewGroup { _id: Types.ObjectId; reviewCount: number; ratingSum: number; star1: number; star2: number; star3: number; star4: number; star5: number }
 export interface ReviewFacet { groups: ReviewGroup[]; invalid: { _id: Types.ObjectId }[]; items: AdminReviewRow[]; counts: { total: number }[] }
@@ -59,7 +60,12 @@ export class AdminTrainerReviewsRepository {
   async page(filter: AdminReviewFilter, session: ClientSession, includeItems: boolean): Promise<ReviewFacet> {
     const match: Record<string, unknown> = { created_at: { $gte: filter.from, $lt: filter.to } };
     if (filter.trainerId) match.trainer_id = filter.trainerId;
+    if (filter.trainerIds) match.trainer_id = { $in: filter.trainerIds };
     if (filter.rating !== undefined) match.rating = filter.rating;
+    const text = literalSearch(filter.q);
+    const id = filter.q?.trim() ?? '';
+    if (text) match.$or = [{ trainer_name_snapshot: text }, { member_display_name_snapshot: text }, { comment: text },
+      ...(/^[a-f\d]{24}$/i.test(id) ? [{ _id: new Types.ObjectId(id) }, { booking_id: new Types.ObjectId(id) }] : [])];
     const [result] = await this.reviews.aggregate<ReviewFacet>([
       { $match: match }, ...sourceStages(),
       { $facet: {

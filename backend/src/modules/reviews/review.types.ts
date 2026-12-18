@@ -51,6 +51,7 @@ export interface TrainerReviewRow {
 // US-31-F01: điều kiện đọc danh sách; trainerId luôn lấy từ account đang đăng nhập, không nhận từ client.
 export interface TrainerReviewFilter {
   trainerId: Types.ObjectId;
+  q?: string;
   // Khoảng thời điểm GỬI đánh giá [from, to) (US-31-F02), không phải giờ buổi tập.
   from: Date;
   to: Date;

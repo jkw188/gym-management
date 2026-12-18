@@ -155,7 +155,7 @@ describe('US-42 bước 3: trang /member/orders – danh sách và bộ lọc', 
   it('US-42-TC12: không có đơn → "Chưa có đơn hàng", không có nút xem', async () => {
     const server = fakeServer({ lists: [listOf([])] });
     await renderApp(server.fetcher);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Đơn hàng của tôi' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Lịch sử đơn hàng' })).toBeTruthy();
     expect(await screen.findByText('Chưa có đơn hàng')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Xem ORD-/ })).toBeNull();
   });
@@ -191,7 +191,7 @@ describe('US-42 bước 3: trang /member/orders – danh sách và bộ lọc', 
     await screen.findByRole('button', { name: `Xem ${CODE}` });
     // Chỉ xét chữ trong dòng đơn: ô lọc "Trạng thái đơn" có sẵn các lựa chọn như "Đã hủy"/"Đã nhận hàng",
     // xét cả trang sẽ đỏ oan (lựa chọn lọc) hoặc xanh oan (dòng đơn thiếu nhãn nhưng ô lọc có).
-    const row = (screen.getByRole('listitem').textContent ?? '');
+    const row = (screen.getByRole('row', { name: /ORD/ }).textContent ?? '');
     expect(row).toContain(CODE);
     expect(row).toContain('Đã hủy');
     expect(row).toContain('Đã thanh toán');
@@ -205,16 +205,16 @@ describe('US-42 bước 3: trang /member/orders – danh sách và bộ lọc', 
     await renderApp(server.fetcher);
     await screen.findByRole('button', { name: `Xem ${CODE}` });
     expect(lists(server)[0].query.has('q')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     await userEvent.selectOptions(screen.getByLabelText('Trạng thái đơn'), 'CANCELLED');
-    await userEvent.type(screen.getByLabelText('Tìm mã đơn'), '  abc01  ');
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
-    await waitFor(() => expect(lists(server).length).toBeGreaterThan(1));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    await userEvent.type(screen.getByLabelText('Tìm mã đơn hoặc sản phẩm'), '  abc01  ');
+    await waitFor(() => expect(lists(server).at(-1)?.query.get('q')).toBe('abc01'));
     const filtered = lists(server).at(-1)!;
     expect(filtered.query.get('status')).toBe('CANCELLED');
     expect(filtered.query.get('q')).toBe('abc01');
-    await userEvent.clear(screen.getByLabelText('Tìm mã đơn'));
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
-    await waitFor(() => expect(lists(server).length).toBeGreaterThan(2));
+    await userEvent.clear(screen.getByLabelText('Tìm mã đơn hoặc sản phẩm'));
+    await waitFor(() => expect(lists(server).at(-1)?.query.has('q')).toBe(false));
     expect(lists(server).at(-1)!.query.has('q')).toBe(false);
   });
 });
@@ -453,6 +453,7 @@ describe('US-42 bước 3: đổi tài khoản', () => {
     });
     await renderApp(fetcher);
     expect(await screen.findByRole('button', { name: `Xem ORD-${A_ID}` })).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
     await waitFor(() => expect(screen.queryByText(`ORD-${A_ID}`)).toBeNull());
     // Đăng xuất xong: storage trình duyệt không còn dữ liệu đơn của A.
@@ -471,4 +472,3 @@ describe('US-42 bước 3: đổi tài khoản', () => {
     expect(afterLogin.filter(c => c.path.startsWith('/me/orders')).every(c => c.auth === 'Bearer token-b')).toBe(true);
   });
 });
-

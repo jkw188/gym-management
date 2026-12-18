@@ -7,7 +7,7 @@ export interface AdminClass extends Omit<PublicSession, 'status'> {
   createdBy: string; updatedBy: string; publishedAt?: string; cancelledAt?: string; cancellationReason?: string;
 }
 export interface ClassInput { title: string; trainerId: string; subjectCode: string; location: string; startAt: string; endAt: string }
-export interface ClassQuery { fromDate: string; toDate: string; trainerId?: string; subjectCode?: string; status?: string; page: number; limit?: number }
+export interface ClassQuery { fromDate: string; toDate: string; q?: string; trainerId?: string; subjectCode?: string; status?: string; page: number; limit?: number }
 export interface AdminClassPage { items: AdminClass[]; total: number; totalPages: number; page: number; limit: number }
 export type ClassCommand =
   | { operation: 'PUBLIC_SESSION_CREATE'; input: ClassInput }

@@ -95,11 +95,13 @@ describe('US-34 admin retail UI', () => {
     await screen.findByText('Ẩn do danh mục ngừng bán');
     vi.mocked(retailApi.list).mockResolvedValueOnce(page([]));
     fireEvent.change(screen.getByLabelText('Tìm theo tên hoặc SKU'), { target: { value: 'literal.*' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
     await screen.findByText('Không có sản phẩm phù hợp.');
     expect(retailApi.list).toHaveBeenCalledWith('products', expect.objectContaining({ q: 'literal.*' }), expect.any(AbortSignal));
     vi.mocked(retailApi.list).mockRejectedValueOnce(new ApiError('Lỗi đọc danh sách'));
-    fireEvent.change(screen.getByLabelText('Lọc trạng thái'), { target: { value: 'INACTIVE' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
+    await userEvent.selectOptions(screen.getByLabelText('Lọc trạng thái'), 'INACTIVE');
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await screen.findByText('Lỗi đọc danh sách');
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại danh sách' })); await screen.findByText('Ẩn do danh mục ngừng bán');
   });

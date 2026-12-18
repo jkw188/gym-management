@@ -32,6 +32,7 @@ export interface MyMembership {
 
 export interface MyServiceSale {
   id: string;
+  createdAt?: string;
   transactionId: string;
   membershipId?: string;
   operation: SaleOperation;

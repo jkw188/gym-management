@@ -55,11 +55,11 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 const renderPage = () => render(<MemoryRouter initialEntries={['/trainer/shifts']}><ShiftsPage /></MemoryRouter>);
 const timeRange = (from: string, to: string) => new RegExp(`${from}\\s*[–-]\\s*${to}`);
-const dayRegion = (name: string) => screen.getByRole('region', { name });
-const shiftItem = (region: HTMLElement, from: string, to: string) =>
-  within(region).getAllByRole('listitem').find(item => timeRange(from, to).test(item.textContent ?? ''))!;
-const draftItem = async () => shiftItem(await screen.findByRole('region', { name: 'Thứ Năm 05/11' }), '08:00', '10:00');
-const confirmedItem = async () => shiftItem(await screen.findByRole('region', { name: 'Thứ Sáu 06/11' }), '09:00', '10:00');
+const shiftRows = (day: string) => screen.queryAllByRole('row').filter(row => row.firstElementChild?.textContent?.startsWith(day));
+const shiftItem = (day: string, from: string, to: string) =>
+  shiftRows(day).find(row => timeRange(from, to).test(row.textContent ?? ''))!;
+const draftItem = async () => await waitFor(() => { const row = shiftItem('05/11', '08:00', '10:00'); expect(row).toBeTruthy(); return row; });
+const confirmedItem = async () => await waitFor(() => { const row = shiftItem('06/11', '09:00', '10:00'); expect(row).toBeTruthy(); return row; });
 
 type User = ReturnType<typeof userEvent.setup>;
 // Mở dialog hủy của ca và chờ tải xong chi tiết ca.
@@ -83,9 +83,9 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     renderPage();
     expect(within(await draftItem()).getByRole('button', { name: 'Công bố ca' })).toBeTruthy();
     expect(within(await confirmedItem()).queryByRole('button', { name: 'Công bố ca' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Tư 04/11'), '07:00', '08:00')).queryByRole('button', { name: 'Công bố ca' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Ba 03/11'), '07:00', '08:00')).queryByRole('button', { name: 'Công bố ca' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Bảy 07/11'), '14:00', '15:00')).queryByRole('button', { name: 'Công bố ca' })).toBeNull();
+    expect(within(shiftItem('04/11', '07:00', '08:00')).queryByRole('button', { name: 'Công bố ca' })).toBeNull();
+    expect(within(shiftItem('03/11', '07:00', '08:00')).queryByRole('button', { name: 'Công bố ca' })).toBeNull();
+    expect(within(shiftItem('07/11', '14:00', '15:00')).queryByRole('button', { name: 'Công bố ca' })).toBeNull();
   });
 
   it('US-25-TC07: chỉ ca Nháp/Công bố chưa bắt đầu có nút "Hủy ca"; ca đang diễn ra, đã qua, Hoàn tất, Hủy thì không', async () => {
@@ -93,10 +93,10 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     renderPage();
     expect(within(await draftItem()).getByRole('button', { name: 'Hủy ca' })).toBeTruthy();
     expect(within(await confirmedItem()).getByRole('button', { name: 'Hủy ca' })).toBeTruthy();
-    expect(within(shiftItem(dayRegion('Thứ Tư 04/11'), '09:00', '11:00')).queryByRole('button', { name: 'Hủy ca' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Tư 04/11'), '07:00', '08:00')).queryByRole('button', { name: 'Hủy ca' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Ba 03/11'), '07:00', '08:00')).queryByRole('button', { name: 'Hủy ca' })).toBeNull();
-    expect(within(shiftItem(dayRegion('Thứ Bảy 07/11'), '14:00', '15:00')).queryByRole('button', { name: 'Hủy ca' })).toBeNull();
+    expect(within(shiftItem('04/11', '09:00', '11:00')).queryByRole('button', { name: 'Hủy ca' })).toBeNull();
+    expect(within(shiftItem('04/11', '07:00', '08:00')).queryByRole('button', { name: 'Hủy ca' })).toBeNull();
+    expect(within(shiftItem('03/11', '07:00', '08:00')).queryByRole('button', { name: 'Hủy ca' })).toBeNull();
+    expect(within(shiftItem('07/11', '14:00', '15:00')).queryByRole('button', { name: 'Hủy ca' })).toBeNull();
   });
 
   // ---------- Công bố ----------

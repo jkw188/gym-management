@@ -1,3 +1,9 @@
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { apiClient } from '../../api/client';
@@ -15,6 +21,7 @@ export function ReturnsPage() {
 }
 const initial = { orderId: '', fromDate: '', toDate: '', page: 1 };
 function ReturnsWorkspace({ sourceOrderId, returnId }: { sourceOrderId: string; returnId: string }) {
+  const [tab, setTab] = useState<'receive' | 'history'>(returnId ? 'history' : 'receive');
   const [orderId, setOrderId] = useState(sourceOrderId), [order, setOrder] = useState<Eligibility | null>(null), [reason, setReason] = useState('');
   const [lines, setLines] = useState<Record<string, { quantity: number; restockable: boolean; conditionNote: string }>>({});
   const [checked, setChecked] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState('');
@@ -23,19 +30,20 @@ function ReturnsWorkspace({ sourceOrderId, returnId }: { sourceOrderId: string; 
   const [opening, setOpening] = useState(Boolean(sourceOrderId || returnId)), [sourceError, setSourceError] = useState('');
   const [received, setReceived] = useState<ReturnResult>();
   const [history, setHistory] = useState<Awaited<ReturnType<typeof returnsApi.list>>>(), [detail, setDetail] = useState<ReturnDetail | null>(null);
+  const [detailItemPage, setDetailItemPage] = useState(1);
   const command = useReturnCommand<ReturnResult>('receive', async result => {
     setReceived(result); setOrder(null); setLines({}); setChecked(false); setReason(''); setRevision(value => value + 1);
   });
   const locked = command.pending || Boolean(command.command) || command.denied;
-  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 152, headerHeight: 0, section: true });
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 42, headerHeight: 39 });
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || tab !== 'history') return;
     const controller = new AbortController(); setLoading(true); setError('');
     returnsApi.list(withListLimit(query, limit), controller.signal).then(value => { if (!controller.signal.aborted) setHistory(value); })
       .catch(cause => { if (!controller.signal.aborted) { setHistory(undefined); setError(cause instanceof Error ? cause.message : 'Không tải được lịch sử'); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [query, revision, ready, limit]);
+  }, [query, revision, ready, limit, tab]);
   useEffect(() => {
     if (!sourceOrderId && !returnId) return;
     const controller = new AbortController();
@@ -59,14 +67,18 @@ function ReturnsWorkspace({ sourceOrderId, returnId }: { sourceOrderId: string; 
     if (!items.length || items.some(item => !Number.isInteger(item.quantity) || item.conditionNote.length < 10)) { setError('Chọn ít nhất một dòng và ghi tình trạng từ 10 đến 500 ký tự.'); return; }
     command.submit({ version: order.version, reason: reason.trim(), items }, order.id, 'RETURN_RECEIVE');
   }
-  return <section><h2>Tiếp nhận hàng trả</h2><p>Nhận hàng tại quầy trong 7 ngày lịch từ ngày bàn giao theo giờ Việt Nam. Đã nhận hàng và đã hoàn tiền là hai kết quả riêng.</p>
+  return <section><h2>Tiếp nhận hàng trả</h2>
+    <div className="jk-desk-tabs" role="group" aria-label="Tiếp nhận hàng trả">
+      <button type="button" aria-pressed={tab === 'receive'} disabled={locked} onClick={() => setTab('receive')}>Tiếp nhận</button>
+      <button type="button" aria-pressed={tab === 'history'} disabled={locked} onClick={() => setTab('history')}>Lịch sử</button>
+    </div>
     <CommandRecovery state={command} />{error && <p role="alert">{error}</p>}{sourceError && <p role="alert">{sourceError}</p>}
-    {(loading || opening) && <p role="status">Đang tải…</p>}
+    {opening && <p role="status">Đang tải…</p>}
     {returnId && sourceError && <button disabled={opening} onClick={() => void show(returnId)}>Tải lại phiếu trả</button>}
     {returnId && detail && receiptDetail()}
     {received && <div className="user-actions"><button type="button" disabled={opening} onClick={() => void show(received.returnId)}>Xem phiếu vừa nhận</button>
       <OperationsRecordLink record="refund" id={received.refundId}>Mở nghĩa vụ hoàn tiền</OperationsRecordLink></div>}
-    <form onSubmit={find}><label>ID đơn gốc<input required value={orderId} onChange={event => setOrderId(event.target.value)} /></label><button disabled={loading || opening || locked}>Tìm đơn gốc</button></form>
+    {tab === 'receive' && <><form className="gm-panel jk-receive-form" onSubmit={find}><label>ID đơn gốc<input required value={orderId} onChange={event => setOrderId(event.target.value)} /></label><button disabled={loading || opening || locked}>Tìm đơn gốc</button></form>
     {order && <section><h3>{order.code} · {order.channel}</h3><p>Trạng thái: {order.status} · Bàn giao: {order.fulfilledAt ? orderDate(order.fulfilledAt) : '—'}</p>
       <p>Nhận trả trước: {order.returnDeadline ? orderDate(order.returnDeadline) : '—'}</p>
       {!order.eligible ? <p>Đơn chưa đủ điều kiện hoặc đã hết hạn trả.</p> : <form onSubmit={receive}><fieldset disabled={locked || loading}>
@@ -77,29 +89,76 @@ function ReturnsWorkspace({ sourceOrderId, returnId }: { sourceOrderId: string; 
             <label>Tình trạng {item.sku}<textarea required={line.quantity > 0} minLength={10} maxLength={500} value={line.conditionNote} onChange={event => update({ conditionNote: event.target.value })} /></label></fieldset>; })}
         <label>Lý do nhận trả<textarea required minLength={10} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
         <label><input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />Đã thực nhận và kiểm tra tình trạng từng sản phẩm</label>
-        <button disabled={!checked}>Xác nhận nhận hàng</button></fieldset></form>}</section>}
-    <h3>Lịch sử đã nhận hàng</h3><form className="gm-viewport-filters" onSubmit={event => { event.preventDefault(); setQuery({ ...filter, page: 1 }); }}>
-      <label>Lọc ID đơn<input value={filter.orderId} onChange={event => setFilter({ ...filter, orderId: event.target.value })} /></label>
+        <button disabled={!checked}>Xác nhận nhận hàng</button></fieldset></form>}</section>}</>}
+    {tab === 'history' && <div className="gm-desk-list"><FilterBar actions={<button type="button" className="secondary" title="Tải lại lịch sử" disabled={loading} onClick={() => setRevision(value => value + 1)}><Icon name="retry" label="Tải lại lịch sử" /></button>}
+      onSubmit={event => { event.preventDefault(); setQuery({ ...filter, page: 1 }); }}
+      search={<SearchField label="Lọc ID đơn" placeholder="Nhập ID đơn hàng" value={filter.orderId} onChange={event => setFilter({ ...filter, orderId: event.target.value })} />}
+      onCancel={() => setFilter(current => ({ ...query, orderId: current.orderId }))} disabled={loading}>
       <label>Từ ngày<input type="date" value={filter.fromDate} onChange={event => setFilter({ ...filter, fromDate: event.target.value })} /></label>
-      <label>Đến ngày<input type="date" value={filter.toDate} onChange={event => setFilter({ ...filter, toDate: event.target.value })} /></label><button disabled={loading}>Lọc phiếu</button>
-      <button type="button" disabled={loading} onClick={() => setRevision(value => value + 1)}>Tải lại lịch sử</button></form>
-    <div className="gm-viewport-list" ref={listRef}>
-    {!loading && history?.items.length === 0 && <p>Chưa có phiếu trả phù hợp.</p>}
-    {history?.items.map(row => <article data-list-row key={row.id}><p>Đã nhận hàng: {orderDate(row.receivedAt)} · Đơn {row.orderId} · {orderMoney(row.amount)}</p>
-      <p>Nghĩa vụ: {orderMoney(row.refundAmount)} · Đã hoàn tiền: {orderMoney(row.refundedAmount)} · Còn phải hoàn: {orderMoney(row.outstandingRefundAmount)}</p><button disabled={loading || opening} onClick={() => void show(row.id)}>Xem phiếu {row.id}</button></article>)}
-    <div className="pagination"><button disabled={loading || query.page <= 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Trang trước</button><span> Trang {query.page}/{history?.totalPages ?? 0} · {history?.total ?? 0} phiếu </span>
-    <button disabled={loading || !history || query.page >= history.totalPages} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Trang sau</button></div>
+      <label>Đến ngày<input type="date" value={filter.toDate} onChange={event => setFilter({ ...filter, toDate: event.target.value })} /></label>
+    </FilterBar>
+    <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
+    {loading && <span className="sr-only" role="status">Đang tải lịch sử…</span>}
+    <div className="puzzler-scroll">
+      {!loading && history?.items.length === 0 && <PuzzlerEmpty><p>Chưa có phiếu trả phù hợp.</p></PuzzlerEmpty>}
+      <table className="puzzler-table" aria-label="Lịch sử đã nhận hàng">
+        <thead><tr>{['Phiếu trả', 'Đơn hàng', 'Ngày nhận', 'Tiền phải hoàn', 'Đã hoàn', 'Còn phải hoàn', 'Thao tác'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{history?.items.map(row => <tr key={row.id}><td>{row.id}</td><td>{row.orderId}</td><td>{orderDate(row.receivedAt)}</td>
+          <td>{orderMoney(row.refundAmount)}</td><td>{orderMoney(row.refundedAmount)}</td><td>{orderMoney(row.outstandingRefundAmount)}</td>
+          <td><button type="button" className="gm-row-link" disabled={loading || opening} aria-label={`Xem phiếu ${row.id}`} onClick={() => void show(row.id)}>Xem <Icon name="next" /></button></td></tr>)}
+          <PuzzlerBlanks columns={7} count={(limit ?? 5) - (history?.items.length ?? 0)} loading={loading && !history} />
+        </tbody>
+      </table>
     </div>
-    {!returnId && detail && receiptDetail()}
+    <PuzzlerPagination page={query.page} totalPages={history?.totalPages ?? 1} busy={loading || !history} label="Phân trang phiếu trả hàng"
+      onPage={page => setQuery(current => ({ ...current, page }))} />
+    </div></div>}
+    {!returnId && detail && <WorkspaceDialog title="Chi tiết phiếu trả" onClose={() => setDetail(null)}>
+      {receiptDetail()}
+    </WorkspaceDialog>}
   </section>;
 
   function receiptDetail() {
     if (!detail) return null;
-    return <section><h3>Phiếu {detail.id}</h3><p>{detail.reason} · Nhân viên {detail.createdBy} · {orderDate(detail.receivedAt)}</p>
-      <OperationsRecordLink record="order" id={detail.orderId}>Mở đơn gốc</OperationsRecordLink>
-      {detail.items.map(item => <p key={item.id}>{item.name} × {item.quantity} · {item.restockable ? 'Nhập lại kho bán được' : 'Không nhập kho bán được'} · {item.conditionNote} · {orderMoney(item.amount)}</p>)}
-      {detail.refunds.map(refund => <p key={refund.id}>Khoản hoàn {refund.id}: {refundLabel(refund.status)} · {orderMoney(refund.amount)} ·{' '}
-        <OperationsRecordLink record="refund" id={refund.id}>Mở nghĩa vụ hoàn tiền</OperationsRecordLink></p>)}
-      <button onClick={() => setDetail(null)}>Đóng phiếu</button></section>;
+    return <section>
+      <dl className="gm-facts">
+        <div><dt>Mã phiếu</dt><dd>{detail.id}</dd></div>
+        <div><dt>Tiếp nhận lúc</dt><dd>{orderDate(detail.receivedAt)}</dd></div>
+        <div><dt>Nhân viên</dt><dd>{detail.createdBy}</dd></div>
+        <div><dt>Lý do trả</dt><dd>{detail.reason}</dd></div>
+      </dl>
+      {detail.items.length > 0 && (() => {
+        const totalDetailPages = Math.max(1, Math.ceil(detail.items.length / 4));
+        const safeDetailPage = Math.min(detailItemPage, totalDetailPages);
+        const visibleDetailItems = detail.items.slice((safeDetailPage - 1) * 4, safeDetailPage * 4);
+        return <div className="gm-dialog-table-wrap">
+          <div className="puzzler-scroll">
+            <table className="puzzler-table" aria-label="Sản phẩm trả hàng">
+              <thead><tr><th>Sản phẩm</th><th>SL</th><th>Nhập lại kho</th><th>Thành tiền</th></tr></thead>
+              <tbody key={safeDetailPage}>{visibleDetailItems.map(item => <tr key={item.id}>
+                <td><strong>{item.name}</strong>{item.conditionNote ? <small className="jk-table-date">{item.conditionNote}</small> : null}</td>
+                <td>{item.quantity}</td>
+                <td><StatusChip tone={item.restockable ? 'good' : 'neutral'}>{item.restockable ? 'Nhập lại' : 'Không nhập'}</StatusChip></td>
+                <td><strong>{orderMoney(item.amount)}</strong></td>
+              </tr>)}
+              {totalDetailPages > 1 && <PuzzlerBlanks columns={4} count={4 - visibleDetailItems.length} />}
+              </tbody>
+            </table>
+          </div>
+          {totalDetailPages > 1 && <PuzzlerPagination page={safeDetailPage} totalPages={totalDetailPages} label="Phân trang sản phẩm trả" onPage={setDetailItemPage} />}
+        </div>;
+      })()}
+      {detail.refunds.length > 0 && <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}>
+        {detail.refunds.map(refund => <div className="gm-pos-summary-line" key={refund.id}>
+          <span>Nghĩa vụ hoàn <strong>{refund.id}</strong> · <StatusChip tone={refund.status === 'SUCCEEDED' ? 'good' : refund.status === 'FAILED' ? 'bad' : 'warn'}>{refundLabel(refund.status)}</StatusChip></span>
+          <strong>{orderMoney(refund.amount)}</strong>
+        </div>)}
+      </div>}
+      <div className="jk-dialog-actions">
+        <OperationsRecordLink record="order" id={detail.orderId}>Mở đơn gốc</OperationsRecordLink>
+        {detail.refunds.map(refund => <OperationsRecordLink key={refund.id} record="refund" id={refund.id}>Mở nghĩa vụ hoàn tiền</OperationsRecordLink>)}
+        <button type="button" className="secondary" onClick={() => setDetail(null)}>Đóng</button>
+      </div>
+    </section>;
   }
 }

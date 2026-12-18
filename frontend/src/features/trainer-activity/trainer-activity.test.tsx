@@ -99,14 +99,16 @@ describe('US-32 UI', () => {
     expect(within(region).getByText(/10:00 10\/11\/2026/)).toBeTruthy();
     expect(within(region).getByText(/08:00 02\/11\/2026/)).toBeTruthy();
     expect(within(region).getByText(/MEMBER_MISSING/)).toBeTruthy();
+    await userEvent.click(screen.getByText('Kỳ báo cáo và số liệu chi tiết'));
     expect(within(screen.getByRole('region', { name: 'Tổng toàn bộ tập lọc' })).getByText(/90 phút/)).toBeTruthy();
   });
   it('TC04/08: applies PT/VN-date filters and resets source pagination', async () => {
     render(<MemoryRouter initialEntries={['/admin/trainers/activity']}><TrainerActivityPage /></MemoryRouter>); await screen.findByText(/Kỳ 2026/);
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Mã PT (tùy chọn)'), { target: { value: trainerId } });
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-30' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await screen.findByText(/Kỳ 2026/);
     const query = new URLSearchParams(calls.at(-1)?.split('?')[1]);
     expect(query.get('trainerId')).toBe(trainerId); expect(query.get('fromDate')).toBe('2026-11-01'); expect(query.get('page')).toBe('1');

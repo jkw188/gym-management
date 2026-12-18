@@ -51,10 +51,11 @@ describe('US-50 TC15: membership report UI', () => {
   });
   it('converts datetime-local from VN regardless of browser timezone and reloads KPI/table together', async () => {
     render(<MemoryRouter initialEntries={['/admin/reports/memberships']}><MembershipReportsPage /></MemoryRouter>); await screen.findByText('50%');
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Thời điểm theo giờ Việt Nam (UTC+07:00)'), { target: { value: '2026-11-10T10:29:59' } });
     await userEvent.selectOptions(screen.getByLabelText('Loại quyền'), 'PT');
     await userEvent.type(screen.getByLabelText('Tìm mã hoặc tên (chỉ lọc bảng)'), ' A ');
-    await userEvent.click(screen.getByRole('button', { name: 'Xem báo cáo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await screen.findByText('50%');
     const query = new URLSearchParams(paths.at(-1)?.split('?')[1]);
     expect(query.get('asOfAt')).toBe('2026-11-10T03:29:59.000Z');

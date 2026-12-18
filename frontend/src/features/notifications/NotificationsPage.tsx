@@ -1,5 +1,9 @@
 // Tầng giao diện – trang (US-47 bước 3): trang /member/notifications xem thông báo của mình, lọc, phân trang, mở chi tiết.
 // Mở chi tiết thành công rồi MỚI gửi mark-read; số chưa đọc luôn lấy lại từ server, không tự trừ (US-47-F02, TC07, TC12).
+import { WorkspacePills } from "../../components/WorkspacePills";
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { StatusChip } from "../../components/StatusChip";
+import { useViewportList } from "../../components/useViewportList";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -25,6 +29,7 @@ export function NotificationsPage() {
   const navigate = useNavigate();
   const [readState, setReadState] = useState<ReadState>('ALL');
   const [pageNumber, setPageNumber] = useState(1);
+  const { listRef, limit, ready } = useViewportList(() => setPageNumber(1), { rowHeight: 42, headerHeight: 39 });
   const [data, setData] = useState<InboxPage | null>(null);
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,13 +43,13 @@ export function NotificationsPage() {
   currentAccount.current = accountId;
 
   const loadList = useCallback(async () => {
-    if (!accountId) return;
+    if (!accountId || !ready) return;
     const loadNumber = ++latestLoad.current;
     setLoading(true);
     setListError('');
     try {
       // US-47-TC09: luôn đọc lịch sử từ REST (MongoDB), không lấy từ bộ đệm socket.
-      const result = await inboxApi.list({ readState, page: pageNumber, limit: PAGE_SIZE });
+      const result = await inboxApi.list({ readState, page: pageNumber, limit: limit ?? PAGE_SIZE });
       if (loadNumber !== latestLoad.current) return;
       setData(result);
       setUnreadCount(result.unreadCount);
@@ -53,7 +58,7 @@ export function NotificationsPage() {
     } finally {
       if (loadNumber === latestLoad.current) setLoading(false);
     }
-  }, [accountId, readState, pageNumber]);
+  }, [accountId, readState, pageNumber, ready, limit]);
 
   // US-47-TC12: đổi account thì xóa ngay dữ liệu của account trước.
   useEffect(() => {
@@ -124,37 +129,33 @@ export function NotificationsPage() {
   }, [selected]);
 
   return <section className="auth-card notification-inbox">
-    <h2>Thông báo</h2>
-    {unreadCount !== null && <p>Chưa đọc: {unreadCount}</p>}
+    <div className="jk-screen-bar"><h2>Thông báo</h2>
+    {unreadCount !== null && <p className="sr-only">Chưa đọc: {unreadCount}</p>}
 
-    <div className="view-switch" role="group" aria-label="Lọc theo trạng thái đọc">
-      {FILTERS.map(filter => <button key={filter.value} type="button" aria-pressed={readState === filter.value}
-        onClick={() => changeFilter(filter.value)}>{filter.label}</button>)}
+    <WorkspacePills label="Lọc theo trạng thái đọc" options={FILTERS} value={readState} onChange={changeFilter} />
     </div>
 
-    {loading && <p>Đang tải…</p>}
+    {loading && <p className="sr-only" role="status">Đang tải…</p>}
     {listError && <div role="alert">{listError} <button type="button" onClick={() => void loadList()}><Icon name="retry" label="Thử lại" /></button></div>}
     {actionError && <p role="alert">{actionError}</p>}
 
-    {data && data.items.length === 0 && !listError && <p>Chưa có thông báo nào.</p>}
-    {data && data.items.length > 0 && <ul>
-      {/* Mỗi dòng hiện tiêu đề và thời gian; bấm vào thì mở cửa sổ chi tiết. Chưa đọc: chữ đậm, chấm xanh.
-          React hiện title dạng chữ, không dịch HTML (US-47-TC11). key theo id nên mỗi thông báo một dòng. */}
-      {data.items.map(item => <li key={item.id}>
-        <button type="button" className={item.readAt ? 'notification-item' : 'notification-item notification-unread'}
-          onClick={() => void openNotification(item.id)}>
-          {!item.readAt && <span className="sr-only">Mới: </span>}
-          <span className="notification-text">{item.title}</span>
-          <time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time>
-        </button>
-      </li>)}
-    </ul>}
-
-    {data && data.totalPages > 0 && <nav className="pagination" aria-label="Phân trang thông báo">
-      <button type="button" disabled={pageNumber <= 1} onClick={() => setPageNumber(pageNumber - 1)}><Icon name="prev" label="Trang trước" /></button>
-      <span> Trang {data.page}/{data.totalPages} </span>
-      <button type="button" disabled={pageNumber >= data.totalPages} onClick={() => setPageNumber(pageNumber + 1)}><Icon name="next" label="Trang sau" /></button>
-    </nav>}
+    {!listError && <div ref={listRef}>
+    <div className="puzzler-shell" aria-busy={loading || undefined}>
+    <div className="puzzler-scroll">
+      {!loading && data && data.items.length === 0 && <PuzzlerEmpty><p>Chưa có thông báo nào.</p></PuzzlerEmpty>}
+      <table className="puzzler-table" aria-label="Danh sách thông báo">
+      <thead><tr><th scope="col">Thông báo</th><th scope="col">Ngày nhận</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+      <tbody>{data?.items.map(item => <tr key={item.id}><td className="jk-wrap-cell">{item.title}
+      </td><td><time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time></td>
+      <td><StatusChip tone={item.readAt ? 'neutral' : 'warn'}>{item.readAt ? 'Đã đọc' : 'Chưa đọc'}</StatusChip></td>
+      <td><button type="button" className="gm-row-link" aria-label={`${item.readAt ? '' : 'Mới: '}${item.title} · Xem chi tiết`}
+        onClick={() => void openNotification(item.id)}>Xem <Icon name="next" /></button></td></tr>)}
+      <PuzzlerBlanks columns={4} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
+      </tbody>
+    </table></div>
+    <PuzzlerPagination page={pageNumber} totalPages={data?.totalPages ?? 1} label="Phân trang thông báo" busy={loading || !data} onPage={setPageNumber} />
+    </div>
+    </div>}
 
     {/* Cửa sổ chi tiết nổi giữa màn hình; bấm nền tối, nút "Đóng" hoặc phím Esc để đóng. */}
     {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}>

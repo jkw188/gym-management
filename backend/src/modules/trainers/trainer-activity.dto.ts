@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsMongoId, IsOptional, Matches, Max, Min } from 'class-validator';
+import { IsInt, IsMongoId, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { queryInteger } from '../../common/utils/query-integer';
 
 class ActivityPeriodQueryDto {
@@ -12,6 +12,7 @@ class ActivityPeriodQueryDto {
   @Transform(queryInteger) @IsInt() @Min(1) @Max(100) limit = 20;
 }
 export class ActivityListQueryDto extends ActivityPeriodQueryDto {
+  @ApiPropertyOptional({ maxLength: 120 }) @IsOptional() @IsString() @MaxLength(120) q?: string;
   @ApiPropertyOptional() @IsOptional() @IsMongoId() trainerId?: string;
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @Transform(queryInteger) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) page = 1;

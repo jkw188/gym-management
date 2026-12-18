@@ -1,0 +1,28 @@
+.pt-dashboard{display:grid;gap:12px;max-width:1200px;margin-inline:auto;color:#173459}
+.pt-dash-banner{display:grid;align-items:center;min-height:clamp(152px,26vh,242px);padding:clamp(18px,4vw,48px);border-radius:22px;background-color:#102749;background-image:linear-gradient(90deg,#071b38e0 0%,#0c22489c 43%,#122b5312 75%),url("/images/jikang-trainer.webp");background-size:cover;background-position:center top;color:#fff;box-shadow:0 12px 30px #173e6940}
+.pt-dash-banner p{margin:0 0 5px;color:#bfdcff;font-size:13px;font-weight:750}
+.pt-dash-banner h1{text-transform:none;color:#fff;margin:0 0 12px;font-size:clamp(25px,4.4vw,51px);letter-spacing:-.05em;line-height:1.03}
+.pt-dash-banner a{display:inline-flex;align-items:center;gap:9px;padding:7px 13px;border:1px solid #a3cfff7a;border-radius:999px;background:#142b4b90;color:#fff;font-size:12px;font-weight:700}
+.pt-dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pt-dash-card{min-width:0;padding:12px 15px;border:1px solid #fff9;border-radius:17px;background:#f8fcffc2;box-shadow:0 5px 20px #19508912}
+.pt-dash-card header{background:transparent;border:0;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.pt-dash-card h2{margin:0;font-size:clamp(14px,1.45vw,18px);line-height:1.22}
+.pt-dash-more{font-size:11px;font-weight:700;color:#265eaa;white-space:nowrap}
+.pt-dash-schedule{list-style:none;margin:0;padding:0}
+.pt-dash-schedule li{display:flex;align-items:center;gap:9px;padding:5px 0}
+.pt-dash-schedule li+li{border-top:1px solid #bed7f075}
+.pt-dash-date{flex:none;min-width:43px;border-radius:8px;padding:5px;text-align:center;background:#e2efff;color:#204b84;font-size:11px;font-weight:800}
+.pt-dash-event{display:grid;gap:1px;flex:1;min-width:0;font-size:12px}
+.pt-dash-event small,.pt-dash-card p{color:#44627e;font-size:11px}
+.pt-dash-tag{border-radius:999px;background:#eaf4ff;color:#285c9d;padding:3px 8px;font-size:10px;font-weight:700;white-space:nowrap}
+.pt-dash-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.pt-dash-links a{display:grid;justify-items:center;gap:3px;padding:5px 3px;background:#eaf4ff;border:1px solid #d8e8fb;border-radius:9px;text-align:center;font-size:11px;font-weight:750}
+.pt-dash-links a:hover,.pt-dash-links a:focus-visible{background:#d9ebff}
+.pt-dash-links svg{font-size:18px;color:#266bd5;line-height:1}
+.pt-score{display:flex;align-items:baseline;gap:4px;line-height:1}
+.pt-score strong{font-size:30px}.pt-score span{font-size:13px;color:#44627e}
+.pt-stars{position:relative;display:inline-block;color:#b7cbdf;font-size:16px;letter-spacing:2px}
+.pt-stars span+span{position:absolute;inset:0 auto 0 0;overflow:hidden;color:#2576d4;white-space:nowrap}
+.pt-dash-card p{margin:0}
+@media(max-width:620px){.pt-dash-grid{grid-template-columns:1fr}.pt-dash-banner{background-position:57% center}.pt-dash-banner h1{max-width:55%}}
+@media(max-height:600px) and (min-width:621px){.pt-dash-banner{min-height:120px;padding-block:12px}.pt-dashboard,.pt-dash-grid{gap:8px}.pt-dash-card{padding-block:8px}}

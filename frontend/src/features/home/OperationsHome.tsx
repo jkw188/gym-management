@@ -58,9 +58,20 @@ export function OperationsHome({ role, name }: { role: 'ADMIN' | 'STAFF'; name: 
       <section className="gm-hero" aria-labelledby="gm-home-title">
         <div className="gm-hero-photo" aria-hidden="true" />
         <div className="gm-hero-content">
-          <p className="gm-hero-date"><Icon name="calendar" />{greetingDate.format(new Date())}</p>
+          <div className="gm-hero-kicker-row">
+            <p className="gm-hero-date"><Icon name="calendar" />{greetingDate.format(new Date())}</p>
+            <span className="gm-hero-role-badge">{role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên vận hành'}</span>
+          </div>
           <h1 id="gm-home-title">Xin chào, <span>{name}!</span></h1>
-          <p className="gm-hero-description">Tra cứu hội viên, xử lý giao dịch và theo dõi hoạt động phòng tập.</p>
+          <p className="gm-hero-description">
+            {role === 'ADMIN'
+              ? 'Quản trị vận hành phòng tập, theo dõi dòng tiền và điều phối lịch huấn luyện viên.'
+              : 'Tra cứu hội viên, xử lý giao dịch tại quầy và theo dõi lịch tập hằng ngày.'}
+          </p>
+          <div className="gm-hero-meta">
+            <span><Icon name="clock" />Giờ mở cửa: 05:30 – 22:00</span>
+            <span><Icon name="weights" />JiKang Fitness Club</span>
+          </div>
           <div className="gm-hero-actions">
             <Link to="/services"><Icon name="weights" />Xem gói tập</Link>
             <Link to="/classes"><Icon name="calendar" />Xem lịch lớp</Link>

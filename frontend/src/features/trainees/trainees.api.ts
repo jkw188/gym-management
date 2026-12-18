@@ -73,10 +73,11 @@ const memberPath = (memberId: string) => `/me/trainees/${encodeURIComponent(memb
 
 export const traineesApi = {
   // US-30-TC12: danh sách học viên; q gửi nguyên văn (server tìm literal), page bắt đầu từ 1.
-  list(q: string, page: number) {
+  list(q: string, page: number, limit?: number) {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     params.set('page', String(page));
+    if (limit !== undefined) params.set('limit', String(limit));
     return apiClient.request<TraineeListPage>(`/me/trainees?${params.toString()}`);
   },
 

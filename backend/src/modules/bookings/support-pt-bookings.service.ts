@@ -33,6 +33,7 @@ export class SupportPtBookingsService {
       memberId: query.memberId ? new Types.ObjectId(query.memberId) : undefined,
       trainerId: query.trainerId ? new Types.ObjectId(query.trainerId) : undefined,
       status: query.status,
+      q: query.q?.trim() || undefined,
     };
     const rows = await this.repository.findPage(filter, (query.page - 1) * query.limit, query.limit);
     const total = await this.repository.count(filter);

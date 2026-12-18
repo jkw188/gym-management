@@ -150,8 +150,8 @@ describe('US-27 bước 3: trang /member/pt-bookings', () => {
     renderPage();
 
     const mine = await screen.findByRole('region', { name: 'Lịch của tôi' });
-    await waitFor(() => expect(within(mine).getAllByRole('article')).toHaveLength(3));
-    const [first, second, third] = within(mine).getAllByRole('article');
+    await waitFor(() => expect(within(mine).getAllByRole('row', { name: /^Buổi PT/ })).toHaveLength(3));
+    const [first, second, third] = within(mine).getAllByRole('row', { name: /^Buổi PT/ });
     expect(first.textContent).toMatch(/PT Trần Văn Bình/);
     expect(first.textContent).toMatch(/25\/11\/2026/);
     expect(first.textContent).toMatch(/08:00\s*[–-]\s*09:00/);
@@ -167,13 +167,15 @@ describe('US-27 bước 3: trang /member/pt-bookings', () => {
     bookings = [booking('b1', '2026-11-25T01:00:00.000Z'), booking('b2', '2026-11-25T03:00:00.000Z', { status: 'CANCELLED' })];
     renderPage();
     const mine = await screen.findByRole('region', { name: 'Lịch của tôi' });
-    await waitFor(() => expect(within(mine).getAllByRole('article')).toHaveLength(2));
+    await waitFor(() => expect(within(mine).getAllByRole('row', { name: /^Buổi PT/ })).toHaveLength(2));
 
+    await userEvent.click(within(mine).getByRole('button', { name: 'Bộ lọc' }));
     await userEvent.selectOptions(within(mine).getByLabelText('Trạng thái'), 'Đã hủy');
+    await userEvent.click(within(mine).getByRole('button', { name: 'Áp dụng' }));
 
     await waitFor(() => expect(lastCall('/me/pt-bookings').get('status')).toBe('CANCELLED'));
-    await waitFor(() => expect(within(mine).getAllByRole('article')).toHaveLength(1));
-    expect(within(within(mine).getByRole('article')).getByText('Đã hủy')).toBeDefined();
+    await waitFor(() => expect(within(mine).getAllByRole('row', { name: /^Buổi PT/ })).toHaveLength(1));
+    expect(within(within(mine).getByRole('row', { name: /^Buổi PT/ })).getByText('Đã hủy')).toBeDefined();
   });
 
   it('US-27-TC12: đổi "Từ ngày"/"Đến ngày" thì tải lại lịch với đúng fromDate/toDate', async () => {
@@ -181,8 +183,10 @@ describe('US-27 bước 3: trang /member/pt-bookings', () => {
     const mine = await screen.findByRole('region', { name: 'Lịch của tôi' });
     await waitFor(() => expect(calls('/me/pt-bookings').length).toBeGreaterThan(0));
 
+    await userEvent.click(within(mine).getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(within(mine).getByLabelText('Từ ngày'), { target: { value: '2026-12-01' } });
     fireEvent.change(within(mine).getByLabelText('Đến ngày'), { target: { value: '2026-12-07' } });
+    await userEvent.click(within(mine).getByRole('button', { name: 'Áp dụng' }));
 
     await waitFor(() => {
       const params = lastCall('/me/pt-bookings');
@@ -261,7 +265,7 @@ describe('US-27 bước 3: trang /member/pt-bookings', () => {
     expect((await screen.findAllByText(/chưa được liên kết hồ sơ hội viên/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/quầy/).length).toBeGreaterThan(0);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.queryByRole('row', { name: /^Buổi PT/ })).toBeNull();
   });
 
   it('US-27-TC12: đã liên kết nhưng chỉ có gói GYM → "Bạn chưa có gói PT nào", không báo lỗi', async () => {
@@ -338,7 +342,7 @@ describe('US-27 bước 3: trang /member/pt-bookings', () => {
     renderPage();
 
     const mine = await screen.findByRole('region', { name: 'Lịch của tôi' });
-    const card = await within(mine).findByRole('article');
+    const card = await within(mine).findByRole('row', { name: /^Buổi PT/ });
     expect(card.textContent).toMatch(/26\/11\/2026/);
     expect(card.textContent).toMatch(/00:00\s*[–-]\s*01:00/);
   });

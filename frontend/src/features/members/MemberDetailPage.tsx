@@ -7,6 +7,7 @@ import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { MemberHistory } from './MemberHistory';
 import { ServiceSalePanel } from '../sales/ServiceSalePanel';
 import { Icon } from '../../components/Icon';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { MemberAccountLink } from './MemberAccountLink';
 
 const fields = ['fullName', 'phone', 'birthDate', 'address'] as const;
@@ -181,23 +182,21 @@ function MemberProfileEditor({ id }: { id: string }) {
 
   return <section className="gm-member-profile" aria-busy={pending}>
     <Link className="gm-profile-back" to={{ pathname: listPath, search: listSearch }}><Icon name="back" />Về danh sách hội viên</Link>
-    {member && !stopped ? <ServiceSalePanel memberId={id} heading={<h1>Hồ sơ hội viên</h1>}
-      disabled={editing} onUpdated={() => { setHistoryRevision(value => value + 1); setRightsRevision(value => value + 1); }} />
-      : <h1>Hồ sơ hội viên</h1>}
+    <h1 className="sr-only">Hồ sơ hội viên</h1>
     {pending && <p role="status">Đang xử lý…</p>}
     {error && <div role="alert"><p>{error.message}</p>{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}</div>}
     {status && <p role="status">{status}</p>}
     {stopped && <p>Đã dừng thao tác vì hồ sơ không tồn tại hoặc bạn không còn quyền truy cập.</p>}
     {!member && !pending && !stopped && <button type="button" onClick={() => void load(false)}><Icon name="retry" label="Tải lại hồ sơ" showLabel /></button>}
     {member && !stopped && <>
-      <header className="gm-panel gm-profile-summary">
-        <span className="gm-avatar" aria-hidden="true">{member.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}</span>
+      <ServiceSalePanel memberId={id} headerClassName="gm-panel gm-profile-summary" disabled={editing}
+        onUpdated={() => { setHistoryRevision(value => value + 1); setRightsRevision(value => value + 1); }} heading={<>
+        <span className="gm-avatar" aria-hidden="true">{member.fullName.trim().split(/\s+/).slice(-2).map(part => part[0]).join('').toUpperCase()}</span>
         <div><h2>{member.fullName}</h2><p><span>{member.memberCode}</span> · {member.phone}</p></div>
         <span className="gm-chip" data-state={member.accountId ? 'LINKED' : 'NONE'}>{member.accountId ? 'Đã liên kết' : 'Chưa liên kết'}</span>
-        {!editing && <OperationsRecordLink record="memberBookings" id={id}>Tra cứu lịch PT của hội viên</OperationsRecordLink>}
-        {!editing && <button type="button" disabled={pending || blocked || linkLocked}
-          onClick={() => { setTab('overview'); void load(true); }}>Chỉnh sửa</button>}
-      </header>
+        {!editing && <button type="button" className="secondary" disabled={pending || blocked || linkLocked}
+          onClick={() => { setTab('overview'); void load(true); }}><Icon name="document" /> Chỉnh sửa</button>}
+      </>} />
       <div className="gm-profile-tabs" role="tablist" aria-label="Hồ sơ hội viên">
         {profileTabs.map((item, index) => <button type="button" role="tab" key={item.id} id={`gm-member-tab-${item.id}`}
           ref={element => { tabButtons.current[item.id] = element; }} aria-selected={tab === item.id}
@@ -207,23 +206,31 @@ function MemberProfileEditor({ id }: { id: string }) {
       <section className="gm-panel gm-profile-panel" role="tabpanel" id="gm-member-panel-overview" aria-labelledby="gm-member-tab-overview"
         hidden={tab !== 'overview'} tabIndex={0}>
       <h3>Thông tin cá nhân</h3>
-      <dl className="gm-profile-facts"><div><dt>Số điện thoại</dt><dd>{member.phone}</dd></div>
-        <div><dt>Ngày sinh</dt><dd>{member.birthDate ?? 'Chưa có'}</dd></div>
-        <div><dt>Địa chỉ</dt><dd>{member.address ?? 'Chưa có'}</dd></div>
-        <div><dt>Tài khoản</dt><dd>{member.accountId ?? 'Chưa có tài khoản liên kết'}</dd></div></dl>
-      {editing && <>
-        <form ref={form} noValidate onSubmit={save}><fieldset disabled={pending || blocked}><legend>Chỉnh sửa thông tin hội viên</legend>
-          <label htmlFor="edit-fullName">Họ tên *</label><input ref={firstInput} {...props('fullName')} required />{fieldError('fullName')}
-          <label htmlFor="edit-phone">Số điện thoại *</label><input {...props('phone')} type="tel" required maxLength={32} />{fieldError('phone')}
-          <label htmlFor="edit-birthDate">Ngày sinh</label><input {...props('birthDate')} type="date" max={vietnamToday()} />{fieldError('birthDate')}
-          <label htmlFor="edit-address">Địa chỉ</label><input {...props('address')} />{fieldError('address')}
-          <button type="submit">Lưu</button>
+      <dl className="gm-facts"><div><dt>Số điện thoại</dt><dd>{member.phone}</dd></div>
+        <div><dt>Ngày sinh</dt><dd>{member.birthDate ?? 'Chưa cập nhật'}</dd></div>
+        <div><dt>Địa chỉ</dt><dd>{member.address ?? 'Chưa cập nhật'}</dd></div>
+        <div><dt>Tài khoản</dt><dd>{member.accountId ?? 'Chưa liên kết'}</dd></div></dl>
+      {editing && <WorkspaceDialog title="Chỉnh sửa thông tin hội viên" busy={pending} onClose={() => {
+        setDraft(draftOf(member)); setEditing(false); setErrors({}); setError(null);
+        if (blocked) { setStatus('Chưa xác định dữ liệu mới nhất. Tải lại hồ sơ trước khi chỉnh sửa tiếp.'); }
+      }}>
+        {error && <div role="alert" style={{ marginBottom: 12 }}><p>{error.message}</p>{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}</div>}
+        <form ref={form} noValidate onSubmit={save}><fieldset disabled={pending || blocked}>
+          <div className="gm-form-grid">
+            <div className="gm-form-field gm-form-wide"><label htmlFor="edit-fullName">Họ tên *</label><input ref={firstInput} {...props('fullName')} required />{fieldError('fullName')}</div>
+            <div className="gm-form-field"><label htmlFor="edit-phone">Số điện thoại *</label><input {...props('phone')} type="tel" required maxLength={32} />{fieldError('phone')}</div>
+            <div className="gm-form-field"><label htmlFor="edit-birthDate">Ngày sinh</label><input {...props('birthDate')} type="date" max={vietnamToday()} />{fieldError('birthDate')}</div>
+            <div className="gm-form-field gm-form-wide"><label htmlFor="edit-address">Địa chỉ</label><input {...props('address')} />{fieldError('address')}</div>
+          </div>
+          <div className="jk-dialog-actions">
+            <button type="button" className="secondary" disabled={pending} onClick={() => { setDraft(draftOf(member)); setEditing(false); setErrors({}); setError(null);
+              if (blocked) { setStatus('Chưa xác định dữ liệu mới nhất. Tải lại hồ sơ trước khi chỉnh sửa tiếp.'); } }}>Quay lại</button>
+            <button type="submit" className="gm-primary" disabled={pending || blocked}>Lưu thay đổi</button>
+          </div>
         </fieldset></form>
-        <button type="button" disabled={pending} onClick={() => { setDraft(draftOf(member)); setEditing(false); setErrors({}); setError(null);
-          if (blocked) { setStatus('Chưa xác định dữ liệu mới nhất. Tải lại hồ sơ trước khi chỉnh sửa tiếp.'); } }}>Hủy sửa</button>
-      </>}
+      </WorkspaceDialog>}
       {blocked && <div><p>Hồ sơ đã thay đổi hoặc chưa xác định kết quả lưu. Cần GET lại để đối chiếu; không tự gửi lại bản nhập cũ.</p>
-        <button ref={reloadButton} type="button" disabled={pending} onClick={() => setConfirmReload(true)}><Icon name="retry" label="Tải lại hồ sơ" showLabel /></button></div>}
+        <button ref={reloadButton} type="button" className="secondary" title="Tải lại hồ sơ" disabled={pending} onClick={() => setConfirmReload(true)}><Icon name="retry" label="Tải lại hồ sơ" /></button></div>}
       {confirmReload && <div role="dialog" aria-modal="true" aria-label="Xác nhận tải lại" onKeyDown={event => {
         if (event.key === 'Escape' && !pending) { event.preventDefault(); closeReload(); }
         if (event.key === 'Tab') {
@@ -242,12 +249,13 @@ function MemberProfileEditor({ id }: { id: string }) {
         <MemberAccountLink key={`${member.version}:${linkRevision}`} member={member} onLockChange={setLinkLocked}
           onReloaded={setMember} onLinked={saved => { setMember(saved); setStatus('Đã liên kết tài khoản và lưu ghi nhận đối chiếu.'); }} />
       </details>}
+      {!editing && <div style={{ marginTop: 10 }}><OperationsRecordLink className="gm-ops-back-link" record="memberBookings" id={id}>Tra cứu lịch PT của hội viên <Icon name="next" /></OperationsRecordLink></div>}
       </section>
       <section className="gm-panel gm-profile-panel" role="tabpanel" id="gm-member-panel-rights" aria-labelledby="gm-member-tab-rights"
         hidden={tab !== 'rights'} tabIndex={0}>
         <div className="gm-section-head"><h3>Quyền lợi tập luyện</h3>
-          <button type="button" disabled={pending || editing || blocked || linkLocked} onClick={() => void load(false)}>
-            <Icon name="retry" label="Làm mới hồ sơ và quyền lợi" showLabel /></button></div>
+          <button type="button" className="secondary" title="Làm mới hồ sơ và quyền lợi" disabled={pending || editing || blocked || linkLocked} onClick={() => void load(false)}>
+            <Icon name="retry" label="Làm mới hồ sơ và quyền lợi" /></button></div>
         {rightsError && <p role="alert">{rightsError}</p>}
         {detail && <><MemberEntitlements summary={detail.entitlementSummary} /><MemberReadTime time={detail} /></>}
       </section>

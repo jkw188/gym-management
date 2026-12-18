@@ -53,7 +53,9 @@ export class MeOrdersService {
       }
       // US-42-TC01: lọc member_id ở DB (không theo created_by) nên đơn POS do Staff tạo cho mình vẫn hiện.
       filter.member_id = memberId;
-      const page = await this.repository.page(filter, undefined, query.page, query.limit, session);
+      const text = query.q?.trim();
+      const search = text ? new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : undefined;
+      const page = await this.repository.page(filter, undefined, query.page, query.limit, session, search);
       // Đọc giao dịch và khoản hoàn của cả trang bằng 2 truy vấn $in, không đọc từng đơn một.
       const transactions = await this.repository.transactionsByIds(page.items.map(order => order.transaction_id), session);
       const refunds = await this.repository.refundsByOrderIds(page.items.map(order => order._id), session);
@@ -142,8 +144,6 @@ export class MeOrdersService {
     };
     if (query.status) filter.status = query.status;
     if (query.channel) filter.channel = query.channel;
-    // q khớp một phần mã đơn, không phân biệt hoa thường; escape ký tự đặc biệt để . * ( là chữ thường, không chạy như regex.
-    if (query.q) filter.code = new RegExp(query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     return filter;
   }
 

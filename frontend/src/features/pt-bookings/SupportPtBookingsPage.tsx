@@ -1,7 +1,12 @@
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 // Tầng giao diện – trang (US-29 bước 3): trang /staff/pt-bookings – Staff/Admin tra cứu lịch PT theo ngày/trạng thái, xem chi tiết
 // và hủy hỗ trợ có lý do (kể cả sát giờ hoặc đã qua giờ). Không có nút hoàn tất buổi trong S04. Luật hủy do server kiểm.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { ApiError } from '../../api/client';
 import { formatDate, formatRange, STATUS_LABELS } from './pt-booking-format';
 import {
@@ -28,10 +33,11 @@ export function SupportPtBookingsPage() {
 
 function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId: string; memberId: string; trainerId: string }) {
   // Bộ lọc đang gõ trên form và bộ lọc đã bấm "Tìm" (dùng để tải lại sau khi hủy).
-  const [form, setForm] = useState<SupportFilter>({ fromDate: '', toDate: '', status: '', page: 1, memberId, trainerId });
-  const [applied, setApplied] = useState<SupportFilter>({ fromDate: '', toDate: '', status: '', page: 1, memberId, trainerId });
-  const { listRef, limit, ready } = useViewportList(() => setApplied(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 190, headerHeight: 0 });
+  const [form, setForm] = useState<SupportFilter>({ q: '', fromDate: '', toDate: '', status: '', page: 1, memberId, trainerId });
+  const [applied, setApplied] = useState<SupportFilter>({ q: '', fromDate: '', toDate: '', status: '', page: 1, memberId, trainerId });
+  const { listRef, limit, ready } = useViewportList(() => setApplied(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 56, headerHeight: 39 });
   const [results, setResults] = useState<SupportPtBookingPage | null>(null);
+  const [resultsLoading, setResultsLoading] = useState(true);
   const [resultsError, setResultsError] = useState('');
   const [resultsRevision, setResultsRevision] = useState(0);
 
@@ -58,6 +64,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
   const loadResults = useCallback(async () => {
     if (!ready) return;
     const loadNumber = ++latestResults.current;
+    setResultsLoading(true);
     setResults(null);
     setResultsError('');
     try {
@@ -65,6 +72,8 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
       if (loadNumber === latestResults.current) setResults(page);
     } catch (error) {
       if (loadNumber === latestResults.current) setResultsError(errorMessage(error, 'Không tải được danh sách lịch PT.'));
+    } finally {
+      if (loadNumber === latestResults.current) setResultsLoading(false);
     }
   }, [applied, ready, limit]);
 
@@ -89,7 +98,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
 
   // Bấm "Tìm": áp dụng bộ lọc trên form, về trang 1.
   function search() {
-    setApplied({ ...form, page: 1 });
+    setApplied({ ...form, q: form.q?.trim() ?? '', page: 1 });
   }
 
   function openDetail(id: string) {
@@ -149,7 +158,10 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
     <h2>Tra cứu lịch PT</h2>
 
     {/* Thanh tra cứu một hàng: từ ngày, đến ngày, trạng thái, nút tìm; dòng gợi ý nằm dưới. */}
-    <form className="toolbar" onSubmit={event => { event.preventDefault(); search(); }}>
+    {bookingId && bookingDetail()}
+    <div className="gm-desk-list">
+    <FilterBar onSubmit={event => { event.preventDefault(); search(); }} onCancel={() => setForm(current => ({ ...applied, q: current.q }))} disabled={cancelling}
+      search={<SearchField label="Tìm lịch PT" placeholder="Mã booking, hội viên hoặc PT" maxLength={120} value={form.q ?? ''} onChange={event => setForm({ ...form, q: event.target.value })} />}>
       <label>Từ ngày <input type="date" value={form.fromDate} onChange={event => setForm({ ...form, fromDate: event.target.value })} /></label>
       <label>Đến ngày <input type="date" value={form.toDate} onChange={event => setForm({ ...form, toDate: event.target.value })} /></label>
       <label>Trạng thái <select value={form.status} onChange={event => setForm({ ...form, status: event.target.value as PtBookingStatus | '' })}>
@@ -161,71 +173,85 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
       <MemberTrainerFilters memberId={form.memberId ?? ''} trainerId={form.trainerId ?? ''}
         onMember={memberId => setForm(current => ({ ...current, memberId }))}
         onTrainer={trainerId => setForm(current => ({ ...current, trainerId }))} />
-      <button type="submit" disabled={cancelling}><Icon name="search" label="Tìm" /></button>
-      <p className="hint">Để trống ngày thì xem tuần hiện tại (từ thứ Hai). Tối đa 31 ngày mỗi lần.</p>
-    </form>
 
-    {bookingId && bookingDetail()}
+      <p className="hint">Để trống ngày thì xem tuần hiện tại (từ thứ Hai). Tối đa 31 ngày mỗi lần.</p>
+    </FilterBar>
+
     <section aria-labelledby="support-results">
-      <h3 id="support-results">Kết quả</h3>
-      <div className="gm-viewport-list" ref={listRef}>
+      <h3 id="support-results" className="sr-only">Kết quả</h3>
+      <div className="gm-viewport-list" ref={listRef} aria-busy={resultsLoading || undefined}>
+      {resultsLoading && <p className="sr-only" role="status">Đang tải…</p>}
       {resultsError
         ? <div role="alert"><p>{resultsError}</p><button type="button" onClick={() => void loadResults()}><Icon name="retry" label="Thử lại" /></button></div>
-        : !results ? <p>Đang tải…</p>
-          : results.items.length === 0 ? <p>Không có buổi PT nào trong khoảng này.</p>
-            : <>
-              {results.items.map(item => <article data-list-row key={item.id}>
-                <p><strong>{item.memberCode}</strong> – {item.memberName}</p>
-                <p>PT: {item.trainerName}</p>
-                <p>{formatDate(item.startAt)} · {formatRange(item.startAt, item.endAt)}</p>
-                <p><span>{STATUS_LABELS[item.status]}</span></p>
-                {isOverdue(item) && <p className="review-warning">Quá giờ chưa xác nhận</p>}
-                <button type="button" disabled={cancelling} onClick={() => openDetail(item.id)}>Chi tiết</button>
-              </article>)}
-              {results.totalPages > 1 && <p className="pagination">
-                <button type="button" disabled={applied.page <= 1}
-                  onClick={() => setApplied(current => ({ ...current, page: current.page - 1 }))}><Icon name="prev" label="Trang trước" /></button>
-                {' '}Trang {applied.page}/{results.totalPages} ({results.total} buổi){' '}
-                <button type="button" disabled={applied.page >= results.totalPages}
-                  onClick={() => setApplied(current => ({ ...current, page: current.page + 1 }))}><Icon name="next" label="Trang sau" /></button>
-              </p>}
-            </>}
+        : <>
+            <div className="puzzler-scroll">
+              {!resultsLoading && results?.items.length === 0 && <PuzzlerEmpty><p>Không có buổi PT nào trong khoảng này.</p></PuzzlerEmpty>}
+              <table className="puzzler-table puzzler-rows-56">
+                <thead><tr><th scope="col">Booking</th><th scope="col">Huấn luyện viên</th><th scope="col">Hội viên</th><th scope="col">Ngày</th><th scope="col">Giờ tập</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <tbody>{results?.items.map(item => <tr key={item.id} aria-label={`Buổi PT · ${item.memberCode} · ${formatDate(item.startAt)} ${formatRange(item.startAt, item.endAt)}`}>
+                  <td><span className="gm-table-code" title={item.id}>{item.id}</span></td>
+                  <td>{item.trainerName}</td>
+                  <td>{item.memberName}<small className="jk-table-date gm-table-code" title={item.memberCode}>{item.memberCode}</small></td>
+                  <td>{formatDate(item.startAt)}</td>
+                  <td>{formatRange(item.startAt, item.endAt)}</td>
+                  <td><StatusChip tone={item.status === 'COMPLETED' ? 'good' : item.status === 'CANCELLED' ? 'bad' : 'info'}>{STATUS_LABELS[item.status]}</StatusChip>{isOverdue(item) && <div className="review-warning">Quá giờ chưa xác nhận</div>}</td>
+                  <td><button type="button" className="gm-row-link" aria-label={`Chi tiết buổi PT ${item.id}`} aria-haspopup="dialog" disabled={cancelling} onClick={() => openDetail(item.id)}>Xem <Icon name="next" /></button></td>
+                </tr>)}<PuzzlerBlanks columns={7} count={(limit ?? 5) - (results?.items.length ?? 0)} loading={resultsLoading && !results} /></tbody>
+              </table>
+            </div>
+            <PuzzlerPagination page={applied.page} totalPages={results?.totalPages ?? 1} busy={cancelling || resultsLoading || !results}
+              label="Phân trang tra cứu lịch PT" onPage={page => setApplied(current => ({ ...current, page }))} />
+          </>}
     </div>
     </section>
+    </div>
 
-    {!bookingId && bookingDetail()}
+    {!bookingId && detailId && <WorkspaceDialog title={detail ? `Chi tiết · ${detail.id}` : 'Thông tin buổi PT'} busy={cancelling}
+      onClose={() => { setDetailId(''); setCancelOpen(false); setCancelError(''); }}>
+      {bookingDetail()}
+      {cancelError && <p role="alert" className="gm-form-alert">{cancelError}</p>}
+    </WorkspaceDialog>}
     {cancelSuccess && <p role="status">{cancelSuccess}</p>}
-    {cancelError && <p role="alert">{cancelError}</p>}
+    {cancelError && (bookingId || !detailId) && <p role="alert">{cancelError}</p>}
   </section>;
 
   function bookingDetail() {
     if (!detailId) return null;
     return <section aria-labelledby="support-detail">
-      <h3 id="support-detail">Chi tiết lịch PT</h3>
+      <h3 id="support-detail" className={bookingId ? undefined : 'sr-only'}>Chi tiết lịch PT</h3>
       {detailError
-        ? <div role="alert"><p>{detailError}</p><button type="button" onClick={() => void loadDetail()}><Icon name="retry" label="Thử lại" /></button></div>
-        : !detail ? <p>Đang tải chi tiết…</p>
+        ? <div role="alert" className="gm-form-alert"><p>{detailError}</p><button type="button" className="secondary" onClick={() => void loadDetail()}><Icon name="retry" label="Thử lại" /></button></div>
+        : !detail ? <p role="status">Đang tải chi tiết…</p>
           : <>
-            <ul>
-              <li>Hội viên: {detail.memberCode} – {detail.memberName}</li>
-              <li>PT: {detail.trainerName}</li>
-              <li>Thời gian: {formatDate(detail.startAt)} · {formatRange(detail.startAt, detail.endAt)}</li>
-              <li>Địa điểm: {detail.location}</li>
-              <li>Trạng thái: <span>{STATUS_LABELS[detail.status]}</span></li>
-            </ul>
-            <div className="user-actions">
+            <dl className="gm-facts">
+              <div><dt>Mã booking</dt><dd>{detail.id}</dd></div>
+              <div><dt>Trạng thái</dt><dd><StatusChip tone={detail.status === 'COMPLETED' ? 'good' : detail.status === 'CANCELLED' ? 'bad' : 'info'}>{STATUS_LABELS[detail.status]}</StatusChip></dd></div>
+              <div><dt>Hội viên</dt><dd>{detail.memberName} ({detail.memberCode})</dd></div>
+              <div><dt>Huấn luyện viên</dt><dd>{detail.trainerName}</dd></div>
+              <div><dt>Ngày tập</dt><dd>{formatDate(detail.startAt)}</dd></div>
+              <div><dt>Giờ tập</dt><dd>{formatRange(detail.startAt, detail.endAt)}</dd></div>
+              <div className="gm-facts-wide"><dt>Địa điểm</dt><dd>{detail.location}</dd></div>
+            </dl>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
               <OperationsRecordLink record="member" id={detail.memberId}>Mở hồ sơ hội viên</OperationsRecordLink>
               {(detail.status === 'COMPLETED' || isOverdue(detail)) &&
                 <OperationsRecordLink record="bookingCorrection" id={detail.id}>Mở đối chiếu xác nhận buổi PT</OperationsRecordLink>}
             </div>
             {/* US-29-F02, TC05: buổi BOOKED được hủy hỗ trợ kể cả sát giờ hoặc đã qua giờ; S04 không có nút hoàn tất buổi. */}
-            {detail.status === 'BOOKED' && !cancelOpen && <button type="button" onClick={openCancel}>Hủy hỗ trợ</button>}
-            {detail.status === 'BOOKED' && cancelOpen && <div>
-              <label>Lý do hủy <textarea value={reason} disabled={cancelling} onChange={event => setReason(event.target.value)} /></label>
-              <p className="hint">Lý do dài từ 10 đến 500 ký tự, được lưu vào lịch sử thao tác.</p>
-              {/* US-29-TC06, TC09: lý do không hợp lệ hoặc đang gửi thì khóa nút. */}
-              <button type="button" disabled={cancelling || !isValidCancelReason(reason)} onClick={() => void submitCancel()}>Xác nhận hủy</button>
-              {' '}<button type="button" disabled={cancelling} onClick={() => setCancelOpen(false)}><Icon name="close" label="Đóng" /></button>
+            {detail.status === 'BOOKED' && cancelOpen && <div className="gm-form-meta" style={{ marginTop: 14, marginBottom: 0 }}>
+              <div className="gm-form-field">
+                <label htmlFor="support-cancel-reason">Lý do hủy (10–500 ký tự) *</label>
+                <textarea id="support-cancel-reason" style={{ width: '100%' }} value={reason} disabled={cancelling} onChange={event => setReason(event.target.value)} />
+              </div>
+              <p className="gm-form-note" style={{ marginTop: 8, marginBottom: 0 }}>Lý do được lưu vào lịch sử thao tác hỗ trợ.</p>
+              <div className="jk-dialog-actions">
+                <button type="button" className="secondary" disabled={cancelling} onClick={() => setCancelOpen(false)}>Quay lại</button>
+                <button type="button" className="danger" disabled={cancelling || !isValidCancelReason(reason)} onClick={() => void submitCancel()}>Xác nhận hủy</button>
+              </div>
+            </div>}
+            {!cancelOpen && <div className="jk-dialog-actions">
+              {!bookingId && <button type="button" className="secondary" disabled={cancelling} onClick={() => { setDetailId(''); setCancelOpen(false); setCancelError(''); }}>Đóng</button>}
+              {detail.status === 'BOOKED' && <button type="button" className="danger" onClick={openCancel}>Hủy hỗ trợ</button>}
             </div>}
           </>}
     </section>;

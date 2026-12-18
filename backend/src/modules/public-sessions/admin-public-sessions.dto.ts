@@ -1,9 +1,10 @@
-import { IsIn, IsInt, IsMongoId, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsMongoId, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PublicSessionQueryDto } from './public-sessions.dto';
 import { SESSION_STATUSES, SessionStatus, SUBJECT_CODES, SubjectCode } from './public-sessions.types';
 
 export class AdminSessionQueryDto extends PublicSessionQueryDto {
+  @ApiPropertyOptional({ maxLength: 120 }) @IsOptional() @IsString() @MaxLength(120) q?: string;
   @ApiPropertyOptional({ enum: SESSION_STATUSES }) @IsOptional() @IsIn(SESSION_STATUSES) status?: SessionStatus;
 }
 

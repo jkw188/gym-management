@@ -46,6 +46,7 @@ export class TrainerReviewQueryService {
       from: period.from,
       to: period.to,
       rating: query.rating,
+      q: query.q?.trim(),
       page: query.page,
       limit: query.limit,
       bookingStatus: VALID_BOOKING_STATUS,

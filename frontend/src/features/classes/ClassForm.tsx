@@ -48,24 +48,29 @@ export function ClassForm({ initial, subjects, disabled, onSubmit, onClose }: {
   return <form aria-label="Thông tin lớp" onSubmit={submit}>
     <h3>{initial ? 'Sửa lớp' : 'Tạo lớp nháp'}</h3>
     <fieldset disabled={disabled} onChange={changed}>
-      <label htmlFor="class-title">Tên lớp</label><input id="class-title" required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} />
-      <ClassTrainerPicker value={trainerId} name={initial?.trainerName} required onChange={setTrainerId} />
-      <label htmlFor="class-form-subject">Bộ môn của lớp</label><select id="class-form-subject" required value={subjectCode} onChange={e => setSubjectCode(e.target.value)}>
-        <option value="">Chọn bộ môn</option>{subjects.map(subject => <option key={subject.code} value={subject.code}>{subject.label}</option>)}</select>
-      {subjectCode === 'OTHER' && <p>Kiểm tra lại bộ môn trước khi công bố, đặc biệt với lớp được chuyển từ dữ liệu cũ.</p>}
-      <label htmlFor="class-location">Địa điểm</label><input id="class-location" required maxLength={120} value={location} onChange={e => setLocation(e.target.value)} />
-      <label htmlFor="class-day">Ngày Việt Nam</label><input id="class-day" type="date" required value={day} onChange={e => setDay(e.target.value)} />
-      <label htmlFor="class-start">Giờ bắt đầu (VN)</label><input id="class-start" type="time" step="60" required value={start} onChange={e => setStart(e.target.value)} />
-      <label htmlFor="class-end">Giờ kết thúc (VN)</label><input id="class-end" type="time" step="60" required value={end} onChange={e => setEnd(e.target.value)} />
-      <p>Kết thúc 00:00 là đầu ngày kế tiếp. Lớp có thể ngoài ca PT; máy chủ kiểm tra lịch bận khi công bố.</p>
-      <button type="button" disabled={previewing} onClick={() => void showPreview()}>Xem trước lịch bận</button>
-      {previewing && <p role="status">Đang kiểm tra lịch bận…</p>}
-      {previewTime && <div role="status"><p>{previewTime}</p>{preview.length ? preview.map(code => <p key={code}>{classConflictLabels[code] ?? code}</p>) : <p>Chưa phát hiện lịch bận. Kết quả sẽ được kiểm tra lại khi lưu/công bố.</p>}</div>}
-      {error && <p role="alert">{error}</p>}
+      <div className="gm-form-grid">
+        <div className="gm-form-field gm-form-wide"><label htmlFor="class-title">Tên lớp *</label><input id="class-title" required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} /></div>
+        <div className="gm-form-field"><label htmlFor="class-form-subject">Bộ môn *</label><select id="class-form-subject" required value={subjectCode} onChange={e => setSubjectCode(e.target.value)}>
+          <option value="">Chọn bộ môn</option>{subjects.map(subject => <option key={subject.code} value={subject.code}>{subject.label}</option>)}</select></div>
+        <div className="gm-form-field"><label htmlFor="class-location">Địa điểm *</label><input id="class-location" required maxLength={120} value={location} onChange={e => setLocation(e.target.value)} /></div>
+        <div className="gm-form-field gm-form-wide"><ClassTrainerPicker value={trainerId} name={initial?.trainerName} required onChange={setTrainerId} /></div>
+        <div className="gm-form-field gm-form-wide"><label htmlFor="class-day">Ngày (VN) *</label><input id="class-day" type="date" required value={day} onChange={e => setDay(e.target.value)} /></div>
+        <div className="gm-form-field"><label htmlFor="class-start">Giờ bắt đầu *</label><input id="class-start" type="time" step="60" required value={start} onChange={e => setStart(e.target.value)} /></div>
+        <div className="gm-form-field"><label htmlFor="class-end">Giờ kết thúc *</label><input id="class-end" type="time" step="60" required value={end} onChange={e => setEnd(e.target.value)} /></div>
+      </div>
+      {subjectCode === 'OTHER' && <p className="gm-form-note" style={{ margin: 0 }}>Kiểm tra lại bộ môn trước khi công bố, đặc biệt với lớp được chuyển từ dữ liệu cũ.</p>}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <button type="button" className="secondary" disabled={previewing} onClick={() => void showPreview()}>Xem trước lịch bận</button>
+        {previewing && <span role="status" style={{ fontSize: 12, color: '#526783' }}>Đang kiểm tra lịch bận…</span>}
+      </div>
+      {previewTime && <div role="status" className="gm-form-note" style={{ margin: 0 }}><strong>{previewTime}</strong>{preview.length ? preview.map(code => <p key={code} style={{ margin: '4px 0 0' }}>{classConflictLabels[code] ?? code}</p>) : <p style={{ margin: '4px 0 0' }}>Chưa phát hiện lịch bận. Kết quả sẽ được kiểm tra lại khi lưu/công bố.</p>}</div>}
+      {error && <p role="alert" className="gm-form-alert" style={{ margin: 0 }}>{error}</p>}
     </fieldset>
-    {initial?.status === 'PUBLISHED' && <label><input type="checkbox" checked={confirmed} disabled={disabled}
+    {initial?.status === 'PUBLISHED' && <label style={{ marginTop: 12 }}><input type="checkbox" checked={confirmed} disabled={disabled}
       onChange={e => setConfirmed(e.target.checked)} /> Tôi xác nhận thay đổi lớp đang công khai, bao gồm thời gian hiển thị cho mọi người.</label>}
-    <div className="user-actions"><button disabled={disabled || !subjects.length || initial?.status === 'PUBLISHED' && !confirmed}>Lưu {initial ? 'thay đổi lớp' : 'lớp nháp'}</button>
-      <button type="button" disabled={disabled} onClick={onClose}>Đóng form</button></div>
+    <div className="jk-dialog-actions">
+      <button type="button" className="secondary" disabled={disabled} onClick={onClose}>Quay lại</button>
+      <button type="submit" disabled={disabled || !subjects.length || initial?.status === 'PUBLISHED' && !confirmed}>Lưu {initial ? 'thay đổi lớp' : 'lớp nháp'}</button>
+    </div>
   </form>;
 }

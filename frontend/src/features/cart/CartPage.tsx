@@ -152,8 +152,8 @@ export function CartPage() {
   // ---------- Hiển thị ----------
 
   if (!cart) {
-    return <section className="auth-card">
-      <h1>Giỏ hàng</h1>
+    return <section className="auth-card jk-cart-page">
+      <h1 className="sr-only">Giỏ hàng</h1>
       {loadError
         // US-40-TC16: lỗi mạng/503 có nút thử lại, không hiện giỏ giả.
         ? <div className="form-error" role="alert"><p>{loadError}</p>
@@ -164,14 +164,14 @@ export function CartPage() {
 
   // US-40-F01, US-40-TC03: chưa liên kết hồ sơ → chỉ báo, không có danh sách hay nút sửa.
   if (!cart.memberLinked) {
-    return <section className="auth-card">
-      <h1>Giỏ hàng</h1>
+    return <section className="auth-card jk-cart-page">
+      <h1 className="sr-only">Giỏ hàng</h1>
       <p>Tài khoản của bạn chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân để liên kết trước khi dùng giỏ hàng.</p>
     </section>;
   }
 
-  return <section className="auth-card">
-    <h1>Giỏ hàng</h1>
+  return <section className="auth-card jk-cart-page">
+    <h1 className="sr-only">Giỏ hàng</h1>
 
     {alert && <div className="form-error" role="alert"><p>{alert}</p>
       {failedCommand && <button type="button" disabled={busy} onClick={() => void run(failedCommand)}>
@@ -181,6 +181,9 @@ export function CartPage() {
     {loadError && <p className="form-error">Chưa tải lại được giỏ hàng: {loadError}</p>}
 
     {/* US-40-TC16: giỏ trống, tạm tính 0, không có nút thanh toán. */}
+    <div className="jk-work-columns jk-cart-columns"><div className="jk-cart-items">
+    <h2 className="sr-only">Sản phẩm trong giỏ</h2>
+    <div className="jk-cart-labels" aria-hidden="true"><span>Sản phẩm</span><span>Số lượng</span><span>Tạm tính</span></div>
     {cart.items.length === 0
       ? <p>Giỏ hàng trống</p>
       : <ul aria-label="Dòng giỏ hàng" className="cart-lines">
@@ -197,6 +200,7 @@ export function CartPage() {
               {item.reasons.map(reason => <p key={reason} className="form-error">{reasonText(reason, item)}</p>)}
               {/* US-40-TC16: báo rõ giá mới, không giữ hay tự chốt giá cũ. */}
               {priceChanged.includes(item.productId) && <p role="status">Giá đã thay đổi, đơn giá trên là giá hiện tại.</p>}
+              <button type="button" className="cart-remove" aria-label={`Xóa ${name}`} disabled={busy} onClick={() => remove(item)}>Xóa</button>
             </div>
             <div className="cart-qty">
               {/* US-40-TC04, TC06: giảm khóa khi còn 1 (bỏ thì bấm Xóa); dòng bị chặn vẫn giảm được để dọn giỏ. */}
@@ -212,18 +216,23 @@ export function CartPage() {
                 onClick={() => setQuantity(item, item.quantity + 1)}>+</button>
             </div>
             <div className="cart-line-total">
-              <p>Thành tiền: <strong>{item.lineTotal !== null ? formatVnd(item.lineTotal) : 'Chưa tính được'}</strong></p>
-              <button type="button" className="cart-remove" aria-label={`Xóa ${name}`} disabled={busy} onClick={() => remove(item)}>Xóa</button>
+              <p><strong>{item.lineTotal !== null ? formatVnd(item.lineTotal) : 'Chưa tính được'}</strong></p>
             </div>
           </li>;
         })}
       </ul>}
+      <Link className="jk-cart-continue" to="/member#home-shop">Tiếp tục mua sắm ↗</Link>
+    </div>
 
     {/* Khối tổng cuối giỏ: tạm tính bên trái, nút đặt hàng bên phải. */}
-    <div className="cart-summary">
-      <p>Tạm tính: <strong>{subtotalText(cart)}</strong></p>
+    <div className="cart-summary jk-glass-panel"><h2>Tóm tắt đơn hàng</h2>
+      <dl className="jk-cart-totals">
+        <div><dt>Tạm tính</dt><dd>{subtotalText(cart)}</dd></div>
+        <div><dt>Hình thức nhận</dt><dd>Nhận tại quầy</dd></div>
+        <div><dt>Tổng tiền</dt><dd>{subtotalText(cart)}</dd></div>
+      </dl>
       {/* US-41-TC18: chỉ có liên kết "Đặt hàng" khi server trả canCheckout true; giá và tồn vẫn được kiểm lại khi đặt. */}
-      {cart.canCheckout && <Link className="button-link" to="/member/checkout">Đặt hàng</Link>}
-    </div>
+      {cart.canCheckout && <Link className="button-link jk-work-primary" to="/member/checkout">Tiếp tục đặt hàng</Link>}
+    </div></div>
   </section>;
 }

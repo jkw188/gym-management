@@ -3,6 +3,9 @@ import { ApiError } from '../../api/client';
 import type { RoleCode } from '../auth/auth.types';
 import { usersApi, type AccessRole, type ChangeStatusResult, type UserAccount } from './users.api';
 import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerPagination } from '../../components/Puzzler';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 
 interface Props {
   id: string; ownAccount: boolean; onClose: () => void;
@@ -19,17 +22,8 @@ export function AccountRoleDialog({ id, ownAccount, onClose, onSaved, onUnauthen
   const [pending, setPending] = useState(false);
   const [blocked, setBlocked] = useState(true);
   const [error, setError] = useState('');
+  const [permPage, setPermPage] = useState(1);
   const busy = useRef(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const initialFocus = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const previousFocus = document.activeElement;
-    if (typeof dialog.current?.showModal === 'function') dialog.current.showModal();
-    else dialog.current?.setAttribute('open', '');
-    initialFocus.current?.focus();
-    return () => { if (previousFocus instanceof HTMLElement) previousFocus.focus(); };
-  }, []);
 
   function message(failure: unknown) {
     const text = failure instanceof Error ? failure.message : 'Không thể tải dữ liệu phân quyền.';
@@ -79,35 +73,75 @@ export function AccountRoleDialog({ id, ownAccount, onClose, onSaved, onUnauthen
   }
 
   const permissions = [...new Map(roles.flatMap(role => role.permissions).map(permission => [permission.code, permission])).values()].sort((a, b) => a.code.localeCompare(b.code));
-  return <dialog ref={dialog} aria-modal="true" aria-labelledby="account-role-title" className="status-card account-status-dialog"
-    onCancel={event => { event.preventDefault(); if (!busy.current) onClose(); }}>
-    <h3 id="account-role-title">Phân quyền tài khoản</h3>
-    {loading && <p role="status">Đang tải tài khoản và danh mục quyền…</p>}
-    {error && <p role="alert" className="form-error">{error}</p>}
-    {account && <>
-      <p>{account.fullName} ({account.phone}) — {account.roleName} — {account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'} — phiên bản {account.version}.</p>
-      <p>Mỗi tài khoản có một vai trò. Đổi vai trò sẽ thu hồi mọi phiên cũ; tài khoản cần đăng nhập lại. Tài khoản đã khóa vẫn giữ khóa. Hồ sơ hội viên/PT và gói tập không tự được tạo.</p>
-      {ownAccount && roleCode !== 'ADMIN' && <p role="alert">Bạn đang tự hạ quyền Admin. Sau khi lưu thành công, bạn sẽ về trang đăng nhập và phải đăng nhập lại bằng vai trò mới.</p>}
-      <div className="users-table-wrap"><table className="users-table"><caption>Ma trận quyền cố định</caption>
-        <thead><tr><th scope="col">Quyền</th>{roles.map(role => <th scope="col" key={role.code}>{role.name}</th>)}</tr></thead>
-        <tbody>{permissions.map(permission => <tr key={permission.code}><th scope="row">{permission.name} ({permission.code})</th>
-          {roles.map(role => <td key={role.code}>{role.permissions.some(item => item.code === permission.code) ? 'Có' : 'Không'}</td>)}</tr>)}</tbody>
-      </table></div>
-      <form onSubmit={submit}>
-        <label htmlFor="account-role-code">Vai trò đích</label>
-        <select id="account-role-code" value={roleCode} disabled={loading || pending} onChange={event => { setRoleCode(event.target.value as RoleCode); setConfirmed(false); }}>
-          {roles.map(role => <option value={role.code} key={role.code}>{role.name}</option>)}
-        </select>
-        <label htmlFor="account-role-reason">Lý do đổi vai trò</label>
-        <textarea id="account-role-reason" value={reason} maxLength={500} disabled={loading || pending} onChange={event => { setReason(event.target.value); setConfirmed(false); }} />
-        <label className="account-status-confirm"><input type="checkbox" checked={confirmed} disabled={loading || pending || blocked} onChange={event => setConfirmed(event.target.checked)} />
-          Tôi xác nhận vai trò đích và tác động thu hồi phiên đăng nhập.</label>
+  const permPageSize = 6;
+  const permTotalPages = Math.max(1, Math.ceil(permissions.length / permPageSize));
+  const safePermPage = Math.min(permPage, permTotalPages);
+  const visiblePermissions = permissions.slice((safePermPage - 1) * permPageSize, safePermPage * permPageSize);
+
+  return <WorkspaceDialog wide title="Phân quyền tài khoản" busy={pending} onClose={onClose}>
+    {loading && <p role="status" className="gm-form-note">Đang tải tài khoản và danh mục quyền…</p>}
+    {error && <p role="alert" className="gm-form-alert" style={{ marginBottom: 10 }}>{error}</p>}
+    {account && <form onSubmit={submit}>
+      <div className="gm-dialog-split">
+        <div className="gm-dialog-col">
+          <div className="gm-form-meta" style={{ marginBottom: 0 }}><dl className="gm-facts">
+            <div><dt>Tài khoản</dt><dd>{account.fullName}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{account.phone}</dd></div>
+            <div><dt>Vai trò hiện tại</dt><dd>{account.roleName}</dd></div>
+            <div><dt>Trạng thái</dt><dd><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></dd></div>
+          </dl></div>
+          <p className="gm-form-note" style={{ marginBottom: 0 }}>Đổi vai trò sẽ thu hồi mọi phiên đăng nhập cũ. Tài khoản đã khóa vẫn giữ trạng thái khóa.</p>
+          {ownAccount && roleCode !== 'ADMIN' && <p role="alert" className="gm-form-alert" style={{ margin: 0 }}>Bạn đang tự hạ quyền Admin. Sau khi lưu, bạn sẽ cần đăng nhập lại bằng vai trò mới.</p>}
+          <fieldset disabled={loading || pending}>
+            <div className="gm-form-grid">
+              <div className="gm-form-field gm-form-wide">
+                <label htmlFor="account-role-code">Vai trò đích *</label>
+                <select id="account-role-code" value={roleCode} onChange={event => { setRoleCode(event.target.value as RoleCode); setConfirmed(false); }}>
+                  {roles.map(role => <option value={role.code} key={role.code}>{role.name}</option>)}
+                </select>
+              </div>
+              <div className="gm-form-field gm-form-wide">
+                <label htmlFor="account-role-reason">Lý do đổi vai trò (10–500 ký tự) *</label>
+                <textarea id="account-role-reason" placeholder="Nhập lý do thay đổi vai trò..." value={reason} maxLength={500} onChange={event => { setReason(event.target.value); setConfirmed(false); }} />
+              </div>
+              <div className="gm-form-field gm-form-wide">
+                <label className="account-status-confirm"><input type="checkbox" checked={confirmed} disabled={blocked} onChange={event => setConfirmed(event.target.checked)} />
+                  Tôi xác nhận vai trò đích và tác động thu hồi phiên đăng nhập.</label>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+
+        <div className="gm-dialog-col">
+          <div className="gm-dialog-table-wrap" style={{ marginTop: 0 }}>
+            <div className="puzzler-scroll">
+              <table className="puzzler-table" aria-label="Ma trận quyền cố định">
+                <thead><tr><th scope="col">Quyền</th>{roles.map(role => <th scope="col" key={role.code}>{role.name}</th>)}</tr></thead>
+                <tbody key={safePermPage}>{visiblePermissions.map(permission => <tr key={permission.code}>
+                  <td><strong>{permission.name}</strong><small className="jk-table-date">{permission.code}</small></td>
+                  {roles.map(role => {
+                    const has = role.permissions.some(item => item.code === permission.code);
+                    return <td key={role.code} style={{ textAlign: 'center', fontWeight: 700, color: has ? '#126040' : '#94a3b8' }}>{has ? '✓' : '—'}</td>;
+                  })}
+                </tr>)}
+                  {permTotalPages > 1 && <PuzzlerBlanks columns={1 + roles.length} count={permPageSize - visiblePermissions.length} />}
+                </tbody>
+              </table>
+            </div>
+            {permTotalPages > 1 && <PuzzlerPagination page={safePermPage} totalPages={permTotalPages} label="Phân trang ma trận quyền" onPage={setPermPage} />}
+          </div>
+        </div>
+      </div>
+
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending} onClick={onClose}>Quay lại</button>
+        <button type="button" className="secondary" title="Tải lại tài khoản và quyền" disabled={loading || pending} onClick={() => void reload()}><Icon name="retry" label="Tải lại tài khoản và quyền" /></button>
         <button type="submit" disabled={loading || pending || blocked || !confirmed}>{pending ? 'Đang xử lý…' : 'Xác nhận phân quyền'}</button>
-      </form>
-    </>}
-    <div className="user-actions">
-      <button ref={initialFocus} type="button" disabled={loading || pending} onClick={() => void reload()}><Icon name="retry" label="Tải lại tài khoản và quyền" showLabel /></button>
-      <button type="button" className="secondary" disabled={pending} onClick={onClose}><Icon name="close" label="Đóng" /></button>
-    </div>
-  </dialog>;
+      </div>
+    </form>}
+    {!account && !loading && <div className="jk-dialog-actions">
+      <button type="button" className="secondary" disabled={pending} onClick={onClose}>Đóng</button>
+      <button type="button" className="secondary" title="Tải lại" disabled={pending} onClick={() => void reload()}><Icon name="retry" label="Tải lại tài khoản và quyền" /></button>
+    </div>}
+  </WorkspaceDialog>;
 }

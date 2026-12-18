@@ -133,7 +133,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.pushState({}, 
 const renderPage = () => render(<MemoryRouter initialEntries={['/trainer/trainees']}><TraineesPage /></MemoryRouter>);
 const traineeCalls = () => requestSpy.mock.calls.map(call => String(call[0])).filter(path => path.startsWith('/me/trainees'));
 const listRegion = () => screen.findByRole('region', { name: 'Danh sách học viên' });
-const card = async (name: string) => within(await listRegion()).findByRole('article', { name });
+const card = async (name: string) => within(await listRegion()).findByRole('row', { name });
 const detailRegion = () => screen.findByRole('region', { name: 'Chi tiết học viên' });
 const switchAccount = (next: AuthSnapshot) => act(() => {
   snapshot = next;
@@ -171,14 +171,12 @@ describe('US-30 bước 3: danh sách và tìm kiếm học viên', () => {
     expect(traineeCalls().length).toBeGreaterThan(1);
   });
 
-  it('US-30-TC12: nhập "Hoa" vào "Tìm học viên" rồi bấm "Tìm" → gọi lại với q=Hoa, page=1 và chỉ còn học viên khớp', async () => {
+  it('US-30-TC12: nhập "Hoa" → gọi lại với q=Hoa, page=1 và chỉ còn học viên khớp', async () => {
     renderPage();
     await card('Trần Văn Minh');
 
     await userEvent.type(screen.getByLabelText('Tìm học viên'), 'Hoa');
-    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
-
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Danh sách học viên' })).queryByRole('article', { name: 'Trần Văn Minh' })).toBeNull());
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Danh sách học viên' })).queryByRole('row', { name: 'Trần Văn Minh' })).toBeNull());
     expect(await card('Nguyễn Thị Hoa')).toBeDefined();
     const last = new URLSearchParams(traineeCalls().at(-1)!.split('?')[1]);
     expect(last.get('q')?.trim()).toBe('Hoa');
@@ -190,7 +188,6 @@ describe('US-30 bước 3: danh sách và tìm kiếm học viên', () => {
     await card('Nguyễn Thị Hoa');
 
     await userEvent.type(screen.getByLabelText('Tìm học viên'), '.*<b>');
-    await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
 
     await waitFor(() => expect(new URLSearchParams(traineeCalls().at(-1)!.split('?')[1]).get('q')).toBe('.*<b>'));
     expect(await screen.findByText(/Danh sách học viên trống|Không tìm thấy/)).toBeDefined();
@@ -212,7 +209,7 @@ describe('US-30 bước 3: danh sách và tìm kiếm học viên', () => {
     renderPage();
 
     expect(await screen.findByText('Danh sách học viên trống')).toBeDefined();
-    expect(within(await listRegion()).queryAllByRole('article')).toHaveLength(0);
+    expect(within(await listRegion()).queryAllByRole('row')).toHaveLength(0);
   });
 
   it('US-30-TC12: profileLinked=false → báo chưa được liên kết hồ sơ PT, không phải lỗi', async () => {
@@ -262,6 +259,9 @@ describe('US-30 bước 3: danh sách và tìm kiếm học viên', () => {
 describe('US-30 bước 3: chi tiết học viên', () => {
   it('US-30-TC12: "Xem chi tiết" gọi detail, bookings, memberships của đúng học viên và hiện tên, mã', async () => {
     const detail = await openDetail();
+    expect(screen.getByRole('dialog', { name: /Nguyễn Thị Hoa/ }).contains(detail)).toBe(true);
+    expect(screen.getByRole('table').contains(detail)).toBe(false);
+    expect(traineeCalls().filter(path => path.startsWith('/me/trainees?'))).toHaveLength(1);
 
     expect(within(detail).getByText('Nguyễn Thị Hoa')).toBeDefined();
     expect(within(detail).getByText('HV-0001')).toBeDefined();
@@ -359,8 +359,8 @@ describe('US-30 bước 3: chi tiết học viên', () => {
 
     // Học viên Hoa hủy buổi cuối: server không còn quan hệ, lần GET tiếp theo 404.
     delete dataByAccount[ptA.id].details[HOA];
-    // Bấm lại cùng học viên là đóng chi tiết; bấm thêm lần nữa mới mở lại và GET lần mới.
-    await userEvent.click(within(await card('Nguyễn Thị Hoa')).getByRole('button', { name: 'Xem chi tiết' }));
+    // Đóng popup rồi mở lại để xác nhận API đích kiểm quan hệ lần mới.
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Đóng' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Gói liên quan' })).toBeNull());
     await userEvent.click(within(await card('Nguyễn Thị Hoa')).getByRole('button', { name: 'Xem chi tiết' }));
 

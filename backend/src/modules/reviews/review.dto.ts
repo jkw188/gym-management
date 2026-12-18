@@ -2,7 +2,7 @@
 // CHỈ nhận field có khai báo; memberId/trainerId/status/createdAt… → 400 vì ValidationPipe forbidNonWhitelisted (US-65-TC02, US-31-TC02).
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsMongoId, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { IsInt, IsMongoId, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { queryInteger } from '../../common/utils/query-integer';
 import { MeListQueryDto } from '../memberships/me-memberships.dto';
 
@@ -29,6 +29,8 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 // page/limit kế thừa khuôn chung (mặc định 1 và 20, tối đa 100). Mọi query khác (trainerId, ownerId…) → 400,
 // kể cả khi kèm bộ lọc hợp lệ (US-31-F01, US-31-TC02).
 export class TrainerReviewsQueryDto extends MeListQueryDto {
+  @ApiPropertyOptional({ maxLength: 120 })
+  @IsOptional() @IsString() @MaxLength(120) q?: string;
   // US-31-TC05, TC08: không gửi thì mặc định 30 ngày gần nhất.
   @ApiPropertyOptional({ example: '2026-10-16' })
   @IsOptional() @Matches(DATE_ONLY, { message: 'fromDate phải có dạng YYYY-MM-DD' }) fromDate?: string;

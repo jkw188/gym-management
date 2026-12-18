@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthProvider';
 import { rolePaths } from '../features/auth/auth.routes';
+import { operationsNavigation } from '../features/auth/operations.routes';
 import { Icon } from './Icon';
 
 // Trang xác thực là thẻ hẹp giữa màn hình, đã có link riêng (Đăng ký, Quên mật khẩu…) nên không cần khung.
@@ -25,12 +26,18 @@ function BackButton({ home }: { home: string }) {
 
 // scope = 'main': khung trong <main> của App (bỏ qua trang tài khoản); scope = 'account': khung trong AccountLayout.
 export function PageFrame({ scope, children }: { scope: 'main' | 'account'; children: ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { user } = useAuth();
   const home = user ? rolePaths[user.roleCode] : '/';
+  const role = user?.roleCode;
+  const operations = role === 'ADMIN' || role === 'STAFF' ? operationsNavigation(role, home) : null;
+  const isOperationsList = operations && (!search || pathname === '/admin/reports/cash-flow') && pathname.startsWith(home + '/') &&
+    [...operations.pinned, ...operations.groups.flatMap(group => group.items)].some(item => item.to === pathname);
   const noFrame = pathname === '/' || pathname === home || AUTH_PAGES.includes(pathname)
     || /^\/(admin|staff)\/members(?:\/(?!new\/?$)[^/]+)?\/?$/i.test(pathname)
-    || (scope === 'main' && isAccountPage(pathname));
+    || /^\/admin\/notifications\/[^/]+\/?$/i.test(pathname)
+    || /^\/shop\/[^/]+\/?$/i.test(pathname)
+    || (scope === 'main' && (isAccountPage(pathname) || isOperationsList));
   if (noFrame) return <>{children}</>;
   return <div className="page-frame">
     <div className="page-frame-bar"><BackButton home={home} /></div>

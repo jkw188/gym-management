@@ -42,8 +42,16 @@ export class OrdersRepository {
     if (!member) throw new ApplicationError(409, 'ORDER_INTEGRITY_ERROR', 'Không tìm thấy hội viên của đơn hàng');
     return member.account_id ? [String(member.account_id)] : [];
   }
-  async page(filter: Filter<Order>, transactionStatus: string | undefined, page: number, limit: number, session: ClientSession) {
-    const pipeline = [{ $match: filter }, { $lookup: { from: 'transactions', localField: 'transaction_id', foreignField: '_id', as: 'transaction' } },
+  async page(filter: Filter<Order>, transactionStatus: string | undefined, page: number, limit: number, session: ClientSession, search?: RegExp) {
+    const pipeline = [{ $match: filter },
+      ...(search ? [
+        { $lookup: { from: 'order_items', localField: '_id', foreignField: 'order_id', as: 'matchedItems', pipeline: [
+          { $match: { $or: [{ name_snapshot: search }, { sku_snapshot: search }] } }, { $limit: 1 }, { $project: { _id: 1 } },
+        ] } },
+        { $match: { $or: [{ code: search }, { 'matchedItems.0': { $exists: true } }] } },
+        { $unset: 'matchedItems' },
+      ] : []),
+      { $lookup: { from: 'transactions', localField: 'transaction_id', foreignField: '_id', as: 'transaction' } },
       ...(transactionStatus ? [{ $match: { 'transaction.status': transactionStatus } }] : [])];
     // A single snapshot covers both count and page, including joined transaction state.
     const [result] = await this.connection.db!.collection<Order>('orders').aggregate<{ items: Order[]; count: { total: number }[] }>([

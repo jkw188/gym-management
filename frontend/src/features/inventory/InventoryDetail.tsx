@@ -1,8 +1,34 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { FilterBar } from '../../components/FilterBar';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { Link, useLocation } from 'react-router-dom';
 import { stockDate } from '../stock/stock-receipts.api';
 import { inventoryApi, inventoryError, inventoryNumber, inventoryState, type InventoryBalance, type Movement, type MovementPage, type MovementQuery } from './inventory.api';
+
+export const MOVEMENT_KINDS: ReadonlyArray<readonly [string, string]> = [
+  ['RECEIPT_POST', 'Nhập kho'],
+  ['ISSUE_POST', 'Xuất kho'],
+  ['ADJUSTMENT_POST', 'Kiểm kê / điều chỉnh'],
+  ['ORDER_RESERVE', 'Giữ hàng đơn bán'],
+  ['ORDER_RELEASE', 'Nhả giữ hàng đơn hủy'],
+  ['ORDER_FULFILL', 'Bàn giao đơn hàng'],
+  ['RETURN_RECEIVE', 'Nhận hàng trả'],
+];
+
+const MOVEMENT_KIND_MAP = new Map<string, string>(MOVEMENT_KINDS);
+
+export function movementKindLabel(kind: string): string {
+  return MOVEMENT_KIND_MAP.get(kind) ?? kind;
+}
+
+export function formatDelta(value: number): string {
+  if (value > 0) return `+${inventoryNumber(value)}`;
+  return inventoryNumber(value);
+}
 
 export function InventoryDetail({ productId, revision, onClose }: { productId: string; revision: number; onClose: () => void }) {
   const [balance, setBalance] = useState<InventoryBalance>(), [balanceError, setBalanceError] = useState(''), [balanceLoading, setBalanceLoading] = useState(true);
@@ -16,7 +42,7 @@ export function InventoryDetail({ productId, revision, onClose }: { productId: s
       .finally(() => { if (!controller.signal.aborted) setBalanceLoading(false); });
     return () => controller.abort();
   }, [productId, revision, reload]);
-  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 90, headerHeight: 82, section: true });
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 42, headerHeight: 39 });
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError(''); setMovementId(null);
@@ -26,32 +52,59 @@ export function InventoryDetail({ productId, revision, onClose }: { productId: s
     return () => controller.abort();
   }, [productId, query, revision, reload, ready, limit]);
   function filter(event: FormEvent) { event.preventDefault(); setQuery({ fromDate, toDate, kind: kind.trim(), page: 1, limit: 20 }); }
-  return <section aria-label="Chi tiết kho"><h3>Số dư hiện tại và sổ biến động</h3><button type="button" onClick={onClose}>Đóng chi tiết kho</button>
-    <button type="button" disabled={loading || balanceLoading} onClick={() => setReload(value => value + 1)}>Tải lại chi tiết kho</button>
-    {balanceLoading && <p role="status">Đang tải số dư hiện tại…</p>}{balanceError && <p role="alert">{balanceError}</p>}
-    {!balanceLoading && !balanceError && balance && <><h4>{balance.sku} · {balance.name}</h4><p>{inventoryState(balance.inventoryState)} · {balance.productStatus} · {balance.effectiveActive ? 'Được bán' : 'Sản phẩm hoặc danh mục đang ngừng bán'}</p>
-      {balance.inventoryState !== 'VALID' && <p role="alert">Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư thiếu về 0.</p>}
-      <dl className="info-grid"><dt>Tồn thực tế hiện tại</dt><dd>{inventoryNumber(balance.onHand)}</dd><dt>Đã giữ hiện tại</dt><dd>{inventoryNumber(balance.reserved)}</dd><dt>Khả dụng hiện tại</dt><dd>{inventoryNumber(balance.available)}</dd>
-        <dt>Phiên bản kho</dt><dd>{inventoryNumber(balance.version)}</dd><dt>Thời điểm đọc hiện tại</dt><dd>{stockDate(balance.asOf)}</dd></dl></>}
-    <form className="gm-viewport-filters" onSubmit={filter}><label>Từ ngày biến động<input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label>
-      <label>Đến ngày biến động<input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label>
-      <label>Loại biến động<input value={kind} maxLength={60} placeholder="Ví dụ: RECEIPT_POST" onChange={event => setKind(event.target.value)} /></label>
-      <p>Để trống dùng 30 ngày gần nhất; tối đa 366 ngày, theo giờ Việt Nam. Số dư hiện tại không phải tồn cuối kỳ quá khứ.</p><button type="submit">Lọc biến động</button></form>
-    <div className="gm-viewport-list" ref={listRef}>
-    {loading && <p role="status">Đang tải sổ biến động…</p>}{error && <p role="alert">{error}</p>}
-    {!loading && !error && history && <><p>Kỳ {history.range.fromDate} – {history.range.toDate} · Đọc sổ tại {stockDate(history.asOf)} (giờ Việt Nam).</p>
-      {history.items.length === 0 ? <p>Chưa có biến động trong kỳ đã chọn.</p> : <table><thead><tr><th>Sequence / thời gian</th><th>Loại / snapshot sản phẩm</th><th>Δ thực tế / giữ</th><th>Trước: thực tế / giữ</th><th>Sau: thực tế / giữ</th><th>Nguồn</th><th>Chi tiết</th></tr></thead><tbody>
-        {history.items.map(row => <tr key={row.id}><td>{row.sequence}<br />{stockDate(row.createdAt)}</td><td>{row.kind}<br />{row.skuSnapshot} · {row.nameSnapshot}</td>
-          <td>{inventoryNumber(row.onHandDelta)} / {inventoryNumber(row.reservedDelta)}</td><td>{inventoryNumber(row.beforeOnHand)} / {inventoryNumber(row.beforeReserved)}</td><td>{inventoryNumber(row.afterOnHand)} / {inventoryNumber(row.afterReserved)}</td>
-          <td>{row.sourceType} · {row.sourceCode ?? row.sourceId}</td><td><button type="button" onClick={() => setMovementId(row.id)}>Xem biến động {row.sequence}</button></td></tr>)}</tbody></table>}
-      <div className="user-actions"><button type="button" disabled={query.page <= 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Trang biến động trước</button><span>Trang {query.page} / {history.totalPages}</span>
-        <button type="button" disabled={query.page >= history.totalPages} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Trang biến động sau</button></div></>}
+  return <section aria-label="Chi tiết kho" className="gm-desk-list">
+    <div className="gm-movement-summary">
+      <div>
+        <strong>{balance ? `${balance.sku} · ${balance.name}` : 'Số dư hiện tại và sổ biến động'}</strong>
+        {balance && <span className="gm-movement-metrics">
+          <StatusChip tone={balance.inventoryState === 'VALID' ? 'good' : 'bad'}>{inventoryState(balance.inventoryState)}</StatusChip>
+          <span>Tồn thực: <b>{inventoryNumber(balance.onHand)}</b></span>
+          <span>Đã giữ: <b>{inventoryNumber(balance.reserved)}</b></span>
+          <span>Khả dụng: <b>{inventoryNumber(balance.available)}</b></span>
+        </span>}
+      </div>
+      <div className="gm-row-actions">
+        <button type="button" className="secondary" onClick={onClose}>Đóng chi tiết kho</button>
+      </div>
     </div>
-    {movementId && <MovementDetail key={movementId} id={movementId} onClose={() => setMovementId(null)} />}
+    {balanceLoading && !balance && <p className="sr-only" role="status">Đang tải số dư hiện tại…</p>}{balanceError && <p role="alert">{balanceError}</p>}
+    {balance && balance.inventoryState !== 'VALID' && <p role="alert">Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư thiếu về 0.</p>}
+    <FilterBar actions={<button type="button" className="secondary" title="Tải lại chi tiết kho" disabled={loading || balanceLoading} onClick={() => setReload(value => value + 1)}><Icon name="retry" label="Tải lại chi tiết kho" /></button>}
+      onSubmit={filter} onCancel={() => {
+      setFromDate(query.fromDate ?? ''); setToDate(query.toDate ?? ''); setKind(query.kind ?? '');
+    }}><label>Từ ngày biến động<input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label>
+      <label>Đến ngày biến động<input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label>
+      <label>Loại biến động<select value={kind} onChange={event => setKind(event.target.value)}>
+        <option value="">Tất cả</option>
+        {MOVEMENT_KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      <small>Để trống dùng 30 ngày gần nhất; tối đa 366 ngày, theo giờ Việt Nam.</small></FilterBar>
+    <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
+    {loading && <p className="sr-only" role="status">Đang tải sổ biến động…</p>}{error && <p role="alert">{error}</p>}
+    {!error && <>
+      <div className="puzzler-scroll">
+        {!loading && history?.items.length === 0 && <PuzzlerEmpty><p>Chưa có biến động trong kỳ đã chọn.</p></PuzzlerEmpty>}
+        <table className="puzzler-table"><thead><tr><th>Biến động</th><th>SKU</th><th>Ngày</th><th>Loại</th><th>Thay đổi</th><th>Chứng từ</th><th>Thao tác</th></tr></thead><tbody>
+          {history?.items.map(row => <tr key={row.id}>
+            <td>#{row.sequence}</td>
+            <td>{row.skuSnapshot}</td>
+            <td>{stockDate(row.createdAt)}</td>
+            <td>{movementKindLabel(row.kind)}</td>
+            <td>{formatDelta(row.onHandDelta)}{row.reservedDelta !== 0 ? ` (giữ ${formatDelta(row.reservedDelta)})` : ''}</td>
+            <td>{row.sourceCode ?? row.sourceId}</td>
+            <td><button type="button" className="gm-row-link" aria-label={`Xem biến động ${row.sequence}`} onClick={() => setMovementId(row.id)}>Xem <Icon name="next" /></button></td>
+          </tr>)}
+          <PuzzlerBlanks columns={7} count={(limit ?? 5) - (history?.items.length ?? 0)} loading={loading && !history} />
+        </tbody></table>
+      </div>
+      <PuzzlerPagination page={query.page} totalPages={history?.totalPages ?? 1} busy={loading || !history} label="Phân trang biến động kho"
+        onPage={page => setQuery(current => ({ ...current, page }))} /></>}
+    </div>
+    {movementId && <MovementDetailDialog key={movementId} id={movementId} onClose={() => setMovementId(null)} />}
   </section>;
 }
 
-function MovementDetail({ id, onClose }: { id: string; onClose: () => void }) {
+export function MovementDetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [row, setRow] = useState<Movement>(), [error, setError] = useState(''), [loading, setLoading] = useState(true), [revision, setRevision] = useState(0);
   const location = useLocation();
   useEffect(() => {
@@ -69,10 +122,25 @@ function MovementDetail({ id, onClose }: { id: string; onClose: () => void }) {
       ? `/admin/stock-issues?documentId=${row.sourceId}`
       : home === '/admin' && row?.sourceType === 'STOCK_ADJUST' && /^[a-f\d]{24}$/i.test(row.sourceId) && row.sourcePath === `/stock-adjustments/${row.sourceId}`
         ? `/admin/stock-adjustments?documentId=${row.sourceId}` : null;
-  return <section aria-label="Chi tiết biến động"><h4>Chi tiết biến động</h4><button type="button" onClick={onClose}>Đóng biến động</button>
-    {loading && <p role="status">Đang tải biến động…</p>}{error && <p role="alert">{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Thử lại biến động</button></p>}
-    {!loading && !error && row && <><p>{row.skuSnapshot} · {row.nameSnapshot} · {row.kind} · Sequence {row.sequence}</p><p>{stockDate(row.createdAt)}</p>
-      <p>Δ thực tế / giữ: {inventoryNumber(row.onHandDelta)} / {inventoryNumber(row.reservedDelta)}</p><p>Trước: {inventoryNumber(row.beforeOnHand)} / {inventoryNumber(row.beforeReserved)}. Sau: {inventoryNumber(row.afterOnHand)} / {inventoryNumber(row.afterReserved)}.</p>
-      <p>Nguồn: {row.sourceType} · {row.sourceCode ?? row.sourceId}</p>{source && <Link to={source}>Mở phiếu nguồn</Link>}<p>Quyền xem phiếu và giá nhập được kiểm tra riêng khi mở nguồn.</p></>}
-  </section>;
+  return <WorkspaceDialog title={row ? `Chi tiết · #${row.sequence}` : 'Chi tiết biến động'} onClose={onClose}>
+    {loading && <p role="status">Đang tải biến động…</p>}
+    {error && <p role="alert">{error} <button type="button" className="secondary" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
+    {!loading && !error && row && <>
+      <dl className="gm-facts">
+        <div><dt>Biến động</dt><dd>#{row.sequence}</dd></div>
+        <div><dt>SKU</dt><dd>{row.skuSnapshot}</dd></div>
+        <div className="gm-facts-wide"><dt>Sản phẩm</dt><dd>{row.nameSnapshot}</dd></div>
+        <div><dt>Giờ ghi nhận</dt><dd>{stockDate(row.createdAt)}</dd></div>
+        <div><dt>Loại</dt><dd>{movementKindLabel(row.kind)}</dd></div>
+        <div><dt>Thay đổi</dt><dd>{formatDelta(row.onHandDelta)}{row.reservedDelta !== 0 ? ` (giữ ${formatDelta(row.reservedDelta)})` : ''}</dd></div>
+        <div><dt>Chứng từ</dt><dd>{row.sourceCode ?? row.sourceId}</dd></div>
+        <div><dt>Tồn trước</dt><dd>{inventoryNumber(row.beforeOnHand)} (giữ {inventoryNumber(row.beforeReserved)})</dd></div>
+        <div><dt>Tồn sau</dt><dd>{inventoryNumber(row.afterOnHand)} (giữ {inventoryNumber(row.afterReserved)})</dd></div>
+      </dl>
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" onClick={onClose}>Đóng</button>
+        {source && <Link className="button-link gm-primary" to={source}>Mở nghiệp vụ nguồn</Link>}
+      </div>
+    </>}
+  </WorkspaceDialog>;
 }

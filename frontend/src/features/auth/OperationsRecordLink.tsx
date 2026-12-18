@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Icon } from '../../components/Icon';
 import { resolveReturnTo } from './auth.routes';
 
 const recordRoutes = {
@@ -25,8 +26,8 @@ export function useRecordId(parameter: string) {
   return isRecordId(id) ? id : '';
 }
 
-export function OperationsRecordLink({ record, id, backParams, newTab, children }: {
-  record: keyof typeof recordRoutes; id: string | null | undefined; backParams?: Record<string, string>; newTab?: boolean; children: ReactNode;
+export function OperationsRecordLink({ record, id, backParams, newTab, className, ariaLabel, children }: {
+  record: keyof typeof recordRoutes; id: string | null | undefined; backParams?: Record<string, string>; newTab?: boolean; className?: string; ariaLabel?: string; children: ReactNode;
 }) {
   const { pathname, search, state } = useLocation();
   const role = /^\/admin(\/|$)/i.test(pathname) ? 'admin' : /^\/staff(\/|$)/i.test(pathname) ? 'staff' : null;
@@ -36,7 +37,7 @@ export function OperationsRecordLink({ record, id, backParams, newTab, children 
   const backSearch = new URLSearchParams(search);
   for (const [key, value] of Object.entries(backParams ?? {})) backSearch.set(key, value);
   const query = backSearch.toString();
-  return <Link to={to} target={newTab ? '_blank' : undefined} rel={newTab ? 'noreferrer' : undefined}
+  return <Link className={className} aria-label={ariaLabel} to={to} target={newTab ? '_blank' : undefined} rel={newTab ? 'noreferrer' : undefined}
     state={{ operationsBack: query ? `${pathname}?${query}` : pathname, memberListSearch: state?.memberListSearch }}>{children}</Link>;
 }
 
@@ -46,5 +47,9 @@ export function OperationsBackLink() {
   const back = state?.operationsBack;
   if (typeof back !== 'string' || back === pathname + search || resolveReturnTo(back, role) !== back) return null;
   const memberListSearch = typeof state?.memberListSearch === 'string' ? state.memberListSearch : undefined;
-  return <p><Link to={back} state={{ memberListSearch }}>Quay về màn hình trước</Link></p>;
+  return <div className="gm-ops-back-bar">
+    <Link className="gm-ops-back-link" to={back} state={{ memberListSearch }}>
+      <Icon name="back" />Quay về màn hình trước
+    </Link>
+  </div>;
 }

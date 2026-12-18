@@ -11,7 +11,10 @@ export type MembershipState = 'CURRENT' | 'SCHEDULED' | 'EXPIRED' | 'NONE';
 export type EntitlementSummary = Record<ServiceKind, MembershipState[]>;
 export interface ReadTime { asOf: string; businessDate: string }
 export interface MemberDetail extends ReadTime { member: Member; entitlementSummary: EntitlementSummary }
-export interface MemberPage<T> extends ReadTime { items: T[]; page: number; limit: number; total: number; totalPages: number }
+export interface MemberPage<T> extends ReadTime {
+  items: T[]; page: number; limit: number; total: number; totalPages: number;
+  activeTotal?: number; linkedTotal?: number;
+}
 export interface MemberListItem {
   id: string; memberCode: string; fullName: string; phone: string; accountLinked: boolean; entitlementSummary: EntitlementSummary;
 }

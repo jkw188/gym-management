@@ -1,3 +1,8 @@
+import { FilterBar } from '../../components/FilterBar';
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
 import { useEffect, useState } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
@@ -11,12 +16,13 @@ export function PlansPage() {
   const [tab, setTab] = useState<'plans' | 'policies'>('plans');
   const [query, setQuery] = useState<PlansQuery>({ page: 1, limit: 20 });
   const [q, setQ] = useState('');
+  const [planFilters, setPlanFilters] = useState({ kind: '', status: '' });
   const [from, setFrom] = useState('');
   const [policyPage, setPolicyPage] = useState(1);
   const { listRef, limit, ready } = useViewportList(() => {
     setQuery(current => current.page === 1 ? current : { ...current, page: 1 });
     setPolicyPage(1);
-  }, { rowHeight: 100, headerHeight: 66 });
+  }, { rowHeight: 56, headerHeight: 39 });
   const [plans, setPlans] = useState<CatalogPage<Plan>>();
   const [policies, setPolicies] = useState<CatalogPage<PlanPolicy>>();
   const [loading, setLoading] = useState(true);
@@ -40,34 +46,53 @@ export function PlansPage() {
   const page = tab === 'plans' ? query.page : policyPage;
   function go(next: number) { if (tab === 'plans') setQuery({ ...query, page: next }); else setPolicyPage(next); }
   return <section className="auth-card plans-page"><h2>Danh mục gói tập và PT</h2>
-    <p className="user-notice">Thay đổi danh mục chỉ áp dụng cho lần bán mới. Giao dịch đã tạo giữ nguyên giá và quyền lợi đã chụp.</p>
-    <div className="user-actions" role="tablist" aria-label="Danh mục dịch vụ">
+    <div className="jk-desk-tabs" role="tablist" aria-label="Danh mục dịch vụ">
       <button role="tab" aria-selected={tab === 'plans'} disabled={formOpen} onClick={() => setTab('plans')}>Gói tập</button>
       <button role="tab" aria-selected={tab === 'policies'} disabled={formOpen} onClick={() => setTab('policies')}>Chuyển đổi</button></div>
     {notice && <p role="status">{notice}</p>}
-    {editingPlan && <PlanForm key={editingPlan === 'new' ? 'new' : editingPlan.id} initial={editingPlan === 'new' ? undefined : editingPlan} onClose={() => setEditingPlan(undefined)} onSaved={saved} />}
-    {editingPolicy && <PolicyForm key={editingPolicy === 'new' ? 'new-policy' : editingPolicy.id} initial={editingPolicy === 'new' ? undefined : editingPolicy} onClose={() => setEditingPolicy(undefined)} onSaved={saved} />}
-    {!formOpen && <>
-      {tab === 'plans' ? <><form className="users-filter toolbar" onSubmit={event => { event.preventDefault(); setQuery({ ...query, q, page: 1 }); }}>
-        <div className="toolbar-search"><label htmlFor="plans-search">Tìm mã hoặc tên gói</label><input id="plans-search" maxLength={120} value={q} onChange={e => setQ(e.target.value)} /></div>
-        <div><label htmlFor="plans-kind">Lọc loại gói</label><select id="plans-kind" value={query.kind ?? ''} onChange={e => setQuery({ ...query, kind: e.target.value, page: 1 })}><option value="">Tất cả</option><option value="GYM">GYM</option><option value="PT">PT</option></select></div>
-          <div><label htmlFor="plans-status">Lọc trạng thái</label><select id="plans-status" value={query.status ?? ''} onChange={e => setQuery({ ...query, status: e.target.value, page: 1 })}><option value="">Tất cả</option><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Ngừng bán</option></select></div>
-        <button type="submit"><Icon name="search" label="Tìm kiếm" /></button></form><button onClick={() => { setNotice(''); setEditingPlan('new'); }}>Tạo gói</button></>
-        : <><PlanPicker label="Lọc gói nguồn" value={from} onChange={id => { setFrom(id); setPolicyPage(1); }} />
-          <div className="user-actions"><button onClick={() => { setFrom(''); setPolicyPage(1); }}>Tất cả chính sách</button><button onClick={() => { setNotice(''); setEditingPolicy('new'); }}>Tạo chính sách</button></div></>}
-      <div className="gm-viewport-list" ref={listRef}>
-      {loading && <p role="status">Đang tải danh mục…</p>}
-      <CatalogError error={error} />{error && <button onClick={() => setRevision(value => value + 1)}><Icon name="retry" label="Thử lại" /></button>}
-      {!loading && !error && <>
-        {result?.items.length === 0 && <p>Chưa có dữ liệu phù hợp.</p>}
-        {tab === 'plans' && Boolean(plans?.items.length) && <div className="users-table-wrap"><table className="users-table"><caption>Danh sách gói</caption><thead><tr><th>Mã / tên</th><th>Loại</th><th>Thời hạn / quota</th><th>Giá VND</th><th>Quyền lợi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-          <tbody>{plans?.items.map(plan => <tr key={plan.id}><td>{plan.code}<br />{plan.name}</td><td>{plan.kind}</td><td>{plan.durationDays} ngày{plan.kind === 'PT' ? ` / ${plan.sessionsQuota} buổi` : ' / quota 0'}</td><td>{formatVnd(plan.price)}</td><td className="plan-benefits">{plan.benefits}</td><td>{plan.status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}</td><td><button onClick={() => { setNotice(''); setEditingPlan(plan); }}>Sửa / đổi trạng thái {plan.code}</button></td></tr>)}</tbody></table></div>}
-        {tab === 'policies' && Boolean(policies?.items.length) && <div className="users-table-wrap"><table className="users-table"><caption>Chính sách chuyển đổi</caption><thead><tr><th>Gói nguồn → đích</th><th>Công thức / ghi chú</th><th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
-          {policies?.items.map(policy => <tr key={policy.id}><td>{policy.fromPlanId} → {policy.toPlanId}<small>ID: {policy.id}</small></td><td>{policy.ruleCode}<br />{policy.note}</td><td>{policy.status === 'ACTIVE' ? 'Đang áp dụng' : 'Ngừng áp dụng'}</td><td>{policy.version}</td><td><button onClick={() => setEditingPolicy(policy)}>Sửa chính sách {policy.id}</button></td></tr>)}
+    {editingPlan && <WorkspaceDialog title={editingPlan === 'new' ? 'Tạo gói dịch vụ' : `Chỉnh sửa gói · ${editingPlan.code}`} onClose={() => setEditingPlan(undefined)}>
+      <PlanForm key={editingPlan === 'new' ? 'new' : editingPlan.id} initial={editingPlan === 'new' ? undefined : editingPlan} onClose={() => setEditingPlan(undefined)} onSaved={saved} />
+    </WorkspaceDialog>}
+    {editingPolicy && <WorkspaceDialog title={editingPolicy === 'new' ? 'Tạo chính sách chuyển đổi' : 'Chỉnh sửa chính sách chuyển đổi'} onClose={() => setEditingPolicy(undefined)}>
+      <PolicyForm key={editingPolicy === 'new' ? 'new-policy' : editingPolicy.id} initial={editingPolicy === 'new' ? undefined : editingPolicy} onClose={() => setEditingPolicy(undefined)} onSaved={saved} />
+    </WorkspaceDialog>}
+    <div className="gm-desk-list gm-plan-catalog">
+      {tab === 'plans' ? <FilterBar onOpen={() => setPlanFilters({ kind: query.kind ?? '', status: query.status ?? '' })}
+        onSubmit={(_, fromDialog) => setQuery({ ...query, ...(fromDialog ? planFilters : {}), q, page: 1 })}
+        search={<SearchField id="plans-search" label="Tìm mã hoặc tên gói" placeholder="Mã hoặc tên gói" maxLength={120} value={q} onChange={e => setQ(e.target.value)} />}
+        actions={<>
+          <button type="button" className="secondary" title="Tải lại danh sách" disabled={loading} onClick={() => setRevision(value => value + 1)}><Icon name="retry" label="Tải lại danh sách" /></button>
+          <button type="button" className="gm-primary" onClick={() => { setNotice(''); setEditingPlan('new'); }}><Icon name="plus" />Tạo gói</button>
+        </>}>
+        <div><label htmlFor="plans-kind">Lọc loại gói</label><select id="plans-kind" value={planFilters.kind} onChange={e => setPlanFilters({ ...planFilters, kind: e.target.value })}><option value="">Tất cả</option><option value="GYM">GYM</option><option value="PT">PT</option></select></div>
+        <div><label htmlFor="plans-status">Lọc trạng thái</label><select id="plans-status" value={planFilters.status} onChange={e => setPlanFilters({ ...planFilters, status: e.target.value })}><option value="">Tất cả</option><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Ngừng bán</option></select></div>
+      </FilterBar>
+        : <FilterBar onSubmit={event => { event.preventDefault(); setPolicyPage(1); }}
+          actions={<>
+            <button type="button" className="secondary" title="Tải lại chính sách" disabled={loading} onClick={() => setRevision(value => value + 1)}><Icon name="retry" label="Tải lại chính sách" /></button>
+            <button type="button" className="gm-primary" onClick={() => { setNotice(''); setEditingPolicy('new'); }}><Icon name="plus" />Tạo chính sách</button>
+          </>}>
+          <PlanPicker label="Lọc gói nguồn" value={from} onChange={id => { setFrom(id); setPolicyPage(1); }} />
+          {from && <button type="button" className="secondary" onClick={() => { setFrom(''); setPolicyPage(1); }}>Tất cả chính sách</button>}
+        </FilterBar>}
+      <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
+      {loading && <p className="sr-only" role="status">Đang tải danh mục…</p>}
+      <CatalogError error={error} />{error && <button type="button" className="secondary" onClick={() => setRevision(value => value + 1)}><Icon name="retry" label="Thử lại" /></button>}
+      {!error && <>
+        {tab === 'plans' && <div className="puzzler-scroll">
+          {!loading && plans?.items.length === 0 && <PuzzlerEmpty><p>Chưa có dữ liệu phù hợp.</p></PuzzlerEmpty>}
+          <table className="puzzler-table puzzler-rows-56"><caption className="sr-only">Danh sách gói</caption><thead><tr><th>Mã / tên</th><th>Loại</th><th>Thời hạn / quota</th><th>Giá VND</th><th>Quyền lợi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <tbody>{plans?.items.map(plan => <tr key={plan.id}><td><strong>{plan.code}</strong><small className="jk-table-date">{plan.name}</small></td><td>{plan.kind}</td><td>{plan.durationDays} ngày{plan.kind === 'PT' ? ` / ${plan.sessionsQuota} buổi` : ''}</td><td>{formatVnd(plan.price)}</td><td className="plan-benefits" title={plan.benefits}>{plan.benefits}</td><td><StatusChip tone={plan.status === 'ACTIVE' ? 'good' : 'neutral'}>{plan.status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}</StatusChip></td><td><button type="button" className="gm-row-link" aria-label={`Sửa / đổi trạng thái ${plan.code}`} onClick={() => { setNotice(''); setEditingPlan(plan); }}>Sửa <Icon name="next" /></button></td></tr>)}
+          <PuzzlerBlanks columns={7} count={(limit ?? 5) - (plans?.items.length ?? 0)} loading={loading && !plans} /></tbody></table></div>}
+        {tab === 'policies' && <div className="puzzler-scroll">
+          {!loading && policies?.items.length === 0 && <PuzzlerEmpty><p>Chưa có dữ liệu phù hợp.</p></PuzzlerEmpty>}
+          <table className="puzzler-table puzzler-rows-56"><caption className="sr-only">Chính sách chuyển đổi</caption><thead><tr><th>Gói nguồn → đích</th><th>Công thức / ghi chú</th><th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
+          {policies?.items.map(policy => <tr key={policy.id}><td><strong>{policy.fromPlanId} → {policy.toPlanId}</strong><small className="jk-table-date">{policy.id}</small></td><td>{policy.ruleCode}{policy.note ? <small className="jk-table-date">{policy.note}</small> : null}</td><td><StatusChip tone={policy.status === 'ACTIVE' ? 'good' : 'neutral'}>{policy.status === 'ACTIVE' ? 'Đang áp dụng' : 'Ngừng áp dụng'}</StatusChip></td><td>{policy.version}</td><td><button type="button" className="gm-row-link" aria-label={`Sửa chính sách ${policy.id}`} onClick={() => setEditingPolicy(policy)}>Sửa <Icon name="next" /></button></td></tr>)}
+          <PuzzlerBlanks columns={5} count={(limit ?? 5) - (policies?.items.length ?? 0)} loading={loading && !policies} />
         </tbody></table></div>}
-        <div className="pagination"><button disabled={page <= 1} onClick={() => go(page - 1)}><Icon name="prev" label="Trang trước" /></button><span>Trang {page} / {result?.totalPages ?? 0} — {result?.total ?? 0} kết quả</span><button disabled={!result || page >= result.totalPages} onClick={() => go(page + 1)}><Icon name="next" label="Trang sau" /></button></div>
+        <PuzzlerPagination page={page} totalPages={result?.totalPages ?? 1} busy={loading} label={tab === 'plans' ? 'Phân trang gói tập' : 'Phân trang chính sách'} onPage={go} />
       </>}
     </div>
-    </>}
+    </div>
   </section>;
 }

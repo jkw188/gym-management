@@ -110,18 +110,19 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     <button type="button" onClick={() => void load()}><Icon name="retry" label="Thử lại" /></button></section>;
   if (!profile || !draft) return <section className="auth-card" aria-busy="true"><p role="status">Đang tải thông tin tài khoản…</p></section>;
 
-  return <section className="auth-card" aria-labelledby="profile-title">
-    <h2 id="profile-title">Thông tin tài khoản</h2>
-    <p>Thông tin đăng nhập và liên hệ của tài khoản. Hồ sơ hội viên/PT được quản lý riêng. Đổi số điện thoại hoặc email sẽ phải đăng nhập lại.</p>
+  return <section className="auth-card jk-personal-profile" aria-labelledby="profile-title">
+    <h2 id="profile-title">Thông tin cá nhân</h2>
     {notice && <p role="status" className="user-notice">{notice}</p>}
     <form onSubmit={review} noValidate aria-busy={pending}>
-      {/* Mỗi ô bọc trong một div (nhãn + ô + lỗi) để CSS .form-grid xếp 2 ô một hàng; Địa chỉ dài nên chiếm cả hàng. */}
       <fieldset disabled={pending} className="form-grid">
         <div><label htmlFor="profile-fullName">Họ tên</label><input {...attributes('fullName')} autoComplete="name" />{fieldError('fullName')}</div>
         <div><label htmlFor="profile-phone">Số điện thoại</label><input {...attributes('phone')} type="tel" maxLength={32} autoComplete="tel" />{fieldError('phone')}</div>
         <div><label htmlFor="profile-email">Email (tùy chọn)</label><input {...attributes('email')} type="email" autoComplete="email" />{fieldError('email')}</div>
-        <div><label htmlFor="profile-birthDate">Ngày sinh (tùy chọn)</label><input {...attributes('birthDate')} type="date" max={todayInVietnam()} autoComplete="bday" />{fieldError('birthDate')}</div>
-        <div className="form-grid-wide"><label htmlFor="profile-address">Địa chỉ (tùy chọn)</label><input {...attributes('address')} maxLength={255} autoComplete="street-address" />{fieldError('address')}</div>
+        <details className="form-grid-wide jk-profile-extra" open={fields.birthDate || fields.address ? true : undefined}>
+          <summary>Ngày sinh và địa chỉ</summary>
+          <div><label htmlFor="profile-birthDate">Ngày sinh (tùy chọn)</label><input {...attributes('birthDate')} type="date" max={todayInVietnam()} autoComplete="bday" />{fieldError('birthDate')}</div>
+          <div><label htmlFor="profile-address">Địa chỉ (tùy chọn)</label><input {...attributes('address')} maxLength={255} autoComplete="street-address" />{fieldError('address')}</div>
+        </details>
       </fieldset>
       {error && <div className="form-error" role="alert"><p>{error.message}</p>
         {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
@@ -136,6 +137,8 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       </div>}
       {confirming ? <div className="user-actions" role="group" aria-label="Xác nhận lưu">
         <p>Lưu các thay đổi này?</p>
+        {(draft.phone.trim() !== profile.phone || draft.email.trim() !== (profile.email ?? '')) &&
+          <p>Nếu số điện thoại hoặc email thay đổi, bạn sẽ cần đăng nhập lại sau khi lưu.</p>}
         <button type="button" onClick={() => void save()} disabled={pending} autoFocus>{pending ? 'Đang lưu…' : 'Xác nhận lưu'}</button>
         <button type="button" className="secondary" onClick={() => setConfirming(false)} disabled={pending}>Hủy</button>
       </div> : <div className="user-actions">

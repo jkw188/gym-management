@@ -5,6 +5,9 @@ import { ApiError } from '../../api/client';
 import { addDays, dayLabel, mondayOf, previewSlots, toVietnamIso, vietnamDate, vietnamTime } from './shift-time';
 import { shiftsApi, type Shift, type ShiftDetail, type ShiftPage, type ShiftStatus } from './shifts.api';
 import { Icon } from '../../components/Icon';
+import { LocalPuzzlerTable } from '../../components/LocalPuzzlerTable';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 
 // US-24-TC12: nhãn trạng thái rõ ràng cho PT.
 const STATUS_LABELS: Record<ShiftStatus, string> = {
@@ -266,27 +269,29 @@ export function ShiftsPage() {
     void loadList();
   }
 
-  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   // Ngày hôm nay (giờ Việt Nam) để tô đậm cột của hôm nay trên lịch tuần.
-  const today = vietnamDate(new Date());
   // Thẻ thống kê đầu trang: đếm ca trong tuần đang xem theo trạng thái (chỉ đếm, không đổi dữ liệu).
-  const countByStatus = (status: ShiftStatus) => data?.items.filter(shift => shift.status === status).length ?? 0;
   const bookedCount = cancelState?.detail?.bookedCount ?? 0;
   const preview = form && form.date && form.from && form.to ? previewSlots(form.from, form.to) : null;
   // Gợi ý địa điểm = danh sách có sẵn + địa điểm PT đã dùng trong tuần đang xem; Set bỏ trùng.
   const locationOptions = [...new Set([...LOCATION_SUGGESTIONS, ...(data?.items ?? []).map(shift => shift.location)])];
 
   return <section className="auth-card shifts-page">
-    <h2>Ca làm việc</h2>
+    <h2 className="sr-only">Ca làm việc</h2>
     {notice && <p role="status" className="user-notice">{notice}</p>}
 
-    <div className="user-actions" role="group" aria-label="Chọn tuần">
+    <div className="jk-screen-bar"><h2>Lịch làm việc theo tuần</h2><div className="jk-screen-actions">
+    <div className="user-actions jk-shift-week" role="group" aria-label="Chọn tuần">
       <button type="button" className="secondary" onClick={() => setWeekStart(addDays(weekStart, -7))}><Icon name="prev" label="Tuần trước" /></button>
-      <span>{dayLabel(weekStart, 0)} – {dayLabel(weekEnd, 6)}</span>
-      <button type="button" className="secondary" onClick={() => setWeekStart(addDays(weekStart, 7))}><Icon name="next" label="Tuần sau" /></button>
+      <button type="button" className="secondary" aria-pressed={weekStart === mondayOf(new Date())}
+        onClick={() => setWeekStart(mondayOf(new Date()))}>Tuần này</button>
+      <button type="button" className="secondary" onClick={() => setWeekStart(addDays(weekStart, 7))}>Tuần sau</button>
+      <span className="jk-shift-range">{dayLabel(weekStart, 0)} – {dayLabel(weekEnd, 6)}</span>
     </div>
+    {data?.profileLinked && !form && <button type="button" className="jk-work-primary" onClick={openCreate}>Thêm ca nháp</button>}
+    </div></div>
 
-    {loading && <p>Đang tải lịch ca…</p>}
+    {loading && <p className="sr-only" role="status">Đang tải lịch ca…</p>}
     {listError && <div className="form-error" role="alert"><p>{listError}</p>
       <button type="button" onClick={() => void loadList()}><Icon name="retry" label="Thử lại" /></button></div>}
 
@@ -298,13 +303,6 @@ export function ShiftsPage() {
       {data.total > data.items.length && <p className="form-error">
         Tuần này có {data.total} ca nhưng lịch chỉ hiển thị {data.items.length} ca đầu tiên. Một số ca cuối tuần chưa được hiện.
       </p>}
-      <dl className="stat-cards" aria-label="Thống kê ca trong tuần">
-        <div><dt>Tổng ca trong tuần</dt><dd>{data.items.length}</dd></div>
-        <div><dt>Ca công bố</dt><dd>{countByStatus('CONFIRMED')}</dd></div>
-        <div><dt>Ca nháp chờ công bố</dt><dd>{countByStatus('SCHEDULED')}</dd></div>
-        <div><dt>Ca đã hủy</dt><dd>{countByStatus('CANCELLED')}</dd></div>
-      </dl>
-      {!form && <button type="button" onClick={openCreate}>Thêm ca nháp</button>}
 
       {/* US-25-TC03, TC10: lỗi công bố ca; không tự tải lại hay tự gửi lại. */}
       {confirmError && <div className="form-error" role="alert">
@@ -355,8 +353,8 @@ export function ShiftsPage() {
         </form>}
       </div>}
 
-      {form && <form onSubmit={submit} noValidate aria-busy={submitting} aria-label={form.shift ? 'Sửa ca nháp' : 'Thêm ca nháp'} className="shift-form">
-        <h3>{form.shift ? 'Sửa ca nháp' : 'Thêm ca nháp'}</h3>
+      {form && <WorkspaceDialog title="Thông tin ca nháp" busy={submitting} onClose={closeForm}>
+      <form onSubmit={submit} noValidate aria-busy={submitting} aria-label={form.shift ? 'Sửa ca nháp' : 'Thêm ca nháp'} className="shift-form">
         {/* Bốn ô trên cùng một hàng: Ngày, Giờ bắt đầu, Giờ kết thúc hẹp; Địa điểm rộng hơn. Màn hình hẹp thì tự xuống hàng. */}
         <fieldset disabled={submitting} className="shift-form-fields">
           <div className="shift-field">
@@ -408,37 +406,28 @@ export function ShiftsPage() {
         </div>}
 
         <div className="user-actions shift-form-actions">
-          <button type="submit" disabled={submitting}>{submitting ? 'Đang lưu…' : 'Lưu ca nháp'}</button>
-          <button type="button" className="secondary" onClick={closeForm} disabled={submitting}><Icon name="close" label="Đóng" /></button>
+          <button type="submit" className="jk-work-primary" disabled={submitting}>{submitting ? 'Đang lưu…' : 'Lưu ca nháp'}</button>
         </div>
-      </form>}
+      </form></WorkspaceDialog>}
 
-      {/* US-24-TC12: lịch tuần dạng 7 cột Thứ Hai → Chủ nhật, mỗi ngày một vùng; giờ hiển thị theo Asia/Ho_Chi_Minh.
-          Ca trong cột theo thứ tự server trả (startAt tăng dần). Màn hình hẹp thì cuộn ngang trong khung lịch. */}
-      <div className="shift-week">
-        {days.map((day, index) => {
-          const items = data.items.filter(shift => vietnamDate(new Date(shift.startAt)) === day);
-          return <section key={day} aria-label={dayLabel(day, index)} className={day === today ? 'shift-day shift-today' : 'shift-day'}>
-            <h3>{dayLabel(day, index)}</h3>
-            {items.length === 0 ? <p className="shift-empty">Không có ca.</p> : <ul>
-              {items.map(shift => <li key={shift.id} className={`shift-item shift-${shift.status.toLowerCase()}`}>
-                <span className="shift-time">{vietnamTime(shift.startAt)}–{vietnamTime(shift.endAt)}</span>
-                <span>{shift.location}</span>
-                <strong>{STATUS_LABELS[shift.status]}</strong>
-                <div className="shift-item-actions">
-                  {canEdit(shift) && <button type="button" className="secondary" onClick={() => openEdit(shift)} disabled={Boolean(form)}>Sửa</button>}
-                  {/* US-25-TC01, TC10: khóa nút khi đang công bố ca này. */}
-                  {canConfirm(shift) && <button type="button" onClick={() => void confirmShift(shift)} disabled={confirmingId === shift.id}>
-                    {confirmingId === shift.id ? 'Đang công bố…' : 'Công bố ca'}
-                  </button>}
-                  {canCancel(shift) && <button type="button" className="secondary" onClick={() => void openCancel(shift)}
-                    disabled={Boolean(cancelState)}>Hủy ca</button>}
-                </div>
-              </li>)}
-            </ul>}
-          </section>;
-        })}
-      </div>
     </>}
+    <LocalPuzzlerTable resetKey={weekStart} items={data?.items ?? []} label="Lịch làm việc theo tuần"
+      loading={loading && !data}
+      busy={loading}
+      emptyText={!loading && !listError && data?.profileLinked && data.items.length === 0 ? "Chưa có ca làm việc trong tuần này." : undefined}
+      headers={['Ngày', 'Giờ', 'Địa điểm', 'Trạng thái', 'Thao tác']}
+      row={shift => <tr key={shift.id}>
+        <td>{vietnamDate(new Date(shift.startAt)).split('-').reverse().join('/')}</td>
+        <td>{vietnamTime(shift.startAt)}–{vietnamTime(shift.endAt)}</td>
+        <td>{shift.location}</td>
+        <td><StatusChip tone={shift.status === 'COMPLETED' ? 'good' : shift.status === 'CONFIRMED' ? 'info' : shift.status === 'CANCELLED' ? 'bad' : 'warn'}>{STATUS_LABELS[shift.status]}</StatusChip></td>
+        <td><div className="gm-row-actions">
+          {canEdit(shift) && <button type="button" className="gm-row-link" onClick={() => openEdit(shift)} disabled={Boolean(form)}>Sửa <Icon name="next" /></button>}
+          {canConfirm(shift) && <button type="button" className="gm-row-link" onClick={() => void confirmShift(shift)} disabled={confirmingId === shift.id}>
+            {confirmingId === shift.id ? 'Đang công bố…' : <>Công bố <Icon name="next" /></>}
+          </button>}
+          {canCancel(shift) && <button type="button" className="gm-row-link" onClick={() => void openCancel(shift)} disabled={Boolean(cancelState)}>Hủy <Icon name="next" /></button>}
+        </div></td>
+      </tr>} />
   </section>;
 }

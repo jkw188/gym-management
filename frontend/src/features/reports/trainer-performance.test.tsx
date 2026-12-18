@@ -60,10 +60,11 @@ describe('US52 reporting UI', () => {
   });
   it('preserves displayed filters until submit and resolves default range on table pagination', async () => {
     render(<TrainerPerformancePage />); await screen.findByLabelText('Chỉ số hiệu suất');
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày (VN)'), { target: { value: '2026-11-02' } });
     fireEvent.change(screen.getByLabelText('Mã PT (để trống xem tất cả)'), { target: { value: id } });
     expect(paths).toHaveLength(1); expect(screen.getByText(/Kỳ đang hiển thị: 2026-11-01/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Xem báo cáo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(paths).toHaveLength(2)); expect(paths.at(-1)).toContain(`trainerId=${id}`);
     await screen.findByLabelText('Chỉ số hiệu suất');
     await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
@@ -124,7 +125,8 @@ describe('US52 reporting UI', () => {
     let resolve!: (v: PerformanceList) => void;
     vi.mocked(apiClient.request).mockImplementationOnce(() => new Promise(r => { resolve = r; }));
     render(<TrainerPerformancePage />);
-    await userEvent.click(screen.getByRole('button', { name: 'Xem báo cáo' })); await screen.findByLabelText('Chỉ số hiệu suất');
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' })); await screen.findByLabelText('Chỉ số hiệu suất');
     await act(async () => resolve({ ...list, observedAt: '2000-01-01T00:00:00Z' })); expect(screen.queryByText(/2000/)).toBeNull();
     await act(async () => { snapshot = { status: 'anonymous', user: null }; subscribers.forEach(f => f()); });
     expect(screen.queryByLabelText('Chỉ số hiệu suất')).toBeNull();

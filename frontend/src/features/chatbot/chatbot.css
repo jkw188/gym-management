@@ -134,3 +134,8 @@
   .chatbot-page { width: min(410px, calc(100vw - 24px)); height: min(650px, calc(100dvh - 85px)); border-radius: 16px; }
   .chatbot-widget .chatbot-launcher { width: 51px; height: 51px; }
 }
+.chatbot-reply.chatbot-typing{display:flex;align-items:center;gap:5px;width:max-content;min-height:34px}
+.chatbot-typing i{display:block;width:6px;height:6px;border-radius:50%;background:#377bca;animation:jk-chat-typing 1.1s ease-in-out infinite}
+.chatbot-typing i:nth-of-type(2){animation-delay:.14s}.chatbot-typing i:nth-of-type(3){animation-delay:.28s}
+@keyframes jk-chat-typing{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.chatbot-typing i{animation:none}}

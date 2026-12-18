@@ -65,6 +65,7 @@ export interface BookingFilter {
   toDate: string;
   status: PtBookingStatus | '';
   page: number;
+  limit?: number;
 }
 
 // US-28: dữ liệu Member gửi khi đặt một slot (startAt lấy nguyên từ slot server trả).
@@ -139,6 +140,7 @@ export interface SupportPtBookingPage {
 // Bộ lọc tra cứu hỗ trợ; ngày để trống thì server mặc định tuần hiện tại.
 export interface SupportFilter {
   limit?: number;
+  q?: string;
   memberId?: string;
   trainerId?: string;
   fromDate: string;
@@ -213,7 +215,7 @@ export const BOOKINGS_PAGE_SIZE = 20;
 export const ptBookingsApi = {
   // GET /api/me/pt-bookings: chỉ gửi những bộ lọc người dùng đã chọn.
   listBookings(filter: BookingFilter) {
-    const params = new URLSearchParams({ page: String(filter.page), limit: String(BOOKINGS_PAGE_SIZE) });
+    const params = new URLSearchParams({ page: String(filter.page), limit: String(filter.limit ?? BOOKINGS_PAGE_SIZE) });
     if (filter.fromDate) params.set('fromDate', filter.fromDate);
     if (filter.toDate) params.set('toDate', filter.toDate);
     if (filter.status) params.set('status', filter.status);
@@ -260,6 +262,7 @@ export const ptBookingsApi = {
   // GET /api/pt-bookings (US-29, Staff/Admin): chỉ gửi bộ lọc đã chọn.
   listSupportBookings(filter: SupportFilter) {
     const params = new URLSearchParams({ page: String(filter.page), limit: String(filter.limit ?? BOOKINGS_PAGE_SIZE) });
+    if (filter.q) params.set('q', filter.q);
     if (filter.fromDate) params.set('fromDate', filter.fromDate);
     if (filter.toDate) params.set('toDate', filter.toDate);
     if (filter.status) params.set('status', filter.status);

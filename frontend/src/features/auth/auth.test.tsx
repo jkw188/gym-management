@@ -234,14 +234,13 @@ describe('operations navigation', () => {
     expect(Array.from(nav.querySelectorAll('summary'), summary => summary.textContent)).toEqual(groups);
     expect(nav.querySelector('details[open]')).toBeNull();
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Trang chủ');
+    expect(nav.querySelector('.gm-nav-children a[href="/"]')).toBeNull();
   });
 
   it.each([
     ['/admin/notifications/new', 'Quản trị', '/admin/notifications'],
     ['/admin/trainers/activity', 'Quản trị', '/admin/trainers/activity'],
-    ['/admin/members/new', 'Vận hành', '/admin/members/new'],
     ['/shop/example', 'Danh mục công khai', '/shop'],
-    ['/', 'Danh mục công khai', '/'],
   ])('expands the group and highlights the closest menu entry for %s', async (path, label, href) => {
     const nav = layout('ADMIN', path);
     expect(nav.querySelector('details[open] summary')?.textContent).toBe(label);
@@ -252,13 +251,35 @@ describe('operations navigation', () => {
 });
 
 describe('shared navigation', () => {
-  it('shows public navigation and sign-in links for guests', () => {
+  it.each(['ADMIN', 'STAFF'] as const)('focuses inline page search and shows up to three results for %s', async role => {
+    mockAuth({ status: 'authenticated', user: { ...user, roleCode: role } });
+    render(<MemoryRouter initialEntries={[rolePaths[role]]}><AuthProvider><AppLayout><h1>Trang đang mở</h1></AppLayout></AuthProvider></MemoryRouter>);
+    const box = screen.getByRole('searchbox', { name: 'Tìm trang' });
+    const browser = userEvent.setup();
+    await browser.keyboard('{Control>}f{/Control}');
+    expect(document.activeElement).toBe(box);
+    await browser.type(box, 'a');
+    const results = document.getElementById('gm-inline-results');
+    expect(results?.querySelectorAll('a')).toHaveLength(3);
+    await browser.keyboard('{Escape}');
+    expect(document.getElementById('gm-inline-results')).toBeNull();
+  });
+  it('links the Guest toolbar to landing sections and shows a single sign-in action', async () => {
     mockAuth({ status: 'anonymous', user: null });
     render(<MemoryRouter><AuthProvider><AppLayout><h1>Trang đang mở</h1></AppLayout></AuthProvider></MemoryRouter>);
 
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
-    expect(within(nav).getByRole('link', { name: 'Gói dịch vụ' }).getAttribute('href')).toBe('/services');
-    expect(screen.getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe('/login');
+    const services = within(nav).getByRole('link', { name: 'Gói dịch vụ' });
+    expect(services.getAttribute('href')).toBe('/#home-services');
+    await userEvent.click(services);
+    expect(services.getAttribute('aria-current')).toBe('location');
+    const shop = within(nav).getByRole('link', { name: 'Cửa hàng' });
+    await userEvent.click(shop);
+    expect(shop.getAttribute('aria-current')).toBe('location');
+    expect(services.hasAttribute('aria-current')).toBe(false);
+    const toolbar = screen.getByRole('banner');
+    expect(within(toolbar).getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe('/login');
+    expect(within(toolbar).queryByRole('link', { name: 'Đăng ký hội viên' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Menu chức năng' })).toBeNull();
   });
 

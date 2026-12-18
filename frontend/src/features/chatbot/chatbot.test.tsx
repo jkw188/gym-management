@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,10 +43,13 @@ describe('US-69 chatbot UI', () => {
   it('requests history consent and sends a guest FAQ without profile input', async () => {
     const result = { answer: 'Gói hiện có trong danh mục.', followUpQuestions: [], warnings: [], sources: [], recommendations: [] };
     const reply = { id: 'turn', runId: 'run', message: 'Gói gym nào phù hợp?', state: 'COMPLETED' as const, result };
-    const send = vi.spyOn(chatbotApi, 'send').mockImplementation(async () => {
-      vi.mocked(chatbotApi.get).mockResolvedValue({ ...conversation, version: 1, messages: [reply] });
-      return { turn: reply, version: 1 };
-    });
+    let submitReply!: () => void;
+    const send = vi.spyOn(chatbotApi, 'send').mockImplementation(() => new Promise(resolve => {
+      submitReply = () => {
+        vi.mocked(chatbotApi.get).mockResolvedValue({ ...conversation, version: 1, messages: [reply] });
+        resolve({ turn: reply, version: 1 });
+      };
+    }));
     render(<MemoryRouter initialEntries={['/chatbot']}><ChatbotPage /></MemoryRouter>);
     const create = screen.getByRole('button', { name: 'Tạo hội thoại' }) as HTMLButtonElement;
     expect(create.disabled).toBe(true);
@@ -55,7 +58,11 @@ describe('US-69 chatbot UI', () => {
     await user.click(create);
     await user.type(await screen.findByLabelText('Câu hỏi'), reply.message);
     await user.click(screen.getByRole('button', { name: 'Gửi câu hỏi' }));
+    expect(screen.getByRole('status', { name: 'Trợ lý Gym đang soạn tin nhắn' })).toBeDefined();
+    expect(within(screen.getByRole('log')).getByText(reply.message)).toBeDefined();
+    submitReply();
     expect(await screen.findByText(reply.result.answer)).toBeDefined();
+    expect(screen.queryByRole('status', { name: 'Trợ lý Gym đang soạn tin nhắn' })).toBeNull();
     expect(send).toHaveBeenCalledWith(id, expect.objectContaining({ consent, profileInput: undefined, message: reply.message }));
   });
 

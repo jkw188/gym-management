@@ -31,6 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
 async function preview() {
+  await userEvent.click(screen.getByRole('button', { name: 'Sản phẩm' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Thêm WATER' }));
   await userEvent.click(screen.getByRole('button', { name: 'Xem báo giá POS' }));
   await screen.findByRole('heading', { name: 'Xác nhận giá trước khi lập đơn' });
@@ -50,7 +51,10 @@ describe('US-53 TC14 POS counter workflow', () => {
   });
   it('member is explicitly selected and must be reselected after switching buyer type', async () => {
     vi.spyOn(membersApi, 'list').mockResolvedValue({ items: [{ id: 'd'.repeat(24), memberCode: 'HV-SELECTED', fullName: 'Hội viên đã chọn', phone: '+84901234567', accountLinked: true, entitlementSummary: { GYM: [], PT: [] } }], total: 1, page: 1, limit: 20, totalPages: 1, asOf: row.asOf, businessDate: '2035-11-15' });
-    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: 'Thêm WATER' }));
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Sản phẩm' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm WATER' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Thông tin khách' }));
     await userEvent.selectOptions(screen.getByLabelText('Loại khách'), 'MEMBER');
     expect(screen.getByRole('button', { name: 'Xem báo giá POS' })).toHaveProperty('disabled', true);
     await userEvent.click(screen.getByRole('button', { name: 'Tìm hội viên' }));
@@ -113,7 +117,8 @@ describe('US-53 TC14 POS counter workflow', () => {
   });
   it('loading/empty and out-of-stock prevent selection', async () => {
     vi.mocked(posApi.products).mockResolvedValue({ items: [{ ...product, available: 0 }], total: 1, totalPages: 1, page: 1 });
-    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); expect(screen.getByText('Đang tải sản phẩm…')).toBeDefined();
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Sản phẩm' }));
     expect(await screen.findByRole('button', { name: 'Thêm WATER' })).toHaveProperty('disabled', true);
     vi.mocked(posApi.products).mockResolvedValue({ items: [], total: 0, page: 1, totalPages: 0 });
     await userEvent.click(screen.getByRole('button', { name: 'Tìm sản phẩm' })); await screen.findByText('Không có sản phẩm đang bán phù hợp.');

@@ -6,6 +6,10 @@ import { Member } from './schemas/member.schema';
 import { MemberPaginationDto, MembersQueryDto, ServiceKind } from './members-query.dto';
 
 interface Facet<T> { items: T[]; count: { total: number }[] }
+interface MemberListFacet extends Facet<ReadMember> {
+  linked: { total: number }[];
+  active: { total: number }[];
+}
 export interface StateGroup { _id: ServiceKind; states: ('CURRENT' | 'SCHEDULED' | 'EXPIRED')[] }
 export interface ReadMember extends Member { entitlement: StateGroup[] }
 export interface ReadMembership {
@@ -46,7 +50,7 @@ export class MembersQueryRepository {
     ], as: 'entitlement' } };
   }
 
-  async list(query: MembersQueryDto, today: string, search?: { literal: string; phone?: string }): Promise<Facet<ReadMember>> {
+  async list(query: MembersQueryDto, today: string, search?: { literal: string; phone?: string }): Promise<MemberListFacet> {
     const pipeline: Document[] = [];
     if (search?.literal) {
       const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -66,8 +70,14 @@ export class MembersQueryRepository {
         ? { $eq: [{ $size: scope }, 0] }
         : { $anyElementTrue: [{ $map: { input: scope, as: 'entry', in: { $in: [query.membershipState, '$$entry.states'] } } }] } } });
     }
-    pipeline.push(this.facet(query, query.membershipState ? [] : [this.entitlement(today)]));
-    const [result] = await this.connection.collection('members').aggregate<Facet<ReadMember>>(pipeline).toArray();
+    const entitlementStages = query.membershipState ? [] : [this.entitlement(today)];
+    const page = this.facet(query, entitlementStages);
+    pipeline.push({ $facet: {
+      ...page.$facet,
+      linked: [{ $match: { account_id: { $ne: null } } }, { $count: 'total' }],
+      active: [...entitlementStages, { $match: { 'entitlement.states': 'CURRENT' } }, { $count: 'total' }],
+    } });
+    const [result] = await this.connection.collection('members').aggregate<MemberListFacet>(pipeline).toArray();
     return result;
   }
 

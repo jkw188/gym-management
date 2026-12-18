@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession } from 'mongodb';
 import { Connection, Model, Types } from 'mongoose';
+import { literalSearch } from '../../common/utils/literal-search';
 import { AdminSessionQueryDto } from './admin-public-sessions.dto';
 import { SessionDraft } from './public-session.policy';
 import { PublicSession } from './schemas/public-session.schema';
@@ -14,9 +15,12 @@ export class AdminPublicSessionsRepository {
     @InjectConnection() private readonly connection: Connection) {}
 
   async list(query: AdminSessionQueryDto, range: { from: Date; to: Date }) {
+    const text = literalSearch(query.q);
+    const id = query.q?.trim() ?? '';
     const filter = { start_at: { $lt: range.to }, end_at: { $gt: range.from },
       ...(query.status ? { status: query.status } : {}), ...(query.subjectCode ? { subject_code: query.subjectCode } : {}),
-      ...(query.trainerId ? { trainer_id: new Types.ObjectId(query.trainerId) } : {}) };
+      ...(query.trainerId ? { trainer_id: new Types.ObjectId(query.trainerId) } : {}),
+      ...(text ? { $or: [{ title: text }, { location: text }, ...(/^[a-f\d]{24}$/i.test(id) ? [{ _id: new Types.ObjectId(id) }] : [])] } : {}) };
     const [items, total] = await Promise.all([
       this.sessions.find(filter).sort({ start_at: 1, _id: 1 }).skip((query.page - 1) * query.limit).limit(query.limit).lean().exec(),
       this.sessions.countDocuments(filter).exec(),

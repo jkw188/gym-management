@@ -1,0 +1,36 @@
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { IconSvg } from './Icon';
+
+export function WorkspaceDialog({ title, onClose, children, busy = false, filter = false, wide = false }: {
+  title: string; onClose: () => void; children: ReactNode; busy?: boolean; filter?: boolean; wide?: boolean;
+}) {
+  const titleId = useId();
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    const trigger = document.activeElement;
+    if (typeof dialog?.showModal === 'function') dialog.showModal();
+    else dialog?.setAttribute('open', '');
+    if (filter) {
+      dialog?.querySelector<HTMLElement>('input:not([type=hidden], [readonly], :disabled), select:not(:disabled), button[type=submit]:not(:disabled)')?.focus();
+    }
+    return () => {
+      dialog?.close?.();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [filter]);
+
+  const cls = filter ? 'jk-workspace-dialog jk-filter-dialog' : wide ? 'jk-workspace-dialog jk-workspace-dialog-wide' : 'jk-workspace-dialog';
+  return <dialog ref={ref} className={cls} aria-labelledby={titleId} onCancel={event => {
+    event.preventDefault();
+    if (!busy) onClose();
+  }}>
+    <header className="jk-filter-heading">
+      <h2 id={titleId}>{title}</h2>
+      <button type="button" className="secondary jk-filter-close" aria-label="Đóng hộp thoại" disabled={busy} onClick={onClose}>
+        <IconSvg name="close" size={16} />
+      </button>
+    </header>
+    {filter ? children : <div className="jk-dialog-body">{children}</div>}
+  </dialog>;
+}

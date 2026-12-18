@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { formatVnd } from '../../utils/money';
 import { apiClient, ApiError } from '../../api/client';
 import type { MemberMembership } from '../members/members.api';
 import { renewalsApi, type RenewalInput, type RenewalPreview } from './renewals.api';
@@ -23,8 +26,8 @@ function recover(key: string, memberId: string): Command | null {
   return null;
 }
 
-export function ServiceRenewalPanel({ memberId, source, onLockedChange, onRefresh }: {
-  memberId: string; source: MemberMembership | null; onLockedChange: (locked: boolean) => void; onRefresh: () => void;
+export function ServiceRenewalPanel({ memberId, source, onLockedChange, onRefresh, onClose }: {
+  memberId: string; source: MemberMembership | null; onLockedChange: (locked: boolean) => void; onRefresh: () => void; onClose?: () => void;
 }) {
   const storageKey = `service-renewal:${apiClient.getSnapshot().user?.id ?? 'session'}:${memberId}`;
   const [command, setCommand] = useState<Command | null>(() => recover(storageKey, memberId));
@@ -118,38 +121,66 @@ export function ServiceRenewalPanel({ memberId, source, onLockedChange, onRefres
   }
 
   if (!source && !command && !result) return null;
-  return <section aria-label="Gia hạn kỳ gói" aria-busy={busy}><h4>Gia hạn gói tại quầy</h4>
-    {source && <p>Kỳ nguồn: {source.planName} ({source.kind}) · Hết hạn {source.endDate} · Mã lần bán {source.saleId}</p>}
-    {busy && <p role="status">Đang xử lý gia hạn…</p>}
-    {error && <div role="alert"><p>{messages[error.code ?? ''] ?? error.message}</p>{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}</div>}
-    {storageWarning && <p role="alert">Trình duyệt không lưu được khóa khôi phục. Giữ trang này mở đến khi xác định kết quả.</p>}
-    {command && <div><p>Chưa xác định kết quả gia hạn. Không tạo yêu cầu hoặc khóa mới.</p>
-      <button type="button" disabled={busy} onClick={() => void lookup()}>Tra cứu kết quả gia hạn</button>
-      <button type="button" disabled={busy} onClick={() => void send(command)}>Gửi lại cùng yêu cầu gia hạn</button></div>}
-    {!command && !result && <>
-      <button type="button" disabled={busy} onClick={() => { setPreview(null); setReload(value => value + 1); onRefresh(); }}>Tải lại điều khoản và lịch sử</button>
-      {plan && <><p>Điều khoản kỳ mới: {plan.price} VND · {plan.durationDays} ngày · Quota riêng {plan.sessions} buổi</p>
-        <p>Quyền lợi kỳ mới: {plan.benefits}</p>
-        <button type="button" disabled={busy || stale} onClick={() => void review()}>Xem trước gia hạn</button></>}
-      {preview && <div><p>Ngày hết nguồn: {preview.sourceEndDate}</p>
-        <p>Kỳ dự kiến: {preview.expectedStartDate} → {preview.expectedEndDate} · Cần thu {preview.amountDue} VND</p>
-        <p>Đây là ngày dự kiến. Ngày thực tế được tính lại khi hoàn tất; chờ thu không kéo dài quyền kỳ cũ.</p>
-        {preview.blockingCode && <p role="alert">{messages[preview.blockingCode] ?? 'Chưa thể gia hạn.'}</p>}
-        {preview.amountDue === '0' && <p>Nghĩa vụ miễn phí: cấp kỳ mới và chứng từ 0 đồng, không nhập khoản thu 0.</p>}
-        <button type="button" disabled={busy || !preview.canProceed || stale} onClick={() => {
-          if (!sending.current) void send({ key: crypto.randomUUID(), input: { memberId, previousSaleId: preview.previousSaleId, planVersion: preview.planVersion } });
-        }}>Xác nhận tạo gia hạn</button></div>}
-    </>}
-    {result && <div><h5>{result.transactionCode}</h5><p>{result.planName} · {result.amountDue} VND</p>
-      <p>Quyền lợi kỳ mới: {result.benefits} · Quota riêng {result.sessions} buổi</p>
-      {result.transactionStatus === 'PENDING' && <><p>Gia hạn đang chờ thu — chưa cấp kỳ mới, kỳ cũ giữ nguyên.</p>
-        <p>Kỳ dự kiến: {result.startDate} → {result.endDate}</p>
-        <OperationsRecordLink record="transaction" id={result.transactionId} backParams={{ tab: 'memberships' }}>Đối chiếu và thu gia hạn</OperationsRecordLink></>}
-      {result.transactionStatus === 'SETTLED' && <><p>Đã cấp kỳ gia hạn riêng: {result.startDate} → {result.endDate}</p>
-        <p>Kỳ nguồn giữ nguyên lịch sử. Mã membership mới: {result.membershipId}</p><p>Chứng từ: {result.invoiceNumber ?? result.invoiceId}</p>
-        <OperationsRecordLink record="invoice" id={result.invoiceId} backParams={{ tab: 'memberships' }}>Xem chứng từ gia hạn</OperationsRecordLink></>}
-      {result.transactionStatus === 'CANCELLED' && <p>Gia hạn đã hủy; kỳ nguồn giữ nguyên.</p>}
-      <button type="button" disabled={busy || !!command} onClick={() => void refreshResult()}>Tải kết quả sau thanh toán</button>
-    </div>}
-  </section>;
+  function handleClose() {
+    if (busy || command) return;
+    setResult(null); setPreview(null); setError(null);
+    onClose?.();
+  }
+  return <WorkspaceDialog title="Gia hạn gói" busy={busy || !!command} onClose={handleClose}>
+    <section aria-label="Gia hạn kỳ gói" aria-busy={busy}>
+      {source && <div className="gm-form-meta"><dl className="gm-facts">
+        <div><dt>Gói nguồn</dt><dd>{source.planName} ({source.kind})</dd></div>
+        <div><dt>Hết hạn</dt><dd>{source.endDate}</dd></div>
+        {plan && <>
+          <div><dt>Giá kỳ mới</dt><dd>{formatVnd(plan.price)}</dd></div>
+          <div><dt>Thời hạn / Quota</dt><dd>{plan.durationDays} ngày{plan.sessions ? ` · ${plan.sessions} buổi` : ''}</dd></div>
+        </>}
+      </dl></div>}
+      {busy && <p role="status" className="gm-form-note">Đang xử lý gia hạn…</p>}
+      {error && <div role="alert" className="gm-form-alert"><p>{messages[error.code ?? ''] ?? error.message}</p>{error.requestId && <small>Mã tra cứu: {error.requestId}</small>}</div>}
+      {storageWarning && <p role="alert" className="gm-form-alert">Trình duyệt không lưu được khóa khôi phục. Giữ cửa sổ này mở đến khi xác định kết quả.</p>}
+      {command && <div className="gm-form-alert"><p>Chưa xác định kết quả gia hạn. Không tạo yêu cầu hoặc khóa mới.</p>
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={() => void lookup()}>Tra cứu kết quả</button>
+          <button type="button" className="gm-primary" disabled={busy} onClick={() => void send(command)}>Gửi lại cùng yêu cầu</button>
+        </div></div>}
+      {!command && !result && <>
+        {preview && <div className="gm-form-meta" style={{ marginBottom: 0 }}><dl className="gm-facts">
+          <div><dt>Ngày hết nguồn</dt><dd>{preview.sourceEndDate}</dd></div>
+          <div><dt>Cần thu</dt><dd>{formatVnd(preview.amountDue)}</dd></div>
+          <div className="gm-facts-wide"><dt>Kỳ dự kiến</dt><dd>{preview.expectedStartDate} → {preview.expectedEndDate}</dd></div>
+        </dl>
+          <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>Ngày thực tế được tính lại khi hoàn tất thu; chờ thu không kéo dài quyền kỳ cũ.</p>
+          {preview.blockingCode && <p role="alert" className="gm-form-alert">{messages[preview.blockingCode] ?? 'Chưa thể gia hạn.'}</p>}
+          {preview.amountDue === '0' && <p className="gm-form-note" style={{ marginTop: 8, marginBottom: 0 }}>Nghĩa vụ miễn phí: cấp kỳ mới và chứng từ 0 đồng.</p>}
+        </div>}
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={handleClose}>Quay lại</button>
+          <button type="button" className="secondary" title="Tải lại điều khoản" disabled={busy} onClick={() => { setPreview(null); setReload(value => value + 1); onRefresh(); }}><Icon name="retry" label="Tải lại điều khoản và lịch sử" /></button>
+          {!preview && plan && <button type="button" className="gm-primary" disabled={busy || stale} onClick={() => void review()}>Xem báo giá</button>}
+          {preview && <button type="button" className="gm-primary" disabled={busy || !preview.canProceed || stale} onClick={() => {
+            if (!sending.current) void send({ key: crypto.randomUUID(), input: { memberId, previousSaleId: preview.previousSaleId, planVersion: preview.planVersion } });
+          }}>Lập giao dịch gia hạn</button>}
+        </div>
+      </>}
+      {result && <>
+        <div className="gm-form-meta" style={{ marginBottom: 0 }}><dl className="gm-facts">
+          <div><dt>Mã giao dịch</dt><dd>{result.transactionCode}</dd></div>
+          <div><dt>Số tiền</dt><dd>{formatVnd(result.amountDue)}</dd></div>
+          <div><dt>Gói gia hạn</dt><dd>{result.planName}</dd></div>
+          <div><dt>Kỳ dự kiến / thực tế</dt><dd>{result.startDate} → {result.endDate}</dd></div>
+          {result.invoiceNumber && <div><dt>Chứng từ</dt><dd>{result.invoiceNumber}</dd></div>}
+        </dl></div>
+        {result.transactionStatus === 'PENDING' && <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>Gia hạn đang chờ thu — chưa cấp kỳ mới, kỳ cũ giữ nguyên.</p>}
+        {result.transactionStatus === 'SETTLED' && <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>Đã cấp kỳ gia hạn mới ({result.membershipId}). Kỳ nguồn giữ nguyên lịch sử.</p>}
+        {result.transactionStatus === 'CANCELLED' && <p className="gm-form-alert">Gia hạn đã hủy; kỳ nguồn giữ nguyên.</p>}
+        <div className="jk-dialog-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={handleClose}>Đóng</button>
+          <button type="button" className="secondary" title="Tải kết quả sau thanh toán" disabled={busy || !!command} onClick={() => void refreshResult()}><Icon name="retry" label="Tải kết quả sau thanh toán" /></button>
+          {result.transactionStatus === 'PENDING' && <OperationsRecordLink record="transaction" id={result.transactionId} backParams={{ tab: 'memberships' }}>Đối chiếu thanh toán</OperationsRecordLink>}
+          {result.transactionStatus === 'SETTLED' && <OperationsRecordLink record="invoice" id={result.invoiceId} backParams={{ tab: 'memberships' }}>Xem chứng từ</OperationsRecordLink>}
+        </div>
+      </>}
+    </section>
+  </WorkspaceDialog>;
 }

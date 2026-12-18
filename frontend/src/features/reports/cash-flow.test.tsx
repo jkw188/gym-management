@@ -1,4 +1,4 @@
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+﻿import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { OperationsBackLink } from '../auth/OperationsRecordLink';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -52,14 +52,17 @@ describe('US-51 TC15: cash flow report UI', () => {
     </Routes></MemoryRouter>);
     await screen.findByLabelText('KPI dòng tiền');
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     await user.selectOptions(screen.getByLabelText('Phương thức thu'), 'TRANSFER');
-    await user.click(screen.getByRole('button', { name: 'Xem báo cáo' }));
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    await user.click(screen.getByRole('button', { name: 'Giao dịch' }));
     await user.click(await screen.findByRole('button', { name: `Xem nguồn RECEIPT:${id}` }));
     const link = await screen.findByRole('link', { name: 'Mở đơn hàng' });
     expect(link.getAttribute('href')).toBe(`/admin/orders?orderId=${page.items[0].orderId}`);
     await user.click(link);
     await user.click(screen.getByRole('link', { name: 'Quay về màn hình trước' }));
-    await screen.findByLabelText('KPI dòng tiền');
+    await screen.findByRole('button', { name: `Xem nguồn RECEIPT:${id}` });
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     expect(screen.getByLabelText('Phương thức thu')).toHaveProperty('value', 'TRANSFER');
     expect(paths.at(-1)).toContain('paymentMethod=TRANSFER');
   });
@@ -69,13 +72,26 @@ describe('US-51 TC15: cash flow report UI', () => {
     const region = screen.getByLabelText('KPI dòng tiền');
     expect(within(region).getByText('-100.000 ₫')).toBeTruthy();
     expect(screen.getByText(/hôm nay chưa kết thúc/)).toBeTruthy();
+    expect(screen.getByText('Thu và hoàn theo ngày')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Giao dịch' }));
     expect(screen.getByText(/23:59:59/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Phân tích' }));
     expect(screen.getByLabelText('Còn phải hoàn hiện tại').textContent).toContain('70.000 ₫ / 2');
     expect(screen.getByRole('table', { name: 'Theo phương thức' })).toBeTruthy();
     expect(paths).toHaveLength(1);
   });
   it('sends independent filters and preserves displayed range/observedAt until submit; paging resolves defaults', async () => {
     render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>); await screen.findByLabelText('KPI dòng tiền');
+    const trigger = screen.getByRole('button', { name: 'Bộ lọc' });
+    await userEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Bộ lọc báo cáo' });
+    expect(document.activeElement).toBe(within(dialog).getByLabelText('Từ ngày (VN)'));
+    await userEvent.selectOptions(within(dialog).getByLabelText('Phương thức thu'), 'CASH');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Đóng hộp thoại' }));
+    expect(document.activeElement).toBe(trigger);
+    expect(paths).toHaveLength(1);
+    await userEvent.click(trigger);
+    expect(screen.getByLabelText('Phương thức thu')).toHaveProperty('value', 'ALL');
     fireEvent.change(screen.getByLabelText('Từ ngày (VN)'), { target: { value: '2026-11-02' } });
     fireEvent.change(screen.getByLabelText('Đến ngày (VN)'), { target: { value: '2026-11-03' } });
     await userEvent.selectOptions(screen.getByLabelText('Phương thức thu'), 'TRANSFER');
@@ -83,13 +99,21 @@ describe('US-51 TC15: cash flow report UI', () => {
     await userEvent.selectOptions(screen.getByLabelText('Loại dịch vụ'), 'RETAIL');
     expect(paths).toHaveLength(1);
     expect(screen.getByText(/Kỳ đang hiển thị: 2026-11-01/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Xem báo cáo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(paths).toHaveLength(2));
     const query = new URLSearchParams(paths.at(-1)!.split('?')[1]);
     expect(Object.fromEntries(query)).toMatchObject({ fromDate: '2026-11-02', toDate: '2026-11-03', paymentMethod: 'TRANSFER', payoutMethod: 'CASH', kind: 'RETAIL', page: '1' });
     await screen.findByLabelText('KPI dòng tiền');
+    await userEvent.click(screen.getByRole('button', { name: 'Giao dịch' }));
     await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(paths.at(-1)).toContain('page=2'); expect(paths.at(-1)).toContain('fromDate=2026-11-01');
+    const eventFilters = within(screen.getByRole('search', { name: 'Lọc sự kiện nguồn' }));
+    await userEvent.type(eventFilters.getByLabelText('Tìm mã hoặc ID nguồn'), 'GD-01');
+    await userEvent.selectOptions(eventFilters.getByLabelText('Loại sự kiện'), 'REFUND');
+    await userEvent.click(eventFilters.getByRole('button', { name: 'Tìm' }));
+    await waitFor(() => expect(Object.fromEntries(new URLSearchParams(paths.at(-1)!.split('?')[1]))).toMatchObject({
+      q: 'GD-01', eventType: 'REFUND', paymentMethod: 'TRANSFER', page: '1',
+    }));
   });
   // US-68-TC19 (bước 9): receipt VNPAY hiện nhãn "VNPay"; receipt UNAPPLIED có nhãn "Chưa áp dụng";
   // tổng UNAPPLIED hiện riêng trong vùng aria-label "Khoản thu chưa áp dụng" (field mới unappliedReceipts {amount, count}).
@@ -100,13 +124,16 @@ describe('US-51 TC15: cash flow report UI', () => {
     vi.mocked(apiClient.request).mockResolvedValue(vnpay);
     render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>);
     await screen.findByLabelText('KPI dòng tiền');
+    await userEvent.click(screen.getByRole('button', { name: 'Giao dịch' }));
     const row = screen.getByRole('button', { name: `Xem nguồn RECEIPT:${id}` }).closest('tr')!;
     expect(within(row).getByText('VNPay')).toBeTruthy();
     expect(within(row).getByText('Chưa áp dụng')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Phân tích' }));
     expect(screen.getByLabelText('Khoản thu chưa áp dụng').textContent).toContain('500.000 ₫ / 1');
   });
   it('drills down late receipt without a fabricated invoice, with a separately labeled snapshot', async () => {
     render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>); await screen.findByLabelText('KPI dòng tiền');
+    await userEvent.click(screen.getByRole('button', { name: 'Giao dịch' }));
     await userEvent.click(screen.getByRole('button', { name: `Xem nguồn RECEIPT:${id}` }));
     const source = await screen.findByLabelText('Chi tiết nguồn');
     expect(source.textContent).toContain('Khoản thu muộn của đơn hủy.'); expect(source.textContent).toContain('Không có hóa đơn');
@@ -126,20 +153,23 @@ describe('US-51 TC15: cash flow report UI', () => {
     let resolve!: (value: CashFlowPage) => void;
     vi.mocked(apiClient.request).mockImplementationOnce(() => new Promise(r => { resolve = r; }));
     render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>); expect(screen.getByText('Đang tải báo cáo...')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Giao dịch' }));
     await act(async () => resolve({ ...page, items: [], total: 0, totalPages: 0 }));
     expect(await screen.findByText('Không có sự kiện phù hợp.')).toBeTruthy();
     vi.mocked(apiClient.request).mockRejectedValueOnce(new ApiError('DB chưa sẵn sàng', 503));
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại dữ liệu nguồn' }));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'DB chưa sẵn sàng');
     expect(screen.queryByLabelText('KPI dòng tiền')).toBeNull(); expect(screen.queryByText('Không có sự kiện phù hợp.')).toBeNull();
-    await act(async () => window.dispatchEvent(new Event('online'))); await screen.findByLabelText('KPI dòng tiền');
+    await act(async () => window.dispatchEvent(new Event('online')));
+    await screen.findByRole('button', { name: `Xem nguồn RECEIPT:${id}` });
   });
   it('ignores a stale period response and clears sensitive report data on logout', async () => {
     let oldResolve!: (value: CashFlowPage) => void;
     vi.mocked(apiClient.request).mockImplementationOnce(() => new Promise(r => { oldResolve = r; }));
     render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày (VN)'), { target: { value: '2026-11-02' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Xem báo cáo' })); await screen.findByLabelText('KPI dòng tiền');
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' })); await screen.findByLabelText('KPI dòng tiền');
     await act(async () => oldResolve({ ...page, observedAt: '2000-01-01T00:00:00Z' }));
     expect(screen.queryByText(/2000/)).toBeNull();
     await act(async () => { snapshot = { status: 'anonymous', user: null }; subscribers.forEach(listener => listener()); });

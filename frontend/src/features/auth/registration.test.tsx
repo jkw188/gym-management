@@ -1,14 +1,31 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ApiClient, ApiError, apiClient } from '../../api/client';
 import { AuthProvider } from './AuthProvider';
 import { LoginPage } from './LoginPage';
+import { AuthScreen } from './AuthScreen';
 import { RegisterPage } from './RegisterPage';
 import { registrationApi, type RegisterResult } from './registration.api';
 import { rolePaths } from './auth.routes';
 import type { AuthSnapshot, RoleCode } from './auth.types';
+
+it('switches login and registration inside the same illustrated screen', async () => {
+  const { container } = render(<MemoryRouter initialEntries={['/login']}><Routes>
+    <Route element={<AuthScreen />}>
+      <Route path="/login" element={<h2>Biểu mẫu đăng nhập</h2>} />
+      <Route path="/register" element={<h2>Biểu mẫu đăng ký</h2>} />
+    </Route>
+  </Routes></MemoryRouter>);
+  const photo = container.querySelector('.jk-auth-photo');
+  const nav = screen.getByRole('navigation', { name: 'Đăng nhập hoặc đăng ký' });
+  await userEvent.click(within(nav).getByRole('link', { name: 'Đăng ký' }));
+  expect(container.querySelector('.jk-auth-photo')).toBe(photo);
+  expect(container.querySelector('.jk-auth-surface')?.getAttribute('data-mode')).toBe('register');
+  expect(screen.getByRole('heading', { name: 'Biểu mẫu đăng ký' })).toBeDefined();
+  expect(screen.queryByRole('heading', { name: 'Biểu mẫu đăng nhập' })).toBeNull();
+});
 
 const password = '  Mật khẩu US-01 😀  ';
 const input = { fullName: 'Nguyễn Văn A', phone: '0901234567', password };

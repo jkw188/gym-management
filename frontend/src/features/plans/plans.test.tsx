@@ -33,7 +33,9 @@ describe('US-12 TC15: catalog and forms', () => {
     expect(screen.getByText('Đang tải danh mục…')).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Sửa / đổi trạng thái GYM_30' })).toBeTruthy();
     expect(screen.getByText('500.000 ₫')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     await user.selectOptions(screen.getByLabelText('Lọc loại gói'), 'PT');
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(plansApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'PT', page: 1 }), expect.any(AbortSignal)));
     await user.click(screen.getByRole('tab', { name: 'Chuyển đổi' }));
     expect(await screen.findByRole('button', { name: `Sửa chính sách ${policy.id}` })).toBeTruthy();

@@ -85,23 +85,32 @@ export function PaymentConfirmation({ transactionId, input, onLockedChange, onSe
     } finally { sending.current = false; if (mounted.current) setBusy(false); }
   }
 
-  if (result) return onSettled ? <p role="status">Khoản thu đã được xác nhận trong hệ thống.</p> : <SettlementSummary result={result} />;
-  return <section aria-label="Xác nhận khoản thu" aria-busy={busy}>
-    {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
-    {command ? <><p>Yêu cầu xác nhận đang được kiểm tra. Dữ liệu và khóa được giữ nguyên.</p>
-      <p>Đã gửi: {command.input.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'} · {money(command.input.amount)}</p>
-      <p>Căn cứ đã gửi: {command.input.evidenceNote}</p>
-      {command.input.bankReference && <p>Tham chiếu đã gửi: {command.input.bankReference} · Tài khoản: {command.input.receivingAccountCode}</p>}
-      {command.input.receivedAt && <p>Báo có đã đối chiếu: {timestamp(command.input.receivedAt)}</p>}
-      <p>Khóa tra cứu: {command.key}</p>
-      <button type="button" disabled={busy} onClick={() => void lookup()}>Tra cứu kết quả xác nhận</button>{' '}
-      <button type="button" disabled={busy} onClick={() => void send(command)}>Gửi lại cùng yêu cầu</button></>
-      : input && <><label><input type="checkbox" checked={accepted} disabled={busy} onChange={event => setAccepted(event.target.checked)} />
-        Tôi xác nhận đã thực nhận đủ tiền và đã đối chiếu đúng giao dịch.</label>
-        <button type="button" disabled={!accepted || busy} onClick={() => {
+  if (result) return onSettled ? <p role="status" className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>Khoản thu đã được xác nhận trong hệ thống.</p> : <SettlementSummary result={result} />;
+  if (!command && !input && !error && !notice && !observedInvoiceId) return null;
+  return <section aria-label="Xác nhận khoản thu" aria-busy={busy} style={{ marginTop: 12 }}>
+    {notice && <p role="status" className="gm-form-note">{notice}</p>}
+    {error && <p role="alert" className="gm-form-alert">{error}</p>}
+    {command ? <div className="gm-form-alert">
+      <p>Yêu cầu xác nhận đang được kiểm tra. Dữ liệu và khóa được giữ nguyên.</p>
+      <p>Đã gửi: <strong>{command.input.method === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'} · {money(command.input.amount)}</strong> — {command.input.evidenceNote}</p>
+      {command.input.bankReference && <p>Tham chiếu: {command.input.bankReference} · Tài khoản: {command.input.receivingAccountCode}</p>}
+      {command.input.receivedAt && <p>Báo có: {timestamp(command.input.receivedAt)}</p>}
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={busy} onClick={() => void lookup()}>Tra cứu kết quả</button>
+        <button type="button" className="gm-primary" disabled={busy} onClick={() => void send(command)}>Gửi lại cùng yêu cầu</button>
+      </div>
+    </div> : input && <div className="gm-form-meta" style={{ marginBottom: 0 }}>
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, fontWeight: 600, color: '#274467' }}>
+        <input type="checkbox" style={{ width: 16, height: 16, marginTop: 2, flex: 'none' }} checked={accepted} disabled={busy} onChange={event => setAccepted(event.target.checked)} />
+        Tôi xác nhận đã thực nhận đủ tiền và đã đối chiếu đúng giao dịch.
+      </label>
+      <div className="jk-dialog-actions" style={{ marginTop: 10, paddingTop: 10 }}>
+        <button type="button" className="gm-primary" disabled={!accepted || busy} onClick={() => {
           if (accepted && !sending.current) void send({ key: crypto.randomUUID(), input: { ...input } });
-        }}>Xác nhận thu tiền</button></>}
-    {busy && <p role="status">Đang xử lý xác nhận…</p>}
-    {observedInvoiceId && <InvoiceDetails id={observedInvoiceId} />}
+        }}>Xác nhận thu tiền</button>
+      </div>
+    </div>}
+    {busy && <p role="status" className="sr-only">Đang xử lý xác nhận…</p>}
+    {observedInvoiceId && <div style={{ marginTop: 10 }}><InvoiceDetails id={observedInvoiceId} /></div>}
   </section>;
 }

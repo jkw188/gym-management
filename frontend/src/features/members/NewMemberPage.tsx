@@ -1,13 +1,12 @@
-// Tầng giao diện – trang (US-09): /staff/members/new và /admin/members/new – nhân viên tạo hồ sơ hội viên tại quầy,
-// rồi liên kết tài khoản ở bước riêng sau khi đối chiếu (MemberAccountLink). Không hiện ID database cho người dùng.
 import { useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { isMemberOutcomeUnknown, MemberAccountLink, memberErrorMessage, recoverMemberOperation } from './MemberAccountLink';
 import { membersApi, type Member, type MemberInput } from './members.api';
 
 type Intent = { key: string; input: MemberInput };
 
-export function NewMemberPage() {
+export function NewMemberPage({ base, onCreated, onCancel }: { base?: string; onCreated?: () => void; onCancel?: () => void } = {}) {
   const [member, setMember] = useState<Member | null>(null);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -28,6 +27,7 @@ export function NewMemberPage() {
     try {
       const recovered = recover ? await recoverMemberOperation('MEMBER_CREATE', current.key) as Member | null : null;
       setMember(recovered ?? await membersApi.create(current.input, current.key));
+      onCreated?.();
       setStatus('Đã tạo hồ sơ hội viên. Có thể liên kết tài khoản ở bước riêng bên dưới.');
       intent.current = null; setUncertain(false);
     } catch (cause) {
@@ -48,24 +48,27 @@ export function NewMemberPage() {
     } });
   }
 
-  return <section className="auth-card member-create-page"><h2>Tạo hồ sơ hội viên tại quầy</h2>
+  return <section className="auth-card member-create-page"><h2 id="member-create-title">{base ? 'Tạo hồ sơ hội viên' : 'Tạo hồ sơ hội viên tại quầy'}</h2>
     {error && <p role="alert">{error}</p>}{status && <p role="status">{status}</p>}
     {pending && <p role="status">Đang xử lý…</p>}
     {uncertain && <div><p>Chưa xác định kết quả. Giữ nguyên dữ liệu và khóa yêu cầu trong trang này.</p>
       <button type="button" disabled={pending} onClick={() => intent.current && void run(intent.current, true)}>Tra cứu kết quả / thử lại cùng khóa</button></div>}
     {!member ? <form onSubmit={create}><fieldset disabled={pending || uncertain}>
-      <legend>Thông tin hồ sơ</legend>
+      <legend className={base ? 'sr-only' : undefined}>Thông tin hồ sơ</legend>
       <label>Họ tên *<input required minLength={2} maxLength={120} value={fullName} onChange={e => setFullName(e.target.value)} /></label>
       <label>Số điện thoại *<input required type="tel" maxLength={32} value={phone} onChange={e => { setPhone(e.target.value); setDuplicate(false); }} /></label>
       <label>Ngày sinh<input type="date" max={new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())}
         value={birthDate} onChange={e => setBirthDate(e.target.value)} /></label>
       <label>Địa chỉ<input maxLength={255} value={address} onChange={e => setAddress(e.target.value)} /></label>
-      <button type="submit" disabled={duplicate}>Tạo hồ sơ</button>
+      <div className="jk-filter-footer">
+        {onCancel && <button type="button" className="secondary" onClick={onCancel}>Quay lại</button>}
+        <button type="submit" disabled={duplicate}>{base ? 'Lưu hồ sơ' : 'Tạo hồ sơ'}</button>
+      </div>
       {duplicate && <p>Không gửi lại yêu cầu tạo. Vui lòng tra cứu hồ sơ có sẵn để tiếp tục phục vụ.</p>}
     </fieldset></form> : <>
       <dl><dt>Mã hội viên</dt><dd>{member.memberCode}</dd><dt>Họ tên</dt><dd>{member.fullName}</dd>
         <dt>Số điện thoại</dt><dd>{member.phone}</dd><dt>Tài khoản</dt><dd>{member.accountId ? 'Đã liên kết' : 'Chưa liên kết'}</dd></dl>
-      <a href={member.id}>Xem và chỉnh sửa hồ sơ</a>
+      {base ? <Link to={base + "/" + member.id}>Xem và chỉnh sửa hồ sơ</Link> : <a href={member.id}>Xem và chỉnh sửa hồ sơ</a>}
       {!member.accountId && <><h3>Liên kết tài khoản sau đối chiếu</h3>
         <MemberAccountLink key={member.version} member={member} onReloaded={setMember} onLinked={saved => {
           setMember(saved); setStatus('Đã liên kết tài khoản và lưu ghi nhận đối chiếu.');

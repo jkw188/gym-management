@@ -214,7 +214,7 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     renderPage();
     await previewThenConfirm(user);
     await screen.findByRole('region', { name: 'Kết quả đăng ký' });
-    const card = await within(region('Yêu cầu mua gói của tôi')).findByRole('article', { name: 'Gym yêu cầu cũ' });
+    const card = await within(region('Yêu cầu mua gói của tôi')).findByRole('row', { name: 'Gym yêu cầu cũ' });
     await user.click(within(card).getByRole('button', { name: 'Hủy yêu cầu' }));
     await user.type(screen.getByLabelText('Lý do hủy'), 'Chọn nhầm gói tập');
     await user.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
@@ -229,11 +229,11 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
   it('US-18-TC02: đổi account → xóa ngay dữ liệu của account cũ rồi tải lại', async () => {
     history = [historyItem('6'.repeat(24), 'Gym của A')];
     renderPage();
-    await screen.findByRole('article', { name: 'Gym của A' });
+    await screen.findByRole('row', { name: 'Gym của A' });
 
     history = [];
     switchAccount(userB);
-    expect(screen.queryByRole('article', { name: 'Gym của A' })).toBeNull();
+    expect(screen.queryByRole('row', { name: 'Gym của A' })).toBeNull();
     await waitFor(() => expect(callsTo('GET', '/me/service-sales').length).toBeGreaterThanOrEqual(2));
   });
 
@@ -377,7 +377,7 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     handlers['GET /me/transactions/:id/payment-instructions'] = () => { throw apiError(404, 'TRANSACTION_NOT_FOUND', 'Không tìm thấy giao dịch'); };
     const user = userEvent.setup();
     renderPage();
-    const card = await within(await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' })).findByRole('article', { name: 'Gym đang chờ' });
+    const card = await within(await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' })).findByRole('row', { name: 'Gym đang chờ' });
     await user.click(within(card).getByRole('button', { name: 'Xem hướng dẫn thanh toán' }));
 
     expect(await screen.findByText(/Không tìm thấy giao dịch/)).toBeDefined();
@@ -462,14 +462,14 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     renderPage();
     const list = await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' });
 
-    const own = await within(list).findByRole('article', { name: 'Gym tự đăng ký' });
+    const own = await within(list).findByRole('row', { name: 'Gym tự đăng ký' });
     expect(within(own).getByText(/Chờ xác nhận thu/)).toBeDefined();
     expect(within(own).getByRole('button', { name: 'Hủy yêu cầu' })).toBeDefined();
-    const counter = within(list).getByRole('article', { name: 'Gym mua tại quầy' });
+    const counter = within(list).getByRole('row', { name: 'Gym mua tại quầy' });
     expect(within(counter).queryByRole('button', { name: 'Hủy yêu cầu' })).toBeNull();
-    expect(within(within(list).getByRole('article', { name: 'Gym đã thanh toán' })).getByText(/Đã thanh toán/)).toBeDefined();
-    expect(within(within(list).getByRole('article', { name: 'Gym đã thanh toán' })).queryByRole('button', { name: 'Hủy yêu cầu' })).toBeNull();
-    expect(within(within(list).getByRole('article', { name: 'Gym đã hủy' })).getByText(/Đã hủy/)).toBeDefined();
+    expect(within(within(list).getByRole('row', { name: 'Gym đã thanh toán' })).getByText(/Đã thanh toán/)).toBeDefined();
+    expect(within(within(list).getByRole('row', { name: 'Gym đã thanh toán' })).queryByRole('button', { name: 'Hủy yêu cầu' })).toBeNull();
+    expect(within(within(list).getByRole('row', { name: 'Gym đã hủy' })).getByText(/Đã hủy/)).toBeDefined();
   });
 
   it('US-18-TC11: hủy cần lý do 10–500 ký tự, gửi version của server và Idempotency-Key, xong tải lại lịch sử', async () => {
@@ -481,7 +481,7 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     };
     const user = userEvent.setup();
     renderPage();
-    const card = await within(await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' })).findByRole('article', { name: 'Gym tự đăng ký' });
+    const card = await within(await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' })).findByRole('row', { name: 'Gym tự đăng ký' });
     await user.click(within(card).getByRole('button', { name: 'Hủy yêu cầu' }));
 
     await user.type(screen.getByLabelText('Lý do hủy'), '   ngắn   ');
@@ -509,7 +509,7 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     };
     const user = userEvent.setup();
     renderPage();
-    const card = await within(await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' })).findByRole('article', { name: 'Gym tự đăng ký' });
+    const card = await within(await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' })).findByRole('row', { name: 'Gym tự đăng ký' });
     await user.click(within(card).getByRole('button', { name: 'Hủy yêu cầu' }));
     await user.type(screen.getByLabelText('Lý do hủy'), 'Chọn sai ngày bắt đầu');
     const before = callsTo('GET', '/me/service-sales').length;
@@ -545,7 +545,7 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     handlers['POST /me/service-sales/:id/cancel'] = async () => { await gate.promise; return { saleId: id, transactionId, status: 'CANCELLED' }; };
     const user = userEvent.setup();
     renderPage();
-    const card = await within(await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' })).findByRole('article', { name: 'Gym tự đăng ký' });
+    const card = await within(await screen.findByRole('region', { name: 'Yêu cầu mua gói của tôi' })).findByRole('row', { name: 'Gym tự đăng ký' });
     await user.click(within(card).getByRole('button', { name: 'Hủy yêu cầu' }));
     await user.type(screen.getByLabelText('Lý do hủy'), 'Chọn sai ngày bắt đầu');
     const confirm = screen.getByRole('button', { name: 'Xác nhận hủy' });
@@ -570,7 +570,7 @@ describe('US-18 bước 4: kết quả và hướng dẫn theo trạng thái m�
   async function createThenOpenCancel(user: ReturnType<typeof userEvent.setup>) {
     await previewThenConfirm(user, { method: 'TRANSFER' });
     await screen.findByRole('region', { name: 'Hướng dẫn thanh toán' });
-    const card = await within(region('Yêu cầu mua gói của tôi')).findByRole('article', { name: 'Gym vừa tạo' });
+    const card = await within(region('Yêu cầu mua gói của tôi')).findByRole('row', { name: 'Gym vừa tạo' });
     await user.click(within(card).getByRole('button', { name: 'Hủy yêu cầu' }));
     await user.type(screen.getByLabelText('Lý do hủy'), 'Chọn sai ngày bắt đầu');
   }
@@ -654,12 +654,12 @@ describe('US-18 bước 4: kết quả và hướng dẫn theo trạng thái m�
     renderPage();
     await previewThenConfirm(user);
     await screen.findByRole('region', { name: 'Hướng dẫn thanh toán' });
-    const older = await within(region('Yêu cầu mua gói của tôi')).findByRole('article', { name: 'PT yêu cầu cũ' });
+    const older = await within(region('Yêu cầu mua gói của tôi')).findByRole('row', { name: 'PT yêu cầu cũ' });
     await user.click(within(older).getByRole('button', { name: 'Hủy yêu cầu' }));
     await user.type(screen.getByLabelText('Lý do hủy'), 'Không còn nhu cầu tập PT');
     await user.click(screen.getByRole('button', { name: 'Xác nhận hủy' }));
 
-    await within(within(region('Yêu cầu mua gói của tôi')).getByRole('article', { name: 'PT yêu cầu cũ' })).findByText(/Đã hủy/);
+    await within(within(region('Yêu cầu mua gói của tôi')).getByRole('row', { name: 'PT yêu cầu cũ' })).findByText(/Đã hủy/);
     expect(within(region('Kết quả đăng ký')).getByText(/Chờ nhân viên xác nhận thu/)).toBeDefined();
     expect(screen.getByRole('region', { name: 'Hướng dẫn thanh toán' })).toBeDefined();
   });

@@ -1,3 +1,9 @@
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { useSearchParams } from 'react-router-dom';
@@ -18,7 +24,7 @@ export function StockReceiptsPage() {
       .finally(() => { if (!controller.signal.aborted) setOpening(false); });
     return () => controller.abort();
   }, [sourceId]);
-  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 76 });
+  const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 56 });
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError('');
@@ -32,23 +38,33 @@ export function StockReceiptsPage() {
     if (opening) return; setOpening(true); setError('');
     try { setEditor(await stockReceiptsApi.detail(id)); } catch (failure) { setError(stockIssue(failure).message); } finally { setOpening(false); }
   }
-  return <section><h2>Phiếu nhập kho</h2><p>Nháp chưa cộng tồn. Chỉ ghi sổ sau khi kiểm hàng thực nhận và chứng từ nguồn.</p>
-    {editor ? <ReceiptEditor initial={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onChanged={() => setRevision(value => value + 1)} /> : <>
-      <button type="button" disabled={opening} onClick={() => setEditor('new')}>Tạo phiếu nhập</button>
-      <form className="gm-viewport-filters" onSubmit={filter}><label>Tìm mã phiếu / chứng từ<input value={q} maxLength={120} onChange={event => setQ(event.target.value)} /></label>
+  return <section><h2>Phiếu nhập kho</h2>
+    {editor && <WorkspaceDialog wide title={editor === 'new' ? 'Tạo phiếu nhập kho' : `Phiếu nhập · ${editor.code}`} onClose={() => setEditor(null)}>
+      <ReceiptEditor initial={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onChanged={() => setRevision(value => value + 1)} />
+    </WorkspaceDialog>}
+    <div className="gm-desk-list">
+      <FilterBar onSubmit={filter} onCancel={() => {
+        setStatus(query.status); setFromDate(query.fromDate); setToDate(query.toDate);
+      }}
+      search={<SearchField label="Tìm mã phiếu / chứng từ" placeholder="Mã phiếu hoặc chứng từ" value={q} maxLength={120} onChange={event => setQ(event.target.value)} />} disabled={opening}
+      actions={<><button type="button" className="secondary" title="Tải lại danh sách" disabled={loading || opening} onClick={() => setRevision(value => value + 1)}><Icon name="retry" label="Tải lại danh sách" /></button><button type="button" className="gm-primary" disabled={opening} onClick={() => setEditor('new')}>Tạo phiếu nhập</button></>}>
         <label>Trạng thái<select value={status} onChange={event => setStatus(event.target.value)}><option value="">Tất cả</option><option value="DRAFT">Nháp</option><option value="POSTED">Đã ghi sổ</option></select></label>
         <label>Từ ngày<input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} /></label>
         <label>Đến ngày<input type="date" value={toDate} onChange={event => setToDate(event.target.value)} /></label>
         <p>Để trống dùng 30 ngày gần nhất. Ngày theo Việt Nam, tối đa 366 ngày.</p>
-        <button type="submit" disabled={opening}>Lọc phiếu</button><button type="button" disabled={loading || opening} onClick={() => setRevision(value => value + 1)}>Tải lại danh sách</button></form>
-      <div className="gm-viewport-list" ref={listRef}>
-      {loading && <p role="status">Đang tải phiếu nhập…</p>}{opening && <p role="status">Đang mở phiếu…</p>}{error && <p role="alert">{error}</p>}
-      {!loading && !error && data?.items.length === 0 && <p>Không có phiếu nhập phù hợp.</p>}
-      {!loading && !error && Boolean(data?.items.length) && <table><thead><tr><th>Phiếu / chứng từ</th><th>Trạng thái</th><th>Tổng giá nhập</th><th>Ngày lập</th><th>Thao tác</th></tr></thead>
-        <tbody>{data?.items.map(row => <tr key={row.id}><td>{row.code}<br />{row.sourceReference}</td><td>{row.status === 'POSTED' ? 'Đã ghi sổ' : 'Nháp chưa cộng tồn'}</td>
-          <td>{stockMoney(row.totalCost)}</td><td>{stockDate(row.createdAt)}</td><td><button type="button" disabled={opening} onClick={() => void open(row.id)}>Mở {row.code}</button></td></tr>)}</tbody></table>}
-      <div className="pagination"><button type="button" disabled={loading || opening || query.page <= 1} onClick={() => setQuery({ ...query, page: query.page - 1 })}>Trang trước</button>
-        <span>Trang {query.page} / {data?.totalPages ?? 0}</span><button type="button" disabled={loading || opening || !data || query.page >= data.totalPages} onClick={() => setQuery({ ...query, page: query.page + 1 })}>Trang sau</button></div>
+    </FilterBar>
+      <div className="gm-viewport-list" ref={listRef} aria-busy={(loading || opening) || undefined}>
+      {loading && <p className="sr-only" role="status">Đang tải phiếu nhập…</p>}{opening && <p className="sr-only" role="status">Đang mở phiếu…</p>}{error && <p role="alert">{error}</p>}
+      {!error && <>
+        <div className="puzzler-scroll">
+          {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có phiếu nhập phù hợp.</p></PuzzlerEmpty>}
+          <table className="puzzler-table puzzler-rows-56"><thead><tr><th>Phiếu / chứng từ</th><th>Trạng thái</th><th>Tổng giá nhập</th><th>Ngày lập</th><th>Thao tác</th></tr></thead>
+            <tbody>{data?.items.map(row => <tr key={row.id}><td>{row.code}<br />{row.sourceReference}</td><td><StatusChip tone={row.status === 'POSTED' ? 'good' : 'warn'}>{row.status === 'POSTED' ? 'Đã ghi sổ' : 'Nháp chưa cộng tồn'}</StatusChip></td>
+              <td>{stockMoney(row.totalCost)}</td><td>{stockDate(row.createdAt)}</td><td><button type="button" className="gm-row-link" aria-label={`Mở ${row.code}`} disabled={opening} onClick={() => void open(row.id)}>Xem <Icon name="next" /></button></td></tr>)}<PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} /></tbody></table>
+        </div>
+        <PuzzlerPagination page={query.page} totalPages={data?.totalPages ?? 1} busy={loading || opening || !data} label="Phân trang phiếu nhập"
+          onPage={page => setQuery(current => ({ ...current, page }))} />
+      </>}
     </div>
-    </>}</section>;
+    </div></section>;
 }

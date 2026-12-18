@@ -36,6 +36,7 @@ export function OrderCancellation({ order, own = false, disabled = false, allowe
   const busy = useRef(false);
   // Cửa sổ hủy đang mở hay không (chỉ dùng khi dialog = true).
   const [open, setOpen] = useState(false);
+  const [lateOpen, setLateOpen] = useState(false);
   // Cửa sổ đang mở thì nhấn Esc để đóng (trừ lúc đang gửi); đóng rồi thì gỡ bộ nghe phím.
   useEffect(() => {
     if (!open) return;
@@ -109,33 +110,51 @@ export function OrderCancellation({ order, own = false, disabled = false, allowe
     <button type="submit" disabled={!checked || reason.trim().length < REASON_MIN || pending || disabled || denied}>Xác nhận hủy đơn</button>
   </form>;
 
-  return <section aria-label="Hủy và đối soát đơn" aria-busy={pending}>
+  const canRecordLate = !own && order.status === 'CANCELLED' && order.reservationState === 'RELEASED' && order.transactionStatus === 'CANCELLED' && order.refunds.length === 0;
+  const lateForm = <form onSubmit={late}>
+    <div className="modal-head">
+      <h3>Ghi chuyển khoản đến muộn</h3>
+      <button type="button" className="secondary" disabled={pending} onClick={() => setLateOpen(false)}>Đóng</button>
+    </div>
+    <p className="gm-form-note">Chỉ ghi một khoản chuyển đủ tiền có chứng từ ngân hàng thật. Đơn vẫn giữ trạng thái hủy và tạo nghĩa vụ chờ hoàn.</p>
+    <div className="gm-form-grid">
+      <div className="gm-form-field"><label>Số tiền chuyển *<input required pattern="[0-9]{1,12}" value={receipt.amount} onChange={event => setReceipt({ ...receipt, amount: event.target.value })} /></label></div>
+      <div className="gm-form-field"><label>Mã tài khoản nhận *<input required maxLength={40} pattern="[A-Z0-9_-]+" value={receipt.receivingAccountCode} onChange={event => setReceipt({ ...receipt, receivingAccountCode: event.target.value })} /></label></div>
+      <div className="gm-form-field"><label>Tham chiếu ngân hàng *<input required maxLength={100} value={receipt.bankReference} onChange={event => setReceipt({ ...receipt, bankReference: event.target.value })} /></label></div>
+      <div className="gm-form-field"><label>Thời điểm báo có (VN) *<input type="datetime-local" required value={receipt.receivedAt} onChange={event => setReceipt({ ...receipt, receivedAt: event.target.value })} /></label></div>
+      <div className="gm-form-field gm-form-wide"><label>Căn cứ đối soát *<textarea required minLength={10} maxLength={500} value={receipt.evidenceNote} onChange={event => setReceipt({ ...receipt, evidenceNote: event.target.value })} /></label></div>
+      <div className="gm-form-field gm-form-wide"><label><input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />Tôi đã đối chiếu chứng từ khoản chuyển thực tế</label></div>
+    </div>
+    <div className="jk-dialog-actions">
+      <button type="button" className="secondary" disabled={pending} onClick={() => setLateOpen(false)}>Quay lại</button>
+      <button type="submit" disabled={!checked || pending || disabled || denied}>Ghi khoản muộn</button>
+    </div>
+  </form>;
+
+  if (dialog && !command && !showCancelForm && !canRecordLate && !error && !notice) return null;
+
+  return <section aria-label="Hủy và đối soát đơn" aria-busy={pending} style={dialog ? { display: 'contents' } : undefined}>
     {/* Khi form nằm trong cửa sổ đang mở thì lỗi hiện trong cửa sổ, không hiện ở đây (bị nền tối che). */}
-    {error && !(dialog && open && showCancelForm && !command) && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    {command ? <><p>Chưa xác định kết quả. Giữ nguyên khóa {command.key}; tra cứu chưa thấy không chứng minh yêu cầu thất bại. Không tạo khoản thu hoặc nghĩa vụ hoàn khác.</p>
-      <button type="button" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả hủy / khoản muộn</button>
-      <button type="button" disabled={pending || denied || disabled} onClick={() => void send(command)}>Gửi lại cùng yêu cầu hủy / khoản muộn</button></>
+    {error && !(dialog && open && showCancelForm && !command) && <p role="alert" className="gm-form-alert" style={{ flexBasis: '100%' }}>{error}</p>}
+    {notice && <p role="status" className="gm-form-note" style={{ flexBasis: '100%' }}>{notice}</p>}
+    {command ? <div className="gm-form-alert" style={{ flexBasis: '100%' }}><p>Chưa xác định kết quả. Giữ nguyên khóa <strong>{command.key}</strong>.</p>
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>Tra cứu kết quả</button>
+        <button type="button" className="gm-primary" disabled={pending || denied || disabled} onClick={() => void send(command)}>Gửi lại</button>
+      </div></div>
       : <>
         {showCancelForm && !dialog && cancelForm}
-        {/* Cách hiển thị cửa sổ nổi: nút "Hủy đơn" mở form giữa màn hình; đóng bằng nút ✕ hoặc phím Esc, không đóng khi bấm nền tối. */}
-        {showCancelForm && dialog && <button type="button" className="cancel-open" disabled={disabled || denied} onClick={() => { setError(''); setOpen(true); }}>Hủy đơn</button>}
+        {showCancelForm && dialog && <button type="button" className="danger" disabled={disabled || denied} onClick={() => { setError(''); setOpen(true); }}>Hủy đơn</button>}
         {showCancelForm && dialog && open && <div className="modal-backdrop">
           <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby={`cancel-title-${order.id}`}>{cancelForm}</div>
         </div>}
-        {order.status === 'COMPLETED' && <p>Đơn đã bàn giao; hủy không còn khả dụng. Cần xử lý theo quy trình trả hàng.</p>}
-        {!own && order.status === 'CANCELLED' && order.reservationState === 'RELEASED' && order.transactionStatus === 'CANCELLED' && order.refunds.length === 0 && <form onSubmit={late}>
-          <h4>Ghi nhận khoản chuyển muộn</h4><p>Chỉ một khoản chuyển đủ tiền, có chứng từ ngân hàng thật. Thời điểm báo có theo giờ Việt Nam, có thể trước lúc hủy. Đơn vẫn hủy và không có chứng từ bán mới.</p>
-          <label>Số tiền chuyển<input required pattern="[0-9]{1,12}" value={receipt.amount} onChange={event => setReceipt({ ...receipt, amount: event.target.value })} /></label>
-          <label>Mã tài khoản nhận<input required maxLength={40} pattern="[A-Z0-9_-]+" value={receipt.receivingAccountCode} onChange={event => setReceipt({ ...receipt, receivingAccountCode: event.target.value })} /></label>
-          <label>Tham chiếu ngân hàng<input required maxLength={100} value={receipt.bankReference} onChange={event => setReceipt({ ...receipt, bankReference: event.target.value })} /></label>
-          <label>Thời điểm báo có (Việt Nam)<input type="datetime-local" required value={receipt.receivedAt} onChange={event => setReceipt({ ...receipt, receivedAt: event.target.value })} /></label>
-          <label>Căn cứ đối soát<textarea required minLength={10} maxLength={500} value={receipt.evidenceNote} onChange={event => setReceipt({ ...receipt, evidenceNote: event.target.value })} /></label>
-          <label><input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />Tôi đã đối chiếu chứng từ khoản chuyển thực tế</label>
-          <button type="submit" disabled={!checked || pending || disabled || denied}>Ghi khoản muộn và nghĩa vụ chờ hoàn</button>
-        </form>}
+        {canRecordLate && dialog && <button type="button" className="secondary" disabled={disabled || denied} onClick={() => { setError(''); setLateOpen(true); }}>Ghi chuyển khoản muộn</button>}
+        {canRecordLate && dialog && lateOpen && <div className="modal-backdrop">
+          <div className="modal-card" role="dialog" aria-modal="true" aria-label="Ghi chuyển khoản đến muộn">{lateForm}</div>
+        </div>}
+        {canRecordLate && !dialog && lateForm}
       </>}
-    {!own && <p>Yêu cầu bị từ chối hoặc lỗi mạng không chứng minh chưa nhận tiền. Khoản thiếu, thừa hoặc chuyển lần hai cần đối soát tại quầy; không đổi tham chiếu để vượt lỗi.</p>}
-    {pending && <p role="status">Đang xử lý hủy / đối soát…</p>}
+    {pending && <p role="status" className="sr-only">Đang xử lý hủy / đối soát…</p>}
   </section>;
 }
 export const refundLabel = (status: string) => ({ PENDING: 'Chờ hoàn', FAILED: 'Thực chi thất bại, cần đối soát', SUCCEEDED: 'Đã hoàn', NONE: 'Không có nghĩa vụ hoàn' })[status] ?? status;

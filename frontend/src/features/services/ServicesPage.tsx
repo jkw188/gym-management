@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
+import { FilterBar } from '../../components/FilterBar';
 import { Icon } from '../../components/Icon';
+import { PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { formatVnd } from '../../utils/money';
 import { servicesApi, type PublicPlan, type PublicPlanPage } from './services.api';
 import { PlanImage } from './PlanImage';
@@ -41,7 +45,7 @@ export function ServicesPage() {
   const [maxPrice, setMaxPrice] = useState('');
   const [page, setPage] = useState(1);
   // Tăng số này để tải lại danh sách với đúng bộ lọc hiện tại (nút "Thử lại", detail 404).
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 310, headerHeight: 20, grid: { minWidth: 260, gap: 16 } });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 244, grid: { minWidth: 205, gap: 12 } });
   const [reloadCount, setReloadCount] = useState(0);
 
   const [data, setData] = useState<PublicPlanPage | null>(null);
@@ -61,19 +65,21 @@ export function ServicesPage() {
   const detailButtons = useRef(new Map<string, HTMLButtonElement>());
   const detailHeading = useRef<HTMLHeadingElement>(null);
 
+  // Bộ lọc nháp trong popup Bộ lọc.
+  const [draftKind, setDraftKind] = useState('');
+  const [draftMin, setDraftMin] = useState('');
+  const [draftMax, setDraftMax] = useState('');
+
   // US-13-TC12: debounce 300ms – gõ nhanh "Gym" chỉ gửi một request q=Gym.
   useEffect(() => {
     const timer = setTimeout(() => {
       const nextQ = searchText.trim();
-      // Không có gì thay đổi (ví dụ chỉ thêm khoảng trắng) thì không gửi request thừa.
-      if (nextQ === q && minText === minPrice && maxText === maxPrice) return;
+      if (nextQ === q) return;
       startNewFilter();
       setQ(nextQ);
-      setMinPrice(minText);
-      setMaxPrice(maxText);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchText, minText, maxText, q, minPrice, maxPrice]);
+  }, [searchText, q]);
 
   // Tải danh sách mỗi khi bộ lọc đã chốt, trang đổi hoặc bấm tải lại.
   useEffect(() => {
@@ -158,92 +164,90 @@ export function ServicesPage() {
     if (planId) detailButtons.current.get(planId)?.focus();
   }
 
-  return <section className="auth-card classes-page">
+  return <section className="auth-card classes-page jk-catalog-page">
     <h1>Gói dịch vụ</h1>
     <p>Giá và quyền lợi hiện tại của các gói GYM/PT. Trang này chỉ để xem, chưa giữ giá hay giữ chỗ.</p>
 
-    {/* Bộ lọc: loại áp dụng ngay; tìm kiếm và giá chờ 300ms sau khi ngừng gõ. */}
-    <div className="toolbar">
-      <label>Loại gói
-        <select value={kind} onChange={event => changeKind(event.target.value)}>
-          <option value="">Tất cả</option>
-          <option value="GYM">Gym</option>
-          <option value="PT">PT</option>
-        </select>
-      </label>
-      <label>Giá từ (VND)
-        <input inputMode="numeric" maxLength={12} value={minText} onChange={event => setMinText(digitsOnly(event.target.value))} />
-      </label>
-      <label>Giá đến (VND)
-        <input inputMode="numeric" maxLength={12} value={maxText} onChange={event => setMaxText(digitsOnly(event.target.value))} />
-      </label>
-      <label>Tìm dịch vụ
-        <input type="search" maxLength={120} value={searchText} onChange={event => setSearchText(event.target.value)} />
-      </label>
-    </div>
-
     {notice && <p className="form-error" role="alert">{notice}</p>}
 
-    {loading && <p>Đang tải danh mục...</p>}
+    <div className="gm-desk-list">
+      <FilterBar title="Bộ lọc gói dịch vụ"
+        onOpen={() => { setDraftKind(kind); setDraftMin(minText); setDraftMax(maxText); }}
+        onSubmit={(event, fromDialog) => {
+          event.preventDefault();
+          startNewFilter();
+          setQ(searchText.trim());
+          if (fromDialog) {
+            setKind(draftKind);
+            setMinText(draftMin); setMaxText(draftMax);
+            setMinPrice(draftMin); setMaxPrice(draftMax);
+          }
+        }}
+        search={<SearchField label="Tìm dịch vụ" placeholder="Nhập tên hoặc mã gói tập" maxLength={120} value={searchText} onChange={event => setSearchText(event.target.value)} />}>
+        <label className="jk-filter-wide">Loại gói
+          <select value={draftKind} onChange={event => setDraftKind(event.target.value)}>
+            <option value="">Tất cả</option>
+            <option value="GYM">Gym</option>
+            <option value="PT">PT</option>
+          </select>
+        </label>
+        <label>Giá từ (VND)
+          <input inputMode="numeric" maxLength={12} placeholder="0" value={draftMin} onChange={event => setDraftMin(digitsOnly(event.target.value))} />
+        </label>
+        <label>Giá đến (VND)
+          <input inputMode="numeric" maxLength={12} placeholder="Không giới hạn" value={draftMax} onChange={event => setDraftMax(digitsOnly(event.target.value))} />
+        </label>
+      </FilterBar>
 
-    <div className="gm-viewport-list" ref={listRef}>
-    {/* US-13-TC11: lỗi DB/mạng có nút thử lại, giữ nguyên bộ lọc; không hiện danh mục rỗng hay giá 0.
-        US-13-TC06: lỗi 400 (vd giá từ > giá đến) chỉ hiện lý do, không có nút thử lại. */}
-    {listError && <div className="form-error" role="alert"><p>{listError}</p>
-      {listRetry && <button type="button" onClick={() => setReloadCount(count => count + 1)}><Icon name="retry" label="Thử lại" /></button>}</div>}
+      <div className="gm-viewport-list" ref={listRef}>
+      {loading && <p>Đang tải danh mục...</p>}
+      {listError && <div className="form-error" role="alert"><p>{listError}</p>
+        {listRetry && <button type="button" onClick={() => setReloadCount(count => count + 1)}><Icon name="retry" label="Thử lại" /></button>}</div>}
 
-    {/* US-13-TC07: không có kết quả. */}
-    {data && data.items.length === 0 && <p>Không tìm thấy dịch vụ phù hợp</p>}
+      {data && data.items.length === 0 && <p>Không tìm thấy dịch vụ phù hợp.</p>}
 
-    {/* US-13-TC07: giữ đúng thứ tự server trả (name rồi _id). US-13-TC08: dữ liệu hiển thị bằng {} nên luôn là chữ. */}
-    {data && data.items.length > 0 && <ul aria-label="Danh sách dịch vụ" className="class-list">
-      {/* Danh sách dạng hàng (DESIGN.md): không ảnh minh họa trong hàng; ảnh chỉ còn ở vùng chi tiết. */}
-      {data.items.map(plan => <li data-list-row key={plan.id} className="shift-item">
-        <strong>{plan.name}</strong>
-        <span>{formatVnd(plan.price)}</span>
-        <span>{plan.durationDays} ngày</span>
-        {plan.kind === 'PT' && <span>{sessionsText(plan)}</span>}
-        <div className="shift-item-actions">
-          <button type="button" className="secondary" onClick={() => openDetail(plan.id)}
-            ref={node => { if (node) detailButtons.current.set(plan.id, node); else detailButtons.current.delete(plan.id); }}>
-            Xem chi tiết
-          </button>
-        </div>
-      </li>)}
-    </ul>}
+      {data && data.items.length > 0 && <ul aria-label="Danh sách dịch vụ" className="jk-catalog-grid">
+        {data.items.map(plan => <li data-list-row key={plan.id} className="jk-program jk-catalog-plan">
+          <PlanImage kind={plan.kind} />
+          <h3>{plan.name}</h3>
+          <p>{plan.durationDays} ngày{plan.kind === 'PT' && <> · {sessionsText(plan)}</>}</p>
+          <strong>{formatVnd(plan.price)}</strong>
+          <div>
+            <button type="button" className="secondary" onClick={() => openDetail(plan.id)}
+              ref={node => { if (node) detailButtons.current.set(plan.id, node); else detailButtons.current.delete(plan.id); }}>
+              Xem chi tiết
+            </button>
+          </div>
+        </li>)}
+      </ul>}
 
-    {data && data.totalPages > 1 && <div className="pagination">
-      {data.page > 1 && <button type="button" className="secondary" onClick={() => changePage(page - 1)}><Icon name="prev" label="Trang trước" /></button>}
-      <span>Trang {data.page}/{data.totalPages}</span>
-      {data.page < data.totalPages && <button type="button" className="secondary" onClick={() => changePage(page + 1)}><Icon name="next" label="Trang sau" /></button>}
-    </div>}
+      {data && data.totalPages > 1 && <PuzzlerPagination page={data.page} totalPages={data.totalPages} label="Phân trang dịch vụ" onPage={changePage} />}
+      </div>
     </div>
 
-    {/* US-13-F05: đang chờ GET chi tiết thì báo để người dùng biết đã bấm. */}
-    {detailLoading && <p role="status">Đang tải chi tiết...</p>}
+    {detailLoading && <p className="sr-only" role="status">Đang tải chi tiết...</p>}
 
-    {selected && <section aria-label="Chi tiết dịch vụ" className="auth-card plan-detail-layout">
-      {/* Ảnh gói ở cột trái, thông tin gói ở cột phải. */}
-      <PlanImage kind={selected.kind} />
-      <div className="plan-detail-info">
-        {/* Trang có h1 "Gói dịch vụ" nên tiêu đề vùng chi tiết là h2, không nhảy bậc. */}
-        <h2 ref={detailHeading} tabIndex={-1}>{selected.name}</h2>
-        {/* Nhãn và giá trị nằm cùng một hàng (lưới 2 cột) cho gọn. */}
-        <dl className="class-detail plan-detail-grid">
-          <dt>Mã gói</dt><dd>{selected.code}</dd>
-          <dt>Giá</dt><dd>{formatVnd(selected.price)}</dd>
-          <dt>Thời hạn</dt><dd>{selected.durationDays} ngày</dd>
-          {selected.kind === 'PT' && <><dt>Số buổi</dt><dd>{sessionsText(selected)}</dd></>}
-          {/* US-13-TC08: quyền lợi hiện dạng chữ, không chèn HTML. */}
-          <dt>Quyền lợi</dt><dd className="plan-benefits">{selected.benefits}</dd>
-        </dl>
-        {/* US-13-TC10: chỉ hướng dẫn, không gọi API bán hàng/thanh toán. */}
-        {showGuide && <p>Vui lòng đến quầy lễ tân để nhân viên tư vấn và đăng ký gói tại quầy. Giá sẽ được kiểm tra lại khi đăng ký.</p>}
-        <div className="user-actions">
-          <button type="button" onClick={() => setShowGuide(true)}>Hướng dẫn đăng ký</button>
-          <button type="button" className="secondary" onClick={closeDetail}>Quay lại danh mục</button>
+    {selected && <WorkspaceDialog wide title={selected.name} onClose={closeDetail}>
+      <div className="gm-dialog-split">
+        <div className="gm-dialog-col" style={{ maxWidth: 260 }}>
+          <PlanImage kind={selected.kind} />
+        </div>
+        <div className="gm-dialog-col">
+          <h3 ref={detailHeading} tabIndex={-1} className="sr-only">{selected.name}</h3>
+          <dl className="gm-facts">
+            <div><dt>Mã gói</dt><dd>{selected.code}</dd></div>
+            <div><dt>Giá</dt><dd>{formatVnd(selected.price)}</dd></div>
+            <div><dt>Thời hạn</dt><dd>{selected.durationDays} ngày</dd></div>
+            {selected.kind === 'PT' && <div><dt>Số buổi</dt><dd>{sessionsText(selected)}</dd></div>}
+            <div className="gm-facts-wide"><dt>Quyền lợi</dt><dd className="plan-benefits" style={{ fontWeight: 500, whiteSpace: 'pre-wrap' }}>{selected.benefits}</dd></div>
+          </dl>
+          {showGuide && <p className="gm-form-note" style={{ marginTop: 10 }}>Vui lòng đến quầy lễ tân để nhân viên tư vấn và đăng ký gói tại quầy. Giá sẽ được kiểm tra lại khi đăng ký.</p>}
         </div>
       </div>
-    </section>}
+      <div className="jk-dialog-actions">
+        <button type="button" className="gm-primary" onClick={() => setShowGuide(true)}>Hướng dẫn đăng ký</button>
+        <button type="button" className="secondary" onClick={closeDetail}>Đóng</button>
+      </div>
+    </WorkspaceDialog>}
   </section>;
 }

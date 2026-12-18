@@ -1,6 +1,10 @@
 // Tầng giao diện – trang (US-30 bước 3): trang /trainer/trainees – PT tìm học viên của mình, xem lịch với mình và gói liên quan.
 // Chỉ hiển thị số liệu server trả (quota, đã dùng, giữ chỗ, còn lại); không có nút hoàn tất buổi hay nhận xét (thuộc S07).
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { SearchField } from "../../components/SearchField";
+import { useViewportList } from "../../components/useViewportList";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { ApiError, apiClient } from '../../api/client';
 import { formatAsOf, formatDate, formatRange, STATUS_LABELS } from '../pt-bookings/pt-booking-format';
 import {
@@ -29,7 +33,7 @@ export function TraineesPage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   const accountId = auth.status === 'authenticated' ? auth.user?.id : undefined;
   return <section className="auth-card trainees">
-    <h2>Học viên của tôi</h2>
+    <h2 className="sr-only">Học viên của tôi</h2>
     {accountId ? <TraineesContent key={accountId} /> : <p>Vui lòng đăng nhập để xem học viên.</p>}
   </section>;
 }
@@ -37,13 +41,21 @@ export function TraineesPage() {
 function TraineesContent() {
   const [searchText, setSearchText] = useState('');
   const [params, setParams] = useState<ListParams>({ q: '', page: 1 });
+  const { listRef, limit, ready } = useViewportList(
+    () => setParams(current => current.page === 1 ? current : { ...current, page: 1 }),
+    { rowHeight: 42, headerHeight: 39 }
+  );
   const [list, setList] = useState<TraineeListPage | null>(null);
   const [listError, setListError] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setParams(current => current.q === searchText ? current : { q: searchText, page: 1 }), 280);
+    return () => clearTimeout(timer);
+  }, [searchText]);
 
   const [detail, setDetail] = useState<DetailData | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<DetailError>(null);
-  // Học viên đang mở chi tiết: phần chi tiết hiện ngay dưới thẻ của học viên này. null = không mở ai.
+  // Học viên đang mở chi tiết.
   const [openMemberId, setOpenMemberId] = useState<string | null>(null);
   // Kết quả tải cũ về muộn (đã tìm/mở học viên khác) thì bỏ qua.
   const latestList = useRef(0);
@@ -51,20 +63,21 @@ function TraineesContent() {
 
   // US-30-TC12: GET /me/trainees theo từ khóa và trang đang chọn.
   useEffect(() => {
+    if (!ready) return;
     const loadNumber = ++latestList.current;
     setList(null);
     setListError('');
-    traineesApi.list(params.q, params.page).then(
+    traineesApi.list(params.q, params.page, limit).then(
       page => { if (loadNumber === latestList.current) setList(page); },
       // Lỗi mạng/503 hiện như lỗi kèm "Thử lại", KHÔNG hiện như danh sách trống.
       error => { if (loadNumber === latestList.current) setListError(errorMessage(error, 'Không tải được danh sách học viên.')); },
     );
-  }, [params]);
+  }, [params, ready, limit]);
 
   // Tìm luôn quay về trang 1. q gửi nguyên văn, server tự trim và tìm literal.
   function search(event: FormEvent) {
     event.preventDefault();
-    setParams({ q: searchText, page: 1 });
+    setParams(current => current.q === searchText && current.page === 1 ? current : { q: searchText, page: 1 });
   }
 
   // US-30-TC09: mỗi lần mở chi tiết đều hỏi lại server; quan hệ hết thì server trả 404, không dựa vào dữ liệu cũ.
@@ -108,56 +121,52 @@ function TraineesContent() {
     setDetailLoading(false);
   }
 
-  // Bấm "Xem chi tiết" của học viên đang mở thì đóng lại; bấm học viên khác thì mở người đó.
-  function toggleDetail(memberId: string) {
-    if (openMemberId === memberId) closeDetail();
-    else void openDetail(memberId);
-  }
+  const selected = list?.items.find(item => item.memberId === openMemberId);
 
   return <>
-    <form onSubmit={search} className="trainees-search">
-      <label htmlFor="trainee-search">Tìm học viên</label>
-      <input id="trainee-search" value={searchText} maxLength={120} onChange={event => setSearchText(event.target.value)} />
-      <button type="submit"><Icon name="search" label="Tìm" /></button>
+    <form onSubmit={search} className="jk-screen-bar jk-trainees-search">
+      <SearchField hideLabel id="trainee-search" label="Tìm học viên" placeholder="Tìm theo mã hoặc tên học viên" value={searchText} maxLength={120} onChange={event => setSearchText(event.target.value)} />
     </form>
 
     <section aria-labelledby="trainee-list-title">
-      <h3 id="trainee-list-title">Danh sách học viên</h3>
+      <h3 id="trainee-list-title" className="sr-only">Danh sách học viên</h3>
       {listError && <div role="alert">
         <p>{listError}</p>
         <button type="button" onClick={() => setParams({ ...params })}><Icon name="retry" label="Thử lại" /></button>
       </div>}
-      {!list && !listError && <p>Đang tải danh sách học viên...</p>}
-      {/* US-30-TC04: account PT chưa có hồ sơ PT là trạng thái bình thường, không phải lỗi. */}
-      {list && !list.profileLinked && <p>Tài khoản của bạn chưa được liên kết hồ sơ PT nên chưa có học viên.</p>}
-      {list && list.profileLinked && list.items.length === 0 && <p>Danh sách học viên trống</p>}
-      {list?.items.map(item => <Fragment key={item.memberId}>
-        {/* Thẻ một hàng: tên + mã bên trái, số buổi và buổi sắp tới ở giữa, nút bên phải. */}
-        <article aria-label={item.fullName} className={openMemberId === item.memberId ? 'trainee-row is-open' : 'trainee-row'}>
-          <div className="trainee-row-name">
-            {/* US-30-TC08: tên hiện như chữ thường (React tự thoát HTML). */}
-            <strong>{item.fullName}</strong>
-            <span className="trainee-muted">{item.memberCode}</span>
-          </div>
-          <div className="trainee-row-info">
-            <span>Số buổi với tôi: {item.relatedBookingCount}</span>
-            <span className="trainee-muted">{item.nextBookingAt ? `Buổi sắp tới: ${formatAsOf(item.nextBookingAt)}` : 'Chưa có buổi sắp tới'}</span>
-          </div>
-          <button type="button" aria-expanded={openMemberId === item.memberId} onClick={() => toggleDetail(item.memberId)}>Xem chi tiết</button>
-        </article>
-        {/* Phần chi tiết hiện NGAY DƯỚI thẻ học viên vừa bấm (không xuống cuối trang). Đang tải, lỗi, chi tiết đều ở đây. */}
-        {openMemberId === item.memberId && <div className="trainee-detail-panel">
+      {!list && !listError && <p className="sr-only" role="status">Đang tải danh sách học viên...</p>}
+      {!listError && <div ref={listRef}>
+      <div className="puzzler-shell" aria-busy={(!list && !listError) || undefined}>
+      <div className="puzzler-scroll">
+        {/* US-30-TC04: account PT chưa có hồ sơ PT là trạng thái bình thường, không phải lỗi. */}
+        {list && !list.profileLinked && <PuzzlerEmpty><p>Tài khoản của bạn chưa được liên kết hồ sơ PT nên chưa có học viên.</p></PuzzlerEmpty>}
+        {list && list.profileLinked && list.items.length === 0 && <PuzzlerEmpty><p>Danh sách học viên trống</p></PuzzlerEmpty>}
+        <table className="puzzler-table">
+        <thead><tr><th scope="col">Họ tên</th><th scope="col">Mã hội viên</th><th scope="col">Buổi tới</th><th scope="col">Hoàn tất gần nhất</th><th scope="col">Số buổi</th><th scope="col">Thao tác</th></tr></thead>
+        <tbody>{list?.items.map(item =>
+          <tr key={item.memberId} aria-label={item.fullName}>
+            <td className="jk-wrap-cell"><strong>{item.fullName}</strong></td><td>{item.memberCode}</td>
+            <td>{item.nextBookingAt ? formatAsOf(item.nextBookingAt) : 'Chưa có buổi sắp tới'}</td>
+            <td>{item.lastCompletedAt ? formatAsOf(item.lastCompletedAt) : '—'}</td>
+            <td>{item.relatedBookingCount}</td>
+            <td><button type="button" className="gm-row-link" aria-label={`Xem chi tiết ${item.fullName}`} aria-haspopup="dialog" onClick={() => void openDetail(item.memberId)}>Xem <Icon name="next" /></button></td>
+          </tr>)}
+          <PuzzlerBlanks columns={6} count={(limit ?? 5) - (list?.items.length ?? 0)} loading={!list && !listError} />
+        </tbody></table>
+      </div>
+      <PuzzlerPagination page={list?.page ?? params.page} totalPages={list?.totalPages ?? 1} busy={!list} label="Phân trang học viên"
+        onPage={page => setParams(current => ({ ...current, page }))} />
+      </div>
+      </div>}
+    </section>
+    {openMemberId && <WorkspaceDialog title={selected ? `${selected.fullName} · ${selected.memberCode}` : 'Chi tiết học viên'} onClose={closeDetail}>
           {detailLoading && <p>Đang tải chi tiết học viên...</p>}
           {detailError && <div role="alert">
             <p>{detailError.text}</p>
             {detailError.retryMemberId && <button type="button" onClick={retryDetail}><Icon name="retry" label="Thử lại" /></button>}
           </div>}
           {detail && <TraineeDetailView data={detail} />}
-        </div>}
-      </Fragment>)}
-      <div className="pagination">{list && list.page > 1 && <button type="button" onClick={() => setParams({ ...params, page: params.page - 1 })}><Icon name="prev" label="Trang trước" /></button>}
-      {list && list.totalPages > list.page && <button type="button" onClick={() => setParams({ ...params, page: params.page + 1 })}><Icon name="next" label="Trang sau" /></button>}</div>
-    </section>
+    </WorkspaceDialog>}
   </>;
 }
 

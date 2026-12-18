@@ -1,7 +1,11 @@
+import { FilterBar } from '../../components/FilterBar';
+import { StatusChip } from '../../components/StatusChip';
 // Tầng giao diện – trang (US-27 bước 3, US-28 bước 4, US-29 bước 3): trang /member/pt-bookings – lịch PT riêng của Member, chọn PT/ngày/gói
 // để xem slot trống và đặt slot sau bảng xác nhận; tự hủy buổi BOOKED khi server báo còn hạn (US-29).
 // Quota, asOf, bookable, cancelAllowed lấy nguyên từ server, React không tự tính (US-27-TC12, US-29-TC02).
 // US-65 bước 3: nút "Đánh giá"/"Xem đánh giá" theo reviewState của server; form đánh giá nằm ở PtReviewPanel.
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { useViewportList, withListLimit } from "../../components/useViewportList";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -76,26 +80,27 @@ const CANCEL_CONFLICT_LABELS: Record<string, string> = {
 
 // ---------- Vùng "Lịch của tôi" ----------
 
-function BookingCard({ booking, onCancel, onReview }: {
+function BookingRow({ booking, onCancel, onReview }: {
   booking: MyPtBooking;
   onCancel: (booking: MyPtBooking) => void;
   onReview: (booking: MyPtBooking, mode: ReviewMode) => void;
 }) {
-  // Một hàng: PT + trạng thái | ngày giờ | địa điểm | hạn hủy, nút (màn hẹp tự xuống hàng).
-  return <article className={`pt-booking-card status-${booking.status.toLowerCase()}`}
+  return <tr className={`status-${booking.status.toLowerCase()}`}
     aria-label={`Buổi PT ${formatDate(booking.startAt)} ${formatRange(booking.startAt, booking.endAt)}`}>
-    <p className="pt-booking-who"><strong>{booking.trainerName}</strong> <span>{STATUS_LABELS[booking.status]}</span></p>
-    <p className="pt-booking-when">{formatDate(booking.startAt)} · {formatRange(booking.startAt, booking.endAt)}</p>
-    <p className="pt-booking-where">{booking.location}</p>
+    <td>{formatDate(booking.startAt)} · {formatRange(booking.startAt, booking.endAt)}</td>
+    <td><strong>{booking.trainerName}</strong><small className="jk-table-date">{booking.location}</small></td>
+    <td><StatusChip tone={booking.status === 'COMPLETED' ? 'good' : booking.status === 'CANCELLED' ? 'bad' : 'info'}>{STATUS_LABELS[booking.status]}</StatusChip></td>
+    <td>
     {/* US-29-TC01, TC02: chỉ buổi BOOKED mới nói tới hủy. cancelAllowed lấy từ server, không tự tính lại bằng đồng hồ máy. */}
     {booking.status === 'BOOKED' && (booking.cancelAllowed
       ? <p className="pt-booking-action"><small>Hạn hủy: {formatCancelDeadline(booking.startAt)}</small>{' '}
-        <button type="button" className="secondary" onClick={() => onCancel(booking)}>Hủy lịch</button></p>
+        <button type="button" className="gm-row-link" onClick={() => onCancel(booking)}>Hủy lịch <Icon name="next" /></button></p>
       : <p className="pt-booking-action hint">Đã quá hạn tự hủy. Vui lòng liên hệ quầy để được hỗ trợ.</p>)}
     {/* US-65-TC04, TC07: nút đánh giá theo reviewState của server; không tự suy từ status hay gói còn hạn. */}
-    {booking.reviewState === 'ELIGIBLE' && <p className="pt-booking-action"><button type="button" onClick={() => onReview(booking, 'create')}>Đánh giá</button></p>}
-    {booking.reviewState === 'SUBMITTED' && <p className="pt-booking-action"><button type="button" onClick={() => onReview(booking, 'view')}>Xem đánh giá</button></p>}
-  </article>;
+    {booking.reviewState === 'ELIGIBLE' && <p className="pt-booking-action"><button type="button" className="gm-row-link" onClick={() => onReview(booking, 'create')}>Đánh giá <Icon name="next" /></button></p>}
+    {booking.reviewState === 'SUBMITTED' && <p className="pt-booking-action"><button type="button" className="gm-row-link" onClick={() => onReview(booking, 'view')}>Xem đánh giá <Icon name="next" /></button></p>}
+    </td>
+  </tr>;
 }
 
 // ---------- Trang ----------
@@ -105,7 +110,13 @@ export function PtBookingsPage() {
 
   // Lịch riêng và bộ lọc.
   const [filter, setFilter] = useState<BookingFilter>({ fromDate: '', toDate: '', status: '', page: 1 });
+  const [draftFilter, setDraftFilter] = useState(filter);
+  const { listRef, limit, ready } = useViewportList(
+    () => setFilter(current => current.page === 1 ? current : { ...current, page: 1 }),
+    { rowHeight: 76, headerHeight: 39 }
+  );
   const [bookings, setBookings] = useState<{ memberLinked: boolean; items: MyPtBooking[]; total: number; totalPages: number } | null>(null);
+  const [bookingsLoading, setBookingsLoading] = useState(true);
   const [bookingsError, setBookingsError] = useState('');
 
   // Danh mục PT và gói PT dùng được.
@@ -154,17 +165,20 @@ export function PtBookingsPage() {
   const latestAvailability = useRef(0);
 
   const loadBookings = useCallback(async () => {
-    if (!accountId) return;
+    if (!accountId || !ready) return;
     const loadNumber = ++latestBookings.current;
+    setBookingsLoading(true);
     setBookingsError('');
     try {
-      const result = await ptBookingsApi.listBookings(filter);
+      const result = await ptBookingsApi.listBookings(withListLimit(filter, limit));
       if (loadNumber === latestBookings.current) setBookings(result);
     } catch (error) {
       // US-27-TC12: lỗi mạng/server là lỗi, không hiện như "chưa liên kết" hay "không có buổi nào".
       if (loadNumber === latestBookings.current) setBookingsError(errorMessage(error, 'Không tải được lịch PT.'));
+    } finally {
+      if (loadNumber === latestBookings.current) setBookingsLoading(false);
     }
-  }, [accountId, filter]);
+  }, [accountId, filter, limit, ready]);
 
   const loadBase = useCallback(async () => {
     if (!accountId) return;
@@ -325,69 +339,15 @@ export function PtBookingsPage() {
   const selectedTrainer = trainers.find(trainer => trainer.id === trainerId);
 
   return <section className="auth-card pt-bookings">
-    <h2>Lịch PT của tôi</h2>
+    <h2 className="sr-only">Lịch PT của tôi</h2>
     {notLinked && <p role="status">
       Tài khoản của bạn chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân để được liên kết trước khi đặt lịch PT.
     </p>}
 
-    <section className="pt-panel" aria-labelledby="pt-my-bookings">
-      <h3 id="pt-my-bookings">Lịch của tôi</h3>
-      <div className="filters pt-filters">
-        <label>Từ ngày <input type="date" value={filter.fromDate} onChange={event => changeFilter({ fromDate: event.target.value })} /></label>
-        <label>Đến ngày <input type="date" value={filter.toDate} onChange={event => changeFilter({ toDate: event.target.value })} /></label>
-        <label>Trạng thái <select value={filter.status} onChange={event => changeFilter({ status: event.target.value as PtBookingStatus | '' })}>
-          <option value="">Tất cả</option>
-          <option value="BOOKED">Đã đặt</option>
-          <option value="COMPLETED">Đã hoàn thành</option>
-          <option value="CANCELLED">Đã hủy</option>
-        </select></label>
-      </div>
-      <p className="hint">Để trống ngày thì xem tuần hiện tại (từ thứ Hai).</p>
-      {bookingsError
-        ? <div role="alert"><p>{bookingsError}</p><button type="button" onClick={() => void loadBookings()}><Icon name="retry" label="Thử lại" /></button></div>
-        : !bookings ? <p>Đang tải lịch…</p>
-          : bookings.memberLinked && bookings.items.length === 0 ? <p>Không có buổi PT nào trong khoảng này.</p>
-            : <>
-              {bookings.items.map(item => <BookingCard key={item.id} booking={item} onCancel={openCancel}
-                onReview={(booking, mode) => setReviewTarget({ booking, mode })} />)}
-              {/* Lịch có phân trang: chỉ chuyển trang, không dùng số buổi đang thấy để suy ra quota. */}
-              {bookings.totalPages > 1 && <p className="pagination">
-                <button type="button" disabled={filter.page <= 1}
-                  onClick={() => setFilter(current => ({ ...current, page: current.page - 1 }))}><Icon name="prev" label="Trang trước" /></button>
-                {' '}Trang {filter.page}/{bookings.totalPages} ({bookings.total} buổi){' '}
-                <button type="button" disabled={filter.page >= bookings.totalPages}
-                  onClick={() => setFilter(current => ({ ...current, page: current.page + 1 }))}><Icon name="next" label="Trang sau" /></button>
-              </p>}
-            </>}
-
-      {/* US-29-TC01: xác nhận hủy – PT, thời gian buổi và hạn hủy (giờ VN), lý do bắt buộc 10–500 ký tự.
-          Thời gian buổi và hạn hủy chung một dòng để mỗi mốc ngày chỉ xuất hiện một lần. */}
-      {cancelTarget && <section className="pt-confirm" aria-labelledby="pt-confirm-cancel">
-        <h4 id="pt-confirm-cancel">Xác nhận hủy lịch</h4>
-        <ul>
-          <li>PT: {cancelTarget.trainerName}</li>
-          <li>Thời gian: {formatRange(cancelTarget.startAt, cancelTarget.endAt)} ngày {formatDate(cancelTarget.startAt)} · Hạn hủy: {formatCancelDeadline(cancelTarget.startAt)}</li>
-        </ul>
-        <label>Lý do hủy <textarea value={cancelReason} disabled={cancelling} onChange={event => setCancelReason(event.target.value)} /></label>
-        <p className="hint">Lý do dài từ 10 đến 500 ký tự.</p>
-        {/* US-29-TC06: lý do không hợp lệ hoặc đang gửi thì khóa nút (không gửi kép). */}
-        <div className="pt-confirm-actions">
-          <button type="button" disabled={cancelling || !isValidCancelReason(cancelReason)} onClick={() => void submitCancel()}>Xác nhận hủy</button>
-          <button type="button" className="secondary" disabled={cancelling} onClick={() => setCancelTarget(null)}><Icon name="close" label="Đóng" /></button>
-        </div>
-      </section>}
-      {cancelSuccess && <p role="status">{cancelSuccess}</p>}
-      {cancelError && <p role="alert">{cancelError}</p>}
-
-      {/* US-65: gửi hoặc xem đánh giá. key đổi theo buổi và chế độ → mỗi lần mở là form mới. */}
-      {reviewTarget && <PtReviewPanel key={`${reviewTarget.booking.id}-${reviewTarget.mode}`} booking={reviewTarget.booking}
-        mode={reviewTarget.mode} onReload={loadBookings} onClose={() => setReviewTarget(null)} />}
-    </section>
-
+    <div className="jk-work-columns jk-booking-columns">
     <section className="pt-panel" aria-labelledby="pt-book-panel">
       <div className="pt-panel-head">
-        <h3 id="pt-book-panel">Đặt lịch PT</h3>
-        <button type="button" className="secondary" onClick={() => void refreshAll()}><Icon name="retry" label="Tải lại lịch, giờ trống và số buổi" showLabel /></button>
+        <h3 id="pt-book-panel" className="sr-only">Đặt lịch PT</h3>
       </div>
       {baseError
         ? <div role="alert"><p>{baseError}</p><button type="button" onClick={() => void loadBase()}><Icon name="retry" label="Thử lại" /></button></div>
@@ -409,6 +369,8 @@ export function PtBookingsPage() {
             {plans?.items.map(plan => <option key={plan.id} value={plan.id}>{plan.planName}</option>)}
           </select></label>
           </div>
+          <button type="button" className="jk-work-primary" disabled={!trainerId || !day || submitting}
+            onClick={() => void refreshAll()}>Xem giờ trống</button>
           {/* Chú thích cho người dùng hiểu: "Ngày" là ngày bắt đầu, ô bên cạnh là xem thêm bao nhiêu ngày tính từ đó. */}
           <p className="hint pt-range-hint">{day
             ? spanDays === 1
@@ -469,5 +431,62 @@ export function PtBookingsPage() {
           {bookError && <p role="alert">{bookError}</p>}
         </>}
     </section>
+
+    <section className="pt-panel jk-booking-history" aria-labelledby="pt-my-bookings">
+      <h3 id="pt-my-bookings" className="sr-only">Lịch của tôi</h3>
+      <FilterBar onOpen={() => setDraftFilter(filter)} onSubmit={() => changeFilter(draftFilter)}>
+        <label>Từ ngày <input type="date" value={draftFilter.fromDate} onChange={event => setDraftFilter({ ...draftFilter, fromDate: event.target.value })} /></label>
+        <label>Đến ngày <input type="date" value={draftFilter.toDate} onChange={event => setDraftFilter({ ...draftFilter, toDate: event.target.value })} /></label>
+        <label>Trạng thái <select value={draftFilter.status} onChange={event => setDraftFilter({ ...draftFilter, status: event.target.value as PtBookingStatus | '' })}>
+          <option value="">Tất cả</option>
+          <option value="BOOKED">Đã đặt</option>
+          <option value="COMPLETED">Đã hoàn thành</option>
+          <option value="CANCELLED">Đã hủy</option>
+        </select></label>
+      <p className="hint">Để trống ngày thì xem tuần hiện tại (từ thứ Hai).</p>
+      </FilterBar>
+      {bookingsLoading && <p className="sr-only" role="status">Đang tải lịch…</p>}
+      {bookingsError
+        ? <div role="alert"><p>{bookingsError}</p><button type="button" onClick={() => void loadBookings()}><Icon name="retry" label="Thử lại" /></button></div>
+        : <div ref={listRef} className="jk-booking-table puzzler-shell" aria-busy={bookingsLoading || undefined}>
+              <div className="puzzler-scroll">
+                {!bookingsLoading && bookings && bookings.memberLinked && bookings.items.length === 0 && <PuzzlerEmpty><p>Không có buổi PT nào trong khoảng này.</p></PuzzlerEmpty>}
+                <table className="puzzler-table puzzler-rows-76">
+                  <thead><tr><th scope="col">Ngày giờ</th><th scope="col">HLV</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                  <tbody>
+                    {bookings?.items.map(item => <BookingRow key={item.id} booking={item} onCancel={openCancel}
+                      onReview={(booking, mode) => setReviewTarget({ booking, mode })} />)}
+                    <PuzzlerBlanks columns={4} count={(limit ?? 5) - (bookings?.items.length ?? 0)} loading={bookingsLoading && !bookings} />
+                  </tbody>
+                </table>
+              </div>
+              <PuzzlerPagination page={filter.page} totalPages={bookings?.totalPages ?? 1} busy={bookingsLoading || !bookings} label="Phân trang lịch PT"
+                onPage={page => setFilter(current => ({ ...current, page }))} />
+      </div>}
+
+      {/* US-29-TC01: xác nhận hủy – PT, thời gian buổi và hạn hủy (giờ VN), lý do bắt buộc 10–500 ký tự.
+          Thời gian buổi và hạn hủy chung một dòng để mỗi mốc ngày chỉ xuất hiện một lần. */}
+      {cancelTarget && <section className="pt-confirm" aria-labelledby="pt-confirm-cancel">
+        <h4 id="pt-confirm-cancel">Xác nhận hủy lịch</h4>
+        <ul>
+          <li>PT: {cancelTarget.trainerName}</li>
+          <li>Thời gian: {formatRange(cancelTarget.startAt, cancelTarget.endAt)} ngày {formatDate(cancelTarget.startAt)} · Hạn hủy: {formatCancelDeadline(cancelTarget.startAt)}</li>
+        </ul>
+        <label>Lý do hủy <textarea value={cancelReason} disabled={cancelling} onChange={event => setCancelReason(event.target.value)} /></label>
+        <p className="hint">Lý do dài từ 10 đến 500 ký tự.</p>
+        {/* US-29-TC06: lý do không hợp lệ hoặc đang gửi thì khóa nút (không gửi kép). */}
+        <div className="pt-confirm-actions">
+          <button type="button" disabled={cancelling || !isValidCancelReason(cancelReason)} onClick={() => void submitCancel()}>Xác nhận hủy</button>
+          <button type="button" className="secondary" disabled={cancelling} onClick={() => setCancelTarget(null)}><Icon name="close" label="Đóng" /></button>
+        </div>
+      </section>}
+      {cancelSuccess && <p role="status">{cancelSuccess}</p>}
+      {cancelError && <p role="alert">{cancelError}</p>}
+
+      {/* US-65: gửi hoặc xem đánh giá. key đổi theo buổi và chế độ → mỗi lần mở là form mới. */}
+      {reviewTarget && <PtReviewPanel key={`${reviewTarget.booking.id}-${reviewTarget.mode}`} booking={reviewTarget.booking}
+        mode={reviewTarget.mode} onReload={loadBookings} onClose={() => setReviewTarget(null)} />}
+    </section>
+    </div>
   </section>;
 }

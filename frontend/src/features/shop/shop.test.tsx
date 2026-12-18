@@ -241,6 +241,9 @@ describe('US-35 bước 3: trang chi tiết /shop/:id', () => {
     expect(document.body.textContent).toMatch(/9\.000\s?₫/);
     expect(document.body.textContent).toContain('Còn hàng');
     expect(document.body.textContent).toContain('Cập nhật lúc');
+    await userEvent.click(screen.getByRole('button', { name: 'Ảnh cận cảnh' }));
+    expect(screen.getByRole('button', { name: 'Ảnh cận cảnh', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Nước suối' }).closest('.product-detail-media')?.getAttribute('data-zoomed')).toBe('true');
     expect(requestsOf(fetcher).some(r => r.url.pathname.endsWith(`/products/${water.id}`))).toBe(true);
   });
 
@@ -330,7 +333,7 @@ describe('US-35-TC11: Guest, Member và vai trò khác', () => {
 
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
     expect(new URLSearchParams(window.location.search).get('returnTo')).toBe(`/shop/${water.id}`);
-    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Chào mừng trở lại' })).toBeTruthy();
     expect(writeRequests(fetcher)).toEqual([]);
     expect(memberApiCalls(fetcher)).toEqual([]);
   });

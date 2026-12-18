@@ -46,6 +46,7 @@ export interface MeMembershipState {
 // Một lần mua gói của Member; status lấy từ transaction của sale.
 export interface MeServiceSaleDto {
   id: string;
+  createdAt?: string;
   transactionId: string;
   previousSaleId?: string;
   membershipId?: string;

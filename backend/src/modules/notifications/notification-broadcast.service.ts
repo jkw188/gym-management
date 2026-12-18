@@ -61,7 +61,7 @@ export class NotificationBroadcastService {
     return this.transactions.run(async session => {
       const asOf = this.clock.now().toISOString();
       const range = reviewPeriod(this.clock.today(), query.fromDate, query.toDate);
-      const [data] = await this.repository.page({ ...range, status: query.status }, query.page, query.limit, session);
+      const [data] = await this.repository.page({ ...range, status: query.status, q: query.q }, query.page, query.limit, session);
       const items = [];
       for (const row of data.items) items.push(await this.view(row, session, asOf));
       const total = data.counts[0]?.total ?? 0;

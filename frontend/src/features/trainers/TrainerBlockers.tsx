@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { useViewportList } from '../../components/useViewportList';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { trainersApi, type BlockerPage } from './trainers.api';
@@ -7,7 +8,7 @@ export const blockerNames = { BOOKING: 'Lịch PT', SHIFT: 'Ca làm việc', PUB
 const dateTime = (value: string) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 export function TrainerBlockers({ trainerId }: { trainerId: string }) {
   const [page, setPage] = useState(1);
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 70, headerHeight: 64, section: true });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 56, headerHeight: 39, section: true });
   const [kind, setKind] = useState('');
   const [data, setData] = useState<BlockerPage>();
   const [revision, setRevision] = useState(0);
@@ -29,15 +30,19 @@ export function TrainerBlockers({ trainerId }: { trainerId: string }) {
     <label htmlFor="blocker-kind">Loại trở ngại</label><select id="blocker-kind" value={kind} onChange={e => { setKind(e.target.value); setPage(1); }}>
       <option value="">Tất cả</option>{Object.entries(blockerNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
     <button type="button" onClick={() => setRevision(value => value + 1)}>Tải lại trở ngại</button>
-    <div className="gm-viewport-list" ref={listRef}>
-    {loading && <p role="status">Đang tải trở ngại…</p>}{error && <p role="alert">{error}</p>}
-    {!loading && !error && data && <>
-      <p>Lịch PT: {data.counts.BOOKING} · Ca: {data.counts.SHIFT} · Lớp: {data.counts.PUBLIC_SESSION}. Cập nhật {dateTime(data.asOf)}.</p>
-      {data.items.length === 0 ? <p>Không có trở ngại phù hợp.</p> : <div className="users-table-wrap"><table className="users-table"><thead><tr><th>Loại / mã</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
-        <tbody>{data.items.map(item => <tr key={`${item.kind}:${item.id}`}><td>{blockerNames[item.kind]}<small>{item.id}</small></td><td>{dateTime(item.startAt)}</td><td>{dateTime(item.endAt)}</td><td>{item.status}</td>
-          <td>{item.kind === 'BOOKING' ? <OperationsRecordLink record="booking" id={item.id} newTab>Mở hủy hỗ trợ</OperationsRecordLink> : item.kind === 'SHIFT' ? 'Yêu cầu PT xử lý ca' : 'Xử lý qua quản lý lớp'}</td></tr>)}</tbody></table></div>}
-      <div className="user-actions"><button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Trở ngại trước</button><span>Trang {page} / {data.totalPages}</span>
-        <button type="button" disabled={page >= data.totalPages} onClick={() => setPage(value => value + 1)}>Trở ngại sau</button></div>
+    <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
+    {loading && <p className="sr-only" role="status">Đang tải trở ngại…</p>}{error && <p role="alert">{error}</p>}
+    {!error && <>
+      <p style={{ minHeight: 20 }}>{data ? <>Lịch PT: {data.counts.BOOKING} · Ca: {data.counts.SHIFT} · Lớp: {data.counts.PUBLIC_SESSION}. Cập nhật {dateTime(data.asOf)}.</> : '\u00A0'}</p>
+      <div className="puzzler-scroll">
+        {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có trở ngại phù hợp.</p></PuzzlerEmpty>}
+        <table className="puzzler-table puzzler-rows-56"><thead><tr><th>Loại / mã</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
+          <tbody>{data?.items.map(item => <tr key={`${item.kind}:${item.id}`}><td><strong>{blockerNames[item.kind]}</strong><small className="jk-table-date">{item.id}</small></td><td>{dateTime(item.startAt)}</td><td>{dateTime(item.endAt)}</td><td>{item.status}</td>
+            <td>{item.kind === 'BOOKING' ? <OperationsRecordLink className="gm-row-link" record="booking" id={item.id} newTab>Mở hủy hỗ trợ</OperationsRecordLink> : item.kind === 'SHIFT' ? 'Yêu cầu PT xử lý ca' : 'Xử lý qua quản lý lớp'}</td></tr>)}
+            <PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
+          </tbody></table>
+      </div>
+      <PuzzlerPagination page={page} totalPages={data?.totalPages ?? 1} busy={loading || !data} label="Phân trang trở ngại" onPage={setPage} />
     </>}
     </div>
   </section>;

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { ClientSession, Document, Filter } from 'mongodb';
 import { Connection, Types } from 'mongoose';
+import { literalSearch } from '../../common/utils/literal-search';
 import { WorkShift } from '../shifts/schemas/work-shift.schema';
 import { AttendanceRecord } from './attendance.schema';
 
@@ -23,20 +24,26 @@ export class AttendanceRepository {
     }, { session, returnDocument: 'after' });
   }
   async event(event: Document, session: ClientSession) { await this.connection.db!.collection('attendance_events').insertOne(event, { session }); }
-  async list(filter: Filter<WorkShift>, page: number, limit: number, session: ClientSession) {
+  async list(filter: Filter<WorkShift>, page: number, limit: number, session: ClientSession, q?: string) {
     const shifts = this.connection.db!.collection<WorkShift>('work_shifts');
+    // Dùng cùng tên đang hiển thị trong bộ chọn PT.
+    const trainers = await this.connection.db!.collection('trainers').aggregate<{ _id: Types.ObjectId; displayName?: string }>([
+      { $lookup: { from: 'accounts', localField: 'account_id', foreignField: '_id', as: 'account' } },
+      { $project: { _id: 1, displayName: { $first: '$account.full_name' } } }, { $sort: { displayName: 1, _id: 1 } },
+    ], { session, maxTimeMS: 5000 }).toArray();
+    const text = literalSearch(q);
+    const id = q?.trim() ?? '';
+    const match: Filter<WorkShift> = text ? { ...filter, $or: [
+      { trainer_id: { $in: trainers.filter(trainer => text.test(trainer.displayName ?? '')).map(trainer => trainer._id) } },
+      ...(/^[a-f\d]{24}$/i.test(id) ? [{ _id: new Types.ObjectId(id) }] : []),
+    ] } : filter;
     const items = await shifts.aggregate<Document>([
-      { $match: filter }, { $sort: { start_at: 1, _id: 1 } }, { $skip: (page - 1) * limit }, { $limit: limit },
+      { $match: match }, { $sort: { start_at: 1, _id: 1 } }, { $skip: (page - 1) * limit }, { $limit: limit },
       { $lookup: { from: 'trainer_attendance', localField: '_id', foreignField: 'shift_id', as: 'attendance' } },
       { $lookup: { from: 'trainers', localField: 'trainer_id', foreignField: '_id', as: 'trainer' } },
       { $set: { trainerExists: { $gt: [{ $size: '$trainer' }, 0] } } },
     ], { session, maxTimeMS: 5000 }).toArray();
-    const total = await shifts.countDocuments(filter, { session });
-    // Narrow attendance picker; does not expose the administrative US-32 query to Staff.
-    const trainers = await this.connection.db!.collection('trainers').aggregate<Document>([
-      { $lookup: { from: 'accounts', localField: 'account_id', foreignField: '_id', as: 'account' } },
-      { $project: { _id: 1, displayName: { $first: '$account.full_name' } } }, { $sort: { displayName: 1, _id: 1 } },
-    ], { session, maxTimeMS: 5000 }).toArray();
+    const total = await shifts.countDocuments(match, { session });
     return { items, total, trainers };
   }
 }

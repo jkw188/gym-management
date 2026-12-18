@@ -22,9 +22,10 @@ export class MembersQueryService {
       try { phone = normalizePhone(literal); } catch { /* Không phải phone đầy đủ: tìm literal. */ }
     }
     const data = await this.repository.list(query, time.businessDate, literal ? { literal, phone } : undefined);
-    return this.page(data.items.map(member => ({ id: member._id.toHexString(), memberCode: member.member_code,
+    const page = this.page(data.items.map(member => ({ id: member._id.toHexString(), memberCode: member.member_code,
       fullName: member.full_name, phone: member.phone, accountLinked: !!member.account_id,
       entitlementSummary: this.summary(member.entitlement) })), data.count, query, time);
+    return { ...page, activeTotal: data.active?.[0]?.total ?? 0, linkedTotal: data.linked?.[0]?.total ?? 0 };
   }
   async detail(memberId: string) {
     const id = new ObjectId(validateObjectId(memberId));

@@ -1,6 +1,8 @@
 // Tầng giao diện – trang (US-18 bước 3): /member/service-registrations – Member chọn gói, ngày bắt đầu, cách trả dự kiến,
 // xem trước giá do server tính, tạo yêu cầu mua, xem hướng dẫn chờ thu, lịch sử mua và tự hủy yêu cầu đúng quyền.
 // Giá, ngày kết thúc, canCancel, version lấy nguyên từ server; trang không tự tính và không bao giờ gọi confirm-payment (US-18-F03).
+import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
+import { StatusChip } from "../../components/StatusChip";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -335,11 +337,12 @@ export function ServiceRegistrationPage() {
   }
 
   return <section className="auth-card service-registrations">
-    <h2>Đăng ký gói tập</h2>
+    <h2 className="sr-only">Đăng ký gói tập</h2>
 
-    {memberLinked === false ? <p className="hint">{NOT_LINKED}</p> : <>
+    {memberLinked === false && <p className="hint">{NOT_LINKED}</p>}
+      <div className="jk-work-columns"><div className="jk-glass-panel">
       <section aria-labelledby="registration-form">
-        <h3 id="registration-form">Chọn gói</h3>
+        <h3 id="registration-form" className="sr-only">Chọn gói</h3>
         {plansError && <p role="alert">{plansError}</p>}
         <label>Gói tập
           <select value={planId} onChange={event => { setPlanId(event.target.value); clearQuote(); }}>
@@ -353,8 +356,8 @@ export function ServiceRegistrationPage() {
           <input type="date" value={startDate} min={todayVn()}
             onChange={event => { setStartDate(event.target.value); clearQuote(); }} />
         </label>
-        <fieldset>
-          <legend>Cách trả dự kiến</legend>
+        <fieldset className="jk-payment-methods" disabled={memberLinked === false}>
+          <legend>Phương thức thanh toán</legend>
           <label><input type="radio" name="preferred-method" checked={method === 'CASH'}
             onChange={() => { setMethod('CASH'); clearQuote(); }} /> Tiền mặt tại quầy</label>
           <label><input type="radio" name="preferred-method" checked={method === 'TRANSFER'}
@@ -363,7 +366,7 @@ export function ServiceRegistrationPage() {
           <label><input type="radio" name="preferred-method" checked={method === 'VNPAY'}
             onChange={() => { setMethod('VNPAY'); clearQuote(); }} /> Chuyển khoản qua VNPAY (Sandbox)</label>
         </fieldset>
-        <button type="button" onClick={() => void handlePreview()}>Xem trước</button>
+        <button type="button" className="jk-work-primary" disabled={memberLinked === false} onClick={() => void handlePreview()}>Xem trước</button>
         {formError && <p role="alert">{formError}</p>}
         {canRetry && <button type="button" disabled={submitting} onClick={() => void handleConfirm()}>Thử lại</button>}
       </section>
@@ -388,6 +391,7 @@ export function ServiceRegistrationPage() {
         <VnpayRedirectStatus vnpay={vnpay} />
       </section>}
 
+      </div>
       {/* Hướng dẫn thanh toán mở thành cửa sổ nổi; chỉ để đọc nên bấm nền tối cũng đóng. */}
       {guideTransactionId && (guide || guideError) && <div className="modal-backdrop" onClick={closeGuide}>
         <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="payment-guide"
@@ -396,17 +400,20 @@ export function ServiceRegistrationPage() {
         </div>
       </div>}
 
-      <section aria-labelledby="registration-history">
-        <h3 id="registration-history">Yêu cầu mua gói của tôi</h3>
+      <section className="jk-glass-panel" aria-labelledby="registration-history">
+        <h3 id="registration-history" className="sr-only">Yêu cầu mua gói của tôi</h3>
         {historyError && <p role="alert">{historyError}</p>}
         {/* Cửa sổ hủy đang mở thì lỗi hiện trong cửa sổ; đã đóng (server từ chối) thì hiện ở đây. */}
         {cancelError && !cancelTarget && <p role="alert">{cancelError}</p>}
-        {history === null && !historyError && <p>Đang tải…</p>}
-        {history?.length === 0 && <p>Bạn chưa có yêu cầu mua gói nào.</p>}
-        {history?.map(sale => <SaleCard key={sale.id} sale={sale}
-          onShowGuide={() => void loadGuide(sale.transactionId)} onOpenCancel={() => openCancel(sale)} />)}
+        {history === null && !historyError && <p className="sr-only" role="status">Đang tải…</p>}
+        <LocalPuzzlerTable items={history ?? []} label="Yêu cầu mua gói"
+          loading={history === null && !historyError}
+          emptyText={history?.length === 0 ? "Bạn chưa có yêu cầu mua gói nào." : undefined}
+          headers={["Gói tập","Trạng thái","Số tiền","Thời gian","Kênh","Thao tác"]}
+          row={sale => <SaleCard key={sale.id} sale={sale} onShowGuide={() => void loadGuide(sale.transactionId)} onOpenCancel={() => openCancel(sale)} />} />
       </section>
 
+      </div>
       {/* Hủy yêu cầu mở thành cửa sổ nổi. Không đóng khi bấm nền tối để khỏi mất lý do đang gõ. */}
       {cancelTarget && <div className="modal-backdrop">
         <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
@@ -415,7 +422,6 @@ export function ServiceRegistrationPage() {
         </div>
       </div>}
       {cancelNotice && <p role="status">{cancelNotice}</p>}
-    </>}
   </section>;
 }
 
@@ -457,18 +463,17 @@ function PaymentGuide({ guide, error, onClose, transactionId }: { guide: Payment
 
 // Một lần mua trong lịch sử. Nút "Hủy yêu cầu" chỉ khi server báo canCancel (US-18-TC11).
 function SaleCard({ sale, onShowGuide, onOpenCancel }: { sale: MySale; onShowGuide: () => void; onOpenCancel: () => void }) {
-  // className của từng dòng chỉ để CSS xếp mỗi yêu cầu thành một hàng ngang thẳng cột (.sale-row).
-  return <article aria-label={sale.planName} className="sale-row">
-    <h4>{sale.planName}</h4>
-    <p className="sale-status">{sale.status ? STATUS_LABELS[sale.status] : 'Chưa rõ trạng thái'}</p>
-    {sale.amountDue !== undefined && <p className="sale-amount">Số tiền: {formatVnd(sale.amountDue)}</p>}
-    <p className="sale-period">Thời gian: {formatDay(sale.startDate)} – {formatDay(sale.endDate)}</p>
-    <p className="sale-channel">{sale.channel === 'SELF_SERVICE' ? 'Tự đăng ký' : 'Mua tại quầy'}</p>
-    {(sale.status === 'PENDING' || sale.canCancel) && <div className="sale-actions">
-      {sale.status === 'PENDING' && <button type="button" onClick={onShowGuide}>Xem hướng dẫn thanh toán</button>}
-      {sale.canCancel && <button type="button" className="secondary" onClick={onOpenCancel}>Hủy yêu cầu</button>}
-    </div>}
-  </article>;
+  return <tr aria-label={sale.planName}>
+    <td><strong>{sale.planName}</strong></td>
+    <td><StatusChip tone={sale.status === 'SETTLED' ? 'good' : sale.status === 'CANCELLED' ? 'bad' : 'warn'}>{sale.status ? STATUS_LABELS[sale.status] : "Chưa rõ trạng thái"}</StatusChip></td>
+    <td>{sale.amountDue !== undefined ? <>Số tiền: {formatVnd(sale.amountDue)}</> : "—"}</td>
+    <td>{formatDay(sale.startDate)} – {formatDay(sale.endDate)}</td>
+    <td>{sale.channel === "SELF_SERVICE" ? "Tự đăng ký" : "Mua tại quầy"}</td>
+    <td className="sale-actions"><div className="gm-row-actions">
+      {sale.status === "PENDING" && <button type="button" className="gm-row-link" aria-label="Xem hướng dẫn thanh toán" onClick={onShowGuide}>Hướng dẫn <Icon name="next" /></button>}
+      {sale.canCancel && <button type="button" className="gm-row-link" aria-label="Hủy yêu cầu" onClick={onOpenCancel}>Hủy <Icon name="next" /></button>}
+    </div></td>
+  </tr>;
 }
 
 interface CancelDialogProps {

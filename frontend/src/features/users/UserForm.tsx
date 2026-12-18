@@ -66,36 +66,42 @@ export function UserForm({ account, roles, onClose, onSaved, onReload }: Props) 
 
   return <section className="status-card" aria-labelledby="user-form-title">
     <h3 id="user-form-title">{account ? 'Thông tin tài khoản' : 'Tạo tài khoản'}</h3>
-    <p>Thông tin đăng nhập và hiển thị của tài khoản được quản lý riêng với hồ sơ hội viên/PT.</p>
-    {account && <dl className="user-details"><dt>ID</dt><dd>{account.id}</dd><dt>Vai trò</dt><dd>{account.roleName}</dd>
-      <dt>Trạng thái</dt><dd>{account.status}</dd><dt>Phiên bản</dt><dd>{account.version}</dd>
-      <dt>Ngày tạo</dt><dd>{new Date(account.createdAt).toLocaleString('vi-VN')}</dd>
-      <dt>Cập nhật</dt><dd>{new Date(account.updatedAt).toLocaleString('vi-VN')}</dd></dl>}
+    {account && <div className="gm-form-meta"><dl className="gm-facts">
+      <div><dt>Vai trò</dt><dd>{account.roleName}</dd></div>
+      <div><dt>Trạng thái</dt><dd>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</dd></div>
+      <div><dt>Phiên bản</dt><dd>{account.version}</dd></div>
+      <div><dt>Cập nhật</dt><dd>{new Date(account.updatedAt).toLocaleString('vi-VN')}</dd></div>
+    </dl></div>}
     <form onSubmit={event => void submit(event)} noValidate aria-busy={pending}>
       <fieldset disabled={pending}>
-        <label htmlFor="user-fullName">Họ tên</label><input id="user-fullName" value={fullName} onChange={event => setFullName(event.target.value)} autoComplete="name" {...attributes('fullName')} />{fieldError('fullName')}
-        <label htmlFor="user-phone">Số điện thoại</label><input id="user-phone" type="tel" value={phone} onChange={event => setPhone(event.target.value)} maxLength={32} autoComplete="tel" {...attributes('phone')} />{fieldError('phone')}
-        <label htmlFor="user-email">Email (tùy chọn)</label><input id="user-email" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" {...attributes('email')} />{fieldError('email')}
-        {!account && <>
-          <label htmlFor="user-roleCode">Vai trò</label><select id="user-roleCode" value={roleCode} onChange={event => setRoleCode(event.target.value as RoleCode | '')} {...attributes('roleCode')}>
-            <option value="">Chọn vai trò</option>{roles.map(role => <option key={role.code} value={role.code}>{role.name}</option>)}
-          </select>{fieldError('roleCode')}
-          <label htmlFor="user-password">Mật khẩu ban đầu</label><input id="user-password" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" {...attributes('password')} />{fieldError('password')}
-          <label htmlFor="user-confirmPassword">Xác nhận mật khẩu</label><input id="user-confirmPassword" type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} autoComplete="new-password" {...attributes('confirmPassword')} />{fieldError('confirmPassword')}
-        </>}
+        <div className="gm-form-grid">
+          <div className="gm-form-field gm-form-wide"><label htmlFor="user-fullName">Họ tên *</label><input id="user-fullName" value={fullName} onChange={event => setFullName(event.target.value)} autoComplete="name" {...attributes('fullName')} />{fieldError('fullName')}</div>
+          <div className="gm-form-field"><label htmlFor="user-phone">Số điện thoại *</label><input id="user-phone" type="tel" value={phone} onChange={event => setPhone(event.target.value)} maxLength={32} autoComplete="tel" {...attributes('phone')} />{fieldError('phone')}</div>
+          <div className="gm-form-field"><label htmlFor="user-email">Email (tùy chọn)</label><input id="user-email" type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" {...attributes('email')} />{fieldError('email')}</div>
+          {!account && <>
+            <div className="gm-form-field gm-form-wide"><label htmlFor="user-roleCode">Vai trò *</label><select id="user-roleCode" value={roleCode} onChange={event => setRoleCode(event.target.value as RoleCode | '')} {...attributes('roleCode')}>
+              <option value="">Chọn vai trò</option>{roles.map(role => <option key={role.code} value={role.code}>{role.name}</option>)}
+            </select>{fieldError('roleCode')}</div>
+            <div className="gm-form-field"><label htmlFor="user-password">Mật khẩu ban đầu *</label><input id="user-password" type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="new-password" {...attributes('password')} />{fieldError('password')}</div>
+            <div className="gm-form-field"><label htmlFor="user-confirmPassword">Xác nhận mật khẩu *</label><input id="user-confirmPassword" type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} autoComplete="new-password" {...attributes('confirmPassword')} />{fieldError('confirmPassword')}</div>
+          </>}
+        </div>
       </fieldset>
-      {error && <div className="form-error" role="alert"><p>{error.message}</p>
+      {error && <div className="gm-form-alert" role="alert"><p>{error.message}</p>
         {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
         {!account && error.status === undefined && <p>Yêu cầu có thể đã được xử lý. Hãy đóng form và tìm theo số điện thoại trước khi thử tạo lại.</p>}
         {error.code === 'VERSION_CONFLICT' && <>
           <p>Bản nháp đang được giữ lại. Tải bản mới sẽ thay toàn bộ dữ liệu chưa lưu.</p>
-          {!confirmReload ? <button type="button" onClick={() => setConfirmReload(true)}>Tải bản mới</button> : <>
-            <p>Xác nhận bỏ bản nháp để tải lại?</p><button type="button" onClick={onReload}>Xác nhận tải lại</button>
-            <button type="button" className="secondary" onClick={() => setConfirmReload(false)}>Giữ bản nháp</button></>}
+          {!confirmReload ? <button type="button" className="secondary" onClick={() => setConfirmReload(true)}>Tải bản mới</button> : <div className="jk-dialog-actions">
+            <button type="button" className="secondary" onClick={() => setConfirmReload(false)}>Giữ bản nháp</button>
+            <button type="button" className="gm-primary" onClick={onReload}>Xác nhận tải lại</button>
+          </div>}
         </>}
       </div>}
-      <div className="user-actions"><button type="submit" disabled={pending || error?.code === 'VERSION_CONFLICT' || (!account && !roles.length)}>{pending ? 'Đang lưu…' : account ? 'Lưu thay đổi' : 'Tạo tài khoản'}</button>
-        <button type="button" className="secondary" disabled={pending} onClick={onClose}><Icon name="close" label="Đóng" /></button></div>
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending} onClick={onClose}>Quay lại</button>
+        <button type="submit" disabled={pending || error?.code === 'VERSION_CONFLICT' || (!account && !roles.length)}>{pending ? 'Đang lưu…' : account ? 'Lưu thay đổi' : 'Tạo tài khoản'}</button>
+      </div>
     </form>
   </section>;
 }

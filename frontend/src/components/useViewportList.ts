@@ -20,14 +20,15 @@ export function useViewportList(
 ) {
   const [element, listRef] = useState<HTMLDivElement | null>(null);
   const [measurement, setMeasurement] = useState<{ limit?: number } | null>(null);
-  const previous = useRef<{ element: HTMLDivElement; width: number; height: number; budget: number; limit?: number }>(null);
+  const previous = useRef<{ element: HTMLDivElement; width: number; height: number; limit?: number }>(null);
   const measure = useEffectEvent((list: HTMLDivElement) => {
-    const pane = list.closest<HTMLElement>('.gm-main');
+    const pane = list.closest<HTMLElement>('.gm-main,.jk-workspace-main');
     const width = list.offsetWidth;
+    const paneWidth = pane?.offsetWidth ?? 0;
     const height = pane?.clientHeight ?? 0;
     if (pane && height > 0 && width === 0) return;
     const last = previous.current;
-    const sameSize = last?.element === list && last.width === width && last.height === height;
+    const sameViewport = Boolean(last && last.element === list && last.width === paneWidth && Math.abs(last.height - height) <= 18);
     let budget = 0;
     let limit: number | undefined;
 
@@ -35,16 +36,19 @@ export function useViewportList(
       const top = list.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
       const bottomPadding = parseFloat(getComputedStyle(pane).paddingBottom) || 0;
       // Chừa khoảng cho bộ phân trang và một dòng đầy đủ khi phần lọc chiếm hết khung.
-      budget = sameSize ? last.budget : Math.max(rowHeight + headerHeight,
+      budget = Math.max(rowHeight + headerHeight,
         height - (section ? 0 : Math.max(0, top)) - bottomPadding - footerSpace);
       const columns = grid ? Math.max(1, Math.floor((width + grid.gap) / (grid.minWidth + grid.gap))) : 1;
       const rowsPerPage = Math.max(1, Math.floor((budget - headerHeight) / rowHeight));
-      limit = sameSize ? last.limit : Math.min(100, rowsPerPage * columns);
+      limit = Math.min(100, rowsPerPage * columns);
+      // Dòng tải, thông báo và dữ liệu có thể đổi vị trí của bảng khi request đang chạy.
+      // Chỉ tăng số dòng khi khung đổi kích thước để một request không kích hoạt request ngược lại.
+      if (sameViewport && last && last.limit !== undefined) limit = Math.min(limit, last.limit);
 
       let pageOverflows = false;
       const groups = grouped ? list.querySelectorAll<HTMLElement>('[data-viewport-group]') : [list];
       for (const group of groups) {
-        const rows = group.querySelectorAll('tbody > tr, [data-list-row]');
+        const rows = group.querySelectorAll('tbody > tr:not(.puzzler-blank), [data-list-row]:not(.puzzler-blank)');
         const visibleHeight = budget - (group.offsetHeight - group.clientHeight);
         const listTop = group.getBoundingClientRect().top - group.scrollTop;
         let fittingRows = 0;
@@ -59,10 +63,13 @@ export function useViewportList(
         }
       }
       // Trong lúc tải lại, giữ trang cũ trong khung. Một hàng dài được phép cuộn cùng trang.
-      list.style.setProperty('--gm-list-height', pageOverflows ? `${Math.ceil(budget + footerSpace)}px` : 'none');
+      const nextHeight = pageOverflows ? `${Math.ceil(budget + footerSpace)}px` : 'none';
+      if (list.style.getPropertyValue('--gm-list-height') !== nextHeight) {
+        list.style.setProperty('--gm-list-height', nextHeight);
+      }
     }
 
-    previous.current = { element: list, width, height, budget, limit };
+    previous.current = { element: list, width: paneWidth, height: sameViewport && last ? last.height : height, limit };
     if (last && last.limit === limit) return;
     if (last?.limit !== undefined) {
       list.scrollTop = 0;
@@ -77,7 +84,7 @@ export function useViewportList(
 
   useLayoutEffect(() => {
     if (!element) return;
-    const pane = element.closest('.gm-main');
+    const pane = element.closest('.gm-main,.jk-workspace-main');
     if (!pane) return;
     let timer: ReturnType<typeof setTimeout>;
     const resize = () => {
@@ -86,7 +93,6 @@ export function useViewportList(
     };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     observer?.observe(pane);
-    observer?.observe(element);
     window.addEventListener('resize', resize);
     return () => {
       clearTimeout(timer);

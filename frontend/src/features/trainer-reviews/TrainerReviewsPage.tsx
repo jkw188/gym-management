@@ -1,8 +1,12 @@
 // Tầng giao diện – trang (US-31 bước 3): trang /trainer/reviews – PT xem điểm và nhận xét học viên gửi cho các buổi mình dạy.
 // Chỉ đọc (US-31-F04): không có nút sửa/xóa/ẩn/trả lời. Số lượt và điểm trung bình lấy NGUYÊN từ server, không tự tính.
+import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { useViewportList } from "../../components/useViewportList";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ApiError, apiClient } from '../../api/client';
 import { Icon } from '../../components/Icon';
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
 import { formatAsOf, formatDate, formatRange } from '../pt-bookings/pt-booking-format';
 import { trainerReviewsApi, type TrainerReview, type TrainerReviewFilter, type TrainerReviewPage } from './trainer-reviews.api';
 
@@ -31,7 +35,7 @@ export function TrainerReviewsPage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   const accountId = auth.status === 'authenticated' ? auth.user?.id : undefined;
   return <section className="auth-card trainer-reviews">
-    <h2>Đánh giá của học viên</h2>
+    <h2 className="sr-only">Đánh giá của học viên</h2>
     {accountId ? <TrainerReviewsContent key={accountId} /> : <p>Vui lòng đăng nhập để xem đánh giá.</p>}
   </section>;
 }
@@ -43,6 +47,18 @@ function TrainerReviewsContent() {
   const [rating, setRating] = useState('');
   // Điều kiện tải danh sách: đổi object này (kể cả cùng giá trị) là tải lại. Lần đầu không gửi ngày/điểm (server mặc định 30 ngày).
   const [filter, setFilter] = useState<TrainerReviewFilter>(INITIAL_FILTER);
+  const [search, setSearch] = useState('');
+  const { listRef, limit, ready } = useViewportList(
+    () => setFilter(current => current.page === 1 ? current : { ...current, page: 1 }),
+    { rowHeight: 42, headerHeight: 39 }
+  );
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const q = search.trim();
+      setFilter(current => (current.q ?? '') === q ? current : { ...current, q, page: 1 });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   const [list, setList] = useState<TrainerReviewPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
@@ -63,12 +79,13 @@ function TrainerReviewsContent() {
 
   // US-31-TC05, TC06: GET /me/trainer-reviews theo bộ lọc và trang đang chọn.
   useEffect(() => {
+    if (!ready) return;
     const loadNumber = ++latestList.current;
     // Danh sách cũ vẫn hiện trong lúc tải; chỉ thay khi có kết quả mới.
     setLoading(true);
     setListError('');
     setFilterError('');
-    trainerReviewsApi.list(filter).then(
+    trainerReviewsApi.list({ ...filter, limit }).then(
       page => {
         if (loadNumber !== latestList.current) return;
         setList(page);
@@ -92,7 +109,7 @@ function TrainerReviewsContent() {
         setListError(errorMessage(error, 'Không tải được danh sách đánh giá.'));
       },
     );
-  }, [filter]);
+  }, [filter, limit, ready]);
 
   // US-31-TC11 (spec 1.4): trình duyệt có mạng lại (sự kiện 'online') → tải lại danh sách theo bộ lọc HIỆN TẠI
   // (bộ lọc vừa bấm "Lọc", giống nút "Thử lại"). Riêng khi bộ lọc đó bị 400 thì gửi lại vẫn sai → tải lại bộ lọc đang hiển thị.
@@ -106,7 +123,7 @@ function TrainerReviewsContent() {
   // US-31-TC05: lọc luôn quay về trang 1.
   function applyFilter(event: FormEvent) {
     event.preventDefault();
-    setFilter({ fromDate, toDate, rating, page: 1 });
+    setFilter({ fromDate, toDate, rating, q: search.trim(), page: 1 });
   }
 
   // US-31-TC12: mỗi lần mở đều hỏi lại server (server kiểm owner), không dùng dữ liệu của thẻ trong danh sách.
@@ -156,8 +173,9 @@ function TrainerReviewsContent() {
   }, [detailOpen]);
 
   return <>
-    {/* Bộ lọc gọn một hàng: mỗi ô gồm nhãn nằm trên ô nhập, nút Lọc ở cuối hàng. */}
-    <form onSubmit={applyFilter} className="trainer-reviews-filter">
+    <FilterBar onSubmit={applyFilter} onCancel={() => {
+      setFromDate(filter.fromDate ?? ''); setToDate(filter.toDate ?? ''); setRating(filter.rating ?? '');
+    }}>
       <div className="review-field">
         <label htmlFor="review-from-date">Từ ngày</label>
         <input id="review-from-date" type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} />
@@ -173,52 +191,49 @@ function TrainerReviewsContent() {
           {['1', '2', '3', '4', '5'].map(value => <option key={value} value={value}>{value} sao</option>)}
         </select>
       </div>
-      <button type="submit"><Icon name="filter" label="Lọc" /></button>
-      {filterError && <p role="alert" className="review-filter-note">{filterError}</p>}
-      {/* Bộ lọc mới bị từ chối nhưng vẫn giữ kết quả cũ → ghi rõ để không hiểu nhầm số liệu là của bộ lọc mới (F05). */}
-      {filterError && list && <p className="review-filter-note">Đang hiển thị kết quả của bộ lọc trước.</p>}
-    </form>
+    </FilterBar>
+    {filterError && <p role="alert" className="review-filter-note">{filterError}</p>}
+    {filterError && list && <p className="review-filter-note">Đang hiển thị kết quả của bộ lọc trước.</p>}
 
-    {/* US-31-TC04: account PT chưa có hồ sơ PT là trạng thái bình thường, không phải lỗi; không hiện điểm 0. */}
     {list && !list.profileLinked && <p>Tài khoản của bạn chưa được liên kết hồ sơ PT nên chưa có đánh giá.</p>}
 
-    <section aria-labelledby="review-summary-title">
-      <h3 id="review-summary-title">Tổng quan đánh giá</h3>
-      {/* US-31-TC06, TC07: lấy nguyên summary của server (toàn bộ tập lọc); làm tròn 2 số lẻ khi hiển thị (F05). */}
-      {/* Hai số liệu nằm trên cùng một dòng. */}
-      {list?.profileLinked && <p className="review-summary-line">
-        <span>Số lượt: <strong>{list.summary.reviewCount}</strong></span>
-        <span>Điểm trung bình: <strong>{list.summary.averageRating === null ? 'chưa có' : list.summary.averageRating.toFixed(2)}</strong></span>
-      </p>}
-    </section>
-
-    <section aria-labelledby="review-list-title">
-      <h3 id="review-list-title">Danh sách đánh giá</h3>
-      {listError && <div role="alert">
-        <p>{listError}</p>
-        <button type="button" onClick={() => setFilter({ ...filter })}><Icon name="retry" label="Thử lại" /></button>
-      </div>}
-      {loading && <p>Đang tải danh sách đánh giá...</p>}
-      {/* US-31-F02: buổi chưa có review không thành dòng điểm 0; tập rỗng ghi "Chưa có đánh giá". */}
-      {list?.profileLinked && list.items.length === 0 && <p>Chưa có đánh giá</p>}
-      {list?.items.map(review => <article key={review.id} aria-label={`Đánh giá ${review.id}`} className="review-card">
-        {/* US-31-TC09: tên và nhận xét hiện như chữ thường – React tự thoát HTML, URL không thành link. */}
-        {/* Dòng 1: tên, điểm, giờ buổi tập. Dòng 2: nhận xét. Dòng 3: giờ gửi và nút chi tiết. */}
-        <div className="review-card-head">
-          <strong>{review.memberDisplayName}</strong>
-          <span>Điểm: {review.rating}/5</span>
-          <span className="review-muted">Buổi tập: {sessionTime(review)}</span>
+    <div className="jk-work-columns jk-review-columns">
+      <section className="jk-glass-panel" aria-labelledby="review-summary-title">
+        <h3 id="review-summary-title" className="sr-only">Tổng quan đánh giá</h3>
+        {list?.profileLinked && <>
+          <strong className="jk-review-score"><span className="sr-only">Điểm trung bình: </span>{list.summary.averageRating === null ? 'Chưa có điểm' : list.summary.averageRating.toFixed(2) + ' / 5'}</strong>
+          <p><span className="sr-only">Số lượt: </span>{list.summary.reviewCount} lượt đánh giá</p>
+        </>}
+      </section>
+      <section className="jk-glass-panel" aria-labelledby="review-list-title">
+        <h3 id="review-list-title" className="sr-only">Danh sách đánh giá</h3>
+        <div className="jk-screen-bar jk-trainees-search">
+          <SearchField hideLabel id="review-search" label="Tìm học viên" placeholder="Tìm học viên" maxLength={120} value={search}
+            onChange={event => setSearch(event.target.value)} />
         </div>
-        {review.comment && <p className="review-comment">{review.comment}</p>}
-        <div className="review-card-foot">
-          <span className="review-muted">Gửi lúc {formatAsOf(review.createdAt)}</span>
-          <button type="button" onClick={() => void openDetail(review.id)}>Xem chi tiết</button>
-        </div>
-      </article>)}
-      <div className="pagination">{list && list.page > 1 && <button type="button" onClick={() => setFilter({ ...shownFilter.current, page: list.page - 1 })}><Icon name="prev" label="Trang trước" /></button>}
-      {list && list.totalPages > list.page && <button type="button" onClick={() => setFilter({ ...shownFilter.current, page: list.page + 1 })}><Icon name="next" label="Trang sau" /></button>}</div>
-    </section>
-
+        {listError && <div role="alert"><p>{listError}</p>
+          <button type="button" onClick={() => setFilter({ ...filter })}><Icon name="retry" label="Thử lại" /></button>
+        </div>}
+        {loading && <p className="sr-only" role="status">Đang tải danh sách đánh giá...</p>}
+        {!listError && <div className="puzzler-shell" ref={listRef} aria-busy={loading || undefined}>
+          <div className="puzzler-scroll">
+            {!loading && list?.profileLinked && list.items.length === 0 && <PuzzlerEmpty><p>Chưa có đánh giá</p></PuzzlerEmpty>}
+            <table className="puzzler-table" aria-label="Đánh giá của học viên">
+              <thead><tr><th scope="col">Học viên</th><th scope="col">Điểm</th><th scope="col">Ngày gửi</th><th scope="col">Thao tác</th></tr></thead>
+              <tbody>{list?.items.map(review => <tr key={review.id} aria-label={`Đánh giá ${review.id}`}>
+                <td className="jk-wrap-cell"><strong>{review.memberDisplayName}</strong></td>
+                <td>{review.rating} / 5</td><td>{formatAsOf(review.createdAt)}</td>
+                <td><button type="button" className="gm-row-link" aria-label={`Xem chi tiết đánh giá ${review.id}`} onClick={() => void openDetail(review.id)}>Xem <Icon name="next" /></button></td>
+              </tr>)}
+              <PuzzlerBlanks columns={4} count={(limit ?? 5) - (list?.items.length ?? 0)} loading={loading && !list} />
+              </tbody>
+            </table>
+          </div>
+          <PuzzlerPagination page={list?.page ?? filter.page} totalPages={list?.totalPages ?? 1} busy={loading || !list}
+            label="Phân trang đánh giá" onPage={page => setFilter({ ...shownFilter.current, page })} />
+        </div>}
+      </section>
+    </div>
     {/* Cửa sổ chi tiết nổi giữa màn hình; bấm nền tối, nút "Đóng" hoặc phím Esc để đóng.
         Đang tải, lỗi và nội dung chi tiết đều hiện trong cùng cửa sổ này. */}
     {detailOpen && <div className="modal-backdrop" onClick={closeDetail}>

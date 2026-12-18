@@ -28,12 +28,17 @@ function Icon({ name }: { name: 'chat' | 'close' | 'send' | 'history' | 'plus' |
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
 
+function TypingIndicator() {
+  return <div className="chatbot-reply chatbot-typing" role="status" aria-label="Trợ lý Gym đang soạn tin nhắn">
+    <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
+  </div>;
+}
+
 function ChatTurn({ turn, ask }: { turn: Turn; ask: (question: string) => void }) {
   const reply = turn.result;
   return <article className="chatbot-turn">
     <p className="chatbot-question">{turn.message}</p>
-    <div className="chatbot-reply">
-      {turn.state === 'PROCESSING' && <p role="status">Đang tìm nguồn và chuẩn bị câu trả lời…</p>}
+    {turn.state === 'PROCESSING' ? <TypingIndicator /> : <div className="chatbot-reply">
       {turn.state === 'FAILED' && <p role="status">{aiError(turn.errorCode)} Mã tra cứu {turn.runId}.</p>}
       {turn.state === 'UNKNOWN' && <p role="status">Chưa xác định được kết quả. Lượt này sẽ không được gửi lại tự động.
         Mã tra cứu {turn.runId}.</p>}
@@ -87,7 +92,7 @@ function ChatTurn({ turn, ask }: { turn: Turn; ask: (question: string) => void }
         {reply.followUpQuestions.length > 0 && <ul className="chatbot-followups">
           {reply.followUpQuestions.map(question => <li key={question}>{question}</li>)}</ul>}
       </>}
-    </div>
+    </div>}
     {turn.state === 'FAILED' && <button type="button" className="chatbot-link-button" onClick={() => ask(turn.message)}>Sửa và gửi lượt mới</button>}
   </article>;
 }
@@ -102,6 +107,7 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
   const [profile, setProfile] = useState<ProfileFields>({});
   const [selectedUpload, setSelectedUpload] = useState<string>();
   const [message, setMessage] = useState('');
+  const [pendingMessage, setPendingMessage] = useState('');
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -152,7 +158,7 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
     } else {
       feed.scrollTop = feed.scrollHeight;
     }
-  }, [lastTurn?.id, lastTurn?.state, toolsOpen]);
+  }, [lastTurn?.id, lastTurn?.state, pendingMessage, toolsOpen]);
   useEffect(() => {
     if (!processing) return;
     const controller = new AbortController();
@@ -178,15 +184,19 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
     const clientTurnId = retryKey.current.id;
     await perform(async () => {
       nearBottom.current = true;
+      setPendingMessage(draft.message);
+      setMessage('');
+      setToolsOpen(false);
       try {
         const result = await chatbotApi.send(id, { ...draft, clientTurnId, conversationVersion: data.version });
+        setPendingMessage('');
         retryKey.current = undefined;
-        setMessage('');
-        setToolsOpen(false);
         setData(current => current && ({ ...current, version: result.version,
           messages: [...current.messages.filter(turn => turn.id !== result.turn.id), result.turn] }));
         await Promise.all([reload(), refreshList()]);
       } catch (failure) {
+        setPendingMessage('');
+        setMessage(current => current || message);
         await reload();
         throw failure;
       }
@@ -265,6 +275,9 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
         <div className="chatbot-prompts">{prompts.map(prompt => <button type="button" key={prompt} onClick={() => choosePrompt(prompt)}>{prompt}</button>)}</div>
       </div>}
       {turns.map(turn => <ChatTurn key={turn.id} turn={turn} ask={choosePrompt} />)}
+      {pendingMessage && <article className="chatbot-turn">
+        <p className="chatbot-question">{pendingMessage}</p><TypingIndicator />
+      </article>}
     </div>
     <form id="chatbot-send" className="chatbot-tools" hidden={!toolsOpen} noValidate onSubmit={event => void send(event)}>
       <ConsultationForm consent={consent} setConsent={setConsent} profile={profile} setProfile={setProfile} confirmed={Boolean(selectedUpload)}

@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react';
+import { PuzzlerBlanks, PuzzlerPagination } from '../../components/Puzzler';
 import { paymentsApi, type InvoiceDetail, type PaymentSettlementResult } from './payments.api';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { buyerLabel, money, paymentError, timestamp } from './payments-format';
 
-export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false }: { id: string; initiallyOpen?: boolean; linkToOrder?: boolean }) {
-  const [open, setOpen] = useState(initiallyOpen);
+const methodLabels: Record<string, string> = { CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản', VNPAY: 'VNPay' };
+
+export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false, headless = false }: {
+  id: string; initiallyOpen?: boolean; linkToOrder?: boolean; headless?: boolean;
+}) {
+  const [open, setOpen] = useState(initiallyOpen || headless);
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [linePage, setLinePage] = useState(1);
   useEffect(() => {
     let active = true;
     setInvoice(null); setError('');
@@ -15,32 +21,60 @@ export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false 
     return () => { active = false; };
   }, [id, open, retry]);
   return <section aria-label="Chứng từ nội bộ">
-    <button type="button" onClick={() => setOpen(value => !value)}>{open ? 'Ẩn chứng từ' : 'Xem chứng từ'}</button>
-    {open && (error ? <p role="alert">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>Tải lại chứng từ</button></p>
-      : !invoice ? <p>Đang tải chứng từ…</p> : <article>
-        <h4>Chứng từ {invoice.invoiceNo}</h4><p>Giao dịch: {invoice.transactionCode}</p>
-        <p>Ngày lập: {timestamp(invoice.issuedAt)} · Tổng tiền: {money(invoice.totalAmount)}</p>
-        <p>Người mua lúc lập: {buyerLabel(invoice.buyerSnapshot)}</p>
-        {invoice.orderCode && <p>Đơn {invoice.orderCode} · {invoice.orderStatus}{' '}
-          {linkToOrder && <OperationsRecordLink record="order" id={invoice.orderId}>Mở đơn hàng</OperationsRecordLink>}</p>}
-        {invoice.retailLines?.map(line => <p key={line.productId}>{line.sku} · {line.name} · {line.quantity} × {money(line.unitPrice)} = {money(line.lineTotal)}</p>)}
-        {invoice.refunds?.map(refund => <p key={refund.id}>Nghĩa vụ hoàn: {money(refund.amount)} · {refund.status}</p>)}
-        {invoice.serviceLine && <><p>{invoice.serviceLine.kind} · {invoice.serviceLine.planName}</p>
-          <p>{invoice.serviceLine.benefits} · {invoice.serviceLine.sessions} buổi</p>
-          <p>Kỳ dịch vụ: {invoice.serviceLine.startDate} – {invoice.serviceLine.endDate} (bao gồm ngày cuối)</p>
-          <p>Giá gốc: {money(invoice.serviceLine.listPrice)} · Khấu trừ: {money(invoice.serviceLine.creditAmount)}</p></>}
-        {invoice.payment ? <><p>Khoản thu: {invoice.payment.method} · {money(invoice.payment.amount)} · {invoice.payment.reference}</p>
-          {invoice.payment.paidAt && <p>Thực nhận: {timestamp(invoice.payment.paidAt)}</p>}</> : <p>Chứng từ không có khoản thu tiền.</p>}
+    {!headless && <button type="button" className="secondary" onClick={() => setOpen(value => !value)}>{open ? 'Ẩn chứng từ' : 'Xem chứng từ'}</button>}
+    {open && (error ? <div role="alert" className="gm-form-alert"><p>{error}</p><button type="button" className="secondary" onClick={() => setRetry(value => value + 1)}>Tải lại chứng từ</button></div>
+      : !invoice ? <p role="status">Đang tải chứng từ…</p> : <article style={headless ? undefined : { marginTop: 12 }}>
+        <dl className="gm-facts">
+          <div><dt>Số chứng từ</dt><dd>{invoice.invoiceNo}</dd></div>
+          <div><dt>Mã giao dịch</dt><dd>{invoice.transactionCode}</dd></div>
+          <div><dt>Ngày lập</dt><dd>{timestamp(invoice.issuedAt)}</dd></div>
+          <div><dt>Tổng tiền</dt><dd>{money(invoice.totalAmount)}</dd></div>
+          <div className="gm-facts-wide"><dt>Người mua lúc lập</dt><dd>{buyerLabel(invoice.buyerSnapshot)}</dd></div>
+          {invoice.orderCode && <div className="gm-facts-wide"><dt>Đơn hàng</dt><dd>{invoice.orderCode} · {invoice.orderStatus}{' '}
+            {linkToOrder && <OperationsRecordLink record="order" id={invoice.orderId}>Mở đơn hàng</OperationsRecordLink>}</dd></div>}
+          {invoice.serviceLine && <>
+            <div><dt>Gói dịch vụ</dt><dd>{invoice.serviceLine.planName} ({invoice.serviceLine.kind})</dd></div>
+            <div><dt>Kỳ dịch vụ</dt><dd>{invoice.serviceLine.startDate} – {invoice.serviceLine.endDate}</dd></div>
+            <div><dt>Giá gốc / Khấu trừ</dt><dd>{money(invoice.serviceLine.listPrice)} / {money(invoice.serviceLine.creditAmount)}</dd></div>
+            <div><dt>Số buổi</dt><dd>{invoice.serviceLine.sessions ? `${invoice.serviceLine.sessions} buổi` : '—'}</dd></div>
+          </>}
+          {invoice.payment ? <>
+            <div><dt>Phương thức thu</dt><dd>{methodLabels[invoice.payment.method] ?? invoice.payment.method} · {money(invoice.payment.amount)}</dd></div>
+            <div><dt>Tham chiếu</dt><dd>{invoice.payment.reference || '—'}</dd></div>
+            {invoice.payment.paidAt && <div className="gm-facts-wide"><dt>Thời điểm thực nhận</dt><dd>{timestamp(invoice.payment.paidAt)}</dd></div>}
+          </> : <div className="gm-facts-wide"><dt>Khoản thu</dt><dd>Chứng từ không có khoản thu tiền</dd></div>}
+        </dl>
+        {invoice.retailLines && invoice.retailLines.length > 0 && <div className="gm-dialog-table-wrap">
+          <div className="puzzler-scroll">
+            <table className="puzzler-table"><thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+              {(() => {
+                const safeLinePage = Math.min(linePage, Math.max(1, Math.ceil(invoice.retailLines.length / 4)));
+                const visibleLines = invoice.retailLines.slice((safeLinePage - 1) * 4, safeLinePage * 4);
+                return <tbody key={safeLinePage}>{visibleLines.map(line => <tr key={line.productId}><td><strong>{line.name}</strong><small className="jk-table-date">{line.sku}</small></td><td>{line.quantity}</td><td>{money(line.unitPrice)}</td><td><strong>{money(line.lineTotal)}</strong></td></tr>)}{invoice.retailLines.length > 4 && <PuzzlerBlanks columns={4} count={4 - visibleLines.length} />}</tbody>;
+              })()}</table>
+          </div>
+          {invoice.retailLines.length > 4 && <PuzzlerPagination page={Math.min(linePage, Math.ceil(invoice.retailLines.length / 4))} totalPages={Math.ceil(invoice.retailLines.length / 4)} label="Phân trang dòng hàng chứng từ" onPage={setLinePage} />}
+        </div>}
+        {invoice.refunds && invoice.refunds.length > 0 && invoice.refunds.map(refund => <p key={refund.id} className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>
+          Nghĩa vụ hoàn: <strong>{money(refund.amount)}</strong> · {refund.status}
+        </p>)}
       </article>)}
   </section>;
 }
 
 export function SettlementSummary({ result }: { result: PaymentSettlementResult }) {
-  return <section aria-label="Kết quả xác nhận thu"><h3>Đã xác nhận khoản thu</h3>
-    <p>{result.transactionCode} · Đã hoàn tất (SETTLED)</p><p>Chứng từ: {result.invoiceNo}</p>
-    {result.kind === 'RETAIL' ? <p>Đơn {result.orderCode} đã thanh toán. Bàn giao là bước riêng.</p> : <><p>Kỳ gói thực tế: {result.startDate} – {result.endDate} (bao gồm ngày cuối)</p>
-    <p>Mã gói hội viên: {result.membershipId}</p></>}
-    <p>{result.notificationState === 'NO_LINKED_ACCOUNT' ? 'Thông báo đã lưu; hội viên chưa có tài khoản nhận.' : 'Thông báo đã được lưu.'}</p>
+  return <section aria-label="Kết quả xác nhận thu" className="gm-form-meta" style={{ marginBottom: 0 }}>
+    <dl className="gm-facts">
+      <div><dt>Mã giao dịch</dt><dd>{result.transactionCode}</dd></div>
+      <div><dt>Số chứng từ</dt><dd>{result.invoiceNo}</dd></div>
+      {result.kind === 'RETAIL'
+        ? <div className="gm-facts-wide"><dt>Đơn hàng</dt><dd>{result.orderCode} đã thanh toán (bàn giao là bước riêng)</dd></div>
+        : <>
+          <div><dt>Kỳ gói thực tế</dt><dd>{result.startDate} – {result.endDate}</dd></div>
+          <div><dt>Mã gói hội viên</dt><dd>{result.membershipId}</dd></div>
+        </>}
+    </dl>
+    <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 10 }}>{result.notificationState === 'NO_LINKED_ACCOUNT' ? 'Thông báo đã lưu; hội viên chưa có tài khoản nhận.' : 'Đã xác nhận khoản thu và lưu thông báo.'}</p>
     <InvoiceDetails id={result.invoiceId} />
   </section>;
 }

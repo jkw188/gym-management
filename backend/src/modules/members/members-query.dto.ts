@@ -44,6 +44,8 @@ export class MemberPageDto extends MemberReadTimeDto {
   @ApiProperty() totalPages!: number;
 }
 export class MemberListResponseDto extends MemberPageDto {
+  @ApiProperty() activeTotal!: number;
+  @ApiProperty() linkedTotal!: number;
   @ApiProperty({ type: [MemberListItemDto] }) items!: MemberListItemDto[];
 }
 export class MemberMembershipDto {

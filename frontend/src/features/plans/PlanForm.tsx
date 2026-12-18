@@ -59,23 +59,27 @@ export function PlanForm({ initial, onClose, onSaved }: { initial?: Plan; onClos
     finally { busy.current = false; setPending(false); }
   }
   return <section aria-label={plan ? 'Sửa gói' : 'Tạo gói'}><h3>{plan ? `Sửa gói ${plan.code}` : 'Tạo gói'}</h3>
-    <p>Thay đổi chỉ áp dụng cho lần bán mới; giao dịch đã tạo giữ nguyên điều khoản.</p>
+    <p className="gm-form-note">Thay đổi chỉ áp dụng cho lần bán mới; giao dịch đã tạo giữ nguyên điều khoản.</p>
     <form onSubmit={event => void submit(event)}><fieldset disabled={pending || uncertain}>
-      <label htmlFor="plan-code">Mã gói</label><input id="plan-code" value={draft.code} disabled={Boolean(plan)} required minLength={3} maxLength={30} {...fieldProps('code')} onChange={e => change('code', e.target.value.toUpperCase())} />{fieldError('code')}
-      <label htmlFor="plan-name">Tên gói</label><input id="plan-name" value={draft.name} required minLength={2} maxLength={120} {...fieldProps('name')} onChange={e => change('name', e.target.value)} />{fieldError('name')}
-      <label htmlFor="plan-kind">Loại gói</label><select id="plan-kind" value={draft.kind} disabled={Boolean(plan)} onChange={e => setDraft(current => ({ ...current, kind: e.target.value as Plan['kind'], sessionsQuota: e.target.value === 'GYM' ? 0 : 1 }))}>
-        <option value="GYM">GYM</option><option value="PT">PT</option></select>
-      <label htmlFor="plan-duration">Thời hạn (ngày)</label><input id="plan-duration" type="number" min={1} max={3650} step={1} required value={draft.durationDays} {...fieldProps('durationDays')} onChange={e => change('durationDays', e.target.valueAsNumber)} />{fieldError('durationDays')}
-      {draft.kind === 'PT' ? <><label htmlFor="plan-quota">Số buổi PT</label><input id="plan-quota" type="number" min={1} max={10000} step={1} required value={draft.sessionsQuota} {...fieldProps('sessionsQuota')} onChange={e => change('sessionsQuota', e.target.valueAsNumber)} />{fieldError('sessionsQuota')}</> : <p>GYM: quota 0 buổi.</p>}
-      <label htmlFor="plan-price">Giá (VND)</label><input id="plan-price" inputMode="numeric" pattern="0*[0-9]{1,12}" required value={draft.price} {...fieldProps('price')} onChange={e => change('price', e.target.value)} />{fieldError('price')}
-      <label htmlFor="plan-benefits">Quyền lợi</label><textarea id="plan-benefits" required maxLength={1000} value={draft.benefits} {...fieldProps('benefits')} onChange={e => change('benefits', e.target.value)} />{fieldError('benefits')}
-      {plan && <><label htmlFor="plan-status">Trạng thái gói</label><select id="plan-status" value={status} onChange={e => setStatus(e.target.value as CatalogStatus)}><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Ngừng bán</option></select></>}
+      <div className="gm-form-grid">
+        <div className="gm-form-field"><label htmlFor="plan-code">Mã gói *</label><input id="plan-code" value={draft.code} disabled={Boolean(plan)} required minLength={3} maxLength={30} {...fieldProps('code')} onChange={e => change('code', e.target.value.toUpperCase())} />{fieldError('code')}</div>
+        <div className="gm-form-field"><label htmlFor="plan-kind">Loại gói</label><select id="plan-kind" value={draft.kind} disabled={Boolean(plan)} onChange={e => setDraft(current => ({ ...current, kind: e.target.value as Plan['kind'], sessionsQuota: e.target.value === 'GYM' ? 0 : 1 }))}>
+          <option value="GYM">GYM</option><option value="PT">PT</option></select></div>
+        <div className="gm-form-field gm-form-wide"><label htmlFor="plan-name">Tên gói *</label><input id="plan-name" value={draft.name} required minLength={2} maxLength={120} {...fieldProps('name')} onChange={e => change('name', e.target.value)} />{fieldError('name')}</div>
+        <div className="gm-form-field"><label htmlFor="plan-duration">Thời hạn (ngày) *</label><input id="plan-duration" type="number" min={1} max={3650} step={1} required value={draft.durationDays} {...fieldProps('durationDays')} onChange={e => change('durationDays', e.target.valueAsNumber)} />{fieldError('durationDays')}</div>
+        <div className="gm-form-field"><label htmlFor="plan-price">Giá (VND) *</label><input id="plan-price" inputMode="numeric" pattern="0*[0-9]{1,12}" required value={draft.price} {...fieldProps('price')} onChange={e => change('price', e.target.value)} />{fieldError('price')}</div>
+        {draft.kind === 'PT' && <div className="gm-form-field"><label htmlFor="plan-quota">Số buổi PT *</label><input id="plan-quota" type="number" min={1} max={10000} step={1} required value={draft.sessionsQuota} {...fieldProps('sessionsQuota')} onChange={e => change('sessionsQuota', e.target.valueAsNumber)} />{fieldError('sessionsQuota')}</div>}
+        {plan && <div className="gm-form-field"><label htmlFor="plan-status">Trạng thái gói</label><select id="plan-status" value={status} onChange={e => setStatus(e.target.value as CatalogStatus)}><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Ngừng bán</option></select></div>}
+        <div className="gm-form-field gm-form-wide"><label htmlFor="plan-benefits">Quyền lợi *</label><textarea id="plan-benefits" required maxLength={1000} value={draft.benefits} {...fieldProps('benefits')} onChange={e => change('benefits', e.target.value)} />{fieldError('benefits')}</div>
+      </div>
     </fieldset><CatalogError error={error} />
-      {notice && <p role="status">{notice}</p>}
-      {error?.code === 'VERSION_CONFLICT' && <p>Bản nhập đang được giữ. Tải lại sẽ bỏ bản nhập và lấy dữ liệu mới.</p>}
-      {error?.code === 'VERSION_CONFLICT' && <button type="button" disabled={pending} onClick={() => void reload()}>Bỏ bản nhập và tải lại gói</button>}
-      {uncertain && <button type="button" disabled={pending} onClick={() => void lookup()}>Tra cứu mã gói trước khi thử lại</button>}
-      <div className="user-actions"><button type="submit" disabled={pending || uncertain || error?.code === 'VERSION_CONFLICT'}>{pending ? 'Đang xử lý…' : 'Lưu gói'}</button>
-        <button type="button" className="secondary" disabled={pending} onClick={onClose}><Icon name="close" label="Đóng" /></button></div>
+      {notice && <p role="status" className="gm-form-note" style={{ marginTop: 12 }}>{notice}</p>}
+      {error?.code === 'VERSION_CONFLICT' && <div className="gm-form-alert"><p>Bản nhập đang được giữ. Tải lại sẽ bỏ bản nhập và lấy dữ liệu mới.</p>
+        <button type="button" className="secondary" disabled={pending} onClick={() => void reload()}>Bỏ bản nhập và tải lại gói</button></div>}
+      {uncertain && <div className="gm-form-alert"><button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>Tra cứu mã gói trước khi thử lại</button></div>}
+      <div className="jk-dialog-actions">
+        <button type="button" className="secondary" disabled={pending} onClick={onClose}>Quay lại</button>
+        <button type="submit" disabled={pending || uncertain || error?.code === 'VERSION_CONFLICT'}>{pending ? 'Đang xử lý…' : 'Lưu gói'}</button>
+      </div>
     </form></section>;
 }

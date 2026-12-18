@@ -72,7 +72,7 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
     expect(list).toHaveBeenCalledTimes(2);
     expect(list).toHaveBeenLastCalledWith({ ...filters, page: 1, limit: 8 }, expect.any(AbortSignal));
     expect(screen.getByText('Danh sách sau resize')).toBeTruthy();
-    expect(screen.getByText('Trang 1/3 · 20 hội viên')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Trang 1', current: 'page' })).toBeTruthy();
   });
 
   it('debounces search and immediately invalidates an old response even before the new request starts', async () => {
@@ -110,16 +110,17 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, kind: 'PT', membershipState: 'EXPIRED' }), expect.any(AbortSignal)));
   });
 
-  it('retains consecutive filter edits before the router renders the new query string', async () => {
+  it('keeps the search term when inline filters change and clears all filters together', async () => {
     const list = vi.spyOn(membersApi, 'list').mockResolvedValue(pageOf([]));
     listPage();
-    act(() => {
-      fireEvent.change(screen.getByLabelText('Mã, tên hoặc số điện thoại'), { target: { value: 'An' } });
-      fireEvent.change(screen.getByLabelText('Loại dịch vụ'), { target: { value: 'PT' } });
-      fireEvent.change(screen.getByLabelText('Trạng thái gói'), { target: { value: 'EXPIRED' } });
-    });
+    fireEvent.change(screen.getByLabelText('Mã, tên hoặc số điện thoại'), { target: { value: 'An' } });
+    fireEvent.change(screen.getByLabelText('Loại dịch vụ'), { target: { value: 'PT' } });
+    fireEvent.change(screen.getByLabelText('Trạng thái gói'), { target: { value: 'EXPIRED' } });
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(
       { q: 'An', kind: 'PT', membershipState: 'EXPIRED', page: 1, limit: 20 }, expect.any(AbortSignal)));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa lọc' }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(
+      { q: '', kind: '', membershipState: '', page: 1, limit: 20 }, expect.any(AbortSignal)));
   });
 
   it('keeps errors separate from empty results and retries with the active filter', async () => {

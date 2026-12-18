@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { literalSearch } from '../../common/utils/literal-search';
 import { RoleCode } from '../users/schemas/role.schema';
 import { NotificationBroadcast } from './schemas/notification-broadcast.schema';
 
@@ -29,8 +30,11 @@ export class NotificationBroadcastRepository {
     }, { session });
     if (result.modifiedCount !== 1) throw new Error('BROADCAST_WRITE_CONFLICT');
   }
-  page(filter: { status?: string; from: Date; to: Date }, page: number, limit: number, session: ClientSession) {
-    const match = { created_at: { $gte: filter.from, $lt: filter.to }, ...(filter.status ? { status: filter.status } : {}) };
+  page(filter: { status?: string; from: Date; to: Date; q?: string }, page: number, limit: number, session: ClientSession) {
+    const text = literalSearch(filter.q);
+    const id = filter.q?.trim() ?? '';
+    const match = { created_at: { $gte: filter.from, $lt: filter.to }, ...(filter.status ? { status: filter.status } : {}),
+      ...(text ? { $or: [{ title: text }, { body: text }, ...(/^[a-f\d]{24}$/i.test(id) ? [{ _id: new Types.ObjectId(id) }] : [])] } : {}) };
     return this.broadcasts.aggregate<{ items: NotificationBroadcast[]; counts: { total: number }[] }>([
       { $match: match }, { $sort: { created_at: -1, _id: -1 } },
       { $facet: { items: [{ $skip: (page - 1) * limit }, { $limit: limit }], counts: [{ $count: 'total' }] } },

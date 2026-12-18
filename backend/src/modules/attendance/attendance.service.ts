@@ -45,7 +45,7 @@ export class AttendanceService {
     return this.transactions.run(async session => {
       const result = await this.repository.list({ start_at: { $gte: range.from, $lt: range.to },
         ...(query.trainerId ? { trainer_id: new Types.ObjectId(query.trainerId) } : {}), ...(query.status ? { status: query.status } : {}),
-      }, query.page, query.limit, session);
+      }, query.page, query.limit, session, query.q);
       return { items: result.items.map(activityShift), trainers: result.trainers.map(t => ({ id: String(t._id), displayName: t.displayName ?? null })),
         page: query.page, limit: query.limit, total: result.total, totalPages: Math.ceil(result.total / query.limit), asOf: this.clock.now().toISOString() };
     });
