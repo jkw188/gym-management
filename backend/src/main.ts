@@ -16,6 +16,8 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   configureHttp(app);
   app.enableShutdownHooks();
+  const port = config.getOrThrow<number>('port');
+  const host = process.env.RAILWAY_SERVICE_ID ? '0.0.0.0' : undefined;
   try {
     if (process.env.WEB_DIST_DIR) serveWeb(app, process.env.WEB_DIST_DIR);
     // UAT must fail closed before opening the HTTP port, including transaction rollback capability.
@@ -23,7 +25,8 @@ async function bootstrap() {
       await app.init();
       await app.get(EnvironmentCheck).assertReady();
     }
-    await app.listen(config.getOrThrow<number>('port'));
+    if (host) await app.listen(port, host);
+    else await app.listen(port);
   }
   catch (error) { await app.close(); throw error; }
   // EN-03 spec 1.2 (TC18): chỉ tiến trình HTTP server chạy outbox worker; app.close() sẽ tắt worker.
@@ -32,7 +35,7 @@ async function bootstrap() {
   app.get(RemindersWorker).start();
   // US-68 bước 7: worker đối soát QUERYDR (không làm gì khi VNPAY chưa cấu hình).
   app.get(VnpayReconcileWorker).start();
-  console.info(JSON.stringify({ timestamp: new Date().toISOString(), code: 'APPLICATION_STARTED' }));
+  console.info(JSON.stringify({ timestamp: new Date().toISOString(), code: 'APPLICATION_STARTED', host, port }));
 }
 void bootstrap().catch((error: unknown) => {
   console.error(JSON.stringify({ timestamp: new Date().toISOString(), code: 'STARTUP_FAILED',

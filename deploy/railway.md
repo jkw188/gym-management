@@ -10,6 +10,10 @@
 
 Với Atlas, dùng database user có quyền `readWrite` trên `gym_uat_demo`. Atlas phải cho phép IP mà service Railway dùng để kết nối ra ngoài. Railway Free không cấp IP outbound cố định, nên IP cho phép có thể cần cập nhật sau deploy hoặc restart. Nếu Trial chặn kết nối ngoài hoặc bạn cần một kết nối private, tạo MongoDB replica set trong cùng project Railway và dùng URI private của nó cho `MONGODB_URI`. Template MongoDB thường chạy standalone. App cần replica set để chạy transaction. [IP outbound Railway](https://docs.railway.com/networking/static-outbound-ips) · [Atlas IP Access List](https://www.mongodb.com/docs/atlas/security/ip-access-list/) · [Template MongoDB Single Replica](https://railway.com/deploy/dxhww9)
 
+Với service có tên mặc định **Mongo Single Replica**, đặt `MONGODB_URI` trên service app thành `${{"Mongo Single Replica".REPLICA_SET_PRIVATE_URI}}`. Nếu tên service khác, chọn biến `REPLICA_SET_PRIVATE_URI` từ danh sách tham chiếu trong Railway. Bấm **Deploy** trên thanh thay đổi đang chờ để Railway áp dụng giá trị mới. [Tham chiếu service có dấu cách](https://station.railway.com/questions/title-iac-typed-references-x-env-v-8fc040ce) · [Áp dụng thay đổi trên Railway](https://docs.railway.com/deployments/staged-changes)
+
+Nếu log báo `Invalid environment variables: MONGODB_URI`, kiểm tra giá trị mà app nhận được. URI private hoàn chỉnh bắt đầu bằng `mongodb://`, trỏ đến hostname `.railway.internal` và chứa đầy đủ thông tin xác thực. Trong trường hợp tham chiếu không được phân giải, có thể chép giá trị đã phân giải của `REPLICA_SET_PRIVATE_URI` trực tiếp vào `MONGODB_URI` trên Railway. Sau khi đổi mật khẩu MongoDB, cập nhật URI đã dán và deploy lại. [Biến tham chiếu Railway](https://docs.railway.com/variables#reference-variables)
+
 Dùng các giá trị demo đã chuẩn bị trong phần [MongoDB và biến môi trường](render.md#mongodb-và-biến-môi-trường) và khai báo trực tiếp ở **Variables** của Railway.
 
 | Biến | Giá trị |
@@ -31,5 +35,7 @@ Nếu dùng tên miền riêng, điền thêm `FRONTEND_ORIGIN` bằng URL HTTPS
 1. Bấm **Deploy** và mở **Logs**. Sau khi log có `APPLICATION_STARTED`, mở `https://<tên-miền-railway>/api/health/ready` và kiểm tra HTTP 200.
 2. Đăng nhập Admin, tải lại trực tiếp `/admin` và kiểm tra thông báo realtime.
 3. Gỡ `RENDER_UAT_BOOTSTRAP` và ba biến `SEED_ADMIN_*` sau khi xác nhận Admin đã tạo, rồi redeploy và kiểm tra lại.
+
+Nếu deployment **Active** mà domain trả HTTP 502, đối chiếu `host` và `port` trong log `APPLICATION_STARTED` với **Target Port** của domain. Trên Railway, app lắng nghe tại `0.0.0.0`. Mở dòng 502 trong **Network Logs → HTTP** để xem `response_details`, `upstream_address` và `upstream_errors`. [Railway HTTP 502](https://docs.railway.com/networking/troubleshooting/application-failed-to-respond) · [Các trường trong Network Logs](https://docs.railway.com/observability/railql/data-sources)
 
 Nếu chuyển sang MongoDB private với database trống, khởi tạo demo mới. Nếu cần mang dữ liệu từ Atlas sang, sao lưu và thử restore trước khi đổi `MONGODB_URI`. [Runbook backup và restore](../docs/en07-runbook.md#5-backup-restore-và-migration-rehearsal)
