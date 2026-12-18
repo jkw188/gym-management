@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
 import { configureHttp } from './common/http/configure-http';
+import { serveWeb } from './common/http/serve-web';
 import { ConfigurationError } from './config/configuration';
 import { NotificationOutboxService } from './modules/notifications/notification-outbox.service';
 import { OrderExpiryWorker } from './modules/orders/order-expiry.worker';
@@ -16,6 +17,7 @@ async function bootstrap() {
   configureHttp(app);
   app.enableShutdownHooks();
   try {
+    if (process.env.WEB_DIST_DIR) serveWeb(app, process.env.WEB_DIST_DIR);
     // UAT must fail closed before opening the HTTP port, including transaction rollback capability.
     if (config.get('deploymentEnvironment') === 'uat') {
       await app.init();

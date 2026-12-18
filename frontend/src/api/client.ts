@@ -1,6 +1,9 @@
 import type { AuthResponse, AuthSnapshot, AuthUser, LogoutResult } from '../features/auth/auth.types';
 
-const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+const baseUrl = configuredBaseUrl === '/api' && typeof window !== 'undefined'
+  ? `${window.location.origin}/api`
+  : configuredBaseUrl;
 const LOGOUT_MESSAGE = 'logout';
 // Lý do về trang đăng nhập khi phiên đang dùng hết hiệu lực/bị thu hồi giữa chừng (US-42-TC11).
 export const SESSION_EXPIRED = 'session-expired';
