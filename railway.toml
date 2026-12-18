@@ -1,0 +1,6 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "deploy/render.Dockerfile"
+
+[deploy]
+healthcheckPath = "/api/health/ready"

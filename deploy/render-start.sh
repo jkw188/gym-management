@@ -1,7 +1,11 @@
 #!/bin/sh
 set -eu
 
-export FRONTEND_ORIGIN="${FRONTEND_ORIGIN:-${RENDER_EXTERNAL_URL:?RENDER_EXTERNAL_URL must be set}}"
+FRONTEND_ORIGIN="${FRONTEND_ORIGIN:-${RENDER_EXTERNAL_URL:-}}"
+if [ -z "$FRONTEND_ORIGIN" ] && [ -n "${RAILWAY_PUBLIC_DOMAIN:-}" ]; then
+  FRONTEND_ORIGIN="https://${RAILWAY_PUBLIC_DOMAIN}"
+fi
+export FRONTEND_ORIGIN="${FRONTEND_ORIGIN:?Set FRONTEND_ORIGIN or generate a public service domain}"
 
 if [ "${RENDER_UAT_BOOTSTRAP:-0}" = 1 ]; then
   node scripts/uat.cjs config-check
