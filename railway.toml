@@ -3,4 +3,5 @@ builder = "DOCKERFILE"
 dockerfilePath = "deploy/render.Dockerfile"
 
 [deploy]
+preDeployCommand = ["sh ./scripts/render-start.sh --seed"]
 healthcheckPath = "/api/health/ready"

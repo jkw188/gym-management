@@ -1,5 +1,5 @@
-// Local maintenance command. Import starter sources as drafts, or publish the reviewed demo corpus via Admin API.
-require('dotenv').config({ quiet: true });
+// Import local drafts or publish the reviewed demo corpus through the Admin API.
+if (process.env.DEPLOYMENT_ENV !== 'uat') require('dotenv').config({ quiet: true });
 require('reflect-metadata');
 
 const { NestFactory } = require('@nestjs/core');
@@ -26,9 +26,7 @@ const sources = [
   })),
 ];
 
-async function publishDrafts(drafts) {
-  const phone = process.env.SAMPLE_ADMIN_PHONE || process.env.SEED_ADMIN_PHONE;
-  const password = process.env.SAMPLE_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD;
+async function publishDrafts(drafts, { phone, password }) {
   if (!phone || !password) throw new Error('CHATBOT_DRAFT_IMPORT_ADMIN_REQUIRED');
   const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
   try {
@@ -61,6 +59,7 @@ async function publishDrafts(drafts) {
         const result = await post(root + '/' + current.id + '/publish');
         console.info(JSON.stringify({ sourceId: draft.sourceId, ...result }));
       }
+      console.info(JSON.stringify({ code: 'CHATBOT_KNOWLEDGE_PUBLISHED', count: drafts.length }));
     } finally { await post('/auth/logout', {}).catch(() => {}); }
   } finally { await app.close(); }
 }
@@ -70,9 +69,18 @@ async function main() {
   const deploymentEnv = process.env.DEPLOYMENT_ENV ?? nodeEnv;
   const uri = process.env.MONGODB_URI ?? '';
   const localMongo = /^mongodb:\/\/(?:[^@/?]+@)?(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?(?:[/?]|$)/i;
-  if (nodeEnv !== 'development' || deploymentEnv !== 'development' || !localMongo.test(uri)) {
+  const flags = process.argv.slice(2);
+  const publish = flags.length === 1 && flags[0] === '--publish';
+  const uat = deploymentEnv === 'uat';
+  if (uat) {
+    require('./uat.cjs').assertUat(process.env);
+    if (!publish || process.env.UAT_DATA_CLASSIFICATION !== 'DEMO_ONLY' || process.env.UAT_CHATBOT_SEED !== 'ALLOW_DEMO_ONLY') {
+      throw new Error('CHATBOT_DRAFT_IMPORT_UAT_OPT_IN_REQUIRED');
+    }
+  } else if (nodeEnv !== 'development' || deploymentEnv !== 'development' || !localMongo.test(uri)) {
     throw new Error('CHATBOT_DRAFT_IMPORT_LOCAL_DEV_ONLY');
   }
+  if (flags.length && !publish) throw new Error('CHATBOT_DRAFT_IMPORT_INVALID_OPTIONS');
 
   const drafts = plainToInstance(CreateKnowledgeDto, sources);
   for (const draft of drafts) {
@@ -80,9 +88,12 @@ async function main() {
     if (errors.length) throw new Error('CHATBOT_DRAFT_IMPORT_INVALID_MANIFEST');
   }
 
-  const flags = process.argv.slice(2);
-  if (flags.length === 1 && flags[0] === '--publish') return publishDrafts(drafts);
-  if (flags.length) throw new Error('CHATBOT_DRAFT_IMPORT_INVALID_OPTIONS');
+  if (publish) {
+    return publishDrafts(drafts, {
+      phone: (!uat && process.env.SAMPLE_ADMIN_PHONE) || process.env.SEED_ADMIN_PHONE,
+      password: (!uat && process.env.SAMPLE_ADMIN_PASSWORD) || process.env.SEED_ADMIN_PASSWORD,
+    });
+  }
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   try {
@@ -97,7 +108,8 @@ async function main() {
 }
 
 main().catch(error => {
-  const code = error?.code || (error?.message?.startsWith('CHATBOT_DRAFT_IMPORT_') && error.message) || 'CHATBOT_DRAFT_IMPORT_FAILED';
+  const safeMessage = /^(CHATBOT_DRAFT_IMPORT_[A-Z_]+|UAT_ENVIRONMENT_REQUIRED)$/.test(error?.message) && error.message;
+  const code = error?.code || safeMessage || 'CHATBOT_DRAFT_IMPORT_FAILED';
   console.error(JSON.stringify({ code }));
   process.exitCode = 1;
 });

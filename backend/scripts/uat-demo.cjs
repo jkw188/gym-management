@@ -30,7 +30,10 @@ async function seedDemo(env) {
     const existing = await fixture.findOne({ _id: 'en07-demo-v1' });
     if (existing?.status === 'COMPLETED') { console.info(JSON.stringify({ code: 'UAT_DEMO_UNCHANGED' })); return; }
     if (existing) throw new Error('UAT_DEMO_PARTIAL_REQUIRES_REVIEW');
-    const allowed = new Set(['accounts', 'roles', 'permissions', 'role_permissions', 'security_state', 'notification_counters', 'catalog_state', 'schedule_guards']);
+    // Signing into the deployed app and publishing its demo knowledge can precede the business seed.
+    const allowed = new Set(['accounts', 'roles', 'permissions', 'role_permissions', 'security_state', 'notification_counters',
+      'catalog_state', 'schedule_guards', 'auth_sessions', 'auth_rate_limits', 'guest_sessions', 'chatbot_counters',
+      'chat_conversations', 'knowledge_documents', 'knowledge_chunks']);
     for (const row of await db.listCollections({}, { nameOnly: true }).toArray()) {
       if (!allowed.has(row.name) && await db.collection(row.name).countDocuments({}, { limit: 1 })) throw new Error('UAT_DEMO_FRESH_DATABASE_REQUIRED');
     }

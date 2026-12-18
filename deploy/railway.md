@@ -16,6 +16,8 @@ Nếu log báo `Invalid environment variables: MONGODB_URI`, kiểm tra giá tr�
 
 Với tài khoản admin do template MongoDB Railway tạo, đặt rõ `authSource=admin`, nhất là khi URI có tên database sau hostname. Nếu URI để trống phần tên database, MongoDB mặc định xác thực trong `admin`. Với tài khoản được tạo trong `gym_uat_demo`, dùng `authSource=gym_uat_demo`. App chọn database nghiệp vụ bằng `MONGODB_DB=gym_uat_demo`. Nếu `ensure-indexes` báo `DATABASE_UNAVAILABLE`, `stage` trong Deploy Logs cho biết lỗi khi kết nối (`connect`) hay khi cài index (`apply-indexes`). `mongoCode=18` là lỗi xác thực và `mongoCode=13` là lỗi quyền. [Tùy chọn xác thực MongoDB](https://www.mongodb.com/docs/manual/reference/connection-string-options/#authentication-options)
 
+Nếu `mongoError=MongoRuntimeError` ở `stage=connect` với template **Mongo Single Replica**, kiểm tra đoạn giữa `@` và `/` trong URI. Dùng giá trị đã phân giải của `MONGO_PRIVATE_URL` nếu nó trỏ đến đúng một `hostname.railway.internal:27017`. Với một node, URI một host đủ để driver khám phá replica set và tránh mục host rỗng như `,:27017` trong danh sách seed. Giữ `authSource=admin` khi dùng tài khoản admin của template. [Định dạng URI MongoDB](https://www.mongodb.com/docs/manual/reference/connection-string-formats/)
+
 Dùng các giá trị demo đã chuẩn bị trong phần [MongoDB và biến môi trường](render.md#mongodb-và-biến-môi-trường) và khai báo trực tiếp ở **Variables** của Railway.
 
 | Biến | Giá trị |
@@ -41,3 +43,20 @@ Nếu dùng tên miền riêng, điền thêm `FRONTEND_ORIGIN` bằng URL HTTPS
 Nếu deployment **Active** mà domain trả HTTP 502, đối chiếu `host` và `port` trong log `APPLICATION_STARTED` với **Target Port** của domain. Trên Railway, app lắng nghe tại `0.0.0.0`. Mở dòng 502 trong **Network Logs → HTTP** để xem `response_details`, `upstream_address` và `upstream_errors`. [Railway HTTP 502](https://docs.railway.com/networking/troubleshooting/application-failed-to-respond) · [Các trường trong Network Logs](https://docs.railway.com/observability/railql/data-sources)
 
 Nếu chuyển sang MongoDB private với database trống, khởi tạo demo mới. Nếu cần mang dữ liệu từ Atlas sang, sao lưu và thử restore trước khi đổi `MONGODB_URI`. [Runbook backup và restore](../docs/en07-runbook.md#5-backup-restore-và-migration-rehearsal)
+
+## Nạp dữ liệu để test trên Railway
+
+Sau khi phiên bản có lệnh seed lên nhánh `main`, mở **disciplined-wonder → Variables**. Giữ nguyên `MONGODB_DB` và `MONGODB_URI` của app. Lệnh pre-deploy chỉ chạy seed khi có biến bật tương ứng và dùng MongoDB qua mạng private. [Railway Pre-Deploy Command](https://docs.railway.com/deployments/pre-deploy-command)
+
+**Dữ liệu nghiệp vụ**
+
+- Đặt `UAT_DEMO_SEED=ALLOW_DEMO_ONLY`. Dùng `SEED_ADMIN_PHONE`, `SEED_ADMIN_NAME` và `SEED_ADMIN_PASSWORD` của Admin demo hiện có. Nếu đã đổi mật khẩu Admin trong app, cập nhật giá trị tương ứng trên Railway.
+- Tạo `DEMO_STAFF_PHONE`, `DEMO_TRAINER_PHONE` và `DEMO_MEMBER_PHONE` với ba số demo hợp lệ, khác nhau và khác số Admin. Tạo `DEMO_STAFF_PASSWORD`, `DEMO_TRAINER_PASSWORD`, `DEMO_MEMBER_PASSWORD` với mật khẩu riêng từ 12 đến 128 ký tự. Lưu mật khẩu để đăng nhập kiểm thử.
+- Bấm **Deploy**. Log `UAT_DEMO_SEEDED` xác nhận đã tạo hội viên, gói Gym/PT, lịch và giao dịch mẫu. `UAT_DEMO_UNCHANGED` nghĩa là bộ demo đã có. Nếu thấy `UAT_DEMO_FRESH_DATABASE_REQUIRED` hoặc `UAT_DEMO_PARTIAL_REQUIRES_REVIEW`, kiểm tra dữ liệu hiện tại trước khi xử lý tiếp.
+
+**Tri thức RAG**
+
+- Đặt `UAT_CHATBOT_SEED=ALLOW_DEMO_ONLY`, `CHATBOT_ENABLED=true` và `GEMINI_API_KEY` bằng key của dự án Gemini. Chọn `CHATBOT_DAILY_BUDGET_USD` và `CHATBOT_TOTAL_BUDGET_USD` lớn hơn 0, ví dụ `0.25` và `1` cho bản demo. Đây là giới hạn tính trong app. Giữ `CHATBOT_VECTOR_INDEX` trống nếu dùng Mongo Single Replica. Giữ thông tin Admin hiện có cho thao tác publish. [Cài đặt Gemini API key](https://ai.google.dev/gemini-api/docs/api-key)
+- Bấm **Deploy** và tìm `CHATBOT_KNOWLEDGE_PUBLISHED` trong log pre-deploy. Mở `/chatbot`, chọn luồng tư vấn và thử hỏi “Gợi ý lịch tập 3 buổi/tuần cho người mới”. Kiểm tra câu trả lời có nguồn tham chiếu. Lệnh publish giữ lại các bản đã công bố cùng model và kích thước embedding khi chạy lại. [Runbook chatbot](../docs/us69-chatbot-runbook.md)
+
+Sau khi kiểm thử, bỏ `UAT_DEMO_SEED`, `UAT_CHATBOT_SEED` và các biến mật khẩu dùng riêng cho seed. Giữ cấu hình Gemini để chatbot tiếp tục trả lời.
