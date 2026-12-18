@@ -53,6 +53,7 @@ const { mapError } = require('../dist/common/http/http-error.filter');
 const { CHATBOT_MODELS } = require('../dist/modules/chatbot/chatbot.schema');
 const { KNOWLEDGE_MODELS } = require('../dist/modules/chatbot/knowledge/knowledge.schema');
 
+let indexStage;
 async function run() {
   // Tests and UAT use explicit configuration; never fill missing test settings from a personal .env.
   await ConfigModule.forRoot({ ignoreEnvFile: process.env.NODE_ENV === 'test' || process.env.DEPLOYMENT_ENV === 'uat' });
@@ -73,10 +74,12 @@ async function run() {
   if (process.argv[2] === 'ensure-indexes') {
     // Chỉ cần MONGODB_URI, MONGODB_DB; không bắt buộc JWT/SMTP.
     const config = readMongoConfiguration(process.env);
+    indexStage = 'connect';
     const connection = mongoose.createConnection(config.mongoUri, { dbName: config.mongoDb,
       serverSelectionTimeoutMS: 10000, autoIndex: false, autoCreate: false });
     try {
       await connection.asPromise();
+      indexStage = 'apply-indexes';
       for (const { name, schema } of [...CHATBOT_MODELS, ...KNOWLEDGE_MODELS]) {
         await connection.model(name, schema).createIndexes();
       }
@@ -220,8 +223,14 @@ run().catch(error => {
   // US-28-G01: dữ liệu lịch vi phạm → in mã SCHEDULE_DATA_INVALID kèm loại vi phạm và id để người vận hành đối chiếu.
   // US-65 bước 1: đánh giá cũ mồ côi hoặc không khớp booking → in REVIEW_DATA_INVALID kèm loại vi phạm và id.
   const dataInvalid = error instanceof Error && /^(SCHEDULE|REVIEW|TRAINER|PUBLIC_SESSION|CATALOG)_DATA_INVALID: [a-z_]+\/([0-9a-f]{24}|retail)$/.test(error.message);
+  // Only report structured driver metadata. Driver messages can contain connection details.
+  const indexFailure = indexStage && mapped.code === 'DATABASE_UNAVAILABLE' && error instanceof Error
+    ? { operation: 'ensure-indexes', stage: indexStage, mongoError: error.constructor.name,
+      mongoCode: Number.isInteger(error.code) ? error.code : undefined }
+    : {};
   console.error(JSON.stringify({ timestamp: new Date().toISOString(), requestId: randomUUID(),
     code: en02 || dataInvalid ? error.message.split(':')[0] : error instanceof ConfigurationError ? 'CONFIGURATION_ERROR' : mapped.code,
-    message: en02 || dataInvalid || error instanceof ConfigurationError ? error.message : mapped.message }));
+    message: en02 || dataInvalid || error instanceof ConfigurationError ? error.message : mapped.message,
+    ...indexFailure }));
   process.exitCode = 1;
 });
