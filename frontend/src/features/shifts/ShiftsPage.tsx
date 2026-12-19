@@ -415,6 +415,7 @@ export function ShiftsPage() {
       loading={loading && !data}
       busy={loading}
       emptyText={!loading && !listError && data?.profileLinked && data.items.length === 0 ? "Chưa có ca làm việc trong tuần này." : undefined}
+      columnWidths={['15%', '16%', '25%', '16%', '28%']}
       headers={['Ngày', 'Giờ', 'Địa điểm', 'Trạng thái', 'Thao tác']}
       row={shift => <tr key={shift.id}>
         <td>{vietnamDate(new Date(shift.startAt)).split('-').reverse().join('/')}</td>

@@ -137,6 +137,9 @@ async function run(args = process.argv.slice(2)) {
   if (args[0] === 'seed-demo') {
     await require('./uat-demo.cjs').seedDemo(env); return;
   }
+  if (args[0] === 'fill-demo') {
+    await require('./uat-fill.cjs').fillUat(env); return;
+  }
   if (args[0] === 'restore-rehearsal') {
     const [, input, target] = args; assertRestoreTarget(config.mongoDb, target);
     const archive = path.resolve(input || '');

@@ -1,5 +1,5 @@
 import { FilterBar } from '../../components/FilterBar';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
 import { SearchField } from '../../components/SearchField';
@@ -161,6 +161,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
       <div className="puzzler-scroll">
         {list && list.items.length === 0 && <PuzzlerEmpty><p>Không có PT hoặc nguồn phù hợp.</p></PuzzlerEmpty>}
         <table className="puzzler-table puzzler-rows-56" aria-label="Danh sách PT (gồm PT ngừng hoạt động)">
+        <PuzzlerColGroup widths={['34%', '28%', '22%', '16%']} />
         <thead><tr><th>Huấn luyện viên</th><th>Mã hồ sơ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody>{list?.items.map(trainer => <tr key={trainer.id}>
           <td>{trainer.displayName ?? 'Thiếu hồ sơ/tài khoản PT'}<Issues values={trainer.dataIssue} inline /></td>
@@ -198,6 +199,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
         {detailTab === 'shifts' && <div className="gm-dialog-table-wrap">
           <div className="puzzler-scroll">
             <table className="puzzler-table" aria-label="Ca và chấm công">
+              <PuzzlerColGroup widths={['21%', '14%', '14%', '27%', '14%', '10%']} />
               <thead><tr><th>Giờ ca</th><th>Trạng thái</th><th>Chấm công</th><th>Giờ thực tế</th><th>Thời lượng</th><th>Thao tác</th></tr></thead>
               <tbody key={pages.shiftPage}>
                 {detail.shiftsPage.items.length === 0 ? <tr><td colSpan={6} style={{ textAlign: 'center', color: '#526783' }}>Không có ca trong kỳ.</td></tr>
@@ -220,6 +222,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
         {detailTab === 'bookings' && <div className="gm-dialog-table-wrap">
           <div className="puzzler-scroll">
             <table className="puzzler-table" aria-label="Buổi PT">
+              <PuzzlerColGroup widths={['27%', '15%', '24%', '22%', '12%']} />
               <thead><tr><th>Giờ buổi PT</th><th>Trạng thái</th><th>Xác nhận lúc</th><th>Người xác nhận</th><th>Thao tác</th></tr></thead>
               <tbody key={pages.bookingPage}>
                 {detail.bookingsPage.items.length === 0 ? <tr><td colSpan={5} style={{ textAlign: 'center', color: '#526783' }}>Không có buổi PT trong kỳ.</td></tr>

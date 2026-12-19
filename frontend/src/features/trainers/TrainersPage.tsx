@@ -1,4 +1,4 @@
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { SearchField } from '../../components/SearchField';
@@ -56,7 +56,7 @@ export function TrainersPage() {
       {!error && <>
         <div className="puzzler-scroll">
           {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Chưa có hồ sơ PT phù hợp.</p></PuzzlerEmpty>}
-          <table className="puzzler-table"><thead><tr><th>PT</th><th>Chuyên môn</th><th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
+          <table className="puzzler-table"><PuzzlerColGroup widths={['24%', '30%', '20%', '13%', '13%']} /><thead><tr><th>PT</th><th>Chuyên môn</th><th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
             {data?.items.map(trainer => <tr key={trainer.id}><td>{trainer.fullName}</td><td>{trainer.specialty}</td><td><StatusChip tone={trainer.status === 'ACTIVE' ? 'good' : 'neutral'}>{trainer.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}</StatusChip></td><td>{trainer.version}</td><td><button type="button" className="gm-row-link" aria-label={`Xem / sửa ${trainer.fullName}`} disabled={opening} onClick={() => void open(trainer.id)}>Xem <Icon name="next" /></button></td></tr>)}
           <PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} /></tbody></table>
         </div>

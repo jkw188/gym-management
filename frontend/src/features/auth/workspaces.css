@@ -63,13 +63,16 @@
 :is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-pagination button:disabled{opacity:.45}
 .puzzler-shell{border:1px solid #dde5f1;border-radius:13px;background:#fff;overflow:hidden}
 .puzzler-scroll{position:relative;overflow-x:auto;overflow-y:hidden}
-:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table{--puzzler-head-height:39px;width:100%;border-collapse:collapse;margin:0}
-:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table :is(th,td){box-sizing:border-box;border-bottom:1px solid #e8edf4;padding:0 12px;font-size:12px;line-height:1.32;text-align:left;vertical-align:middle;white-space:nowrap}
+:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table{--puzzler-head-height:39px;width:100%;min-width:var(--puzzler-min-width,0px);table-layout:fixed;border-collapse:collapse;margin:0}
+:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table:has(> thead > tr > th:nth-child(6)){--puzzler-min-width:720px}
+:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table:has(> thead > tr > th:nth-child(7)){--puzzler-min-width:840px}
+:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table:has(> thead > tr > th:nth-child(8)){--puzzler-min-width:960px}
+:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table:has(> thead > tr > th:nth-child(9)){--puzzler-min-width:1060px}
+:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table :is(th,td){box-sizing:border-box;border-bottom:1px solid #e8edf4;padding:0 12px;font-size:12px;line-height:1.32;text-align:left;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table thead th{height:var(--puzzler-head-height,39px);background:#f8fafc;color:#58667b;font-weight:650}
 :is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table tbody :is(tr,th,td){height:var(--puzzler-row-height,42px)}
-:is(.gm-main,.jk-workspace-main,.jk-public,.jk-workspace-dialog,.modal-card) .puzzler-table tbody td:not(:last-child){max-width:320px;overflow:hidden;text-overflow:ellipsis}
-.puzzler-table td.plan-benefits{max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.puzzler-table :is(.jk-table-date,.gm-table-code,.review-warning){display:block;max-width:34ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.puzzler-table td.plan-benefits{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.puzzler-table :is(.jk-table-date,.gm-table-code,.review-warning){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
 .puzzler-rows-52{--puzzler-row-height:52px}
 .puzzler-rows-56{--puzzler-row-height:56px}
 .puzzler-rows-72{--puzzler-row-height:72px}
@@ -105,7 +108,7 @@
 .jk-workspace-main .jk-pill-tabs button[aria-pressed=true]{color:#fff}
 .jk-workspace-main .jk-pill-tabs button:hover:not(:disabled){background:#80a9df26}
 .jk-workspace-main .puzzler-table :is(td,th){white-space:nowrap}
-.jk-workspace-main .puzzler-table td.jk-wrap-cell{max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jk-workspace-main .puzzler-table td.jk-wrap-cell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jk-wrap-cell small{display:block;color:#58667b}
 .jk-workspace-main .notification-inbox .puzzler-table .notification-item{
   display:inline;text-align:left;margin:0;padding:2px 0;border:0;background:transparent;box-shadow:none;color:#244875;
@@ -114,8 +117,8 @@
 .jk-workspace-main .notification-inbox .puzzler-table .notification-unread{font-weight:750}
 .jk-workspace-main .puzzler-table td:first-child{font-weight:650;color:#1c324a}
 .jk-booking-table{min-width:0;overflow-x:auto}
-.jk-workspace-main .jk-booking-table .puzzler-table{--puzzler-row-height:76px}
-.jk-workspace-main .jk-booking-table .puzzler-table td{white-space:normal;max-width:260px}
+.jk-workspace-main .jk-booking-table .puzzler-table{--puzzler-row-height:76px;--puzzler-min-width:560px}
+.jk-workspace-main .jk-booking-table .puzzler-table td{white-space:normal}
 .jk-workspace-main .jk-booking-table .puzzler-table .pt-booking-action{margin:0;line-height:1.28}
 .jk-workspace-main .jk-booking-table .puzzler-table tbody :is(tr,td){height:76px}
 .jk-workspace-main .service-registrations .sale-actions{display:table-cell}
@@ -146,7 +149,9 @@
 .gm-dialog-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .gm-dialog-table-wrap{margin-top:12px;border:1px solid #e3eaf4;border-radius:12px;overflow:hidden;background:#fff}
 .gm-dialog-table-wrap .puzzler-scroll{overflow-x:auto;overflow-y:hidden}
-.gm-dialog-table-wrap .puzzler-table{--puzzler-row-height:52px;width:100%;margin:0;border-collapse:collapse;font-size:12px}
+.gm-dialog-table-wrap .puzzler-table{--puzzler-row-height:52px;--puzzler-min-width:520px;width:100%;table-layout:fixed;margin:0;border-collapse:collapse;font-size:12px}
+.gm-dialog-table-wrap .puzzler-table:has(> thead > tr > th:nth-child(5)){--puzzler-min-width:600px}
+.gm-dialog-table-wrap .puzzler-table:has(> thead > tr > th:nth-child(6)){--puzzler-min-width:680px}
 .gm-dialog-table-wrap .puzzler-table :is(th,td){padding:0 12px;vertical-align:middle}
 .gm-dialog-table-wrap .puzzler-table thead th{height:39px;background:#f5f8fc;color:#48627e;font-size:11px;font-weight:700;white-space:nowrap}
 .gm-dialog-table-wrap .puzzler-table tbody :is(tr,td){height:var(--puzzler-row-height,52px)}
@@ -625,7 +630,7 @@
 .gm-stock-line-title strong { display: block; font-size: 13px; color: #122346; }
 .gm-stock-line-title small { display: block; font-size: 11px; color: #526783; }
 @media (max-width: 560px) { .gm-stock-line { grid-template-columns: minmax(0, 1fr) auto; } }
-.gm-plan-catalog .plan-benefits { max-width: 28ch; }
+.gm-plan-catalog .plan-benefits { overflow: hidden; text-overflow: ellipsis; }
 .gm-row-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .gm-row-actions:has(> :nth-child(2)) > :is(button, a) svg { display: none; }
 .gm-row-actions:has(> :nth-child(2)) > :is(button, a) + :is(button, a)::before {
@@ -816,7 +821,7 @@
 .gm-report-event-filters + .gm-report-events { border-top: 0; border-radius: 0 0 14px 14px; }
 .gm-report-events { margin-bottom: 12px; overflow-x: auto; }
 .gm-report-events h3, .gm-report-events > p { padding-inline: 10px; }
-.gm-main .gm-report table { width: 100%; border-collapse: collapse; color: #254367; font-size: 12px; text-align: left; }
+.gm-main .gm-report table { width: 100%; table-layout: fixed; border-collapse: collapse; color: #254367; font-size: 12px; text-align: left; }
 .gm-report table:not(.puzzler-table) :is(th, td) { border-bottom: 1px solid #e7eef7; padding: 7px 10px; text-align: start; }
 .gm-report thead th { background: #f5f8fc; color: #48627e; }
 @media (max-width: 540px) {
@@ -871,6 +876,16 @@
 .gm-table-wrap { position: relative; }
 
 @container (min-width: 821px) {
+  .gm-member-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+  .gm-member-table thead th,
+  .gm-member-table tbody td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .gm-member-table tbody :is(tr, td) {
     height: var(--gm-member-row-height, 44px);
     box-sizing: border-box;

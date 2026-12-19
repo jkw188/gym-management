@@ -15,6 +15,7 @@
     "test:us69-files": "npm run build && node --test test/us69-inbody-file.test.cjs",
     "uat": "node scripts/uat.cjs",
     "seed:demo": "npm run build && node scripts/uat.cjs seed-demo",
+    "seed:uat-fill": "npm run build && node scripts/uat.cjs fill-demo",
     "seed:sample": "npm run build && node scripts/seed-sample.cjs",
     "seed:chatbot-knowledge": "npm run build && node scripts/seed-chatbot-knowledge.cjs",
     "seed:reviews": "npm run build && node scripts/seed-reviews.cjs",

@@ -3,7 +3,7 @@ import { ApiError } from '../../api/client';
 import type { RoleCode } from '../auth/auth.types';
 import { usersApi, type AccessRole, type ChangeStatusResult, type UserAccount } from './users.api';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 
@@ -116,6 +116,7 @@ export function AccountRoleDialog({ id, ownAccount, onClose, onSaved, onUnauthen
           <div className="gm-dialog-table-wrap" style={{ marginTop: 0 }}>
             <div className="puzzler-scroll">
               <table className="puzzler-table" aria-label="Ma trận quyền cố định">
+                <PuzzlerColGroup widths={['44%', ...roles.map(() => `${(56 / Math.max(1, roles.length)).toFixed(2)}%`)]} />
                 <thead><tr><th scope="col">Quyền</th>{roles.map(role => <th scope="col" key={role.code}>{role.name}</th>)}</tr></thead>
                 <tbody key={safePermPage}>{visiblePermissions.map(permission => <tr key={permission.code}>
                   <td><strong>{permission.name}</strong><small className="jk-table-date">{permission.code}</small></td>

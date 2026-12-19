@@ -1,5 +1,5 @@
 import { FilterBar } from '../../components/FilterBar';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
@@ -81,12 +81,12 @@ export function PlansPage() {
       {!error && <>
         {tab === 'plans' && <div className="puzzler-scroll">
           {!loading && plans?.items.length === 0 && <PuzzlerEmpty><p>Chưa có dữ liệu phù hợp.</p></PuzzlerEmpty>}
-          <table className="puzzler-table puzzler-rows-56"><caption className="sr-only">Danh sách gói</caption><thead><tr><th>Mã / tên</th><th>Loại</th><th>Thời hạn / quota</th><th>Giá VND</th><th>Quyền lợi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <table className="puzzler-table puzzler-rows-56"><caption className="sr-only">Danh sách gói</caption><PuzzlerColGroup widths={['21%', '8%', '14%', '13%', '23%', '12%', '9%']} /><thead><tr><th>Mã / tên</th><th>Loại</th><th>Thời hạn / quota</th><th>Giá VND</th><th>Quyền lợi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
           <tbody>{plans?.items.map(plan => <tr key={plan.id}><td><strong>{plan.code}</strong><small className="jk-table-date">{plan.name}</small></td><td>{plan.kind}</td><td>{plan.durationDays} ngày{plan.kind === 'PT' ? ` / ${plan.sessionsQuota} buổi` : ''}</td><td>{formatVnd(plan.price)}</td><td className="plan-benefits" title={plan.benefits}>{plan.benefits}</td><td><StatusChip tone={plan.status === 'ACTIVE' ? 'good' : 'neutral'}>{plan.status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}</StatusChip></td><td><button type="button" className="gm-row-link" aria-label={`Sửa / đổi trạng thái ${plan.code}`} onClick={() => { setNotice(''); setEditingPlan(plan); }}>Sửa <Icon name="next" /></button></td></tr>)}
           <PuzzlerBlanks columns={7} count={(limit ?? 5) - (plans?.items.length ?? 0)} loading={loading && !plans} /></tbody></table></div>}
         {tab === 'policies' && <div className="puzzler-scroll">
           {!loading && policies?.items.length === 0 && <PuzzlerEmpty><p>Chưa có dữ liệu phù hợp.</p></PuzzlerEmpty>}
-          <table className="puzzler-table puzzler-rows-56"><caption className="sr-only">Chính sách chuyển đổi</caption><thead><tr><th>Gói nguồn → đích</th><th>Công thức / ghi chú</th><th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
+          <table className="puzzler-table puzzler-rows-56"><caption className="sr-only">Chính sách chuyển đổi</caption><PuzzlerColGroup widths={['32%', '28%', '18%', '10%', '12%']} /><thead><tr><th>Gói nguồn → đích</th><th>Công thức / ghi chú</th><th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
           {policies?.items.map(policy => <tr key={policy.id}><td><strong>{policy.fromPlanId} → {policy.toPlanId}</strong><small className="jk-table-date">{policy.id}</small></td><td>{policy.ruleCode}{policy.note ? <small className="jk-table-date">{policy.note}</small> : null}</td><td><StatusChip tone={policy.status === 'ACTIVE' ? 'good' : 'neutral'}>{policy.status === 'ACTIVE' ? 'Đang áp dụng' : 'Ngừng áp dụng'}</StatusChip></td><td>{policy.version}</td><td><button type="button" className="gm-row-link" aria-label={`Sửa chính sách ${policy.id}`} onClick={() => setEditingPolicy(policy)}>Sửa <Icon name="next" /></button></td></tr>)}
           <PuzzlerBlanks columns={5} count={(limit ?? 5) - (policies?.items.length ?? 0)} loading={loading && !policies} />
         </tbody></table></div>}

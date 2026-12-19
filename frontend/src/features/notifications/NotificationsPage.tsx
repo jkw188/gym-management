@@ -1,7 +1,7 @@
 // Tầng giao diện – trang (US-47 bước 3): trang /member/notifications xem thông báo của mình, lọc, phân trang, mở chi tiết.
 // Mở chi tiết thành công rồi MỚI gửi mark-read; số chưa đọc luôn lấy lại từ server, không tự trừ (US-47-F02, TC07, TC12).
 import { WorkspacePills } from "../../components/WorkspacePills";
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { StatusChip } from "../../components/StatusChip";
 import { useViewportList } from "../../components/useViewportList";
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -144,6 +144,7 @@ export function NotificationsPage() {
     <div className="puzzler-scroll">
       {!loading && data && data.items.length === 0 && <PuzzlerEmpty><p>Chưa có thông báo nào.</p></PuzzlerEmpty>}
       <table className="puzzler-table" aria-label="Danh sách thông báo">
+      <PuzzlerColGroup widths={['50%', '22%', '16%', '12%']} />
       <thead><tr><th scope="col">Thông báo</th><th scope="col">Ngày nhận</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
       <tbody>{data?.items.map(item => <tr key={item.id}><td className="jk-wrap-cell">{item.title}
       </td><td><time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time></td>

@@ -1,6 +1,6 @@
 // Tầng giao diện – trang (US-31 bước 3): trang /trainer/reviews – PT xem điểm và nhận xét học viên gửi cho các buổi mình dạy.
 // Chỉ đọc (US-31-F04): không có nút sửa/xóa/ẩn/trả lời. Số lượt và điểm trung bình lấy NGUYÊN từ server, không tự tính.
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { useViewportList } from "../../components/useViewportList";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ApiError, apiClient } from '../../api/client';
@@ -219,6 +219,7 @@ function TrainerReviewsContent() {
           <div className="puzzler-scroll">
             {!loading && list?.profileLinked && list.items.length === 0 && <PuzzlerEmpty><p>Chưa có đánh giá</p></PuzzlerEmpty>}
             <table className="puzzler-table" aria-label="Đánh giá của học viên">
+              <PuzzlerColGroup widths={['36%', '16%', '30%', '18%']} />
               <thead><tr><th scope="col">Học viên</th><th scope="col">Điểm</th><th scope="col">Ngày gửi</th><th scope="col">Thao tác</th></tr></thead>
               <tbody>{list?.items.map(review => <tr key={review.id} aria-label={`Đánh giá ${review.id}`}>
                 <td className="jk-wrap-cell"><strong>{review.memberDisplayName}</strong></td>

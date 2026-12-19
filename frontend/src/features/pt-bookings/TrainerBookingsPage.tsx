@@ -139,6 +139,7 @@ export function TrainerBookingsPage() {
         const filtered = (items ?? []).filter(booking => (!status || status === booking.status) &&
           (booking.memberName + " " + sessionTime(booking)).toLocaleLowerCase("vi").includes(query.trim().toLocaleLowerCase("vi")));
         return <LocalPuzzlerTable resetKey={`${fromDate}:${toDate}:${status}:${query}`} label="Buổi dạy"
+          columnWidths={['26%', '24%', '18%', '32%']}
           headers={["Ngày giờ","Học viên","Trạng thái","Thao tác"]}
           items={filtered}
           loading={loading && items === null}

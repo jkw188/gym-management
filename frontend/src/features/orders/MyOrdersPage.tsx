@@ -4,7 +4,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { Icon } from '../../components/Icon';
 // Tầng giao diện – trang (US-42 bước 3): /member/orders – Member lọc lịch sử đơn → xem chi tiết → làm theo hướng dẫn thanh toán
 // hoặc hủy có lý do → tải lại. Ba lớp trạng thái (đơn, tiền, hoàn) hiển thị riêng; mọi cờ và số liệu lấy từ server.
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { useViewportList, withListLimit } from "../../components/useViewportList";
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { formatVnd } from '../../utils/money';
@@ -93,6 +93,7 @@ export function MyOrdersPage() {
         {!loading && data?.memberLinked === false && <PuzzlerEmpty><p>Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy để liên kết.</p></PuzzlerEmpty>}
         {!loading && data?.memberLinked && data.items.length === 0 && <PuzzlerEmpty><p>Chưa có đơn hàng</p></PuzzlerEmpty>}
         <table className="puzzler-table puzzler-rows-56" aria-label="Danh sách đơn hàng">
+          <PuzzlerColGroup widths={['17%', '26%', '17%', '16%', '14%', '10%']} />
           <thead><tr><th scope="col">Mã đơn</th><th scope="col">Sản phẩm</th><th scope="col">Thanh toán</th><th scope="col">Trạng thái</th><th scope="col">Tổng tiền</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{data?.items.map(item => <tr key={item.id}>
             <td><strong>{item.code}</strong><small className="jk-table-date">{orderDate(item.createdAt)}</small></td>

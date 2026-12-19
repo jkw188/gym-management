@@ -28,7 +28,7 @@ COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=backend-build /app/dist ./dist
 COPY --from=web-build /web/dist ./web
-COPY backend/scripts/admin.cjs backend/scripts/uat.cjs backend/scripts/uat-demo.cjs backend/scripts/seed-chatbot-knowledge.cjs ./scripts/
+COPY backend/scripts/admin.cjs backend/scripts/uat.cjs backend/scripts/uat-demo.cjs backend/scripts/uat-fill.cjs backend/scripts/seed-chatbot-knowledge.cjs ./scripts/
 COPY backend/scripts/data/us69-knowledge.json backend/scripts/data/us69-knowledge-expansion.json ./scripts/data/
 COPY deploy/render-start.sh ./scripts/
 USER node

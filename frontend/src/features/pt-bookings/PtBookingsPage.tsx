@@ -4,7 +4,7 @@ import { StatusChip } from '../../components/StatusChip';
 // để xem slot trống và đặt slot sau bảng xác nhận; tự hủy buổi BOOKED khi server báo còn hạn (US-29).
 // Quota, asOf, bookable, cancelAllowed lấy nguyên từ server, React không tự tính (US-27-TC12, US-29-TC02).
 // US-65 bước 3: nút "Đánh giá"/"Xem đánh giá" theo reviewState của server; form đánh giá nằm ở PtReviewPanel.
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { useViewportList, withListLimit } from "../../components/useViewportList";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -452,6 +452,7 @@ export function PtBookingsPage() {
               <div className="puzzler-scroll">
                 {!bookingsLoading && bookings && bookings.memberLinked && bookings.items.length === 0 && <PuzzlerEmpty><p>Không có buổi PT nào trong khoảng này.</p></PuzzlerEmpty>}
                 <table className="puzzler-table puzzler-rows-76">
+                  <PuzzlerColGroup widths={['24%', '24%', '16%', '36%']} />
                   <thead><tr><th scope="col">Ngày giờ</th><th scope="col">HLV</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
                   <tbody>
                     {bookings?.items.map(item => <BookingRow key={item.id} booking={item} onCancel={openCancel}

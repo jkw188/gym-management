@@ -6,7 +6,7 @@ import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 // và hủy hỗ trợ có lý do (kể cả sát giờ hoặc đã qua giờ). Không có nút hoàn tất buổi trong S04. Luật hủy do server kiểm.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { ApiError } from '../../api/client';
 import { formatDate, formatRange, STATUS_LABELS } from './pt-booking-format';
 import {
@@ -187,6 +187,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
             <div className="puzzler-scroll">
               {!resultsLoading && results?.items.length === 0 && <PuzzlerEmpty><p>Không có buổi PT nào trong khoảng này.</p></PuzzlerEmpty>}
               <table className="puzzler-table puzzler-rows-56">
+                <PuzzlerColGroup widths={['15%', '16%', '18%', '11%', '12%', '19%', '9%']} />
                 <thead><tr><th scope="col">Booking</th><th scope="col">Huấn luyện viên</th><th scope="col">Hội viên</th><th scope="col">Ngày</th><th scope="col">Giờ tập</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
                 <tbody>{results?.items.map(item => <tr key={item.id} aria-label={`Buổi PT · ${item.memberCode} · ${formatDate(item.startAt)} ${formatRange(item.startAt, item.endAt)}`}>
                   <td><span className="gm-table-code" title={item.id}>{item.id}</span></td>

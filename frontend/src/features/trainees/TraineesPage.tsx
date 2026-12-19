@@ -1,6 +1,6 @@
 // Tầng giao diện – trang (US-30 bước 3): trang /trainer/trainees – PT tìm học viên của mình, xem lịch với mình và gói liên quan.
 // Chỉ hiển thị số liệu server trả (quota, đã dùng, giữ chỗ, còn lại); không có nút hoàn tất buổi hay nhận xét (thuộc S07).
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { SearchField } from "../../components/SearchField";
 import { useViewportList } from "../../components/useViewportList";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
@@ -142,6 +142,7 @@ function TraineesContent() {
         {list && !list.profileLinked && <PuzzlerEmpty><p>Tài khoản của bạn chưa được liên kết hồ sơ PT nên chưa có học viên.</p></PuzzlerEmpty>}
         {list && list.profileLinked && list.items.length === 0 && <PuzzlerEmpty><p>Danh sách học viên trống</p></PuzzlerEmpty>}
         <table className="puzzler-table">
+        <PuzzlerColGroup widths={['22%', '14%', '22%', '22%', '10%', '10%']} />
         <thead><tr><th scope="col">Họ tên</th><th scope="col">Mã hội viên</th><th scope="col">Buổi tới</th><th scope="col">Hoàn tất gần nhất</th><th scope="col">Số buổi</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{list?.items.map(item =>
           <tr key={item.memberId} aria-label={item.fullName}>

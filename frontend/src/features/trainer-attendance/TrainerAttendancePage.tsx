@@ -1,7 +1,7 @@
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
@@ -104,7 +104,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
     {!listError && <>
       <div className="puzzler-scroll">
         {!loading && list?.items.length === 0 && <PuzzlerEmpty><p>Không có ca trong khoảng ngày đã chọn.</p></PuzzlerEmpty>}
-        <table className="puzzler-table"><thead><tr><th>PT</th><th>Giờ ca</th><th>Trạng thái ca</th><th>Chấm công</th><th>Giờ thực tế</th><th>Thao tác</th></tr></thead>
+        <table className="puzzler-table"><PuzzlerColGroup widths={['16%', '22%', '13%', '14%', '23%', '12%']} /><thead><tr><th>PT</th><th>Giờ ca</th><th>Trạng thái ca</th><th>Chấm công</th><th>Giờ thực tế</th><th>Thao tác</th></tr></thead>
             <tbody>{list?.items.map(shift => <tr key={shift.id}><td>{list.trainers.find(t => t.id === shift.trainerId)?.displayName ?? shift.trainerId}</td>
               <td>{time(shift.startAt)} – {time(shift.endAt)}</td>
               <td><StatusChip tone={shift.status === 'COMPLETED' ? 'good' : shift.status === 'CONFIRMED' ? 'info' : shift.status === 'CANCELLED' ? 'bad' : 'warn'}>{shift.status ? shiftStatuses[shift.status] ?? shift.status : '—'}</StatusChip></td>

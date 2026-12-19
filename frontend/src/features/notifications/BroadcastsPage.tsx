@@ -1,6 +1,6 @@
 import { FilterBar } from '../../components/FilterBar';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
@@ -198,6 +198,7 @@ function BroadcastScreen({ actorId, routeId, routeCreate }: { actorId: string; r
           <div className="puzzler-scroll">
             {!listLoading && data?.items.length === 0 && <PuzzlerEmpty><p>Chưa có thông báo trong kỳ.</p></PuzzlerEmpty>}
             <table className="puzzler-table">
+              <PuzzlerColGroup widths={['32%', '22%', '16%', '19%', '11%']} />
               <thead><tr><th>Tiêu đề</th><th>Nhóm nhận</th><th>Trạng thái</th><th>Tạo lúc</th><th>Thao tác</th></tr></thead>
               <tbody>{data?.items.map(row =>
                 <tr key={row.broadcastId}>

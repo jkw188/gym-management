@@ -4,7 +4,7 @@ import { ApiError } from '../../api/client';
 import { membersApi, type MemberMembership, type MemberPage, type MemberTransaction } from './members.api';
 import { membershipStateNames, membershipStateTone } from './MemberEntitlements';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { ServiceRenewalPanel } from '../sales/ServiceRenewalPanel';
@@ -151,7 +151,7 @@ function HistoryPage({ id, tab, active, revision, onRenew, onUpgrade, renewalLoc
   const isMemberships = tab === 'memberships';
   const columns = isMemberships ? 5 : 6;
 
-  return <div className="gm-viewport-list" ref={listRef} aria-busy={loading}>
+  return <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
     <div className="gm-member-history-bar">
       <strong>{isMemberships ? 'Lịch sử gói tập' : 'Lịch sử giao dịch'}</strong>
       <button type="button" className="secondary" title="Tải lại lịch sử" disabled={loading} onClick={() => setReload(value => value + 1)}>
@@ -164,6 +164,7 @@ function HistoryPage({ id, tab, active, revision, onRenew, onUpgrade, renewalLoc
       <div className="puzzler-scroll">
         {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>{isMemberships ? 'Chưa có lịch sử gói tập.' : 'Chưa có giao dịch.'}</p></PuzzlerEmpty>}
         <table className="puzzler-table puzzler-rows-56">
+          <PuzzlerColGroup widths={isMemberships ? ['26%', '22%', '17%', '15%', '20%'] : ['19%', '12%', '17%', '15%', '14%', '23%']} />
           <thead>{isMemberships
             ? <tr><th>Gói tập</th><th>Kỳ hiệu lực</th><th>Trạng thái</th><th>Buổi sử dụng</th><th>Thao tác</th></tr>
             : <tr><th>Mã giao dịch</th><th>Loại</th><th>Trạng thái</th><th>Phải thu</th><th>Ngày lập</th><th>Thao tác</th></tr>}

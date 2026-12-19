@@ -4,7 +4,7 @@ import { ApiError } from '../../api/client';
 import { membersApi, type MemberListItem, type MemberPage, type MembershipState } from './members.api';
 import { EntitlementChips, MemberReadTime, membershipStateNames } from './MemberEntitlements';
 import { NewMemberPage } from "./NewMemberPage";
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { Icon } from '../../components/Icon';
 
 export function MembersPage() {
@@ -150,6 +150,7 @@ export function MembersPage() {
           <button type="button" className="secondary" onClick={() => setCreateOpen(true)}>Tạo hồ sơ đầu tiên</button>}
       </PuzzlerEmpty>}
       <table className="gm-member-table" aria-label="Danh sách hội viên">
+        <PuzzlerColGroup widths={['11%', '20%', '12%', '18%', '14%', '14%', '11%']} />
         <thead><tr><th scope="col">Mã hội viên</th><th scope="col">Họ tên</th><th scope="col">Điện thoại</th>
           <th scope="col">Tài khoản</th><th scope="col">Gói GYM</th><th scope="col">Gói PT</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{data?.items.map(member => <tr key={member.id}>
