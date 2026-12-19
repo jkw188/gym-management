@@ -284,6 +284,7 @@ export function MyMembershipsPage() {
         <LocalPuzzlerTable items={sales} label="Lịch sử mua gói" rowHeight={56}
           loading={loading && !data} busy={loading}
           emptyText={!loading && !loadError && sales.length === 0 ? "Chưa có lần mua nào." : undefined}
+          columnWidths={['36%', '24%', '24%', '16%']}
           headers={['Gói tập', 'Ngày mua', 'Trạng thái', 'Thao tác']}
           row={sale => <tr key={sale.id} aria-label={sale.planName}>
             <td><strong>{sale.planName}</strong><small className="jk-table-date">{OPERATION_LABELS[sale.operation]}</small></td>

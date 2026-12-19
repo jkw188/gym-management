@@ -1,5 +1,5 @@
 import { FilterBar } from '../../components/FilterBar';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
 import { SearchField } from '../../components/SearchField';
@@ -130,7 +130,7 @@ function PerformanceContent() {
       {!error && <>
       <div className="puzzler-scroll">
         {list && list.items.length === 0 && <PuzzlerEmpty><p>Chưa có dữ liệu hiệu suất trong kỳ này.</p></PuzzlerEmpty>}
-        <table className="puzzler-table puzzler-rows-56" aria-label="Hiệu suất theo PT"><thead><tr>
+        <table className="puzzler-table puzzler-rows-56" aria-label="Hiệu suất theo PT"><PuzzlerColGroup widths={['17%', '16%', '14%', '12%', '13%', '10%', '10%', '8%']} /><thead><tr>
           <th>Huấn luyện viên</th><th>Trạng thái</th><th>Giờ ca</th><th>Giờ dạy</th><th>Giờ công</th><th>Sử dụng ca</th><th>Điểm</th><th>Thao tác</th>
         </tr></thead><tbody>{list?.items.map(row => <tr key={row.id}>
           <td><strong>{row.displayName ?? row.id}</strong><small className="gm-table-code" title={row.id}>{row.id}</small></td>
@@ -177,6 +177,7 @@ function PerformanceContent() {
         {SOURCES.filter(item => item.key === sourceTab).map(({ key, page, label }) => <div key={key} className="gm-dialog-table-wrap">
           <div className="puzzler-scroll">
             <table className="puzzler-table" aria-label={label}>
+              <PuzzlerColGroup widths={['22%', '22%', '22%', '24%', '10%']} />
               <thead><tr><th>ID / Trạng thái</th><th>Thời gian gốc</th><th>Giao kỳ</th><th>Ghi nhận / Hoàn tất</th><th>Thao tác</th></tr></thead>
               <tbody key={pages[page]}>
                 {detail.sourcePages[key].items.length === 0 ? <tr><td colSpan={5} style={{ textAlign: 'center', color: '#526783' }}>Không có nguồn trong kỳ.</td></tr>

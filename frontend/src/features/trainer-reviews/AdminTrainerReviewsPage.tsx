@@ -1,5 +1,5 @@
 import { FilterBar } from '../../components/FilterBar';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { Icon } from '../../components/Icon';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
@@ -150,7 +150,7 @@ function ReviewContent() {
       {!summaryError && <>
         <div className="puzzler-scroll">
           {summary && summary.items.length === 0 && <PuzzlerEmpty><p>Không có PT trong trang này.</p></PuzzlerEmpty>}
-          <table className="puzzler-table puzzler-rows-56"><thead><tr><th>Huấn luyện viên</th><th>Trạng thái</th><th>Số lượt</th><th>Điểm</th><th>Thao tác</th></tr></thead>
+          <table className="puzzler-table puzzler-rows-56"><PuzzlerColGroup widths={['32%', '20%', '14%', '20%', '14%']} /><thead><tr><th>Huấn luyện viên</th><th>Trạng thái</th><th>Số lượt</th><th>Điểm</th><th>Thao tác</th></tr></thead>
           <tbody>{summary?.items.map(trainer => <tr key={trainer.trainerId} aria-label={`PT ${trainer.trainerId}`}>
             <td>{trainer.currentTrainerName || 'Chưa có tên PT hiện tại'}<small className="gm-table-code" title={trainer.trainerId}>{trainer.trainerId}</small></td>
             <td><StatusChip tone={trainer.status === 'ACTIVE' ? 'good' : 'neutral'}>{trainer.status === 'INACTIVE' ? 'Ngừng hoạt động' : trainer.status === 'ACTIVE' ? 'Đang hoạt động' : 'Chưa có trạng thái'}</StatusChip></td>
@@ -171,7 +171,7 @@ function ReviewContent() {
       {!listError && <>
         <div className="puzzler-scroll">
           {list && list.items.length === 0 && <PuzzlerEmpty><p>Chưa có đánh giá trong trang này.</p></PuzzlerEmpty>}
-          <table className="puzzler-table"><thead><tr><th>Huấn luyện viên</th><th>Học viên</th><th>Điểm</th><th>Gửi lúc</th><th>Thao tác</th></tr></thead>
+          <table className="puzzler-table"><PuzzlerColGroup widths={['26%', '26%', '12%', '24%', '12%']} /><thead><tr><th>Huấn luyện viên</th><th>Học viên</th><th>Điểm</th><th>Gửi lúc</th><th>Thao tác</th></tr></thead>
           <tbody>{list?.items.map(review => <tr key={review.id} aria-label={`Đánh giá ${review.id}`}>
             <td>{review.trainerNameSnapshot || 'Chưa có tên snapshot'}</td><td>{review.memberDisplayName || 'Chưa có tên snapshot'}</td>
             <td>{review.rating}/5</td><td>{formatAsOf(review.createdAt)}</td>

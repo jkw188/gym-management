@@ -1,7 +1,7 @@
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
@@ -191,6 +191,7 @@ function CashFlowContent() {
             <section className="gm-panel gm-report-overview-card">
               <header><h3>Phương thức & công nợ hoàn</h3><span>Thực thu / Thực chi</span></header>
               <table aria-label="Tóm tắt theo phương thức">
+                <PuzzlerColGroup widths={['36%', '32%', '32%']} />
                 <thead><tr><th>Phương thức</th><th className="gm-num">Thu</th><th className="gm-num">Đã hoàn</th></tr></thead>
                 <tbody>{(['CASH', 'TRANSFER', 'VNPAY', 'UNKNOWN'] as const).map(method => {
                   const receipts = data.byMethod.receipts[method], refunds = data.byMethod.refunds[method];
@@ -215,11 +216,11 @@ function CashFlowContent() {
       </>}
       {view === 'analysis' && <div className="gm-report-analysis">
       <section className="gm-panel gm-report-panel">
-      <h3>Theo loại dịch vụ</h3><table aria-label="Theo loại dịch vụ"><thead><tr><th>Loại</th><th className="gm-num">Thu</th><th className="gm-num">Đã hoàn</th><th className="gm-num">Thu trừ hoàn</th></tr></thead>
+      <h3>Theo loại dịch vụ</h3><table aria-label="Theo loại dịch vụ"><PuzzlerColGroup widths={['22%', '26%', '26%', '26%']} /><thead><tr><th>Loại</th><th className="gm-num">Thu</th><th className="gm-num">Đã hoàn</th><th className="gm-num">Thu trừ hoàn</th></tr></thead>
         <tbody>{Object.entries(data.byKind).map(([kind, metrics]) => <tr key={kind}><th>{kindLabel(kind)}</th><MoneyCells metrics={metrics} /></tr>)}</tbody></table>
       </section>
       <section className="gm-panel gm-report-panel">
-      <h3>Theo phương thức thực tế</h3><table aria-label="Theo phương thức"><thead><tr><th>Phương thức</th><th className="gm-num">Thu</th><th className="gm-num">Đã hoàn</th></tr></thead>
+      <h3>Theo phương thức thực tế</h3><table aria-label="Theo phương thức"><PuzzlerColGroup widths={['36%', '32%', '32%']} /><thead><tr><th>Phương thức</th><th className="gm-num">Thu</th><th className="gm-num">Đã hoàn</th></tr></thead>
         <tbody>{(['CASH', 'TRANSFER', 'VNPAY', 'UNKNOWN'] as const).map(method => {
           const receipts = data.byMethod.receipts[method], refunds = data.byMethod.refunds[method];
           // Server cũ chưa có nhóm VNPAY thì bỏ qua hàng đó.
@@ -231,7 +232,7 @@ function CashFlowContent() {
       <section className="gm-panel gm-report-panel">
       <h3>Theo ngày Việt Nam</h3>
       <LocalViewportList items={data.byDate} label="dòng tiền theo ngày" rowHeight={42} headerHeight={39}>
-        {(days, slotCount, currentPage) => <div className="puzzler-scroll"><table className="puzzler-table" aria-label="Theo ngày"><thead><tr><th>Ngày</th><th className="gm-num">Thu</th><th className="gm-num">Đã hoàn</th><th className="gm-num">Thu trừ hoàn</th></tr></thead>
+        {(days, slotCount, currentPage) => <div className="puzzler-scroll"><table className="puzzler-table" aria-label="Theo ngày"><PuzzlerColGroup widths={['28%', '24%', '24%', '24%']} /><thead><tr><th>Ngày</th><th className="gm-num">Thu</th><th className="gm-num">Đã hoàn</th><th className="gm-num">Thu trừ hoàn</th></tr></thead>
           <tbody key={currentPage}>{days.map(row => <tr key={row.date}><th>{row.date}{!row.isComplete && ' (chưa kết thúc)'}</th><MoneyCells metrics={row} /></tr>)}<PuzzlerBlanks columns={4} count={slotCount - days.length} /></tbody>
         </table></div>}
       </LocalViewportList>
@@ -281,7 +282,7 @@ function CashFlowContent() {
       {view === 'events' && !error && <>
       <div className="puzzler-scroll">
         {data && data.items.length === 0 && <PuzzlerEmpty><p>Chưa có giao dịch trong kỳ.</p></PuzzlerEmpty>}
-        <table className="puzzler-table" aria-label="Sự kiện nguồn"><thead><tr><th>Loại</th><th>Ngày thực tế (VN)</th><th className="gm-num">Số tiền</th><th>Nguồn</th><th>Thao tác</th></tr></thead>
+        <table className="puzzler-table" aria-label="Sự kiện nguồn"><PuzzlerColGroup widths={['28%', '21%', '17%', '24%', '10%']} /><thead><tr><th>Loại</th><th>Ngày thực tế (VN)</th><th className="gm-num">Số tiền</th><th>Nguồn</th><th>Thao tác</th></tr></thead>
           <tbody>{data?.items.map(event => <tr key={event.eventId}><td style={{ whiteSpace: 'nowrap' }}><StatusChip tone={event.eventType === 'RECEIPT' ? 'good' : 'warn'}>{event.eventType === 'RECEIPT' ? 'Thu' : 'Hoàn'}</StatusChip> {kindLabel(event.kind)} · <span>{methodLabel(event.method)}</span>
             {event.allocationStatus === 'UNAPPLIED' && <> <StatusChip tone="warn">Chưa áp dụng</StatusChip></>}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{timestamp(event.occurredAt)}</td><td className="gm-num">{money(event.amount)}</td><td>{event.transactionCode ?? event.eventId}{event.lateReceipt && ' (thu muộn đơn hủy)'}</td>

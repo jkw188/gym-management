@@ -1,6 +1,6 @@
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { Icon } from '../../components/Icon';
@@ -58,7 +58,7 @@ export function StockReceiptsPage() {
       {!error && <>
         <div className="puzzler-scroll">
           {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có phiếu nhập phù hợp.</p></PuzzlerEmpty>}
-          <table className="puzzler-table puzzler-rows-56"><thead><tr><th>Phiếu / chứng từ</th><th>Trạng thái</th><th>Tổng giá nhập</th><th>Ngày lập</th><th>Thao tác</th></tr></thead>
+          <table className="puzzler-table puzzler-rows-56"><PuzzlerColGroup widths={['28%', '20%', '18%', '22%', '12%']} /><thead><tr><th>Phiếu / chứng từ</th><th>Trạng thái</th><th>Tổng giá nhập</th><th>Ngày lập</th><th>Thao tác</th></tr></thead>
             <tbody>{data?.items.map(row => <tr key={row.id}><td>{row.code}<br />{row.sourceReference}</td><td><StatusChip tone={row.status === 'POSTED' ? 'good' : 'warn'}>{row.status === 'POSTED' ? 'Đã ghi sổ' : 'Nháp chưa cộng tồn'}</StatusChip></td>
               <td>{stockMoney(row.totalCost)}</td><td>{stockDate(row.createdAt)}</td><td><button type="button" className="gm-row-link" aria-label={`Mở ${row.code}`} disabled={opening} onClick={() => void open(row.id)}>Xem <Icon name="next" /></button></td></tr>)}<PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} /></tbody></table>
         </div>

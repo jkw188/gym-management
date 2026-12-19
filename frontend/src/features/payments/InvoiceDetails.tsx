@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PuzzlerBlanks, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
 import { paymentsApi, type InvoiceDetail, type PaymentSettlementResult } from './payments.api';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { buyerLabel, money, paymentError, timestamp } from './payments-format';
@@ -46,7 +46,7 @@ export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false,
         </dl>
         {invoice.retailLines && invoice.retailLines.length > 0 && <div className="gm-dialog-table-wrap">
           <div className="puzzler-scroll">
-            <table className="puzzler-table"><thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+            <table className="puzzler-table"><PuzzlerColGroup widths={['44%', '10%', '22%', '24%']} /><thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
               {(() => {
                 const safeLinePage = Math.min(linePage, Math.max(1, Math.ceil(invoice.retailLines.length / 4)));
                 const visibleLines = invoice.retailLines.slice((safeLinePage - 1) * 4, safeLinePage * 4);

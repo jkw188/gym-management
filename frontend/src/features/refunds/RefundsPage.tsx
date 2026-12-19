@@ -1,6 +1,6 @@
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { Icon } from '../../components/Icon';
@@ -96,7 +96,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
       {!error && <>
         <div className="puzzler-scroll">
           {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có nghĩa vụ phù hợp.</p></PuzzlerEmpty>}
-          <table className="puzzler-table"><thead><tr><th>Mã nội bộ / nguồn</th><th>Đơn</th><th>Số tiền</th><th>Trạng thái</th><th>Ngày tạo</th><th>Chi tiết</th></tr></thead><tbody>
+          <table className="puzzler-table"><PuzzlerColGroup widths={['25%', '19%', '15%', '15%', '17%', '9%']} /><thead><tr><th>Mã nội bộ / nguồn</th><th>Đơn</th><th>Số tiền</th><th>Trạng thái</th><th>Ngày tạo</th><th>Chi tiết</th></tr></thead><tbody>
             {data?.items.map(item => <tr key={item.id}><td>{item.reference} · {item.source}</td><td>{item.orderId}</td><td>{orderMoney(item.amount)}</td><td><StatusChip tone={item.status === 'SUCCEEDED' ? 'good' : item.status === 'FAILED' ? 'bad' : 'warn'}>{refundLabel(item.status)}</StatusChip></td><td>{orderDate(item.createdAt)}</td><td><button type="button" className="gm-row-link" aria-label={`Xem ${item.reference}`} disabled={loading || opening} onClick={() => void open(item.id)}>Xem <Icon name="next" /></button></td></tr>)}
           <PuzzlerBlanks columns={6} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} /></tbody></table>
         </div>

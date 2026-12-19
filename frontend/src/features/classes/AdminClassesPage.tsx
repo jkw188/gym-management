@@ -9,7 +9,7 @@ import { ClassForm, classConflictLabels } from './ClassForm';
 import { ClassTrainerPicker } from './ClassTrainerPicker';
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { Icon } from '../../components/Icon';
@@ -122,6 +122,7 @@ export function AdminClassesPage() {
         <div className="puzzler-scroll">
           {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có lớp nào trong khoảng này.</p></PuzzlerEmpty>}
           <table className="puzzler-table puzzler-rows-56" aria-label="Lớp quản trị">
+            <PuzzlerColGroup widths={['15%', '10%', '13%', '9%', '10%', '12%', '14%', '17%']} />
             <thead><tr><th>Tên lớp</th><th>Bộ môn</th><th>Huấn luyện viên</th><th>Ngày</th><th>Giờ</th><th>Địa điểm</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
             <tbody>{data?.items.map(row => <tr key={row.id}><td>{row.title}</td><td>{row.subjectLabel}</td><td>{row.trainerName ?? 'Chưa có tên'}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{vietnamDate(new Date(row.startAt))}</td><td style={{ whiteSpace: 'nowrap' }}>{vietnamTime(row.startAt)} – {vietnamTime(row.endAt)}</td><td>{row.location}</td>

@@ -1,5 +1,5 @@
 import { FilterBar } from '../../components/FilterBar';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
 import { SearchField } from '../../components/SearchField';
@@ -136,7 +136,7 @@ function ReportContent() {
       <h3 className="sr-only">Danh sách hội viên</h3>
       <div className="puzzler-scroll">
         {data && data.items.length === 0 && <PuzzlerEmpty><p>Không có hội viên phù hợp.</p></PuzzlerEmpty>}
-        <table className="puzzler-table"><thead><tr><th>Mã</th><th>Họ tên</th><th>Liên kết tài khoản</th><th>Quyền hiệu lực</th><th>Chi tiết</th></tr></thead>
+        <table className="puzzler-table"><PuzzlerColGroup widths={['13%', '22%', '17%', '26%', '22%']} /><thead><tr><th>Mã</th><th>Họ tên</th><th>Liên kết tài khoản</th><th>Quyền hiệu lực</th><th>Chi tiết</th></tr></thead>
           <tbody>{data?.items.map(member => <tr key={member.memberId}><td>{member.code}</td><td>{member.displayName}</td>
             <td><StatusChip tone={member.linkedAccount ? 'info' : 'neutral'}>{member.linkedAccount ? 'Có' : 'Chưa liên kết'}</StatusChip></td><td>{value(member.qualifyingMembershipCount)} <StatusChip tone={member.activity === 'ACTIVE' ? 'good' : member.activity === 'INACTIVE' ? 'neutral' : 'warn'}>{member.activity === 'ACTIVE' ? 'Có gói hiệu lực' : member.activity === 'INACTIVE' ? 'Không có gói hiệu lực' : 'Chưa xác định'}</StatusChip></td>
             <td><div className="gm-row-actions"><button type="button" className="gm-row-link" aria-label={`Xem quyền nguồn ${member.displayName}`} onClick={() => setSelected(member.memberId)}>Quyền nguồn <Icon name="next" /></button>
@@ -160,6 +160,7 @@ function ReportContent() {
           return <div className="gm-dialog-table-wrap">
             <div className="puzzler-scroll">
               <table className="puzzler-table" aria-label="Quyền gói nguồn">
+                <PuzzlerColGroup widths={['24%', '22%', '18%', '22%', '14%']} />
                 <thead><tr><th>Gói tập</th><th>Kỳ snapshot (VN)</th><th>Tại mốc chọn</th><th>Trạng thái nguồn</th><th>Thao tác</th></tr></thead>
                 <tbody key={safeDetailPage}>{visibleSources.map((source, index) => <tr key={source.membershipId ?? `missing-${index}`}>
                   <td><strong>{source.planNameSnapshot ?? 'Thiếu snapshot'}</strong><small className="jk-table-date">{source.kind ?? '—'}</small></td>

@@ -63,9 +63,10 @@ export function ReconciliationQueuePage() {
           <SearchField label="Tìm lần thanh toán" placeholder="Mã lần thanh toán, giao dịch hoặc lý do" value={search} onChange={event => setSearch(event.target.value)} />
         </div>
       </div>
-      <LocalPuzzlerTable items={visibleItems} label="Hàng đợi đối soát VNPay"
+      <LocalPuzzlerTable resetKey={search} items={visibleItems} label="Hàng đợi đối soát VNPay"
         loading={items === null && !error}
         emptyText={items !== null && visibleItems.length === 0 ? (items.length === 0 ? 'Không có lần thanh toán cần đối soát.' : 'Không có lần thanh toán phù hợp.') : undefined}
+        columnWidths={['15%', '15%', '13%', '12%', '16%', '18%', '11%']}
         headers={['Lần thanh toán', 'Giao dịch', 'Số tiền', 'Trạng thái', 'Đối soát', 'Lý do', 'Thao tác']}
         row={item => <tr key={item.attemptId} aria-label={item.attemptId}>
           <td>{item.attemptId}</td><td>{item.transactionId}</td><td>{formatVnd(item.expectedAmount)}</td>

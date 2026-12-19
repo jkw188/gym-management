@@ -3,7 +3,7 @@ import { SearchField } from '../../components/SearchField';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { StatusChip } from '../../components/StatusChip';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { apiClient } from '../../api/client';
@@ -102,6 +102,7 @@ function ReturnsWorkspace({ sourceOrderId, returnId }: { sourceOrderId: string; 
     <div className="puzzler-scroll">
       {!loading && history?.items.length === 0 && <PuzzlerEmpty><p>Chưa có phiếu trả phù hợp.</p></PuzzlerEmpty>}
       <table className="puzzler-table" aria-label="Lịch sử đã nhận hàng">
+        <PuzzlerColGroup widths={['16%', '16%', '16%', '14%', '14%', '14%', '10%']} />
         <thead><tr>{['Phiếu trả', 'Đơn hàng', 'Ngày nhận', 'Tiền phải hoàn', 'Đã hoàn', 'Còn phải hoàn', 'Thao tác'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{history?.items.map(row => <tr key={row.id}><td>{row.id}</td><td>{row.orderId}</td><td>{orderDate(row.receivedAt)}</td>
           <td>{orderMoney(row.refundAmount)}</td><td>{orderMoney(row.refundedAmount)}</td><td>{orderMoney(row.outstandingRefundAmount)}</td>
@@ -134,6 +135,7 @@ function ReturnsWorkspace({ sourceOrderId, returnId }: { sourceOrderId: string; 
         return <div className="gm-dialog-table-wrap">
           <div className="puzzler-scroll">
             <table className="puzzler-table" aria-label="Sản phẩm trả hàng">
+              <PuzzlerColGroup widths={['44%', '10%', '22%', '24%']} />
               <thead><tr><th>Sản phẩm</th><th>SL</th><th>Nhập lại kho</th><th>Thành tiền</th></tr></thead>
               <tbody key={safeDetailPage}>{visibleDetailItems.map(item => <tr key={item.id}>
                 <td><strong>{item.name}</strong>{item.conditionNote ? <small className="jk-table-date">{item.conditionNote}</small> : null}</td>

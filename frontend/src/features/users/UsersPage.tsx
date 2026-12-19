@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useViewportList } from '../../components/useViewportList';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { SearchField } from '../../components/SearchField';
@@ -169,6 +169,7 @@ export function UsersPage() {
       <div className="puzzler-scroll">
         {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có tài khoản phù hợp.</p></PuzzlerEmpty>}
         <table className="puzzler-table"><caption className="sr-only">Danh sách tài khoản</caption>
+          <PuzzlerColGroup widths={['18%', '12%', '20%', '13%', '12%', '25%']} />
           <thead><tr><th scope="col">Họ tên</th><th scope="col">Điện thoại</th><th scope="col">Email</th><th scope="col">Vai trò</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
           <tbody>{data?.items.map(account => <tr key={account.id}><td>{account.fullName}</td><td>{account.phone}</td><td>{account.email || '—'}</td>
             <td>{account.roleName}</td><td><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></td>

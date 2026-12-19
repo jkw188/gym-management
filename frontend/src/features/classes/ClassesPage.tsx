@@ -7,7 +7,7 @@ import { ApiError } from '../../api/client';
 import { addDays, mondayOf, vietnamDate, vietnamTime } from '../shifts/shift-time';
 import { classesApi, type PublicSession, type PublicSessionPage, type Subject } from './classes.api';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { StatusChip } from '../../components/StatusChip';
 import { subscribeClassChanges } from './class-signals';
 import { ClassesMonthView } from './ClassesMonthView';
@@ -177,6 +177,7 @@ export function ClassesPage() {
             <div className="puzzler-scroll">
               {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có lớp nào trong khoảng này.</p></PuzzlerEmpty>}
               <table className="puzzler-table puzzler-rows-56" aria-label="Danh sách lớp">
+                <PuzzlerColGroup widths={['19%', '12%', '15%', '9%', '12%', '13%', '12%', '8%']} />
                 <thead><tr><th>Tên lớp</th><th>Bộ môn</th><th>Huấn luyện viên</th><th>Ngày</th><th>Giờ</th><th>Địa điểm</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
                 <tbody>{data?.items.map(session => <tr key={session.id}>
                   <td>{session.title}</td>

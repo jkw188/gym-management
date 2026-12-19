@@ -1,5 +1,5 @@
 import { FilterBar } from '../../components/FilterBar';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
@@ -141,7 +141,7 @@ function TransactionsContent({ transactionId, invoiceId }: { transactionId: stri
         : <>
           <div className="puzzler-scroll">
             {!loading && page?.items.length === 0 && <PuzzlerEmpty><p>Không có giao dịch phù hợp.</p></PuzzlerEmpty>}
-            <table className="puzzler-table"><thead><tr><th>Mã giao dịch</th><th>Khách hàng</th><th>Nghiệp vụ</th><th>Phải thu</th><th>Trạng thái</th><th>Ngày lập</th><th>Thao tác</th></tr></thead>
+            <table className="puzzler-table"><PuzzlerColGroup widths={['16%', '20%', '10%', '14%', '14%', '17%', '9%']} /><thead><tr><th>Mã giao dịch</th><th>Khách hàng</th><th>Nghiệp vụ</th><th>Phải thu</th><th>Trạng thái</th><th>Ngày lập</th><th>Thao tác</th></tr></thead>
             <tbody>{page?.items.map(item => <tr key={item.id}><td>{item.code}</td><td>{item.member?.fullName ?? (item.kind === 'RETAIL' ? 'Khách lẻ' : 'Thiếu hồ sơ')}</td>
               <td>{item.kind}</td><td>{money(item.amountDue)}</td><td><StatusChip tone={item.status === 'SETTLED' ? 'good' : item.status === 'CANCELLED' ? 'bad' : 'warn'}>{statusLabels[item.status]}</StatusChip></td><td>{timestamp(item.createdAt)}</td>
               <td><button type="button" className="gm-row-link" aria-label={`Chi tiết ${item.code}`} onClick={() => { setDetail(null); setSettlement(null); setReviewOpen(false); setSelected(item.id); setDetailRetry(value => value + 1); }}>Xem <Icon name="next" /></button></td></tr>)}<PuzzlerBlanks columns={7} count={(limit ?? 5) - (page?.items.length ?? 0)} loading={loading && !page} /></tbody></table>

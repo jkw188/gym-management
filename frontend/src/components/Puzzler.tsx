@@ -31,6 +31,10 @@ export function PuzzlerBlanks({ count, columns, loading = false }: { count: numb
     <tr className="puzzler-blank" key={`bl-${index}`} aria-hidden="true"><td colSpan={columns} /></tr>);
 }
 
+export function PuzzlerColGroup({ widths }: { widths: readonly string[] }) {
+  return <colgroup>{widths.map((width, index) => <col key={index} style={{ width }} />)}</colgroup>;
+}
+
 export function PuzzlerEmpty({ children }: { children: ReactNode }) {
   return <div className="puzzler-empty-overlay">{children}</div>;
 }

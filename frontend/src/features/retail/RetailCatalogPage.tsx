@@ -1,4 +1,4 @@
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { SearchField } from '../../components/SearchField';
@@ -83,7 +83,7 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
     {!error && <>
       <div className="puzzler-scroll">
         {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có {product ? 'sản phẩm' : 'danh mục'} phù hợp.</p></PuzzlerEmpty>}
-        <table className={product ? "puzzler-table puzzler-rows-72" : "puzzler-table"}><thead><tr><th>Tên</th>{product && <><th>Ảnh</th><th>SKU / Danh mục</th><th>Giá bán</th><th>Hiệu lực bán</th></>}<th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead>
+        <table className={product ? "puzzler-table puzzler-rows-72" : "puzzler-table"}><PuzzlerColGroup widths={product ? ['18%', '9%', '20%', '12%', '16%', '11%', '6%', '8%'] : ['50%', '22%', '14%', '14%']} /><thead><tr><th>Tên</th>{product && <><th>Ảnh</th><th>SKU / Danh mục</th><th>Giá bán</th><th>Hiệu lực bán</th></>}<th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead>
           <tbody>{data?.items.filter(row => product ? 'sku' in row : !('sku' in row)).map(row => <tr key={row.id}><td>{row.name}</td>{'sku' in row && <><td><RetailImage url={row.imageUrl} name={row.name} /></td><td>{row.sku}<br />{row.categoryName} ({row.categoryStatus})</td><td>{new Intl.NumberFormat('vi-VN').format(BigInt(row.price))} ₫</td><td><StatusChip tone={row.effectiveActive ? 'good' : row.status === 'ACTIVE' ? 'warn' : 'neutral'}>{row.effectiveActive ? 'Đang bán' : row.status === 'ACTIVE' ? 'Ẩn do danh mục ngừng bán' : 'Ngừng bán'}</StatusChip></td></>}
             <td><StatusChip tone={row.status === 'ACTIVE' ? 'good' : 'neutral'}>{row.status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}</StatusChip></td><td>{row.version}</td><td><button type="button" className="gm-row-link" aria-label={`Sửa ${row.name}`} disabled={Boolean(form) || detailLoading} onClick={() => void edit(row.id)}>Sửa <Icon name="next" /></button></td></tr>)}<PuzzlerBlanks columns={product ? 8 : 4} count={(limit ?? 5) - (data?.items.filter(row => product ? 'sku' in row : !('sku' in row)).length ?? 0)} loading={loading && (!data || data.items.some(row => product ? !('sku' in row) : 'sku' in row))} /></tbody></table>
       </div>

@@ -1,5 +1,5 @@
 import { FilterBar } from '../../components/FilterBar';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
@@ -99,7 +99,7 @@ export function InventoryPage() {
         {!error && <>
           <div className="puzzler-scroll">
             {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có sản phẩm phù hợp.</p></PuzzlerEmpty>}
-            <table className="puzzler-table"><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Trạng thái bán</th><th>Dữ liệu kho</th><th>Tồn thực tế</th><th>Đã giữ</th><th>Khả dụng</th><th>Phiên bản</th><th>Thao tác</th></tr></thead>
+            <table className="puzzler-table"><PuzzlerColGroup widths={['10%', '16%', '13%', '11%', '8%', '7%', '8%', '7%', '20%']} /><thead><tr><th>SKU</th><th>Sản phẩm</th><th>Trạng thái bán</th><th>Dữ liệu kho</th><th>Tồn thực tế</th><th>Đã giữ</th><th>Khả dụng</th><th>Phiên bản</th><th>Thao tác</th></tr></thead>
               <tbody>{data?.items.map(row => <tr key={row.productId}>
                 <td>{row.sku}</td>
                 <td>{row.name}</td>
@@ -252,6 +252,7 @@ function InventoryMovementTab({
       <p className="gm-movement-hint">Tìm thấy {candidates.length} hàng hóa phù hợp. Chọn hàng hóa để xem sổ biến động:</p>
       <div className="puzzler-scroll">
         <table className="puzzler-table">
+          <PuzzlerColGroup widths={['16%', '34%', '22%', '14%', '14%']} />
           <thead><tr><th>SKU</th><th>Sản phẩm</th><th>Trạng thái bán</th><th>Khả dụng</th><th>Thao tác</th></tr></thead>
           <tbody>{candidates.map(item => <tr key={item.productId}>
             <td>{item.sku}</td>
@@ -344,6 +345,7 @@ function InventoryMovementList({
         <div className="puzzler-scroll">
           {!loading && history?.items.length === 0 && <PuzzlerEmpty><p>Chưa có biến động trong kỳ đã chọn.</p></PuzzlerEmpty>}
           <table className="puzzler-table">
+            <PuzzlerColGroup widths={['9%', '12%', '17%', '18%', '14%', '20%', '10%']} />
             <thead><tr><th>Biến động</th><th>SKU</th><th>Ngày</th><th>Loại</th><th>Thay đổi</th><th>Chứng từ</th><th>Thao tác</th></tr></thead>
             <tbody>
               {history?.items.map(row => <tr key={row.id}>

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { FilterBar } from '../../components/FilterBar';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
@@ -84,7 +84,7 @@ export function InventoryDetail({ productId, revision, onClose }: { productId: s
     {!error && <>
       <div className="puzzler-scroll">
         {!loading && history?.items.length === 0 && <PuzzlerEmpty><p>Chưa có biến động trong kỳ đã chọn.</p></PuzzlerEmpty>}
-        <table className="puzzler-table"><thead><tr><th>Biến động</th><th>SKU</th><th>Ngày</th><th>Loại</th><th>Thay đổi</th><th>Chứng từ</th><th>Thao tác</th></tr></thead><tbody>
+        <table className="puzzler-table"><PuzzlerColGroup widths={['9%', '12%', '17%', '18%', '14%', '20%', '10%']} /><thead><tr><th>Biến động</th><th>SKU</th><th>Ngày</th><th>Loại</th><th>Thay đổi</th><th>Chứng từ</th><th>Thao tác</th></tr></thead><tbody>
           {history?.items.map(row => <tr key={row.id}>
             <td>#{row.sequence}</td>
             <td>{row.skuSnapshot}</td>

@@ -409,6 +409,7 @@ export function ServiceRegistrationPage() {
         <LocalPuzzlerTable items={history ?? []} label="Yêu cầu mua gói"
           loading={history === null && !historyError}
           emptyText={history?.length === 0 ? "Bạn chưa có yêu cầu mua gói nào." : undefined}
+          columnWidths={['20%', '17%', '18%', '18%', '12%', '15%']}
           headers={["Gói tập","Trạng thái","Số tiền","Thời gian","Kênh","Thao tác"]}
           row={sale => <SaleCard key={sale.id} sale={sale} onShowGuide={() => void loadGuide(sale.transactionId)} onOpenCancel={() => openCancel(sale)} />} />
       </section>

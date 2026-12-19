@@ -46,7 +46,16 @@ Nếu chuyển sang MongoDB private với database trống, khởi tạo demo m�
 
 ## Nạp dữ liệu để test trên Railway
 
-Sau khi phiên bản có lệnh seed lên nhánh `main`, mở **disciplined-wonder → Variables**. Giữ nguyên `MONGODB_DB` và `MONGODB_URI` của app. Lệnh pre-deploy chỉ chạy seed khi có biến bật tương ứng và dùng MongoDB qua mạng private. [Railway Pre-Deploy Command](https://docs.railway.com/deployments/pre-deploy-command)
+Sau khi nhánh nguồn của Railway có phiên bản chứa lệnh seed, mở **disciplined-wonder → Variables**. Giữ nguyên `MONGODB_DB` và `MONGODB_URI` của app. Lệnh pre-deploy chạy trong mạng private của Railway. [Railway Pre-Deploy Command](https://docs.railway.com/deployments/pre-deploy-command)
+
+**Bổ sung dữ liệu trên database UAT đang dùng**
+
+1. Đặt `UAT_FILL_SEED=ALLOW_DEMO_ONLY` và `UAT_FILL_PASSWORD` là mật khẩu riêng cho các tài khoản test (12–128 ký tự, khác mật khẩu Admin). Dùng `SEED_ADMIN_PHONE` và `SEED_ADMIN_PASSWORD` của Admin hiện có. Nếu cần giữ bộ biến khởi tạo riêng, đặt `SAMPLE_ADMIN_PHONE` và `SAMPLE_ADMIN_PASSWORD` để lệnh fill dùng khi đăng nhập.
+2. Bấm **Deploy**. Log `UAT_FILL_SEEDED` ghi số bản ghi đã tạo. Bộ dữ liệu gồm 160 hội viên, 6 PT, 12 gói tập, lịch trong 3 tuần, giao dịch gói tập, các loại phiếu kho, đơn tại quầy và website, trả hàng, hoàn tiền và thông báo. Dữ liệu có nhãn `[UAT]` và giao dịch tiền mặt mô phỏng.
+3. Đăng nhập bằng `UAT_FILL_PASSWORD` với một trong các số test `0912007001` (Hội viên), `0912007900` (Nhân viên), `0912007910` (PT). Thử đơn đang giữ hàng trong 24 giờ kể từ lúc nạp.
+4. Khi thành công, gỡ `UAT_FILL_SEED`, `UAT_FILL_PASSWORD` và bộ biến Admin chỉ đặt cho seed. Nếu thấy `UAT_FILL_STOPPED`, xem `stage` và `apiCode` trong log. Xử lý lỗi rồi chạy lại với cùng Admin và mật khẩu test để tiếp tục. Nếu bộ dữ liệu đã hoàn tất, log trả `UAT_FILL_UNCHANGED`.
+
+### Khởi tạo bản demo nhỏ và tri thức RAG
 
 **Dữ liệu nghiệp vụ**
 

@@ -1,6 +1,6 @@
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip, type StatusTone } from '../../components/StatusChip';
 import { Icon } from '../../components/Icon';
@@ -120,6 +120,7 @@ function OrdersWorkspace({ orderId }: { orderId: string }) {
           <div className="gm-dialog-table-wrap" style={{ marginTop: 0 }}>
             <div className="puzzler-scroll">
               <table className="puzzler-table" aria-label="Sản phẩm trong đơn">
+                <PuzzlerColGroup widths={['44%', '10%', '22%', '24%']} />
                 <thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
                 {(() => {
                   const safeOrderPage = Math.min(itemPage, Math.max(1, Math.ceil(row.items.length / 4)));
@@ -175,7 +176,7 @@ function OrdersWorkspace({ orderId }: { orderId: string }) {
       {loading && <p className="sr-only" role="status">Đang tải đơn…</p>}
       <div className="puzzler-scroll">
         {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có đơn phù hợp.</p></PuzzlerEmpty>}
-        <table className="puzzler-table puzzler-rows-56"><thead><tr><th>Đơn hàng</th><th>Kênh</th><th>Trạng thái</th><th>Thanh toán</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead><tbody>
+        <table className="puzzler-table puzzler-rows-56"><PuzzlerColGroup widths={['28%', '12%', '18%', '17%', '15%', '10%']} /><thead><tr><th>Đơn hàng</th><th>Kênh</th><th>Trạng thái</th><th>Thanh toán</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead><tbody>
           {data?.items.map(item => <tr key={item.id}>
             {/* Tên hàng làm dòng chính, mã đơn chữ nhỏ bên dưới (giống danh sách của Member). Server cũ chưa có itemsSummary thì chỉ hiện mã. */}
             <td><strong>{item.code}</strong>{item.itemsSummary && <small className="jk-table-date" title={item.itemsSummary}>{item.itemsSummary}</small>}</td>

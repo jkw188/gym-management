@@ -2,7 +2,7 @@ import { stockIssuesApi, type IssueOperation, type StockIssue } from './stock-is
 import { inventoryApi, inventoryNumber, type InventoryBalance } from '../inventory/inventory.api';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Icon } from '../../components/Icon';
-import { PuzzlerBlanks, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
 import { StatusChip } from '../../components/StatusChip';
 import { ApiError } from '../../api/client';
 import { stockReceiptsApi, stockMoney, stockDate, type Receipt, type ReceiptInput, type ReceiptOperation, type ProductOption, type StockPage } from './stock-receipts.api';
@@ -127,6 +127,7 @@ export function StockDocumentEditor({ initial, onClose, onChanged, issue = false
         <div className="gm-dialog-table-wrap">
           <div className="puzzler-scroll">
             <table className="puzzler-table" aria-label="Chi tiết hàng hóa và biến động kho">
+              <PuzzlerColGroup widths={['28%', '8%', '17%', '18%', '29%']} />
               <thead><tr><th>SKU / Sản phẩm</th><th>SL</th><th>{issue ? 'Giá ghi nhận' : 'Đơn giá'}</th><th>Thành tiền</th><th>Biến động kho</th></tr></thead>
               <tbody key={safePage}>{visibleItems.map(item => {
                 const m = movementByItem.get(item.id) ?? row.movements.find(mv => mv.skuSnapshot === item.skuSnapshot);

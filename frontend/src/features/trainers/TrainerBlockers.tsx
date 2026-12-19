@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PuzzlerBlanks, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { useViewportList } from '../../components/useViewportList';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { trainersApi, type BlockerPage } from './trainers.api';
@@ -36,7 +36,7 @@ export function TrainerBlockers({ trainerId }: { trainerId: string }) {
       <p style={{ minHeight: 20 }}>{data ? <>Lịch PT: {data.counts.BOOKING} · Ca: {data.counts.SHIFT} · Lớp: {data.counts.PUBLIC_SESSION}. Cập nhật {dateTime(data.asOf)}.</> : '\u00A0'}</p>
       <div className="puzzler-scroll">
         {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có trở ngại phù hợp.</p></PuzzlerEmpty>}
-        <table className="puzzler-table puzzler-rows-56"><thead><tr><th>Loại / mã</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
+        <table className="puzzler-table puzzler-rows-56"><PuzzlerColGroup widths={['24%', '20%', '20%', '14%', '22%']} /><thead><tr><th>Loại / mã</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
           <tbody>{data?.items.map(item => <tr key={`${item.kind}:${item.id}`}><td><strong>{blockerNames[item.kind]}</strong><small className="jk-table-date">{item.id}</small></td><td>{dateTime(item.startAt)}</td><td>{dateTime(item.endAt)}</td><td>{item.status}</td>
             <td>{item.kind === 'BOOKING' ? <OperationsRecordLink className="gm-row-link" record="booking" id={item.id} newTab>Mở hủy hỗ trợ</OperationsRecordLink> : item.kind === 'SHIFT' ? 'Yêu cầu PT xử lý ca' : 'Xử lý qua quản lý lớp'}</td></tr>)}
             <PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
