@@ -1,5 +1,5 @@
 // Cấu hình NestJS (US-09 bước 2–3): module dữ liệu hồ sơ hội viên, gồm model members, member_link_events, MembersRepository và
-// MemberRegistrationReader/Writer. Tách riêng để UsersModule (US-01) và MembersModule cùng dùng mà không import vòng.
+// MemberRegistrationReader/Writer. Tách riêng để UsersModule, AuthModule (US-01) và MembersModule cùng dùng mà không import vòng.
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MemberOwnerReader } from './member-owner.reader';
@@ -16,8 +16,8 @@ import { MemberSchema } from './schemas/member.schema';
     { name: 'MemberLinkEvent', schema: MemberLinkEventSchema },
   ])],
   providers: [MembersRepository, MemberRegistrationReader, MemberRegistrationWriter, MemberOwnerReader],
-  // MembersRepository chỉ dành cho MembersModule; module khác chỉ dùng reader: UsersModule dùng MemberRegistrationReader/Writer (US-01),
-  // MembershipsModule (US-17) dùng MemberOwnerReader.
+  // MembersRepository chỉ dành cho MembersModule; module khác chỉ dùng reader/writer: UsersModule dùng MemberRegistrationReader (US-01),
+  // AuthModule dùng MemberRegistrationWriter trong RegistrationCodeService.confirm (US-01-F05), MembershipsModule (US-17) dùng MemberOwnerReader.
   exports: [MembersRepository, MemberRegistrationReader, MemberRegistrationWriter, MemberOwnerReader],
 })
 export class MembersDataModule {}
