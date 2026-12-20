@@ -29,8 +29,10 @@ export class MembersRepository implements OnModuleInit {
   findById(id: Types.ObjectId, session?: ClientSession) {
     return this.members.findById(id).session(session ?? null).maxTimeMS(5000).lean().exec();
   }
-  async hasUnlinkedPhone(phone: string): Promise<boolean> {
-    return !!await this.members.exists({ phone, account_id: null }).maxTimeMS(5000).exec();
+  // US-01-TC08 (spec 1.1c): phone đã có hồ sơ bất kỳ, chưa liên kết hay đã liên kết account khác.
+  // Không lọc account_id vì members.phone unique: đã có hồ sơ thì đăng ký không tạo được hồ sơ thứ hai.
+  async hasPhone(phone: string): Promise<boolean> {
+    return !!await this.members.exists({ phone }).maxTimeMS(5000).exec();
   }
   // US-17-F01: tìm hồ sơ đã liên kết với account đang đăng nhập; chỉ lấy _id, không tìm theo phone.
   // session (không bắt buộc): truyền vào khi nơi gọi cần đọc cùng snapshot với các truy vấn khác (US-42).

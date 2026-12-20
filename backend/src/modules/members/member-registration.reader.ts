@@ -12,7 +12,7 @@ export const MemberRegistrationSchema = MemberSchema;
 export class MemberRegistrationReader {
   constructor(private readonly members: MembersRepository) {}
 
-  hasUnlinkedPhone(phone: string): Promise<boolean> {
-    return this.members.hasUnlinkedPhone(phone);
+  hasProfileWithPhone(phone: string): Promise<boolean> {
+    return this.members.hasPhone(phone);
   }
 }

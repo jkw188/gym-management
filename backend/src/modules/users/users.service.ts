@@ -67,7 +67,7 @@ export class UsersService {
     }
   }
 
-  // US-01-F01/F02: kiểm đã seed role MEMBER, phone/email chưa thuộc account nào và phone không có hồ sơ chưa liên kết.
+  // US-01-F01/F02: kiểm đã seed role MEMBER, phone/email chưa thuộc account nào và phone chưa có hồ sơ hội viên nào.
   // Dùng chung cho bước gửi mã OTP (US-01 bước 2) và bước tạo tài khoản. Trả role MEMBER để tạo account.
   async checkRegistrationAllowed(phone: string, email?: string) {
     const role = await this.repository.findRoleByCode('MEMBER');
@@ -76,8 +76,9 @@ export class UsersService {
     if (await this.repository.findIdentifier('phone', phone) || (email && await this.repository.findIdentifier('email', email))) {
       throw registrationConflict();
     }
-    // US-01-TC08: hồ sơ ngoại tuyến chưa liên kết thì khách ra quầy (US-09), không tự liên kết.
-    if (await this.members.hasUnlinkedPhone(phone)) {
+    // US-01-TC08 (spec 1.1c): phone đã có hồ sơ hội viên (chưa liên kết hay đã liên kết account khác) thì khách ra quầy
+    // (US-09), không tự liên kết, không tạo hồ sơ thứ hai vì members.phone unique.
+    if (await this.members.hasProfileWithPhone(phone)) {
       throw new ApplicationError(409, 'REGISTRATION_NEEDS_HELP', 'Vui lòng liên hệ quầy để được hỗ trợ đối chiếu thông tin đăng ký.');
     }
     return role;
