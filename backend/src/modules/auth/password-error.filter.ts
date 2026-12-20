@@ -1,4 +1,5 @@
-// Tầng API: lỗi của route đổi mật khẩu (US-67) và quên mật khẩu (US-05): 429 kèm Retry-After, 503 thành SERVICE_UNAVAILABLE.
+// Tầng API: lỗi của route đổi mật khẩu (US-67), quên mật khẩu (US-05) và gửi mã đăng ký (US-01):
+// 429 kèm Retry-After, 503 thành SERVICE_UNAVAILABLE.
 // Chỉ gắn vào các route này, nên đăng nhập và refresh vẫn giữ mã DATABASE_UNAVAILABLE.
 import { ArgumentsHost, Catch } from '@nestjs/common';
 import { ApplicationError, RateLimitedError } from '../../common/errors/application-error';
