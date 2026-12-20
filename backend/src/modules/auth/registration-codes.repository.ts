@@ -69,6 +69,37 @@ export class RegistrationCodesRepository implements OnModuleInit {
     ).maxTimeMS(5000).exec();
   }
 
+  // US-01-F04: tìm mã theo challenge_hash (bước kiểm mã sơ bộ, ngoài transaction).
+  findByChallengeHash(challengeHash: string) {
+    return this.codes.findOne({ challenge_hash: challengeHash }).maxTimeMS(5000).lean().exec();
+  }
+
+  // US-01-TC15: nhập sai mã thì attempts+1; lần sai thứ maxAttempts thì vô hiệu hóa mã luôn trong CÙNG một lệnh.
+  // Điều kiện lọc bảo đảm chỉ tăng trên mã còn dùng được, kể cả khi nhiều lần nhập sai đến cùng lúc.
+  async recordWrongAttempt(id: Types.ObjectId, maxAttempts: number, now: Date): Promise<void> {
+    const nextAttempts = { $add: ['$attempts', 1] };
+    await this.codes.updateOne(
+      { _id: id, used_at: { $exists: false }, invalidated_at: { $exists: false }, attempts: { $lt: maxAttempts }, expires_at: { $gt: now } },
+      [{ $set: {
+        attempts: nextAttempts,
+        // $$REMOVE: chưa tới lần cuối thì không tạo field invalidated_at.
+        invalidated_at: { $cond: [{ $gte: [nextAttempts, maxAttempts] }, now, '$$REMOVE'] },
+      } }],
+      { updatePipeline: true },
+    ).maxTimeMS(5000).exec();
+  }
+
+  // US-01-F05: đánh dấu mã đã dùng trong transaction tạo account. Chỉ thành công khi mã vẫn còn dùng được,
+  // nên hai xác nhận cùng một mã thì chỉ một bên đánh dấu được (US-01-TC07). Trả false nếu không đánh dấu được.
+  async markUsed(id: Types.ObjectId, maxAttempts: number, now: Date, session: ClientSession): Promise<boolean> {
+    const result = await this.codes.updateOne(
+      { _id: id, used_at: { $exists: false }, invalidated_at: { $exists: false }, attempts: { $lt: maxAttempts }, expires_at: { $gt: now } },
+      { $set: { used_at: now } },
+      { session, runValidators: true },
+    ).maxTimeMS(5000).exec();
+    return result.modifiedCount === 1;
+  }
+
   // US-01-F03: lưu mã mới, chỉ có hash; attempts bắt đầu từ 0.
   async create(input: NewRegistrationCode, session: ClientSession): Promise<Types.ObjectId> {
     const [code] = await this.codes.create([{

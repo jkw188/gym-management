@@ -73,11 +73,14 @@ export class AuthController {
     return response;
   }
 
-  @Public() @UseGuards(RegistrationGuard) @Post('register')
+  // US-01 bước 3 (F04–F05): xác nhận OTP, tạo account MEMBER kèm hồ sơ hội viên. Cùng bộ đếm IP với gửi mã (US-01-TC12).
+  // PasswordErrorFilter: mọi lỗi hạ tầng thành 503 SERVICE_UNAVAILABLE (US-01-TC11).
+  @Public() @UseGuards(RegistrationGuard) @UseFilters(PasswordErrorFilter) @Post('register')
   @ApiCreatedResponse({ type: RegisterResponseDto })
+  @ApiResponse({ status: 400, type: ErrorResponseDto, description: 'VALIDATION_ERROR / REGISTRATION_CODE_INVALID' })
   @ApiResponse({ status: 409, type: ErrorResponseDto, description: 'REGISTRATION_CONFLICT / REGISTRATION_NEEDS_HELP / ROLE_NOT_CONFIGURED' })
   @ApiResponse({ status: 429, type: ErrorResponseDto, headers: { 'Retry-After': { schema: { type: 'integer' } } } })
-  register(@Body() dto: RegisterDto) { return this.users.register(dto); }
+  register(@Body() dto: RegisterDto) { return this.registrationCodes.confirm(dto); }
 
   private respond(result: Awaited<ReturnType<AuthService['login']>>, response: Response) {
     response.cookie('gym_refresh', result.refreshToken, refreshCookieOptions(this.config.getOrThrow<string>('nodeEnv'),

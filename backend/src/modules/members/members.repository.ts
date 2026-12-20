@@ -53,10 +53,14 @@ export class MembersRepository implements OnModuleInit {
   async isAccountLinked(accountId: Types.ObjectId, session?: ClientSession): Promise<boolean> {
     return !!await this.members.exists({ account_id: accountId }).session(session ?? null).exec();
   }
-  async insert(input: { fullName: string; phone: string; birthDate?: string; address?: string }, actorId: Types.ObjectId, session: ClientSession) {
+  // accountId (không bắt buộc): US-01-F05 tự đăng ký tạo hồ sơ đã liên kết sẵn account mới.
+  // Quầy tạo hồ sơ (US-09) không truyền accountId nên hồ sơ không có field account_id.
+  async insert(input: { fullName: string; phone: string; birthDate?: string; address?: string; accountId?: Types.ObjectId },
+    actorId: Types.ObjectId, session: ClientSession) {
     const id = new Types.ObjectId();
     const [member] = await this.members.create([{ _id: id, id, member_code: `HV-${id.toHexString()}`,
       full_name: input.fullName, phone: input.phone, birth_date: input.birthDate, address: input.address,
+      ...(input.accountId ? { account_id: input.accountId } : {}),
       created_by: actorId, updated_by: actorId, service_revision: 0n, version: 0 }], { session });
     return member.toObject();
   }

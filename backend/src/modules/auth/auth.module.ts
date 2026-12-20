@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { MongooseModule } from '@nestjs/mongoose';
 import { PassportModule } from '@nestjs/passport';
 import { TransactionModule } from '../../infrastructure/transaction/transaction.module';
+import { MembersDataModule } from '../members/members-data.module';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthOriginGuard, JwtAuthGuard, RolesGuard } from './auth.guards';
@@ -28,7 +29,7 @@ import { RegistrationCodeSchema } from './schemas/registration-code.schema';
 import { AuthSessionSchema } from './schemas/auth-session.schema';
 
 @Module({
-  imports: [UsersModule, TransactionModule, PassportModule.register({ defaultStrategy: 'jwt', session: false }),
+  imports: [UsersModule, TransactionModule, MembersDataModule, PassportModule.register({ defaultStrategy: 'jwt', session: false }),
     MongooseModule.forFeature([{ name: 'AuthSession', schema: AuthSessionSchema }, { name: 'AuthRateLimit', schema: AuthRateLimitSchema },
       { name: 'PasswordReset', schema: PasswordResetSchema }, { name: 'RegistrationCode', schema: RegistrationCodeSchema }]),
     JwtModule.registerAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => ({

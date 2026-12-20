@@ -155,13 +155,16 @@ export class UsersRepository implements OnModuleInit {
     }, { session, runValidators: true }).exec();
   }
 
-  async createAccount(input: CreateAccountInput) {
+  // session (không bắt buộc): US-01-F05 truyền vào để tạo account cùng transaction với hồ sơ hội viên.
+  // Không truyền thì ghi ngay như trước (Admin tạo account US-06).
+  async createAccount(input: CreateAccountInput, session?: ClientSession) {
     if (!this.indexesReady) throw new ApplicationError(503, 'DATABASE_UNAVAILABLE', 'Cơ sở dữ liệu chưa sẵn sàng');
     const roleId = new Types.ObjectId(validateObjectId(input.roleId));
-    if (!await this.roles.exists({ id: roleId })) throw new ApplicationError(404, 'NOT_FOUND', 'Không tìm thấy vai trò');
+    if (!await this.roles.exists({ id: roleId }).session(session ?? null)) throw new ApplicationError(404, 'NOT_FOUND', 'Không tìm thấy vai trò');
     const email = normalizeEmail(input.email);
-    return this.accounts.create({ role_id: roleId, full_name: normalizeFullName(input.fullName), phone: normalizePhone(input.phone),
-      ...(email ? { email } : {}), password_hash: input.passwordHash });
+    const [account] = await this.accounts.create([{ role_id: roleId, full_name: normalizeFullName(input.fullName), phone: normalizePhone(input.phone),
+      ...(email ? { email } : {}), password_hash: input.passwordHash }], { session });
+    return account;
   }
 
   async ensureRole(code: RoleCode, name: string) {
