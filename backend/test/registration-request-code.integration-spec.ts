@@ -427,6 +427,13 @@ describe('US-01 đăng ký có OTP – bước 2: gửi mã (request-code)', () 
     expect(response.body.expiresInSeconds).toBe(600);
   });
 
+  // Spec 1.1b: phản hồi 202 chứa challenge nên không được lưu cache.
+  it('US-01-TC14: phản hồi 202 có Cache-Control: no-store', async () => {
+    const response = await requestCode().expect(202);
+
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
   it('US-01-TC14: bản ghi lưu challenge_hash = SHA-256(challenge), token_hash = HMAC(pepper, "register|challenge|otp"), không lưu OTP/challenge thô', async () => {
     const response = await requestCode().expect(202);
     const otp = otpOf((await smtp.waitForMessages(1))[0]);
@@ -569,6 +576,26 @@ describe('US-01 đăng ký có OTP – bước 2: gửi mã (request-code)', () 
     await requestCode().expect(202);
 
     expect(await readCodes()).toHaveLength(4);
+  });
+
+  // Spec 1.1b: hai yêu cầu đồng thời cùng email thì chỉ một bên được tạo mã.
+  it.each([
+    { name: 'cùng phone', second: input },
+    { name: 'khác phone', second: { ...input, phone: '0907654321' } },
+  ])('US-01-TC18: hai yêu cầu đồng thời cùng email ($name) → một 202, một 429, chỉ 1 mã còn hiệu lực và 1 thư', async ({ second }) => {
+    const responses = await Promise.all([requestCode(), requestCode(second)]);
+
+    expect(responses.map(response => response.status).sort()).toEqual([202, 429]);
+    const limited = responses.find(response => response.status === 429)!;
+    expect(limited.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    expect(Number(limited.headers['retry-after'])).toBeLessThanOrEqual(60);
+    const codes = await readCodes();
+    expect(codes).toHaveLength(1);
+    expect(codes[0].invalidated_at).toBeUndefined();
+    await smtp.waitForMessages(1);
+    await wait(1000);
+    expect(smtp.messages).toHaveLength(1);
   });
 
   // ---------- US-01-TC19: thư gửi sau phản hồi 202; SMTP lỗi ----------
