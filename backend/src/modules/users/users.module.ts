@@ -22,7 +22,7 @@ import { AccessController } from './access.controller';
     { name: 'AuthSession', schema: AuthSessionSchema },
     { name: 'SecurityState', schema: SecurityStateSchema }, { name: 'SecurityEvent', schema: SecurityEventSchema },
     { name: 'Permission', schema: PermissionSchema }, { name: 'RolePermission', schema: RolePermissionSchema }]), TransactionModule,
-    // US-01: hỏi hồ sơ hội viên chưa liên kết theo phone qua MemberRegistrationReader của MembersDataModule.
+    // US-01: hỏi phone đã có hồ sơ hội viên nào chưa (chưa liên kết hay đã liên kết account khác) qua MemberRegistrationReader của MembersDataModule.
     MembersDataModule],
   controllers: [UsersController, AccessController],
   providers: [UsersRepository, UsersService, PasswordService, SeedAdminService, AccountSecurityService, AccessCatalogService],
