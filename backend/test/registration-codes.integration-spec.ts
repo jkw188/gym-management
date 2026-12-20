@@ -160,6 +160,10 @@ describe('US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes'
     const cases: { name: string; overrides: Record<string, unknown> }[] = [
       { name: 'challenge_hash không phải hex 64 ký tự', overrides: { challenge_hash: 'abc123' } },
       { name: 'challenge_hash có ký tự ngoài hex', overrides: { challenge_hash: 'Z'.repeat(64) } },
+      // Spec 1.1a: hex64 chữ thường.
+      { name: 'challenge_hash hex chữ hoa', overrides: { challenge_hash: 'A'.repeat(64) } },
+      { name: 'token_hash không phải hex 64 ký tự', overrides: { token_hash: 'abc123' } },
+      { name: 'token_hash hex chữ hoa', overrides: { token_hash: 'B'.repeat(64) } },
       { name: 'attempts âm', overrides: { attempts: -1 } },
       { name: 'attempts không phải số nguyên', overrides: { attempts: 1.5 } },
       { name: 'email dài hơn 190 ký tự', overrides: { email: `${'a'.repeat(180)}@example.com` } },
@@ -185,6 +189,23 @@ describe('US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes'
     expect(await readRaw()).toHaveLength(1);
   });
 
+  // Spec 1.1a: token_hash unique.
+  it('US-01-TC14: hai bản ghi trùng token_hash thì bản thứ hai bị từ chối (unique)', async () => {
+    const first = validCode();
+    await codes.create(first);
+
+    await expect(codes.create(validCode({ token_hash: first.token_hash }))).rejects.toThrow();
+    expect(await readRaw()).toHaveLength(1);
+  });
+
+  // Spec 1.1a: id unique.
+  it('US-01-TC14: có index unique id và token_hash', async () => {
+    const indexes = await readIndexes();
+
+    expect(findIndex(indexes, { id: 1 })?.unique).toBe(true);
+    expect(findIndex(indexes, { token_hash: 1 })?.unique).toBe(true);
+  });
+
   it('US-01-TC14: có index unique challenge_hash, index email+created_at và TTL expires_at 1 ngày', async () => {
     const indexes = await readIndexes();
 
@@ -208,6 +229,8 @@ describe('US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes'
     expect(second.code).toBe(0);
     const indexes = await readIndexes();
     expect(findIndex(indexes, { challenge_hash: 1 })?.unique).toBe(true);
+    expect(findIndex(indexes, { token_hash: 1 })?.unique).toBe(true);
+    expect(findIndex(indexes, { id: 1 })?.unique).toBe(true);
     expect(findIndex(indexes, { email: 1, created_at: 1 })).toBeDefined();
     expect(findIndex(indexes, { expires_at: 1 })?.expireAfterSeconds).toBe(24 * 60 * 60);
   }, 240000);
