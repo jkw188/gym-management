@@ -16,6 +16,7 @@ const { MemberLinkEventSchema } = require('../dist/modules/members/schemas/membe
 const { AuthSessionSchema } = require('../dist/modules/auth/schemas/auth-session.schema');
 const { AuthRateLimitSchema } = require('../dist/modules/auth/schemas/auth-rate-limit.schema');
 const { PasswordResetSchema } = require('../dist/modules/auth/schemas/password-reset.schema');
+const { RegistrationCodeSchema } = require('../dist/modules/auth/schemas/registration-code.schema');
 const { ensurePasswordResetRevisions } = require('../dist/modules/auth/password-reset-migration');
 const { OperationRequestSchema } = require('../dist/modules/operations/schemas/operation-request.schema');
 const { NotificationBroadcastSchema } = require('../dist/modules/notifications/schemas/notification-broadcast.schema');
@@ -127,12 +128,14 @@ async function run() {
       const session = connection.model('AuthSession', AuthSessionSchema);
       const rateLimit = connection.model('AuthRateLimit', AuthRateLimitSchema);
       const passwordReset = connection.model('PasswordReset', PasswordResetSchema);
+      // US-01 bước 1: index registration_codes (mã OTP đăng ký).
+      const registrationCode = connection.model('RegistrationCode', RegistrationCodeSchema);
       // US-15: retain historical money/creator; old service sales came from the counter.
       await connection.collection('service_sales').updateMany({ channel: { $exists: false } }, { $set: { channel: 'COUNTER' } });
       // EN-02 bước 2: unique index (actor_id, operation, client_key); collection mới nên chưa có dữ liệu trùng.
       const operationRequest = connection.model('OperationRequest', OperationRequestSchema);
       await Promise.all([account.createIndexes(), role.createIndexes(), members.createIndexes(), session.createIndexes(), rateLimit.createIndexes(),
-        passwordReset.createIndexes(), operationRequest.createIndexes()]);
+        passwordReset.createIndexes(), registrationCode.createIndexes(), operationRequest.createIndexes()]);
       // EN-03 bước 1: index notifications/recipients/outbox và counter sequence phải có trước khi nhận ghi.
       const broadcast = connection.model('NotificationBroadcast', NotificationBroadcastSchema);
       await broadcast.createIndexes();
