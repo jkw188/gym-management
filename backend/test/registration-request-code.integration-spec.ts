@@ -79,7 +79,12 @@ describe('US-01 đăng ký có OTP – bước 2: gửi mã (request-code)', () 
     await app.get(UsersRepository).ensureRole('MEMBER', 'Hội viên');
   });
 
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(async () => {
+    // Thư được gửi SAU phản hồi 202, nên có thể đến trễ sau khi test kết thúc và lọt vào hộp thư của test sau.
+    // Chờ hộp thư nhận đủ thư của mọi mã đã tạo (kể cả thư bị từ chối) rồi mới sang test sau.
+    if (smtp.running) await waitForAllMails(await connection.collection('registration_codes').countDocuments());
+    jest.restoreAllMocks();
+  });
 
   afterAll(async () => {
     await app?.close();
@@ -89,6 +94,12 @@ describe('US-01 đăng ký có OTP – bước 2: gửi mã (request-code)', () 
   });
 
   // ---------- Hàm hỗ trợ ----------
+
+  // Chờ tới khi hộp thư sandbox nhận đủ `count` thư (nhận hoặc từ chối), tối đa 10 giây (đủ cho SMTP chậm 3 giây).
+  async function waitForAllMails(count: number) {
+    const deadline = Date.now() + 10000;
+    while (smtp.messages.length + smtp.rejected.length < count && Date.now() < deadline) await wait(50);
+  }
 
   function requestCode(body: unknown = input) {
     return request(app.getHttpServer()).post(url).set('Origin', origin).send(body as object);
