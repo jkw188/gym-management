@@ -5,8 +5,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { hashChallenge, hashesMatch, hmacHex, newOtp } from '../../common/security/otp';
 import { PasswordService } from '../../common/security/password.service';
 import { normalizeEmail, normalizePhone } from '../../common/utils/normalization';
 import { Account } from '../users/schemas/account.schema';
@@ -208,11 +209,9 @@ function isUsable(reset: PasswordReset, now: Date): boolean {
   return !reset.used_at && !reset.invalidated_at && reset.expires_at.getTime() > now.getTime() && reset.attempts < MAX_ATTEMPTS;
 }
 
-// So sánh constant-time (timingSafeEqual): thời gian so sánh không cho biết mã đúng được bao nhiêu ký tự.
+// So sánh constant-time (hashesMatch dùng timingSafeEqual): thời gian so sánh không cho biết mã đúng được bao nhiêu ký tự.
 function otpMatches(storedHash: string, pepper: string, challenge: string, otp: string): boolean {
-  const stored = Buffer.from(storedHash, 'hex');
-  const actual = Buffer.from(tokenHash(pepper, challenge, otp), 'hex');
-  return stored.length === actual.length && timingSafeEqual(stored, actual);
+  return hashesMatch(storedHash, tokenHash(pepper, challenge, otp));
 }
 
 // Bảng API: sai mã, hết hạn, bị thay, đã dùng, cạn lượt hay challenge lạ đều cùng một lỗi, không phân biệt.
@@ -225,16 +224,8 @@ function waitUntil(time: number): Promise<void> {
   return remaining > 0 ? new Promise(resolve => setTimeout(resolve, remaining)) : Promise.resolve();
 }
 
-// US-05-F02: OTP 6 chữ số từ bộ sinh số ngẫu nhiên an toàn, giữ số 0 ở đầu.
-function newOtp(): string {
-  return randomInt(0, 1_000_000).toString().padStart(6, '0');
-}
-
-function hashChallenge(challenge: string): string {
-  return createHash('sha256').update(challenge).digest('hex');
-}
-
 // Bảng "Lưu mã": token_hash = HMAC-SHA256(RESET_OTP_PEPPER, challenge|otp), không lưu OTP thô.
+// newOtp, hashChallenge, hmacHex nằm ở common/security/otp.ts để US-01 dùng chung.
 function tokenHash(pepper: string, challenge: string, otp: string): string {
-  return createHmac('sha256', pepper).update(`${challenge}|${otp}`).digest('hex');
+  return hmacHex(pepper, `${challenge}|${otp}`);
 }
