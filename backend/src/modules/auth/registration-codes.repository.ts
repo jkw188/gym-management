@@ -1,9 +1,11 @@
-// Tầng dữ liệu: nơi duy nhất đọc/ghi collection registration_codes (mã OTP đăng ký của US-01).
-// Bước 1 chỉ có tạo bản ghi và kiểm index; các thao tác tìm/đánh dấu mã được thêm ở bước 2–3.
+// Tầng dữ liệu: nơi duy nhất đọc/ghi collection registration_codes (mã OTP đăng ký của US-01),
+// và mở transaction cho các thao tác với mã đăng ký.
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Model, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { supportsTransactions } from '../../infrastructure/environment/environment-check';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
 import { RegistrationCode } from './schemas/registration-code.schema';
 
 export interface NewRegistrationCode {
@@ -17,14 +19,20 @@ export interface NewRegistrationCode {
 
 @Injectable()
 export class RegistrationCodesRepository implements OnModuleInit {
+  private transactionsSupported = false;
+
   constructor(
     @InjectModel('RegistrationCode') private readonly codes: Model<RegistrationCode>,
+    @InjectConnection() private readonly connection: Connection,
     private readonly config: ConfigService,
+    private readonly transactions: TransactionRunner,
   ) {}
 
   // Giống password_resets: ngoài production thì tự tạo index; production chỉ kiểm tra index đã có,
   // thiếu thì dừng app và yêu cầu chạy npm run ensure-indexes.
   async onModuleInit(): Promise<void> {
+    // US-01-TC20: hỏi MongoDB một lần lúc khởi động xem có transaction không (replica set hoặc mongos).
+    this.transactionsSupported = await supportsTransactions(this.connection);
     if (this.config.get('nodeEnv') !== 'production') await this.codes.createIndexes();
     const actual = await this.codes.collection.listIndexes().toArray();
     for (const [key, options] of this.codes.schema.indexes()) {
@@ -34,6 +42,31 @@ export class RegistrationCodesRepository implements OnModuleInit {
         index.expireAfterSeconds === options.expireAfterSeconds);
       if (!found) throw new Error('DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes');
     }
+  }
+
+  supportsTransactions(): boolean {
+    return this.transactionsSupported;
+  }
+
+  // EN-02: chạy work trong một transaction; work có thể bị chạy lại nên không gửi thư trong work.
+  inTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
+    return this.transactions.run(work);
+  }
+
+  // US-01-F03: các mã đã gửi cho một email từ thời điểm since (dùng index email+created_at), mới nhất trước.
+  // Đếm cả mã đã bị vô hiệu hóa, vì giới hạn tính theo số lần gửi thư.
+  findSentSince(email: string, since: Date, session: ClientSession) {
+    return this.codes.find({ email, created_at: { $gte: since } }, { created_at: 1 })
+      .sort({ created_at: -1 }).session(session).maxTimeMS(5000).lean().exec();
+  }
+
+  // US-01-TC18: gửi lại mã thì mọi mã chưa dùng, chưa bị vô hiệu của email này không dùng được nữa.
+  async invalidateActive(email: string, now: Date, session: ClientSession): Promise<void> {
+    await this.codes.updateMany(
+      { email, used_at: { $exists: false }, invalidated_at: { $exists: false } },
+      { $set: { invalidated_at: now } },
+      { session, runValidators: true },
+    ).maxTimeMS(5000).exec();
   }
 
   // US-01-F03: lưu mã mới, chỉ có hash; attempts bắt đầu từ 0.

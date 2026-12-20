@@ -52,25 +52,35 @@ export class UsersService {
     const phone = normalizePhone(input.phone);
     const email = normalizeEmail(input.email);
     this.passwords.validate(input.password);
-    const conflict = () => new ApplicationError(409, 'REGISTRATION_CONFLICT', 'Không thể đăng ký với thông tin định danh này. Vui lòng đăng nhập hoặc liên hệ quầy.');
     try {
-      const role = await this.repository.findRoleByCode('MEMBER');
-      if (!role) throw this.roleNotConfigured();
-      if (await this.repository.findIdentifier('phone', phone) || (email && await this.repository.findIdentifier('email', email))) throw conflict();
-      if (await this.members.hasUnlinkedPhone(phone)) {
-        throw new ApplicationError(409, 'REGISTRATION_NEEDS_HELP', 'Vui lòng liên hệ quầy để được hỗ trợ đối chiếu thông tin đăng ký.');
-      }
+      const role = await this.checkRegistrationAllowed(phone, email);
       const passwordHash = await this.passwords.hash(input.password);
       const account = await this.repository.createAccount({ roleId: role.id.toHexString(), fullName, phone, email, passwordHash });
       return { id: account.id.toHexString(), nextAction: 'LOGIN' };
     } catch (error) {
       // Unique index accounts quyết định kết quả kể cả khi hai request cùng vượt qua bước đọc.
-      if (isDuplicateKey(error)) throw conflict();
+      if (isDuplicateKey(error)) throw registrationConflict();
       if (error instanceof ApplicationError && error.status === 409) throw error;
       // Role có thể bị xóa giữa lúc đọc và ghi; không seed lại trong request.
       if (error instanceof ApplicationError && error.code === 'NOT_FOUND') throw this.roleNotConfigured();
       throw new ApplicationError(503, 'SERVICE_UNAVAILABLE', 'Dịch vụ đăng ký chưa sẵn sàng. Vui lòng thử lại sau.');
     }
+  }
+
+  // US-01-F01/F02: kiểm đã seed role MEMBER, phone/email chưa thuộc account nào và phone không có hồ sơ chưa liên kết.
+  // Dùng chung cho bước gửi mã OTP (US-01 bước 2) và bước tạo tài khoản. Trả role MEMBER để tạo account.
+  async checkRegistrationAllowed(phone: string, email?: string) {
+    const role = await this.repository.findRoleByCode('MEMBER');
+    if (!role) throw this.roleNotConfigured();
+    // US-01-TC06: trùng phone hay trùng email đều cùng một thông báo, không nói trùng trường nào.
+    if (await this.repository.findIdentifier('phone', phone) || (email && await this.repository.findIdentifier('email', email))) {
+      throw registrationConflict();
+    }
+    // US-01-TC08: hồ sơ ngoại tuyến chưa liên kết thì khách ra quầy (US-09), không tự liên kết.
+    if (await this.members.hasUnlinkedPhone(phone)) {
+      throw new ApplicationError(409, 'REGISTRATION_NEEDS_HELP', 'Vui lòng liên hệ quầy để được hỗ trợ đối chiếu thông tin đăng ký.');
+    }
+    return role;
   }
 
   async list(query: ListUsersDto) {
@@ -209,4 +219,9 @@ export class UsersService {
     const account = await this.repository.findCredentialsById(id);
     return account ? { account: mapAccount(account), passwordHash: account.password_hash } : null;
   }
+}
+
+// US-01-F02: một thông báo chung cho mọi trường hợp trùng định danh (dùng ở gửi mã OTP và tạo tài khoản).
+function registrationConflict(): ApplicationError {
+  return new ApplicationError(409, 'REGISTRATION_CONFLICT', 'Không thể đăng ký với thông tin định danh này. Vui lòng đăng nhập hoặc liên hệ quầy.');
 }
