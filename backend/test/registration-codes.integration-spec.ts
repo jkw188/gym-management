@@ -134,7 +134,8 @@ describe('US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes'
     // Không có field nào tên otp / code, và không giá trị nào bằng mã 6 số thô.
     expect(stored).not.toHaveProperty('otp');
     expect(stored).not.toHaveProperty('code');
-    expect(JSON.stringify(stored)).not.toContain(otp);
+    // So sánh từng giá trị bằng nhau, không tìm chuỗi con: phone mẫu 0901234567 có chứa "123456" nhưng không phải OTP.
+    expect(Object.values(stored).map(String)).not.toContain(otp);
   });
 
   it('US-01-TC14: cố ghi thêm field otp thô thì bị từ chối hoặc bị bỏ, DB không có OTP thô', async () => {
@@ -143,7 +144,7 @@ describe('US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes'
 
     const stored = await readRaw();
     expect(stored.every(document => !('otp' in document))).toBe(true);
-    expect(JSON.stringify(stored)).not.toContain(otp);
+    expect(stored.every(document => !Object.values(document).map(String).includes(otp))).toBe(true);
   });
 
   it('US-01-TC14: attempts lưu kiểu Int32 (BSON int)', async () => {
