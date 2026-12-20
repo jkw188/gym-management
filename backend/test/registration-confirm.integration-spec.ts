@@ -458,6 +458,21 @@ describe('US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     expect(await count('members')).toBe(2);
   });
 
+  // Spec 1.1c: members.phone unique nên phone đã có hồ sơ liên kết account khác thì không tạo được hồ sơ mới → ra quầy.
+  it('US-01-TC08: sau khi gửi mã, phone có hồ sơ đã liên kết account khác → 409 REGISTRATION_NEEDS_HELP, không account mới, hồ sơ không đổi', async () => {
+    const code = await prepareCode();
+    const otherAccountId = await createAccount({ phone: '+84912345678' });
+    const { insertedId } = await connection.collection('members').insertOne({ phone: normalizedPhone, account_id: otherAccountId });
+    const before = await connection.collection('members').findOne({ _id: insertedId });
+
+    const response = await register(confirmBody(code));
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('REGISTRATION_NEEDS_HELP');
+    await expectNoRegistration(1, 1);
+    expect(await connection.collection('members').findOne({ _id: insertedId })).toEqual(before);
+  });
+
   // ---------- US-01-TC09: quầy tạo hồ sơ giữa bước 1 và bước 2 ----------
 
   it('US-01-TC09: quầy tạo hồ sơ cùng phone sau khi gửi mã → xác nhận 409 REGISTRATION_NEEDS_HELP, không account, hồ sơ quầy không đổi', async () => {

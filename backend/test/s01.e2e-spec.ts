@@ -52,14 +52,18 @@ describe('EN-04 S01 acceptance: real login, HTTP bootstrap, replica set and two 
     const indexes = await fixture.accounts.collection.listIndexes().toArray();
     expect(indexes.find(index => index.name === 'accounts_phone_unique')?.unique).toBe(true);
     expect((await fixture.accounts.findById(fixture.users.ADMIN.id).select('+password_hash').orFail()).password_hash).toMatch(/^\$argon2id\$/);
-    const input = { fullName: 'EN04 Register', phone: '0971234567', password };
-    await request(fixture.app.getHttpServer()).post('/api/auth/register').send({ ...input, roleCode: 'ADMIN' }).expect(400);
-    const response = await request(fixture.app.getHttpServer()).post('/api/auth/register').send(input).expect(201);
-    const session = await fixture.login(input.phone);
-    const user = await me(session.token).expect(200);
-    expect(user.body).toMatchObject({ id: response.body.id, roleCode: 'MEMBER' });
-    expect(JSON.stringify(user.body)).not.toMatch(/password|hash|auth_version|refresh/);
-    for (const name of ['members', 'trainers', 'memberships']) expect(await fixture.connection.collection(name).countDocuments()).toBe(0);
+    // US-01 1.1: đăng ký cần OTP email. Bộ e2e chạy không có RESET_OTP_PEPPER/SMTP nên chỉ kiểm phần an toàn:
+    // field cấm vẫn bị 400 (body sai xét trước), còn yêu cầu hợp lệ thì 503 và không tạo gì (US-01-TC20).
+    // Luồng OTP đầy đủ nằm ở registration-request-code / registration-confirm integration test.
+    const input = { fullName: 'EN04 Register', phone: '0971234567', email: 'en04.register@example.com' };
+    const accountsBefore = await fixture.accounts.countDocuments();
+    const membersBefore = await fixture.connection.collection('members').countDocuments();
+    await request(fixture.app.getHttpServer()).post('/api/auth/register/request-code').send({ ...input, roleCode: 'ADMIN' }).expect(400);
+    const response = await request(fixture.app.getHttpServer()).post('/api/auth/register/request-code').send(input).expect(503);
+    expect(response.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(await fixture.accounts.countDocuments()).toBe(accountsBefore);
+    expect(await fixture.connection.collection('members').countDocuments()).toBe(membersBefore);
+    expect(await fixture.connection.collection('registration_codes').countDocuments()).toBe(0);
   });
 
   it('US-02: two requests race refresh CAS, exactly one wins and the old cookie cannot replay', async () => {

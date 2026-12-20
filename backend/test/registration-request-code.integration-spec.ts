@@ -363,15 +363,19 @@ describe('US-01 đăng ký có OTP – bước 2: gửi mã (request-code)', () 
     await expectNothingSent();
   });
 
-  it('US-01-TC08: hồ sơ cùng phone nhưng đã liên kết account khác không chặn gửi mã, hồ sơ không đổi', async () => {
+  // Spec 1.1c: members.phone unique nên phone đã có hồ sơ (kể cả đã liên kết account khác) thì phải ra quầy.
+  it('US-01-TC08: phone có hồ sơ đã liên kết account khác → 409 REGISTRATION_NEEDS_HELP, hồ sơ không đổi, không tạo mã', async () => {
     const otherAccountId = await createAccount({ phone: '0912345678' });
     const { insertedId } = await connection.collection('members').insertOne({ phone: normalizedPhone, account_id: otherAccountId });
     const before = await connection.collection('members').findOne({ _id: insertedId });
 
-    await requestCode().expect(202);
+    const response = await requestCode();
 
-    expect(await readCodes()).toHaveLength(1);
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('REGISTRATION_NEEDS_HELP');
+    expect(JSON.stringify(response.body)).not.toMatch(/account_id|memberId/);
     expect(await connection.collection('members').findOne({ _id: insertedId })).toEqual(before);
+    await expectNothingSent();
   });
 
   it('US-01-TC08: hồ sơ chưa liên kết nhưng khác phone không chặn gửi mã, hồ sơ không đổi', async () => {
