@@ -386,6 +386,8 @@
 }
 .jk-content-search-input { position: relative; display: block; min-width: 0; }
 .jk-content-search-input > svg { position: absolute; top: 50%; left: 10px; transform: translateY(-50%); color: #627695; pointer-events: none; }
+/* Ô tìm kiếm ở trang công khai (/services...): chừa chỗ bên trái cho icon kính lúp để không đè lên chữ. */
+.jk-content-search-input > input[type=search] { padding-left: 33px; }
 :is(.gm-main, .jk-workspace-main) .jk-content-search-input input[type=search] {
   display: block;
   width: 100%;

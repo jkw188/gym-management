@@ -29,8 +29,10 @@ export class MembersRepository implements OnModuleInit {
   findById(id: Types.ObjectId, session?: ClientSession) {
     return this.members.findById(id).session(session ?? null).maxTimeMS(5000).lean().exec();
   }
-  async hasUnlinkedPhone(phone: string): Promise<boolean> {
-    return !!await this.members.exists({ phone, account_id: null }).maxTimeMS(5000).exec();
+  // US-01-TC08 (spec 1.1c): phone đã có hồ sơ bất kỳ, chưa liên kết hay đã liên kết account khác.
+  // Không lọc account_id vì members.phone unique: đã có hồ sơ thì đăng ký không tạo được hồ sơ thứ hai.
+  async hasPhone(phone: string): Promise<boolean> {
+    return !!await this.members.exists({ phone }).maxTimeMS(5000).exec();
   }
   // US-17-F01: tìm hồ sơ đã liên kết với account đang đăng nhập; chỉ lấy _id, không tìm theo phone.
   // session (không bắt buộc): truyền vào khi nơi gọi cần đọc cùng snapshot với các truy vấn khác (US-42).
@@ -51,10 +53,14 @@ export class MembersRepository implements OnModuleInit {
   async isAccountLinked(accountId: Types.ObjectId, session?: ClientSession): Promise<boolean> {
     return !!await this.members.exists({ account_id: accountId }).session(session ?? null).exec();
   }
-  async insert(input: { fullName: string; phone: string; birthDate?: string; address?: string }, actorId: Types.ObjectId, session: ClientSession) {
+  // accountId (không bắt buộc): US-01-F05 tự đăng ký tạo hồ sơ đã liên kết sẵn account mới.
+  // Quầy tạo hồ sơ (US-09) không truyền accountId nên hồ sơ không có field account_id.
+  async insert(input: { fullName: string; phone: string; birthDate?: string; address?: string; accountId?: Types.ObjectId },
+    actorId: Types.ObjectId, session: ClientSession) {
     const id = new Types.ObjectId();
     const [member] = await this.members.create([{ _id: id, id, member_code: `HV-${id.toHexString()}`,
       full_name: input.fullName, phone: input.phone, birth_date: input.birthDate, address: input.address,
+      ...(input.accountId ? { account_id: input.accountId } : {}),
       created_by: actorId, updated_by: actorId, service_revision: 0n, version: 0 }], { session });
     return member.toObject();
   }

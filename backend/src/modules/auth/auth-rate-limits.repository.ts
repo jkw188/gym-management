@@ -2,7 +2,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { ClientSession, Model } from 'mongoose';
 import { isDuplicateKey } from '../../common/http/http-error.filter';
 import { AuthRateLimit } from './schemas/auth-rate-limit.schema';
 
@@ -37,6 +37,16 @@ export class AuthRateLimitsRepository implements OnModuleInit {
       return increment(); // Instance khác vừa tạo key; lần này tăng trên document đã tồn tại.
     });
     return { count: Number(counter.count), expiresAt: counter.expires_at };
+  }
+
+  // US-01-TC18: ghi một document khóa theo key TRONG transaction của nơi gọi. Hai transaction cùng key ghi cùng
+  // một document nên MongoDB chỉ cho một bên commit; bên kia bị chạy lại và đọc thấy dữ liệu bên thắng vừa ghi.
+  // count chỉ để biết khóa đã được ghi bao nhiêu lần; TTL expires_at tự dọn document sau holdMs.
+  async lockInTransaction(key: string, holdMs: number, session: ClientSession): Promise<void> {
+    const now = new Date();
+    await this.limits.updateOne({ key },
+      { $inc: { count: 1 }, $set: { expires_at: new Date(now.getTime() + holdMs) }, $setOnInsert: { window_start: now } },
+      { upsert: true, session, runValidators: true }).maxTimeMS(5000).exec();
   }
 
   async decrement(key: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseFilters, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiAcceptedResponse, ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CookieOptions, Request, Response } from 'express';
 import { ApplicationError } from '../../common/errors/application-error';
 import { ErrorResponseDto } from '../../common/http/error.dto';
@@ -15,7 +15,8 @@ import { PasswordErrorFilter } from './password-error.filter';
 import { LoginLimiter } from './login-limiter.service';
 import { AuthResponseDto, LoginDto, PrincipalDto } from './login.dto';
 import { LOGOUT_BODY_SCHEMA } from './logout.dto';
-import { RegisterDto, RegisterResponseDto } from './register.dto';
+import { RegisterDto, RegisterResponseDto, RequestRegistrationCodeDto, RequestRegistrationCodeResponseDto } from './register.dto';
+import { RegistrationCodeService } from './registration-code.service';
 import { RegistrationGuard } from './registration.guard';
 import { UsersService } from '../users/users.service';
 import { FixedPermission } from '../users/access.policy';
@@ -53,13 +54,33 @@ function requireEmptyBody(body: Record<string, unknown>, endpoint: string) {
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService, private readonly limiter: LoginLimiter, private readonly config: ConfigService,
-    private readonly users: UsersService) {}
+    private readonly users: UsersService, private readonly registrationCodes: RegistrationCodeService) {}
 
-  @Public() @UseGuards(RegistrationGuard) @Post('register')
-  @ApiCreatedResponse({ type: RegisterResponseDto })
+  // US-01 bước 2 (F03): gửi mã OTP đăng ký về email. RegistrationGuard giới hạn 5 request/IP/60 giây (US-01-TC12)
+  // và chặn body không phải JSON object (US-01-TC03).
+  // PasswordErrorFilter: 429 kèm Retry-After (US-01-TC18), lỗi hạ tầng thành 503 SERVICE_UNAVAILABLE (US-01-TC20).
+  @Public() @UseGuards(RegistrationGuard) @UseFilters(PasswordErrorFilter) @Post('register/request-code') @HttpCode(202)
+  @ApiAcceptedResponse({ type: RequestRegistrationCodeResponseDto })
   @ApiResponse({ status: 409, type: ErrorResponseDto, description: 'REGISTRATION_CONFLICT / REGISTRATION_NEEDS_HELP / ROLE_NOT_CONFIGURED' })
   @ApiResponse({ status: 429, type: ErrorResponseDto, headers: { 'Retry-After': { schema: { type: 'integer' } } } })
-  register(@Body() dto: RegisterDto) { return this.users.register(dto); }
+  async requestRegistrationCode(@Body() dto: RequestRegistrationCodeDto, @Res({ passthrough: true }) res: Response) {
+    const { response, deliver } = await this.registrationCodes.requestCode(dto);
+    // US-01-TC19: chỉ gửi thư khi phản hồi 202 đã ghi xong (sự kiện finish), giống quên mật khẩu US-05.
+    const send = () => { if (res.statusCode === 202) void deliver(); };
+    res.once('finish', send);
+    // Kết nối bị hủy trước khi phản hồi xong thì bỏ thư, không gửi OTP cho một phản hồi khách không nhận được.
+    res.once('close', () => res.removeListener('finish', send));
+    return response;
+  }
+
+  // US-01 bước 3 (F04–F05): xác nhận OTP, tạo account MEMBER kèm hồ sơ hội viên. Cùng bộ đếm IP với gửi mã (US-01-TC12).
+  // PasswordErrorFilter: mọi lỗi hạ tầng thành 503 SERVICE_UNAVAILABLE (US-01-TC11).
+  @Public() @UseGuards(RegistrationGuard) @UseFilters(PasswordErrorFilter) @Post('register')
+  @ApiCreatedResponse({ type: RegisterResponseDto })
+  @ApiResponse({ status: 400, type: ErrorResponseDto, description: 'VALIDATION_ERROR / REGISTRATION_CODE_INVALID' })
+  @ApiResponse({ status: 409, type: ErrorResponseDto, description: 'REGISTRATION_CONFLICT / REGISTRATION_NEEDS_HELP / ROLE_NOT_CONFIGURED' })
+  @ApiResponse({ status: 429, type: ErrorResponseDto, headers: { 'Retry-After': { schema: { type: 'integer' } } } })
+  register(@Body() dto: RegisterDto) { return this.registrationCodes.confirm(dto); }
 
   private respond(result: Awaited<ReturnType<AuthService['login']>>, response: Response) {
     response.cookie('gym_refresh', result.refreshToken, refreshCookieOptions(this.config.getOrThrow<string>('nodeEnv'),
