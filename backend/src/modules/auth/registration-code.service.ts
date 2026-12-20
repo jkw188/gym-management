@@ -6,8 +6,10 @@ import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import { ApplicationError, invalidField, RateLimitedError } from '../../common/errors/application-error';
 import { hashChallenge, hmacHex, newOtp } from '../../common/security/otp';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
 import { normalizeEmail, normalizeFullName, normalizePhone } from '../../common/utils/normalization';
 import { UsersService } from '../users/users.service';
+import { AuthRateLimitsRepository } from './auth-rate-limits.repository';
 import { PasswordResetMailer } from './password-reset-mailer.service';
 import { RequestRegistrationCodeDto } from './register.dto';
 import { RegistrationCodesRepository } from './registration-codes.repository';
@@ -27,7 +29,8 @@ export interface PreparedRegistrationCode {
 @Injectable()
 export class RegistrationCodeService {
   constructor(private readonly users: UsersService, private readonly codes: RegistrationCodesRepository,
-    private readonly mailer: PasswordResetMailer, private readonly config: ConfigService) {}
+    private readonly mailer: PasswordResetMailer, private readonly limits: AuthRateLimitsRepository,
+    private readonly config: ConfigService) {}
 
   async requestCode(input: RequestRegistrationCodeDto): Promise<PreparedRegistrationCode> {
     // US-01-F01: chuẩn hóa và kiểm dữ liệu trước. US-01-TC02: email bắt buộc (khác bản 1.0).
@@ -49,6 +52,17 @@ export class RegistrationCodeService {
       const otp = newOtp();
       await this.codes.inTransaction(async session => {
         const now = new Date();
+        // US-01-TC18: ghi khóa theo email TRƯỚC khi đọc. Hai request cùng email ghi cùng một document khóa nên chỉ một
+        // transaction commit; transaction kia được chạy lại, đọc thấy mã vừa tạo và nhận 429 do cooldown.
+        // Chỉ đọc rồi mới ghi thì không đủ: hai bên cùng thấy "chưa có mã" và chèn hai document khác nhau, không xung đột.
+        // Key là HMAC nên auth_rate_limits không chứa email thô.
+        try {
+          await this.limits.lockInTransaction(hmacHex(pepper, `registration-code:email:${email}`), SEND_WINDOW_MS, session);
+        } catch (error) {
+          // Request kia vừa tạo document khóa và đã commit: nó đã gửi mã, nên bên này đang trong cooldown.
+          if (isDuplicateKey(error)) throw new RateLimitedError(COOLDOWN_MS / 1000);
+          throw error;
+        }
         // US-01-TC18: giới hạn tính theo email, đọc trong transaction cùng với lệnh ghi bên dưới.
         const sent = await this.codes.findSentSince(email, new Date(now.getTime() - SEND_WINDOW_MS), session);
         // Cooldown 60 giây kể từ lần gửi gần nhất.
