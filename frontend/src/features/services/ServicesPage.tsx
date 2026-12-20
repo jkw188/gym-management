@@ -1,6 +1,8 @@
 // Tầng giao diện – trang (US-13 bước 2): /services – Guest/Member xem gói GYM/PT đang bán, lọc loại/giá, tìm kiếm, xem chi tiết.
-// Chỉ xem: không có nút mua/thanh toán, không gửi request ghi nào; đăng ký làm tại quầy (US-13-F04, TC10).
+// Trang này không gửi request ghi nào. Nút "Đăng ký" trong chi tiết chuyển sang trang đăng ký gói online của hội viên
+// (/member/service-registrations?plan=<id>); Guest chưa đăng nhập sẽ được đưa tới trang đăng nhập trước.
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { FilterBar } from '../../components/FilterBar';
@@ -57,7 +59,6 @@ export function ServicesPage() {
   const [selected, setSelected] = useState<PublicPlan | null>(null);
   // Đang chờ GET chi tiết: hiện "Đang tải chi tiết..." để người dùng biết đã bấm.
   const [detailLoading, setDetailLoading] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
 
   // Số lượt mở chi tiết: tăng mỗi lần mở/đóng/đổi bộ lọc để bỏ kết quả chi tiết về muộn.
   const detailRound = useRef(0);
@@ -136,7 +137,6 @@ export function ServicesPage() {
     stopDetail();
     const round = detailRound.current;
     setNotice('');
-    setShowGuide(false);
     setDetailLoading(true);
     try {
       const plan = await servicesApi.detail(id);
@@ -241,11 +241,11 @@ export function ServicesPage() {
             {selected.kind === 'PT' && <div><dt>Số buổi</dt><dd>{sessionsText(selected)}</dd></div>}
             <div className="gm-facts-wide"><dt>Quyền lợi</dt><dd className="plan-benefits" style={{ fontWeight: 500, whiteSpace: 'pre-wrap' }}>{selected.benefits}</dd></div>
           </dl>
-          {showGuide && <p className="gm-form-note" style={{ marginTop: 10 }}>Vui lòng đến quầy lễ tân để nhân viên tư vấn và đăng ký gói tại quầy. Giá sẽ được kiểm tra lại khi đăng ký.</p>}
         </div>
       </div>
       <div className="jk-dialog-actions">
-        <button type="button" className="gm-primary" onClick={() => setShowGuide(true)}>Hướng dẫn đăng ký</button>
+        {/* Đăng ký online: mở trang đăng ký gói và chọn sẵn gói đang xem. */}
+        <Link className="gm-primary" to={`/member/service-registrations?plan=${selected.id}`}>Đăng ký</Link>
         <button type="button" className="secondary" onClick={closeDetail}>Đóng</button>
       </div>
     </WorkspaceDialog>}
