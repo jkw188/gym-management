@@ -21,10 +21,10 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 async function fillPlan(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Mã gói'), 'PT_30');
-  await user.type(screen.getByLabelText('Tên gói'), 'PT 30 ngày');
-  await user.type(screen.getByLabelText('Giá (VND)'), '900000');
-  await user.type(screen.getByLabelText('Quyền lợi'), 'Huấn luyện cá nhân');
+  await user.type(screen.getByLabelText('Mã gói *'), 'PT_30');
+  await user.type(screen.getByLabelText('Tên gói *'), 'PT 30 ngày');
+  await user.type(screen.getByLabelText('Giá (VND) *'), '900000');
+  await user.type(screen.getByLabelText('Quyền lợi *'), 'Huấn luyện cá nhân');
 }
 
 describe('US-12 TC15: catalog and forms', () => {
@@ -53,12 +53,12 @@ describe('US-12 TC15: catalog and forms', () => {
     let resolve!: (plan: Plan) => void;
     const create = vi.spyOn(plansApi, 'create').mockReturnValue(new Promise(done => { resolve = done; }));
     render(<PlanForm onClose={vi.fn()} onSaved={saved} />);
-    expect(screen.queryByLabelText('Số buổi PT')).toBeNull();
+    expect(screen.queryByLabelText('Số buổi PT *')).toBeNull();
     await fillPlan(user);
     await user.selectOptions(screen.getByLabelText('Loại gói'), 'PT');
-    fireEvent.change(screen.getByLabelText('Số buổi PT'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Số buổi PT *'), { target: { value: '12' } });
     await user.click(screen.getByRole('button', { name: 'Lưu gói' }));
-    fireEvent.submit(screen.getByLabelText('Tên gói').closest('form')!);
+    fireEvent.submit(screen.getByLabelText('Tên gói *').closest('form')!);
     expect(create).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ kind: 'PT', sessionsQuota: 12, price: '900000' }));
     expect((screen.getByRole('button', { name: 'Đang xử lý…' }) as HTMLButtonElement).disabled).toBe(true);
@@ -77,7 +77,7 @@ describe('US-12 TC15: catalog and forms', () => {
     const user = userEvent.setup(); render(<PlanForm initial={gym} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Lưu gói' }));
     await screen.findByRole('alert');
-    const input = screen.getByLabelText('Giá (VND)') as HTMLInputElement;
+    const input = screen.getByLabelText('Giá (VND) *') as HTMLInputElement;
     expect(input.value).toBe('500000'); expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Mã tra cứu: req-12')).toBeTruthy();
   });
@@ -85,7 +85,7 @@ describe('US-12 TC15: catalog and forms', () => {
     const update = vi.spyOn(plansApi, 'update').mockRejectedValue(new ApiError('Dữ liệu đã thay đổi', 409, undefined, undefined, undefined, 'VERSION_CONFLICT'));
     const detail = vi.spyOn(plansApi, 'detail').mockResolvedValue({ ...gym, name: 'Tên mới từ server', version: 1 });
     const user = userEvent.setup(); render(<PlanForm initial={gym} onClose={vi.fn()} onSaved={vi.fn()} />);
-    const name = screen.getByLabelText('Tên gói') as HTMLInputElement;
+    const name = screen.getByLabelText('Tên gói *') as HTMLInputElement;
     await user.clear(name); await user.type(name, 'Bản nhập đang sửa');
     await user.click(screen.getByRole('button', { name: 'Lưu gói' }));
     expect(await screen.findByRole('alert')).toBeTruthy(); expect(name.value).toBe('Bản nhập đang sửa'); expect(detail).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe('US-12 TC15: catalog and forms', () => {
     vi.mocked(plansApi.list).mockResolvedValue(page([{ ...gym, code: 'PT_30' }]));
     await user.click(screen.getByRole('button', { name: 'Tra cứu mã gói trước khi thử lại' }));
     expect(await screen.findByText(/Đã tìm thấy mã gói/)).toBeTruthy(); expect(create).toHaveBeenCalledOnce();
-    expect((screen.getByLabelText('Mã gói') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Mã gói *') as HTMLInputElement).disabled).toBe(true);
   });
   it('POLICY_CONFLICT shows the edge to stop and keeps entered price', async () => {
     vi.spyOn(plansApi, 'update').mockRejectedValue(new ApiError('Ngừng chính sách liên quan', 409, undefined,
@@ -110,7 +110,7 @@ describe('US-12 TC15: catalog and forms', () => {
     const user = userEvent.setup(); render(<PlanForm initial={gym} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Lưu gói' }));
     expect(await screen.findByText(`policy: ${policy.id}: GYM_30 → GYM_90`)).toBeTruthy();
-    expect((screen.getByLabelText('Giá (VND)') as HTMLInputElement).value).toBe(gym.price);
+    expect((screen.getByLabelText('Giá (VND) *') as HTMLInputElement).value).toBe(gym.price);
   });
   it('creates an INACTIVE policy draft without client-defined rule; pending prevents repeated POST', async () => {
     const user = userEvent.setup(); let resolve!: (value: PlanPolicy) => void;
