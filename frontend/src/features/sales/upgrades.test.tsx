@@ -27,90 +27,92 @@ beforeEach(() => {
   vi.spyOn(upgradesApi, 'preview').mockResolvedValue(preview);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
+// Đọc giá trị một dòng thông tin (dt → dd) trong báo giá.
+const fact = (label: string) => screen.getByText(label).nextElementSibling?.textContent ?? '';
 const mount = () => render(<MemoryRouter initialEntries={[`/admin/members/${props.memberId}`]}><ServiceUpgradePanel {...props} /></MemoryRouter>);
 async function open() {
   mount(); const user = userEvent.setup();
-  await user.selectOptions(await screen.findByLabelText('Gói nâng cấp theo chính sách'), target.planId);
-  await user.click(screen.getByRole('button', { name: 'Xem trước nâng cấp' }));
-  await screen.findByRole('button', { name: 'Xác nhận tạo nâng cấp' });
+  await user.selectOptions(await screen.findByLabelText('Gói nâng cấp theo chính sách *'), target.planId);
+  await user.click(screen.getByRole('button', { name: 'Xem báo giá' }));
+  await screen.findByRole('button', { name: 'Lập giao dịch nâng cấp' });
   return user;
 }
 describe('US-16-TC17 upgrade UI and immutable financial commands', () => {
   it('compares source/target and displays server credit, quota and expiry before explicit confirmation', async () => {
     const create = vi.spyOn(upgradesApi, 'create').mockResolvedValue(sale);
     const user = await open();
-    expect(screen.getByText(/Quyền lợi cũ: Quyền lợi nguồn/)).toBeTruthy();
-    expect(screen.getByText(/Khấu trừ tính được: 450000 VND · Áp dụng: 450000 VND/)).toBeTruthy();
-    expect(screen.getByText(/Phải thu: 1050000 VND/)).toBeTruthy();
-    expect(screen.getByText(/Buổi đã dùng: 3 · BOOKED: 2 · Quota đích: 12/)).toBeTruthy();
+    expect(fact('Quyền lợi hiện tại')).toBe('Quyền lợi nguồn');
+    expect(fact('Khấu trừ tính được')).toMatch(/450\.000/); expect(fact('Giá trị khấu trừ')).toMatch(/450\.000/);
+    expect(fact('Số tiền phải thu')).toMatch(/1\.050\.000/);
+    expect(fact('Buổi đã dùng / giữ')).toBe('3 / 2 (quota đích 12)');
     expect(upgradesApi.preview).toHaveBeenCalledWith(input); expect(create).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' }));
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch nâng cấp' }));
     expect(await screen.findByText('Đề nghị chờ thu — gói nguồn và lịch PT chưa chuyển.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Đối chiếu và thu nâng cấp' }).getAttribute('href')).toBe(`/admin/transactions?transactionId=${sale.transactionId}`);
+    expect(screen.getByRole('link', { name: 'Đối chiếu thanh toán' }).getAttribute('href')).toBe(`/admin/transactions?transactionId=${sale.transactionId}`);
     expect(create.mock.calls[0][0]).toEqual(input);
-    expect(screen.queryByText(/Đã thay thế gói nguồn/)).toBeNull();
+    expect(screen.queryByText(/Đã chuyển sang gói mới/)).toBeNull();
   });
   it('shows capped excess without refund/wallet and invoice0 with carried used, not reset0', async () => {
     const free = { ...preview, rawCredit: '600000', appliedCredit: '500000', excessCredit: '100000', amountDue: '0', targetListPrice: '500000' };
     vi.mocked(upgradesApi.preview).mockResolvedValue(free);
     vi.spyOn(upgradesApi, 'create').mockResolvedValue({ ...sale, amountDue: '0', transactionStatus: 'SETTLED', quote: free, carriedSessionsUsed: 3, invoiceNumber: 'INV-ZERO', membershipId: 'new' });
     const user = await open();
-    expect(screen.getByText(/Phần dư không hoàn: 100000 VND/)).toBeTruthy();
-    expect(screen.getByText(/không tạo khoản thu 0/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' }));
+    expect(fact('Phần dư không hoàn')).toMatch(/100\.000/);
+    expect(screen.getByText(/Không phải thu thêm/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch nâng cấp' }));
     expect(await screen.findByText(/Buổi đã dùng mang sang: 3/)).toBeTruthy();
-    expect(screen.getByText(/Đã thay thế gói nguồn \(SUPERSEDED\)/)).toBeTruthy();
+    expect(screen.getByText(/Đã chuyển sang gói mới/)).toBeTruthy();
     expect(screen.queryByLabelText(/Số tiền thu/)).toBeNull();
   });
   it('blocks double clicks while the command is in flight', async () => {
     let finish!: (value: SaleDetail) => void;
     const create = vi.spyOn(upgradesApi, 'create').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-    await open(); const button = screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' });
+    await open(); const button = screen.getByRole('button', { name: 'Lập giao dịch nâng cấp' });
     fireEvent.click(button); fireEvent.click(button); expect(create).toHaveBeenCalledTimes(1);
     await act(async () => finish(sale)); await screen.findByText(sale.transactionCode);
   });
   it('retains immutable key/input after lost reply, remount and lookup404, without auto-retry', async () => {
     const create = vi.spyOn(upgradesApi, 'create').mockRejectedValueOnce(new ApiError('Mất phản hồi', 503)).mockResolvedValue(sale);
     const lookup = vi.spyOn(upgradesApi, 'operation').mockRejectedValue(new ApiError('Unknown', 404));
-    const user = await open(); await user.click(screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' }));
-    await screen.findByRole('button', { name: 'Tra cứu kết quả nâng cấp' }); cleanup(); mount();
-    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả nâng cấp' }));
+    const user = await open(); await user.click(screen.getByRole('button', { name: 'Lập giao dịch nâng cấp' }));
+    await screen.findByRole('button', { name: 'Tra cứu kết quả' }); cleanup(); mount();
+    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả' }));
     await screen.findByText(/yêu cầu có thể vẫn đang xử lý/);
     expect(create).toHaveBeenCalledTimes(1); expect(lookup).toHaveBeenCalledWith(create.mock.calls[0][1]);
-    await user.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu nâng cấp' }));
+    await user.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu' }));
     await screen.findByText(sale.transactionCode); expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
   });
   it.each(['SOURCE_CHANGED', 'QUOTE_EXPIRED', 'POLICY_CHANGED'])('requires reload and fresh confirmation after %s, never changes money automatically', async code => {
     const create = vi.spyOn(upgradesApi, 'create').mockRejectedValue(new ApiError('Xung đột', 409, undefined, undefined, undefined, code));
-    const user = await open(); await user.click(screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' }));
+    const user = await open(); await user.click(screen.getByRole('button', { name: 'Lập giao dịch nâng cấp' }));
     await screen.findByRole('alert');
-    expect(screen.queryByRole('button', { name: 'Xác nhận tạo nâng cấp' })).toBeNull();
-    expect((screen.getByRole('button', { name: 'Xem trước nâng cấp' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Lập giao dịch nâng cấp' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Xem báo giá' }) as HTMLButtonElement).disabled).toBe(true);
     expect(upgradesApi.preview).toHaveBeenCalledTimes(1); expect(create).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Tải lại nguồn và chính sách' }));
-    await waitFor(() => expect((screen.getByLabelText('Gói nâng cấp theo chính sách') as HTMLSelectElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByLabelText('Gói nâng cấp theo chính sách *') as HTMLSelectElement).disabled).toBe(false));
     expect(upgradesApi.preview).toHaveBeenCalledTimes(1);
   });
   it('disables an expired preview without calling create or silently refreshing quote', async () => {
     vi.mocked(upgradesApi.preview).mockResolvedValue({ ...preview, quoteExpiresAt: '2000-01-01T17:00:00Z' });
     const create = vi.spyOn(upgradesApi, 'create').mockResolvedValue(sale);
     const user = await open();
-    const button = screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' });
+    const button = screen.getByRole('button', { name: 'Lập giao dịch nâng cấp' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await user.click(button); expect(create).not.toHaveBeenCalled(); expect(upgradesApi.preview).toHaveBeenCalledTimes(1);
   });
   it('blocks quota/booking conflicts and invalidates preview when selecting another target', async () => {
     vi.mocked(upgradesApi.preview).mockResolvedValue({ ...preview, canProceed: false, blockingCode: 'QUOTA_INSUFFICIENT' });
     const user = await open();
-    expect((screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' }) as HTMLButtonElement).disabled).toBe(true);
-    await user.selectOptions(screen.getByLabelText('Gói nâng cấp theo chính sách'), '');
-    expect(screen.queryByRole('button', { name: 'Xác nhận tạo nâng cấp' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Lập giao dịch nâng cấp' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.selectOptions(screen.getByLabelText('Gói nâng cấp theo chính sách *'), '');
+    expect(screen.queryByRole('button', { name: 'Lập giao dịch nâng cấp' })).toBeNull();
   });
   it('lookup committed result does not submit another upgrade', async () => {
     const create = vi.spyOn(upgradesApi, 'create').mockRejectedValue(new ApiError('Unknown', 503));
     vi.spyOn(upgradesApi, 'operation').mockResolvedValue({ status: 'COMMITTED', responseStatus: 201, responseBody: sale });
-    const user = await open(); await user.click(screen.getByRole('button', { name: 'Xác nhận tạo nâng cấp' }));
-    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả nâng cấp' }));
+    const user = await open(); await user.click(screen.getByRole('button', { name: 'Lập giao dịch nâng cấp' }));
+    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả' }));
     await screen.findByText(sale.transactionCode); expect(create).toHaveBeenCalledTimes(1);
   });
   it('uses one authenticated POST with key and only contract fields', async () => {
