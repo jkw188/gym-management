@@ -171,10 +171,15 @@ describe('US-35 bước 3: trang /shop', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Tìm sản phẩm' }), 'nước');
     await waitFor(() => expect(lastProductQuery(fetcher).get('q')).toBe('nước'));
 
+    // Giao diện mới: danh mục/tình trạng nằm trong hộp thoại "Bộ lọc", chỉ gửi khi bấm "Áp dụng".
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Danh mục' }), 'Đồ uống');
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(lastProductQuery(fetcher).get('categoryId')).toBe(DRINKS.id));
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tình trạng' }), 'Còn hàng');
+    await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Tình trạng' }), 'Còn hàng');
+    await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(lastProductQuery(fetcher).get('availability')).toBe('IN_STOCK'));
     // Các điều kiện cũ vẫn giữ (AND), không tự bỏ filter
     expect(lastProductQuery(fetcher).get('q')).toBe('nước');
@@ -184,7 +189,7 @@ describe('US-35 bước 3: trang /shop', () => {
   it('US-35-TC12: không có kết quả hiện "Không tìm thấy sản phẩm phù hợp"', async () => {
     await renderApp(fakeServer({ list: () => json(pageOf([])) }));
 
-    expect(await screen.findByText('Không tìm thấy sản phẩm phù hợp')).toBeTruthy();
+    expect(await screen.findByText('Không tìm thấy sản phẩm phù hợp.')).toBeTruthy();
   });
 
   it('US-35-TC12: lỗi 503 hiện thông báo + "Thử lại", không hiện danh sách giả', async () => {
