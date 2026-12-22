@@ -56,6 +56,8 @@ export function ReconciliationQueuePage() {
 
   return <section aria-labelledby="reconciliation-queue">
     <h2 id="reconciliation-queue">Hàng đợi đối soát VNPay</h2>
+    {/* US-68 bước 9: nhãn "Sandbox" để Staff biết đây là môi trường thử nghiệm. */}
+    <p className="gm-form-note">Môi trường thử nghiệm VNPAY Sandbox. Chỉ backend xác nhận đã thu; nút Đối soát hỏi lại cổng (QUERYDR).</p>
     {error && <p role="alert">{error}</p>}
     <div className="gm-desk-list">
       <div className="jk-filter-bar">

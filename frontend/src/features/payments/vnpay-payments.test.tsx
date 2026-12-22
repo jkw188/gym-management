@@ -265,10 +265,10 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
     renderQueue();
     expect(await screen.findByRole('heading', { name: 'Hàng đợi đối soát VNPay' })).toBeDefined();
     expect(screen.getByText(/Sandbox/)).toBeDefined();
-    const first = await screen.findByRole('article', { name: attemptId });
+    const first = await screen.findByRole('row', { name: attemptId });
     expect(within(first).getByText(/500\.000/)).toBeDefined();
     expect(within(first).getByText(/Lệch số tiền/)).toBeDefined();
-    const second = screen.getByRole('article', { name: otherId });
+    const second = screen.getByRole('row', { name: otherId });
     expect(within(second).getByText(/Tiền đến muộn/)).toBeDefined();
     expect(within(second).getByText(/Cần xử lý tay/)).toBeDefined();
     expect(callsTo('GET', '/payment-attempts')[0].path).toBe('/payment-attempts?reconciliation=open');
@@ -277,8 +277,8 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
   it('US-68-TC16 (UI): bấm "Đối soát" → POST reconcile có Idempotency-Key cho đúng attempt, rồi tải lại hàng đợi', async () => {
     const user = userEvent.setup();
     renderQueue();
-    const first = await screen.findByRole('article', { name: attemptId });
-    await user.click(within(first).getByRole('button', { name: 'Đối soát' }));
+    const first = await screen.findByRole('row', { name: attemptId });
+    await user.click(within(first).getByRole('button', { name: `Đối soát ${attemptId}` }));
 
     await waitFor(() => expect(callsTo('POST', '/payment-attempts/:id/reconcile')).toHaveLength(1));
     const [call] = callsTo('POST', '/payment-attempts/:id/reconcile');
