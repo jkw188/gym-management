@@ -71,12 +71,15 @@ describe('US-20 bước 3: route /member/memberships/:id/upgrade', () => {
     signIn({ status: 'authenticated', user: userOf('MEMBER') });
     render(<App />);
     const current = await screen.findByRole('article', { name: 'Gym 30 ngày' });
+    const link = within(current).getByRole('link', { name: 'Nâng cấp' });
+    // Giao diện mới: gói đã kết thúc nằm ở nhóm "Đã kết thúc"; quay lại "Đang hiệu lực" để bấm link.
+    await userEvent.click(screen.getByRole('button', { name: 'Đã kết thúc' }));
     const expired = screen.getByRole('article', { name: 'Gym tháng trước' });
     expect(within(expired).queryByRole('link', { name: 'Nâng cấp' })).toBeNull();
-    const link = within(current).getByRole('link', { name: 'Nâng cấp' });
+    await userEvent.click(screen.getByRole('button', { name: 'Đang hiệu lực' }));
     expect(link.getAttribute('href')).toBe(`/member/memberships/${currentId}/upgrade`);
 
-    await userEvent.setup().click(link);
+    await userEvent.setup().click(within(await screen.findByRole('article', { name: 'Gym 30 ngày' })).getByRole('link', { name: 'Nâng cấp' }));
     expect(await screen.findByRole('heading', { name: 'Nâng cấp gói' })).toBeDefined();
   });
 });

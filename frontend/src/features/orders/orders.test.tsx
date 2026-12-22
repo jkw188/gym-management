@@ -19,23 +19,23 @@ const detail: OrderDetail = { ...row, ...prepared, permittedActions: { fulfill: 
 const page = { items: [row], total: 1, totalPages: 1, page: 1, limit: 20 };
 beforeEach(() => { vi.spyOn(ordersApi, 'list').mockResolvedValue(page); vi.spyOn(ordersApi, 'detail').mockResolvedValue(row); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
-async function open() { render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByRole('heading', { name: row.code }); }
-async function check() { await userEvent.click(screen.getByLabelText('Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế')); }
+async function open() { render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByRole('heading', { name: `Chi tiết · ${row.code}` }); }
+async function check() { await userEvent.click(screen.getByLabelText('Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế tại quầy')); }
 describe('US-43 TC12: list/detail, command recovery and separate operational/payment states', () => {
   it('mở chi tiết đơn theo ID và nối đúng giao dịch, tiếp nhận trả, nghĩa vụ hoàn', async () => {
     const refundId = 'f'.repeat(24);
     vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, status: 'COMPLETED', transactionStatus: 'SETTLED', refunds: [{ id: refundId, status: 'PENDING', amount: '25000' }] });
     render(<MemoryRouter initialEntries={[`/staff/orders?orderId=${row.id}`]}><OrdersPage /></MemoryRouter>);
-    expect((await screen.findByRole('link', { name: 'Mở giao dịch thanh toán' })).getAttribute('href')).toBe(`/staff/transactions?transactionId=${row.transactionId}`);
-    expect(screen.getByRole('link', { name: 'Tra cứu nhận hàng trả' }).getAttribute('href')).toBe(`/staff/returns?orderId=${row.id}`);
-    expect(screen.getByRole('link', { name: 'Mở nghĩa vụ hoàn tiền' }).getAttribute('href')).toBe(`/staff/refunds?refundId=${refundId}`);
+    expect((await screen.findByRole('link', { name: 'Mở giao dịch' })).getAttribute('href')).toBe(`/staff/transactions?transactionId=${row.transactionId}`);
+    expect(screen.getByRole('link', { name: 'Nhận hàng trả' }).getAttribute('href')).toBe(`/staff/returns?orderId=${row.id}`);
+    expect(screen.getByRole('link', { name: 'Mở nghĩa vụ hoàn' }).getAttribute('href')).toBe(`/staff/refunds?refundId=${refundId}`);
   });
   it('defaults WEBSITE/PENDING, loading, literal filter, VN dates, empty/error and retry', async () => {
     render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); expect(screen.getByRole('status').textContent).toContain('Đang tải');
     await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` });
     expect(ordersApi.list).toHaveBeenCalledWith(expect.objectContaining({ channel: 'WEBSITE', status: 'PENDING', page: 1, limit: 20 }), expect.any(AbortSignal));
     vi.mocked(ordersApi.list).mockResolvedValueOnce({ ...page, items: [], total: 0, totalPages: 0 });
-    fireEvent.change(screen.getByLabelText('Mã đơn'), { target: { value: ' .* ' } });
+    fireEvent.change(screen.getByLabelText('Tìm đơn hàng'), { target: { value: ' .* ' } });
     await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2035-11-15' } });
     await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' })); await screen.findByText('Không có đơn phù hợp.');
@@ -53,23 +53,26 @@ describe('US-43 TC12: list/detail, command recovery and separate operational/pay
     await check(); vi.mocked(ordersApi.detail).mockResolvedValue(detail);
     await userEvent.dblClick(screen.getByRole('button', { name: 'Xác nhận đã chuẩn bị' }));
     expect(prepare).toHaveBeenCalledOnce(); expect(prepare).toHaveBeenCalledWith(row.id, 0, expect.any(String));
-    expect(screen.getByRole('button', { name: 'Về danh sách' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Đóng' })).toHaveProperty('disabled', true);
     finish(prepared); await screen.findByText('Đã xác nhận chuẩn bị hàng. Thanh toán và bàn giao là các bước riêng.');
-    expect(screen.getByText('Đã chuẩn bị', { selector: 'strong' })).toBeDefined(); expect(screen.getByText('Chưa xác nhận thanh toán')).toBeDefined();
+    const dialog = screen.getByRole('dialog', { name: `Chi tiết · ${row.code}` });
+    expect(within(dialog).getByText('Đã chuẩn bị', { selector: '.gm-chip' })).toBeDefined(); expect(within(dialog).getByText('Chưa xác nhận thanh toán')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Xác nhận đã chuẩn bị' })).toBeNull();
   });
   it('conflict reloads latest state and version, then requires checking goods again', async () => {
     vi.spyOn(ordersApi, 'prepare').mockRejectedValue(new ApiError('Đơn đã thay đổi', 409, undefined, undefined, undefined, 'VERSION_CONFLICT'));
     await open(); await check(); vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, version: 1 });
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã chuẩn bị' })); await screen.findByText('Đơn đã thay đổi');
-    await waitFor(() => expect(screen.getByText(/Phiên bản: 1/)).toBeDefined());
-    expect(screen.getByLabelText('Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế')).toHaveProperty('checked', false);
+    // Giao diện mới không in số phiên bản: kiểm tra lần gửi sau dùng version mới nhất (1) sau khi tải lại.
+    await waitFor(() => expect(screen.getByLabelText('Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế tại quầy')).toHaveProperty('checked', false));
+    await check(); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã chuẩn bị' }));
+    expect(ordersApi.prepare).toHaveBeenLastCalledWith(row.id, 1, expect.any(String));
   });
   it('lost response preserves same key/version, lookup404 remains unresolved, same request replay resolves', async () => {
     const prepare = vi.spyOn(ordersApi, 'prepare').mockRejectedValueOnce(new ApiError('Mất kết nối')).mockResolvedValueOnce(prepared);
     const lookup = vi.spyOn(ordersApi, 'lookup').mockRejectedValue(new ApiError('Chưa thấy kết quả', 404, undefined, undefined, undefined, 'OPERATION_UNKNOWN'));
     await open(); await check(); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã chuẩn bị' })); await screen.findByText('Mất kết nối');
-    expect(screen.getByRole('button', { name: 'Về danh sách' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Đóng' })).toHaveProperty('disabled', true);
     await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả' })); await screen.findByText('Chưa thấy kết quả');
     expect(lookup).toHaveBeenCalledWith(prepare.mock.calls[0][2]);
     vi.mocked(ordersApi.detail).mockResolvedValue(detail);
@@ -101,7 +104,7 @@ describe('US-43 TC12: list/detail, command recovery and separate operational/pay
   it('does not describe a completed order as awaiting expiry cancellation', async () => {
     const completed: OrderDetail = { ...row, status: 'COMPLETED', reservationState: 'CONSUMED', transactionStatus: 'SETTLED', expired: true, permittedActions: { fulfill: false, fulfillBlockedReason: 'ORDER_NOT_PREPARED', prepare: false, prepareBlockedReason: 'INVALID_ORDER_STATE' } };
     vi.mocked(ordersApi.list).mockResolvedValue({ ...page, items: [completed] }); vi.mocked(ordersApi.detail).mockResolvedValue(completed);
-    await open(); expect(screen.getByText('Đã bàn giao', { selector: 'strong' })).toBeDefined(); expect(screen.queryByText(/chờ xử lý hủy/)).toBeNull();
+    await open(); expect(within(screen.getByRole('dialog', { name: `Chi tiết · ${row.code}` })).getByText('Đã bàn giao', { selector: '.gm-chip' })).toBeDefined(); expect(screen.queryByText(/chờ xử lý hủy/)).toBeNull();
   });
   it.each(['MEMBER', 'TRAINER'] as const)('rejects %s routes before any order API', async roleCode => {
     vi.spyOn(apiClient, 'getSnapshot').mockReturnValue({ status: 'authenticated', user: { id: 'f'.repeat(24), fullName: 'Fixture', phone: '0901234567', roleCode } });
@@ -127,8 +130,8 @@ describe('US-45: hủy đơn ở trang Đơn hàng nhân viên qua cửa sổ n�
     expect(screen.queryByLabelText('Lý do hủy')).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Đóng' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Hủy đơn hàng' })).getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByRole('dialog', { name: 'Hủy đơn hàng' })).toBeNull();
 
     vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, status: 'CANCELLED', version: 1, reservationState: 'RELEASED', transactionStatus: 'CANCELLED' });
     await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
@@ -138,14 +141,14 @@ describe('US-45: hủy đơn ở trang Đơn hàng nhân viên qua cửa sổ n�
     await screen.findByText(/Đã hủy đơn/);
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0]).toEqual([row.id, { key: expect.any(String), operation: 'ORDER_CANCEL_SUPPORT', body: { version: 0, reason: 'Khách yêu cầu hủy toàn bộ đơn' } }]);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Hủy đơn hàng' })).toBeNull();
   });
 
   it('US-42-TC09: đơn đã thu → câu nhắc dành cho nhân viên (chờ hoàn cho khách), không dùng lời nói với Member', async () => {
     vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, transactionStatus: 'SETTLED' });
     await open();
     await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Hủy đơn hàng' });
     expect(dialog.textContent).toContain('khoản chờ hoàn cho khách, chưa thực chi hoàn tiền');
     expect(dialog.textContent).not.toContain('tài khoản của bạn');
   });

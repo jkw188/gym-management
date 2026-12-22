@@ -33,7 +33,10 @@ function restore(storageKey: string, memberId: string): Command | null {
 function QuoteDetails({ quote }: { quote: UpgradeQuote }) {
   return <dl className="gm-facts">
     <div><dt>Giá niêm yết đích</dt><dd>{formatVnd(quote.targetListPrice)}</dd></div>
+    {/* US-16 mục UI: hiện đủ khấu trừ tính được, khấu trừ áp dụng và phần dư không hoàn (không thành số dư/ví). */}
+    <div><dt>Khấu trừ tính được</dt><dd>{formatVnd(quote.rawCredit)}</dd></div>
     <div><dt>Giá trị khấu trừ</dt><dd>{formatVnd(quote.appliedCredit)}</dd></div>
+    {quote.excessCredit !== '0' && <div><dt>Phần dư không hoàn</dt><dd>{formatVnd(quote.excessCredit)}</dd></div>}
     <div><dt>Số tiền phải thu</dt><dd>{formatVnd(quote.amountDue)}</dd></div>
     <div><dt>Ngày còn lại</dt><dd>{quote.remainingDays} / {quote.totalDays} ngày</dd></div>
     <div><dt>Buổi đã dùng / giữ</dt><dd>{quote.quotaSummary.used} / {quote.quotaSummary.reserved} (quota đích {quote.quotaSummary.targetSessions})</dd></div>
@@ -135,6 +138,8 @@ export function ServiceUpgradePanel({ memberId, source, onLockedChange, onRefres
             <div><dt>Gói hiện tại</dt><dd>{targets.source.planName}</dd></div>
             <div><dt>Kỳ hiện tại</dt><dd>{targets.source.startDate} → {targets.source.endDate}</dd></div>
             <div className="gm-facts-wide"><dt>Buổi sử dụng</dt><dd>{targets.source.sessionsUsed} / {targets.source.sessionsQuota} buổi</dd></div>
+            {/* US-16 mục UI: so sánh quyền lợi gói cũ với gói đích. */}
+            <div className="gm-facts-wide"><dt>Quyền lợi hiện tại</dt><dd>{targets.source.benefits}</dd></div>
           </dl></div>
           {!targets.items.length ? <p className="gm-form-note">Không có chính sách nâng cấp phù hợp cho gói này.</p> : <div className="gm-form-field">
             <label htmlFor="upgrade-target">Gói nâng cấp theo chính sách *</label>

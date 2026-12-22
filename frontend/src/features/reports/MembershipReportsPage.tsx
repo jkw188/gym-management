@@ -153,6 +153,8 @@ function ReportContent() {
       {detailError && <p role="alert" className="gm-form-alert">{detailError}</p>}
       {detail && <>
         <Quality data={detail} />
+        {/* US-50: chi tiết là một lần đọc riêng, không coi là cùng snapshot với bảng. */}
+        <p className="gm-form-note">Chi tiết được đọc bằng request riêng, có observedAt riêng; không coi là cùng snapshot với bảng.</p>
         {!detail.memberships.length ? <p className="gm-form-note">Hội viên chưa có quyền gói được cấp.</p> : (() => {
           const totalDetailPages = Math.max(1, Math.ceil(detail.memberships.length / 5));
           const safeDetailPage = Math.min(detailPage, totalDetailPages);
@@ -165,7 +167,9 @@ function ReportContent() {
                 <tbody key={safeDetailPage}>{visibleSources.map((source, index) => <tr key={source.membershipId ?? `missing-${index}`}>
                   <td><strong>{source.planNameSnapshot ?? 'Thiếu snapshot'}</strong><small className="jk-table-date">{source.kind ?? '—'}</small></td>
                   <td>{source.startDate} – {source.endDate}</td>
-                  <td><StatusChip tone={source.qualifies ? 'good' : source.qualifies === false ? 'neutral' : 'warn'}>{source.qualifies === null ? 'Không đủ căn cứ' : source.qualifies ? 'Được tính' : 'Không được tính'}</StatusChip></td>
+                  {/* US-50: ghi rõ vì sao nguồn được/không được tính tại mốc chọn (mã lý do từ server). */}
+                  <td><StatusChip tone={source.qualifies ? 'good' : source.qualifies === false ? 'neutral' : 'warn'}>{source.qualifies === null ? 'Không đủ căn cứ' : source.qualifies ? 'Được tính' : 'Không được tính'}</StatusChip>
+                    {source.reasonCodes.length > 0 && <small className="jk-table-date">{source.reasonCodes.join(', ')}</small>}</td>
                   <td>{source.currentStatus ?? 'Thiếu'} · {source.currentTransactionStatus ?? 'Thiếu'}</td>
                   <td>{source.transactionId ? <OperationsRecordLink className="gm-row-link" record="transaction" id={source.transactionId}>Giao dịch <Icon name="next" /></OperationsRecordLink> : '—'}</td>
                 </tr>)}

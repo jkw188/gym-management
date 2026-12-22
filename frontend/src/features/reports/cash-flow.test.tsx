@@ -71,12 +71,14 @@ describe('US-51 TC15: cash flow report UI', () => {
     await screen.findByLabelText('KPI dòng tiền');
     const region = screen.getByLabelText('KPI dòng tiền');
     expect(within(region).getByText('-100.000 ₫')).toBeTruthy();
-    expect(screen.getByText(/hôm nay chưa kết thúc/)).toBeTruthy();
+    expect(screen.getByText(/hôm nay chưa kết thúc/i)).toBeTruthy();
     expect(screen.getByText('Thu và hoàn theo ngày')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Giao dịch' }));
     expect(screen.getByText(/23:59:59/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Phân tích' }));
-    expect(screen.getByLabelText('Còn phải hoàn hiện tại').textContent).toContain('70.000 ₫ / 2');
+    const owed = screen.getByLabelText('Còn phải hoàn hiện tại');
+    expect(within(owed).getByText('Số tiền còn phải hoàn').nextElementSibling?.textContent).toBe('70.000 ₫');
+    expect(within(owed).getByText('Số nghĩa vụ').nextElementSibling?.textContent).toBe('2 nghĩa vụ');
     expect(screen.getByRole('table', { name: 'Theo phương thức' })).toBeTruthy();
     expect(paths).toHaveLength(1);
   });
@@ -98,7 +100,7 @@ describe('US-51 TC15: cash flow report UI', () => {
     await userEvent.selectOptions(screen.getByLabelText('Phương thức chi hoàn'), 'CASH');
     await userEvent.selectOptions(screen.getByLabelText('Loại dịch vụ'), 'RETAIL');
     expect(paths).toHaveLength(1);
-    expect(screen.getByText(/Kỳ đang hiển thị: 2026-11-01/)).toBeTruthy();
+    expect(screen.getByText((_, element) => element?.tagName === 'P' && /^\s*Kỳ đang hiển thị: 2026-11-01/.test(element.textContent ?? ''))).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(paths).toHaveLength(2));
     const query = new URLSearchParams(paths.at(-1)!.split('?')[1]);
@@ -135,8 +137,10 @@ describe('US-51 TC15: cash flow report UI', () => {
     render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>); await screen.findByLabelText('KPI dòng tiền');
     await userEvent.click(screen.getByRole('button', { name: 'Giao dịch' }));
     await userEvent.click(screen.getByRole('button', { name: `Xem nguồn RECEIPT:${id}` }));
-    const source = await screen.findByLabelText('Chi tiết nguồn');
-    expect(source.textContent).toContain('Khoản thu muộn của đơn hủy.'); expect(source.textContent).toContain('Không có hóa đơn');
+    // Giao diện mới: chi tiết nguồn mở trong hộp thoại; khoản thu muộn không có chứng từ ("Chưa có"), không bịa hóa đơn.
+    const source = await screen.findByRole('dialog', { name: /^Chi tiết · / });
+    await within(source).findByText('Chứng từ');
+    expect(source.textContent).toContain('Khoản thu muộn của đơn hủy.'); expect(within(source).getByText('Chứng từ').nextElementSibling?.textContent).toBe('Chưa có');
     expect(source.textContent).toContain('snapshot riêng'); expect(source.textContent).toContain('12:01:00');
   });
   it('shows PARTIAL/null and exact known totals beyond safe Number without rounding', async () => {
@@ -155,11 +159,11 @@ describe('US-51 TC15: cash flow report UI', () => {
     render(<MemoryRouter initialEntries={['/admin/reports/cash-flow']}><CashFlowReportsPage /></MemoryRouter>); expect(screen.getByText('Đang tải báo cáo...')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Giao dịch' }));
     await act(async () => resolve({ ...page, items: [], total: 0, totalPages: 0 }));
-    expect(await screen.findByText('Không có sự kiện phù hợp.')).toBeTruthy();
+    expect(await screen.findByText('Chưa có giao dịch trong kỳ.')).toBeTruthy();
     vi.mocked(apiClient.request).mockRejectedValueOnce(new ApiError('DB chưa sẵn sàng', 503));
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại dữ liệu nguồn' }));
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'DB chưa sẵn sàng');
-    expect(screen.queryByLabelText('KPI dòng tiền')).toBeNull(); expect(screen.queryByText('Không có sự kiện phù hợp.')).toBeNull();
+    expect(screen.queryByLabelText('KPI dòng tiền')).toBeNull(); expect(screen.queryByText('Chưa có giao dịch trong kỳ.')).toBeNull();
     await act(async () => window.dispatchEvent(new Event('online')));
     await screen.findByRole('button', { name: `Xem nguồn RECEIPT:${id}` });
   });

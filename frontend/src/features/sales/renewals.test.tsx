@@ -30,8 +30,8 @@ function mount() { return render(<MemoryRouter initialEntries={[`/staff/members/
 async function open() {
   mount();
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Xem trước gia hạn' }));
-  await screen.findByRole('button', { name: 'Xác nhận tạo gia hạn' });
+  await user.click(await screen.findByRole('button', { name: 'Xem báo giá' }));
+  await screen.findByRole('button', { name: 'Lập giao dịch gia hạn' });
   return user;
 }
 
@@ -39,24 +39,24 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
   it('loads current plan, requires explicit preview/confirmation and displays pending without extending the old period', async () => {
     const create = vi.spyOn(renewalsApi, 'create').mockResolvedValue(result);
     mount();
-    await screen.findByRole('button', { name: 'Xem trước gia hạn' });
+    await screen.findByRole('button', { name: 'Xem báo giá' });
     expect(create).not.toHaveBeenCalled(); expect(renewalsApi.preview).not.toHaveBeenCalled();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Xem trước gia hạn' }));
+    await user.click(screen.getByRole('button', { name: 'Xem báo giá' }));
     expect(renewalsApi.preview).toHaveBeenCalledWith({ memberId, previousSaleId: source.saleId, planVersion: 2 });
     expect(await screen.findByText(/chờ thu không kéo dài quyền kỳ cũ/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo gia hạn' }));
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch gia hạn' }));
     expect(await screen.findByText('Gia hạn đang chờ thu — chưa cấp kỳ mới, kỳ cũ giữ nguyên.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Đối chiếu và thu gia hạn' }).getAttribute('href')).toBe(`/staff/transactions?transactionId=${result.transactionId}`);
+    expect(screen.getByRole('link', { name: 'Đối chiếu thanh toán' }).getAttribute('href')).toBe(`/staff/transactions?transactionId=${result.transactionId}`);
     expect(create.mock.calls[0][0]).toEqual({ memberId, previousSaleId: source.saleId, planVersion: 2 });
-    expect(screen.queryByText(/Đã cấp kỳ gia hạn riêng/)).toBeNull();
+    expect(screen.queryByText(/Đã cấp kỳ gia hạn mới/)).toBeNull();
   });
 
   it('blocks double submission while the exact request is pending', async () => {
     let finish!: (value: SaleDetail) => void;
     const create = vi.spyOn(renewalsApi, 'create').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
     await open();
-    const button = screen.getByRole('button', { name: 'Xác nhận tạo gia hạn' });
+    const button = screen.getByRole('button', { name: 'Lập giao dịch gia hạn' });
     fireEvent.click(button); fireEvent.click(button);
     expect(create).toHaveBeenCalledTimes(1);
     await act(async () => finish(result));
@@ -67,14 +67,14 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
     const create = vi.spyOn(renewalsApi, 'create').mockRejectedValueOnce(new ApiError('Mất kết nối')).mockResolvedValue(result);
     const lookup = vi.spyOn(renewalsApi, 'operation').mockRejectedValue(new ApiError('Chưa thấy kết quả', 404));
     const user = await open();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo gia hạn' }));
-    await screen.findByRole('button', { name: 'Tra cứu kết quả gia hạn' });
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch gia hạn' }));
+    await screen.findByRole('button', { name: 'Tra cứu kết quả' });
     expect(create).toHaveBeenCalledTimes(1);
     cleanup(); mount();
-    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả gia hạn' }));
+    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả' }));
     await screen.findByText(/yêu cầu có thể vẫn đang xử lý/);
     expect(create).toHaveBeenCalledTimes(1); expect(lookup).toHaveBeenCalledWith(create.mock.calls[0][1]);
-    await user.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu gia hạn' }));
+    await user.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu' }));
     await screen.findByText(result.transactionCode);
     expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
     expect(sessionStorage.length).toBe(0);
@@ -84,8 +84,8 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
     const create = vi.spyOn(renewalsApi, 'create').mockRejectedValue(new ApiError('Chưa rõ commit', 503));
     vi.spyOn(renewalsApi, 'operation').mockResolvedValue({ status: 'COMMITTED', responseStatus: 201, responseBody: result });
     const user = await open();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo gia hạn' }));
-    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả gia hạn' }));
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch gia hạn' }));
+    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả' }));
     expect(await screen.findByText(result.transactionCode)).toBeTruthy();
     expect(create).toHaveBeenCalledTimes(1);
   });
@@ -93,12 +93,12 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
   it.each(['SOURCE_NOT_LATEST', 'PLAN_CHANGED'])('requires reload and new preview after %s, never substitutes a newer source', async code => {
     const create = vi.spyOn(renewalsApi, 'create').mockRejectedValue(new ApiError('Xung đột', 409, 'request-id', undefined, undefined, code));
     const user = await open();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo gia hạn' }));
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch gia hạn' }));
     await screen.findByRole('alert');
-    expect(screen.queryByRole('button', { name: 'Xác nhận tạo gia hạn' })).toBeNull();
-    expect((screen.getByRole('button', { name: 'Xem trước gia hạn' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Lập giao dịch gia hạn' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Xem báo giá' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Tải lại điều khoản và lịch sử' }));
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Xem trước gia hạn' }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Xem báo giá' }) as HTMLButtonElement).disabled).toBe(false));
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][0].previousSaleId).toBe(source.saleId);
     expect(renewalsApi.preview).toHaveBeenCalledTimes(1);
@@ -110,20 +110,22 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
     vi.spyOn(renewalsApi, 'create').mockResolvedValue({ ...result, amountDue: '0', transactionStatus: 'SETTLED', membershipId: 'new-period', invoiceNumber: 'INV-zero' });
     const user = await open();
     expect(screen.getByText(/Nghĩa vụ miễn phí/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo gia hạn' }));
-    expect(await screen.findByText(/Đã cấp kỳ gia hạn riêng: 2026-12-01/)).toBeTruthy();
-    expect(screen.getByText('Chứng từ: INV-zero')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch gia hạn' }));
+    expect(await screen.findByText(/Đã cấp kỳ gia hạn mới/)).toBeTruthy();
+    expect(screen.getByText('2026-12-01 → 2026-12-30')).toBeTruthy();
+    expect(screen.getByText('Chứng từ').nextElementSibling?.textContent).toBe('INV-zero');
     expect(screen.queryByLabelText(/Số tiền/)).toBeNull();
   });
 
   it('refreshes actual results after payment without recreating the renewal', async () => {
     const create = vi.spyOn(renewalsApi, 'create').mockResolvedValue(result);
     const user = await open();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo gia hạn' }));
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch gia hạn' }));
     await screen.findByText(result.transactionCode);
     vi.mocked(salesApi.detail).mockResolvedValue({ ...result, transactionStatus: 'SETTLED', membershipId: 'new', startDate: '2026-12-02', endDate: '2026-12-31' });
     await user.click(screen.getByRole('button', { name: 'Tải kết quả sau thanh toán' }));
-    expect(await screen.findByText(/Đã cấp kỳ gia hạn riêng: 2026-12-02 → 2026-12-31/)).toBeTruthy();
+    expect(await screen.findByText(/Đã cấp kỳ gia hạn mới/)).toBeTruthy();
+    expect(screen.getByText('2026-12-02 → 2026-12-31')).toBeTruthy();
     expect(create).toHaveBeenCalledTimes(1);
   });
 
@@ -134,10 +136,11 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
     render(<MemberHistory id={memberId} tab="memberships" />, { wrapper: MemoryRouter });
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Gia hạn PT kỳ tương lai' }));
-    await user.click(await screen.findByRole('button', { name: 'Xem trước gia hạn' }));
+    await user.click(await screen.findByRole('button', { name: 'Xem báo giá' }));
     expect(renewalsApi.preview).toHaveBeenCalledWith({ memberId, previousSaleId: latest.saleId, planVersion: plan.planVersion });
-    expect(screen.getByText('2026-11-01 → 2026-11-30')).toBeTruthy();
-    expect(screen.getByText('2026-12-01 → 2026-12-30')).toBeTruthy();
+    // Bảng lịch sử gói hiện từng kỳ riêng (giao diện mới dùng dấu "–").
+    expect(screen.getByText('2026-11-01 – 2026-11-30')).toBeTruthy();
+    expect(screen.getByText('2026-12-01 – 2026-12-30')).toBeTruthy();
   });
 
   it('sends a single API command with SALE_RENEW input/key, no client channel or price', async () => {

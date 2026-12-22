@@ -205,12 +205,14 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                 {detail.shiftsPage.items.length === 0 ? <tr><td colSpan={6} style={{ textAlign: 'center', color: '#526783' }}>Không có ca trong kỳ.</td></tr>
                   : <>
                     {detail.shiftsPage.items.map(shift => <tr key={shift.id}>
-                      <td><strong>{time(shift.startAt)}</strong><small className="jk-table-date">{shift.location || '—'}</small></td>
+                      {/* US-32-TC05: hiện đủ giờ bắt đầu và kết thúc ca, kèm cảnh báo dữ liệu nguồn. */}
+                      <td><strong>{time(shift.startAt)}</strong><small className="jk-table-date">→ {time(shift.endAt)} · {shift.location || '—'}</small><Issues values={shift.dataIssue} inline /></td>
                       <td><StatusChip tone={shift.status === 'COMPLETED' ? 'good' : shift.status === 'CONFIRMED' ? 'info' : 'warn'}>{shift.status}</StatusChip></td>
                       <td><StatusChip tone={shift.attendance.state === 'CLOSED' ? 'good' : shift.attendance.state === 'OPEN' ? 'info' : 'warn'}>{shift.attendance.state}</StatusChip></td>
                       <td>{time(shift.attendance.checkInAt)} – {time(shift.attendance.checkOutAt)}</td>
-                      <td>{shift.attendance.actualMinutes === null ? '—' : `${shift.attendance.actualMinutes} phút`}</td>
-                      <td><button type="button" className="gm-row-link" disabled={correctionLocked} onClick={() => setSource({ kind: 'attendance', id: shift.id })}>Xem <Icon name="next" /></button></td>
+                      {/* US-32-TC03: thiếu phút không hiện thành 0. */}
+                      <td>{shift.attendance.actualMinutes === null ? 'Chưa có dữ liệu hợp lệ' : `${shift.attendance.actualMinutes} phút`}</td>
+                      <td><button type="button" className="gm-row-link" aria-label="Xem nguồn ca/chấm công" disabled={correctionLocked} onClick={() => setSource({ kind: 'attendance', id: shift.id })}>Xem <Icon name="next" /></button></td>
                     </tr>)}
                     {detail.shiftsPage.totalPages > 1 && <PuzzlerBlanks columns={6} count={(sources.limit ?? detail.shiftsPage.limit ?? 4) - detail.shiftsPage.items.length} />}
                   </>}
@@ -228,11 +230,11 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                 {detail.bookingsPage.items.length === 0 ? <tr><td colSpan={5} style={{ textAlign: 'center', color: '#526783' }}>Không có buổi PT trong kỳ.</td></tr>
                   : <>
                     {detail.bookingsPage.items.map(booking => <tr key={booking.id}>
-                      <td><strong>{time(booking.startAt)}</strong><small className="jk-table-date">→ {time(booking.endAt)}</small></td>
+                      <td><strong>{time(booking.startAt)}</strong><small className="jk-table-date">→ {time(booking.endAt)}</small><Issues values={booking.dataIssue} inline /></td>
                       <td><StatusChip tone={booking.status === 'COMPLETED' ? 'good' : booking.status === 'CANCELLED' ? 'bad' : 'info'}>{booking.status}</StatusChip></td>
                       <td>{time(booking.completedAt)}</td>
                       <td>{booking.completedBy ?? '—'}</td>
-                      <td><button type="button" className="gm-row-link" disabled={correctionLocked} onClick={() => setSource({ kind: 'booking', id: booking.id })}>Xem <Icon name="next" /></button></td>
+                      <td><button type="button" className="gm-row-link" aria-label="Xem nguồn buổi PT" disabled={correctionLocked} onClick={() => setSource({ kind: 'booking', id: booking.id })}>Xem <Icon name="next" /></button></td>
                     </tr>)}
                     {detail.bookingsPage.totalPages > 1 && <PuzzlerBlanks columns={5} count={(sources.limit ?? detail.bookingsPage.limit ?? 4) - detail.bookingsPage.items.length} />}
                   </>}

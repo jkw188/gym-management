@@ -36,7 +36,9 @@ function Pagination({ data, change }: { data: AdminReviewPage<unknown>; change: 
 }
 function ReviewSource({ review }: { review: AdminReview }) {
   return <dl className="gm-facts">
-    <div><dt>Huấn luyện viên</dt><dd>{review.trainerNameSnapshot || 'Chưa có tên snapshot'}</dd></div>
+    {/* US-33-TC10: chi tiết nguồn ghi rõ mã đánh giá và tên PT chụp lúc gửi (snapshot), không phải tên hiện tại. */}
+    <div><dt>Mã đánh giá</dt><dd>{review.id}</dd></div>
+    <div><dt>PT lúc gửi</dt><dd>{review.trainerNameSnapshot || 'Chưa có tên snapshot'}</dd></div>
     <div><dt>Học viên</dt><dd>{review.memberDisplayName || 'Chưa có tên snapshot'}</dd></div>
     <div><dt>Điểm đánh giá</dt><dd>{review.rating} / 5</dd></div>
     <div><dt>Gửi lúc</dt><dd>{formatAsOf(review.createdAt)}</dd></div>

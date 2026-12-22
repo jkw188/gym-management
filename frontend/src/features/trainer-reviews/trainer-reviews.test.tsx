@@ -139,7 +139,7 @@ const switchAccount = (next: AuthSnapshot) => act(() => {
 async function openDetail(index = 0) {
   renderPage();
   const list = await cards();
-  await userEvent.click(within(list[index]).getByRole('button', { name: 'Xem chi tiết' }));
+  await userEvent.click(within(list[index]).getByRole('button', { name: /^Xem chi tiết/ }));
   return detailRegion();
 }
 
@@ -336,7 +336,9 @@ describe('US-31 bước 3: lỗi bộ lọc và refresh sau reconnect (spec 1.4)
     dataByAccount[ptA.id].reviews.unshift(reviewOf('5'.repeat(24), 5, 'Review gửi lúc mất mạng', 'Lê Thị Mai'));
     act(() => { window.dispatchEvent(new Event('online')); });
 
-    expect(await screen.findByText('Review gửi lúc mất mạng')).toBeDefined();
+    // Giao diện mới: bảng chỉ hiện học viên/điểm/ngày (nhận xét xem ở chi tiết) → kiểm dòng review mới.
+    expect(await screen.findByRole('row', { name: `Đánh giá ${'5'.repeat(24)}` })).toBeDefined();
+    expect(screen.getByText('Lê Thị Mai')).toBeDefined();
     expect(reviewCalls().length).toBeGreaterThan(callsBefore);
     expect(lastListParams().get('rating')).toBe('5');
   });
@@ -365,7 +367,7 @@ describe('US-31 bước 3: an toàn và chỉ đọc', () => {
 
     const [card] = await cards();
     expect(within(card).getByText('<b>Hoa</b>')).toBeDefined();
-    await userEvent.click(within(card).getByRole('button', { name: 'Xem chi tiết' }));
+    await userEvent.click(within(card).getByRole('button', { name: /^Xem chi tiết/ }));
     expect(await within(await detailRegion()).findByText(html)).toBeDefined();
     expect(document.querySelector('img')).toBeNull();
     expect(document.querySelector('script')).toBeNull();
@@ -378,7 +380,7 @@ describe('US-31 bước 3: an toàn và chỉ đọc', () => {
     renderPage();
 
     const [card] = await cards();
-    await userEvent.click(within(card).getByRole('button', { name: 'Xem chi tiết' }));
+    await userEvent.click(within(card).getByRole('button', { name: /^Xem chi tiết/ }));
     const detail = await detailRegion();
     expect(await within(detail).findByText(withUrl)).toBeDefined();
     expect(within(detail).queryByRole('link')).toBeNull();
@@ -416,7 +418,7 @@ describe('US-31 bước 3: mở chi tiết buổi từ review', () => {
     // Review thứ hai bị server từ chối (owner check ở API đích).
     dataByAccount[ptA.id].reviews = dataByAccount[ptA.id].reviews.slice(0, 1);
     const list = await cards();
-    await userEvent.click(within(list[1]).getByRole('button', { name: 'Xem chi tiết' }));
+    await userEvent.click(within(list[1]).getByRole('button', { name: /^Xem chi tiết/ }));
 
     expect((await screen.findByRole('alert')).textContent).toContain('Không tìm thấy đánh giá');
     await waitFor(() => expect(screen.queryByText(`Mã buổi: ${'k'.repeat(24)}`)).toBeNull());
@@ -442,7 +444,9 @@ describe('US-31 bước 3: cache theo account', () => {
 
     release();
     hold = null;
-    expect(await screen.findByText('Nhận xét cho PT Dung')).toBeDefined();
+    // Bảng mới chỉ hiện tên học viên, điểm, ngày: review của PT mới là dòng của "Phạm Thị Lan".
+    expect(await screen.findByRole('row', { name: `Đánh giá ${'4'.repeat(24)}` })).toBeDefined();
+    expect(screen.getByText('Phạm Thị Lan')).toBeDefined();
   });
 
   it('US-31-TC11: đăng xuất → xóa ngay danh sách, tổng quan và chi tiết khỏi màn hình', async () => {

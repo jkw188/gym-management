@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '../../api/client';
@@ -26,7 +26,8 @@ beforeEach(() => {
   vi.spyOn(attendanceApi, 'lookup').mockResolvedValue({ status: 'COMMITTED', responseStatus: 201, responseBody: {} });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-async function select() { render(<TrainerAttendancePage />); await userEvent.click(await screen.findByRole('button', { name: 'Chọn ca' })); await screen.findByText('Ca đã chọn — MISSING'); }
+// Giao diện mới: nút "Chọn ca <id>" mở hộp thoại "Chấm công ca · <trạng thái>" (MISSING = "Chưa chấm công").
+async function select() { render(<TrainerAttendancePage />); await userEvent.click(await screen.findByRole('button', { name: /^Chọn ca/ })); await screen.findByRole('dialog', { name: 'Chấm công ca · Chưa chấm công' }); }
 const verify = () => userEvent.click(screen.getByRole('checkbox'));
 
 describe('US-63 attendance UI', () => {
@@ -48,9 +49,9 @@ describe('US-63 attendance UI', () => {
   });
   it('TC01/04/12: MISSING is not zero hours; Staff verifies and sends only note with no client time/source', async () => {
     await select();
-    expect(screen.getByText('Thời lượng thực tế: Chưa có dữ liệu')).toBeTruthy();
-    expect(screen.queryByLabelText('Giờ vào mới')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Sửa sai / bổ sung bỏ sót' })).toBeNull();
+    expect(screen.getByText('Thời lượng thực tế').nextElementSibling?.textContent).toBe('Chưa có dữ liệu');
+    expect(screen.queryByLabelText('Giờ vào mới *')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sửa sai / bổ sung' })).toBeNull();
     expect((screen.getByRole('button', { name: 'Ghi vào' }) as HTMLButtonElement).disabled).toBe(true);
     await verify(); await userEvent.click(screen.getByRole('button', { name: 'Ghi vào' }));
     await screen.findByText('Đã lưu chấm công.');
@@ -60,19 +61,20 @@ describe('US-63 attendance UI', () => {
   });
   it('TC06: OPEN checkout uses current version and server time', async () => {
     source.state = 'OPEN'; Object.assign(source.shift.attendance, { state: 'OPEN', id: shiftId, version: 3, checkInAt: '2026-11-17T01:10:00Z' });
-    render(<TrainerAttendancePage />); await userEvent.click(await screen.findByRole('button', { name: 'Chọn ca' }));
-    await screen.findByText('Ca đã chọn — OPEN'); await verify(); await userEvent.click(screen.getByRole('button', { name: 'Ghi ra' }));
+    render(<TrainerAttendancePage />); await userEvent.click(await screen.findByRole('button', { name: /^Chọn ca/ }));
+    await screen.findByRole('dialog', { name: 'Chấm công ca · Đã ghi vào' }); await verify(); await userEvent.click(screen.getByRole('button', { name: 'Ghi ra' }));
     await waitFor(() => expect(attendanceApi.send).toHaveBeenCalled());
     expect(vi.mocked(attendanceApi.send).mock.calls[0][0].body).toEqual({ version: 3, note: '' });
   });
   it('TC07/08: Admin dialog shows old/new values and requires reason, with explicit timezone', async () => {
     auth = { ...auth, user: { ...auth.user!, roleCode: 'ADMIN' } };
-    await select(); await verify(); await userEvent.click(screen.getByRole('button', { name: 'Sửa sai / bổ sung bỏ sót' }));
-    expect(screen.getByRole('dialog', { name: 'Sửa sai chấm công' })).toBeTruthy();
-    expect(screen.getByText(/Giá trị cũ:/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Giờ vào mới'), { target: { value: '2026-11-17T08:00' } });
-    fireEvent.change(screen.getByLabelText('Giờ ra mới (bỏ trống để OPEN)'), { target: { value: '2026-11-17T09:00' } });
-    await userEvent.type(screen.getByLabelText('Lý do sửa sai'), 'Bổ sung công bị bỏ sót');
+    await select(); await verify(); await userEvent.click(screen.getByRole('button', { name: 'Sửa sai / bổ sung' }));
+    // Giao diện mới: form sửa sai là nhóm "Sửa sai chấm công (UTC+7)" trong hộp thoại; giá trị cũ ở dòng "Giờ thực tế".
+    expect(screen.getByRole('group', { name: 'Sửa sai chấm công (UTC+7)' })).toBeTruthy();
+    expect(within(screen.getByRole('dialog', { name: /^Chấm công ca/ })).getByText('Giờ thực tế', { selector: 'dt' }).nextElementSibling?.textContent).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Giờ vào mới *'), { target: { value: '2026-11-17T08:00' } });
+    fireEvent.change(screen.getByLabelText('Giờ ra mới (trống = OPEN)'), { target: { value: '2026-11-17T09:00' } });
+    await userEvent.type(screen.getByLabelText('Lý do sửa sai *'), 'Bổ sung công bị bỏ sót');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu sửa sai' }));
     await waitFor(() => expect(attendanceApi.send).toHaveBeenCalled());
     expect(vi.mocked(attendanceApi.send).mock.calls[0][0]).toMatchObject({ operation: 'ATTENDANCE_CORRECT', body: {
@@ -99,7 +101,7 @@ describe('US-63 attendance UI', () => {
   it('TC12: changing account discards old detail and pending command', async () => {
     await select();
     await act(async () => { auth = { ...auth, user: { ...auth.user!, id: 'd'.repeat(24) } }; listeners.forEach(fn => fn()); });
-    expect(screen.queryByText('Ca đã chọn — MISSING')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^Chấm công ca/ })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });

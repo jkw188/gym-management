@@ -308,6 +308,8 @@ function CashFlowContent() {
           {detail.event.paymentId && <div><dt>Mã khoản thu</dt><dd>{detail.event.paymentId}</dd></div>}
           {detail.event.refundId && <div><dt>Mã khoản hoàn</dt><dd>{detail.event.refundId}</dd></div>}
         </dl>
+        {/* US-51: chi tiết nguồn là một lần đọc riêng, ghi rõ thời điểm quan sát, không coi là cùng snapshot với báo cáo. */}
+        <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>Chi tiết đọc bằng request riêng, có snapshot riêng, observedAt: {timestamp(detail.observedAt)}.</p>
         {detail.event.lateReceipt && <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>Khoản thu muộn của đơn hủy.</p>}
         {!!detail.event.warningCodes.length && <p role="alert" className="gm-form-alert">Nguồn cần đối chiếu: {detail.event.warningCodes.join(', ')}</p>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>

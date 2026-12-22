@@ -191,8 +191,9 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
     renderPage();
 
     expect(await screen.findByText(/chưa được liên kết hồ sơ hội viên/)).toBeDefined();
-    expect(screen.getByText(/quầy/)).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Xem trước' })).toBeNull();
+    expect(screen.getByText(/liên hệ quầy/)).toBeDefined();
+    // Giao diện 18/12: nút "Xem trước" vẫn hiện nhưng bị khóa khi chưa liên kết (spec chỉ yêu cầu không cho đăng ký).
+    expect(screen.getByRole('button', { name: 'Xem trước' })).toHaveProperty('disabled', true);
     expect(callsTo('POST', '/me/service-registrations/preview')).toHaveLength(0);
   });
 

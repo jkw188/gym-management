@@ -5,7 +5,7 @@
 //   - Gọi GET /api/public-session-subjects lấy bộ môn; GET /api/public-sessions?fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD
 //     (mặc định tuần hiện tại thứ Hai → Chủ nhật theo ngày Việt Nam), thêm subjectCode khi chọn bộ môn, page khi sang trang.
 //   - Ô chọn nhãn "Bộ môn", lựa chọn đầu "Tất cả bộ môn", sau đó là label từ taxonomy. Nút "Tuần trước" / "Tuần sau".
-//   - Danh sách <ul aria-label="Danh sách lớp">, mỗi lớp một listitem có: title, subjectLabel, trainerName,
+//   - Bảng aria-label="Danh sách lớp" (giao diện 18/12), mỗi lớp một dòng có: title, subjectLabel, trainerName,
 //     ngày "dd/MM" và giờ "HH:mm–HH:mm" theo Asia/Ho_Chi_Minh, location; ended=true có nhãn "Đã kết thúc"; nút "Xem chi tiết".
 //   - Hiển thị lớp theo đúng thứ tự server trả (server đã sắp startAt rồi id).
 //   - Có trang sau (page < totalPages) thì có nút "Trang sau".
@@ -100,11 +100,14 @@ async function renderApp(fetcher: Fetcher, path = '/classes') {
   render(<App />);
 }
 
-const classList = () => screen.findByRole('list', { name: 'Danh sách lớp' });
+// Giao diện mới: lịch lớp là bảng "Danh sách lớp", mỗi lớp một dòng (row).
+const classList = () => screen.findByRole('table', { name: 'Danh sách lớp' });
+// Chỉ lấy dòng lớp thật trong tbody, bỏ dòng tiêu đề và dòng trống (puzzler-blank).
+const classRows = (table: HTMLElement) => within(table).queryAllByRole('row').filter(row => row.closest('tbody') && !row.classList.contains('puzzler-blank'));
 const timeRange = (from: string, to: string) => new RegExp(`${from}\\s*[–-]\\s*${to}`);
 async function classItem(title: string) {
   const list = await classList();
-  const item = within(list).getAllByRole('listitem').find(li => li.textContent?.includes(title));
+  const item = classRows(list).find(li => li.textContent?.includes(title));
   expect(item, `không thấy lớp "${title}"`).toBeDefined();
   return item!;
 }
@@ -154,7 +157,7 @@ describe('US-26 bước 3: trang /classes', () => {
     const fetcher = fakeServer();
     await renderApp(fetcher);
     const user = userEvent.setup();
-    await user.click(within(await classItem('Yoga buổi sáng')).getByRole('button', { name: 'Xem chi tiết' }));
+    await user.click(within(await classItem('Yoga buổi sáng')).getByRole('button', { name: /^Xem chi tiết/ }));
     const dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog.textContent).toContain('Trần Thị Huấn Luyện'));
     expect(dialog.textContent).toContain('Yoga buổi sáng');
@@ -179,7 +182,7 @@ describe('US-26 bước 3: trang /classes', () => {
   it('US-26-TC04: tuần không có lớp hiện thông báo rỗng rõ ràng, không có danh sách lớp', async () => {
     await renderApp(fakeServer({ list: () => json(pageOf([])) }));
     expect(await screen.findByText(/Không có lớp/)).toBeTruthy();
-    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(classRows(await classList())).toHaveLength(0);
   });
 
   it('US-26-TC04: lớp đã qua vẫn hiện và có nhãn "Đã kết thúc"; lớp chưa diễn ra không có nhãn này', async () => {
@@ -191,7 +194,7 @@ describe('US-26 bước 3: trang /classes', () => {
   // ---------- TC05: lọc kết hợp, thứ tự và phân trang ----------
   it('US-26-TC05: hiện lớp đúng thứ tự server trả (startAt rồi id), không tự sắp lại', async () => {
     await renderApp(fakeServer());
-    const items = within(await classList()).getAllByRole('listitem').map(li => li.textContent ?? '');
+    const items = classRows(await classList()).map(li => li.textContent ?? '');
     expect(items).toHaveLength(3);
     expect(items[0]).toContain('Zumba buổi sớm');
     expect(items[1]).toContain('Aerobics nửa đêm');
@@ -212,7 +215,7 @@ describe('US-26 bước 3: trang /classes', () => {
     expect(query.get('toDate')).toBe('2026-11-08');
     expect(query.get('page') ?? '1').toBe('1');
     await waitFor(() => expect(screen.queryByText('Zumba buổi sớm')).toBeNull());
-    expect(within(await classList()).getAllByRole('listitem')).toHaveLength(1);
+    expect(classRows(await classList())).toHaveLength(1);
   });
 
   it('US-26-TC05: "Tuần sau" gửi 09/11–15/11 và giữ bộ môn đang lọc (AND)', async () => {
@@ -284,7 +287,7 @@ describe('US-26 bước 3: trang /classes', () => {
     });
     await renderApp(fetcher);
     const user = userEvent.setup();
-    await user.click(within(await classItem('Yoga buổi sáng')).getByRole('button', { name: 'Xem chi tiết' }));
+    await user.click(within(await classItem('Yoga buổi sáng')).getByRole('button', { name: /^Xem chi tiết/ }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/không còn được công bố/i);
     await waitFor(() => expect(listQueries(fetcher)).toHaveLength(2));
     await waitFor(() => expect(screen.queryByText('Yoga buổi sáng')).toBeNull());
@@ -298,7 +301,7 @@ describe('US-26 bước 3: trang /classes', () => {
     await renderApp(fetcher);
     const user = userEvent.setup();
     for (let i = 0; i < 3; i += 1) {
-      await user.click(within(await classItem('Yoga buổi sáng')).getByRole('button', { name: 'Xem chi tiết' }));
+      await user.click(within(await classItem('Yoga buổi sáng')).getByRole('button', { name: /^Xem chi tiết/ }));
       const dialog = await screen.findByRole('dialog');
       await waitFor(() => expect(dialog.textContent).toContain('Phòng Yoga 1'));
       expect(bookingButton()).toBeNull();
@@ -312,14 +315,14 @@ describe('US-26 bước 3: trang /classes', () => {
   it('US-26-TC10: đăng nhập Member không đổi dữ liệu công khai: cùng query, cùng danh sách, vẫn không có nút đặt chỗ', async () => {
     const guest = fakeServer();
     await renderApp(guest);
-    const guestItems = within(await classList()).getAllByRole('listitem').map(li => li.textContent);
+    const guestItems = classRows(await classList()).map(li => li.textContent);
     const guestQuery = lastListQuery(guest).toString();
     cleanup();
 
     const signedIn = fakeServer({ loggedIn: true });
     await renderApp(signedIn);
     await classItem('Yoga buổi sáng');
-    const memberItems = within(await classList()).getAllByRole('listitem').map(li => li.textContent);
+    const memberItems = classRows(await classList()).map(li => li.textContent);
     expect(memberItems).toEqual(guestItems);
     expect(lastListQuery(signedIn).toString()).toBe(guestQuery);
     expect(bookingButton()).toBeNull();
@@ -342,7 +345,7 @@ describe('US-26 bước 3: trang /classes', () => {
     });
     await renderApp(fetcher);
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.queryByRole('list', { name: 'Danh sách lớp' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Danh sách lớp' })).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Thử lại' }));
     await classItem('Yoga buổi sáng');
     const [first, second] = listQueries(fetcher);

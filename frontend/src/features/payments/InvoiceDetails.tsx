@@ -34,6 +34,8 @@ export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false,
             {linkToOrder && <OperationsRecordLink record="order" id={invoice.orderId}>Mở đơn hàng</OperationsRecordLink>}</dd></div>}
           {invoice.serviceLine && <>
             <div><dt>Gói dịch vụ</dt><dd>{invoice.serviceLine.planName} ({invoice.serviceLine.kind})</dd></div>
+            {/* US-21-TC17: chứng từ giữ quyền lợi gói theo snapshot lúc thu, không đọc lại gói hiện tại. */}
+            <div className="gm-facts-wide"><dt>Quyền lợi lúc bán</dt><dd>{invoice.serviceLine.benefits}</dd></div>
             <div><dt>Kỳ dịch vụ</dt><dd>{invoice.serviceLine.startDate} – {invoice.serviceLine.endDate}</dd></div>
             <div><dt>Giá gốc / Khấu trừ</dt><dd>{money(invoice.serviceLine.listPrice)} / {money(invoice.serviceLine.creditAmount)}</dd></div>
             <div><dt>Số buổi</dt><dd>{invoice.serviceLine.sessions ? `${invoice.serviceLine.sessions} buổi` : '—'}</dd></div>

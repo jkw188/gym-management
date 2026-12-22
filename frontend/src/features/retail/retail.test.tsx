@@ -7,7 +7,7 @@ import { ApiError, apiClient } from '../../api/client';
 import { resolveReturnTo } from '../auth/auth.routes';
 import { RetailCatalogPage } from './RetailCatalogPage';
 import { RetailForm } from './RetailForm';
-import { RetailImage } from './RetailImage';
+import { DEFAULT_PRODUCT_IMAGE, RetailImage } from './RetailImage';
 import { retailApi, type Category, type Product, type RetailPage } from './retail.api';
 
 const category: Category = { id: 'a'.repeat(24), name: 'Đồ uống', status: 'ACTIVE', version: 0, affectedActiveProductCount: 4,
@@ -27,7 +27,7 @@ describe('US-34 admin retail UI', () => {
     const save = vi.spyOn(retailApi, 'save').mockResolvedValue({ ...category, status: 'INACTIVE', version: 1 }), saved = vi.fn();
     render(<RetailForm kind="categories" initial={category} onSaved={saved} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'INACTIVE' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Xem trước' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Xem trước & lưu' }));
     await screen.findByText(/4 sản phẩm có trạng thái ACTIVE sẽ bị ẩn/);
     expect(save).not.toHaveBeenCalled(); expect(retailApi.detail).toHaveBeenCalledWith('categories', category.id);
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu' }));
@@ -38,10 +38,10 @@ describe('US-34 admin retail UI', () => {
     const save = vi.spyOn(retailApi, 'save').mockResolvedValue({ ...product, description: null });
     const { container } = render(<RetailForm kind="products" initial={product} onSaved={vi.fn()} onClose={vi.fn()} />);
     await screen.findByRole('option', { name: 'Đồ uống (ACTIVE)' });
-    expect(screen.getByLabelText('SKU')).toHaveProperty('disabled', true);
+    expect(screen.getByLabelText('SKU *')).toHaveProperty('disabled', true);
     expect(screen.queryByLabelText(/Tồn kho|Giá vốn|reserved|onHand/i)).toBeNull();
     fireEvent.change(screen.getByLabelText('Mô tả'), { target: { value: '' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Xem trước' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Xem trước & lưu' }));
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu' }));
     expect(save).toHaveBeenCalledWith('products', { version: 0, description: null }, expect.any(String), product.id);
     expect(container.querySelector('b')).toBeNull();
@@ -50,25 +50,25 @@ describe('US-34 admin retail UI', () => {
     vi.spyOn(retailApi, 'save').mockRejectedValue(new ApiError('Phiên bản cũ', 409, 'req34', undefined, undefined, 'VERSION_CONFLICT'));
     render(<RetailForm kind="products" initial={product} onSaved={vi.fn()} onClose={vi.fn()} />);
     await screen.findByRole('option', { name: 'Đồ uống (ACTIVE)' });
-    fireEvent.change(screen.getByLabelText('Tên'), { target: { value: 'Bản nhập' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Xem trước' })); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu' }));
+    fireEvent.change(screen.getByLabelText('Tên *'), { target: { value: 'Bản nhập' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Xem trước & lưu' })); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu' }));
     await screen.findByText('Phiên bản cũ');
-    expect(screen.getByLabelText('Tên')).toHaveProperty('value', 'Bản nhập');
-    expect(screen.getByRole('button', { name: 'Xem trước' })).toHaveProperty('disabled', true);
+    expect(screen.getByLabelText('Tên *')).toHaveProperty('value', 'Bản nhập');
+    expect(screen.getByRole('button', { name: 'Xem trước & lưu' })).toHaveProperty('disabled', true);
     vi.mocked(retailApi.detail).mockResolvedValueOnce({ ...product, name: 'Bản mới', version: 1 });
-    await userEvent.click(screen.getByRole('button', { name: 'Tải lại dữ liệu' }));
-    await waitFor(() => expect(screen.getByLabelText('Tên')).toHaveProperty('value', 'Bản mới'));
+    await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+    await waitFor(() => expect(screen.getByLabelText('Tên *')).toHaveProperty('value', 'Bản mới'));
   });
   it('network/unknown outcome freezes draft and reuses key/payload even after lookup 404', async () => {
     const save = vi.spyOn(retailApi, 'save').mockRejectedValueOnce(new ApiError('Mất kết nối')).mockResolvedValueOnce(category);
     vi.spyOn(retailApi, 'lookup').mockRejectedValueOnce(new ApiError('Chưa thấy kết quả', 404, undefined, undefined, undefined, 'OPERATION_UNKNOWN'));
     const saved = vi.fn(); render(<RetailForm kind="categories" onSaved={saved} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Tên'), { target: { value: 'Đồ uống' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Xem trước' })); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu' }));
+    fireEvent.change(screen.getByLabelText('Tên *'), { target: { value: 'Đồ uống' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Xem trước & lưu' })); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu' }));
     await screen.findByText('Mất kết nối');
-    expect(screen.getByRole('button', { name: 'Đóng form' })).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Quay lại' })).toBeNull(); expect(screen.getByRole('button', { name: 'Quay lại sửa' })).toHaveProperty('disabled', true);
     await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả' })); await screen.findByText('Chưa thấy kết quả');
-    expect(screen.getByRole('button', { name: 'Đóng form' })).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Quay lại' })).toBeNull(); expect(screen.getByRole('button', { name: 'Quay lại sửa' })).toHaveProperty('disabled', true);
     await userEvent.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu' }));
     expect(save.mock.calls[1]).toEqual(save.mock.calls[0]); await waitFor(() => expect(saved).toHaveBeenCalledOnce());
   });
@@ -77,10 +77,10 @@ describe('US-34 admin retail UI', () => {
     const save = vi.spyOn(retailApi, 'save').mockReturnValue(new Promise(resolve => { finish = resolve; }));
     const saved = vi.fn(); render(<RetailForm kind="products" onSaved={saved} onClose={vi.fn()} />);
     await screen.findByRole('option', { name: 'Đồ uống (ACTIVE)' });
-    fireEvent.change(screen.getByLabelText('Tên'), { target: { value: ' Nước suối ' } });
-    fireEvent.change(screen.getByLabelText('SKU'), { target: { value: 'water' } });
-    fireEvent.change(screen.getByLabelText('Danh mục'), { target: { value: category.id } });
-    await userEvent.click(screen.getByRole('button', { name: 'Xem trước' }));
+    fireEvent.change(screen.getByLabelText('Tên *'), { target: { value: ' Nước suối ' } });
+    fireEvent.change(screen.getByLabelText('SKU *'), { target: { value: 'water' } });
+    fireEvent.change(screen.getByLabelText('Danh mục *'), { target: { value: category.id } });
+    await userEvent.click(screen.getByRole('button', { name: 'Xem trước & lưu' }));
     expect(save).not.toHaveBeenCalled();
     await userEvent.dblClick(screen.getByRole('button', { name: 'Xác nhận lưu' }));
     expect(save).toHaveBeenCalledTimes(1);
@@ -107,14 +107,16 @@ describe('US-34 admin retail UI', () => {
   });
   it('unsafe/broken images use placeholder; descriptions remain text in preview', async () => {
     const { rerender, container } = render(<RetailImage url="javascript:alert(1)" name="Nước" />);
-    expect(screen.getByRole('img').textContent).toBe('Chưa có ảnh'); expect(container.querySelector('img')).toBeNull();
+    // Giao diện mới: URL không an toàn hoặc ảnh lỗi thì dùng ảnh mặc định, không bao giờ nạp URL đó.
+    expect(screen.getByRole('img').getAttribute('src')).toBe(DEFAULT_PRODUCT_IMAGE); expect(container.querySelector('img[src^="javascript"]')).toBeNull();
     rerender(<RetailImage url="https://example.test/404.png" name="Nước" />);
-    fireEvent.error(screen.getByRole('img')); expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByRole('img').getAttribute('src')).toBe('https://example.test/404.png');
+    fireEvent.error(screen.getByRole('img')); expect(screen.getByRole('img').getAttribute('src')).toBe(DEFAULT_PRODUCT_IMAGE);
     cleanup(); const form = render(<RetailForm kind="products" initial={product} onSaved={vi.fn()} onClose={vi.fn()} />);
     await screen.findByRole('option', { name: 'Đồ uống (ACTIVE)' });
-    fireEvent.change(screen.getByLabelText('Tên'), { target: { value: 'Tên mới' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Xem trước' }));
-    expect(screen.getByText('<b>nội dung</b>', { selector: 'p' })).toBeDefined(); expect(form.container.querySelector('b')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Tên *'), { target: { value: 'Tên mới' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Xem trước & lưu' }));
+    expect(screen.getByText('<b>nội dung</b>', { selector: 'dd' })).toBeDefined(); expect(form.container.querySelector('b')).toBeNull();
   });
   it.each(['STAFF', 'TRAINER', 'MEMBER'] as const)('actual routes reject %s before loading catalog', async roleCode => {
     vi.spyOn(apiClient, 'getSnapshot').mockReturnValue({ status: 'authenticated', user: { id: 'c'.repeat(24), fullName: 'Test', phone: '0901234567', roleCode } });

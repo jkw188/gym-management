@@ -19,7 +19,7 @@
 //     - Link tới /member/notifications có aria-label "Thông báo: <n> chưa đọc" theo unreadCount() của server.
 //   Cả trang và chuông: notificationFeed.subscribe(listener) là tín hiệu socket → tải lại từ REST (không tự mark-read);
 //   window 'focus' → tải lại; apiClient.subscribe báo đổi account → xóa dữ liệu account cũ và tải lại.
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -158,12 +158,16 @@ describe('US-47 bước 3: trang inbox và badge chuông', () => {
       page([item(`p${query.page}`, `Thông báo trang ${query.page}`)], { page: query.page, total: 3, totalPages: 2, limit: query.limit }));
     vi.spyOn(inboxApi, 'unreadCount').mockResolvedValue({ unreadCount: 3, asOf });
     renderPage();
-    expect(await screen.findByText('Trang 1/2')).toBeDefined();
+    // Phân trang mới: nút số trang, trang hiện tại có aria-current="page"; có nút "Trang 2" nghĩa là tổng 2 trang.
+    const pager = await screen.findByRole('navigation', { name: 'Phân trang thông báo' });
+    await waitFor(() => expect(within(pager).getByRole('button', { name: 'Trang 1' }).getAttribute('aria-current')).toBe('page'));
+    expect(within(pager).getByRole('button', { name: 'Trang 2' })).toBeDefined();
+    expect(within(pager).queryByRole('button', { name: 'Trang 3' })).toBeNull();
     expect((screen.getByRole('button', { name: 'Trang trước' }) as HTMLButtonElement).disabled).toBe(true);
 
     await userEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
 
-    expect(await screen.findByText('Trang 2/2')).toBeDefined();
+    await waitFor(() => expect(within(pager).getByRole('button', { name: 'Trang 2' }).getAttribute('aria-current')).toBe('page'));
     expect(await screen.findByRole('button', { name: /Thông báo trang 2/ })).toBeDefined();
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
     expect((screen.getByRole('button', { name: 'Trang sau' }) as HTMLButtonElement).disabled).toBe(true);

@@ -6,6 +6,7 @@ import { OrderCancellation } from './OrderCancellation';
 import { cancellationApi, type CancelResult } from './order-cancellation.api';
 import { MyOrdersPage } from './MyOrdersPage';
 import { myOrdersApi, type OwnOrderDetail, type OwnOrderListItem } from './my-orders.api';
+import { orderMoney } from './orders.api';
 import { MemoryRouter } from 'react-router-dom';
 import { RefundsPage } from '../refunds/RefundsPage';
 import { refundsApi } from '../refunds/refunds.api';
@@ -37,7 +38,7 @@ describe('US-45 TC16: deliberate cancel, immutable recovery keys and financial w
     expect(send).toHaveBeenCalledOnce(); expect(send.mock.calls[0]).toEqual([target.id, { key: expect.any(String), operation: 'ORDER_CANCEL_OWN', body: { version: 2, reason: 'Khách yêu cầu hủy toàn bộ đơn' } }]);
     expect(screen.queryByRole('button', { name: 'Xác nhận hủy đơn' })).toBeNull(); finish(result);
     await screen.findByText(/Đã hủy đơn.*Chờ hoàn/); expect(changed).toHaveBeenCalledOnce(); expect(sessionStorage.length).toBe(0);
-    expect(screen.queryByText(/Đã hoàn/)).toBeNull(); expect(screen.queryByLabelText('Tham chiếu ngân hàng')).toBeNull();
+    expect(screen.queryByText(/Đã hoàn/)).toBeNull(); expect(screen.queryByLabelText(/Tham chiếu ngân hàng/)).toBeNull();
   });
   it('network loss and lookup404 keep the original payload across remount; replay uses the same key', async () => {
     const send = vi.spyOn(cancellationApi, 'send').mockRejectedValueOnce(new ApiError('Mất phản hồi')).mockResolvedValueOnce(result);
@@ -46,15 +47,15 @@ describe('US-45 TC16: deliberate cancel, immutable recovery keys and financial w
     render(<OrderCancellation order={target} onLockedChange={vi.fn()} onChanged={changed} />); await confirm(); await screen.findByText('Mất phản hồi');
     const first = send.mock.calls[0][1]; cleanup();
     render(<OrderCancellation order={{ ...target, version: 5 }} onLockedChange={vi.fn()} onChanged={changed} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả hủy / khoản muộn' })); await screen.findByText('Chưa thấy kết quả');
+    await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả' })); await screen.findByText('Chưa thấy kết quả');
     expect(lookup).toHaveBeenCalledWith(first); expect(sessionStorage.length).toBe(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu hủy / khoản muộn' })); await screen.findByText(/Đã hủy đơn/);
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi lại' })); await screen.findByText(/Đã hủy đơn/);
     expect(send.mock.calls[1][1]).toEqual(first);
   });
   it.each([401, 403])('revoked auth %s keeps recovery key and prevents retry as a new command', async status => {
     vi.spyOn(cancellationApi, 'send').mockRejectedValue(new ApiError('Phiên hoặc quyền đã thay đổi', status));
     render(<OrderCancellation order={target} onLockedChange={vi.fn()} onChanged={vi.fn()} />); await confirm(); await screen.findByText('Phiên hoặc quyền đã thay đổi');
-    expect(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu hủy / khoản muộn' })).toHaveProperty('disabled', true); expect(sessionStorage.length).toBe(1);
+    expect(screen.getByRole('button', { name: 'Gửi lại' })).toHaveProperty('disabled', true); expect(sessionStorage.length).toBe(1);
   });
   it('completed order has no cancellation; cancelled order exposes a separate late transfer form with VN timestamp', async () => {
     const changed = vi.fn().mockResolvedValue(undefined), lock = vi.fn();
@@ -62,14 +63,15 @@ describe('US-45 TC16: deliberate cancel, immutable recovery keys and financial w
     expect(screen.queryByRole('button', { name: 'Xác nhận hủy đơn' })).toBeNull();
     rerender(<OrderCancellation order={{ ...target, status: 'CANCELLED', transactionStatus: 'CANCELLED', reservationState: 'RELEASED' }} onLockedChange={lock} onChanged={changed} />);
     const send = vi.spyOn(cancellationApi, 'send').mockRejectedValue(new ApiError('Cần đối soát khoản thu', 409, undefined, undefined, undefined, 'PAYMENT_REFERENCE_USED'));
-    fireEvent.change(screen.getByLabelText('Mã tài khoản nhận'), { target: { value: 'GYM_MAIN' } });
-    fireEvent.change(screen.getByLabelText('Tham chiếu ngân hàng'), { target: { value: 'BANK-REAL-REFERENCE' } });
-    fireEvent.change(screen.getByLabelText('Thời điểm báo có (Việt Nam)'), { target: { value: '2035-11-15T00:00' } });
-    fireEvent.change(screen.getByLabelText('Căn cứ đối soát'), { target: { value: 'Đối soát chứng từ nhận tiền thật' } });
+    fireEvent.change(screen.getByLabelText('Mã tài khoản nhận *'), { target: { value: 'GYM_MAIN' } });
+    fireEvent.change(screen.getByLabelText('Tham chiếu ngân hàng *'), { target: { value: 'BANK-REAL-REFERENCE' } });
+    fireEvent.change(screen.getByLabelText('Thời điểm báo có (VN) *'), { target: { value: '2035-11-15T00:00' } });
+    fireEvent.change(screen.getByLabelText('Căn cứ đối soát *'), { target: { value: 'Đối soát chứng từ nhận tiền thật' } });
     await userEvent.click(screen.getByLabelText('Tôi đã đối chiếu chứng từ khoản chuyển thực tế'));
-    await userEvent.click(screen.getByRole('button', { name: 'Ghi khoản muộn và nghĩa vụ chờ hoàn' })); await screen.findByText('Cần đối soát khoản thu');
+    await userEvent.click(screen.getByRole('button', { name: 'Ghi khoản muộn' })); await screen.findByText('Cần đối soát khoản thu');
     expect(send.mock.calls[0][1]).toMatchObject({ operation: 'RETAIL_LATE_RECEIPT', body: { method: 'TRANSFER', amount: '50000', receivedAt: '2035-11-14T17:00:00.000Z' } });
-    expect(screen.getByText(/không chứng minh chưa nhận tiền/)).toBeDefined();
+    // Giao diện mới bỏ đoạn nhắc dài; lỗi đối soát vẫn hiện và không tạo lệnh mới.
+    expect(send).toHaveBeenCalledOnce();
   });
   // Cập nhật 20/11/2026 theo API US-42 1.0.1: trang Member đọc qua myOrdersApi, khoản hoàn là refundState/refundAmount (không còn refunds[]).
   // Ý của ca giữ nguyên: đơn đã thu hết hạn khi worker chưa chạy → hiện "Đã hết hạn giữ hàng"; tải lại sau khi hệ thống hủy → "Chờ hoàn", không lộ tham chiếu ngân hàng.
@@ -88,7 +90,7 @@ describe('US-45 TC16: deliberate cancel, immutable recovery keys and financial w
     render(<MyOrdersPage />); await userEvent.click(await screen.findByRole('button', { name: `Xem ${item.code}` }));
     await screen.findByText(/Đã hết hạn giữ hàng/);
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại đơn' }));
-    await screen.findByText(/Chờ hoàn/); expect(screen.queryByLabelText('Tham chiếu ngân hàng')).toBeNull();
+    await screen.findByText(/Chờ hoàn/); expect(screen.queryByLabelText(/Tham chiếu ngân hàng/)).toBeNull();
     expect(screen.queryByText(/Đã hết hạn giữ hàng/)).toBeNull();
     expect(screen.queryByText(/Đã hoàn/)).toBeNull();
     expect(instructions).not.toHaveBeenCalled();
@@ -99,8 +101,9 @@ describe('US-45 TC16: deliberate cancel, immutable recovery keys and financial w
     vi.spyOn(refundsApi, 'detail').mockResolvedValue({ ...item, createdBy: null, actorType: 'SYSTEM', orderCode: result.code, cancellationReason: 'Hết hạn giữ hàng', cancelledAt: result.cancelledAt, payment: null });
     render(<MemoryRouter initialEntries={['/staff/refunds']}><RefundsPage /></MemoryRouter>); await screen.findByText('Không có nghĩa vụ phù hợp.');
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
-    await userEvent.click(await screen.findByRole('button', { name: `Xem ${item.reference}` })); await screen.findByRole('heading', { name: item.reference });
+    await userEvent.click(await screen.findByRole('button', { name: `Xem ${item.reference}` })); await screen.findByRole('heading', { name: `Chi tiết · ${item.reference}` });
     expect(screen.getByRole('button', { name: 'Xác nhận đã hoàn tiền' })).toHaveProperty('disabled', true); expect(list).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(screen.getByText(/Chờ hoàn là nghĩa vụ/)).toBeDefined());
+    // US-45-F04: nghĩa vụ chưa phải thực chi → "Đã hoàn" 0 và còn phải hoàn đủ số tiền.
+    await waitFor(() => expect(screen.getByText('Còn phải hoàn').nextElementSibling?.textContent).toContain(orderMoney(item.amount)));
   });
 });

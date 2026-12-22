@@ -277,7 +277,8 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
   it('US-68-TC16 (UI): bấm "Đối soát" → POST reconcile có Idempotency-Key cho đúng attempt, rồi tải lại hàng đợi', async () => {
     const user = userEvent.setup();
     renderQueue();
-    await user.click(await screen.findByRole('button', { name: `Đối soát ${attemptId}` }));
+    const first = await screen.findByRole('row', { name: attemptId });
+    await user.click(within(first).getByRole('button', { name: `Đối soát ${attemptId}` }));
 
     await waitFor(() => expect(callsTo('POST', '/payment-attempts/:id/reconcile')).toHaveLength(1));
     const [call] = callsTo('POST', '/payment-attempts/:id/reconcile');

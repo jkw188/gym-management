@@ -103,7 +103,7 @@ function OrdersWorkspace({ orderId }: { orderId: string }) {
             <div><dt>Người nhận</dt><dd>{row.recipient.name}{row.recipient.phone ? ` · ${row.recipient.phone}` : ''}</dd></div>
             <div><dt>Điểm nhận</dt><dd>{row.pickupLocation}</dd></div>
             <div><dt>Hạn giữ hàng (VN)</dt><dd>{orderDate(row.reservationExpiresAt)}</dd></div>
-            {row.paymentMethod && <div><dt>Phương thức</dt><dd>{paymentMethodLabel[row.paymentMethod]}</dd></div>}
+            {row.paymentMethod && <div><dt>Cách trả</dt><dd>{paymentMethodLabel[row.paymentMethod]}</dd></div>}
             {row.invoice && <div><dt>Chứng từ</dt><dd>{row.invoice.invoiceNo}</dd></div>}
             {row.confirmedAt && <div><dt>Đã chuẩn bị</dt><dd>{orderDate(row.confirmedAt)}</dd></div>}
             {row.fulfilledAt && <div><dt>Đã bàn giao</dt><dd>{orderDate(row.fulfilledAt)}</dd></div>}

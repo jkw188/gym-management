@@ -26,11 +26,11 @@ async function open() {
   const user = userEvent.setup();
   render(<ServiceSalePanel memberId={memberId} />, { wrapper: MemoryRouter });
   await user.click(screen.getByRole('button', { name: 'Đăng ký gói' }));
-  await screen.findByRole('option', { name: 'Gym 30 (GYM)' });
-  await user.selectOptions(screen.getByLabelText('Gói đang bán'), plan.id);
-  fireEvent.change(screen.getByLabelText('Ngày bắt đầu yêu cầu (Việt Nam)'), { target: { value: '2026-11-11' } });
-  await user.click(screen.getByRole('button', { name: 'Xem trước đăng ký' }));
-  await screen.findByRole('button', { name: 'Xác nhận tạo đăng ký' });
+  await screen.findByRole('option', { name: /^Gym 30 \(GYM\)/ });
+  await user.selectOptions(screen.getByLabelText('Gói đang bán *'), plan.id);
+  fireEvent.change(screen.getByLabelText('Ngày bắt đầu (VN) *'), { target: { value: '2026-11-11' } });
+  await user.click(screen.getByRole('button', { name: 'Xem báo giá' }));
+  await screen.findByRole('button', { name: 'Lập giao dịch chờ' });
   return user;
 }
 
@@ -39,7 +39,7 @@ describe('US14 TC16: confirmation, pending/free states and safe retries', () => 
     const create = vi.spyOn(salesApi, 'create').mockResolvedValue(result);
     const user = await open();
     expect(salesApi.preview).toHaveBeenCalledWith({ memberId, planId: plan.id, planVersion: 2, startDate: '2026-11-11' });
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo đăng ký' }));
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch chờ' }));
     expect(await screen.findByText('Chờ thu tiền — chưa cấp gói.')).toBeTruthy();
     expect(screen.queryByText(/Đã hoàn tất/)).toBeNull();
     expect(create.mock.calls[0][0]).toEqual({ memberId, planId: plan.id, planVersion: 2, startDate: '2026-11-11' });
@@ -50,7 +50,7 @@ describe('US14 TC16: confirmation, pending/free states and safe retries', () => 
     let finish!: (value: SaleDetail) => void;
     const create = vi.spyOn(salesApi, 'create').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
     await open();
-    const button = screen.getByRole('button', { name: 'Xác nhận tạo đăng ký' });
+    const button = screen.getByRole('button', { name: 'Lập giao dịch chờ' });
     fireEvent.click(button); fireEvent.click(button);
     expect(create).toHaveBeenCalledTimes(1);
     await act(async () => finish(result));
@@ -60,9 +60,9 @@ describe('US14 TC16: confirmation, pending/free states and safe retries', () => 
   it('retains the same immutable input/key on network failure, including unmount/remount', async () => {
     const create = vi.spyOn(salesApi, 'create').mockRejectedValueOnce(new ApiError('Mất kết nối')).mockResolvedValue(result);
     const user = await open();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo đăng ký' }));
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch chờ' }));
     await screen.findByRole('button', { name: 'Kiểm tra / gửi lại cùng yêu cầu' });
-    expect(screen.getByLabelText('Gói đang bán').matches(':disabled')).toBe(true);
+    expect(screen.getByLabelText('Gói đang bán *').matches(':disabled')).toBe(true);
     cleanup(); render(<ServiceSalePanel memberId={memberId} />, { wrapper: MemoryRouter });
     await user.click(screen.getByRole('button', { name: 'Đăng ký gói' }));
     const retry = await screen.findByRole('button', { name: 'Kiểm tra / gửi lại cùng yêu cầu' });
@@ -79,11 +79,11 @@ describe('US14 TC16: confirmation, pending/free states and safe retries', () => 
     vi.spyOn(salesApi, 'create').mockResolvedValue({ ...result, amountDue: '0', transactionStatus: 'SETTLED',
       startDate: '2026-11-12', endDate: '2026-12-11', membershipId: 'membership', invoiceId: 'invoice', invoiceNumber: 'INV-test', notificationState: 'NO_LINKED_ACCOUNT' });
     const user = await open();
-    expect(screen.getByText(/Miễn phí theo giá 0/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Xác nhận tạo đăng ký' }));
-    expect(await screen.findByText(/Kỳ thực tế: 2026-11-12 → 2026-12-11/)).toBeTruthy();
-    expect(screen.getByText('Chứng từ: INV-test')).toBeTruthy();
-    expect(screen.getByText('Thông báo đã lưu; hội viên chưa có tài khoản nhận.')).toBeTruthy();
+    expect(screen.getByText(/Miễn phí 0 đồng/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Lập giao dịch chờ' }));
+    expect(await screen.findByText('2026-11-12 → 2026-12-11')).toBeTruthy();
+    expect(screen.getByText(/Chứng từ: INV-test/)).toBeTruthy();
+    // Giao diện 18/12 không còn in trạng thái thông báo; NO_LINKED_ACCOUNT do backend kiểm (US-14-TC07).
     expect(screen.queryByRole('button', { name: 'Hủy đăng ký chờ' })).toBeNull();
     expect(screen.queryByLabelText(/Số tiền thu/)).toBeNull();
   });
@@ -91,12 +91,12 @@ describe('US14 TC16: confirmation, pending/free states and safe retries', () => 
   it('invalidates preview when terms change and requires an explicit reload/review on PLAN_CHANGED', async () => {
     vi.spyOn(salesApi, 'create').mockRejectedValue(new ApiError('Gói đã đổi', 409, 'req', undefined, undefined, 'PLAN_CHANGED'));
     const user = await open();
-    fireEvent.change(screen.getByLabelText('Ngày bắt đầu yêu cầu (Việt Nam)'), { target: { value: '2026-11-12' } });
-    expect(screen.queryByRole('button', { name: 'Xác nhận tạo đăng ký' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Xem trước đăng ký' }));
-    await user.click(await screen.findByRole('button', { name: 'Xác nhận tạo đăng ký' }));
+    fireEvent.change(screen.getByLabelText('Ngày bắt đầu (VN) *'), { target: { value: '2026-11-12' } });
+    expect(screen.queryByRole('button', { name: 'Lập giao dịch chờ' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Xem báo giá' }));
+    await user.click(await screen.findByRole('button', { name: 'Lập giao dịch chờ' }));
     expect(await screen.findByText(/Điều khoản đã đổi/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Xác nhận tạo đăng ký' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lập giao dịch chờ' })).toBeNull();
   });
 
   it('opens a pending registration, validates cancellation reason, sends transaction version and retries the same cancel key', async () => {
@@ -104,7 +104,7 @@ describe('US14 TC16: confirmation, pending/free states and safe retries', () => 
     vi.spyOn(salesApi, 'detail').mockResolvedValue({ ...result, transactionVersion: 4 });
     const cancel = vi.spyOn(salesApi, 'cancel').mockRejectedValueOnce(new ApiError('Mất mạng')).mockResolvedValue({ saleId: result.saleId, transactionId: result.transactionId, status: 'CANCELLED' });
     const user = await open();
-    await user.click(screen.getByRole('button', { name: 'Mở đăng ký chờ' }));
+    await user.click(screen.getByRole('button', { name: 'Mở' }));
     await user.click(await screen.findByRole('button', { name: 'Hủy đăng ký chờ' }));
     const confirm = screen.getByRole('button', { name: 'Xác nhận hủy' });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);

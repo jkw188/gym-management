@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '../../api/client';
@@ -100,7 +100,9 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
     const link = await screen.findByRole('link', { name: `${first.memberCode} — ${first.fullName}` });
     expect(link.getAttribute('href')).toBe(`/staff/members/${first.id}`);
     expect(document.querySelector('img')).toBeNull();
-    expect(screen.getByText('GYM: Đang hiệu lực')).toBeTruthy(); expect(screen.getByText('PT: Đã hết hạn')).toBeTruthy();
+    // Giao diện mới: GYM và PT là hai cột riêng "Gói GYM", "Gói PT".
+    const cells = within(link.closest('tr')!).getAllByRole('cell');
+    expect(cells[4].textContent).toBe('Đang hiệu lực'); expect(cells[5].textContent).toBe('Đã hết hạn');
     expect(screen.getByText(/Chưa liên kết tài khoản/)).toBeTruthy();
     expect(screen.getByText(/ngày Việt Nam: 2026-11-09/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
@@ -141,12 +143,13 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
     vi.spyOn(membersApi, 'transactions').mockResolvedValue(pageOf([pending]));
     const { rerender } = render(<MemberHistory id={first.id} tab="memberships" />, { wrapper: MemoryRouter });
     rerender(<MemberHistory id={first.id} tab="transactions" />);
-    expect(await screen.findByText('GD-01 (PT)')).toBeTruthy();
+    const row = (await screen.findByText('GD-01')).closest('tr')!; expect(within(row).getByText('Gói PT')).toBeTruthy();
     await act(async () => finish(pageOf([{ membershipId: first.id, saleId: first.id, kind: 'PT', planName: 'Gói cũ về trễ',
       startDate: '2026-11-01', endDate: '2026-11-30', storedStatus: 'ACTIVE', timeState: 'CURRENT', sessionsQuota: 12, sessionsUsed: 2, transactionStatus: 'SETTLED' }])));
     expect(screen.queryByText(/Gói cũ về trễ/)).toBeNull();
-    expect(screen.getByText('Chờ thanh toán / chưa cấp gói')).toBeTruthy();
-    expect(screen.getByText('Chưa có khoản thu đã xác nhận.')).toBeTruthy(); expect(screen.getByText('Chưa có chứng từ.')).toBeTruthy();
+    expect(within(row).getByText('Chờ thanh toán')).toBeTruthy();
+    // Chưa thu thì chưa có chứng từ: dòng không có nút "Chứng từ".
+    expect(within(row).queryByRole('button', { name: 'Xem chứng từ GD-01' })).toBeNull();
   });
 
   it('paginates histories on server and handles unavailable data with retry', async () => {
@@ -156,10 +159,10 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
       .mockResolvedValue(pageOf([membership], 1, 21));
     render(<MemberHistory id={first.id} tab="memberships" />, { wrapper: MemoryRouter });
     await screen.findByRole('alert');
-    fireEvent.click(screen.getByRole('button', { name: 'Thử lại lịch sử' }));
-    expect(await screen.findByText('Buổi đã dùng: 3/12')).toBeTruthy();
-    expect(screen.getByText(/Đã được thay thế/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử sau' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText('3 / 12 buổi')).toBeTruthy();
+    expect(screen.getByText('Đã thay thế')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Phân trang lịch sử gói' })).getByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(history).toHaveBeenLastCalledWith(first.id, 2, expect.any(AbortSignal)));
   });
 
@@ -173,11 +176,12 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
       <Route path="/admin/members/:id" element={<MemberDetailPage />} />
     </Routes></MemoryRouter>);
     fireEvent.click(await screen.findByRole('tab', { name: 'Quyền lợi' }));
-    expect(await screen.findByText('GYM: Đang hiệu lực')).toBeTruthy();
+    const gymRight = () => within(screen.getByRole('list', { name: 'Quyền lợi theo loại' })).getAllByRole('listitem')[0].textContent;
+    await waitFor(() => expect(gymRight()).toContain('Đang hiệu lực'));
     expect(screen.getByRole('link', { name: 'Về danh sách hội viên' }).getAttribute('href')).toBe('/admin/members');
     read.mockResolvedValue({ ...detail, entitlementSummary: { GYM: ['EXPIRED'], PT: ['NONE'] } });
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới hồ sơ và quyền lợi' }));
-    expect(await screen.findByText('GYM: Đã hết hạn')).toBeTruthy(); expect(write).not.toHaveBeenCalled();
+    await waitFor(() => expect(gymRight()).toContain('Đã hết hạn')); expect(write).not.toHaveBeenCalled();
   });
 
   it('returns from detail to the exact filtered list and page', async () => {
@@ -191,7 +195,7 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
       <Route path="/staff/members/:id" element={<MemberDetailPage />} />
     </Routes></MemoryRouter>);
     fireEvent.click(await screen.findByRole('link', { name: 'Xem hồ sơ' }));
-    expect(await screen.findByText('Chưa liên kết')).toBeTruthy();
+    expect((await screen.findAllByText('Chưa liên kết')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('link', { name: 'Về danh sách hội viên' }));
     expect((screen.getByLabelText('Mã, tên hoặc số điện thoại') as HTMLInputElement).value).toBe('An');
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));

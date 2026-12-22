@@ -289,7 +289,7 @@ describe('US-27 bước 3: trang /member/pt-bookings', () => {
     failNext = null;
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     const mine = await screen.findByRole('region', { name: 'Lịch của tôi' });
-    await waitFor(() => expect(within(mine).getAllByRole('article')).toHaveLength(1));
+    await waitFor(() => expect(within(mine).getAllByRole('row', { name: /^Buổi PT/ })).toHaveLength(1));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

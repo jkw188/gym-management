@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '../../api/client';
@@ -49,7 +49,13 @@ beforeEach(() => {
   });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-const open = async () => { render(<MemoryRouter initialEntries={['/admin/trainers/activity']}><TrainerActivityPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: /Đối chiếu PT/ })); return screen.findByRole('region', { name: 'Đối chiếu PT' }); };
+const open = async () => { render(<MemoryRouter initialEntries={['/admin/trainers/activity']}><TrainerActivityPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: /Đối chiếu PT/ })); return detailDialog(); };
+// Giao diện mới: chi tiết đối chiếu một PT mở trong hộp thoại "Đối chiếu · <tên PT>"; chờ có bảng ca.
+async function detailDialog() {
+  const dialog = await screen.findByRole('dialog', { name: /^Đối chiếu · / });
+  await within(dialog).findByRole('table', { name: 'Ca và chấm công' });
+  return dialog;
+}
 
 describe('US-32 UI', () => {
   it('US-64: xác nhận hỗ trợ, tra cứu rồi gửi lại cùng khóa và tải lại số buổi', async () => {
@@ -74,7 +80,7 @@ describe('US-32 UI', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu' }));
     await screen.findByText('Đã xác nhận hỗ trợ buổi PT.');
     expect(correct.mock.calls[1]).toEqual(first);
-    await screen.findByText(/đã dùng 2 \/ 5/);
+    await screen.findByText(/· 2\/5 buổi/);
     expect(await screen.findByRole('button', { name: 'Rút xác nhận buổi PT' })).toBeTruthy();
   });
   it('US-64: hiển thị lý do server chặn rút xác nhận và giữ trạng thái nguồn', async () => {
@@ -89,44 +95,51 @@ describe('US-32 UI', () => {
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Buổi đã có đánh giá');
     expect(correct).toHaveBeenCalledWith(bookingId, expect.objectContaining({ body: { action: 'REOPEN', version: 4, reason: 'Xác nhận sai buổi tập' } }));
     expect(read).toHaveBeenCalledTimes(2);
-    await screen.findByText(/đã dùng 2 \/ 5/);
+    await screen.findByText(/· 2\/5 buổi/);
   });
   it('TC01/03/05/08: displays independent regions, missing minutes, full timestamps and server totals', async () => {
     const region = await open();
-    expect(within(region).getByRole('region', { name: 'Ca và chấm công' })).toBeTruthy();
-    expect(within(region).getByRole('region', { name: 'Buổi PT' })).toBeTruthy();
-    expect(within(region).getByText('Thời lượng thực: Chưa có dữ liệu hợp lệ')).toBeTruthy();
-    expect(within(region).getByText(/10:00 10\/11\/2026/)).toBeTruthy();
+    // Hai nguồn độc lập: thẻ "Ca và chấm công" và thẻ "Buổi PT".
+    expect(within(region).getByRole('table', { name: 'Ca và chấm công' })).toBeTruthy();
+    expect(within(region).getByText('Chưa có dữ liệu hợp lệ')).toBeTruthy();
     expect(within(region).getByText(/08:00 02\/11\/2026/)).toBeTruthy();
-    expect(within(region).getByText(/MEMBER_MISSING/)).toBeTruthy();
-    await userEvent.click(screen.getByText('Kỳ báo cáo và số liệu chi tiết'));
-    expect(within(screen.getByRole('region', { name: 'Tổng toàn bộ tập lọc' })).getByText(/90 phút/)).toBeTruthy();
+    await userEvent.click(within(region).getByRole('button', { name: /^Buổi PT/ }));
+    const bookings = within(region).getByRole('table', { name: 'Buổi PT' });
+    expect(within(bookings).getByText(/10:00 10\/11\/2026/)).toBeTruthy();
+    expect(within(bookings).getByText(/MEMBER_MISSING/)).toBeTruthy();
+    await userEvent.click(within(region).getByRole('button', { name: 'Đóng' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Số liệu kỳ' }));
+    expect(within(screen.getByRole('dialog', { name: 'Kỳ báo cáo và số liệu chi tiết' })).getByText(/90 phút/)).toBeTruthy();
   });
   it('TC04/08: applies PT/VN-date filters and resets source pagination', async () => {
-    render(<MemoryRouter initialEntries={['/admin/trainers/activity']}><TrainerActivityPage /></MemoryRouter>); await screen.findByText(/Kỳ 2026/);
+    render(<MemoryRouter initialEntries={['/admin/trainers/activity']}><TrainerActivityPage /></MemoryRouter>); await screen.findByRole('button', { name: /^Đối chiếu PT/ });
     await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     fireEvent.change(screen.getByLabelText('Mã PT (tùy chọn)'), { target: { value: trainerId } });
     fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-11-01' } });
     fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-11-30' } });
     await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
-    await screen.findByText(/Kỳ 2026/);
+    await screen.findByRole('button', { name: /^Đối chiếu PT/ });
     const query = new URLSearchParams(calls.at(-1)?.split('?')[1]);
     expect(query.get('trainerId')).toBe(trainerId); expect(query.get('fromDate')).toBe('2026-11-01'); expect(query.get('page')).toBe('1');
     await userEvent.click(screen.getByRole('button', { name: /Đối chiếu PT/ }));
-    const shifts = await screen.findByRole('region', { name: 'Ca và chấm công' });
+    const shifts = await detailDialog();
     await userEvent.click(within(shifts).getByRole('button', { name: 'Trang sau' }));
-    await screen.findByRole('region', { name: 'Ca và chấm công' });
+    await detailDialog();
     const sourceQuery = new URLSearchParams(calls.at(-1)?.split('?')[1]);
     expect(sourceQuery.get('shiftPage')).toBe('2'); expect(sourceQuery.get('bookingPage')).toBe('1');
   });
   it('TC09/11: drills down only to allowlisted GET sources; audit text never becomes a link or HTML', async () => {
     await open();
     await userEvent.click(screen.getByRole('button', { name: 'Xem nguồn ca/chấm công' }));
-    await screen.findByRole('region', { name: 'Chi tiết nguồn' }); expect(calls).toContain(`/work-shifts/${shiftId}/attendance`);
+    const attendance = await screen.findByRole('dialog', { name: `Nguồn chấm công · ${shiftId}` });
+    await within(attendance).findByRole('region', { name: 'Chi tiết nguồn' }); expect(calls).toContain(`/work-shifts/${shiftId}/attendance`);
+    await userEvent.click(within(attendance).getByRole('button', { name: 'Đóng' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Buổi PT/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Xem nguồn buổi PT' }));
     await screen.findByText(/evil/);
     expect(document.querySelector('script')).toBeNull(); expect(calls).toContain(`/admin/pt-bookings/${bookingId}`);
-    expect(screen.getByText(/đã dùng Chưa có dữ liệu/)).toBeTruthy();
+    // Quota chưa có thì hiện "—", không bịa số 0.
+    expect(screen.getByText(/· —\/— buổi/)).toBeTruthy();
     const count = calls.length;
     expect(() => trainerActivityApi.booking('https://evil.test')).toThrow(); expect(calls).toHaveLength(count);
   });
@@ -134,23 +147,26 @@ describe('US-32 UI', () => {
     let release!: () => void; hold = new Promise<void>(resolve => { release = resolve; });
     render(<MemoryRouter initialEntries={['/admin/trainers/activity']}><TrainerActivityPage /></MemoryRouter>); expect(screen.getByText('Đang tải báo cáo...')).toBeTruthy();
     fail = true; await act(async () => { release(); });
-    await screen.findByRole('alert'); expect(screen.queryByText(/90 phút/)).toBeNull();
+    await screen.findByRole('alert'); expect(screen.queryByLabelText('Tổng toàn bộ tập lọc')).toBeNull();
     fail = false; hold = undefined; await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-    await screen.findByText(/90 phút/);
+    const kpi = await screen.findByLabelText('Tổng toàn bộ tập lọc');
+    await waitFor(() => expect(within(kpi).getByText('Tổng ca').nextElementSibling?.textContent).toBe('3'));
   });
   it('TC12: empty response shows no sources or fabricated performance percentage', async () => {
     vi.mocked(apiClient.request).mockResolvedValueOnce({ ...list, items: [], total: 0, totalPages: 0,
       summary: Object.fromEntries(Object.keys(summary).map(key => [key, 0])) });
     render(<MemoryRouter initialEntries={['/admin/trainers/activity']}><TrainerActivityPage /></MemoryRouter>);
     await screen.findByText('Không có PT hoặc nguồn phù hợp.');
-    expect(screen.getByText('0 bản ghi; trang 0/0')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Đối chiếu PT' })).toBeNull();
+    const pager = screen.getByRole('navigation', { name: 'Phân trang đối chiếu PT' });
+    expect(within(pager).queryByRole('button', { name: 'Trang 2' })).toBeNull();
+    expect(within(pager).getByRole('button', { name: 'Trang sau' })).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('dialog', { name: /^Đối chiếu/ })).toBeNull();
     expect(document.body.textContent).not.toContain('0%');
   });
   it('TC09/12: refresh reloads committed sources and account change immediately clears old data', async () => {
     await open(); const previousCalls = calls.length;
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại dữ liệu' }));
-    await screen.findByRole('region', { name: 'Đối chiếu PT' }); expect(calls.length).toBeGreaterThan(previousCalls);
+    await detailDialog(); expect(calls.length).toBeGreaterThan(previousCalls);
     act(() => { snapshot = { status: 'anonymous', user: null }; subscribers.forEach(listener => listener()); });
     expect(screen.queryByText(/90 phút/)).toBeNull(); expect(screen.queryByText(/ngừng hoạt động —/)).toBeNull();
   });

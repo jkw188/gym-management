@@ -27,8 +27,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
 async function ready() {
   const user = userEvent.setup(); render(<PaymentReviewForm transaction={transaction} />);
-  await user.type(screen.getByLabelText('Số tiền đối chiếu (VND)'), '300000');
-  await user.type(screen.getByLabelText('Căn cứ kiểm tra thực tế'), 'Đã đếm đủ tiền mặt thực nhận');
+  await user.type(screen.getByLabelText('Số tiền đối chiếu (VND) *'), '300000');
+  await user.type(screen.getByLabelText('Căn cứ kiểm tra thực tế *'), 'Đã đếm đủ tiền mặt thực nhận');
   await user.click(screen.getByLabelText('Tôi đã thực đếm số tiền nhận.'));
   await user.click(screen.getByRole('button', { name: 'Kiểm tra đối chiếu' }));
   await screen.findByRole('button', { name: 'Xác nhận thu tiền' });
@@ -48,12 +48,12 @@ describe('US22 explicit confirmation and safe recovery', () => {
     await accept(user);
     fireEvent.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu' }));
     expect(paymentsApi.confirm).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText('Số tiền đối chiếu (VND)').matches(':disabled')).toBe(true);
+    expect(screen.getByLabelText('Số tiền đối chiếu (VND) *').matches(':disabled')).toBe(true);
     expect(sessionStorage.length).toBe(1);
     await act(async () => finish(settled));
-    expect(await screen.findByText('Đã xác nhận khoản thu')).toBeTruthy();
-    expect(screen.getByText(/Kỳ gói thực tế: 2026-11-14 – 2026-12-13/)).toBeTruthy();
-    expect(screen.getByText('Thông báo đã được lưu.')).toBeTruthy();
+    expect(await screen.findByText(/Đã xác nhận khoản thu/)).toBeTruthy();
+    expect(screen.getByText('Kỳ gói thực tế').nextElementSibling?.textContent).toBe('2026-11-14 – 2026-12-13');
+    expect(screen.getByText(/lưu thông báo/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Xem chứng từ' }));
     expect(await screen.findByText(/Tên lúc thu/)).toBeTruthy(); expect(screen.getByText(/Điều khoản gốc/)).toBeTruthy();
     expect(sessionStorage.length).toBe(0);
@@ -66,21 +66,21 @@ describe('US22 explicit confirmation and safe recovery', () => {
     const first = vi.mocked(paymentsApi.confirm).mock.calls[0];
     expect(screen.getByText(/Chưa xác định kết quả hệ thống/)).toBeTruthy();
     cleanup(); render(<PaymentReviewForm transaction={transaction} />);
-    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả xác nhận' }));
+    await user.click(await screen.findByRole('button', { name: 'Tra cứu kết quả' }));
     await screen.findByText(/Chưa thấy kết quả theo khóa/);
     expect(paymentsApi.confirm).toHaveBeenCalledTimes(1);
     expect(paymentsApi.operation).toHaveBeenCalledWith(first[2]);
-    expect(screen.getByLabelText('Số tiền đối chiếu (VND)').matches(':disabled')).toBe(true);
+    expect(screen.getByLabelText('Số tiền đối chiếu (VND) *').matches(':disabled')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu' }));
-    await screen.findByText('Đã xác nhận khoản thu');
+    await screen.findByText(/Đã xác nhận khoản thu/);
     expect(vi.mocked(paymentsApi.confirm).mock.calls[1]).toEqual(first);
   });
 
   it('TC16: unknown commit can be recovered by GET operation without resubmitting a payment', async () => {
     vi.mocked(paymentsApi.confirm).mockRejectedValueOnce(new ApiError('Chưa xác định', 503, undefined, undefined, undefined, 'OPERATION_OUTCOME_UNKNOWN'));
     const user = await ready(); await accept(user); await screen.findByRole('alert');
-    await user.click(screen.getByRole('button', { name: 'Tra cứu kết quả xác nhận' }));
-    await screen.findByText('Đã xác nhận khoản thu');
+    await user.click(screen.getByRole('button', { name: 'Tra cứu kết quả' }));
+    await screen.findByText(/Đã xác nhận khoản thu/);
     expect(paymentsApi.confirm).toHaveBeenCalledTimes(1); expect(sessionStorage.length).toBe(0);
   });
 
@@ -88,22 +88,22 @@ describe('US22 explicit confirmation and safe recovery', () => {
     vi.mocked(paymentsApi.confirm).mockRejectedValueOnce(new ApiError('Trùng mã', 409, undefined, undefined, undefined, 'PAYMENT_REFERENCE_USED'));
     const user = await ready();
     await user.selectOptions(screen.getByLabelText('Phương thức'), 'TRANSFER');
-    await user.type(screen.getByLabelText('Mã tài khoản nhận đã cấu hình'), 'GYM_MAIN');
-    await user.type(screen.getByLabelText('Tham chiếu ngân hàng thực tế'), 'AbC-01');
-    await user.type(screen.getByLabelText('Thời điểm báo có (ISO8601 kèm múi giờ)'), '2026-11-14T10:00:00+07:00');
+    await user.type(screen.getByLabelText('Mã tài khoản nhận *'), 'GYM_MAIN');
+    await user.type(screen.getByLabelText('Tham chiếu ngân hàng *'), 'AbC-01');
+    await user.type(screen.getByLabelText('Thời điểm báo có (ISO8601) *'), '2026-11-14T10:00:00+07:00');
     await user.click(screen.getByLabelText(/Tôi đã kiểm tra báo có thực tế/));
     await user.click(screen.getByRole('button', { name: 'Kiểm tra đối chiếu' }));
     await screen.findByRole('button', { name: 'Xác nhận thu tiền' }); await accept(user);
     expect(await screen.findByText(/không tự đổi mã để vượt xung đột/)).toBeTruthy();
-    expect((screen.getByLabelText('Tham chiếu ngân hàng thực tế') as HTMLInputElement).value).toBe('AbC-01');
+    expect((screen.getByLabelText('Tham chiếu ngân hàng *') as HTMLInputElement).value).toBe('AbC-01');
     expect(screen.queryByRole('button', { name: 'Xác nhận thu tiền' })).toBeNull(); expect(sessionStorage.length).toBe(0);
   });
 
   it('TC17: reading invoice failure after settlement does not invalidate successful payment or notification state', async () => {
     vi.mocked(paymentsApi.invoice).mockRejectedValueOnce(new ApiError('Lỗi tải chứng từ', 503));
-    const user = await ready(); await accept(user); await screen.findByText('Đã xác nhận khoản thu');
+    const user = await ready(); await accept(user); await screen.findByText(/Đã xác nhận khoản thu/);
     await user.click(screen.getByRole('button', { name: 'Xem chứng từ' })); await screen.findByRole('alert');
-    expect(screen.getByText('Đã xác nhận khoản thu')).toBeTruthy(); expect(screen.getByText('Thông báo đã được lưu.')).toBeTruthy();
+    expect(screen.getByText(/Đã xác nhận khoản thu/)).toBeTruthy(); expect(screen.getByText(/lưu thông báo/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Tải lại chứng từ' })); await screen.findByText(/Tên lúc thu/);
     expect(paymentsApi.confirm).toHaveBeenCalledTimes(1);
   });

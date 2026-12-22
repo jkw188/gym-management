@@ -149,7 +149,8 @@ describe('US-17 bước 3: trang /member/memberships', () => {
     expect(within(region('Lịch sử gói')).getByRole('article', { name: 'GYM tháng trước' })).toBeDefined();
     const pending = within(region('Giao dịch chờ xác nhận')).getByRole('article', { name: 'PT 10 buổi chờ thu' });
     expect(within(pending).getByText(/Chờ xác nhận thu/)).toBeDefined();
-    // Gói chờ thu không được hiện như gói đang có (F02).
+    // Gói chờ thu không được hiện như gói đang có (F02). Giao diện mới chỉ hiện một nhóm mỗi lúc: quay lại "Đang hiệu lực".
+    await userEvent.click(screen.getByRole('button', { name: 'Đang hiệu lực' }));
     expect(within(region('Gói hiện hành')).queryByText('PT 10 buổi chờ thu')).toBeNull();
     expect(within(region('Gói hiện hành')).queryByText('GYM tháng sau')).toBeNull();
   });
@@ -257,7 +258,7 @@ describe('US-17 bước 3: trang /member/memberships', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lịch sử mua' }));
     const purchase = await within(await screen.findByRole('region', { name: 'Lịch sử mua' })).findByRole('row', { name: 'GYM 1 tháng' });
 
-    await userEvent.click(within(purchase).getByRole('button', { name: 'Xem giao dịch' }));
+    await userEvent.click(within(purchase).getByRole('button', { name: /^Xem giao dịch/ }));
     expect(await screen.findByText(/GD-2026-0001/)).toBeDefined();
     expect(screen.getAllByText(/1\.500\.000/).length).toBeGreaterThan(0);
 

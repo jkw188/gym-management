@@ -286,10 +286,13 @@ describe('shared navigation', () => {
   it.each([
     ['MEMBER', 'goi tap cua toi', 'Gói tập của tôi', '/member/memberships'],
     ['TRAINER', 'ca lam viec', 'Ca làm việc', '/trainer/shifts'],
-  ] as const)('opens a permitted page from the %s search bar', async (role, keyword, label, path) => {
+  ] as const)('opens a permitted page from the %s workspace menu', async (role, _keyword, label, path) => {
+    // Từ giao diện 18/12, Member/PT dùng thanh tab "Menu chức năng" (không còn ô "Tìm trang");
+    // trang chủ /member là trang công khai nên test bắt đầu ở trang hồ sơ của vai trò.
     mockAuth({ status: 'authenticated', user: { ...user, roleCode: role } });
-    render(<MemoryRouter initialEntries={[rolePaths[role]]}><AuthProvider>
-      <AppLayout><Routes><Route path={rolePaths[role]} element={<h1>Trang chính</h1>} />
+    const start = `${rolePaths[role]}/profile`;
+    render(<MemoryRouter initialEntries={[start]}><AuthProvider>
+      <AppLayout><Routes><Route path={start} element={<h1>Trang chính</h1>} />
         <Route path={path} element={<h1>{label}</h1>} /></Routes></AppLayout>
     </AuthProvider></MemoryRouter>);
 
@@ -297,8 +300,8 @@ describe('shared navigation', () => {
     const link = within(nav).getByRole('link', { name: label });
     expect(link.getAttribute('href')).toBe(path);
     expect(within(nav).queryByRole('link', { name: 'Quản lý tài khoản' })).toBeNull();
-    const browser = userEvent.setup();
-    await browser.type(screen.getByRole('searchbox', { name: 'Tìm trang' }), `${keyword}{Enter}`);
+    expect(link.getAttribute('aria-current')).toBeNull();
+    await userEvent.setup().click(link);
     expect(screen.getByRole('heading', { name: label })).toBeDefined();
     expect(link.getAttribute('aria-current')).toBe('page');
   });

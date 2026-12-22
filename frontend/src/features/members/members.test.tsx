@@ -29,8 +29,8 @@ async function verifiedPage() {
   const user = await createdPage();
   await user.click(screen.getByRole('button', { name: 'Tìm chính xác số điện thoại' }));
   await user.click(await screen.findByRole('radio'));
-  await user.selectOptions(screen.getByLabelText('Cách đối chiếu'), 'IN_PERSON_ACCOUNT');
-  await user.type(screen.getByLabelText('Ghi nhận đối chiếu'), 'Đối chiếu tài khoản trực tiếp tại quầy');
+  await user.selectOptions(screen.getByLabelText('Cách đối chiếu *'), 'IN_PERSON_ACCOUNT');
+  await user.type(screen.getByLabelText('Ghi nhận đối chiếu (10–500 ký tự) *'), 'Đối chiếu tài khoản trực tiếp tại quầy');
   await user.click(screen.getByRole('checkbox'));
   return user;
 }
@@ -95,8 +95,8 @@ describe('US-09 AC04 / TC15: separate create/link with recoverable intentions', 
     expect((await screen.findByRole('radio') as HTMLInputElement).checked).toBe(false);
     expect((screen.getByRole('button', { name: 'Xác nhận liên kết' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('radio'));
-    await user.selectOptions(screen.getByLabelText('Cách đối chiếu'), 'IN_PERSON_DOCUMENT');
-    await user.type(screen.getByLabelText('Ghi nhận đối chiếu'), 'Đối chiếu giấy tờ trực tiếp tại quầy');
+    await user.selectOptions(screen.getByLabelText('Cách đối chiếu *'), 'IN_PERSON_DOCUMENT');
+    await user.type(screen.getByLabelText('Ghi nhận đối chiếu (10–500 ký tự) *'), 'Đối chiếu giấy tờ trực tiếp tại quầy');
     expect(link).not.toHaveBeenCalled();
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Xác nhận liên kết' }));
@@ -124,7 +124,7 @@ describe('US-09 AC04 / TC15: separate create/link with recoverable intentions', 
     await user.click(screen.getByRole('button', { name: 'Xác nhận liên kết' }));
     await screen.findByRole('alert');
     expect(screen.getByText(member.memberCode)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Tra cứu kết quả / thử lại cùng khóa' }));
+    await user.click(screen.getByRole('button', { name: 'Tra cứu / thử lại cùng khóa' }));
     await screen.findByText('Đã liên kết');
     expect(screen.queryByText(candidate.id)).toBeNull();
     expect(lookup).toHaveBeenCalledWith('MEMBER_LINK', link.mock.calls[0][2]); expect(link).toHaveBeenCalledTimes(1);

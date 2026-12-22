@@ -27,10 +27,10 @@ async function fillReturn() {
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận nhận hàng' }));
 }
 async function fillPayout() {
-  fireEvent.change(screen.getByLabelText('Bằng chứng đối soát'), { target: { value: 'Đã kiểm tra phiếu chi thực tế' } });
-  fireEvent.change(screen.getByLabelText('Thời điểm thực chi (giờ Việt Nam)'), { target: { value: '2026-11-17T09:00' } });
-  fireEvent.change(screen.getByLabelText('Số phiếu chi'), { target: { value: 'PC-0001' } });
-  await userEvent.click(screen.getByLabelText('Đã xác minh tiền được trả thật, chứng từ chưa dùng khoản khác'));
+  fireEvent.change(screen.getByLabelText('Bằng chứng đối soát (10–500 ký tự) *'), { target: { value: 'Đã kiểm tra phiếu chi thực tế' } });
+  fireEvent.change(screen.getByLabelText('Thời điểm thực chi (VN) *'), { target: { value: '2026-11-17T09:00' } });
+  fireEvent.change(screen.getByLabelText('Số phiếu chi *'), { target: { value: 'PC-0001' } });
+  await userEvent.click(screen.getByLabelText('Đã xác minh tiền được trả thật, chứng từ chưa dùng cho khoản khác'));
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }));
 }
 describe('US46 UI', () => {
@@ -70,6 +70,9 @@ describe('US46 UI', () => {
     await screen.findByText(/Còn trả: 1\/2/);
     expect(screen.getByLabelText('ID đơn gốc')).toHaveProperty('value', id);
     expect(find).toHaveBeenCalledWith(id, expect.any(AbortSignal));
+    // Giao diện mới: lịch sử nằm ở thẻ "Lịch sử", mở thẻ mới tải (vẫn lọc theo đơn từ liên kết).
+    await userEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
+    await waitFor(() => expect(history).toHaveBeenCalled());
     expect(history).toHaveBeenCalledWith(expect.objectContaining({ orderId: id }), expect.any(AbortSignal));
   });
   it('routes only Staff/Admin to returns', () => {
@@ -80,7 +83,7 @@ describe('US46 UI', () => {
   it('receives actual condition with snapshot version, keeps goods and money wording separate', async () => {
     vi.spyOn(returnsApi, 'list').mockResolvedValue({ items: [], total: 0, totalPages: 0 }); vi.spyOn(returnsApi, 'eligibility').mockResolvedValue(eligibility);
     const send = vi.spyOn(apiClient, 'request').mockResolvedValue({ returnId: id, refundId, amount: '25000', refundState: 'PENDING', movementIds: [], orderVersion: 4 });
-    render(<MemoryRouter initialEntries={['/staff/returns']}><ReturnsPage /></MemoryRouter>); await screen.findByText('Chưa có phiếu trả phù hợp.'); await fillReturn();
+    render(<MemoryRouter initialEntries={['/staff/returns']}><ReturnsPage /></MemoryRouter>); await screen.findByLabelText('ID đơn gốc'); await fillReturn();
     await screen.findByText('Đã nhận hàng trả. Khoản hoàn được đối soát và xác minh thực chi riêng.');
     expect(screen.getByRole('link', { name: 'Mở nghĩa vụ hoàn tiền' }).getAttribute('href')).toBe(`/staff/refunds?refundId=${refundId}`);
     expect(send).toHaveBeenCalledOnce(); const input = send.mock.calls[0][1]!;
@@ -108,7 +111,7 @@ describe('US46 UI', () => {
     vi.spyOn(apiClient, 'getSnapshot').mockImplementation(() => auth);
     vi.spyOn(apiClient, 'subscribe').mockImplementation(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; });
     vi.spyOn(returnsApi, 'list').mockResolvedValue({ items: [], total: 0, totalPages: 0 }); vi.spyOn(returnsApi, 'eligibility').mockResolvedValue(eligibility);
-    render(<MemoryRouter initialEntries={['/staff/returns']}><ReturnsPage /></MemoryRouter>); await screen.findByText('Chưa có phiếu trả phù hợp.');
+    render(<MemoryRouter initialEntries={['/staff/returns']}><ReturnsPage /></MemoryRouter>); await screen.findByLabelText('ID đơn gốc');
     fireEvent.change(screen.getByLabelText('ID đơn gốc'), { target: { value: id } }); await userEvent.click(screen.getByRole('button', { name: 'Tìm đơn gốc' })); await screen.findByText(/Còn trả: 1\/2/);
     fireEvent.change(screen.getByLabelText('Tình trạng SKU1'), { target: { value: 'Nội dung chỉ nhân viên cũ thấy' } });
     act(() => { actor = 'new'; auth = { ...auth, user: { ...auth.user, id: actor } }; listeners.forEach(listener => listener()); });
