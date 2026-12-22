@@ -123,7 +123,7 @@ Truy vết nghiệm thu giữ nguyên mã US-01:
 
 | AC | TC và bằng chứng tự động |
 | --- | --- |
-| US-01-AC01 | TC01–02: `backend/test/registration.integration-spec.ts`, tạo đúng account, không sinh hồ sơ/phiên; login/me thật qua US-02 |
+| US-01-AC01 | TC01–02: `backend/test/registration-request-code.integration-spec.ts`, `backend/test/registration-confirm.integration-spec.ts`, tạo đúng account, không sinh hồ sơ/phiên; login/me thật qua US-02 |
 | US-01-AC02 | TC03–05: DTO/field cấm, Unicode, email rỗng/null, hash Argon2id/giữ khoảng trắng, response/log an toàn |
 | US-01-AC03 | TC06–09: phone/email chuẩn hóa, hai POST đồng thời, hồ sơ ngoại tuyến thiếu/null account_id, quầy ghi sau bước kiểm tra không tự liên kết |
 | US-01-AC04 | TC10–13: role thiếu, lỗi insert MongoDB và mất kết nối thật, limiter riêng/Retry-After; `frontend/src/features/auth/registration.test.tsx` kiểm form/focus/bàn phím/pending/lỗi mạng/chuyển login |

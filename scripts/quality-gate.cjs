@@ -40,7 +40,8 @@ const steps = [
 ];
 const requiredTests = {
   'unit.json': ['backend/test/foundation.spec.ts', 'backend/test/auth.spec.ts', 'backend/test/users.spec.ts', 'backend/test/test-database.spec.ts'],
-  'integration.json': ['foundation', 'registration', 'auth', 'logout', 'profile', 'users', 'account-security', 'access-roles']
+  'integration.json': ['foundation', 'registration-codes', 'registration-request-code', 'registration-request-code-no-pepper',
+    'registration-request-code-standalone', 'registration-confirm', 'auth', 'logout', 'profile', 'users', 'account-security', 'access-roles']
     .map(name => `backend/test/${name}.integration-spec.ts`),
   'frontend.json': ['auth/auth', 'auth/registration', 'auth/logout', 'profile/profile', 'users/users', 'users/account-status', 'users/account-role']
     .map(name => `frontend/src/features/${name}.test.tsx`),
