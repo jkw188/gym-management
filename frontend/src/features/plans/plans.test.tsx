@@ -81,6 +81,21 @@ describe('US-12 TC15: catalog and forms', () => {
     expect(input.value).toBe('500000'); expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Mã tra cứu: req-12')).toBeTruthy();
   });
+  it('TC_QT05: stopping an existing plan sends only fields accepted by PATCH', async () => {
+    const request = vi.spyOn(apiClient, 'requestOnce').mockResolvedValue({ plan: { ...gym, status: 'INACTIVE' }, changed: true });
+    const saved = vi.fn();
+    const user = userEvent.setup();
+    render(<PlanForm initial={gym} onClose={vi.fn()} onSaved={saved} />);
+    await user.selectOptions(screen.getByLabelText('Trạng thái gói'), 'INACTIVE');
+    await user.click(screen.getByRole('button', { name: 'Lưu gói' }));
+    expect(request.mock.calls[0][0]).toBe(`/admin/plans/${gym.id}`);
+    expect(request.mock.calls[0][1]?.method).toBe('PATCH');
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({
+      name: gym.name, durationDays: gym.durationDays, sessionsQuota: gym.sessionsQuota,
+      price: gym.price, benefits: gym.benefits, status: 'INACTIVE', version: gym.version,
+    });
+    expect(saved).toHaveBeenCalledOnce();
+  });
   it('409 keeps draft until explicit reload; immutable code/kind omitted from PATCH', async () => {
     const update = vi.spyOn(plansApi, 'update').mockRejectedValue(new ApiError('Dữ liệu đã thay đổi', 409, undefined, undefined, undefined, 'VERSION_CONFLICT'));
     const detail = vi.spyOn(plansApi, 'detail').mockResolvedValue({ ...gym, name: 'Tên mới từ server', version: 1 });

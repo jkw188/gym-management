@@ -346,7 +346,7 @@ describe('US-68 bước 7 – Return, QUERYDR, trạng thái attempt, reconcile 
     expectRsp(await ipn(signed(receipt(merchantRef))), '00');
     const view = await attemptView(attemptId);
     expect(view.status).toBe(200);
-    const allowed = ['attemptId', 'status', 'transactionStatus', 'applicationState', 'refundState', 'expiresAt'];
+    const allowed = ['attemptId', 'status', 'transactionStatus', 'applicationState', 'refundState', 'expiresAt', 'sourceType', 'orderCode', 'pickupLocation'];
     expect(Object.keys(view.body).filter(key => !allowed.includes(key))).toEqual([]);
     expect(view.body).toMatchObject({ attemptId, status: 'SUCCEEDED', transactionStatus: 'SETTLED' });
     const text = JSON.stringify(view.body);

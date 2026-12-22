@@ -59,6 +59,11 @@ export class RefundPaymentDto {
   @ApiProperty({ nullable: true, type: String }) verifiedAt!: string | null;
   @ApiProperty({ nullable: true, type: String }) evidenceNote!: string | null;
 }
+export class RefundGatewaySummaryDto {
+  @ApiProperty() open!: number;
+  @ApiProperty() failed!: number;
+}
+
 export class RefundDetailDto extends RefundSummaryDto {
   @ApiProperty() obligationKey!: string;
   @ApiProperty({ nullable: true, type: Object }) payoutEvidence!: Record<string, unknown> | null;
@@ -73,6 +78,7 @@ export class RefundDetailDto extends RefundSummaryDto {
   @ApiProperty({ nullable: true, type: String }) cancellationReason!: string | null;
   @ApiProperty({ nullable: true, type: String }) cancelledAt!: string | null;
   @ApiProperty({ nullable: true, type: RefundPaymentDto }) payment!: RefundPaymentDto | null;
+  @ApiProperty({ nullable: true, type: RefundGatewaySummaryDto }) vnpay!: RefundGatewaySummaryDto | null;
 }
 export class RefundPageDto {
   @ApiProperty() asOf!: string;

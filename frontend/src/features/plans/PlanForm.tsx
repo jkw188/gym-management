@@ -31,8 +31,8 @@ export function PlanForm({ initial, onClose, onSaved }: { initial?: Plan; onClos
     busy.current = true; setPending(true); setError(null); setNotice('');
     try {
       if (plan) {
-        const { code: _code, kind: _kind, ...mutable } = draft;
-        await plansApi.update(plan.id, { ...mutable, status, version: plan.version });
+        const { name, durationDays, sessionsQuota, price, benefits } = draft;
+        await plansApi.update(plan.id, { name, durationDays, sessionsQuota, price, benefits, status, version: plan.version });
       } else await plansApi.create(draft);
       onSaved();
     } catch (failure) {
