@@ -136,7 +136,9 @@ export function StockDocumentEditor({ initial, onClose, onChanged, issue = false
                   <td>{item.quantity}</td>
                   <td>{stockMoney(item.unitCost)}</td>
                   <td><strong>{stockMoney(item.lineTotalCost)}</strong></td>
-                  <td>{m ? <><strong>#{m.sequence}</strong> · {m.beforeOnHand} → <strong>{m.afterOnHand}</strong> ({m.onHandDelta > 0 ? `+${m.onHandDelta}` : m.onHandDelta})</> : '—'}</td>
+                  {/* US-36 luồng UI, US-38-TC12: movement phải truy về đúng phiếu nguồn (mã phiếu + mã movement). */}
+                  <td>{m ? <><strong>#{m.sequence}</strong> · {m.beforeOnHand} → <strong>{m.afterOnHand}</strong> ({m.onHandDelta > 0 ? `+${m.onHandDelta}` : m.onHandDelta})
+                    <small className="jk-table-date">Nguồn: {m.sourceCode} · <code>{m.id}</code></small></> : '—'}</td>
                 </tr>;
               })}
               {totalPages > 1 && <PuzzlerBlanks columns={5} count={pageSize - visibleItems.length} />}
@@ -179,7 +181,7 @@ export function StockDocumentEditor({ initial, onClose, onChanged, issue = false
               <div className="gm-form-field gm-form-wide"><input value={q} onChange={event => { setQ(event.target.value); setPage(1); }} maxLength={120} placeholder="Lọc nhanh SKU hoặc tên sản phẩm..." aria-label="Tìm SKU hoặc tên" /></div>
               <div className="gm-form-field gm-form-wide">
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <select value={picked} onChange={event => setPicked(event.target.value)} disabled={pickerLoading || Boolean(pickerError)}>
+                  <select aria-label="Chọn SKU" value={picked} onChange={event => setPicked(event.target.value)} disabled={pickerLoading || Boolean(pickerError)}>
                     <option value="">{pickerLoading ? 'Đang tải SKU…' : issue ? 'Chọn hàng xuất ngoài bán' : 'Chọn hàng thực nhận'}</option>
                     {options?.items.map(option => <option key={option.id} value={option.id} disabled={lines.some(line => line.productId === option.id) || (issue && option.inventoryState !== 'VALID')}>
                       {option.sku} · {option.name}{!option.effectiveActive ? ' (Ngừng bán)' : ''}{option.inventoryState !== 'VALID' ? ' (Lỗi kho)' : ''}
@@ -207,6 +209,8 @@ export function StockDocumentEditor({ initial, onClose, onChanged, issue = false
                 <div className="gm-stock-line-title">
                   <strong>{line.sku}</strong>
                   <small>{line.name}{line.inactiveWarning ? ' · Ngừng bán' : ''}</small>
+                  {/* US-36-F01: SKU ngừng bán vẫn nhập/xuất được nhưng phải có cảnh báo rõ. */}
+                  {line.inactiveWarning && <small>{issue ? 'Hàng hoặc danh mục ngừng bán vẫn được xuất ngoài bán khi kho hợp lệ.' : 'Hàng hoặc danh mục đang ngừng bán. Nhập kho không tự bật bán lại.'}</small>}
                 </div>
                 <label>SL<input required type="number" min={1} max={issue ? 999 : 1000000} step={1} value={line.quantity} aria-label={`Số lượng ${line.sku}`} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, quantity: event.target.value } : item))} /></label>
                 <label>{issue ? 'Giá ghi nhận' : 'Đơn giá ₫'}<input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={line.unitCost} aria-label={`${issue ? 'Giá ghi nhận VND' : 'Giá nhập VND'} ${line.sku}`} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, unitCost: event.target.value } : item))} /></label>
