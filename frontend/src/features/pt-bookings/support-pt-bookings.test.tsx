@@ -127,13 +127,13 @@ async function search(status?: string) {
 }
 async function openDetail() {
   const results = await search();
-  await userEvent.click(within(await within(results).findByRole('row', { name: /^Buổi PT/ })).getByRole('button', { name: 'Chi tiết' }));
+  await userEvent.click(within(await within(results).findByRole('row', { name: /^Buổi PT/ })).getByRole('button', { name: /^Chi tiết buổi PT/ }));
   return screen.findByRole('region', { name: 'Chi tiết lịch PT' });
 }
 async function openCancel(reason = REASON) {
   const detail = await openDetail();
   await userEvent.click(within(detail).getByRole('button', { name: 'Hủy hỗ trợ' }));
-  fireEvent.change(await within(detail).findByLabelText('Lý do hủy'), { target: { value: reason } });
+  fireEvent.change(await within(detail).findByLabelText('Lý do hủy (10–500 ký tự) *'), { target: { value: reason } });
   return detail;
 }
 const confirmButton = (scope: HTMLElement) => within(scope).getByRole('button', { name: 'Xác nhận hủy' }) as HTMLButtonElement;
@@ -261,7 +261,7 @@ describe('US-29 bước 3: trang hỗ trợ /staff/pt-bookings', () => {
     await userEvent.click(confirmButton(detail));
 
     expect(await screen.findByRole('alert')).toBeDefined();
-    expect(within(detail).getByLabelText('Lý do hủy')).toBeDefined();
+    expect(within(detail).getByLabelText('Lý do hủy (10–500 ký tự) *')).toBeDefined();
     expect(posts).toHaveLength(1);
     await userEvent.click(confirmButton(detail));
     await waitFor(() => expect(posts).toHaveLength(2));
