@@ -8,6 +8,7 @@ import { validateObjectId } from '../../common/utils/normalization';
 import { fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
 import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
 import { Payment } from '../payments/schemas/payment.schema';
+import { RefundGatewayCheckRepository, usesVnpayRefund } from './refund-gateway-check.repository';
 import { Refund } from './refund.schema';
 import { RefundQueryDto } from './refunds.dto';
 import { RefundAttempt } from './refund-attempt.schema';
@@ -16,7 +17,8 @@ const inconsistent = () => new ApplicationError(409, 'REFUND_INTEGRITY_ERROR', '
 @Injectable()
 export class RefundsService {
   constructor(@InjectConnection() private readonly connection: Connection, @InjectModel('Refund') readonly refunds: Model<Refund>,
-    private readonly transactions: TransactionRunner, private readonly clock: ServerClock) {}
+    private readonly transactions: TransactionRunner, private readonly clock: ServerClock,
+    private readonly gatewayChecks: RefundGatewayCheckRepository) {}
 
   // The caller owns the transaction gate. FAILED remains an outstanding obligation; it is never replaced.
   async cancellation(orderId: Types.ObjectId, payment: Payment, now: Date, actorId: Types.ObjectId | undefined, session: ClientSession) {
@@ -94,6 +96,7 @@ export class RefundsService {
       // US-68-D04, D13, TC10: refund GYM/PT không có order_id thì không tra bảng orders.
       const order = row.order_id ? await this.connection.db!.collection('orders').findOne({ _id: row.order_id }, { session }) : null;
       const attempts = await this.connection.db!.collection<RefundAttempt>('refund_attempts').find({ refund_id: row._id }, { session }).sort({ occurred_at: -1, _id: -1 }).toArray();
+      const vnpay = usesVnpayRefund(row.reason, payment?.method) ? await this.gatewayChecks.summary(target, session) : null;
       return { ...this.map(row), createdBy: row.created_by ? String(row.created_by) : null, actorType: row.actor_type,
         obligationKey: row.obligation_key, payoutEvidence: row.payout_evidence ?? null, failureReason: row.failure_code ?? null,
         verifiedBy: row.verified_by ? String(row.verified_by) : null, verifiedAt: row.verified_at?.toISOString() ?? null,
@@ -101,6 +104,7 @@ export class RefundsService {
           actorId: String(attempt.actor_id), occurredAt: attempt.occurred_at.toISOString(), evidenceNote: attempt.evidence_note,
           failureReason: attempt.failure_reason ?? null, method: attempt.method ?? null, payoutEvidence: attempt.payout_evidence ?? null, paidOutAt: attempt.paid_out_at?.toISOString() ?? null })), asOf: this.clock.now().toISOString(),
         orderCode: order?.code ?? null, cancellationReason: order?.cancellation_reason ?? null, cancelledAt: order?.cancelled_at?.toISOString() ?? null,
+        vnpay,
         payment: payment ? { id: String(payment._id), transactionId: String(payment.transaction_id), method: payment.method,
           amount: fromVndDecimal(payment.amount), status: payment.status, reference: payment.reference, receiptPurpose: payment.receipt_purpose ?? 'ORDER_SETTLEMENT',
           paidAt: payment.paid_at?.toISOString() ?? null, verifiedAt: payment.verified_at?.toISOString() ?? null, evidenceNote: payment.evidence_note ?? null } : null };

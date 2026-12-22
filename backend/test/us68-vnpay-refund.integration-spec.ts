@@ -205,6 +205,8 @@ describe('US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({ status: 'UNKNOWN', refundStatus: 'PENDING' });
     expect((await refundDoc(refundId)).status).toBe('PENDING');
+    const detail = await request(server()).get(`/api/refunds/${refundId}`).set('Authorization', `Bearer ${world.tokens.STAFF}`).expect(200);
+    expect(detail.body.vnpay).toEqual({ open: 1, failed: 0 });
   });
 
   // ---------- TC22 + D22: không gửi lệnh mới khi lệnh cũ chưa rõ ----------
@@ -226,6 +228,8 @@ describe('US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     const { refundId } = await gatewayRefund();
     answer = async body => refundResponse(body, { vnp_ResponseCode: '94', vnp_TransactionStatus: '' });
     expect((await vnpayRefund(refundId)).body.status).toBe('FAILED');
+    const detail = await request(server()).get(`/api/refunds/${refundId}`).set('Authorization', `Bearer ${world.tokens.STAFF}`).expect(200);
+    expect(detail.body.vnpay).toEqual({ open: 0, failed: 1 });
     answer = async body => refundResponse(body);
     const again = await vnpayRefund(refundId);
     expect(again.status).toBe(201);

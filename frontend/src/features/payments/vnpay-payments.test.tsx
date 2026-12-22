@@ -18,7 +18,7 @@
 //       applicationState UNAPPLIED → "chưa được áp dụng" + refundState PENDING → "Chờ hoàn tiền";
 //       thiếu `attempt` hoặc 404 → "Không tìm thấy lần thanh toán"; lỗi mạng → "Chưa xác minh được" (F11: không báo thất bại).
 //   src/features/payments/ReconciliationQueuePage.tsx: export function ReconciliationQueuePage() – route /staff/payment-attempts
-//     - tiêu đề h2 "Hàng đợi đối soát VNPay", nhãn "Sandbox"; mỗi attempt là <article aria-label={attemptId}> có số tiền dạng 500.000,
+//     - tiêu đề h2 "Hàng đợi đối soát VNPay", nhãn "Sandbox"; mỗi attempt là một dòng có số tiền dạng 500.000,
 //       nhãn case AMOUNT_MISMATCH "Lệch số tiền", LATE_PAYMENT "Tiền đến muộn", reconciliationState MANUAL "Cần xử lý tay";
 //       nút "Đối soát" → POST reconcile (Idempotency-Key) rồi tải lại hàng đợi; rỗng → "Không có lần thanh toán cần đối soát".
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -265,10 +265,10 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
     renderQueue();
     expect(await screen.findByRole('heading', { name: 'Hàng đợi đối soát VNPay' })).toBeDefined();
     expect(screen.getByText(/Sandbox/)).toBeDefined();
-    const first = await screen.findByRole('article', { name: attemptId });
+    const first = await screen.findByRole('row', { name: attemptId });
     expect(within(first).getByText(/500\.000/)).toBeDefined();
     expect(within(first).getByText(/Lệch số tiền/)).toBeDefined();
-    const second = screen.getByRole('article', { name: otherId });
+    const second = screen.getByRole('row', { name: otherId });
     expect(within(second).getByText(/Tiền đến muộn/)).toBeDefined();
     expect(within(second).getByText(/Cần xử lý tay/)).toBeDefined();
     expect(callsTo('GET', '/payment-attempts')[0].path).toBe('/payment-attempts?reconciliation=open');
@@ -277,14 +277,32 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
   it('US-68-TC16 (UI): bấm "Đối soát" → POST reconcile có Idempotency-Key cho đúng attempt, rồi tải lại hàng đợi', async () => {
     const user = userEvent.setup();
     renderQueue();
-    const first = await screen.findByRole('article', { name: attemptId });
-    await user.click(within(first).getByRole('button', { name: 'Đối soát' }));
+    await user.click(await screen.findByRole('button', { name: `Đối soát ${attemptId}` }));
 
     await waitFor(() => expect(callsTo('POST', '/payment-attempts/:id/reconcile')).toHaveLength(1));
     const [call] = callsTo('POST', '/payment-attempts/:id/reconcile');
     expect(call.path).toBe(`/payment-attempts/${attemptId}/reconcile`);
     expect(call.headers.get('Idempotency-Key')).toBeTruthy();
     await waitFor(() => expect(callsTo('GET', '/payment-attempts').length).toBeGreaterThanOrEqual(2));
+    expect(screen.getByRole('status').textContent).toContain('Chưa nhận được kết quả xác thực từ VNPay. Trạng thái UNKNOWN');
+  });
+
+  it('TC_NV10: giữ thông báo khi lần thanh toán đã xác nhận rời hàng đợi', async () => {
+    handlers['POST /payment-attempts/:id/reconcile'] = () => {
+      handlers['GET /payment-attempts'] = () => ({ items: [] });
+      return { attemptId, result: 'CONFIRMED', status: 'SUCCEEDED', reconciliationState: 'RESOLVED' };
+    };
+    renderQueue();
+    await userEvent.click(await screen.findByRole('button', { name: `Đối soát ${attemptId}` }));
+    expect(await screen.findByText('Không có lần thanh toán cần đối soát.')).toBeDefined();
+    expect(screen.getByRole('status').textContent).toContain('Đã xác nhận thanh toán. Trạng thái SUCCEEDED');
+  });
+
+  it('TC_NV10: hiển thị lỗi đối soát của API', async () => {
+    handlers['POST /payment-attempts/:id/reconcile'] = () => { throw apiError(503, 'VNPAY_NOT_CONFIGURED', 'VNPay chưa được cấu hình.'); };
+    renderQueue();
+    await userEvent.click(await screen.findByRole('button', { name: `Đối soát ${attemptId}` }));
+    expect((await screen.findByRole('alert')).textContent).toBe('VNPay chưa được cấu hình.');
   });
 
   it('US-68-TC18 (UI): hàng đợi rỗng → "Không có lần thanh toán cần đối soát"', async () => {

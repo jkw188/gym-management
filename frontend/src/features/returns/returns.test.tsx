@@ -6,6 +6,7 @@ import { apiClient, ApiError } from '../../api/client';
 import { ReturnsPage } from './ReturnsPage';
 import { returnsApi } from './returns.api';
 import { RefundPayout } from '../refunds/RefundPayout';
+import { RefundsPage } from '../refunds/RefundsPage';
 import type { RefundDetail } from '../refunds/refunds.api';
 import { resolveReturnTo } from '../auth/auth.routes';
 
@@ -33,6 +34,35 @@ async function fillPayout() {
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã hoàn tiền' }));
 }
 describe('US46 UI', () => {
+  it.each([
+    ['SUCCEEDED', 'SUCCEEDED', { open: 0, failed: 0 }, 'VNPay đã xác nhận hoàn tiền thành công.', 'Đã hoàn'],
+    ['UNKNOWN', 'PENDING', { open: 1, failed: 0 }, 'Chưa xác minh được kết quả hoàn tiền từ VNPay.', 'Chờ hoàn'],
+    ['FAILED', 'PENDING', { open: 0, failed: 1 }, 'VNPay đã từ chối lệnh hoàn.', 'Chờ hoàn'],
+  ])('TC_NV11: hiển thị kết quả %s và tải lại chi tiết nghĩa vụ', async (status, refundStatus, vnpay, message, label) => {
+    const pending = { ...refund, source: 'LATE_GATEWAY_PAYMENT', vnpay: { open: 0, failed: 0 } };
+    const request = vi.spyOn(apiClient, 'request').mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce({ refundId, attemptId: itemId, status, refundStatus })
+      .mockResolvedValueOnce({ ...pending, status: refundStatus, vnpay });
+    render(<MemoryRouter initialEntries={[`/staff/refunds?refundId=${refundId}`]}><RefundsPage /></MemoryRouter>);
+    expect(screen.queryByRole('button', { name: 'Xác nhận đã chi' })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Gửi lệnh hoàn qua VNPay' }));
+    expect(await screen.findByText(text => text.startsWith(message))).toBeTruthy();
+    expect(await screen.findByText(label, { selector: '.gm-chip' })).toBeTruthy();
+    expect(request.mock.calls[1]).toEqual([`/refunds/${refundId}/vnpay-refund`, { method: 'POST', headers: { 'Idempotency-Key': expect.any(String) } }]);
+    expect(request.mock.calls[2][0]).toBe(`/refunds/${refundId}`);
+    if (status === 'FAILED') expect(screen.getByRole('button', { name: 'Xác nhận đã chi' })).toBeTruthy();
+    else expect(screen.queryByRole('button', { name: 'Gửi lệnh hoàn qua VNPay' })).toBeNull();
+  });
+
+  it('TC_NV11: giữ Idempotency-Key khi chưa nhận được phản hồi', async () => {
+    const request = vi.spyOn(apiClient, 'request').mockRejectedValueOnce(new ApiError('Mất phản hồi'))
+      .mockResolvedValueOnce({ refundId, attemptId: itemId, status: 'UNKNOWN', refundStatus: 'PENDING' });
+    render(<RefundPayout refund={{ ...refund, source: 'EXCESS_GATEWAY_PAYMENT' }} onChanged={vi.fn().mockResolvedValue(undefined)} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi lệnh hoàn qua VNPay' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Gửi lại cùng yêu cầu VNPay' }));
+    expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
+  });
+
   it('tự tải điều kiện trả hàng và lọc lịch sử theo đơn từ liên kết', async () => {
     const history = vi.spyOn(returnsApi, 'list').mockResolvedValue({ items: [], total: 0, totalPages: 0 });
     const find = vi.spyOn(returnsApi, 'eligibility').mockResolvedValue(eligibility);
