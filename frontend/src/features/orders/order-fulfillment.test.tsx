@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient, ApiError } from '../../api/client';
@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.spyOn(ordersApi, 'detail').mockResolvedValue(row);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
-async function open() { render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByRole('heading', { name: row.code }); }
+async function open() { render(<MemoryRouter initialEntries={['/staff/orders']}><OrdersPage /></MemoryRouter>); await userEvent.click(await screen.findByRole('button', { name: `Xem chi tiết ${row.code}` })); await screen.findByRole('heading', { name: `Chi tiết · ${row.code}` }); }
 async function submit() { await userEvent.click(screen.getByLabelText(acknowledgment)); await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đã bàn giao' })); }
 
 describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and recovery', () => {
@@ -38,10 +38,11 @@ describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     await userEvent.click(screen.getByLabelText(acknowledgment));
     await userEvent.dblClick(screen.getByRole('button', { name: 'Xác nhận đã bàn giao' }));
     expect(fulfill).toHaveBeenCalledOnce(); expect(fulfill).toHaveBeenCalledWith(row.id, 2, expect.any(String));
-    expect(screen.getByRole('button', { name: 'Về danh sách' })).toHaveProperty('disabled', true); expect(sessionStorage.length).toBe(1);
+    expect(screen.getByRole('button', { name: 'Đóng' })).toHaveProperty('disabled', true); expect(sessionStorage.length).toBe(1);
     vi.mocked(ordersApi.detail).mockResolvedValue(completed); finish(fulfilled);
     await screen.findByText(`Đã bàn giao đủ sản phẩm lúc ${orderDate(fulfilled.fulfilledAt)} · Nhân viên: ${fulfilled.fulfilledBy}.`);
-    expect(screen.getByText('Đã bàn giao', { selector: 'strong' })).toBeDefined(); expect(screen.getByText(/Trả hàng cần quy trình riêng/)).toBeDefined();
+    expect(within(screen.getByRole('dialog', { name: `Chi tiết · ${row.code}` })).getByText('Đã bàn giao', { selector: '.gm-chip' })).toBeDefined(); // Trả hàng là quy trình riêng: đơn đã bàn giao chỉ dẫn sang trang nhận hàng trả.
+    expect(screen.getByRole('link', { name: 'Nhận hàng trả' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Xác nhận đã bàn giao' })).toBeNull(); expect(sessionStorage.length).toBe(0);
   });
   it('network loss keeps immutable key/version; lookup404 and observed detail cannot authorize another physical delivery', async () => {
@@ -49,12 +50,12 @@ describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     const lookup = vi.spyOn(ordersApi, 'lookupFulfillment').mockRejectedValue(new ApiError('Chưa thấy kết quả', 404, undefined, undefined, undefined, 'OPERATION_UNKNOWN'));
     await open(); await submit(); await screen.findByText('Mất phản hồi');
     expect(screen.getByText(/Không giao lại sản phẩm vì mất phản hồi/)).toBeDefined();
-    await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả bàn giao' })); await screen.findByText('Chưa thấy kết quả');
+    await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả' })); await screen.findByText('Chưa thấy kết quả');
     expect(lookup).toHaveBeenCalledWith(fulfill.mock.calls[0][2]);
     vi.mocked(ordersApi.detail).mockResolvedValue(completed);
-    await userEvent.click(screen.getByRole('button', { name: 'Kiểm tra trạng thái đơn' })); await screen.findByText(/Trạng thái hiện tại: Đã bàn giao/);
+    await userEvent.click(screen.getByRole('button', { name: 'Kiểm tra đơn' })); await screen.findByText((_, element) => element?.tagName === 'P' && /Trạng thái hiện tại: Đã bàn giao/.test(element.textContent ?? ''));
     expect(sessionStorage.length).toBe(1); expect(screen.queryByRole('button', { name: 'Xác nhận đã bàn giao' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu bàn giao' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi lại' }));
     await screen.findByText(/Đã bàn giao đủ sản phẩm lúc/); expect(fulfill.mock.calls[1]).toEqual(fulfill.mock.calls[0]); expect(sessionStorage.length).toBe(0);
   });
   it('restores pending command after remount and resolves through lookup without another fulfill request', async () => {
@@ -64,7 +65,7 @@ describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     const key = fulfill.mock.calls[0][2]; cleanup();
     await open(); expect(screen.getByText(new RegExp(key))).toBeDefined();
     vi.mocked(ordersApi.detail).mockResolvedValue(completed);
-    await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả bàn giao' })); await screen.findByText(/Đã bàn giao đủ sản phẩm lúc/);
+    await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả' })); await screen.findByText(/Đã bàn giao đủ sản phẩm lúc/);
     expect(lookup).toHaveBeenCalledWith(key); expect(fulfill).toHaveBeenCalledOnce();
   });
   it.each(['VERSION_CONFLICT', 'INVENTORY_INTEGRITY_ERROR', 'ORDER_ALREADY_COMPLETED'])('%s reloads state and resets acknowledgement without forcing stock or repeating delivery', async code => {
@@ -72,7 +73,7 @@ describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     await open(); vi.mocked(ordersApi.detail).mockResolvedValue(code === 'ORDER_ALREADY_COMPLETED' ? completed : { ...row, version: 3 });
     await submit(); await waitFor(() => expect(ordersApi.detail).toHaveBeenCalledTimes(2));
     expect(screen.getByText('Cần tải lại và đối chiếu')).toBeDefined();
-    if (code === 'ORDER_ALREADY_COMPLETED') await screen.findByText('Đã bàn giao', { selector: 'strong' });
+    if (code === 'ORDER_ALREADY_COMPLETED') await screen.findByText('Đã bàn giao', { selector: '.gm-chip' });
     else { await screen.findByLabelText(acknowledgment); expect(screen.getByLabelText(acknowledgment)).toHaveProperty('checked', false); }
     expect(sessionStorage.length).toBe(0); expect(screen.queryByRole('button', { name: /ép/i })).toBeNull();
     if (code !== 'ORDER_ALREADY_COMPLETED') {
@@ -84,7 +85,7 @@ describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and 
   it.each([401, 403])('auth failure %s keeps recovery key and removes retry permission', async status => {
     vi.spyOn(ordersApi, 'fulfill').mockRejectedValue(new ApiError('Phiên hoặc quyền đã thay đổi', status));
     await open(); await submit(); await screen.findByText('Phiên hoặc quyền đã thay đổi');
-    expect(screen.getByRole('button', { name: 'Gửi lại cùng yêu cầu bàn giao' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Gửi lại' })).toHaveProperty('disabled', true);
     expect(screen.queryByRole('button', { name: 'Xác nhận đã bàn giao' })).toBeNull(); expect(sessionStorage.length).toBe(1);
   });
   it.each(['expired', 'POS', 'unpaid'])('does not expose handover for %s', async kind => {
@@ -103,7 +104,7 @@ describe('US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     vi.spyOn(ordersApi, 'lookupFulfillment').mockResolvedValue({ status: 'COMMITTED', responseBody: { ...fulfilled, id: '9'.repeat(24) } });
     const onCompleted = vi.fn(), onLockedChange = vi.fn();
     render(<OrderFulfillment order={row} expired={false} onCompleted={onCompleted} onLockedChange={onLockedChange} onConflict={vi.fn()} />);
-    await submit(); await screen.findByText('Mất phản hồi'); await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả bàn giao' }));
+    await submit(); await screen.findByText('Mất phản hồi'); await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả' }));
     await screen.findByText('Kết quả chưa khớp đơn. Giữ nguyên khóa để đối chiếu.'); expect(onCompleted).not.toHaveBeenCalled(); expect(sessionStorage.length).toBe(1);
   });
 });
@@ -117,7 +118,7 @@ describe('US-68-TC19 (D28): chi tiết đơn của nhân viên hiện "Cách tr�
   ] as const)('US-68-TC19 (D28): paymentMethod %s → hiện "Cách trả: %s"', async (method, label) => {
     vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, paymentMethod: method } as OrderDetail);
     await open();
-    expect(document.body.textContent).toMatch(new RegExp(`Cách trả:\\s*${label}`));
+    expect(document.body.textContent).toMatch(new RegExp(`Cách trả:?\\s*${label}`));
   });
 
   it('US-68-TC19 (D28): paymentMethod null (chưa thu) → không hiện "Cách trả"', async () => {
