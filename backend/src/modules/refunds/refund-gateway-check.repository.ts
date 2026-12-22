@@ -8,6 +8,10 @@ import { Connection, Types } from 'mongoose';
 // Trùng với OPEN_REFUND_GATEWAY_STATUSES của payments (không import để tránh vòng module refunds ↔ payments).
 const OPEN_STATUSES = ['CREATED', 'ACCEPTED', 'PENDING', 'UNKNOWN'];
 
+export function usesVnpayRefund(reason: string, paymentMethod?: string) {
+  return reason === 'LATE_GATEWAY_PAYMENT' || reason === 'EXCESS_GATEWAY_PAYMENT' || paymentMethod === 'VNPAY';
+}
+
 @Injectable()
 export class RefundGatewayCheckRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}

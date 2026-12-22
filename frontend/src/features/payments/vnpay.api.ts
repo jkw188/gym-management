@@ -32,6 +32,12 @@ export interface ReconciliationItem {
   openCases: { caseId: string; cause: string; paymentId: string | null; createdAt: string }[];
 }
 export interface ReconciliationQueue { items: ReconciliationItem[]; asOf: string }
+export interface ReconciliationResult {
+  attemptId: string;
+  result: 'CONFIRMED' | 'ALREADY_CONFIRMED' | 'NOT_FOUND' | 'INVALID_AMOUNT' | 'RECORDED' | 'NO_ANSWER';
+  status: VnpayAttemptView['status'];
+  reconciliationState: string;
+}
 
 function postWithKey<T>(path: string, body: unknown, idempotencyKey: string) {
   return apiClient.request<T>(path, {
@@ -56,7 +62,7 @@ export const vnpayApi = {
   },
   // US-68-TC16: Staff đối soát QUERYDR một attempt; body rỗng + Idempotency-Key.
   reconcile(attemptId: string, idempotencyKey: string) {
-    return postWithKey<{ attemptId: string; result: string; status: string; reconciliationState: string }>(
+    return postWithKey<ReconciliationResult>(
       `/payment-attempts/${encodeURIComponent(attemptId)}/reconcile`, {}, idempotencyKey);
   },
 };

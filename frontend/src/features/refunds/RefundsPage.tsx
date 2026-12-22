@@ -43,6 +43,11 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
     return () => controller.abort();
   }, [refundId]);
   async function open(id: string) { setOpening(true); setDetailError(''); try { setRow(await refundsApi.detail(id)); } catch (cause) { setDetailError(cause instanceof Error ? cause.message : 'Không tải được nghĩa vụ'); } finally { setOpening(false); } }
+  async function refreshRefund(id: string) {
+    setRevision(value => value + 1);
+    const detail = await refundsApi.detail(id);
+    setRow(current => current?.id === id ? detail : current);
+  }
   function apply(event: FormEvent) { event.preventDefault(); setQuery({ ...filter, page: 1 }); }
   return <section><h2>Nghĩa vụ hoàn tiền</h2>
     {error && <p role="alert">{error}</p>}{detailError && <p role="alert">{detailError}</p>}{(opening || (!focused && loading)) && <p className={focused ? undefined : 'sr-only'} role="status">Đang tải nghĩa vụ…</p>}
@@ -71,7 +76,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
           </div>}
         </div>
         <div className="gm-dialog-col">
-          <RefundPayout key={row.id} refund={row} onChanged={async () => { setRow(await refundsApi.detail(row.id)); setRevision(value => value + 1); }} />
+          <RefundPayout key={row.id} refund={row} onChanged={() => refreshRefund(row.id)} />
         </div>
       </div>
       <div className="jk-dialog-actions">

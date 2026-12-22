@@ -18,7 +18,7 @@
 //       applicationState UNAPPLIED → "chưa được áp dụng" + refundState PENDING → "Chờ hoàn tiền";
 //       thiếu `attempt` hoặc 404 → "Không tìm thấy lần thanh toán"; lỗi mạng → "Chưa xác minh được" (F11: không báo thất bại).
 //   src/features/payments/ReconciliationQueuePage.tsx: export function ReconciliationQueuePage() – route /staff/payment-attempts
-//     - tiêu đề h2 "Hàng đợi đối soát VNPay", nhãn "Sandbox"; mỗi attempt là <article aria-label={attemptId}> có số tiền dạng 500.000,
+//     - tiêu đề h2 "Hàng đợi đối soát VNPay", nhãn "Sandbox"; mỗi attempt là một dòng có số tiền dạng 500.000,
 //       nhãn case AMOUNT_MISMATCH "Lệch số tiền", LATE_PAYMENT "Tiền đến muộn", reconciliationState MANUAL "Cần xử lý tay";
 //       nút "Đối soát" → POST reconcile (Idempotency-Key) rồi tải lại hàng đợi; rỗng → "Không có lần thanh toán cần đối soát".
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -285,6 +285,25 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
     expect(call.path).toBe(`/payment-attempts/${attemptId}/reconcile`);
     expect(call.headers.get('Idempotency-Key')).toBeTruthy();
     await waitFor(() => expect(callsTo('GET', '/payment-attempts').length).toBeGreaterThanOrEqual(2));
+    expect(screen.getByRole('status').textContent).toContain('Chưa nhận được kết quả xác thực từ VNPay. Trạng thái UNKNOWN');
+  });
+
+  it('TC_NV10: giữ thông báo khi lần thanh toán đã xác nhận rời hàng đợi', async () => {
+    handlers['POST /payment-attempts/:id/reconcile'] = () => {
+      handlers['GET /payment-attempts'] = () => ({ items: [] });
+      return { attemptId, result: 'CONFIRMED', status: 'SUCCEEDED', reconciliationState: 'RESOLVED' };
+    };
+    renderQueue();
+    await userEvent.click(await screen.findByRole('button', { name: `Đối soát ${attemptId}` }));
+    expect(await screen.findByText('Không có lần thanh toán cần đối soát.')).toBeDefined();
+    expect(screen.getByRole('status').textContent).toContain('Đã xác nhận thanh toán. Trạng thái SUCCEEDED');
+  });
+
+  it('TC_NV10: hiển thị lỗi đối soát của API', async () => {
+    handlers['POST /payment-attempts/:id/reconcile'] = () => { throw apiError(503, 'VNPAY_NOT_CONFIGURED', 'VNPay chưa được cấu hình.'); };
+    renderQueue();
+    await userEvent.click(await screen.findByRole('button', { name: `Đối soát ${attemptId}` }));
+    expect((await screen.findByRole('alert')).textContent).toBe('VNPay chưa được cấu hình.');
   });
 
   it('US-68-TC18 (UI): hàng đợi rỗng → "Không có lần thanh toán cần đối soát"', async () => {
