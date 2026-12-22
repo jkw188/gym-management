@@ -100,7 +100,8 @@ function AttendanceContent({ admin }: { admin: boolean }) {
       </fieldset>
     </FilterBar>
     <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
-    {loading && <p className="sr-only" role="status">Đang tải ca…</p>}{listError && <p role="alert">{listError}</p>}
+    {loading && <p className="sr-only" role="status">Đang tải ca…</p>}{/* US-63-TC12: lỗi tải danh sách phải có nút tải lại, không hiện như danh sách rỗng. */}
+    {listError && <div role="alert"><p>{listError}</p><button type="button" className="secondary" disabled={locked || loading} onClick={() => setRevision(v => v + 1)}>Tải lại</button></div>}
     {!listError && <>
       <div className="puzzler-scroll">
         {!loading && list?.items.length === 0 && <PuzzlerEmpty><p>Không có ca trong khoảng ngày đã chọn.</p></PuzzlerEmpty>}

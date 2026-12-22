@@ -105,6 +105,8 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
                 <option value="">Chọn tài khoản</option>{accounts?.items.map(account => <option key={account.id} value={account.id}>{account.fullName} — {account.phone}</option>)}
               </select>
             </div>
+            {/* Trạng thái rỗng phải nói rõ, không để ô chọn trống không giải thích. */}
+            {accounts?.items.length === 0 && <p className="gm-form-wide gm-form-note" style={{ margin: 0 }}>Không có tài khoản PT đang hoạt động phù hợp.</p>}
             {(accounts?.totalPages ?? 0) > 1 && <div className="gm-form-wide gm-form-inline-pager">
               <span>Trang {accountPage} / {accounts?.totalPages ?? 0}</span>
               <div className="gm-row-actions">
