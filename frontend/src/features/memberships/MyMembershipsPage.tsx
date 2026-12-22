@@ -259,6 +259,8 @@ export function MyMembershipsPage() {
       {/* US-17-TC10: chỉ tải trang đầu; còn bản ghi chưa tải thì nói rõ, không lặng lẽ bỏ. Số lấy từ server. */}
       {data.membershipsTotal > memberships.length &&
         <p role="note">Đang hiện {memberships.length} gói gần nhất trên tổng {data.membershipsTotal}.</p>}
+      {/* US-17-TC12: đã liên kết nhưng chưa có gói và chưa mua lần nào → câu rỗng chung, không phải lỗi. */}
+      {memberships.length === 0 && sales.length === 0 && <p>Bạn chưa có gói tập nào.</p>}
       {group === "current" && <MembershipGroup title="Gói hiện hành" id="memberships-current" items={memberships.filter(isCurrent)}
         inHistory={false} emptyText="Không có gói đang hiệu lực." onRenew={openRenewal} />}
       {group === "scheduled" && <MembershipGroup title="Gói chờ hiệu lực" id="memberships-scheduled" items={memberships.filter(isScheduled)}

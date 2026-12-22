@@ -147,6 +147,8 @@ describe('US-19 bước 3: gia hạn trên trang /member/memberships', () => {
     renderPage();
     const tail = await screen.findByRole('article', { name: planName });
     expect(within(tail).getByRole('button', { name: 'Gia hạn' })).toBeDefined();
+    // Giao diện mới: gói đã kết thúc nằm ở nhóm "Đã kết thúc".
+    await userEvent.click(screen.getByRole('button', { name: 'Đã kết thúc' }));
     const old = screen.getByRole('article', { name: 'Gym tháng trước' });
     expect(within(old).queryByRole('button', { name: 'Gia hạn' })).toBeNull();
   });
