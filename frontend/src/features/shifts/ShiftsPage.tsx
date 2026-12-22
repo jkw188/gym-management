@@ -424,10 +424,11 @@ export function ShiftsPage() {
         <td><StatusChip tone={shift.status === 'COMPLETED' ? 'good' : shift.status === 'CONFIRMED' ? 'info' : shift.status === 'CANCELLED' ? 'bad' : 'warn'}>{STATUS_LABELS[shift.status]}</StatusChip></td>
         <td><div className="gm-row-actions">
           {canEdit(shift) && <button type="button" className="gm-row-link" onClick={() => openEdit(shift)} disabled={Boolean(form)}>Sửa <Icon name="next" /></button>}
-          {canConfirm(shift) && <button type="button" className="gm-row-link" onClick={() => void confirmShift(shift)} disabled={confirmingId === shift.id}>
+          {/* aria-label giữ tên nút đúng spec US-25 ("Công bố ca", "Hủy ca"); chữ hiện trên dòng vẫn ngắn. */}
+          {canConfirm(shift) && <button type="button" className="gm-row-link" aria-label={confirmingId === shift.id ? undefined : 'Công bố ca'} onClick={() => void confirmShift(shift)} disabled={confirmingId === shift.id}>
             {confirmingId === shift.id ? 'Đang công bố…' : <>Công bố <Icon name="next" /></>}
           </button>}
-          {canCancel(shift) && <button type="button" className="gm-row-link" onClick={() => void openCancel(shift)} disabled={Boolean(cancelState)}>Hủy <Icon name="next" /></button>}
+          {canCancel(shift) && <button type="button" className="gm-row-link" aria-label="Hủy ca" onClick={() => void openCancel(shift)} disabled={Boolean(cancelState)}>Hủy <Icon name="next" /></button>}
         </div></td>
       </tr>} />
   </section>;

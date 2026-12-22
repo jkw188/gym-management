@@ -287,7 +287,7 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     renderPage();
     await openForm(user);
     await fillForm(user, { date: '2026-11-05', from: '08:10', to: '10:40', location: 'Phòng PT 1' });
-    await user.click(screen.getByRole('button', { name: 'Đóng' }));
+    await user.click(screen.getByRole('button', { name: 'Đóng hộp thoại' }));
     expect(screen.queryByRole('button', { name: 'Lưu ca nháp' })).toBeNull();
     expect(create).not.toHaveBeenCalled();
   });
