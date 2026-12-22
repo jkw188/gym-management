@@ -55,13 +55,13 @@ describe('US-66 admin UI', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tạo lớp nháp' }));
     await screen.findByRole('option', { name: 'PT An — Yoga' });
     expect(trainersApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ACTIVE' }), expect.any(AbortSignal));
-    fireEvent.change(screen.getByLabelText('Tên lớp'), { target: { value: '  Zumba tối  ' } });
+    fireEvent.change(screen.getByLabelText('Tên lớp *'), { target: { value: '  Zumba tối  ' } });
     fireEvent.change(screen.getByLabelText('Huấn luyện viên'), { target: { value: trainerId } });
-    fireEvent.change(screen.getByLabelText('Bộ môn của lớp'), { target: { value: 'YOGA' } });
-    fireEvent.change(screen.getByLabelText('Địa điểm'), { target: { value: ' Phòng 2 ' } });
-    fireEvent.change(screen.getByLabelText('Ngày Việt Nam'), { target: { value: '2035-11-16' } });
-    fireEvent.change(screen.getByLabelText('Giờ bắt đầu (VN)'), { target: { value: '23:15' } });
-    fireEvent.change(screen.getByLabelText('Giờ kết thúc (VN)'), { target: { value: '00:00' } });
+    fireEvent.change(screen.getByLabelText('Bộ môn *'), { target: { value: 'YOGA' } });
+    fireEvent.change(screen.getByLabelText('Địa điểm *'), { target: { value: ' Phòng 2 ' } });
+    fireEvent.change(screen.getByLabelText('Ngày (VN) *'), { target: { value: '2035-11-16' } });
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu *'), { target: { value: '23:15' } });
+    fireEvent.change(screen.getByLabelText('Giờ kết thúc *'), { target: { value: '00:00' } });
     await userEvent.dblClick(screen.getByRole('button', { name: 'Lưu lớp nháp' }));
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith({ operation: 'PUBLIC_SESSION_CREATE', input: { title: 'Zumba tối', trainerId, subjectCode: 'YOGA', location: 'Phòng 2',
@@ -79,7 +79,7 @@ describe('US-66 admin UI', () => {
     await userEvent.click(screen.getByRole('checkbox'));
     await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi lớp' }));
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ operation: 'PUBLIC_SESSION_UPDATE', id: row.id, input: expect.objectContaining({ version: 2 }) }));
-    fireEvent.change(screen.getByLabelText('Giờ bắt đầu (VN)'), { target: { value: '09:00' } });
+    fireEvent.change(screen.getByLabelText('Giờ bắt đầu *'), { target: { value: '09:00' } });
     expect(screen.getByRole('checkbox')).toHaveProperty('checked', false); expect(screen.queryByText('PT bận lịch đặt riêng.')).toBeNull();
   });
   it('publishes using fresh detail/version; unknown outcome retains exact key/payload and permits lookup', async () => {
@@ -92,7 +92,7 @@ describe('US-66 admin UI', () => {
     await screen.findByRole('dialog'); expect(adminClassesApi.detail).toHaveBeenCalledWith(row.id); expect(send).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận công bố' }));
     await screen.findByText(/Chưa xác định kết quả/);
-    expect(screen.getByRole('button', { name: 'Đóng chi tiết' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Đóng' })).toHaveProperty('disabled', true);
     await userEvent.click(screen.getByRole('button', { name: 'Tra cứu kết quả' }));
     await screen.findByText('Yêu cầu có thể vẫn đang xử lý');
     expect(lookup).toHaveBeenCalledWith('PUBLIC_SESSION_PUBLISH', send.mock.calls[0][1]);
@@ -116,12 +116,12 @@ describe('US-66 admin UI', () => {
     vi.spyOn(adminClassesApi, 'send').mockRejectedValueOnce(new ApiError('Lớp đã thay đổi', 409, 'request-us66', undefined, undefined, 'VERSION_CONFLICT'));
     render(<AdminClassesPage />); await screen.findByText('Yoga sáng');
     await userEvent.click(screen.getByRole('button', { name: 'Sửa Yoga sáng' })); await screen.findByRole('form', { name: 'Thông tin lớp' });
-    fireEvent.change(screen.getByLabelText('Tên lớp'), { target: { value: 'Yoga mới' } });
+    fireEvent.change(screen.getByLabelText('Tên lớp *'), { target: { value: 'Yoga mới' } });
     await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi lớp' }));
-    await screen.findByText('Lớp đã thay đổi'); expect(screen.getByLabelText('Tên lớp')).toHaveProperty('value', 'Yoga mới');
+    await screen.findByText('Lớp đã thay đổi'); expect(screen.getByLabelText('Tên lớp *')).toHaveProperty('value', 'Yoga mới');
     expect(screen.getByRole('button', { name: 'Lưu thay đổi lớp' })).toHaveProperty('disabled', true);
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại lớp để đối chiếu' }));
-    await screen.findByText('Yoga sáng'); expect(screen.queryByLabelText('Tên lớp')).toBeNull();
+    await screen.findByText('Yoga sáng'); expect(screen.queryByLabelText('Tên lớp *')).toBeNull();
   });
   it('cross-tab and focus changes notify subscribers; cleanup stops refresh', () => {
     const refresh = vi.fn(), unsubscribe = subscribeClassChanges(refresh);
