@@ -23,8 +23,8 @@ function show(ownAccount = false, strict = false) {
   return callbacks;
 }
 async function fill() {
-  await screen.findByLabelText('Lý do khóa / mở khóa');
-  fireEvent.change(screen.getByLabelText('Lý do khóa / mở khóa'), { target: { value: `  ${reason}  ` } });
+  await screen.findByLabelText(/^Lý do (mở )?khóa/);
+  fireEvent.change(screen.getByLabelText(/^Lý do (mở )?khóa/), { target: { value: `  ${reason}  ` } });
   fireEvent.click(screen.getByRole('checkbox'));
 }
 
@@ -32,18 +32,18 @@ describe('US-07 status confirmation', () => {
   it('loads the latest version and validates confirmation/reason before submitting an explicit status', async () => {
     const submit = vi.spyOn(usersApi, 'changeStatus').mockResolvedValue(locked);
     const callbacks = show();
-    await screen.findByLabelText('Lý do khóa / mở khóa');
+    await screen.findByLabelText(/^Lý do (mở )?khóa/);
     expect((screen.getByRole('button', { name: 'Xác nhận khóa' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.change(screen.getByLabelText('Lý do khóa / mở khóa'), { target: { value: ' short ' } });
+    fireEvent.change(screen.getByLabelText(/^Lý do (mở )?khóa/), { target: { value: ' short ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận khóa' }));
     expect(submit).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain('10–500');
-    fireEvent.change(screen.getByLabelText('Lý do khóa / mở khóa'), { target: { value: `  ${reason}  ` } });
+    fireEvent.change(screen.getByLabelText(/^Lý do (mở )?khóa/), { target: { value: `  ${reason}  ` } });
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận khóa' }));
     await waitFor(() => expect(callbacks.onSaved).toHaveBeenCalledWith(locked));
     expect(submit).toHaveBeenCalledExactlyOnceWith(account.id, { status: 'LOCKED', version: 4, reason });
-    expect(screen.getByText(/Hồ sơ PT, gói tập, lịch hẹn và đơn hàng/)).toBeDefined();
+    expect(screen.getByText(/Hồ sơ, gói tập, lịch hẹn và đơn hàng vẫn được giữ nguyên/)).toBeDefined();
   });
 
   it('prevents duplicate submit and close while pending; does not update optimistically', async () => {
@@ -53,9 +53,9 @@ describe('US-07 status confirmation', () => {
     const form = screen.getByRole('button', { name: 'Xác nhận khóa' }).closest('form')!;
     fireEvent.submit(form); fireEvent.submit(form);
     expect(submit).toHaveBeenCalledTimes(1);
-    expect((screen.getByRole('button', { name: 'Đóng' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Quay lại' }) as HTMLButtonElement).disabled).toBe(true);
     expect(callbacks.onSaved).not.toHaveBeenCalled();
-    expect(screen.getByText(/Hoạt động — phiên bản 4/)).toBeDefined();
+    expect(screen.getByText('Hoạt động', { selector: '.gm-chip' })).toBeDefined(); expect(screen.getByText('v4')).toBeDefined();
     await act(async () => finish(locked));
     expect(callbacks.onSaved).toHaveBeenCalledWith(locked);
   });
@@ -83,7 +83,7 @@ describe('US-07 status confirmation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại trạng thái' }));
     await screen.findByRole('button', { name: 'Xác nhận mở khóa' });
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Đã khóa — phiên bản 5/)).toBeDefined();
+    expect(screen.getByText('Đã khóa', { selector: '.gm-chip' })).toBeDefined(); expect(screen.getByText('v5')).toBeDefined();
   });
 
   it('warns about self-lock; GET 401 after losing the response returns to login without refresh', async () => {
@@ -105,7 +105,7 @@ describe('US-07 status confirmation', () => {
     await screen.findByText('DB chưa sẵn sàng');
     vi.mocked(usersApi.statusDetail).mockResolvedValueOnce(account);
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại trạng thái' }));
-    await screen.findByLabelText('Lý do khóa / mở khóa');
+    await screen.findByLabelText(/^Lý do (mở )?khóa/);
   });
 
   it('status GET and PATCH use requestOnce, avoiding automatic refresh and replay', async () => {

@@ -21,11 +21,11 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function fillCreate() {
-  fireEvent.change(screen.getByLabelText('Họ tên'), { target: { value: 'New Member' } });
-  fireEvent.change(screen.getByLabelText('Số điện thoại'), { target: { value: '0901234568' } });
-  fireEvent.change(screen.getByLabelText('Vai trò'), { target: { value: 'MEMBER' } });
-  fireEvent.change(screen.getByLabelText('Mật khẩu ban đầu'), { target: { value: password } });
-  fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), { target: { value: password } });
+  fireEvent.change(screen.getByLabelText('Họ tên *'), { target: { value: 'New Member' } });
+  fireEvent.change(screen.getByLabelText('Số điện thoại *'), { target: { value: '0901234568' } });
+  fireEvent.change(screen.getByLabelText('Vai trò *'), { target: { value: 'MEMBER' } });
+  fireEvent.change(screen.getByLabelText('Mật khẩu ban đầu *'), { target: { value: password } });
+  fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu *'), { target: { value: password } });
 }
 
 function renderPage(snapshot: AuthSnapshot = { status: 'authenticated', user: account }) {
@@ -46,11 +46,11 @@ describe('US-06 create/edit form', () => {
     const create = vi.spyOn(usersApi, 'create').mockReturnValue(new Promise(resolve => { finish = resolve; }));
     render(<UserForm roles={roles} onClose={vi.fn()} onSaved={onSaved} onReload={vi.fn()} />);
     fillCreate();
-    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), { target: { value: 'wrong confirmation' } });
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu *'), { target: { value: 'wrong confirmation' } });
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
     expect(create).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain('không khớp');
-    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu *'), { target: { value: password } });
     await userEvent.dblClick(screen.getByRole('button', { name: 'Tạo tài khoản' }));
     expect(create).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledWith({ fullName: 'New Member', phone: '0901234568', password, roleCode: 'MEMBER' });
@@ -67,17 +67,17 @@ describe('US-06 create/edit form', () => {
     render(<UserForm roles={roles} onClose={vi.fn()} onSaved={vi.fn()} onReload={vi.fn()} />);
     fillCreate();
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
-    await waitFor(() => expect(screen.getByLabelText('Số điện thoại').getAttribute('aria-invalid')).toBe('true'));
-    expect(screen.getByLabelText('Số điện thoại')).toHaveProperty('value', '0901234568');
-    expect(screen.getByLabelText('Họ tên')).toHaveProperty('value', 'New Member');
+    await waitFor(() => expect(screen.getByLabelText('Số điện thoại *').getAttribute('aria-invalid')).toBe('true'));
+    expect(screen.getByLabelText('Số điện thoại *')).toHaveProperty('value', '0901234568');
+    expect(screen.getByLabelText('Họ tên *')).toHaveProperty('value', 'New Member');
     expect(screen.getByText(`Mã tra cứu: ${failure.requestId}`)).toBeDefined();
   });
 
   it('edit omits security fields, uses the original version and explicitly removes blank email', async () => {
     const update = vi.spyOn(usersApi, 'update').mockResolvedValue({ ...account, email: undefined, version: 1 });
     render(<UserForm account={account} roles={roles} onClose={vi.fn()} onSaved={vi.fn()} onReload={vi.fn()} />);
-    expect(screen.queryByLabelText('Mật khẩu ban đầu')).toBeNull();
-    expect(screen.queryByLabelText('Vai trò')).toBeNull();
+    expect(screen.queryByLabelText('Mật khẩu ban đầu *')).toBeNull();
+    expect(screen.queryByLabelText('Vai trò *')).toBeNull();
     expect(screen.queryByLabelText('Trạng thái')).toBeNull();
     fireEvent.change(screen.getByLabelText('Email (tùy chọn)'), { target: { value: '' } });
     await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
@@ -88,10 +88,10 @@ describe('US-06 create/edit form', () => {
     const reload = vi.fn();
     const update = vi.spyOn(usersApi, 'update').mockRejectedValue(new ApiError('Tài khoản đã thay đổi', 409, undefined, undefined, undefined, 'VERSION_CONFLICT'));
     render(<UserForm account={account} roles={roles} onClose={vi.fn()} onSaved={vi.fn()} onReload={reload} />);
-    fireEvent.change(screen.getByLabelText('Họ tên'), { target: { value: 'My Unsaved Name' } });
+    fireEvent.change(screen.getByLabelText('Họ tên *'), { target: { value: 'My Unsaved Name' } });
     await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     expect(await screen.findByText('Tài khoản đã thay đổi')).toBeDefined();
-    expect(screen.getByLabelText('Họ tên')).toHaveProperty('value', 'My Unsaved Name');
+    expect(screen.getByLabelText('Họ tên *')).toHaveProperty('value', 'My Unsaved Name');
     expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toHaveProperty('disabled', true);
     expect(update).toHaveBeenCalledTimes(1);
     await userEvent.click(screen.getByRole('button', { name: 'Tải bản mới' }));
@@ -110,7 +110,7 @@ describe('US-06 create/edit form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
     expect(await screen.findByText(/Yêu cầu có thể đã được xử lý/)).toBeDefined();
     expect(create).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText('Họ tên')).toHaveProperty('value', 'New Member');
+    expect(screen.getByLabelText('Họ tên *')).toHaveProperty('value', 'New Member');
   });
 });
 
@@ -177,7 +177,7 @@ describe('US-06 Admin route and list/detail integration', () => {
     vi.spyOn(usersApi, 'update').mockResolvedValue({ ...account, [field]: value, version: 1 });
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Xem và sửa Test Admin' }));
-    fireEvent.change(await screen.findByLabelText(field === 'phone' ? 'Số điện thoại' : 'Email (tùy chọn)'), { target: { value } });
+    fireEvent.change(await screen.findByLabelText(field === 'phone' ? 'Số điện thoại *' : 'Email (tùy chọn)'), { target: { value } });
     await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     expect(await screen.findByRole('heading', { name: /Đăng nhập lại/ })).toHaveProperty('textContent', 'Đăng nhập lại ?reason=identity-changed');
     expect(requireLogin).toHaveBeenCalledTimes(1); expect(refresh).not.toHaveBeenCalled();
@@ -189,7 +189,7 @@ describe('US-06 Admin route and list/detail integration', () => {
     vi.spyOn(usersApi, 'update').mockResolvedValue({ ...account, fullName: 'New Admin Name', version: 1 });
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Xem và sửa Test Admin' }));
-    fireEvent.change(await screen.findByLabelText('Họ tên'), { target: { value: 'New Admin Name' } });
+    fireEvent.change(await screen.findByLabelText('Họ tên *'), { target: { value: 'New Admin Name' } });
     await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
     await screen.findByText(`Đã lưu tài khoản ${account.id}.`);
     expect(requireLogin).not.toHaveBeenCalled();

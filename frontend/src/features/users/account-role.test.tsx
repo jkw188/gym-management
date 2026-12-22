@@ -32,28 +32,30 @@ function show(ownAccount = false, strict = false) {
   return callbacks;
 }
 async function fill() {
-  await screen.findByLabelText('Vai trò đích');
-  fireEvent.change(screen.getByLabelText('Vai trò đích'), { target: { value: 'STAFF' } });
-  fireEvent.change(screen.getByLabelText('Lý do đổi vai trò'), { target: { value: `  ${reason}  ` } });
+  await screen.findByLabelText('Vai trò đích *');
+  fireEvent.change(screen.getByLabelText('Vai trò đích *'), { target: { value: 'STAFF' } });
+  fireEvent.change(screen.getByLabelText('Lý do đổi vai trò (10–500 ký tự) *'), { target: { value: `  ${reason}  ` } });
   fireEvent.click(screen.getByRole('checkbox'));
 }
+// Giao diện mới không in "phiên bản"; đọc vai trò hiện tại trong bảng thông tin tài khoản.
+const currentRole = () => screen.getByText('Vai trò hiện tại').nextElementSibling?.textContent;
 const submitButton = () => screen.getByRole('button', { name: 'Xác nhận phân quyền' }) as HTMLButtonElement;
 
 describe('US-08 TC16: role dialog and UsersPage', () => {
   it('shows the current role/version, fixed matrix and a single role; validates reason and confirmation', async () => {
     const submit = vi.spyOn(usersApi, 'changeRole').mockResolvedValue(changed);
     const callbacks = show();
-    await screen.findByLabelText('Vai trò đích');
+    await screen.findByLabelText('Vai trò đích *');
     expect(screen.getByRole('table', { name: 'Ma trận quyền cố định' })).toBeDefined();
-    expect((screen.getByLabelText('Vai trò đích') as HTMLSelectElement).multiple).toBe(false);
+    expect((screen.getByLabelText('Vai trò đích *') as HTMLSelectElement).multiple).toBe(false);
     expect(screen.getAllByRole('option')).toHaveLength(4);
     expect(submitButton().disabled).toBe(true);
     await fill();
-    fireEvent.change(screen.getByLabelText('Lý do đổi vai trò'), { target: { value: ' short ' } });
+    fireEvent.change(screen.getByLabelText('Lý do đổi vai trò (10–500 ký tự) *'), { target: { value: ' short ' } });
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByRole('checkbox')); fireEvent.click(submitButton());
     expect(submit).not.toHaveBeenCalled(); expect(screen.getByRole('alert').textContent).toContain('10–500');
-    fireEvent.change(screen.getByLabelText('Lý do đổi vai trò'), { target: { value: `  ${reason}  ` } });
+    fireEvent.change(screen.getByLabelText('Lý do đổi vai trò (10–500 ký tự) *'), { target: { value: `  ${reason}  ` } });
     fireEvent.click(screen.getByRole('checkbox')); fireEvent.click(submitButton());
     await waitFor(() => expect(callbacks.onSaved).toHaveBeenCalledWith(changed));
     expect(submit).toHaveBeenCalledExactlyOnceWith(account.id, { roleCode: 'STAFF', version: 4, reason });
@@ -66,8 +68,8 @@ describe('US-08 TC16: role dialog and UsersPage', () => {
     const form = submitButton().closest('form')!;
     fireEvent.submit(form); fireEvent.submit(form);
     expect(submit).toHaveBeenCalledTimes(1); expect(callbacks.onSaved).not.toHaveBeenCalled();
-    expect((screen.getByRole('button', { name: 'Đóng' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/Admin — Hoạt động — phiên bản 4/)).toBeDefined();
+    expect((screen.getByRole('button', { name: 'Quay lại' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(currentRole()).toBe('Admin');
     await act(async () => finish(changed));
     expect(callbacks.onSaved).toHaveBeenCalledWith(changed);
   });
@@ -77,14 +79,17 @@ describe('US-08 TC16: role dialog and UsersPage', () => {
     show(); await fill(); fireEvent.click(submitButton());
     await screen.findByText(new RegExp(`${code}.*request-us08`));
     expect(submitButton().disabled).toBe(true);
-    expect((screen.getByLabelText('Vai trò đích') as HTMLSelectElement).value).toBe('STAFF');
-    expect((screen.getByLabelText('Lý do đổi vai trò') as HTMLTextAreaElement).value.trim()).toBe(reason);
+    expect((screen.getByLabelText('Vai trò đích *') as HTMLSelectElement).value).toBe('STAFF');
+    expect((screen.getByLabelText('Lý do đổi vai trò (10–500 ký tự) *') as HTMLTextAreaElement).value.trim()).toBe(reason);
     vi.mocked(usersApi.statusDetail).mockResolvedValueOnce({ ...account, version: 5 });
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại tài khoản và quyền' }));
-    await screen.findByText(/phiên bản 5/);
+    await waitFor(() => expect(usersApi.statusDetail).toHaveBeenCalledTimes(2));
     expect(submit).toHaveBeenCalledTimes(1);
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
-    expect((screen.getByLabelText('Vai trò đích') as HTMLSelectElement).value).toBe('STAFF');
+    expect((screen.getByLabelText('Vai trò đích *') as HTMLSelectElement).value).toBe('STAFF');
+    // Xác nhận lại rồi gửi: lệnh mới phải mang version 5 vừa tải.
+    fireEvent.click(screen.getByRole('checkbox')); fireEvent.click(submitButton());
+    await waitFor(() => expect(submit).toHaveBeenLastCalledWith(account.id, { roleCode: 'STAFF', version: 5, reason }));
   });
 
   it.each([new ApiError('Mất kết nối'), new ApiError('Chưa xác định', 503)])('lost response/503 requires GET and cannot report success or replay', async failure => {
@@ -94,7 +99,7 @@ describe('US-08 TC16: role dialog and UsersPage', () => {
     expect(submitButton().disabled).toBe(true); expect(callbacks.onSaved).not.toHaveBeenCalled();
     vi.mocked(usersApi.statusDetail).mockResolvedValueOnce(changed.user);
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại tài khoản và quyền' }));
-    await screen.findByText(/Nhân viên — Hoạt động — phiên bản 5/);
+    await waitFor(() => expect(currentRole()).toBe('Nhân viên'));
     expect(submit).toHaveBeenCalledTimes(1); expect(callbacks.onSaved).not.toHaveBeenCalled();
   });
 
@@ -115,13 +120,13 @@ describe('US-08 TC16: role dialog and UsersPage', () => {
     const submit = vi.spyOn(usersApi, 'changeRole');
     show(false, true);
     await screen.findByText('PERMISSION_CATALOG_NOT_READY');
-    expect(screen.queryByLabelText('Vai trò đích')).toBeNull();
+    expect(screen.queryByLabelText('Vai trò đích *')).toBeNull();
     vi.mocked(usersApi.accessRoles).mockResolvedValueOnce({ items: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại tài khoản và quyền' }));
     await screen.findByText(/Danh mục quyền chưa đủ bốn vai trò/);
     vi.mocked(usersApi.accessRoles).mockResolvedValueOnce({ items: roles });
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại tài khoản và quyền' }));
-    await screen.findByLabelText('Vai trò đích'); expect(submitButton().disabled).toBe(true);
+    await screen.findByLabelText('Vai trò đích *'); expect(submitButton().disabled).toBe(true);
     expect(submit).not.toHaveBeenCalled();
   });
 
