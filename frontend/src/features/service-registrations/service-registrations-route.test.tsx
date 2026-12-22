@@ -82,11 +82,12 @@ describe('US-18 bước 3: route /member/service-registrations', () => {
     window.history.pushState({}, '', '/trainer');
     render(<App />);
     await screen.findByRole('link', { name: 'Ca làm việc' });
-    expect(screen.queryByRole('link', { name: 'Đăng ký gói tập' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Đăng ký gói/ })).toBeNull();
     cleanup();
 
     signIn({ status: 'authenticated', user: userOf('MEMBER') });
-    window.history.pushState({}, '', '/member');
+    // Giao diện 18/12: /member là trang chủ công khai; menu của Member nằm ở thanh tab trong khu vực /member/... (vd. Hồ sơ).
+    window.history.pushState({}, '', '/member/profile');
     render(<App />);
     expect((await screen.findByRole('link', { name: 'Đăng ký gói tập' })).getAttribute('href')).toBe('/member/service-registrations');
   });
