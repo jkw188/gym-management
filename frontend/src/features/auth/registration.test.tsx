@@ -464,4 +464,29 @@ describe('US-01 RegisterPage 2 bước', () => {
     expect(screen.queryByRole('button', { name: ui.sendCode })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Đang đăng xuất…' })).toBeDefined();
   });
+
+  it('EN-04: đăng ký xong thì trang đăng nhập điền sẵn số điện thoại, số không nằm trên URL', async () => {
+    setup();
+    fakeApi();
+    const user = userEvent.setup();
+    await goToStep2(user);
+    await user.type(screen.getByLabelText(ui.otp), otp);
+    await user.click(screen.getByRole('button', { name: ui.confirm }));
+
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+    expect(screen.getByLabelText('Số điện thoại')).toHaveProperty('value', identity.phone);
+    expect(screen.getByLabelText('Đường dẫn').textContent).toBe('/login?reason=registered');
+  });
+
+  it('EN-04: nhập sai mã ở bước 2 thì không mời chuyển sang đăng nhập', async () => {
+    setup();
+    fakeApi({ register: () => Promise.reject(new ApiError('Mã không đúng', 400, undefined, undefined, undefined, 'REGISTRATION_INVALID')) });
+    const user = userEvent.setup();
+    await goToStep2(user);
+    await user.type(screen.getByLabelText(ui.otp), otp);
+    await user.click(screen.getByRole('button', { name: ui.confirm }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Mã không đúng');
+    expect(screen.queryByRole('link', { name: 'Chuyển sang đăng nhập' })).toBeNull();
+  });
 });

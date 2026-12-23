@@ -87,7 +87,8 @@ function BookingRow({ booking, onCancel, onReview }: {
 }) {
   return <tr className={`status-${booking.status.toLowerCase()}`}
     aria-label={`Buổi PT ${formatDate(booking.startAt)} ${formatRange(booking.startAt, booking.endAt)}`}>
-    <td>{formatDate(booking.startAt)} · {formatRange(booking.startAt, booking.endAt)}</td>
+    {/* Ngày và giờ hai dòng để cột hẹp vẫn đọc đủ. */}
+    <td>{formatDate(booking.startAt)}<small className="jk-table-date">{formatRange(booking.startAt, booking.endAt)}</small></td>
     <td><strong>{booking.trainerName}</strong><small className="jk-table-date">{booking.location}</small></td>
     <td><StatusChip tone={booking.status === 'COMPLETED' ? 'good' : booking.status === 'CANCELLED' ? 'bad' : 'info'}>{STATUS_LABELS[booking.status]}</StatusChip></td>
     <td>
@@ -137,6 +138,9 @@ export function PtBookingsPage() {
 
   // US-28: slot đang xác nhận, trạng thái gửi, thông báo kết quả.
   const [confirmSlot, setConfirmSlot] = useState<PtSlot | null>(null);
+  const confirmBox = useRef<HTMLElement>(null);
+  // Giờ này có phải giờ đang chọn không (để tô màu và đặt bảng xác nhận ngay dưới ngày đó).
+  const isConfirming = (slot: PtSlot) => confirmSlot?.startAt === slot.startAt && confirmSlot.shiftId === slot.shiftId;
   const [submitting, setSubmitting] = useState(false);
   const [bookSuccess, setBookSuccess] = useState('');
   const [bookError, setBookError] = useState('');
@@ -226,8 +230,14 @@ export function PtBookingsPage() {
   useEffect(() => { void loadBase(); }, [loadBase]);
   useEffect(() => { void loadAvailability(); }, [loadAvailability]);
   useEffect(() => subscribeClassChanges(() => { setConfirmSlot(null); void loadAvailability(); }), [loadAvailability]);
-  // US-28: đổi PT, ngày hoặc gói thì slot đang xác nhận không còn đúng lựa chọn → đóng bảng xác nhận.
-  useEffect(() => { setConfirmSlot(null); }, [trainerId, day, spanDays, membershipId]);
+  // US-28: đổi PT, ngày hoặc gói thì slot đang xác nhận không còn đúng lựa chọn → đóng bảng xác nhận, bỏ câu kết quả của lần đặt trước.
+  useEffect(() => {
+    setConfirmSlot(null);
+    setBookSuccess('');
+    setBookError('');
+  }, [trainerId, day, spanDays, membershipId]);
+  // Vừa chọn giờ thì cuộn tới bảng xác nhận nếu bảng còn nằm ngoài màn hình.
+  useEffect(() => { if (confirmSlot) confirmBox.current?.scrollIntoView?.({ block: 'nearest' }); }, [confirmSlot]);
 
   // Spec mục "Giao diện": sau đặt/hủy (US-28/29) tải lại lịch, số buổi (quota) và giờ trống; Member cũng bấm được để xem số mới nhất.
   async function refreshAll() {
@@ -391,6 +401,10 @@ export function PtBookingsPage() {
             <p className="hint">Cập nhật lúc {formatAsOf(plans.asOf)}</p>
           </div>}
 
+          {/* Kết quả đặt lịch nằm trên danh sách giờ để không phải cuộn xuống mới thấy. */}
+          {bookSuccess && <p role="status" className="user-notice">{bookSuccess}</p>}
+          {bookError && <p role="alert" className="form-error">{bookError}</p>}
+
           {availabilityError && <div role="alert"><p>{availabilityError}</p>
             <button type="button" onClick={() => void loadAvailability()}><Icon name="retry" label="Thử lại" /></button></div>}
           {availability && <div className="slots">
@@ -403,32 +417,30 @@ export function PtBookingsPage() {
                 {spanDays > 1 && <h4>{group.day}</h4>}
                 <ul className="pt-slot-list">{group.slots.map(slot => <li key={slot.startAt}>
                   {/* US-27-TC12: slot bookable=false bị khóa và có chữ giải thích. US-28: bấm slot mở bảng xác nhận. */}
-                  <button type="button" disabled={!slot.bookable || submitting} onClick={() => openConfirm(slot)}>{formatRange(slot.startAt, slot.endAt)}</button>
+                  <button type="button" aria-pressed={isConfirming(slot)} disabled={!slot.bookable || submitting} onClick={() => openConfirm(slot)}>{formatRange(slot.startAt, slot.endAt)}</button>
                   {' '}<small>{slot.location}</small>
                   {!slot.bookable && slot.reason && <small className="pt-slot-reason"> – {REASON_LABELS[slot.reason]}</small>}
                 </li>)}</ul>
+                {/* US-28-TC01: xác nhận PT, ngày, giờ VN, địa điểm, gói và số buổi còn (số server, không trừ trước khi server commit). */}
+                {confirmSlot && group.slots.some(isConfirming) && <section ref={confirmBox} className="pt-confirm" aria-labelledby="pt-confirm-booking">
+                  <h4 id="pt-confirm-booking">Xác nhận đặt lịch</h4>
+                  <ul>
+                    <li>PT: {selectedTrainer?.displayName}</li>
+                    <li>Ngày: {formatDate(confirmSlot.startAt)}</li>
+                    <li>Giờ: {formatRange(confirmSlot.startAt, confirmSlot.endAt)}</li>
+                    <li>Địa điểm: {confirmSlot.location}</li>
+                    <li>Gói: {selectedPlan?.planName}</li>
+                    <li>Còn đặt được: {selectedPlan?.sessionsAvailable} buổi</li>
+                  </ul>
+                  {/* US-28-TC10: đang gửi thì khóa nút để không gửi kép. */}
+                  <div className="pt-confirm-actions">
+                    <button type="button" disabled={submitting} onClick={() => void submitBooking()}>Xác nhận đặt</button>
+                    <button type="button" className="secondary" disabled={submitting} onClick={() => setConfirmSlot(null)}><Icon name="close" label="Đóng" /></button>
+                  </div>
+                </section>}
               </div>)}
           </div>}
 
-          {/* US-28-TC01: xác nhận PT, ngày, giờ VN, địa điểm, gói và số buổi còn (số server, không trừ trước khi server commit). */}
-          {confirmSlot && <section className="pt-confirm" aria-labelledby="pt-confirm-booking">
-            <h4 id="pt-confirm-booking">Xác nhận đặt lịch</h4>
-            <ul>
-              <li>PT: {selectedTrainer?.displayName}</li>
-              <li>Ngày: {formatDate(confirmSlot.startAt)}</li>
-              <li>Giờ: {formatRange(confirmSlot.startAt, confirmSlot.endAt)}</li>
-              <li>Địa điểm: {confirmSlot.location}</li>
-              <li>Gói: {selectedPlan?.planName}</li>
-              <li>Còn đặt được: {selectedPlan?.sessionsAvailable} buổi</li>
-            </ul>
-            {/* US-28-TC10: đang gửi thì khóa nút để không gửi kép. */}
-            <div className="pt-confirm-actions">
-              <button type="button" disabled={submitting} onClick={() => void submitBooking()}>Xác nhận đặt</button>
-              <button type="button" className="secondary" disabled={submitting} onClick={() => setConfirmSlot(null)}><Icon name="close" label="Đóng" /></button>
-            </div>
-          </section>}
-          {bookSuccess && <p role="status">{bookSuccess}</p>}
-          {bookError && <p role="alert">{bookError}</p>}
         </>}
     </section>
 
@@ -452,7 +464,7 @@ export function PtBookingsPage() {
               <div className="puzzler-scroll">
                 {!bookingsLoading && bookings && bookings.memberLinked && bookings.items.length === 0 && <PuzzlerEmpty><p>Không có buổi PT nào trong khoảng này.</p></PuzzlerEmpty>}
                 <table className="puzzler-table puzzler-rows-76">
-                  <PuzzlerColGroup widths={['24%', '24%', '16%', '36%']} />
+                  <PuzzlerColGroup widths={['21%', '27%', '20%', '32%']} />
                   <thead><tr><th scope="col">Ngày giờ</th><th scope="col">HLV</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
                   <tbody>
                     {bookings?.items.map(item => <BookingRow key={item.id} booking={item} onCancel={openCancel}

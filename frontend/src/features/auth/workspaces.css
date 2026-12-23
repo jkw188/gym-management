@@ -1053,3 +1053,15 @@
 .jk-cart-items .cart-line .cart-line-error{grid-column:1/-1}
 .jk-cart-items .cart-line-total{min-width:100px}
 @media(max-width:1000px){.jk-workspace-main .jk-cart-columns{grid-template-columns:1fr}}
+
+/* Lịch PT: giờ trống viền xanh, giờ đang chọn nền xanh đậm; bảng lịch đủ chỗ, màn hình hẹp xếp dọc. */
+.jk-workspace-main .pt-slot-list button{border:1px solid #9dbdf0;background:#fff;color:#1b4cb8}
+.jk-workspace-main .pt-slot-list button:hover:not(:disabled){background:#eaf2ff}
+.jk-workspace-main .pt-slot-list button[aria-pressed=true]{border-color:#1b4cb8;background:#1b4cb8;color:#fff}
+.jk-workspace-main .jk-booking-table .puzzler-table{--puzzler-min-width:460px}
+@media(max-width:1100px){.jk-workspace-main .jk-booking-columns{grid-template-columns:1fr}}
+
+/* Hộp thư: dòng xem trước một hàng, dài thì cắt bằng dấu ba chấm. */
+.notification-preview{display:block;overflow:hidden;color:#5a6f88;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+
+.jk-empty-membership{display:grid;justify-items:start;gap:12px}

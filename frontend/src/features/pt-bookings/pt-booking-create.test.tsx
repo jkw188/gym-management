@@ -290,4 +290,18 @@ describe('US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts[1].key).not.toBe(posts[0].key);
   });
+
+  // EN-04: giờ đang chọn được tô rõ, câu kết quả không còn khi chuyển sang PT khác.
+  it('EN-04: giờ đang chọn có aria-pressed; đổi PT thì bỏ câu "Đã đặt lịch"', async () => {
+    const dialog = await openConfirm();
+    expect((await slotButton('08:00', '09:00')).getAttribute('aria-pressed')).toBe('true');
+    expect((await slotButton('09:00', '10:00')).getAttribute('aria-pressed')).toBe('false');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận đặt' }));
+    expect(await screen.findByText(/Đã đặt lịch/)).toBeDefined();
+    await waitFor(() => expect(screen.getByLabelText('Chọn PT')).toHaveProperty('disabled', false));
+
+    await userEvent.selectOptions(screen.getByLabelText('Chọn PT'), trainerB.displayName);
+
+    await waitFor(() => expect(screen.queryByText(/Đã đặt lịch/)).toBeNull());
+  });
 });

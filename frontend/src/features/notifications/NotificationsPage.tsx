@@ -5,12 +5,13 @@ import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from 
 import { StatusChip } from "../../components/StatusChip";
 import { useViewportList } from "../../components/useViewportList";
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { inboxApi, type InboxDetail, type InboxPage, type ReadState } from './inbox.api';
 import { announceInboxChanged, useAccountId, useReloadSignals } from './inbox-signals';
 import { Icon } from '../../components/Icon';
 import { NotificationSourceLink } from './NotificationSourceLink';
+import { formatNotificationBody, relatedPage } from './notification-text';
 import { formatNotificationTime } from './notification-time';
 
 const PAGE_SIZE = 20;
@@ -29,7 +30,7 @@ export function NotificationsPage() {
   const navigate = useNavigate();
   const [readState, setReadState] = useState<ReadState>('ALL');
   const [pageNumber, setPageNumber] = useState(1);
-  const { listRef, limit, ready } = useViewportList(() => setPageNumber(1), { rowHeight: 42, headerHeight: 39 });
+  const { listRef, limit, ready } = useViewportList(() => setPageNumber(1), { rowHeight: 56, headerHeight: 39 });
   const [data, setData] = useState<InboxPage | null>(null);
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,6 +129,8 @@ export function NotificationsPage() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [selected]);
 
+  const selectedPage = selected && relatedPage(selected.title);
+
   return <section className="auth-card notification-inbox">
     <div className="jk-screen-bar"><h2>Thông báo</h2>
     {unreadCount !== null && <p className="sr-only">Chưa đọc: {unreadCount}</p>}
@@ -143,10 +146,12 @@ export function NotificationsPage() {
     <div className="puzzler-shell" aria-busy={loading || undefined}>
     <div className="puzzler-scroll">
       {!loading && data && data.items.length === 0 && <PuzzlerEmpty><p>Chưa có thông báo nào.</p></PuzzlerEmpty>}
-      <table className="puzzler-table" aria-label="Danh sách thông báo">
+      <table className="puzzler-table puzzler-rows-56" aria-label="Danh sách thông báo">
       <PuzzlerColGroup widths={['50%', '22%', '16%', '12%']} />
       <thead><tr><th scope="col">Thông báo</th><th scope="col">Ngày nhận</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
       <tbody>{data?.items.map(item => <tr key={item.id}><td className="jk-wrap-cell">{item.title}
+        {/* Dòng xem trước giúp phân biệt các thông báo trùng tiêu đề, ví dụ hai lần đăng ký gói. */}
+        <small className="notification-preview">{formatNotificationBody(item.bodyPreview)}</small>
       </td><td><time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time></td>
       <td><StatusChip tone={item.readAt ? 'neutral' : 'warn'}>{item.readAt ? 'Đã đọc' : 'Chưa đọc'}</StatusChip></td>
       <td><button type="button" className="gm-row-link" aria-label={`${item.readAt ? '' : 'Mới: '}${item.title} · Xem chi tiết`}
@@ -168,8 +173,9 @@ export function NotificationsPage() {
       </div>
       <p><small>{formatNotificationTime(selected.createdAt)}</small></p>
       {/* US-47-F05, TC11: body hiện như chữ thuần; URL trong body không thành link, không tự chuyển trang. */}
-      <p className="notification-body">{selected.body}</p>
+      <p className="notification-body">{formatNotificationBody(selected.body)}</p>
       <NotificationSourceLink source={selected.source} role="MEMBER" />
+      {!selected.source && selectedPage && <Link to={selectedPage.to}>{selectedPage.label}</Link>}
       {selected.source && <p>Thông báo lưu tại thời điểm nhắc. Xem trang gói/lịch để biết trạng thái hiện tại.</p>}
     </article>
     </div>}

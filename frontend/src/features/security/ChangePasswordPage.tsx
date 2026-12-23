@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, apiClient } from '../../api/client';
 import { PasswordNotSentError, securityApi } from './security.api';
+import { retryMessage } from '../../utils/retry-message';
 
 type FieldName = 'currentPassword' | 'newPassword' | 'confirmPassword';
 
@@ -60,7 +61,7 @@ export function ChangePasswordPage({ embedded = false }: { embedded?: boolean })
     }
     // US-67-TC10: 429 giữ nguyên phiên, chỉ báo thời gian chờ.
     if (failure.status === 429) {
-      setFormError(failure.retryAfter ? `${failure.message} Thử lại sau ${failure.retryAfter} giây.` : failure.message);
+      setFormError(failure.retryAfter ? retryMessage(failure.message, failure.retryAfter) : failure.message);
       return;
     }
     // US-67-TC13: lỗi nghiệp vụ hiện đúng ô, giữ phiên để người dùng thử lại.

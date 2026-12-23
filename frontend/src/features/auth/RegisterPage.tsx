@@ -8,6 +8,7 @@ import { AuthChecking, LogoutPending } from './AuthRoutes';
 import { rolePaths } from './auth.routes';
 import { registrationApi } from './registration.api';
 import { Icon } from '../../components/Icon';
+import { retryMessage } from '../../utils/retry-message';
 
 // Thứ tự ô để focus vào ô lỗi đầu tiên.
 const step1Fields = ['fullName', 'phone', 'email', 'password', 'confirmPassword'];
@@ -130,7 +131,7 @@ export function RegisterPage({ embedded = false }: { embedded?: boolean } = {}) 
       await registrationApi.register({ fullName, phone, email, password, challenge, otp: otp.trim() });
       setPassword(''); setConfirmPassword('');
       // Không tự đăng nhập: khách đăng nhập qua US-02.
-      navigate('/login?reason=registered', { replace: true });
+      navigate('/login?reason=registered', { replace: true, state: { phone: phone.trim() } });
     } catch (failure) {
       showFailure(failure);
     } finally { sending.current = false; setPending(false); }
@@ -146,17 +147,19 @@ export function RegisterPage({ embedded = false }: { embedded?: boolean } = {}) 
   const fieldError = (name: string) => fields[name] && <p id={`register-${name}-error`} className="field-error" role="alert">{fields[name]}</p>;
 
   // US-01-TC13: lỗi mạng ở bước 2 thì chưa biết tài khoản đã tạo hay chưa, nên gợi ý đăng nhập thử trước khi gửi lại.
+  const unknownResult = (problem: ApiError) =>
+    problem.status === undefined || (problem.status >= 500 && problem.code !== 'SERVICE_UNAVAILABLE');
   const errorText = (problem: ApiError) => {
-    if (problem.status === undefined || (problem.status >= 500 && problem.code !== 'SERVICE_UNAVAILABLE')) {
+    if (unknownResult(problem)) {
       return step === 1 ? 'Không gửi được mã. Vui lòng kiểm tra kết nối rồi bấm "Gửi mã" lại.'
         : 'Chưa xác định được kết quả đăng ký. Bạn có thể thử đăng nhập hoặc liên hệ quầy trước khi bấm "Xác nhận" lại.';
     }
-    return problem.message;
+    return problem.retryAfter ? retryMessage(problem.message, problem.retryAfter) : problem.message;
   };
   const errorMessage = error && <div ref={errorBox} tabIndex={-1} className="form-error" role="alert">
     <p>{errorText(error)}</p>
-    {error.retryAfter && <p>Vui lòng thử lại sau {error.retryAfter} giây.</p>}
-    <Link to="/login">Chuyển sang đăng nhập</Link>
+    {/* Nhập sai mã ở bước 2 thì tài khoản chưa có, không mời đăng nhập. */}
+    {(step === 1 || unknownResult(error)) && <Link to="/login">Chuyển sang đăng nhập</Link>}
   </div>;
 
   return <section className="auth-card" aria-labelledby="register-title">
