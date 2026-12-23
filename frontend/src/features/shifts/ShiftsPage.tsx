@@ -54,7 +54,7 @@ const MIN_REASON_LENGTH = 10;
 const MAX_REASON_LENGTH = 500;
 
 // US-25-TC12: PT không hủy lịch thay hội viên; hướng dẫn xử lý từng lịch theo US-29, không có "hủy tất cả".
-const BOOKING_GUIDE = 'Bạn không thể hủy lịch thay hội viên. Hãy đề nghị Member tự hủy hoặc nhờ Staff/Admin hủy từng lịch, sau đó thử hủy ca lại.';
+const BOOKING_GUIDE = 'Bạn không thể hủy lịch thay hội viên. Hãy đề nghị hội viên tự hủy hoặc nhờ nhân viên, quản trị viên hủy từng lịch, sau đó thử hủy ca lại.';
 
 // US-25-TC03, TC10: ca đã bị đổi ở nơi khác, PT cần tải lại để thấy trạng thái/version mới.
 const needsReload = (error: ApiError) => error.code === 'VERSION_CONFLICT' || error.code === 'INVALID_SHIFT_STATE';
@@ -145,6 +145,8 @@ export function ShiftsPage() {
   function changeField(field: ShiftField, value: string) {
     idempotencyKey.current = null;
     setFieldErrors(current => ({ ...current, [field]: undefined }));
+    // Đã sửa ô thì bỏ lỗi của lần gửi trước; riêng "ca đã đổi" giữ lại vì còn nút "Tải lại ca".
+    setFormError(current => (current?.code === 'VERSION_CONFLICT' ? current : null));
     setForm(current => (current ? { ...current, [field]: value } : current));
   }
 
@@ -174,7 +176,10 @@ export function ShiftsPage() {
       idempotencyKey.current = null;
       setForm(null);
       setNotice('Đã lưu ca nháp. Ca chưa mở đặt cho hội viên.');
-      void loadList();
+      // Ca thuộc tuần khác thì chuyển sang tuần đó để thấy ca vừa lưu (đổi tuần sẽ tự tải lại).
+      const savedWeek = mondayOf(new Date(input.startAt));
+      if (savedWeek === weekStart) void loadList();
+      else setWeekStart(savedWeek);
     } catch (error) {
       // Giữ dữ liệu form và key; không tự gửi lại.
       setFormError(error instanceof ApiError ? error : new ApiError('Không lưu được ca nháp.'));
@@ -338,24 +343,25 @@ export function ShiftsPage() {
       </div>}
 
       {/* US-25-TC04, TC12: dialog hủy ca có lý do và hướng dẫn khi ca còn lịch đặt. */}
-      {cancelState && <div role="dialog" aria-modal="true" aria-labelledby="cancel-shift-title" className="auth-card">
-        <h3 id="cancel-shift-title">Hủy ca</h3>
-        <p>{vietnamDate(new Date(cancelState.shift.startAt))} · {vietnamTime(cancelState.shift.startAt)}–{vietnamTime(cancelState.shift.endAt)} · {cancelState.shift.location}</p>
+      {cancelState && <WorkspaceDialog title="Hủy ca" busy={cancelling} ignoreEscape onClose={closeCancel}>
+        <p>{vietnamDate(new Date(cancelState.shift.startAt)).split('-').reverse().join('/')} · {vietnamTime(cancelState.shift.startAt)}–{vietnamTime(cancelState.shift.endAt)} · {cancelState.shift.location}</p>
 
         {!cancelState.detail && !cancelState.loadError && <p>Đang tải thông tin ca…</p>}
         {cancelState.loadError && <div className="form-error" role="alert"><p>{cancelState.loadError}</p>
           <button type="button" onClick={() => void openCancel(cancelState.shift)}><Icon name="retry" label="Thử lại" /></button></div>}
 
         {cancelState.detail && <form onSubmit={submitCancel} noValidate aria-busy={cancelling}>
-          {/* US-25-TC12: còn lịch đặt thì không cho gửi, chỉ hướng dẫn xử lý từng lịch. */}
+          {/* US-25-TC12: còn lịch đặt thì ẩn ô lý do và nút xác nhận, chỉ hướng dẫn xử lý từng lịch. */}
           {bookedCount > 0 && <div className="form-error">
             <p>Ca đang có {bookedCount} lịch đặt nên chưa hủy được.</p>
             <p>{BOOKING_GUIDE}</p>
           </div>}
 
-          <label htmlFor="cancel-reason">Lý do hủy</label>
-          <textarea id="cancel-reason" maxLength={MAX_REASON_LENGTH} value={reason} disabled={cancelling}
-            onChange={event => changeReason(event.target.value)} />
+          {bookedCount === 0 && <>
+            <label htmlFor="cancel-reason">Lý do hủy</label>
+            <textarea id="cancel-reason" maxLength={MAX_REASON_LENGTH} value={reason} disabled={cancelling}
+              onChange={event => changeReason(event.target.value)} />
+          </>}
           {reasonError && <p className="form-error" role="alert">{reasonError}</p>}
 
           {/* US-25-TC05, TC10: lỗi từ server khi hủy. */}
@@ -370,13 +376,13 @@ export function ShiftsPage() {
           </div>}
 
           <div className="user-actions">
-            <button type="submit" disabled={cancelling || bookedCount > 0}>{cancelling ? 'Đang hủy…' : 'Xác nhận hủy ca'}</button>
+            {bookedCount === 0 && <button type="submit" disabled={cancelling}>{cancelling ? 'Đang hủy…' : 'Xác nhận hủy ca'}</button>}
             <button type="button" className="secondary" onClick={closeCancel} disabled={cancelling}><Icon name="close" label="Đóng" /></button>
           </div>
         </form>}
-      </div>}
+      </WorkspaceDialog>}
 
-      {form && <WorkspaceDialog title="Thông tin ca nháp" busy={submitting} onClose={closeForm}>
+      {form && <WorkspaceDialog title="Thông tin ca nháp" ignoreEscape busy={submitting} onClose={closeForm}>
       <form onSubmit={submit} noValidate aria-busy={submitting} aria-label={form.shift ? 'Sửa ca nháp' : 'Thêm ca nháp'} className="shift-form">
         {/* Bốn ô trên cùng một hàng: Ngày, Giờ bắt đầu, Giờ kết thúc hẹp; Địa điểm rộng hơn. Màn hình hẹp thì tự xuống hàng. */}
         <fieldset disabled={submitting} className="shift-form-fields">

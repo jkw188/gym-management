@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { notificationFeed } from './notification-feed';
 import type { NotificationItem } from './notifications.types';
@@ -20,6 +21,9 @@ function AccountToast({ role }: { role: string }) {
       if (incoming.length) setItem(incoming[incoming.length - 1]);
     });
   }, []);
+  // Chuyển sang trang khác thì ẩn thông báo đã hiện, không để nó nằm mãi ở góc màn hình.
+  const { pathname } = useLocation();
+  useEffect(() => { setItem(undefined); }, [pathname]);
   // Bố cục thẻ thông báo: hàng đầu là tiêu đề + nút X đóng ở góc phải; giữa là nội dung (dài thì tự xuống dòng,
   // quá cao thì cuộn trong thẻ, không bị che); cuối là link tới trang liên quan (nếu có).
   return item ? <aside role="status" className="auth-card notification-toast">

@@ -286,6 +286,20 @@ describe('US-30 bước 3: chi tiết học viên', () => {
     expect(within(sessions[2]).getByText('Đã hủy')).toBeDefined();
   });
 
+  it('Sửa lỗi chạy thử: "Xem buổi cũ hơn" tải 31 ngày trước tuần này, bấm nữa lùi tiếp; "Về tuần này" quay lại', async () => {
+    const day = (text: string) => Date.parse(text + 'T00:00:00Z') / 86400000;
+    const lastRange = () => new URLSearchParams(traineeCalls().filter(path => path.includes('/bookings?')).at(-1)!.split('?')[1]);
+    const detail = await openDetail();
+    await userEvent.click(await within(detail).findByRole('button', { name: 'Xem buổi cũ hơn' }));
+    await within(detail).findByRole('button', { name: 'Về tuần này' });
+    const first = lastRange();
+    expect(day(first.get('toDate')!) - day(first.get('fromDate')!)).toBe(30);
+    await userEvent.click(within(detail).getByRole('button', { name: 'Xem buổi cũ hơn' }));
+    await waitFor(() => expect(day(lastRange().get('toDate')!)).toBe(day(first.get('fromDate')!) - 1));
+    await userEvent.click(await within(detail).findByRole('button', { name: 'Về tuần này' }));
+    expect(within(detail).getByText('Tuần hiện tại.')).toBeDefined();
+  });
+
   it('US-30-TC12: "Gói liên quan" hiện số liệu nguyên từ server và "Cập nhật lúc 10:05 20/11/2026"', async () => {
     const detail = await openDetail();
 

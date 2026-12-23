@@ -5,6 +5,7 @@ import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
 import { FilterBar } from '../../components/FilterBar';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -153,16 +154,21 @@ export function TrainerBookingsPage() {
     </div>
 
     {notice?.kind === 'success' && <p role="status">{notice.text}</p>}
-    {notice?.kind === 'error' && <p role="alert">{notice.text}</p>}
+    {notice?.kind === 'error' && !confirming && <p role="alert">{notice.text}</p>}
 
-    {confirming && <section aria-labelledby="trainer-confirm-title" className="pt-confirm">
-      <h3 id="trainer-confirm-title">Xác nhận buổi đã dạy</h3>
+    {/* Mở thành hộp thoại để bảng bên dưới không bị đẩy xuống và co số dòng; lỗi gửi hiện ngay trong hộp. */}
+    {confirming && <WorkspaceDialog title="Xác nhận buổi đã dạy" busy={submitting} onClose={() => setConfirming(null)}>
+      <section aria-label="Xác nhận buổi đã dạy">
+      {notice?.kind === 'error' && <p role="alert">{notice.text}</p>}
       <p>Hội viên: {confirming.memberName}</p>
       <p>Giờ buổi: {sessionTime(confirming)}</p>
       <p>Xác nhận sẽ trừ 1 buổi trong gói PT của hội viên. Chỉ xác nhận khi buổi đã thực sự diễn ra.</p>
+      <div className="user-actions">
       <button type="button" onClick={() => void submitComplete()} disabled={submitting}>Xác nhận</button>
-      <button type="button" onClick={() => setConfirming(null)} disabled={submitting}><Icon name="close" label="Đóng" /></button>
-    </section>}
+      <button type="button" className="secondary" onClick={() => setConfirming(null)} disabled={submitting}><Icon name="close" label="Đóng" /></button>
+      </div>
+      </section>
+    </WorkspaceDialog>}
 
     <section aria-labelledby="trainer-list-title">
       <h3 id="trainer-list-title" className="sr-only">Danh sách buổi dạy</h3>

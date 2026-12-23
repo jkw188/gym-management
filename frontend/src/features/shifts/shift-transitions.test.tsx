@@ -249,12 +249,16 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([confirmedFri]));
     vi.spyOn(shiftsApi, 'get').mockResolvedValue(detailOf(confirmedFri, 2));
     renderPage();
-    const dialog = await openCancel(user, await confirmedItem());
+    // Không dùng openCancel vì ca còn lịch đặt thì không có ô "Lý do hủy" để chờ.
+    await user.click(within(await confirmedItem()).getByRole('button', { name: 'Hủy ca' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Hủy ca' });
+    await within(dialog).findByText(/2 lịch đặt/i);
+    expect(within(dialog).queryByLabelText('Lý do hủy')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Xác nhận hủy ca' })).toBeNull();
     const text = dialog.textContent ?? '';
-    expect(text).toMatch(/2 lịch đặt/i);
     expect(text).toMatch(/từng lịch/i);
-    expect(text).toMatch(/Member/);
-    expect(text).toMatch(/Staff|Admin/);
+    expect(text).toMatch(/hội viên tự hủy/);
+    expect(text).toMatch(/nhân viên, quản trị viên/);
     expect(within(dialog).queryByRole('button', { name: /tất cả/i })).toBeNull();
     expect(screen.queryByText(/duyệt/i)).toBeNull();
   });

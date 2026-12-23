@@ -10,6 +10,7 @@ import { formatAsOf, formatDate, formatRange, STATUS_LABELS } from '../pt-bookin
 import {
   traineesApi, type MembershipStoredStatus, type TraineeBooking, type TraineeDetail, type TraineeListPage, type TraineeMembershipPage,
 } from './trainees.api';
+import { addDays, mondayOf } from '../shifts/shift-time';
 import { Icon } from '../../components/Icon';
 
 // US-30 mục 2 (UI): gói cũ và gói hiện tại có nhãn trạng thái riêng.
@@ -142,8 +143,8 @@ function TraineesContent() {
         {list && !list.profileLinked && <PuzzlerEmpty><p>Tài khoản của bạn chưa được liên kết hồ sơ PT nên chưa có học viên.</p></PuzzlerEmpty>}
         {list && list.profileLinked && list.items.length === 0 && <PuzzlerEmpty><p>Danh sách học viên trống</p></PuzzlerEmpty>}
         <table className="puzzler-table">
-        <PuzzlerColGroup widths={['22%', '14%', '22%', '22%', '10%', '10%']} />
-        <thead><tr><th scope="col">Họ tên</th><th scope="col">Mã hội viên</th><th scope="col">Buổi tới</th><th scope="col">Hoàn tất gần nhất</th><th scope="col">Số buổi</th><th scope="col">Thao tác</th></tr></thead>
+        <PuzzlerColGroup widths={['20%', '14%', '21%', '20%', '15%', '10%']} />
+        <thead><tr><th scope="col">Họ tên</th><th scope="col">Mã hội viên</th><th scope="col">Buổi tới</th><th scope="col">Hoàn tất gần nhất</th><th scope="col">Buổi với tôi</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{list?.items.map(item =>
           <tr key={item.memberId} aria-label={item.fullName}>
             <td className="jk-wrap-cell"><strong>{item.fullName}</strong></td><td>{item.memberCode}</td>
@@ -173,6 +174,30 @@ function TraineesContent() {
 
 // Chi tiết một học viên: hồ sơ tối thiểu, lịch với chính PT và gói liên quan. Chỉ hiển thị, không có nút ghi.
 function TraineeDetailView({ data }: { data: DetailData }) {
+  // range = null là tuần hiện tại (đã tải sẵn); có range là đang xem buổi cũ.
+  const [range, setRange] = useState<{ fromDate: string; toDate: string } | null>(null);
+  const [oldBookings, setOldBookings] = useState<TraineeBooking[]>([]);
+  const [loadingOld, setLoadingOld] = useState(false);
+  const [oldError, setOldError] = useState('');
+  const bookings = range ? oldBookings : data.bookings;
+
+  // Mỗi lần bấm lùi thêm 31 ngày, vì server chỉ cho xem tối đa 31 ngày một lần. Lỗi thì giữ nguyên khoảng đang xem.
+  async function showOlder() {
+    const toDate = addDays(range ? range.fromDate : mondayOf(new Date()), -1);
+    const older = { fromDate: addDays(toDate, -30), toDate };
+    setLoadingOld(true);
+    setOldError('');
+    try {
+      const page = await traineesApi.bookings(data.detail.memberId, older);
+      setOldBookings(page.items);
+      setRange(older);
+    } catch (error) {
+      setOldError(errorMessage(error, 'Không tải được buổi cũ hơn.'));
+    } finally {
+      setLoadingOld(false);
+    }
+  }
+
   return <section aria-labelledby="trainee-detail-title" className="trainee-detail">
     {/* Dòng đầu: tiêu đề nhỏ, tên và mã học viên trên cùng một hàng. */}
     <div className="trainee-detail-head">
@@ -186,15 +211,20 @@ function TraineeDetailView({ data }: { data: DetailData }) {
       <section aria-labelledby="trainee-schedule-title">
         <div className="trainee-col-head">
           <h4 id="trainee-schedule-title">Lịch với tôi</h4>
-          <span className="trainee-muted">Tuần hiện tại.</span>
+          <span className="trainee-muted">{range ? `${formatDay(range.fromDate)} – ${formatDay(range.toDate)}` : 'Tuần hiện tại.'}</span>
         </div>
-        {data.bookings.length === 0 && <p className="trainee-muted">Không có buổi nào trong tuần này.</p>}
+        {bookings.length === 0 && <p className="trainee-muted">{range ? 'Không có buổi nào trong khoảng ngày này.' : 'Không có buổi nào trong tuần này.'}</p>}
         {/* Mỗi buổi một dòng: giờ (giờ Việt Nam, vd "09:00–10:00 25/11/2026"), nơi tập, nhãn trạng thái. */}
-        {data.bookings.map(booking => <article key={booking.id} className="trainee-line">
+        {bookings.map(booking => <article key={booking.id} className="trainee-line">
           <span>{formatRange(booking.startAt, booking.endAt)} {formatDate(booking.startAt)}</span>
           <span className="trainee-muted">{booking.location}</span>
           <span className="trainee-badge">{STATUS_LABELS[booking.status]}</span>
         </article>)}
+        {oldError && <p role="alert" className="form-error">{oldError}</p>}
+        <div className="user-actions">
+          <button type="button" className="secondary" disabled={loadingOld} onClick={() => void showOlder()}>{loadingOld ? 'Đang tải…' : 'Xem buổi cũ hơn'}</button>
+          {range && <button type="button" className="secondary" disabled={loadingOld} onClick={() => setRange(null)}>Về tuần này</button>}
+        </div>
       </section>
 
       <section aria-labelledby="trainee-packs-title">
@@ -203,6 +233,7 @@ function TraineeDetailView({ data }: { data: DetailData }) {
           <span className="trainee-muted">Cập nhật lúc {formatAsOf(data.memberships.asOf)}</span>
         </div>
         {data.memberships.items.length === 0 && <p className="trainee-muted">Không có gói liên quan.</p>}
+        {data.memberships.items.length > 0 && <p className="trainee-muted">Số buổi của cả gói, gồm cả buổi với PT khác.</p>}
         {/* US-30-TC10: mỗi gói một thẻ theo thứ tự server trả, số liệu riêng từng gói, không cộng gói cũ vào gói mới. */}
         {/* Mỗi gói 2 dòng: tên gói + thời hạn + nhãn trạng thái; rồi các con số buổi. */}
         {data.memberships.items.map(pack => <article key={pack.id} className="trainee-pack">

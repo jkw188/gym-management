@@ -295,6 +295,32 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     expect(screen.getByText('Hãy chọn ngày.')).toBeDefined();
   });
 
+  it('Sửa lỗi chạy thử: lưu ca của tuần sau thì lịch chuyển sang tuần đó', async () => {
+    const user = userEvent.setup();
+    const list = vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));
+    vi.spyOn(shiftsApi, 'create').mockResolvedValue(draftThu);
+    renderPage();
+    await openForm(user);
+    await fillForm(user, { date: '2026-11-11', from: '08:00', to: '10:00', location: 'Phòng PT 1' });
+    await save(user);
+    await waitFor(() => expect(list.mock.calls.at(-1)![0]).toMatchObject({ fromDate: '2026-11-09', toDate: '2026-11-15' }));
+  });
+
+  it('Sửa lỗi chạy thử: sửa ô thì lỗi lần gửi trước mất; phím Esc không đóng form đang nhập', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));
+    vi.spyOn(shiftsApi, 'create').mockRejectedValue(new ApiError('Ca bị trùng', 409, 'req-1', undefined, undefined, 'SHIFT_OVERLAP'));
+    renderPage();
+    await openForm(user);
+    await fillForm(user, { date: '2026-11-05', from: '08:00', to: '10:00', location: 'Phòng PT 1' });
+    await save(user);
+    expect(await screen.findByText('Ca bị trùng')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Giờ kết thúc'), { target: { value: '11:00' } });
+    expect(screen.queryByText('Ca bị trùng')).toBeNull();
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    expect((screen.getByLabelText('Địa điểm') as HTMLInputElement).value).toBe('Phòng PT 1');
+  });
+
   it('US-24-TC12: đóng form chưa gửi thì không tạo ca', async () => {
     const user = userEvent.setup();
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));
