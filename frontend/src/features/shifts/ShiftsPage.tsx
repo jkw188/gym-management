@@ -343,7 +343,8 @@ export function ShiftsPage() {
       </div>}
 
       {/* US-25-TC04, TC12: dialog hủy ca có lý do và hướng dẫn khi ca còn lịch đặt. */}
-      {cancelState && <WorkspaceDialog title="Hủy ca" busy={cancelling} ignoreEscape onClose={closeCancel}>
+      {/* Chưa gõ lý do thì Esc đóng hộp; đã gõ thì Esc không đóng, để khỏi mất chữ. */}
+      {cancelState && <WorkspaceDialog title="Hủy ca" busy={cancelling} ignoreEscape={reason.trim() !== ''} onClose={closeCancel}>
         <p>{vietnamDate(new Date(cancelState.shift.startAt)).split('-').reverse().join('/')} · {vietnamTime(cancelState.shift.startAt)}–{vietnamTime(cancelState.shift.endAt)} · {cancelState.shift.location}</p>
 
         {!cancelState.detail && !cancelState.loadError && <p>Đang tải thông tin ca…</p>}

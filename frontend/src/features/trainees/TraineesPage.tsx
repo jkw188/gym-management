@@ -18,6 +18,9 @@ const MEMBERSHIP_STATUS_LABELS: Record<MembershipStoredStatus, string> = {
   ACTIVE: 'Đang hiệu lực', SUPERSEDED: 'Đã được thay thế', CANCELLED: 'Đã hủy',
 };
 
+// Các trang của PT đều ghi "Đã hoàn tất" (giống trang Buổi dạy); trang hội viên và nhân viên vẫn dùng STATUS_LABELS gốc.
+const BOOKING_LABELS = { ...STATUS_LABELS, COMPLETED: 'Đã hoàn tất' };
+
 // "2026-10-01" → "01/10/2026" (ngày gói là ngày VN, không cần đổi múi giờ).
 const formatDay = (day: string) => day.split('-').reverse().join('/');
 // Mã thật có dạng "HV-" + 24 ký tự, quá dài cho bảng: chỉ hiện 6 ký tự cuối (gõ 6 ký tự này vào ô tìm vẫn ra). Mã ngắn thì giữ nguyên.
@@ -220,7 +223,7 @@ function TraineeDetailView({ data }: { data: DetailData }) {
         {bookings.map(booking => <article key={booking.id} className="trainee-line">
           <span>{formatRange(booking.startAt, booking.endAt)} {formatDate(booking.startAt)}</span>
           <span className="trainee-muted">{booking.location}</span>
-          <span className="trainee-badge">{STATUS_LABELS[booking.status]}</span>
+          <span className="trainee-badge">{BOOKING_LABELS[booking.status]}</span>
         </article>)}
         {oldError && <p role="alert" className="form-error">{oldError}</p>}
         <div className="user-actions">

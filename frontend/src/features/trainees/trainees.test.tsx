@@ -11,7 +11,7 @@
 //   Đang tải → chữ "Đang tải". Lỗi mạng/503 → role="alert" + nút "Thử lại"; KHÔNG hiện như danh sách trống.
 //   Bấm "Xem chi tiết" → GET /me/trainees/:id, /me/trainees/:id/bookings, /me/trainees/:id/memberships;
 //     vùng <section aria-labelledby> tên "Chi tiết học viên" có fullName, memberCode và hai vùng con:
-//     "Lịch với tôi": mỗi buổi một <article>, giờ "HH:mm–HH:mm dd/mm/yyyy" (giờ VN), nhãn "Đã đặt" / "Đã hoàn thành" / "Đã hủy".
+//     "Lịch với tôi": mỗi buổi một <article>, giờ "HH:mm–HH:mm dd/mm/yyyy" (giờ VN), nhãn "Đã đặt" / "Đã hoàn tất" / "Đã hủy".
 //     "Gói liên quan": mỗi gói một <article> theo thứ tự server trả, nhãn storedStatus "Đang hiệu lực" (ACTIVE) /
 //       "Đã được thay thế" (SUPERSEDED) / "Đã hủy" (CANCELLED); số liệu lấy NGUYÊN từ server: "Tổng: <quota>", "Đã dùng: <sessionsUsed>",
 //       "Đang giữ chỗ: <reserved>", "Còn lại: <available>"; quotaInvalid=true → chữ có "bất thường". Có "Cập nhật lúc HH:mm dd/mm/yyyy" theo asOf.
@@ -282,7 +282,7 @@ describe('US-30 bước 3: chi tiết học viên', () => {
     expect(sessions).toHaveLength(3);
     expect(sessions[0].textContent).toContain('09:00–10:00 25/11/2026');
     expect(within(sessions[0]).getByText('Đã đặt')).toBeDefined();
-    expect(within(sessions[1]).getByText('Đã hoàn thành')).toBeDefined();
+    expect(within(sessions[1]).getByText('Đã hoàn tất')).toBeDefined();
     expect(within(sessions[2]).getByText('Đã hủy')).toBeDefined();
   });
 

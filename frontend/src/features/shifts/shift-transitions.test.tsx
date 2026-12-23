@@ -16,7 +16,7 @@
 //     - 409 VERSION_CONFLICT hoặc INVALID_SHIFT_STATE: role="alert" + nút "Tải lại ca"; chỉ tải lại khi bấm.
 //     - 409 SHIFT_HAS_BOOKINGS: role="alert" có hướng dẫn hủy từng lịch. Lỗi mạng: alert, giữ lý do, bấm lại dùng đúng key cũ.
 //     - 503 OPERATION_OUTCOME_UNKNOWN cũng giữ key như lỗi mạng (EN-02); 409/400 là kết quả rõ ràng, lần sau dùng key mới.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -242,6 +242,20 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     await user.click(within(dialog).getByRole('button', { name: 'Đóng' }));
     expect(screen.queryByRole('dialog', { name: 'Hủy ca' })).toBeNull();
     expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it('Sửa lỗi chạy thử: Esc đóng hộp Hủy ca khi chưa gõ lý do; đã gõ thì giữ lại', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([confirmedFri]));
+    vi.spyOn(shiftsApi, 'get').mockResolvedValue(detailOf(confirmedFri));
+    renderPage();
+    const pressEscape = (dialog: HTMLElement) => fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    pressEscape(await openCancel(user, await confirmedItem()));
+    expect(screen.queryByRole('dialog', { name: 'Hủy ca' })).toBeNull();
+    const dialog = await openCancel(user, await confirmedItem());
+    await typeReason(user, dialog, REASON);
+    pressEscape(dialog);
+    expect(screen.getByRole('dialog', { name: 'Hủy ca' })).toBeTruthy();
   });
 
   it('US-25-TC12: ca còn lịch đặt thì dialog hiện số lịch và hướng dẫn hủy từng lịch, không có nút "hủy tất cả"', async () => {
