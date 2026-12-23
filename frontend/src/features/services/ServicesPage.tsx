@@ -3,7 +3,7 @@
 // (/member/service-registrations?plan=<id>); Guest chưa đăng nhập sẽ được đưa tới trang đăng nhập trước.
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { useViewportList } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
 import { FilterBar } from '../../components/FilterBar';
 import { Icon } from '../../components/Icon';
@@ -11,7 +11,7 @@ import { PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { formatVnd } from '../../utils/money';
-import { servicesApi, type PublicPlan, type PublicPlanPage } from './services.api';
+import { servicesApi, type PublicPlan } from './services.api';
 import { PlanImage } from './PlanImage';
 
 // US-13-TC06: lỗi 400 để câu chung "Dữ liệu không hợp lệ" ở message, lý do cụ thể nằm trong details
@@ -35,6 +35,17 @@ const digitsOnly = (text: string) => text.replace(/\D/g, '');
 // US-13-F05: gói PT hiện số buổi; gói GYM có quota 0 thì KHÔNG hiện "0 buổi tập".
 const sessionsText = (plan: PublicPlan) => (plan.kind === 'PT' ? `${plan.sessionsQuota} buổi tập` : '');
 
+// Backend xếp gói theo tên ("12 tháng" đứng trước "3 tháng"), nên trang tải hết gói (tối đa 100) rồi tự xếp và chia trang.
+const MAX_PLANS = 100;
+const DEFAULT_PAGE_SIZE = 20;
+
+// Thứ tự hiển thị: GYM trước PT, rồi thời hạn ngắn trước, rồi giá thấp trước.
+function comparePlans(a: PublicPlan, b: PublicPlan): number {
+  if (a.kind !== b.kind) return a.kind === 'GYM' ? -1 : 1;
+  if (a.durationDays !== b.durationDays) return a.durationDays - b.durationDays;
+  return Number(a.price) - Number(b.price);
+}
+
 export function ServicesPage() {
   // Giá trị đang gõ trong các ô lọc.
   const [kind, setKind] = useState('');
@@ -47,10 +58,10 @@ export function ServicesPage() {
   const [maxPrice, setMaxPrice] = useState('');
   const [page, setPage] = useState(1);
   // Tăng số này để tải lại danh sách với đúng bộ lọc hiện tại (nút "Thử lại", detail 404).
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 244, grid: { minWidth: 205, gap: 12 } });
+  const { listRef, limit } = useViewportList(() => setPage(1), { rowHeight: 244, grid: { minWidth: 205, gap: 12 } });
   const [reloadCount, setReloadCount] = useState(0);
 
-  const [data, setData] = useState<PublicPlanPage | null>(null);
+  const [data, setData] = useState<PublicPlan[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
   // Lỗi hiện tại có nên cho bấm "Thử lại" không.
@@ -82,17 +93,16 @@ export function ServicesPage() {
     return () => clearTimeout(timer);
   }, [searchText, q]);
 
-  // Tải danh sách mỗi khi bộ lọc đã chốt, trang đổi hoặc bấm tải lại.
+  // Tải danh sách mỗi khi bộ lọc đã chốt đổi hoặc bấm tải lại; đổi trang thì không tải lại.
   useEffect(() => {
-    if (!ready) return;
     // US-13-TC12: ignore = true khi bộ lọc đã đổi tiếp, để response cũ về muộn không ghi đè kết quả mới.
     let ignore = false;
     setLoading(true);
     setListError('');
     // US-13-TC11: đang tải hoặc lỗi thì không hiện danh sách cũ như thể vẫn đúng.
     setData(null);
-    servicesApi.list(withListLimit({ kind, q, minPrice, maxPrice, page }, limit))
-      .then(result => { if (!ignore) setData(result); })
+    servicesApi.list({ kind, q, minPrice, maxPrice, page: 1, limit: MAX_PLANS })
+      .then(result => { if (!ignore) setData([...result.items].sort(comparePlans)); })
       .catch(error => {
         if (ignore) return;
         setListError(errorText(error, 'Không tải được danh mục dịch vụ.'));
@@ -100,7 +110,7 @@ export function ServicesPage() {
       })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
-  }, [kind, q, minPrice, maxPrice, page, reloadCount, ready, limit]);
+  }, [kind, q, minPrice, maxPrice, reloadCount]);
 
   // Mở chi tiết thì đưa focus vào tiêu đề vùng chi tiết (US-13-TC12).
   useEffect(() => {
@@ -164,6 +174,13 @@ export function ServicesPage() {
     if (planId) detailButtons.current.get(planId)?.focus();
   }
 
+  // Chia trang ngay trên danh sách đã xếp. limit là số gói vừa khung nhìn (undefined ở trang công khai).
+  const pageSize = limit ?? DEFAULT_PAGE_SIZE;
+  const totalPages = Math.ceil((data?.length ?? 0) / pageSize);
+  // Tải lại mà số gói ít đi thì không đứng ở trang không còn tồn tại.
+  const currentPage = Math.min(page, Math.max(1, totalPages));
+  const visiblePlans = data?.slice((currentPage - 1) * pageSize, currentPage * pageSize) ?? [];
+
   return <section className="auth-card classes-page jk-catalog-page">
     <h1>Gói dịch vụ</h1>
     <p>Chọn gói phù hợp với mục tiêu tập luyện của bạn.</p>
@@ -204,10 +221,10 @@ export function ServicesPage() {
       {listError && <div className="form-error" role="alert"><p>{listError}</p>
         {listRetry && <button type="button" onClick={() => setReloadCount(count => count + 1)}><Icon name="retry" label="Thử lại" /></button>}</div>}
 
-      {data && data.items.length === 0 && <p>Không tìm thấy dịch vụ phù hợp.</p>}
+      {data && data.length === 0 && <p>Không tìm thấy dịch vụ phù hợp.</p>}
 
-      {data && data.items.length > 0 && <ul aria-label="Danh sách dịch vụ" className="jk-catalog-grid">
-        {data.items.map(plan => <li data-list-row key={plan.id} className="jk-program jk-catalog-plan">
+      {visiblePlans.length > 0 && <ul aria-label="Danh sách dịch vụ" className="jk-catalog-grid">
+        {visiblePlans.map(plan => <li data-list-row key={plan.id} className="jk-program jk-catalog-plan">
           <PlanImage kind={plan.kind} />
           <h3>{plan.name}</h3>
           <p>{plan.durationDays} ngày{plan.kind === 'PT' && <> · {sessionsText(plan)}</>}</p>
@@ -221,7 +238,7 @@ export function ServicesPage() {
         </li>)}
       </ul>}
 
-      {data && data.totalPages > 1 && <PuzzlerPagination page={data.page} totalPages={data.totalPages} label="Phân trang dịch vụ" onPage={changePage} />}
+      {totalPages > 1 && <PuzzlerPagination page={currentPage} totalPages={totalPages} label="Phân trang dịch vụ" onPage={changePage} />}
       </div>
     </div>
 
