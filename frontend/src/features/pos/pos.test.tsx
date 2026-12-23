@@ -166,6 +166,7 @@ describe('US-53 TC14 POS counter workflow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập đơn' }));
     await orderChip('Chờ bàn giao');
     expect(screen.queryByLabelText('Lý do hủy')).toBeNull();
+    expect(screen.getByText(/Đã lập đơn tại quầy/)).toBeDefined();
 
     vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, status: 'CANCELLED', version: 1, reservationState: 'RELEASED', transactionStatus: 'CANCELLED' });
     await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
@@ -173,6 +174,8 @@ describe('US-53 TC14 POS counter workflow', () => {
     await userEvent.click(screen.getByLabelText('Tôi xác nhận hủy toàn bộ đơn chưa bàn giao'));
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy đơn' }));
     await screen.findByText(/Đã hủy đơn/);
+    // Đơn đã hủy thì không còn nhắc thu tiền và bàn giao.
+    await waitFor(() => expect(screen.queryByText(/Đã lập đơn tại quầy/)).toBeNull());
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0]).toEqual([id, { key: expect.any(String), operation: 'ORDER_CANCEL_SUPPORT', body: { version: 0, reason: 'Khách đổi ý tại quầy' } }]);
     expect(screen.queryByRole('dialog')).toBeNull();

@@ -172,7 +172,8 @@ export function PosPage() {
       <li aria-current={step === 3 ? 'step' : undefined}>Thu và bàn giao</li>
     </ol>
     {error && <p role="alert" className="gm-form-alert" style={{ marginBottom: 12 }}>{error}</p>}
-    {notice && <p role="status" className="gm-form-note">{notice}</p>}
+    {/* Đơn đã hủy thì câu "Đã lập đơn… thu tiền và bàn giao" không còn đúng nên ẩn; phần hủy đơn có câu báo riêng. */}
+    {notice && order?.status !== 'CANCELLED' && <p role="status" className="gm-form-note">{notice}</p>}
     {pending && <p role="status" className="sr-only">Đang xử lý…</p>}
 
     {recovery && 'key' in recovery ? <section className="gm-panel gm-pos-card">
