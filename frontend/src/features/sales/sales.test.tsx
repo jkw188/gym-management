@@ -81,7 +81,7 @@ describe('US14 TC16: confirmation, pending/free states and safe retries', () => 
     const user = await open();
     expect(screen.getByText(/Miễn phí 0 đồng/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Lập giao dịch chờ' }));
-    expect(await screen.findByText('2026-11-12 → 2026-12-11')).toBeTruthy();
+    expect(await screen.findByText('12/11/2026 → 11/12/2026')).toBeTruthy();
     expect(screen.getByText(/Chứng từ: INV-test/)).toBeTruthy();
     // Giao diện 18/12 không còn in trạng thái thông báo; NO_LINKED_ACCOUNT do backend kiểm (US-14-TC07).
     expect(screen.queryByRole('button', { name: 'Hủy đăng ký chờ' })).toBeNull();

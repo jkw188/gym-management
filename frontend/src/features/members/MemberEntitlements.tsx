@@ -1,5 +1,7 @@
+import { formatDay } from '../../utils/day';
 import { Icon } from '../../components/Icon';
 import { StatusChip } from '../../components/StatusChip';
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
 import type { EntitlementSummary, MembershipState, ReadTime, ServiceKind } from './members.api';
 
 export const membershipStateNames: Record<MembershipState, string> = {
@@ -19,5 +21,5 @@ export function MemberEntitlements({ summary }: { summary: EntitlementSummary })
       <EntitlementChips kind={kind} states={summary[kind]} /></li>)}</ul>;
 }
 export function MemberReadTime({ time }: { time: ReadTime }) {
-  return <p className="gm-read-time">Đọc lúc {new Date(time.asOf).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} · ngày Việt Nam: {time.businessDate}.</p>;
+  return <p className="gm-read-time">Đọc lúc {formatAsOf(time.asOf)} · Ngày tính quyền lợi: {formatDay(time.businessDate)}.</p>;
 }

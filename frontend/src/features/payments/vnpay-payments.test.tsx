@@ -285,7 +285,7 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
     expect(call.path).toBe(`/payment-attempts/${attemptId}/reconcile`);
     expect(call.headers.get('Idempotency-Key')).toBeTruthy();
     await waitFor(() => expect(callsTo('GET', '/payment-attempts').length).toBeGreaterThanOrEqual(2));
-    expect(screen.getByRole('status').textContent).toContain('Chưa nhận được kết quả xác thực từ VNPay. Trạng thái UNKNOWN');
+    expect(screen.getByRole('status').textContent).toContain('Chưa nhận được kết quả xác thực từ VNPay. Trạng thái Chưa rõ kết quả');
   });
 
   it('TC_NV10: giữ thông báo khi lần thanh toán đã xác nhận rời hàng đợi', async () => {
@@ -296,7 +296,7 @@ describe('US-68 bước 9 – ReconciliationQueuePage', () => {
     renderQueue();
     await userEvent.click(await screen.findByRole('button', { name: `Đối soát ${attemptId}` }));
     expect(await screen.findByText('Không có lần thanh toán cần đối soát.')).toBeDefined();
-    expect(screen.getByRole('status').textContent).toContain('Đã xác nhận thanh toán. Trạng thái SUCCEEDED');
+    expect(screen.getByRole('status').textContent).toContain('Đã xác nhận thanh toán. Trạng thái Thành công');
   });
 
   it('TC_NV10: hiển thị lỗi đối soát của API', async () => {

@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '../../api/client';
@@ -104,7 +105,7 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
     const cells = within(link.closest('tr')!).getAllByRole('cell');
     expect(cells[4].textContent).toBe('Đang hiệu lực'); expect(cells[5].textContent).toBe('Đã hết hạn');
     expect(screen.getByText(/Chưa liên kết tài khoản/)).toBeTruthy();
-    expect(screen.getByText(/ngày Việt Nam: 2026-11-09/)).toBeTruthy();
+    expect(screen.getByText(/Ngày tính quyền lợi: 09\/11\/2026/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.any(AbortSignal)));
     fireEvent.change(screen.getByLabelText('Loại dịch vụ'), { target: { value: 'PT' } });
@@ -200,6 +201,28 @@ describe('US-11 TC14: list debounce, stale responses, pagination, error/retry an
     expect((screen.getByLabelText('Mã, tên hoặc số điện thoại') as HTMLInputElement).value).toBe('An');
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
     expect(list).toHaveBeenLastCalledWith({ q: 'An', kind: 'PT', membershipState: 'EXPIRED', page: 2, limit: 20 }, expect.any(AbortSignal));
+  });
+
+  it('Sửa lỗi chạy thử: ô tìm giữ đủ ký tự khi gõ nhanh; Xóa lọc làm trống ô', async () => {
+    const list = vi.spyOn(membersApi, 'list').mockResolvedValue(pageOf([]));
+    listPage();
+    const input = screen.getByLabelText('Mã, tên hoặc số điện thoại') as HTMLInputElement;
+    await userEvent.type(input, '0987650789');
+    expect(input.value).toBe('0987650789');
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ q: '0987650789' }), expect.any(AbortSignal)));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa lọc' }));
+    expect(input.value).toBe('');
+  });
+
+  it('Sửa lỗi chạy thử: gõ dở "0987" thì gửi "987"; số đủ và tên giữ nguyên', async () => {
+    const client = vi.spyOn(apiClient, 'request').mockResolvedValue(pageOf([]));
+    const sent = async (q: string) => {
+      await membersApi.list({ q, page: 1 });
+      return new URLSearchParams(String(client.mock.lastCall![0]).split('?')[1]).get('q');
+    };
+    expect(await sent('0987')).toBe('987');
+    expect(await sent('0987650789')).toBe('0987650789');
+    expect(await sent('Nguyễn An')).toBe('Nguyễn An');
   });
 
   it('uses internal read-only API endpoints and allows list returnTo for the matching operator role', async () => {

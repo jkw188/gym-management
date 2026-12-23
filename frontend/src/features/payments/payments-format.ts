@@ -1,8 +1,10 @@
 import { ApiError } from '../../api/client';
+import { formatVnd } from '../../utils/money';
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
 import { localPhone } from '../../utils/phone';
 
-export const money = (value: string) => `${BigInt(value).toLocaleString('vi-VN')} đ`;
-export const timestamp = (value: string) => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+export const money = formatVnd;
+export const timestamp = formatAsOf;
 export const paymentError = (error: unknown) => error instanceof ApiError ? error.message : 'Không tải được dữ liệu. Vui lòng thử lại.';
 
 // Chứng từ lưu người mua dạng chuỗi JSON {"fullName","memberCode","phone"} → hiện "Lê Minh An · HV-… · 0…".

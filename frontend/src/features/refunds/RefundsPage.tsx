@@ -10,7 +10,8 @@ import { RefundPayout } from './RefundPayout';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { refundsApi, type RefundDetail, type RefundQuery } from './refunds.api';
-import { orderDate, orderMoney } from '../orders/orders.api';
+import { orderDate, orderIdFromCode, orderMoney } from '../orders/orders.api';
+import { refundSourceLabel, shortId } from '../../utils/labels';
 import { refundLabel } from '../orders/OrderCancellation';
 
 const initial: RefundQuery = { status: 'PENDING', orderId: '', fromDate: '', toDate: '', page: 1, limit: 20 };
@@ -48,7 +49,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
     const detail = await refundsApi.detail(id);
     setRow(current => current?.id === id ? detail : current);
   }
-  function apply(event: FormEvent) { event.preventDefault(); setQuery({ ...filter, page: 1 }); }
+  function apply(event: FormEvent) { event.preventDefault(); setQuery({ ...filter, orderId: orderIdFromCode(filter.orderId), page: 1 }); }
   return <section><h2>Nghĩa vụ hoàn tiền</h2>
     {error && <p role="alert">{error}</p>}{detailError && <p role="alert">{detailError}</p>}{(opening || (!focused && loading)) && <p className={focused ? undefined : 'sr-only'} role="status">Đang tải nghĩa vụ…</p>}
     {row && <WorkspaceDialog wide title={`Chi tiết · ${row.reference}`} onClose={() => { setRow(null); setFocused(false); }}>
@@ -58,7 +59,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
             <div><dt>Mã nghĩa vụ</dt><dd>{row.reference}</dd></div>
             <div><dt>Trạng thái</dt><dd><StatusChip tone={row.status === 'SUCCEEDED' ? 'good' : row.status === 'FAILED' ? 'bad' : 'warn'}>{refundLabel(row.status)}</StatusChip></dd></div>
             <div><dt>Số tiền</dt><dd>{orderMoney(row.amount)}</dd></div>
-            <div><dt>Nguồn</dt><dd>{row.source}</dd></div>
+            <div><dt>Nguồn</dt><dd>{refundSourceLabel(row.source)}</dd></div>
             <div><dt>Đơn hàng</dt><dd>{row.orderCode ?? row.orderId}</dd></div>
             <div><dt>Ngày tạo</dt><dd>{orderDate(row.createdAt)}</dd></div>
             <div><dt>Đã hoàn</dt><dd>{orderMoney(row.refundedAmount ?? (row.status === 'SUCCEEDED' ? row.amount : '0'))}</dd></div>
@@ -102,7 +103,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
         <div className="puzzler-scroll">
           {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có nghĩa vụ phù hợp.</p></PuzzlerEmpty>}
           <table className="puzzler-table"><PuzzlerColGroup widths={['25%', '19%', '15%', '15%', '17%', '9%']} /><thead><tr><th>Mã nội bộ / nguồn</th><th>Đơn</th><th>Số tiền</th><th>Trạng thái</th><th>Ngày tạo</th><th>Chi tiết</th></tr></thead><tbody>
-            {data?.items.map(item => <tr key={item.id}><td>{item.reference} · {item.source}</td><td>{item.orderId}</td><td>{orderMoney(item.amount)}</td><td><StatusChip tone={item.status === 'SUCCEEDED' ? 'good' : item.status === 'FAILED' ? 'bad' : 'warn'}>{refundLabel(item.status)}</StatusChip></td><td>{orderDate(item.createdAt)}</td><td><button type="button" className="gm-row-link" aria-label={`Xem ${item.reference}`} disabled={loading || opening} onClick={() => void open(item.id)}>Xem <Icon name="next" /></button></td></tr>)}
+            {data?.items.map(item => <tr key={item.id}><td>{item.reference} · {refundSourceLabel(item.source)}</td><td title={item.orderId ? `ORD-${item.orderId}` : undefined}>{item.orderId ? `ORD-${shortId(item.orderId)}` : '—'}</td><td>{orderMoney(item.amount)}</td><td><StatusChip tone={item.status === 'SUCCEEDED' ? 'good' : item.status === 'FAILED' ? 'bad' : 'warn'}>{refundLabel(item.status)}</StatusChip></td><td>{orderDate(item.createdAt)}</td><td><button type="button" className="gm-row-link" aria-label={`Xem ${item.reference}`} disabled={loading || opening} onClick={() => void open(item.id)}>Xem <Icon name="next" /></button></td></tr>)}
           <PuzzlerBlanks columns={6} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} /></tbody></table>
         </div>
         <PuzzlerPagination page={query.page} totalPages={data?.totalPages ?? 1} busy={loading || !data} label="Phân trang hoàn tiền"

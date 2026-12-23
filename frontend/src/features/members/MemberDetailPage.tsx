@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { membersApi, type Member, type MemberDetail } from './members.api';
+import { formatDay } from '../../utils/day';
 import { MemberEntitlements, MemberReadTime } from './MemberEntitlements';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { MemberHistory } from './MemberHistory';
@@ -199,9 +200,9 @@ function MemberProfileEditor({ id }: { id: string }) {
         hidden={tab !== 'overview'} tabIndex={0}>
       <h3>Thông tin cá nhân</h3>
       <dl className="gm-facts"><div><dt>Số điện thoại</dt><dd>{localPhone(member.phone)}</dd></div>
-        <div><dt>Ngày sinh</dt><dd>{member.birthDate ?? 'Chưa cập nhật'}</dd></div>
+        <div><dt>Ngày sinh</dt><dd>{formatDay(member.birthDate) || 'Chưa cập nhật'}</dd></div>
         <div><dt>Địa chỉ</dt><dd>{member.address ?? 'Chưa cập nhật'}</dd></div>
-        <div><dt>Tài khoản</dt><dd>{member.accountId ?? 'Chưa liên kết'}</dd></div></dl>
+        <div><dt>Tài khoản</dt><dd>{member.accountId ? 'Đã liên kết' : 'Chưa liên kết'}</dd></div></dl>
       {editing && <WorkspaceDialog title="Chỉnh sửa thông tin hội viên" busy={pending} onClose={() => {
         setDraft(draftOf(member)); setEditing(false); setErrors({}); setError(null);
         if (blocked) { setStatus('Chưa xác định dữ liệu mới nhất. Tải lại hồ sơ trước khi chỉnh sửa tiếp.'); }

@@ -39,8 +39,10 @@ export const ordersApi = {
   },
   lookupFulfillment(key: string, channel: 'WEBSITE' | 'POS' = 'WEBSITE') { return apiClient.request<{ status: 'COMMITTED'; responseBody: FulfilledOrder }>(`/operations/ORDER_FULFILL_${channel}/${encodeURIComponent(key)}`); },
 };
+// Màn hình hiện mã "ORD-<id>" còn API trả hàng/hoàn tiền nhận id: bỏ "ORD-" và khoảng trắng để dán mã nào cũng được.
+export const orderIdFromCode = (value: string) => value.trim().replace(/^ORD-/i, '');
 export const orderDate = (value: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
-export const orderMoney = (value: string) => `${new Intl.NumberFormat('vi-VN').format(BigInt(value))} VND`;
+export const orderMoney = (value: string) => `${new Intl.NumberFormat('vi-VN').format(BigInt(value))} ₫`;
 export const orderStatus = { PENDING: 'Chờ chuẩn bị', CONFIRMED: 'Đã chuẩn bị', COMPLETED: 'Đã bàn giao', CANCELLED: 'Đã hủy' };
 // US-68 D28: nhãn cách trả hiển thị cho nhân viên.
 export const paymentMethodLabel = { CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản', VNPAY: 'VNPay' };

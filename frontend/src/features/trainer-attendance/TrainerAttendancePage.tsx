@@ -1,3 +1,4 @@
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
@@ -9,7 +10,7 @@ import { useViewportList, withListLimit } from '../../components/useViewportList
 import { ApiError, apiClient } from '../../api/client';
 import { attendanceApi, type AttendanceDetail, type AttendanceFilter, type AttendancePage, type PendingAttendance } from './attendance.api';
 
-const time = (value?: string | null) => value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }) : 'Chưa có dữ liệu';
+const time = (value?: string | null) => value ? formatAsOf(value) : 'Chưa có dữ liệu';
 const localTime = (value?: string | null) => value ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 23) : '';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Không tải được dữ liệu';
 const initialFilter: AttendanceFilter = { q: '', fromDate: '', toDate: '', trainerId: '', status: '', page: 1 };

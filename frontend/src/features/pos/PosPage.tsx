@@ -28,6 +28,26 @@ function recover(storageKey: string): Recovery | null {
   return null;
 }
 
+// Ô gõ số lượng. Chữ đang gõ giữ riêng để được xóa trống tạm; chỉ số từ 1 tới số hàng còn mới ghi vào giỏ.
+function QuantityInput({ name, value, max, onChange }: { name: string; value: number; max: number; onChange: (value: number) => void }) {
+  const [text, setText] = useState(String(value));
+  const [capped, setCapped] = useState(false);
+  useEffect(() => { setText(String(value)); }, [value]);
+  function type(next: string) {
+    if (!/^\d*$/.test(next)) return;
+    const wanted = Number(next);
+    setCapped(wanted > max);
+    const quantity = Math.min(wanted, max);
+    setText(next === '' ? '' : String(quantity));
+    if (quantity >= 1) onChange(quantity);
+  }
+  return <>
+    <input className="gm-pos-qty-input" inputMode="numeric" aria-label={`Số lượng ${name}`} value={text}
+      onChange={event => type(event.target.value)} onBlur={() => { setText(String(value)); setCapped(false); }} />
+    {capped && <small role="status">Chỉ còn {max}</small>}
+  </>;
+}
+
 export function PosPage() {
   const storageKey = `pos:${apiClient.getSnapshot().user?.id ?? 'session'}`;
   const [recovery, setRecovery] = useState(() => recover(storageKey));
@@ -226,7 +246,7 @@ export function PosPage() {
             <div><dt>Phương thức thu</dt><dd>{methodLabels[method]}</dd></div>
             <div><dt>Điểm bàn giao</dt><dd>{quote.pickupLocation}</dd></div>
             <div><dt>Báo giá hết hạn lúc</dt><dd>{orderDate(quote.quoteExpiresAt)}</dd></div>
-            <div className="gm-facts-wide"><dt>Tổng tiền từ máy chủ</dt><dd style={{ fontSize: 16, color: '#1b4cb8' }}>{orderMoney(quote.total)}</dd></div>
+            <div className="gm-facts-wide"><dt>Tổng tiền</dt><dd style={{ fontSize: 16, color: '#1b4cb8' }}>{orderMoney(quote.total)}</dd></div>
           </dl>
           <p className="gm-form-note" style={{ marginTop: 14, marginBottom: 0 }}>Tồn kho được giữ 24 giờ sau khi lập đơn.</p>
           <div className="jk-dialog-actions">
@@ -312,7 +332,8 @@ export function PosPage() {
               <div className="gm-pos-row-label"><strong>{line.product.name}</strong><small>{orderMoney(line.product.price)} / sản phẩm</small></div>
               {!quote ? <span className="gm-pos-qty">
                 <button type="button" className="secondary gm-pos-qty-btn" aria-label={`Giảm ${line.product.name}`} onClick={() => updateQty(line.product.id, line.quantity - 1)}>−</button>
-                <strong>{line.quantity}</strong>
+                <QuantityInput name={line.product.name} value={line.quantity} max={Math.min(999, line.product.available)}
+                  onChange={quantity => updateQty(line.product.id, quantity)} />
                 <button type="button" className="secondary gm-pos-qty-btn" aria-label={`Tăng ${line.product.name}`} disabled={line.quantity >= Math.min(999, line.product.available)} onClick={() => updateQty(line.product.id, line.quantity + 1)}>+</button>
               </span> : <span className="gm-pos-qty"><strong>×{line.quantity}</strong></span>}
               <span className="gm-pos-money">{orderMoney((BigInt(line.product.price) * BigInt(line.quantity)).toString())}</span>

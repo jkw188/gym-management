@@ -46,5 +46,5 @@ export const stockReceiptsApi = {
     return apiClient.request<{ status: 'COMMITTED'; responseBody: Receipt | PostedReceipt }>(`/operations/${operation}/${encodeURIComponent(key)}`);
   },
 };
-export const stockMoney = (value: string) => `${new Intl.NumberFormat('vi-VN').format(BigInt(value))} VND`;
-export const stockDate = (value: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+export const stockMoney = (value: string) => `${new Intl.NumberFormat('vi-VN').format(BigInt(value))} ₫`;
+export const stockDate = (value: string) => new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(value));

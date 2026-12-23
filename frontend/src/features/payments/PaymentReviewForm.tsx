@@ -65,7 +65,7 @@ export function PaymentReviewForm({ transaction, onSettled, onRefresh, onLockedC
     {error && <p role="alert" className="gm-form-alert">{error} Thông tin nhập được giữ để kiểm tra và thử lại.</p>}
     {result && <div role="status" className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}>
       <dl className="gm-facts">
-        <div><dt>Trạng thái kiểm tra</dt><dd>{result.reviewState === 'READY' ? 'Đủ điều kiện (READY)' : result.reviewState === 'NEEDS_REVIEW' ? 'Cần đối chiếu lại' : 'Bị chặn'}</dd></div>
+        <div><dt>Trạng thái kiểm tra</dt><dd>{result.reviewState === 'READY' ? 'Đủ điều kiện' : result.reviewState === 'NEEDS_REVIEW' ? 'Cần đối chiếu lại' : 'Bị chặn'}</dd></div>
         <div><dt>Phải thu / Đối chiếu</dt><dd>{money(result.amountDue)} / {money(amount)}</dd></div>
         {result.normalizedReference && <div className="gm-facts-wide"><dt>Tham chiếu chuẩn</dt><dd>{result.normalizedReference}</dd></div>}
       </dl>

@@ -75,6 +75,20 @@ describe('US46 UI', () => {
     await waitFor(() => expect(history).toHaveBeenCalled());
     expect(history).toHaveBeenCalledWith(expect.objectContaining({ orderId: id }), expect.any(AbortSignal));
   });
+  it('Sửa lỗi chạy thử: dán mã ORD-… đang hiện trên màn hình vẫn tìm được đơn', async () => {
+    const find = vi.spyOn(returnsApi, 'eligibility').mockResolvedValue(eligibility);
+    render(<MemoryRouter initialEntries={['/staff/returns']}><ReturnsPage /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText('ID đơn gốc'), { target: { value: ` ORD-${id} ` } });
+    fireEvent.submit(screen.getByLabelText('ID đơn gốc').closest('form')!);
+    await screen.findByText(/Còn trả: 1\/2/);
+    expect(find).toHaveBeenCalledWith(id);
+  });
+  it('Sửa lỗi chạy thử: đơn đã trả hết thì không hiện form nhận trả', async () => {
+    vi.spyOn(returnsApi, 'eligibility').mockResolvedValue({ ...eligibility, items: [{ ...eligibility.items[0], remaining: 0 }] });
+    render(<MemoryRouter initialEntries={[`/staff/returns?orderId=${id}`]}><ReturnsPage /></MemoryRouter>);
+    expect(await screen.findByText(/Đơn đã trả hết/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xác nhận nhận hàng' })).toBeNull();
+  });
   it('routes only Staff/Admin to returns', () => {
     expect(resolveReturnTo('/staff/returns', 'STAFF')).toBe('/staff/returns');
     expect(resolveReturnTo('/admin/returns', 'ADMIN')).toBe('/admin/returns');

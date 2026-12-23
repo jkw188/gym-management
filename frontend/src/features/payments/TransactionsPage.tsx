@@ -1,9 +1,11 @@
+import { formatDay } from '../../utils/day';
 import { FilterBar } from '../../components/FilterBar';
 import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
+import { kindLabel } from '../../utils/labels';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { apiClient } from '../../api/client';
@@ -85,11 +87,11 @@ function TransactionsContent({ transactionId, invoiceId }: { transactionId: stri
             <div><dt>Mã giao dịch</dt><dd>{tx.code}</dd></div>
             <div><dt>Trạng thái</dt><dd><StatusChip tone={tx.status === 'SETTLED' ? 'good' : tx.status === 'CANCELLED' ? 'bad' : 'warn'}>{statusLabels[tx.status]}</StatusChip></dd></div>
             <div><dt>Khách hàng</dt><dd>{tx.member ? `${tx.member.fullName} (${tx.member.memberCode})` : tx.kind === 'RETAIL' ? 'Khách lẻ' : 'Thiếu hồ sơ'}</dd></div>
-            <div><dt>Nghiệp vụ</dt><dd>{tx.kind}</dd></div>
+            <div><dt>Nghiệp vụ</dt><dd>{kindLabel(tx.kind)}</dd></div>
             <div><dt>Phải thu</dt><dd>{money(tx.amountDue)}</dd></div>
             <div><dt>Mã chứng từ</dt><dd>{detail.invoice?.invoiceNo ?? 'Chưa phát hành'}</dd></div>
             {detail.sale && <>
-              <div className="gm-facts-wide"><dt>Gói dịch vụ</dt><dd>{detail.sale.planName} · {detail.sale.startDate} – {detail.sale.endDate}{detail.sale.sessions ? ` (${detail.sale.sessions} buổi)` : ''}</dd></div>
+              <div className="gm-facts-wide"><dt>Gói dịch vụ</dt><dd>{detail.sale.planName} · {formatDay(detail.sale.startDate)} – {formatDay(detail.sale.endDate)}{detail.sale.sessions ? ` (${detail.sale.sessions} buổi)` : ''}</dd></div>
             </>}
             <div><dt>Phương thức</dt><dd>{latestPayment ? (methodLabels[latestPayment.method] ?? latestPayment.method) : '—'}</dd></div>
             <div><dt>Tham chiếu</dt><dd>{latestPayment?.reference || '—'}</dd></div>
@@ -128,7 +130,7 @@ function TransactionsContent({ transactionId, invoiceId }: { transactionId: stri
       onCancel={() => setForm(current => ({ ...filters, q: current.q }))}>
       <label>ID hội viên <input value={form.memberId} onChange={e => setForm({ ...form, memberId: e.target.value })} /></label>
       <label>Loại dịch vụ <select value={form.kind} onChange={e => setForm({ ...form, kind: e.target.value })}>
-        <option value="">Tất cả</option><option value="GYM">GYM</option><option value="PT">PT</option><option value="RETAIL">Bán lẻ</option></select></label>
+        <option value="">Tất cả</option><option value="GYM">Gói Gym</option><option value="PT">Gói PT</option><option value="RETAIL">Bán lẻ</option></select></label>
       <label>Trạng thái <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
         <option value="">Tất cả</option><option value="PENDING">Chờ thu</option><option value="SETTLED">Đã hoàn tất</option><option value="CANCELLED">Đã hủy</option></select></label>
       <label>Tạo từ ngày <input type="date" value={form.createdFrom} onChange={e => setForm({ ...form, createdFrom: e.target.value })} /></label>
@@ -143,7 +145,7 @@ function TransactionsContent({ transactionId, invoiceId }: { transactionId: stri
             {!loading && page?.items.length === 0 && <PuzzlerEmpty><p>Không có giao dịch phù hợp.</p></PuzzlerEmpty>}
             <table className="puzzler-table"><PuzzlerColGroup widths={['16%', '20%', '10%', '14%', '14%', '17%', '9%']} /><thead><tr><th>Mã giao dịch</th><th>Khách hàng</th><th>Nghiệp vụ</th><th>Phải thu</th><th>Trạng thái</th><th>Ngày lập</th><th>Thao tác</th></tr></thead>
             <tbody>{page?.items.map(item => <tr key={item.id}><td>{item.code}</td><td>{item.member?.fullName ?? (item.kind === 'RETAIL' ? 'Khách lẻ' : 'Thiếu hồ sơ')}</td>
-              <td>{item.kind}</td><td>{money(item.amountDue)}</td><td><StatusChip tone={item.status === 'SETTLED' ? 'good' : item.status === 'CANCELLED' ? 'bad' : 'warn'}>{statusLabels[item.status]}</StatusChip></td><td>{timestamp(item.createdAt)}</td>
+              <td>{kindLabel(item.kind)}</td><td>{money(item.amountDue)}</td><td><StatusChip tone={item.status === 'SETTLED' ? 'good' : item.status === 'CANCELLED' ? 'bad' : 'warn'}>{statusLabels[item.status]}</StatusChip></td><td>{timestamp(item.createdAt)}</td>
               <td><button type="button" className="gm-row-link" aria-label={`Chi tiết ${item.code}`} onClick={() => { setDetail(null); setSettlement(null); setReviewOpen(false); setSelected(item.id); setDetailRetry(value => value + 1); }}>Xem <Icon name="next" /></button></td></tr>)}<PuzzlerBlanks columns={7} count={(limit ?? 5) - (page?.items.length ?? 0)} loading={loading && !page} /></tbody></table>
           </div>
           <PuzzlerPagination page={page?.page ?? filters.page} totalPages={page?.totalPages ?? 1} busy={loading || !page} label="Phân trang giao dịch"

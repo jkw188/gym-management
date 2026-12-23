@@ -16,6 +16,13 @@ export function isValidPhone(value: string): boolean {
   return /^\+[1-9]\d{7,14}$/.test(phone);
 }
 
+// Từ khóa tìm hội viên: server lưu số dạng +84987… nên gõ dở "0987" sẽ không khớp. Bỏ số 0 đầu để tìm "987".
+// Số đủ 10–11 chữ số thì giữ nguyên, server tự đổi sang +84. Chữ (tên, mã hội viên) cũng giữ nguyên.
+export function memberSearchTerm(value: string): string {
+  const digits = value.trim().replace(/[\s.-]/g, '');
+  return /^0\d{1,8}$/.test(digits) ? digits.slice(1) : value;
+}
+
 // Server lưu dạng +84…; người Việt quen đọc dạng 0…
 export function localPhone(value: string): string {
   return value.startsWith('+84') ? `0${value.slice(3)}` : value;

@@ -1,3 +1,4 @@
+import { formatDay } from '../../utils/day';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiClient, ApiError } from '../../api/client';
 import { vietnamDate } from '../shifts/shift-time';
@@ -172,7 +173,7 @@ function SaleWizard({ memberId, onUpdated, onClose }: { memberId: string; onUpda
       </dl></div>}
     </fieldset>
     {preview && <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}><dl className="gm-facts">
-      <div><dt>Kỳ dự kiến</dt><dd>{preview.requestedStartDate} → {preview.expectedEndDate}</dd></div>
+      <div><dt>Kỳ dự kiến</dt><dd>{formatDay(preview.requestedStartDate)} → {formatDay(preview.expectedEndDate)}</dd></div>
       <div><dt>Số tiền phải thu</dt><dd>{formatVnd(preview.amountDue)}</dd></div>
     </dl>
       {!preview.canProceed && <p role="alert" className="gm-form-alert">{blockingText[preview.blockingCode ?? ''] ?? 'Không thể đăng ký gói này.'}</p>}
@@ -192,7 +193,7 @@ function SaleWizard({ memberId, onUpdated, onClose }: { memberId: string; onUpda
         <div><dt>Mã giao dịch</dt><dd>{result.transactionCode}</dd></div>
         <div><dt>Số tiền</dt><dd>{formatVnd(result.amountDue)}</dd></div>
         <div><dt>Gói tập</dt><dd>{result.planName}</dd></div>
-        <div><dt>Kỳ tập</dt><dd>{result.startDate} → {result.endDate}</dd></div>
+        <div><dt>Kỳ tập</dt><dd>{formatDay(result.startDate)} → {formatDay(result.endDate)}</dd></div>
       </dl>
       {result.transactionStatus === 'PENDING' && <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>Chờ thu tiền — chưa cấp gói.</p>}
       {result.transactionStatus === 'SETTLED' && <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>Đã hoàn tất. Chứng từ: {result.invoiceNumber ?? result.invoiceId}.</p>}

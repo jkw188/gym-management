@@ -112,7 +112,7 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
     expect(screen.getByText(/Nghĩa vụ miễn phí/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Lập giao dịch gia hạn' }));
     expect(await screen.findByText(/Đã cấp kỳ gia hạn mới/)).toBeTruthy();
-    expect(screen.getByText('2026-12-01 → 2026-12-30')).toBeTruthy();
+    expect(screen.getByText('01/12/2026 → 30/12/2026')).toBeTruthy();
     expect(screen.getByText('Chứng từ').nextElementSibling?.textContent).toBe('INV-zero');
     expect(screen.queryByLabelText(/Số tiền/)).toBeNull();
   });
@@ -125,7 +125,7 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
     vi.mocked(salesApi.detail).mockResolvedValue({ ...result, transactionStatus: 'SETTLED', membershipId: 'new', startDate: '2026-12-02', endDate: '2026-12-31' });
     await user.click(screen.getByRole('button', { name: 'Tải kết quả sau thanh toán' }));
     expect(await screen.findByText(/Đã cấp kỳ gia hạn mới/)).toBeTruthy();
-    expect(screen.getByText('2026-12-02 → 2026-12-31')).toBeTruthy();
+    expect(screen.getByText('02/12/2026 → 31/12/2026')).toBeTruthy();
     expect(create).toHaveBeenCalledTimes(1);
   });
 
@@ -139,8 +139,8 @@ describe('US-15-TC14: staff renewal UI, stale sources, immutable keys and distin
     await user.click(await screen.findByRole('button', { name: 'Xem báo giá' }));
     expect(renewalsApi.preview).toHaveBeenCalledWith({ memberId, previousSaleId: latest.saleId, planVersion: plan.planVersion });
     // Bảng lịch sử gói hiện từng kỳ riêng (giao diện mới dùng dấu "–").
-    expect(screen.getByText('2026-11-01 – 2026-11-30')).toBeTruthy();
-    expect(screen.getByText('2026-12-01 – 2026-12-30')).toBeTruthy();
+    expect(screen.getByText('01/11/2026 – 30/11/2026')).toBeTruthy();
+    expect(screen.getByText('01/12/2026 – 30/12/2026')).toBeTruthy();
   });
 
   it('sends a single API command with SALE_RENEW input/key, no client channel or price', async () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { membersApi, type MemberListItem, type MemberPage, type MembershipState } from './members.api';
 import { EntitlementChips, MemberReadTime, membershipStateNames } from './MemberEntitlements';
@@ -22,6 +22,9 @@ export function MembersPage() {
   const [params, setParams] = useSearchParams();
   const nextParams = useRef(params);
   const q = (params.get('q') ?? '').slice(0, 120);
+  // Ô tìm giữ chữ đang gõ trong state riêng. Nếu lấy thẳng từ URL thì gõ nhanh hoặc dán sẽ rơi ký tự, vì URL cập nhật chậm hơn.
+  const [searchText, setSearchText] = useState(q);
+  const navigationType = useNavigationType();
   const kindParam = params.get('kind');
   const kind = kindParam === 'GYM' || kindParam === 'PT' ? kindParam : '';
   const stateParam = params.get('membershipState');
@@ -38,6 +41,10 @@ export function MembersPage() {
   const round = useRef(0);
 
   useLayoutEffect(() => { nextParams.current = params; }, [params, key]);
+  // Trang này tự ghi URL bằng REPLACE. Kiểu khác (bấm menu, nút Quay lại của trình duyệt) thì lấy lại từ khóa từ URL.
+  useEffect(() => {
+    if (navigationType !== 'REPLACE') setSearchText(q);
+  }, [key, navigationType, q]);
   // Invalidate ngay khi nhập, kể cả trong khoảng debounce, không chờ request mới được gửi.
   const change = useCallback((update: () => void) => {
     round.current += 1; setData(null); setError(''); setLoading(true); update();
@@ -122,8 +129,8 @@ export function MembersPage() {
     <section className="gm-panel gm-member-results" aria-label="Kết quả tra cứu hội viên">
     <div className="gm-filters" role="search" aria-label="Bộ lọc hội viên">
       <div className="gm-member-search"><label htmlFor="member-search">Tìm hội viên</label>
-        <div><Icon name="search" /><input id="member-search" aria-label="Mã, tên hoặc số điện thoại" value={q} maxLength={120} placeholder="Mã, tên hoặc số điện thoại"
-          onChange={event => setFilter('q', event.target.value)} /></div>
+        <div><Icon name="search" /><input id="member-search" aria-label="Mã, tên hoặc số điện thoại" value={searchText} maxLength={120} placeholder="Mã, tên hoặc số điện thoại"
+          onChange={event => { setSearchText(event.target.value); setFilter('q', event.target.value); }} /></div>
       </div>
       <div><label htmlFor="member-kind">Loại dịch vụ</label>
         <select id="member-kind" value={kind} onChange={event => setFilter('kind', event.target.value)}>
@@ -137,7 +144,7 @@ export function MembersPage() {
         </select>
       </div>
       <div className="gm-member-filter-actions">
-        <button type="button" className="secondary" disabled={!hasFilters && page === 1} onClick={() => applyParams(new URLSearchParams())}>Xóa lọc</button>
+        <button type="button" className="secondary" disabled={!hasFilters && page === 1} onClick={() => { setSearchText(''); applyParams(new URLSearchParams()); }}>Xóa lọc</button>
         <button ref={createButton} type="button" className="gm-primary" aria-label="Tạo hồ sơ hội viên" onClick={() => setCreateOpen(true)}><Icon name="plus" />Tạo hồ sơ</button>
       </div>
     </div>
