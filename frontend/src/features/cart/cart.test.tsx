@@ -309,6 +309,42 @@ describe('US-40 bước 3: sửa, xóa, version và key', () => {
     expect(cartWrites(server)[0]).toMatchObject({ method: 'PUT', body: { version: 3, quantity: 5 } });
   });
 
+  it('Sửa lỗi chạy thử: nhập số rồi rời ô (không bấm Enter) cũng gửi PUT đúng một lần', async () => {
+    const server = fakeServer({ carts: [cartOf([line({ quantity: 2 })], { version: 3 }), cartOf([line({ quantity: 5 })], { version: 4 })] });
+    await renderApp(server);
+    const input = (await screen.findByLabelText('Số lượng Nước suối')) as HTMLInputElement;
+    await userEvent.clear(input);
+    await userEvent.type(input, '5');
+    expect(cartWrites(server)).toHaveLength(0);
+    await userEvent.click(document.body);
+    await waitFor(() => expect(cartWrites(server)).toHaveLength(1));
+    expect(cartWrites(server)[0]).toMatchObject({ method: 'PUT', body: { version: 3, quantity: 5 } });
+  });
+
+  it('Sửa lỗi chạy thử: đang gõ dở mà bấm Xóa cùng dòng → chỉ gửi lệnh xóa', async () => {
+    const server = fakeServer({ carts: [cartOf([line({ quantity: 2 })]), cartOf([])] });
+    await renderApp(server);
+    const input = (await screen.findByLabelText('Số lượng Nước suối')) as HTMLInputElement;
+    await userEvent.clear(input);
+    await userEvent.type(input, '5');
+    await userEvent.click(await button('Xóa Nước suối'));
+    await waitFor(() => expect(cartWrites(server)).toHaveLength(1));
+    expect(cartWrites(server)[0].method).toBe('DELETE');
+  });
+
+  it('Sửa lỗi chạy thử: vượt tồn khi rời ô → lỗi hiện ngay trong dòng sản phẩm đó', async () => {
+    const server = fakeServer({ carts: [cartOf([line({ quantity: 2 })])],
+      put: () => apiError('INSUFFICIENT_STOCK', 'Số lượng vượt quá tồn kho hiện có', 409) });
+    await renderApp(server);
+    const input = (await screen.findByLabelText('Số lượng Nước suối')) as HTMLInputElement;
+    await userEvent.clear(input);
+    await userEvent.type(input, '999');
+    await userEvent.click(document.body);
+    await screen.findByText('Số lượng vượt quá tồn kho hiện có');
+    expect((await lineOf('Nước suối')).textContent).toContain('Số lượng vượt quá tồn kho hiện có');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it.each(['0', '1000', 'abc'])('US-40-TC04: nhập "%s" rồi Enter → báo "Số lượng từ 1 đến 999", không gửi', async value => {
     const server = fakeServer();
     await renderApp(server);

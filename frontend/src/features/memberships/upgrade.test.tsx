@@ -36,7 +36,7 @@ import type { AuthSnapshot, AuthUser } from '../auth/auth.types';
 import { MembershipUpgradePage } from './MembershipUpgradePage';
 
 // US-68 (D27): ba lựa chọn cách trả; VNPAY gửi preferredPaymentMethod TRANSFER rồi tạo attempt và chuyển sang cổng.
-const PAYMENT_RADIO = { CASH: 'Tiền mặt tại quầy', TRANSFER: 'Chuyển khoản ngân hàng', VNPAY: 'Chuyển khoản qua VNPAY (Sandbox)' } as const;
+const PAYMENT_RADIO = { CASH: 'Tiền mặt tại quầy', TRANSFER: 'Chuyển khoản ngân hàng', VNPAY: 'Chuyển khoản qua VNPAY' } as const;
 type PayChoice = keyof typeof PAYMENT_RADIO;
 const userA: AuthUser = { id: 'a'.repeat(24), fullName: 'Hội viên A', phone: '+84901234567', roleCode: 'MEMBER' };
 const userB: AuthUser = { id: 'b'.repeat(24), fullName: 'Hội viên B', phone: '+84907654321', roleCode: 'MEMBER' };
@@ -282,14 +282,14 @@ describe('US-20 bước 3: trang nâng cấp /member/memberships/:id/upgrade', (
   });
 
   // US-68 bước 9: hướng dẫn thanh toán của đề nghị nâng cấp có vnpayAvailable → nút VNPAY (VnpayPayButton).
-  it('US-68-TC05 (UI): nâng cấp PENDING, hướng dẫn có vnpayAvailable=true → vùng kết quả có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
+  it('US-68-TC05 (UI): nâng cấp PENDING, hướng dẫn có vnpayAvailable=true → vùng kết quả có nút "Thanh toán qua VNPAY"', async () => {
     handlers['GET /me/transactions/:id/payment-instructions'] = () => ({ transactionCode: code, amountDue: '450000',
       preferredPaymentMethod: 'TRANSFER', cashInstruction: 'Thanh toán tiền mặt tại quầy lễ tân.', vnpayAvailable: true, transactionVersion: 0 });
     const user = userEvent.setup();
     renderPage();
     await quoteThenSubmit(user);
     const result = await screen.findByRole('region', { name: 'Kết quả nâng cấp' });
-    expect(await within(result).findByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeDefined();
+    expect(await within(result).findByRole('button', { name: 'Thanh toán qua VNPAY' })).toBeDefined();
   });
 
   it('US-68-TC05 (UI): nâng cấp PENDING, vnpayAvailable=false → không có nút VNPAY', async () => {
@@ -300,7 +300,7 @@ describe('US-20 bước 3: trang nâng cấp /member/memberships/:id/upgrade', (
     await quoteThenSubmit(user);
     const result = await screen.findByRole('region', { name: 'Kết quả nâng cấp' });
     expect(await within(result).findByText(/Thanh toán tiền mặt tại quầy lễ tân/)).toBeDefined();
-    expect(within(result).queryByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeNull();
+    expect(within(result).queryByRole('button', { name: 'Thanh toán qua VNPAY' })).toBeNull();
   });
 
   it('US-20-TC09: kết quả PENDING tải hướng dẫn thanh toán và có link "Lịch sử giao dịch" về /member/memberships', async () => {
@@ -428,7 +428,7 @@ describe('US-20 bước 3: trang nâng cấp /member/memberships/:id/upgrade', (
   });
 });
 
-// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY (Sandbox)" ở trang nâng cấp ----------------
+// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY" ở trang nâng cấp ----------------
 // Hợp đồng: radio thứ ba; xác nhận → tạo giao dịch với preferredPaymentMethod TRANSFER → GET payment-instructions
 // → nếu vnpayAvailable thì POST /me/transactions/:id/vnpay-attempts {version} + Idempotency-Key UUID v4 → window.location.assign(paymentUrl).
 describe('US-68 (D27): chọn VNPAY ngay ở trang nâng cấp', () => {
@@ -453,7 +453,7 @@ describe('US-68 (D27): chọn VNPAY ngay ở trang nâng cấp', () => {
   afterEach(() => { Object.defineProperty(window, 'location', { configurable: true, value: realLocation }); });
   const routeOrder = () => calls.map(call => `${call.method} ${call.route}`);
 
-  it('US-68-TC05 (UI, D27): có đủ 3 radio "Tiền mặt tại quầy" / "Chuyển khoản ngân hàng" / "Chuyển khoản qua VNPAY (Sandbox)"', async () => {
+  it('US-68-TC05 (UI, D27): có đủ 3 radio "Tiền mặt tại quầy" / "Chuyển khoản ngân hàng" / "Chuyển khoản qua VNPAY"', async () => {
     const user = userEvent.setup();
     renderPage();
     const card = await screen.findByRole('article', { name: 'Gym VIP' });

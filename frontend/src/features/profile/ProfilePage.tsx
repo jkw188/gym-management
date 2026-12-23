@@ -115,7 +115,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
   });
 
   if (loadError) return <section className="auth-card" aria-labelledby="profile-title"><h2 id="profile-title">Thông tin tài khoản</h2>
-    <p role="alert">{loadError.message}</p>{loadError.requestId && <small>Mã tra cứu: {loadError.requestId}</small>}
+    <p role="alert">{loadError.message}</p>
     <button type="button" onClick={() => void load()}><Icon name="retry" label="Thử lại" /></button></section>;
   if (!profile || !draft) return <section className="auth-card" aria-busy="true"><p role="status">Đang tải thông tin tài khoản…</p></section>;
 
@@ -135,7 +135,6 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       </fieldset>
       {/* Lỗi đã hiện ngay dưới ô nhập thì không nhắc lại ở đây. */}
       {error && !Object.keys(fields).some(name => name in draft) && <div className="form-error" role="alert"><p>{error.message}</p>
-        {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
         {error.status === undefined && <><p>Chưa xác nhận được kết quả lưu. Hãy tải lại để xem dữ liệu thực tế trước khi sửa tiếp.</p>
           <button type="button" onClick={() => void load()}><Icon name="retry" label="Tải lại" /></button></>}
         {error.code === 'VERSION_CONFLICT' && <>

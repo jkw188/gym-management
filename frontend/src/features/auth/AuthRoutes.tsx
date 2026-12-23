@@ -13,7 +13,7 @@ export function AuthChecking() {
   const auth = useAuth();
   return <section className="auth-card" aria-live="polite" aria-busy={!auth.error}>
     <h2>{auth.error ? 'Chưa thể khôi phục phiên' : 'Đang kiểm tra phiên đăng nhập…'}</h2>
-    {auth.error && <><p role="alert">{auth.error}</p>{auth.requestId && <small>Mã tra cứu: {auth.requestId}</small>}
+    {auth.error && <><p role="alert">{auth.error}</p>
       <button type="button" onClick={() => void auth.retry()}><Icon name="retry" label="Thử lại" /></button></>}
   </section>;
 }
@@ -36,7 +36,7 @@ export function LogoutPending() {
   const logout = useLogoutAction();
   return <section className="auth-card" aria-live="polite" aria-busy={!auth.error}>
     <h2>{auth.error ? 'Chưa xác nhận đăng xuất' : 'Đang đăng xuất…'}</h2>
-    {auth.error && <><p role="alert">{auth.error}</p>{auth.requestId && <small>Mã tra cứu: {auth.requestId}</small>}
+    {auth.error && <><p role="alert">{auth.error}</p>
       <button type="button" onClick={() => void logout()}><Icon name="retry" label="Thử lại" /></button></>}
   </section>;
 }

@@ -15,7 +15,6 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const [error, setError] = useState("");
-  const [requestId, setRequestId] = useState<string>();
   const [fields, setFields] = useState<Record<string, string>>({});
   if (auth.status === "checking") return <AuthChecking />;
   if (auth.user)
@@ -36,7 +35,6 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
     if (!password) invalid.password = "Vui lòng nhập mật khẩu.";
     setFields(invalid);
     setError("");
-    setRequestId(undefined);
     if (Object.keys(invalid).length) return;
     submitting.current = true;
     setPending(true);
@@ -50,7 +48,6 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
           : "Không thể đăng nhập. Vui lòng thử lại.",
       );
       if (failure instanceof ApiError) {
-        setRequestId(failure.requestId);
         setFields(
           Object.fromEntries(
             (failure.details ?? [])
@@ -171,7 +168,6 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
         {error && (
           <div className="form-error" role="alert">
             <p>{error}</p>
-            {requestId && <small>Mã tra cứu: {requestId}</small>}
           </div>
         )}
         {embedded && <Link className="jk-auth-forgot" to="/forgot-password">Quên mật khẩu?</Link>}

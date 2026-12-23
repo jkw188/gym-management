@@ -10,6 +10,7 @@ import { useAccountId } from '../notifications/inbox-signals';
 import { formatVnd } from '../../utils/money';
 import { Icon } from '../../components/Icon';
 import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { comparePlans } from '../services/plan-order';
 import { showVnpayButton, toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
 import type { PublicPlan } from '../services/services.api';
 import {
@@ -56,6 +57,9 @@ function isUnknownOutcome(error: unknown) {
   if (error.status === undefined) return true;
   return error.status >= 500 && error.code !== 'RECEIVING_ACCOUNTS_NOT_CONFIGURED';
 }
+
+// Hai nhóm trong ô chọn gói, thay cho đuôi (GYM)/(PT) sau tên gói.
+const PLAN_GROUPS = [{ kind: 'GYM', label: 'Gói Gym' }, { kind: 'PT', label: 'Gói PT' }] as const;
 
 export function ServiceRegistrationPage() {
   const accountId = useAccountId();
@@ -117,7 +121,7 @@ export function ServiceRegistrationPage() {
     if (!accountId) return;
     try {
       const page = await serviceRegistrationsApi.listPlans();
-      if (loadNumber === plansLoad.current) setPlans(page.items);
+      if (loadNumber === plansLoad.current) setPlans([...page.items].sort(comparePlans));
     } catch (error) {
       if (loadNumber === plansLoad.current) setPlansError(describeError(error, 'Không tải được danh mục gói.'));
     }
@@ -350,9 +354,11 @@ export function ServiceRegistrationPage() {
         <label>Gói tập
           <select value={planId} onChange={event => { setPlanId(event.target.value); clearQuote(); }}>
             <option value="">-- Chọn gói --</option>
-            {(plans ?? []).map(plan => <option key={plan.id} value={plan.id}>
-              {plan.name} ({plan.kind}) – {formatVnd(plan.price)}
-            </option>)}
+            {PLAN_GROUPS.map(group => <optgroup key={group.kind} label={group.label}>
+              {(plans ?? []).filter(plan => plan.kind === group.kind).map(plan => <option key={plan.id} value={plan.id}>
+                {plan.name} – {formatVnd(plan.price)}
+              </option>)}
+            </optgroup>)}
           </select>
         </label>
         <label>Ngày bắt đầu
@@ -367,10 +373,10 @@ export function ServiceRegistrationPage() {
             onChange={() => { setMethod('TRANSFER'); clearQuote(); }} /> Chuyển khoản ngân hàng</label>
           {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo yêu cầu. */}
           <label><input type="radio" name="preferred-method" checked={method === 'VNPAY'}
-            onChange={() => { setMethod('VNPAY'); clearQuote(); }} /> Chuyển khoản qua VNPAY (Sandbox)</label>
+            onChange={() => { setMethod('VNPAY'); clearQuote(); }} /> Chuyển khoản qua VNPAY</label>
         </fieldset>
         <button type="button" className="jk-work-primary" disabled={memberLinked === false} onClick={() => void handlePreview()}>Xem trước</button>
-        {formError && <p role="alert">{formError}</p>}
+        {formError && <p className="form-error" role="alert">{formError}</p>}
         {canRetry && <button type="button" disabled={submitting} onClick={() => void handleConfirm()}>Thử lại</button>}
       </section>
 

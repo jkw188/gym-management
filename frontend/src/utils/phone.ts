@@ -1,4 +1,4 @@
-// Tầng giao diện – hàm dùng chung: kiểm tra số điện thoại ngay trên form.
+// Tầng giao diện – hàm dùng chung: kiểm tra và hiển thị số điện thoại.
 // Cùng luật với normalizePhone của backend; server vẫn là nơi quyết định cuối cùng.
 export function isValidPhone(value: string): boolean {
   if (!/^[+\d\s.()-]+$/.test(value)) return false;
@@ -14,4 +14,9 @@ export function isValidPhone(value: string): boolean {
   if (/^0\d{9,10}$/.test(phone)) phone = `+84${phone.slice(1)}`;
   else if (/^84\d{9,10}$/.test(phone)) phone = `+${phone}`;
   return /^\+[1-9]\d{7,14}$/.test(phone);
+}
+
+// Server lưu dạng +84…; người Việt quen đọc dạng 0…
+export function localPhone(value: string): string {
+  return value.startsWith('+84') ? `0${value.slice(3)}` : value;
 }

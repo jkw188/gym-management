@@ -1,5 +1,5 @@
 // Tầng giao diện – dùng chung: US-68 bước 9 + D27, tạo lần thanh toán VNPAY rồi chuyển trình duyệt sang cổng.
-// Dùng ở nút "Thanh toán qua VNPAY (Sandbox)" và khi Member chọn "Chuyển khoản qua VNPAY (Sandbox)" ngay lúc tạo giao dịch.
+// Dùng ở nút "Thanh toán qua VNPAY" và khi Member chọn "Chuyển khoản qua VNPAY" ngay lúc tạo giao dịch.
 import { useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { vnpayApi } from './vnpay.api';

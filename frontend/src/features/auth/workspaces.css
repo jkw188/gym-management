@@ -1045,3 +1045,11 @@
 
 /* Trang 404: chừa lề để chữ không dính mép thẻ. */
 .page-frame>.auth-card.jk-not-found{padding:32px}
+
+/* Giỏ hàng: ô số lượng đủ chỗ cho 3 chữ số; nút Xóa màu đỏ nhạt, không giống nút chính. */
+.jk-cart-items .cart-line .cart-qty input{width:84px;min-width:84px;padding-inline:6px}
+.jk-cart-items .cart-line button.cart-remove{align-self:flex-start;min-height:30px;padding:2px 12px;border:1px solid #e3b5bd;background:#fff;color:#a32638;box-shadow:none}
+.jk-cart-items .cart-line button.cart-remove:hover:not(:disabled){background:#fdf0f2;color:#7f1d2d}
+.jk-cart-items .cart-line .cart-line-error{grid-column:1/-1}
+.jk-cart-items .cart-line-total{min-width:100px}
+@media(max-width:1000px){.jk-workspace-main .jk-cart-columns{grid-template-columns:1fr}}

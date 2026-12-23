@@ -11,6 +11,7 @@ import { PuzzlerPagination } from '../../components/Puzzler';
 import { SearchField } from '../../components/SearchField';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { formatVnd } from '../../utils/money';
+import { comparePlans } from './plan-order';
 import { servicesApi, type PublicPlan } from './services.api';
 import { PlanImage } from './PlanImage';
 
@@ -38,13 +39,6 @@ const sessionsText = (plan: PublicPlan) => (plan.kind === 'PT' ? `${plan.session
 // Backend xếp gói theo tên ("12 tháng" đứng trước "3 tháng"), nên trang tải hết gói (tối đa 100) rồi tự xếp và chia trang.
 const MAX_PLANS = 100;
 const DEFAULT_PAGE_SIZE = 20;
-
-// Thứ tự hiển thị: GYM trước PT, rồi thời hạn ngắn trước, rồi giá thấp trước.
-function comparePlans(a: PublicPlan, b: PublicPlan): number {
-  if (a.kind !== b.kind) return a.kind === 'GYM' ? -1 : 1;
-  if (a.durationDays !== b.durationDays) return a.durationDays - b.durationDays;
-  return Number(a.price) - Number(b.price);
-}
 
 export function ServicesPage() {
   // Giá trị đang gõ trong các ô lọc.

@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { formatVnd } from '../../utils/money';
-import { isValidPhone } from '../../utils/phone';
+import { isValidPhone, localPhone } from '../../utils/phone';
+import { useAuth } from '../auth/AuthProvider';
 import { cartApi, isOutcomeUnknown, type Cart } from '../cart/cart.api';
 import { myOrdersApi } from '../orders/my-orders.api';
 import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
@@ -46,15 +47,16 @@ function checkPhone(value: string): string {
 }
 
 export function CheckoutPage() {
+  const { user } = useAuth();
   const [cart, setCart] = useState<Cart | null>(null);
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [empty, setEmpty] = useState(false);
   // Lỗi khi tải giỏ/xem giá (chưa có giá để hiện).
   const [loadError, setLoadError] = useState('');
 
-  // Thông tin người nhận: giữ nguyên khi tải lại giá (US-41-TC18).
-  const [recipientName, setRecipientName] = useState('');
-  const [recipientPhone, setRecipientPhone] = useState('');
+  // Thông tin người nhận: điền sẵn theo tài khoản, hội viên sửa được; giữ nguyên khi tải lại giá (US-41-TC18).
+  const [recipientName, setRecipientName] = useState(user?.fullName ?? '');
+  const [recipientPhone, setRecipientPhone] = useState(user ? localPhone(user.phone) : '');
   const [method, setMethod] = useState<PaymentChoice>('CASH');
   // US-68 D27: chọn VNPAY thì tạo đơn xong tự mở cổng VNPAY.
   const vnpay = useVnpayRedirect();
@@ -242,7 +244,7 @@ export function CheckoutPage() {
             <label><input type="radio" name="method" checked={method === 'CASH'} onChange={() => setMethod('CASH')} /> Tiền mặt tại quầy</label>
             <label><input type="radio" name="method" checked={method === 'TRANSFER'} onChange={() => setMethod('TRANSFER')} /> Chuyển khoản ngân hàng</label>
             {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đơn. */}
-            <label><input type="radio" name="method" checked={method === 'VNPAY'} onChange={() => setMethod('VNPAY')} /> Chuyển khoản qua VNPAY (Sandbox)</label>
+            <label><input type="radio" name="method" checked={method === 'VNPAY'} onChange={() => setMethod('VNPAY')} /> Chuyển khoản qua VNPAY</label>
           </fieldset>
           {/* US-41-F04: chuyển khoản ngân hàng chỉ là ý định; nhân viên xác minh mới ghi nhận đã trả. */}
           {method === 'TRANSFER' && <p>Đơn chuyển khoản phải chờ nhân viên xác minh khoản tiền trước khi ghi nhận thanh toán.</p>}

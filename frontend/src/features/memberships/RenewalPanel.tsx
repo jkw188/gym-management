@@ -181,7 +181,7 @@ export function RenewalPanel({ target, onCreated, onReload, onClose }: {
           Chuyển khoản ngân hàng</label>
         {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo giao dịch. */}
         <label><input type="radio" name="renewal-method" checked={method === 'VNPAY'} onChange={() => changeMethod('VNPAY')} />
-          Chuyển khoản qua VNPAY (Sandbox)</label>
+          Chuyển khoản qua VNPAY</label>
       </fieldset>
       <button type="button" onClick={() => void handlePreview()}>Xem trước</button>
 

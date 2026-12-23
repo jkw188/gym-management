@@ -222,6 +222,13 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
     expect(creates(server)).toHaveLength(0);
   });
 
+  it('Sửa lỗi chạy thử: tên và số điện thoại được điền sẵn theo tài khoản', async () => {
+    await renderApp(fakeServer());
+    await confirmButton();
+    expect((screen.getByLabelText('Tên người nhận') as HTMLInputElement).value).toBe('Hội viên A');
+    expect((screen.getByLabelText('Số điện thoại người nhận') as HTMLInputElement).value).toBe('0901234567');
+  });
+
   it('Sửa lỗi chạy thử: số điện thoại thiếu số → báo ngay khi rời ô, gõ đúng thì hết lỗi', async () => {
     const server = fakeServer();
     await renderApp(server);
@@ -356,7 +363,7 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
   });
 });
 
-// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY (Sandbox)" khi đặt hàng ----------------
+// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY" khi đặt hàng ----------------
 // Hợp đồng: radio thứ ba; xác nhận → POST /me/orders với preferredPaymentMethod TRANSFER → GET /me/orders/:id/payment-instructions
 // → nếu vnpayAvailable thì POST /me/transactions/:transactionId/vnpay-attempts {version} + Idempotency-Key UUID v4 → window.location.assign(paymentUrl).
 describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
@@ -380,7 +387,7 @@ describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
     await renderApp(server);
     await confirmButton();
     await fillRecipient();
-    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY (Sandbox)' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY' }));
     await userEvent.click(await confirmButton());
   }
 
@@ -389,7 +396,7 @@ describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
     await confirmButton();
     expect((screen.getByRole('radio', { name: 'Tiền mặt tại quầy' }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole('radio', { name: 'Chuyển khoản ngân hàng' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY (Sandbox)' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY' })).toBeTruthy();
   });
 
   it('US-68-TC05 (UI, D27): chọn VNPAY rồi xác nhận → đơn TRANSFER → payment-instructions → attempt {version} + key UUID v4 → chuyển tới paymentUrl', async () => {

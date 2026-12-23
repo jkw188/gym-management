@@ -325,7 +325,7 @@ export function MembershipUpgradePage() {
               Chuyển khoản ngân hàng</label>
             {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đề nghị. */}
             <label><input type="radio" name="upgrade-method" checked={method === 'VNPAY'} onChange={() => changeMethod('VNPAY')} />
-              Chuyển khoản qua VNPAY (Sandbox)</label>
+              Chuyển khoản qua VNPAY</label>
           </fieldset>
           <button type="button" className="jk-work-primary" disabled={!selected} onClick={() => void handlePreview()}>Xem báo giá</button>
         </div>}

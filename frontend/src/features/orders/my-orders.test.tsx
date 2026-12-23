@@ -11,8 +11,8 @@
 //       hoàn NONE (không nhãn), PENDING "Chờ hoàn", FAILED "Hoàn thất bại", SUCCEEDED "Đã hoàn". Tiền dạng "50.000 ₫"; giờ theo Việt Nam dd/mm/yyyy HH:mm.
 //   - Nút "Xem <mã đơn>" → GET /me/orders/:id. paymentAllowed=true mới gọi GET /me/orders/:id/payment-instructions và hiện mã giao dịch, số tiền,
 //     quầy, hướng dẫn tiền mặt, số tài khoản (nếu có transferOptions). expired=true: chữ "Đã hết hạn giữ hàng". Không bao giờ có nút "Tôi đã trả/chuyển khoản".
-//   - cancelAllowed=true mới có form hủy: ô "Lý do hủy", ô chọn "Tôi xác nhận hủy toàn bộ đơn chưa bàn giao", nút "Xác nhận hủy đơn"
-//     (khóa tới khi đủ lý do + đã tick). Đơn đã thu (transactionStatus SETTLED): form có câu nhắc "chờ hoàn" và "chưa phải tiền đã về".
+//   - cancelAllowed=true mới có form hủy: ô "Lý do hủy" (Member không phải tích ô xác nhận), nút "Xác nhận hủy đơn"
+//     (khóa tới khi đủ lý do). Đơn đã thu (transactionStatus SETTLED): form có câu nhắc "chờ hoàn" và "chưa phải tiền đã về".
 //     POST /me/orders/:id/cancel Idempotency-Key UUID v4, body {version lấy từ GET, reason đã trim}; thành công → "Đã hủy đơn" và GET chi tiết lại.
 //     409 VERSION_CONFLICT → role="alert" có "đã thay đổi", tự GET chi tiết lại, KHÔNG tự gửi lại; gửi lần sau dùng version mới và key MỚI.
 //     Lỗi mạng → role="alert", không báo "Đã hủy đơn"; nút "Gửi lại…" dùng CÙNG key và cùng body. 401 → không báo thành công.
@@ -129,7 +129,6 @@ async function openCancel() {
 async function fillCancel(reason = `  ${REASON}  `) {
   await openCancel();
   await userEvent.type(await screen.findByLabelText('Lý do hủy'), reason);
-  await userEvent.click(screen.getByLabelText('Tôi xác nhận hủy toàn bộ đơn chưa bàn giao'));
 }
 const confirmCancel = () => screen.findByRole('button', { name: 'Xác nhận hủy đơn' }) as Promise<HTMLButtonElement>;
 
@@ -233,11 +232,11 @@ describe('US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán', () 
   });
 
   // US-68 bước 9: hướng dẫn thanh toán đơn WEBSITE có transactionId/transactionVersion/vnpayAvailable → nút VNPAY.
-  it('US-68-TC05 (UI): đơn chờ thu, hướng dẫn có vnpayAvailable=true → có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
+  it('US-68-TC05 (UI): đơn chờ thu, hướng dẫn có vnpayAvailable=true → có nút "Thanh toán qua VNPAY"', async () => {
     const server = fakeServer({ instructions: [instructionsOf({ transactionId: '690000000000000000000001', transactionVersion: 0, vnpayAvailable: true })] });
     await openDetail(server);
     await screen.findByText(new RegExp(TX_CODE));
-    expect(await screen.findByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeDefined();
+    expect(await screen.findByRole('button', { name: 'Thanh toán qua VNPAY' })).toBeDefined();
   });
 
   it('Sửa lỗi chạy thử: đơn chọn tiền mặt → không có nút VNPAY dù VNPAY đã cấu hình', async () => {
@@ -252,7 +251,7 @@ describe('US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán', () 
     const server = fakeServer({ instructions: [instructionsOf({ transactionId: '690000000000000000000001', transactionVersion: 0, vnpayAvailable: false })] });
     await openDetail(server);
     await screen.findByText(new RegExp(TX_CODE));
-    expect(screen.queryByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Thanh toán qua VNPAY' })).toBeNull();
   });
 
   it('US-42-TC07: đơn chờ thu (paymentAllowed) → hiện mã giao dịch, số tiền, quầy, hướng dẫn tiền mặt và số tài khoản cấu hình; không có nút "Tôi đã chuyển khoản"', async () => {
@@ -299,12 +298,13 @@ describe('US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán', () 
 });
 
 describe('US-42 bước 3: hủy đơn của mình', () => {
-  it('US-42-TC09: hủy đơn chưa thu → nút khóa tới khi đủ lý do + tick; POST đúng key/body (version từ GET, lý do đã trim); bấm đúp chỉ một POST; xong thì tải lại chi tiết', async () => {
+  it('US-42-TC09: hủy đơn chưa thu → nút khóa tới khi đủ lý do, không có ô tích; POST đúng key/body (version từ GET, lý do đã trim); bấm đúp chỉ một POST; xong thì tải lại chi tiết', async () => {
     let finish!: (value: Response) => void;
     const server = fakeServer({ details: [detailOf(), cancelledDetail()], cancels: [() => new Promise<Response>(resolve => { finish = resolve; })] });
     await openDetail(server);
     await openCancel();
     expect((await confirmCancel()).disabled).toBe(true);
+    expect(screen.queryByRole('checkbox')).toBeNull();
     await fillCancel();
     const button = await confirmCancel();
     expect(button.disabled).toBe(false);
@@ -400,9 +400,6 @@ describe('US-42 bước 3: hủy đơn của mình', () => {
     await screen.findByText(/Đã thanh toán/);
     const reason = await screen.findByLabelText('Lý do hủy') as HTMLTextAreaElement;
     if (!reason.value) await fillCancel();
-    else if (!(screen.getByLabelText('Tôi xác nhận hủy toàn bộ đơn chưa bàn giao') as HTMLInputElement).checked) {
-      await userEvent.click(screen.getByLabelText('Tôi xác nhận hủy toàn bộ đơn chưa bàn giao'));
-    }
     await userEvent.click(await confirmCancel());
     await waitFor(() => expect(cancels(server)).toHaveLength(2));
     const [first, second] = cancels(server);

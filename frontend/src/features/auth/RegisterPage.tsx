@@ -156,7 +156,6 @@ export function RegisterPage({ embedded = false }: { embedded?: boolean } = {}) 
   const errorMessage = error && <div ref={errorBox} tabIndex={-1} className="form-error" role="alert">
     <p>{errorText(error)}</p>
     {error.retryAfter && <p>Vui lòng thử lại sau {error.retryAfter} giây.</p>}
-    {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
     <Link to="/login">Chuyển sang đăng nhập</Link>
   </div>;
 
