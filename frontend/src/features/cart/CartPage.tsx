@@ -152,6 +152,12 @@ export function CartPage() {
     if (value !== item.quantity) setQuantity(item, value);
   }
 
+  // Báo ngay lúc đang gõ, chỉ để người mua biết sớm; server vẫn kiểm tồn khi nhận số lượng.
+  function isDraftOverStock(item: CartItem): boolean {
+    const draft = drafts[item.productId];
+    return draft !== undefined && item.availableQuantity !== null && Number(draft) > item.availableQuantity;
+  }
+
   function onQuantityKey(event: KeyboardEvent<HTMLInputElement>, item: CartItem) {
     if (event.key !== 'Enter') return;
     event.preventDefault();
@@ -251,6 +257,8 @@ export function CartPage() {
             </div>
             {/* Lỗi của dòng này nằm trọn một hàng bên dưới cho dễ đọc. */}
             {lineError?.productId === item.productId && <p className="form-error cart-line-error" role="alert">{lineError.text}</p>}
+            {isDraftOverStock(item) && lineError?.productId !== item.productId &&
+              <p className="form-error cart-line-error" role="alert">Bạn nhập quá số hàng còn lại, chỉ còn {item.availableQuantity} sản phẩm.</p>}
           </li>;
         })}
       </ul>}

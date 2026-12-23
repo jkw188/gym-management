@@ -360,6 +360,22 @@ describe('US-40 bước 3: sửa, xóa, version và key', () => {
     expect(window.location.pathname).toBe('/member/cart');
   });
 
+  it('EN-04: đang gõ số vượt tồn → báo ngay trong dòng, chưa gửi lệnh; sửa lại số hợp lệ thì hết báo', async () => {
+    const server = fakeServer({ carts: [cartOf([line({ quantity: 1, availableQuantity: 123 })])] });
+    await renderApp(server);
+    const input = await screen.findByRole('spinbutton');
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '999');
+
+    expect(screen.getByRole('alert').textContent).toContain('chỉ còn 123 sản phẩm');
+    expect(server.calls.filter(call => call.method === 'PUT')).toHaveLength(0);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '5');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('EN-04: gõ số rồi Tab qua các nút cùng dòng ra ngoài → vẫn gửi số vừa gõ', async () => {
     const server = fakeServer({ carts: [cartOf([line({ quantity: 1 })], { canCheckout: true })],
       put: () => apiError('INSUFFICIENT_STOCK', 'Số lượng vượt quá tồn kho hiện có', 409) });
