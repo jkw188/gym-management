@@ -170,7 +170,7 @@ function OwnOrderDetailView({ id, onBack }: { id: string; onBack: () => void }) 
       {order.expired && (order.status === 'PENDING' || order.status === 'CONFIRMED') &&
         <p>Đã hết hạn giữ hàng. Đơn đang chờ hệ thống hủy; nếu bạn đã chuyển khoản, hãy liên hệ quầy để đối chiếu.</p>}
       {/* US-42-F03: snapshot lúc đặt – tên, giá, người nhận, quầy không đổi theo catalog/hồ sơ hiện tại. */}
-      <ul>{order.items.map(item => <li key={item.id}>{item.name} ({item.sku}) · {formatVnd(item.unitPrice)} × {item.quantity} = {formatVnd(item.lineTotal)}</li>)}</ul>
+      <ul>{order.items.map(item => <li key={item.id}>{item.name} · {formatVnd(item.unitPrice)} × {item.quantity} = {formatVnd(item.lineTotal)}</li>)}</ul>
       <p>Tổng: {moneyOrUnknown(order.total)}</p>
       <p>Người nhận: {order.recipientName}{order.recipientPhone && ` · ${order.recipientPhone}`}</p>
       <p>Quầy nhận hàng: {order.pickupLocation}</p>

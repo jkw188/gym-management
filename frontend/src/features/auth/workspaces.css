@@ -427,8 +427,8 @@
 }
 .jk-screen-bar > .jk-content-search { width: min(100%, 322px); }
 .jk-desk-tabs{display:flex;gap:4px;width:fit-content;padding:4px;margin:0 0 12px;border-radius:8px;background:#e8eef8}
-.gm-main .jk-desk-tabs button{padding:5px 10px;min-height:30px;border:0;border-radius:6px;background:transparent;color:#335378;box-shadow:none}
-.gm-main .jk-desk-tabs button:is([aria-pressed=true],[aria-selected=true]){background:white;color:#143d72;box-shadow:0 2px 5px #17345e1c}
+:is(.gm-main,.jk-public) .jk-desk-tabs button{padding:5px 10px;min-height:30px;border:0;border-radius:6px;background:transparent;color:#335378;box-shadow:none}
+:is(.gm-main,.jk-public) .jk-desk-tabs button:is([aria-pressed=true],[aria-selected=true]){background:white;color:#143d72;box-shadow:0 2px 5px #17345e1c}
 .gm-pos-columns.is-cart-only{grid-template-columns:minmax(0,620px)}
 .gm-pos-columns [hidden]{display:none}
 .jk-pos-empty{text-align:center;padding:30px 12px;color:#405e7e}

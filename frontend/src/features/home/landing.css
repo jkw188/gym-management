@@ -272,7 +272,6 @@ html:has(.jk-public--home){scroll-behavior:smooth}
 .jk-product-gallery .product-detail-media img{height:100%;max-height:500px;object-fit:contain;transition:transform .3s ease}
 .product-detail .product-detail-info{justify-content:center;gap:clamp(10px,1.8vw,18px);background:linear-gradient(146deg,#fff,#eff7ff);padding:clamp(20px,4vw,55px)}
 .product-detail .product-detail-info h1{font-size:clamp(22px,3vw,38px);line-height:1.1}
-.jk-product-sku{color:#4b658b;font-size:12px;letter-spacing:.1em}
 .jk-product-category{width:fit-content;margin:0;padding:3px 8px;border:1px solid #cbdff4;border-radius:6px;background:#f1f7ff;color:#284b72;font-size:12px}
 .product-detail .product-detail-price{font-size:clamp(25px,3vw,38px);line-height:1.1}
 .jk-product-pickup{padding-top:12px;border-top:1px solid #c7d9ec;color:#3e5f80;margin:0}

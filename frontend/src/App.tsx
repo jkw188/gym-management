@@ -65,11 +65,13 @@ import { TrainerPerformancePage } from "./features/reports/TrainerPerformancePag
 import { ReconciliationQueuePage } from "./features/payments/ReconciliationQueuePage";
 import { VnpayResultPage } from "./features/payments/VnpayResultPage";
 import { ChatbotPage } from "./features/chatbot/ChatbotPage";
+import { PageEffects } from "./components/PageEffects";
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <PageEffects />
         <NotificationToast />
         <AppLayout>
           <PageFrame scope="main">

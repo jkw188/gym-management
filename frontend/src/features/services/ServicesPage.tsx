@@ -166,7 +166,7 @@ export function ServicesPage() {
 
   return <section className="auth-card classes-page jk-catalog-page">
     <h1>Gói dịch vụ</h1>
-    <p>Giá và quyền lợi hiện tại của các gói GYM/PT. Trang này chỉ để xem, chưa giữ giá hay giữ chỗ.</p>
+    <p>Chọn gói phù hợp với mục tiêu tập luyện của bạn.</p>
 
     {notice && <p className="form-error" role="alert">{notice}</p>}
 
@@ -183,7 +183,7 @@ export function ServicesPage() {
             setMinPrice(draftMin); setMaxPrice(draftMax);
           }
         }}
-        search={<SearchField label="Tìm dịch vụ" placeholder="Nhập tên hoặc mã gói tập" maxLength={120} value={searchText} onChange={event => setSearchText(event.target.value)} />}>
+        search={<SearchField label="Tìm dịch vụ" placeholder="Nhập tên gói tập" maxLength={120} value={searchText} onChange={event => setSearchText(event.target.value)} />}>
         <label className="jk-filter-wide">Loại gói
           <select value={draftKind} onChange={event => setDraftKind(event.target.value)}>
             <option value="">Tất cả</option>
@@ -235,7 +235,6 @@ export function ServicesPage() {
         <div className="gm-dialog-col">
           <h3 ref={detailHeading} tabIndex={-1} className="sr-only">{selected.name}</h3>
           <dl className="gm-facts">
-            <div><dt>Mã gói</dt><dd>{selected.code}</dd></div>
             <div><dt>Giá</dt><dd>{formatVnd(selected.price)}</dd></div>
             <div><dt>Thời hạn</dt><dd>{selected.durationDays} ngày</dd></div>
             {selected.kind === 'PT' && <div><dt>Số buổi</dt><dd>{sessionsText(selected)}</dd></div>}

@@ -231,7 +231,7 @@ export function CheckoutPage() {
         <h2>Tóm tắt đơn hàng</h2>
         <ul aria-label="Dòng đơn hàng" className="cart-lines">
           {preview.items.map(item => <li key={item.productId}>
-            <p><strong>{item.name}</strong> – Mã: {item.sku}</p>
+            <p><strong>{item.name}</strong></p>
             <p>Số lượng: {item.quantity} × {formatVnd(item.unitPrice)}</p>
             <p>Thành tiền: {formatVnd(item.lineTotal)}</p>
           </li>)}

@@ -194,7 +194,6 @@ export function CartPage() {
             <div className="cart-line-image"><ShopImage url={item.imageUrl ?? undefined} name={name} size={96} /></div>
             <div className="cart-line-info">
               <p className="cart-line-name"><strong>{name}</strong></p>
-              {item.sku && <p className="cart-line-meta">Mã: {item.sku}</p>}
               <p className="cart-line-meta">Đơn giá: {item.unitPrice !== null ? formatVnd(item.unitPrice) : 'Chưa có giá'}</p>
               {/* US-40-TC05: dòng bị chặn vẫn giữ trong giỏ và nói rõ lý do. */}
               {item.reasons.map(reason => <p key={reason} className="form-error">{reasonText(reason, item)}</p>)}

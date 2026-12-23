@@ -11,7 +11,7 @@
 //     thời hạn "<durationDays> ngày", gói PT có "<sessionsQuota> buổi tập", gói GYM KHÔNG hiện chữ "buổi"; nút "Xem chi tiết".
 //   - page < totalPages → nút "Trang sau" gửi page tiếp theo, giữ bộ lọc.
 //   - "Xem chi tiết" gọi GET /api/catalog/plans/:id (mỗi lần mở đều gọi mới, không dùng cache) rồi hiện
-//     <section aria-label="Chi tiết dịch vụ"> có tên, mã, giá, thời hạn, số buổi (PT), quyền lợi (benefits hiện dạng chữ, không chèn HTML),
+//     <section aria-label="Chi tiết dịch vụ"> có tên, giá (không hiện mã gói cho khách), thời hạn, số buổi (PT), quyền lợi (benefits hiện dạng chữ, không chèn HTML),
 //     nút "Hướng dẫn đăng ký" (chỉ hiện hướng dẫn có chữ "tại quầy", không gọi API ghi) và nút "Quay lại danh mục".
 //     Mở chi tiết thì focus chuyển vào vùng chi tiết; "Quay lại danh mục" thì focus về nút "Xem chi tiết" của gói vừa xem.
 //   - Detail 404 PLAN_NOT_FOUND: role="alert" chứa "không còn khả dụng", đóng chi tiết, tải lại danh sách.
@@ -172,7 +172,7 @@ describe('US-13 bước 2: trang /services công khai', () => {
     expect(within(pt).getByText(/10 buổi tập/)).toBeDefined();
   });
 
-  it('US-13-TC01: "Xem chi tiết" gọi GET /api/catalog/plans/:id và hiện đủ tên, mã, giá, thời hạn, số buổi, quyền lợi', async () => {
+  it('US-13-TC01: "Xem chi tiết" gọi GET /api/catalog/plans/:id và hiện đủ tên, giá, thời hạn, số buổi, quyền lợi; không hiện mã gói cho khách', async () => {
     const fetcher = fakeServer();
     await renderApp(fetcher);
 
@@ -180,7 +180,7 @@ describe('US-13 bước 2: trang /services công khai', () => {
 
     expect(detailCalls(fetcher).at(-1)!.url.pathname).toBe(`/api/catalog/plans/${PT}`);
     expect(within(detail).getByRole('heading', { level: 2, name: 'PT 10 buổi' })).toBeDefined();
-    expect(within(detail).getByText('PT10')).toBeDefined();
+    expect(within(detail).queryByText('PT10')).toBeNull();
     expect(within(detail).getByText(/3\.000\.000\s*₫/)).toBeDefined();
     expect(within(detail).getByText(/60 ngày/)).toBeDefined();
     expect(within(detail).getByText(/10 buổi tập/)).toBeDefined();
