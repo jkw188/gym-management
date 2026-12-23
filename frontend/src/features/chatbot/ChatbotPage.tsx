@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { formatVnd } from '../../utils/money';
 import { useAuth } from '../auth/AuthProvider';
 import { AuthChecking, LogoutPending } from '../auth/AuthRoutes';
-import { aiError, chatError, chatbotApi, CONSENT_VERSION, type ChatConsent, type Conversation,
+import { aiError, chatbotEnabled, chatError, chatbotApi, CONSENT_VERSION, PAUSED_TEXT, type ChatConsent, type Conversation,
   type ConversationSummary, type ProfileFields, type Turn } from './chatbot.api';
 import { ConsultationForm } from './ConsultationForm';
 import { InBodyPanel } from './InBodyPanel';
@@ -34,14 +34,59 @@ function TypingIndicator() {
   </div>;
 }
 
-function ChatTurn({ turn, ask }: { turn: Turn; ask: (question: string) => void }) {
+// Lời chào và câu hỏi gợi ý; bấm gợi ý là gửi luôn.
+function Welcome({ disabled, onAsk }: { disabled: boolean; onAsk: (question: string) => void }) {
+  return <div className="chatbot-welcome">
+    <p className="chatbot-reply">Chào bạn! Mình có thể giúp bạn lên lịch tập, chọn gói hoặc tìm hiểu về dinh dưỡng.</p>
+    <div className="chatbot-prompts">{prompts.map(prompt =>
+      <button type="button" key={prompt} disabled={disabled} onClick={() => onAsk(prompt)}>{prompt}</button>)}</div>
+  </div>;
+}
+
+// Enter để gửi, Shift+Enter để xuống dòng; đang gõ dấu tiếng Việt (isComposing) thì không gửi.
+function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, canSend: boolean) {
+  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  if (canSend) event.currentTarget.form?.requestSubmit();
+}
+
+// Màn hình chat mới: chưa có gì trên máy chủ, hội thoại chỉ được tạo khi gửi câu đầu hoặc mở hồ sơ tư vấn.
+function NewChat({ busy, paused, onAsk, onOpenTools }: {
+  busy: boolean; paused: boolean; onAsk: (question: string) => void; onOpenTools: () => void;
+}) {
+  const [message, setMessage] = useState('');
+  const [pendingMessage, setPendingMessage] = useState('');
+  const locked = busy || paused;
+  function ask(question: string) {
+    setPendingMessage(question);
+    onAsk(question);
+  }
+  return <div className="chatbot-main">
+    <div className="chatbot-messages" role="log" aria-label="Tin nhắn">
+      <Welcome disabled={locked} onAsk={ask} />
+      {busy && pendingMessage && <article className="chatbot-turn">
+        <p className="chatbot-question">{pendingMessage}</p><TypingIndicator />
+      </article>}
+    </div>
+    {!paused && <p className="chatbot-note chatbot-consent">Khi bắt đầu trò chuyện, bạn đồng ý lưu hội thoại trên máy chủ tối đa 30 ngày.</p>}
+    <form className="chatbot-compose" onSubmit={event => { event.preventDefault(); if (!locked && message.trim()) ask(message.trim()); }}>
+      <button type="button" className="chatbot-tool-toggle" aria-label="Hồ sơ tư vấn và InBody" title="Hồ sơ tư vấn và InBody"
+        disabled={locked} onClick={() => { setPendingMessage(''); onOpenTools(); }}><Icon name="sliders" /></button>
+      <textarea rows={1} maxLength={4000} value={message} required aria-label="Câu hỏi" disabled={paused}
+        placeholder={paused ? 'Trợ lý đang tạm ngưng' : 'Nhập tin nhắn…'} onChange={event => setMessage(event.target.value)}
+        onKeyDown={event => submitOnEnter(event, !locked && Boolean(message.trim()))} />
+      <button type="submit" className="chatbot-send" aria-label="Gửi câu hỏi" disabled={locked || !message.trim()}><Icon name="send" /></button>
+    </form>
+  </div>;
+}
+
+function ChatTurn({ turn, paused, ask }: { turn: Turn; paused: boolean; ask: (question: string) => void }) {
   const reply = turn.result;
   return <article className="chatbot-turn">
     <p className="chatbot-question">{turn.message}</p>
     {turn.state === 'PROCESSING' ? <TypingIndicator /> : <div className="chatbot-reply">
-      {turn.state === 'FAILED' && <p role="status">{aiError(turn.errorCode)} Mã tra cứu {turn.runId}.</p>}
-      {turn.state === 'UNKNOWN' && <p role="status">Chưa xác định được kết quả. Lượt này sẽ không được gửi lại tự động.
-        Mã tra cứu {turn.runId}.</p>}
+      {turn.state === 'FAILED' && <p role="status">{aiError(turn.errorCode)}</p>}
+      {turn.state === 'UNKNOWN' && <p role="status">Chưa xác định được kết quả. Lượt này sẽ không được gửi lại tự động.</p>}
       {reply && <>
         <p>{reply.answer}</p>
         {reply.trainingPlan && <div className="chatbot-training">
@@ -93,27 +138,30 @@ function ChatTurn({ turn, ask }: { turn: Turn; ask: (question: string) => void }
           {reply.followUpQuestions.map(question => <li key={question}>{question}</li>)}</ul>}
       </>}
     </div>}
-    {turn.state === 'FAILED' && <button type="button" className="chatbot-link-button" onClick={() => ask(turn.message)}>Sửa và gửi lượt mới</button>}
+    {turn.state === 'FAILED' && !paused && <button type="button" className="chatbot-link-button" onClick={() => ask(turn.message)}>Sửa và gửi lượt mới</button>}
   </article>;
 }
 
-function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
-  id: string; guest: boolean; fromGuest: boolean; onDelete: () => void; refreshList: () => Promise<void>;
+function ChatConversation({ selection, guest, paused, onPaused, onDelete, refreshList }: {
+  selection: Selection; guest: boolean; paused: boolean; onPaused: () => void; onDelete: () => void; refreshList: () => Promise<void>;
 }) {
+  const { id, fromGuest = false } = selection;
   const [data, setData] = useState<Conversation>();
   const [previous, setPrevious] = useState<Turn[]>([]);
   const [pageOffset, setPageOffset] = useState<number | null>();
   const [consent, setConsent] = useState(initialConsent);
   const [profile, setProfile] = useState<ProfileFields>({});
   const [selectedUpload, setSelectedUpload] = useState<string>();
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(selection.draft ?? '');
   const [pendingMessage, setPendingMessage] = useState('');
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<'delete' | 'revoke' | 'profile'>();
   const [inBodyRevision, setInBodyRevision] = useState(0);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(selection.openTools ?? false);
+  // Lượt vừa gửi trong lần mở này; lượt lỗi cũ trong lịch sử không được làm khóa chat.
+  const sentTurnId = useRef(selection.sentTurnId);
   const messageBox = useRef<HTMLTextAreaElement>(null);
   const messageFeed = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
@@ -149,6 +197,8 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
 
   const processing = data?.messages.some(turn => turn.state === 'PROCESSING') ?? false;
   const lastTurn = data?.messages.at(-1);
+  const justDisabled = lastTurn?.errorCode === 'CHATBOT_DISABLED' && lastTurn.id === sentTurnId.current;
+  useEffect(() => { if (justDisabled) onPaused(); }, [justDisabled, onPaused]);
   useEffect(() => {
     const feed = messageFeed.current;
     if (!feed || !nearBottom.current || toolsOpen) return;
@@ -174,10 +224,9 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
     finally { setBusy(false); }
   }
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!data || !message.trim() || busy || processing) return;
-    const draft = { message: message.trim(), consent, profileInput: consent.personalData ? profile : undefined,
+  async function send(question: string) {
+    if (!data || !question.trim() || busy || processing || paused) return;
+    const draft = { message: question.trim(), consent, profileInput: consent.personalData ? profile : undefined,
       confirmedUploadId: consent.personalData ? selectedUpload : undefined };
     const signature = JSON.stringify(draft);
     if (retryKey.current?.signature !== signature) retryKey.current = { signature, id: crypto.randomUUID() };
@@ -185,18 +234,20 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
     await perform(async () => {
       nearBottom.current = true;
       setPendingMessage(draft.message);
-      setMessage('');
+      // Bấm câu gợi ý thì giữ lại phần đang gõ dở trong ô.
+      if (question === message) setMessage('');
       setToolsOpen(false);
       try {
         const result = await chatbotApi.send(id, { ...draft, clientTurnId, conversationVersion: data.version });
         setPendingMessage('');
+        sentTurnId.current = result.turn.id;
         retryKey.current = undefined;
         setData(current => current && ({ ...current, version: result.version,
           messages: [...current.messages.filter(turn => turn.id !== result.turn.id), result.turn] }));
         await Promise.all([reload(), refreshList()]);
       } catch (failure) {
         setPendingMessage('');
-        setMessage(current => current || message);
+        setMessage(current => current || question);
         await reload();
         throw failure;
       }
@@ -243,7 +294,8 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
   const turns = [...new Map([...previous, ...data.messages].map(turn => [turn.id, turn])).values()];
   const allowClaim = guest && !processing;
   const returnTo = '/chatbot?id=' + encodeURIComponent(id) + '&fromGuest=1';
-  function choosePrompt(question: string) {
+  // "Sửa và gửi lượt mới": chỉ điền lại câu hỏi để người dùng sửa.
+  function editQuestion(question: string) {
     setMessage(question);
     setToolsOpen(false);
     messageBox.current?.focus();
@@ -270,16 +322,14 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
       onScroll={event => { const el = event.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 55; }}>
       {(pageOffset === undefined ? data.nextOffset : pageOffset) !== null && <button type="button" disabled={busy}
         className="chatbot-link-button" onClick={() => void loadPrevious()}>Xem lượt cũ hơn</button>}
-      {turns.length === 0 && <div className="chatbot-welcome">
-        <p className="chatbot-reply">Chào bạn! Mình có thể giúp bạn lên lịch tập, chọn gói hoặc tìm hiểu về dinh dưỡng.</p>
-        <div className="chatbot-prompts">{prompts.map(prompt => <button type="button" key={prompt} onClick={() => choosePrompt(prompt)}>{prompt}</button>)}</div>
-      </div>}
-      {turns.map(turn => <ChatTurn key={turn.id} turn={turn} ask={choosePrompt} />)}
+      {turns.length === 0 && !pendingMessage && <Welcome disabled={busy || processing || paused} onAsk={question => void send(question)} />}
+      {turns.map(turn => <ChatTurn key={turn.id} turn={turn} paused={paused} ask={editQuestion} />)}
       {pendingMessage && <article className="chatbot-turn">
         <p className="chatbot-question">{pendingMessage}</p><TypingIndicator />
       </article>}
     </div>
-    <form id="chatbot-send" className="chatbot-tools" hidden={!toolsOpen} noValidate onSubmit={event => void send(event)}>
+    <form id="chatbot-send" className="chatbot-tools" hidden={!toolsOpen} noValidate
+      onSubmit={event => { event.preventDefault(); void send(message); }}>
       <ConsultationForm consent={consent} setConsent={setConsent} profile={profile} setProfile={setProfile} confirmed={Boolean(selectedUpload)}
         requestRevoke={() => data.consent.personalData ? setAction('revoke')
           : setConsent({ ...consent, personalData: false, saveProfile: false })} />
@@ -287,31 +337,31 @@ function ChatConversation({ id, guest, fromGuest, onDelete, refreshList }: {
       conversationId={id} uploads={data.uploads} selected={selectedUpload} select={setSelectedUpload} reload={reload} />
     </form>
     <div className="chatbot-compose">
-      <button type="button" className="chatbot-tool-toggle" aria-label="Hồ sơ tư vấn và InBody" aria-pressed={toolsOpen}
+      <button type="button" className="chatbot-tool-toggle" aria-label="Hồ sơ tư vấn và InBody" aria-pressed={toolsOpen} disabled={paused}
         title="Hồ sơ tư vấn và InBody" onClick={() => setToolsOpen(open => !open)}><Icon name="sliders" /></button>
-      <textarea ref={messageBox} form="chatbot-send" rows={1} maxLength={4000} value={message} required aria-label="Câu hỏi"
-        placeholder="Nhập tin nhắn…" onChange={event => setMessage(event.target.value)}
-        onKeyDown={event => {
-          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          if (!busy && !processing && message.trim()) event.currentTarget.form?.requestSubmit();
-        }} />
+      <textarea ref={messageBox} form="chatbot-send" rows={1} maxLength={4000} value={message} required aria-label="Câu hỏi" disabled={paused}
+        placeholder={paused ? 'Trợ lý đang tạm ngưng' : 'Nhập tin nhắn…'} onChange={event => setMessage(event.target.value)}
+        onKeyDown={event => submitOnEnter(event, !busy && !processing && !paused && Boolean(message.trim()))} />
       <button type="submit" form="chatbot-send" className="chatbot-send" aria-label="Gửi câu hỏi"
-        disabled={busy || processing || !message.trim()}><Icon name="send" /></button>
+        disabled={busy || processing || paused || !message.trim()}><Icon name="send" /></button>
     </div>
   </div>;
 }
+
+// Hội thoại đang mở; draft/openTools/sentTurnId chỉ có khi vừa tạo từ màn hình chat mới.
+interface Selection { id: string; fromGuest?: boolean; draft?: string; openTools?: boolean; sentTurnId?: string }
 
 function ChatWorkspace({ guest }: { guest: boolean }) {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const direct = location.pathname === '/chatbot';
   const deepLinkId = direct ? params.get('id') : null;
-  const [selection, setSelection] = useState<{ id: string; fromGuest?: boolean }>();
+  const [selection, setSelection] = useState<Selection>();
   const [historyOpen, setHistoryOpen] = useState(false);
   const id = selection?.id;
   const [items, setItems] = useState<ConversationSummary[]>();
-  const [historyConsent, setHistoryConsent] = useState(false);
+  const [paused, setPaused] = useState(() => !chatbotEnabled());
+  const pause = useCallback(() => setPaused(true), []);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -326,31 +376,45 @@ function ChatWorkspace({ guest }: { guest: boolean }) {
   const fromGuest = direct && params.get('fromGuest') === '1';
   useEffect(() => {
     if (deepLinkId && uuid.test(deepLinkId)) {
-      setSelection({ id: deepLinkId, fromGuest });
+      // Hội thoại vừa tạo cũng ghi id lên URL; giữ nguyên draft/sentTurnId của nó.
+      setSelection(current => current?.id === deepLinkId ? current : { id: deepLinkId, fromGuest });
       setHistoryOpen(false);
     }
   }, [deepLinkId, fromGuest]);
 
-  function select(next?: string) {
-    setSelection(next ? { id: next } : undefined);
+  function select(next?: Selection) {
+    setSelection(next);
     setHistoryOpen(false);
-    if (direct) setParams(next ? { id: next } : {}, { replace: true });
+    if (direct) setParams(next ? { id: next.id } : {}, { replace: true });
   }
 
-  async function start() {
+  // Tạo hội thoại rồi gửi luôn câu đầu; không có câu hỏi nghĩa là mở hồ sơ tư vấn trước.
+  async function start(question?: string) {
     setBusy(true);
     setError('');
     try {
       if (guest) await chatbotApi.openGuest();
       const chat = await chatbotApi.create(initialConsent);
-      select(chat.id);
+      if (!question) select({ id: chat.id, openTools: true });
+      else {
+        try {
+          const { turn } = await chatbotApi.send(chat.id, { clientTurnId: crypto.randomUUID(), conversationVersion: chat.version,
+            message: question, consent: initialConsent });
+          select({ id: chat.id, sentTurnId: turn.id });
+        } catch (failure) {
+          // Hội thoại đã tạo nhưng gửi lỗi: mở hội thoại và giữ câu hỏi trong ô để gửi lại.
+          select({ id: chat.id, draft: question });
+          throw failure;
+        }
+      }
       await refresh();
     } catch (failure) { setError(chatError(failure)); }
     finally { setBusy(false); }
   }
 
   return <div className="chatbot-workspace">
-    {error && <p role="alert">{error} <button type="button" className="chatbot-link-button" onClick={() => void refresh()}>Tải lại</button></p>}
+    {error && <p role="alert">{error} <button type="button" className="chatbot-link-button" onClick={() => { setError(''); void refresh(); }}>Tải lại</button></p>}
+    {paused && <p role="status" className="chatbot-paused">{PAUSED_TEXT}</p>}
     <div className="chatbot-toolbar">
       <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(value => !value)}><Icon name="history" /> Lịch sử</button>
       {id && <button type="button" onClick={() => select()}><Icon name="plus" /> Chat mới</button>}
@@ -359,35 +423,29 @@ function ChatWorkspace({ guest }: { guest: boolean }) {
         {items === undefined && !error && <p role="status">Đang tải lịch sử…</p>}
         {items?.length === 0 && <p>Chưa có hội thoại.</p>}
         {!!items?.length && <ul>{items.map(item => <li key={item.id}>
-          <button type="button" aria-current={id === item.id ? 'true' : undefined} onClick={() => select(item.id)}>
+          <button type="button" aria-current={id === item.id ? 'true' : undefined} onClick={() => select({ id: item.id })}>
             {dateFormat.format(new Date(item.updatedAt))}</button></li>)}</ul>}
     </aside>}
     <div className="chatbot-conversation-slot" hidden={historyOpen}>
-      {id ? <ChatConversation key={id} id={id} guest={guest} fromGuest={!!selection?.fromGuest}
+      {selection ? <ChatConversation key={selection.id} selection={selection} guest={guest} paused={paused} onPaused={pause}
       onDelete={() => { select(); void refresh(); }} refreshList={refresh} />
-      : <div className="chatbot-start">
-        <span className="chatbot-brand-icon"><Icon name="chat" /></span>
-        <h3>Hôm nay bạn muốn tập gì?</h3>
-        <p>Hỏi về lịch tập, gói gym hoặc dinh dưỡng.</p>
-        <label className="chatbot-check"><input type="checkbox" checked={historyConsent} onChange={event => setHistoryConsent(event.target.checked)} />
-          Tôi đồng ý lưu hội thoại trên máy chủ tối đa 30 ngày.</label>
-        <button type="button" disabled={busy || !historyConsent} onClick={() => void start()}>Tạo hội thoại</button>
-      </div>}
+      : <NewChat busy={busy} paused={paused} onAsk={question => void start(question)} onOpenTools={() => void start()} />}
     </div>
   </div>;
 }
 
+// Khung chat nổi ở mọi trang; riêng /chatbot đã có khung chat chiếm cả trang nên không hiện thêm khung nổi.
+export function FloatingChatbot() {
+  return useLocation().pathname === '/chatbot' ? null : <ChatbotPage />;
+}
+
 export function ChatbotPage() {
   const auth = useAuth();
-  const location = useLocation();
-  const direct = location.pathname === '/chatbot';
+  const direct = useLocation().pathname === '/chatbot';
   const [open, setOpen] = useState(direct);
   const [started, setStarted] = useState(direct);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (direct) { setStarted(true); setOpen(true); }
-  }, [direct, location.key]);
   useEffect(() => { if (open) closeButton.current?.focus(); }, [open]);
   const allowed = !auth.user || auth.user.roleCode === 'MEMBER';
   if (!allowed) return direct ? <p role="alert">Tính năng tư vấn dành cho khách và hội viên.</p> : null;
@@ -397,21 +455,21 @@ export function ChatbotPage() {
     setOpen(false);
     trigger.current?.focus();
   }
-  return <div className="chatbot-widget">
+  return <div className={direct ? 'chatbot-widget chatbot-full' : 'chatbot-widget'}>
     {started && <section id="chatbot-panel" className="chatbot-page" hidden={!open} aria-labelledby="chatbot-title"
-      onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) close(); }}>
+      onKeyDown={event => { if (!direct && event.key === 'Escape' && !event.defaultPrevented) close(); }}>
       <header className="chatbot-heading">
         <span className="chatbot-brand-icon"><Icon name="chat" /></span>
         <div><h2 id="chatbot-title">Trợ lý Gym</h2><p>Tập luyện · Gói tập · Dinh dưỡng</p></div>
-        <button type="button" className="chatbot-close" ref={closeButton} aria-label="Thu gọn chat" onClick={close}><Icon name="close" /></button>
+        {!direct && <button type="button" className="chatbot-close" ref={closeButton} aria-label="Thu gọn chat" onClick={close}><Icon name="close" /></button>}
       </header>
       {auth.status === 'checking' ? <AuthChecking /> : auth.status === 'loggingOut' ? <LogoutPending />
         : <ChatWorkspace key={auth.user?.id ?? 'guest'} guest={!auth.user} />}
     </section>}
-    <button ref={trigger} type="button" className="chatbot-launcher" aria-label={open ? 'Thu gọn trợ lý Gym' : 'Mở trợ lý Gym'}
+    {!direct && <button ref={trigger} type="button" className="chatbot-launcher" aria-label={open ? 'Thu gọn trợ lý Gym' : 'Mở trợ lý Gym'}
       aria-expanded={open} aria-controls={started ? 'chatbot-panel' : undefined}
       onClick={() => { if (open) close(); else { setStarted(true); setOpen(true); } }}>
       <Icon name={open ? 'close' : 'chat'} />
-    </button>
+    </button>}
   </div>;
 }
