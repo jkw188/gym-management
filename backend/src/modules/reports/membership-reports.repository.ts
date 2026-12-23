@@ -22,12 +22,16 @@ export interface MembershipReportSources {
   memberships: ReportMembershipSource[]; transactions: ReportTransactionSource[];
 }
 
+// Lấy hết dữ liệu trong một đợt. Mặc định MongoDB chỉ trả 101 dòng ở đợt đầu; đợt sau (getMore) bị từ chối
+// vì TransactionRunner đặt timeoutMS cho transaction, làm báo cáo trả 503. Vượt 10.000 dòng thì cần đổi cách đọc.
+const REPORT_BATCH_SIZE = 10_000;
+
 @Injectable()
 export class MembershipReportsRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}
 
   members(session: ClientSession): Promise<ReportMemberSource[]> {
-    return this.connection.db!.collection<ReportMemberSource>('members').find({}, { session, maxTimeMS: 5000,
+    return this.connection.db!.collection<ReportMemberSource>('members').find({}, { session, maxTimeMS: 5000, batchSize: REPORT_BATCH_SIZE,
       projection: { _id: 1, member_code: 1, full_name: 1, account_id: 1, created_at: 1 } }).toArray();
   }
 
@@ -35,7 +39,7 @@ export class MembershipReportsRepository {
   // invoices or live plans; these joins would multiply rows or change historical meaning.
   async sources(session: ClientSession): Promise<MembershipReportSources> {
     const read = <T extends Document>(name: string, projection: Document) => this.connection.db!.collection<T>(name)
-      .find({}, { session, projection, maxTimeMS: 5000 }).toArray();
+      .find({}, { session, projection, maxTimeMS: 5000, batchSize: REPORT_BATCH_SIZE }).toArray();
     const members = await this.members(session);
     const sales = await read<ReportSaleSource>('service_sales', { _id: 1, member_id: 1, transaction_id: 1, plan_id: 1,
       plan_name_snapshot: 1, kind_snapshot: 1, start_date: 1, end_date: 1, created_at: 1 });

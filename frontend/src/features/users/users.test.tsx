@@ -155,7 +155,7 @@ describe('US-06 Admin route and list/detail integration', () => {
     expect(usersApi.detail).toHaveBeenCalledWith(account.id, expect.any(AbortSignal));
   });
 
-  it('shows created ID even when the following list load fails, and reload never repeats POST', async () => {
+  it('shows created account name even when the following list load fails, and reload never repeats POST', async () => {
     const create = vi.spyOn(usersApi, 'create').mockResolvedValue({ ...account, id: 'b'.repeat(24) });
     renderPage();
     await screen.findByRole('table');
@@ -163,7 +163,7 @@ describe('US-06 Admin route and list/detail integration', () => {
     fillCreate();
     vi.mocked(usersApi.list).mockRejectedValueOnce(new ApiError('List offline'));
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
-    expect(await screen.findByText(`Đã tạo tài khoản ${'b'.repeat(24)}.`)).toBeDefined();
+    expect(await screen.findByText(`Đã tạo tài khoản ${account.fullName}.`)).toBeDefined();
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'List offline Hãy dùng nút tải lại danh sách.');
     await userEvent.click(screen.getByRole('button', { name: 'Tải lại danh sách' }));
     await screen.findByRole('table');
@@ -191,9 +191,15 @@ describe('US-06 Admin route and list/detail integration', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Xem và sửa Test Admin' }));
     fireEvent.change(await screen.findByLabelText('Họ tên *'), { target: { value: 'New Admin Name' } });
     await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
-    await screen.findByText(`Đã lưu tài khoản ${account.id}.`);
+    await screen.findByText('Đã lưu tài khoản New Admin Name.');
     expect(requireLogin).not.toHaveBeenCalled();
     expect(updateCurrentUser).toHaveBeenCalledWith(expect.objectContaining({ fullName: 'New Admin Name' }));
+  });
+
+  it('Sửa lỗi chạy thử: mở link có ?q= thì tìm sẵn theo chữ đó', async () => {
+    render(<MemoryRouter initialEntries={['/admin/users?q=An']}><AuthProvider><UsersPage /></AuthProvider></MemoryRouter>);
+    await waitFor(() => expect(usersApi.list).toHaveBeenLastCalledWith({ page: 1, limit: 20, q: 'An' }, expect.any(AbortSignal)));
+    expect(screen.getByLabelText('Tìm tên, email hoặc số điện thoại')).toHaveProperty('value', 'An');
   });
 
   it('handles an empty list and allows retry when roles are unavailable', async () => {

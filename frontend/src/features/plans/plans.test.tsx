@@ -39,7 +39,22 @@ describe('US-12 TC15: catalog and forms', () => {
     await waitFor(() => expect(plansApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'PT', page: 1 }), expect.any(AbortSignal)));
     await user.click(screen.getByRole('tab', { name: 'Chuyển đổi' }));
     expect(await screen.findByRole('button', { name: `Sửa chính sách ${policy.id}` })).toBeTruthy();
-    expect(screen.getByText(policy.ruleCode)).toBeTruthy();
+    expect(screen.getByText('Trừ tiền theo số ngày còn lại')).toBeTruthy();
+  });
+  it('Sửa lỗi chạy thử: tab Chuyển đổi hiện tên gói; giá sai định dạng báo câu dễ hiểu', async () => {
+    const user = userEvent.setup(); render(<PlansPage />);
+    vi.mocked(plansApi.list).mockResolvedValue(page([{ ...gym, id: policy.fromPlanId, name: 'Gói nguồn thử' }]));
+    await user.click(screen.getByRole('tab', { name: 'Chuyển đổi' }));
+    expect(await screen.findByText(/Gói nguồn thử →/)).toBeTruthy();
+    expect(screen.getByText('Trừ tiền theo số ngày còn lại')).toBeTruthy();
+    await user.click(screen.getByRole('tab', { name: 'Gói tập' }));
+    await user.click(screen.getByRole('button', { name: 'Tạo gói' }));
+    const price = await screen.findByLabelText('Giá (VND) *') as HTMLInputElement;
+    await user.clear(price); await user.type(price, 'abc');
+    price.checkValidity();
+    expect(price.validationMessage).toContain('Giá phải là số ≥ 0');
+    await user.clear(price); await user.type(price, '5000');
+    expect(price.validationMessage).toBe('');
   });
   it('shows empty/error and retries loading', async () => {
     vi.mocked(plansApi.list).mockRejectedValueOnce(new ApiError('Mất kết nối')).mockResolvedValueOnce(page([]));

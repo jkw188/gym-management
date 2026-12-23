@@ -10,7 +10,9 @@ import { RefundPayout } from './RefundPayout';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { refundsApi, type RefundDetail, type RefundQuery } from './refunds.api';
-import { orderDate, orderMoney } from '../orders/orders.api';
+import { orderDate, orderIdFromCode, orderMoney } from '../orders/orders.api';
+import { formatDay } from '../../utils/day';
+import { refundSourceLabel, shortId } from '../../utils/labels';
 import { refundLabel } from '../orders/OrderCancellation';
 
 const initial: RefundQuery = { status: 'PENDING', orderId: '', fromDate: '', toDate: '', page: 1, limit: 20 };
@@ -48,7 +50,23 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
     const detail = await refundsApi.detail(id);
     setRow(current => current?.id === id ? detail : current);
   }
-  function apply(event: FormEvent) { event.preventDefault(); setQuery({ ...filter, page: 1 }); }
+  // Ô tìm nhận 2 loại mã. Mã hoàn "RF:<id>" thì mở thẳng chi tiết (API danh sách chỉ lọc được theo đơn);
+  // mã đơn "ORD-<id>" hoặc ID đơn thì lọc danh sách. Mã sai dạng thì báo tại chỗ, giữ nguyên bảng đang xem.
+  function apply(event: FormEvent, fromDialog: boolean) {
+    event.preventDefault();
+    const code = filter.orderId.trim();
+    const isRefundCode = /^RF:/i.test(code);
+    const recordId = isRefundCode ? code.slice(3) : orderIdFromCode(code);
+    setDetailError('');
+    const validId = /^[0-9a-f]{24}$/i.test(recordId);
+    // Bấm Áp dụng trong hộp Bộ lọc: ô tìm không phải mã đơn thì chỉ đổi trạng thái và ngày.
+    if (fromDialog && recordId && (isRefundCode || !validId)) { setQuery({ ...filter, orderId: query.orderId, page: 1 }); return; }
+    if (recordId && !validId) { setDetailError('Mã chưa đúng. Dán đủ mã hoàn RF:… hoặc mã đơn ORD-….'); return; }
+    if (isRefundCode) { void open(recordId); return; }
+    setQuery({ ...filter, orderId: recordId, page: 1 });
+  }
+  const viewingDays = query.fromDate || query.toDate
+    ? `${query.fromDate ? `từ ${formatDay(query.fromDate)}` : ''} ${query.toDate ? `đến ${formatDay(query.toDate)}` : ''}`.trim() : '30 ngày gần nhất';
   return <section><h2>Nghĩa vụ hoàn tiền</h2>
     {error && <p role="alert">{error}</p>}{detailError && <p role="alert">{detailError}</p>}{(opening || (!focused && loading)) && <p className={focused ? undefined : 'sr-only'} role="status">Đang tải nghĩa vụ…</p>}
     {row && <WorkspaceDialog wide title={`Chi tiết · ${row.reference}`} onClose={() => { setRow(null); setFocused(false); }}>
@@ -58,7 +76,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
             <div><dt>Mã nghĩa vụ</dt><dd>{row.reference}</dd></div>
             <div><dt>Trạng thái</dt><dd><StatusChip tone={row.status === 'SUCCEEDED' ? 'good' : row.status === 'FAILED' ? 'bad' : 'warn'}>{refundLabel(row.status)}</StatusChip></dd></div>
             <div><dt>Số tiền</dt><dd>{orderMoney(row.amount)}</dd></div>
-            <div><dt>Nguồn</dt><dd>{row.source}</dd></div>
+            <div><dt>Nguồn</dt><dd>{refundSourceLabel(row.source)}</dd></div>
             <div><dt>Đơn hàng</dt><dd>{row.orderCode ?? row.orderId}</dd></div>
             <div><dt>Ngày tạo</dt><dd>{orderDate(row.createdAt)}</dd></div>
             <div><dt>Đã hoàn</dt><dd>{orderMoney(row.refundedAmount ?? (row.status === 'SUCCEEDED' ? row.amount : '0'))}</dd></div>
@@ -91,18 +109,22 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
       <button disabled={opening} onClick={() => { setFocused(false); setDetailError(''); }}>Về hàng đợi</button>
     </> : !focused && <div className="gm-desk-list"><FilterBar actions={<button type="button" className="secondary" title="Tải lại" disabled={loading} onClick={() => setRevision(value => value + 1)}><Icon name="retry" label="Tải lại" /></button>}
       onSubmit={apply} onCancel={() => setFilter(current => ({ ...query, orderId: current.orderId }))} disabled={loading}
-      search={<SearchField label="ID đơn" placeholder="Mã hoàn hoặc ID đơn" value={filter.orderId} onChange={event => setFilter({ ...filter, orderId: event.target.value })} />}>
+      search={<SearchField label="ID đơn" placeholder="Mã hoàn RF:… hoặc mã đơn ORD-…" value={filter.orderId} onChange={event => setFilter({ ...filter, orderId: event.target.value })} />}>
       <label>Trạng thái<select value={filter.status} onChange={event => setFilter({ ...filter, status: event.target.value })}><option value="">Tất cả</option>{['PENDING', 'FAILED', 'SUCCEEDED'].map(value => <option key={value} value={value}>{refundLabel(value)}</option>)}</select></label>
       <label>Từ ngày<input type="date" value={filter.fromDate} onChange={event => setFilter({ ...filter, fromDate: event.target.value })} /></label>
       <label>Đến ngày<input type="date" value={filter.toDate} onChange={event => setFilter({ ...filter, toDate: event.target.value })} /></label>
       <p>Lọc ngày tạo theo giờ Việt Nam; mặc định 30 ngày, tối đa 366 ngày.</p>
     </FilterBar>
+      <p className="gm-form-note jk-refund-viewing">Đang xem: {query.status ? refundLabel(query.status) : 'Tất cả trạng thái'} · {viewingDays}
+        {query.status && <button type="button" className="gm-row-link" disabled={loading} onClick={() => {
+          setFilter(current => ({ ...current, status: '' })); setQuery(current => ({ ...current, status: '', page: 1 }));
+        }}>Xem mọi trạng thái</button>}</p>
       <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
       {!error && <>
         <div className="puzzler-scroll">
           {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có nghĩa vụ phù hợp.</p></PuzzlerEmpty>}
           <table className="puzzler-table"><PuzzlerColGroup widths={['25%', '19%', '15%', '15%', '17%', '9%']} /><thead><tr><th>Mã nội bộ / nguồn</th><th>Đơn</th><th>Số tiền</th><th>Trạng thái</th><th>Ngày tạo</th><th>Chi tiết</th></tr></thead><tbody>
-            {data?.items.map(item => <tr key={item.id}><td>{item.reference} · {item.source}</td><td>{item.orderId}</td><td>{orderMoney(item.amount)}</td><td><StatusChip tone={item.status === 'SUCCEEDED' ? 'good' : item.status === 'FAILED' ? 'bad' : 'warn'}>{refundLabel(item.status)}</StatusChip></td><td>{orderDate(item.createdAt)}</td><td><button type="button" className="gm-row-link" aria-label={`Xem ${item.reference}`} disabled={loading || opening} onClick={() => void open(item.id)}>Xem <Icon name="next" /></button></td></tr>)}
+            {data?.items.map(item => <tr key={item.id}><td>{item.reference} · {refundSourceLabel(item.source)}</td><td title={item.orderId ? `ORD-${item.orderId}` : undefined}>{item.orderId ? `ORD-${shortId(item.orderId)}` : '—'}</td><td>{orderMoney(item.amount)}</td><td><StatusChip tone={item.status === 'SUCCEEDED' ? 'good' : item.status === 'FAILED' ? 'bad' : 'warn'}>{refundLabel(item.status)}</StatusChip></td><td>{orderDate(item.createdAt)}</td><td><button type="button" className="gm-row-link" aria-label={`Xem ${item.reference}`} disabled={loading || opening} onClick={() => void open(item.id)}>Xem <Icon name="next" /></button></td></tr>)}
           <PuzzlerBlanks columns={6} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} /></tbody></table>
         </div>
         <PuzzlerPagination page={query.page} totalPages={data?.totalPages ?? 1} busy={loading || !data} label="Phân trang hoàn tiền"

@@ -41,6 +41,10 @@ describe('US-63 attendance UI', () => {
     await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
     expect(attendanceApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'CONFIRMED', trainerId, page: 1 }), expect.any(AbortSignal));
   });
+  it('Sửa lỗi chạy thử: giờ ca cùng ngày chỉ ghi ngày một lần', async () => {
+    render(<TrainerAttendancePage />);
+    expect(await screen.findByText('17/11/2026 08:00–11:00')).toBeTruthy();
+  });
   it('allows returning after login only to the attendance page for the current Staff/Admin role', () => {
     expect(resolveReturnTo('/staff/trainer-attendance', 'STAFF')).toBe('/staff/trainer-attendance');
     expect(resolveReturnTo('/admin/trainer-attendance', 'ADMIN')).toBe('/admin/trainer-attendance');

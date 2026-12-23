@@ -100,7 +100,7 @@ describe('US-51 TC15: cash flow report UI', () => {
     await userEvent.selectOptions(screen.getByLabelText('Phương thức chi hoàn'), 'CASH');
     await userEvent.selectOptions(screen.getByLabelText('Loại dịch vụ'), 'RETAIL');
     expect(paths).toHaveLength(1);
-    expect(screen.getByText((_, element) => element?.tagName === 'P' && /^\s*Kỳ đang hiển thị: 2026-11-01/.test(element.textContent ?? ''))).toBeTruthy();
+    expect(screen.getByText((_, element) => element?.tagName === 'P' && /^\s*Kỳ đang hiển thị: 01\/11\/2026/.test(element.textContent ?? ''))).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
     await waitFor(() => expect(paths).toHaveLength(2));
     const query = new URLSearchParams(paths.at(-1)!.split('?')[1]);

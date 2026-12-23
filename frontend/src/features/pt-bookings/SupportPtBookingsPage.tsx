@@ -1,3 +1,4 @@
+import { shortId } from '../../utils/labels';
 import { FilterBar } from '../../components/FilterBar';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
@@ -188,9 +189,9 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
               {!resultsLoading && results?.items.length === 0 && <PuzzlerEmpty><p>Không có buổi PT nào trong khoảng này.</p></PuzzlerEmpty>}
               <table className="puzzler-table puzzler-rows-56">
                 <PuzzlerColGroup widths={['15%', '16%', '18%', '11%', '12%', '19%', '9%']} />
-                <thead><tr><th scope="col">Booking</th><th scope="col">Huấn luyện viên</th><th scope="col">Hội viên</th><th scope="col">Ngày</th><th scope="col">Giờ tập</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
+                <thead><tr><th scope="col">Mã buổi</th><th scope="col">Huấn luyện viên</th><th scope="col">Hội viên</th><th scope="col">Ngày</th><th scope="col">Giờ tập</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
                 <tbody>{results?.items.map(item => <tr key={item.id} aria-label={`Buổi PT · ${item.memberCode} · ${formatDate(item.startAt)} ${formatRange(item.startAt, item.endAt)}`}>
-                  <td><span className="gm-table-code" title={item.id}>{item.id}</span></td>
+                  <td><span className="gm-table-code" title={item.id}>{shortId(item.id)}</span></td>
                   <td>{item.trainerName}</td>
                   <td>{item.memberName}<small className="jk-table-date gm-table-code" title={item.memberCode}>{item.memberCode}</small></td>
                   <td>{formatDate(item.startAt)}</td>
@@ -207,7 +208,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
     </section>
     </div>
 
-    {!bookingId && detailId && <WorkspaceDialog title={detail ? `Chi tiết · ${detail.id}` : 'Thông tin buổi PT'} busy={cancelling}
+    {!bookingId && detailId && <WorkspaceDialog title={detail ? `Chi tiết buổi PT · ${detail.memberName}` : 'Thông tin buổi PT'} busy={cancelling}
       onClose={() => { setDetailId(''); setCancelOpen(false); setCancelError(''); }}>
       {bookingDetail()}
       {cancelError && <p role="alert" className="gm-form-alert">{cancelError}</p>}
@@ -225,7 +226,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
         : !detail ? <p role="status">Đang tải chi tiết…</p>
           : <>
             <dl className="gm-facts">
-              <div><dt>Mã booking</dt><dd>{detail.id}</dd></div>
+              <div><dt>Mã buổi</dt><dd>{detail.id}</dd></div>
               <div><dt>Trạng thái</dt><dd><StatusChip tone={detail.status === 'COMPLETED' ? 'good' : detail.status === 'CANCELLED' ? 'bad' : 'info'}>{STATUS_LABELS[detail.status]}</StatusChip></dd></div>
               <div><dt>Hội viên</dt><dd>{detail.memberName} ({detail.memberCode})</dd></div>
               <div><dt>Huấn luyện viên</dt><dd>{detail.trainerName}</dd></div>

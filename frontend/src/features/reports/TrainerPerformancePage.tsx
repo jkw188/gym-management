@@ -1,3 +1,5 @@
+import { formatDay } from '../../utils/day';
+import { shortId } from '../../utils/labels';
 import { FilterBar } from '../../components/FilterBar';
 import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
@@ -123,7 +125,7 @@ function PerformanceContent() {
     {loading && <p className="sr-only" role="status">Đang tải báo cáo…</p>}{error && <p role="alert">{error}</p>}
     {infoOpen && list && <WorkspaceDialog title="Thời điểm và cách tính hiệu suất" onClose={() => setInfoOpen(false)}>
       <dl className="gm-facts">
-        <div><dt>Kỳ báo cáo (VN)</dt><dd>{list.range.fromDate} – {list.range.toDate}</dd></div>
+        <div><dt>Kỳ báo cáo (VN)</dt><dd>{formatDay(list.range.fromDate)} – {formatDay(list.range.toDate)}</dd></div>
         <div><dt>Quan sát lúc</dt><dd>{time(list.observedAt)}</dd></div>
         <div><dt>Phiên bản chỉ số</dt><dd>{list.metricVersion}</dd></div>
         <div><dt>Bộ lọc PT</dt><dd>{list.filter.trainerId ?? 'Tất cả'}</dd></div>
@@ -142,7 +144,7 @@ function PerformanceContent() {
         <table className="puzzler-table puzzler-rows-56" aria-label="Hiệu suất theo PT"><PuzzlerColGroup widths={['17%', '16%', '14%', '12%', '13%', '10%', '10%', '8%']} /><thead><tr>
           <th>Huấn luyện viên</th><th>Trạng thái</th><th>Giờ ca</th><th>Giờ dạy</th><th>Giờ công</th><th>Sử dụng ca</th><th>Điểm</th><th>Thao tác</th>
         </tr></thead><tbody>{list?.items.map(row => <tr key={row.id}>
-          <td><strong>{row.displayName ?? row.id}</strong><small className="gm-table-code" title={row.id}>{row.id}</small></td>
+          <td><strong>{row.displayName ?? row.id}</strong><small className="gm-table-code" title={row.id}>Mã {shortId(row.id)}</small></td>
           <td style={{ whiteSpace: 'nowrap' }}>
             <StatusChip tone={trainerStatusTone(row.status)}>{trainerStatusLabel(row.status)}</StatusChip>
             {(row.summary.dataQuality !== 'COMPLETE' || row.summary.invalidRecordCount > 0) && <> <StatusChip tone="warn">Cần đối soát</StatusChip></>}

@@ -163,7 +163,7 @@ export function StockDocumentEditor({ initial, onClose, onChanged, issue = false
           </dl></div>}
           <fieldset disabled={pending || unknown || confirm}>
             <div className="gm-form-grid">
-              <div className="gm-form-field gm-form-wide"><label>Mã chứng từ nguồn<input maxLength={100} placeholder="Ví dụ HD-NCC-001" value={sourceReference} onChange={event => setSourceReference(event.target.value)} /></label></div>
+              <div className="gm-form-field gm-form-wide"><label>Mã chứng từ nguồn<input maxLength={100} placeholder={issue ? 'Ví dụ BB-HUY-001 (biên bản hủy hàng)' : 'Ví dụ HD-NCC-001'} value={sourceReference} onChange={event => setSourceReference(event.target.value)} /></label></div>
               <div className="gm-form-field gm-form-wide"><label>Lý do / căn cứ (10–500 ký tự) *<textarea required minLength={10} maxLength={500} placeholder={issue ? 'Hao hụt, hư hỏng hoặc sử dụng nội bộ...' : 'Nhập lô hàng mới từ nhà cung cấp...'} value={reason} onChange={event => setReason(event.target.value)} /></label></div>
             </div>
           </fieldset>
@@ -213,7 +213,7 @@ export function StockDocumentEditor({ initial, onClose, onChanged, issue = false
                   {line.inactiveWarning && <small>{issue ? 'Hàng hoặc danh mục ngừng bán vẫn được xuất ngoài bán khi kho hợp lệ.' : 'Hàng hoặc danh mục đang ngừng bán. Nhập kho không tự bật bán lại.'}</small>}
                 </div>
                 <label>SL<input required type="number" min={1} max={issue ? 999 : 1000000} step={1} value={line.quantity} aria-label={`Số lượng ${line.sku}`} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, quantity: event.target.value } : item))} /></label>
-                <label>{issue ? 'Giá ghi nhận' : 'Đơn giá ₫'}<input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={line.unitCost} aria-label={`${issue ? 'Giá ghi nhận VND' : 'Giá nhập VND'} ${line.sku}`} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, unitCost: event.target.value } : item))} /></label>
+                <label title={issue ? 'Giá trị hàng xuất để ghi sổ; để 0 nếu không cần ghi giá trị' : undefined}>{issue ? 'Giá ghi sổ ₫ (có thể để 0)' : 'Đơn giá ₫'}<input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={line.unitCost} aria-label={`${issue ? 'Giá ghi nhận VND' : 'Giá nhập VND'} ${line.sku}`} onChange={event => setLines(lines.map((item, at) => at === index ? { ...item, unitCost: event.target.value } : item))} /></label>
                 <button type="button" className="secondary gm-pos-icon-btn" aria-label={`Bỏ dòng ${line.sku}`} title="Bỏ dòng" onClick={() => setLines(lines.filter(item => item.productId !== line.productId))}><Icon name="close" label={`Bỏ dòng ${line.sku}`} /></button>
               </div>)}
           </fieldset>

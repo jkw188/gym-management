@@ -10,6 +10,8 @@ import { CatalogError, catalogError, PlanForm } from './PlanForm';
 import { PlanPicker, PolicyForm } from './PolicyForm';
 import { plansApi, type CatalogPage, type Plan, type PlanPolicy, type PlansQuery } from './plans.api';
 import { formatVnd } from '../../utils/money';
+import { shortId } from '../../utils/labels';
+import { ruleLabel, usePlanNames } from './plan-names';
 import { Icon } from '../../components/Icon';
 
 export function PlansPage() {
@@ -31,6 +33,7 @@ export function PlansPage() {
   const [editingPlan, setEditingPlan] = useState<Plan | 'new'>();
   const [editingPolicy, setEditingPolicy] = useState<PlanPolicy | 'new'>();
   const [notice, setNotice] = useState('');
+  const planName = usePlanNames(tab === 'policies');
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController(); setLoading(true); setError(null);
@@ -87,7 +90,7 @@ export function PlansPage() {
         {tab === 'policies' && <div className="puzzler-scroll">
           {!loading && policies?.items.length === 0 && <PuzzlerEmpty><p>Chưa có dữ liệu phù hợp.</p></PuzzlerEmpty>}
           <table className="puzzler-table puzzler-rows-56"><caption className="sr-only">Chính sách chuyển đổi</caption><PuzzlerColGroup widths={['32%', '28%', '18%', '10%', '12%']} /><thead><tr><th>Gói nguồn → đích</th><th>Công thức / ghi chú</th><th>Trạng thái</th><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
-          {policies?.items.map(policy => <tr key={policy.id}><td><strong>{policy.fromPlanId} → {policy.toPlanId}</strong><small className="jk-table-date">{policy.id}</small></td><td>{policy.ruleCode}{policy.note ? <small className="jk-table-date">{policy.note}</small> : null}</td><td><StatusChip tone={policy.status === 'ACTIVE' ? 'good' : 'neutral'}>{policy.status === 'ACTIVE' ? 'Đang áp dụng' : 'Ngừng áp dụng'}</StatusChip></td><td>{policy.version}</td><td><button type="button" className="gm-row-link" aria-label={`Sửa chính sách ${policy.id}`} onClick={() => setEditingPolicy(policy)}>Sửa <Icon name="next" /></button></td></tr>)}
+          {policies?.items.map(policy => <tr key={policy.id}><td><strong>{planName(policy.fromPlanId)} → {planName(policy.toPlanId)}</strong><small className="jk-table-date" title={policy.id}>Mã {shortId(policy.id)}</small></td><td>{ruleLabel(policy.ruleCode)}{policy.note ? <small className="jk-table-date">{policy.note}</small> : null}</td><td><StatusChip tone={policy.status === 'ACTIVE' ? 'good' : 'neutral'}>{policy.status === 'ACTIVE' ? 'Đang áp dụng' : 'Ngừng áp dụng'}</StatusChip></td><td>{policy.version}</td><td><button type="button" className="gm-row-link" aria-label={`Sửa chính sách ${policy.id}`} onClick={() => setEditingPolicy(policy)}>Sửa <Icon name="next" /></button></td></tr>)}
           <PuzzlerBlanks columns={5} count={(limit ?? 5) - (policies?.items.length ?? 0)} loading={loading && !policies} />
         </tbody></table></div>}
         <PuzzlerPagination page={page} totalPages={result?.totalPages ?? 1} busy={loading} label={tab === 'plans' ? 'Phân trang gói tập' : 'Phân trang chính sách'} onPage={go} />

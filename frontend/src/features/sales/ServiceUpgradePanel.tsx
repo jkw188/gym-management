@@ -1,3 +1,4 @@
+import { formatDay } from '../../utils/day';
 import { useEffect, useRef, useState } from 'react';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
@@ -136,7 +137,7 @@ export function ServiceUpgradePanel({ memberId, source, onLockedChange, onRefres
         {targets && <>
           <div className="gm-form-meta"><dl className="gm-facts">
             <div><dt>Gói hiện tại</dt><dd>{targets.source.planName}</dd></div>
-            <div><dt>Kỳ hiện tại</dt><dd>{targets.source.startDate} → {targets.source.endDate}</dd></div>
+            <div><dt>Kỳ hiện tại</dt><dd>{formatDay(targets.source.startDate)} → {formatDay(targets.source.endDate)}</dd></div>
             <div className="gm-facts-wide"><dt>Buổi sử dụng</dt><dd>{targets.source.sessionsUsed} / {targets.source.sessionsQuota} buổi</dd></div>
             {/* US-16 mục UI: so sánh quyền lợi gói cũ với gói đích. */}
             <div className="gm-facts-wide"><dt>Quyền lợi hiện tại</dt><dd>{targets.source.benefits}</dd></div>
@@ -171,7 +172,7 @@ export function ServiceUpgradePanel({ memberId, source, onLockedChange, onRefres
         <div className="gm-form-meta" style={{ marginBottom: 0 }}>
           <dl className="gm-facts" style={{ marginBottom: result.quote ? 12 : 0 }}>
             <div><dt>Mã giao dịch</dt><dd>{result.transactionCode}</dd></div>
-            <div><dt>Kỳ mới</dt><dd>{result.startDate} → {result.endDate}</dd></div>
+            <div><dt>Kỳ mới</dt><dd>{formatDay(result.startDate)} → {formatDay(result.endDate)}</dd></div>
           </dl>
           {result.quote && <QuoteDetails quote={result.quote} />}
         </div>

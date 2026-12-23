@@ -102,7 +102,7 @@ export function OrderCancellation({ order, own = false, disabled = false, allowe
       <button type="button" className="close-x" disabled={pending} onClick={() => setOpen(false)}><Icon name="close" label="Đóng" /></button></div> : <h4>Hủy đơn hàng</h4>}
     {/* Trong cửa sổ nổi thì lỗi hiện ngay trong cửa sổ để người dùng thấy. */}
     {dialog && error && <p role="alert">{error}</p>}
-    <p>{own ? 'Sau khi hủy, phòng tập không giữ hàng cho đơn này nữa.' : 'Giải phóng hàng đang giữ. Khoản đã thu được ghi nghĩa vụ chờ hoàn để đối soát.'}</p>
+    <p>Sau khi hủy, phòng tập không giữ hàng cho đơn này nữa.</p>
     {/* US-42-TC09: đơn đã thu – nói rõ hủy chỉ ghi khoản chờ hoàn, chưa phải tiền đã về. Member và nhân viên nhận câu khác nhau theo người đọc. */}
     {order.transactionStatus === 'SETTLED' && (own
       ? <p>Đơn đã thanh toán: sau khi hủy, số tiền được ghi là khoản chờ hoàn, chưa phải tiền đã về tài khoản của bạn.</p>

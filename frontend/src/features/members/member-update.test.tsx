@@ -35,7 +35,7 @@ describe('US-10 AC04 / TC13–14: deliberate profile edits and recovery', () => 
   it('loads current data before editing, keeps identifiers read-only and cancels without a write', async () => {
     const patch = vi.spyOn(membersApi, 'update'); const user = await edit();
     expect(membersApi.detail).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(member.memberCode)).toBeTruthy(); expect(screen.getByText(member.accountId!)).toBeTruthy();
+    expect(screen.getByText(member.memberCode)).toBeTruthy(); expect(screen.getByText('Tài khoản').nextElementSibling?.textContent).toBe('Đã liên kết');
     expect(document.querySelector('input[name="accountId"]')).toBeNull();
     await user.clear(screen.getByLabelText('Họ tên *')); await user.type(screen.getByLabelText('Họ tên *'), 'Bản chưa lưu');
     await user.click(screen.getByRole('button', { name: 'Quay lại' }));

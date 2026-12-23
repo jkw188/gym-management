@@ -58,6 +58,19 @@ describe('US-53 TC14 POS counter workflow', () => {
     expect(ordersApi.fulfill).not.toHaveBeenCalled();
     expect(JSON.stringify(sessionStorage)).not.toContain(quote.quoteToken);
   });
+  it('Sửa lỗi chạy thử: gõ thẳng số lượng; quá số hàng còn thì về mức tối đa và báo; để trống thì giữ số cũ', async () => {
+    render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Sản phẩm' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm Nước uống' }));
+    const quantity = screen.getByLabelText('Số lượng Nước uống') as HTMLInputElement;
+    await userEvent.clear(quantity); await userEvent.type(quantity, '2');
+    expect(screen.getByRole('button', { name: 'Giỏ hàng (2)' })).toBeDefined();
+    await userEvent.clear(quantity); await userEvent.type(quantity, '9');
+    expect(quantity.value).toBe('3'); expect(screen.getByText('Chỉ còn 3')).toBeDefined();
+    await userEvent.tab(); expect(screen.getByText('Chỉ còn 3')).toBeDefined();
+    await userEvent.clear(quantity); await userEvent.tab();
+    expect(quantity.value).toBe('3');
+  });
   it('member is explicitly selected and must be reselected after switching buyer type', async () => {
     vi.spyOn(membersApi, 'list').mockResolvedValue({ items: [{ id: 'd'.repeat(24), memberCode: 'HV-SELECTED', fullName: 'Hội viên đã chọn', phone: '+84901234567', accountLinked: true, entitlementSummary: { GYM: [], PT: [] } }], total: 1, page: 1, limit: 20, totalPages: 1, asOf: row.asOf, businessDate: '2035-11-15' });
     render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>);
@@ -128,8 +141,8 @@ describe('US-53 TC14 POS counter workflow', () => {
     render(<MemoryRouter initialEntries={['/staff/pos']}><PosPage /></MemoryRouter>); await userEvent.type(screen.getByLabelText('Tên khách'), 'Khách tại quầy'); await preview();
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập đơn' })); await screen.findByText('Giá thay đổi');
     expect(screen.getByLabelText('Tên khách')).toHaveProperty('value', 'Khách tại quầy');
-    // Giỏ hàng giữ dòng đã chọn: số lượng nằm giữa nút Giảm/Tăng.
-    expect(screen.getByRole('button', { name: 'Giảm Nước uống' }).nextElementSibling?.textContent).toBe('1'); expect(screen.queryByRole('button', { name: 'Xác nhận lập đơn' })).toBeNull();
+    // Giỏ hàng giữ dòng đã chọn: số lượng nằm trong ô nhập.
+    expect(screen.getByLabelText('Số lượng Nước uống')).toHaveProperty('value', '1'); expect(screen.queryByRole('button', { name: 'Xác nhận lập đơn' })).toBeNull();
     vi.mocked(posApi.preview).mockRejectedValue(new ApiError('Không có quyền', 403));
     await userEvent.click(screen.getByRole('button', { name: 'Xem báo giá' })); await screen.findByText('Không có quyền');
     // Thẻ "Thông tin khách" đang ẩn (đang ở thẻ Sản phẩm) nên tìm cả phần tử ẩn.
@@ -153,6 +166,7 @@ describe('US-53 TC14 POS counter workflow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lập đơn' }));
     await orderChip('Chờ bàn giao');
     expect(screen.queryByLabelText('Lý do hủy')).toBeNull();
+    expect(screen.getByText(/Đã lập đơn tại quầy/)).toBeDefined();
 
     vi.mocked(ordersApi.detail).mockResolvedValue({ ...row, status: 'CANCELLED', version: 1, reservationState: 'RELEASED', transactionStatus: 'CANCELLED' });
     await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
@@ -160,6 +174,8 @@ describe('US-53 TC14 POS counter workflow', () => {
     await userEvent.click(screen.getByLabelText('Tôi xác nhận hủy toàn bộ đơn chưa bàn giao'));
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy đơn' }));
     await screen.findByText(/Đã hủy đơn/);
+    // Đơn đã hủy thì không còn nhắc thu tiền và bàn giao.
+    await waitFor(() => expect(screen.queryByText(/Đã lập đơn tại quầy/)).toBeNull());
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0]).toEqual([id, { key: expect.any(String), operation: 'ORDER_CANCEL_SUPPORT', body: { version: 0, reason: 'Khách đổi ý tại quầy' } }]);
     expect(screen.queryByRole('dialog')).toBeNull();

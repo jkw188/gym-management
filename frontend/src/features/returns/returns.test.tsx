@@ -7,7 +7,7 @@ import { ReturnsPage } from './ReturnsPage';
 import { returnsApi } from './returns.api';
 import { RefundPayout } from '../refunds/RefundPayout';
 import { RefundsPage } from '../refunds/RefundsPage';
-import type { RefundDetail } from '../refunds/refunds.api';
+import { refundsApi, type RefundDetail } from '../refunds/refunds.api';
 import { resolveReturnTo } from '../auth/auth.routes';
 
 const id = 'a'.repeat(24), itemId = 'b'.repeat(24), refundId = 'c'.repeat(24);
@@ -74,6 +74,39 @@ describe('US46 UI', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lịch sử' }));
     await waitFor(() => expect(history).toHaveBeenCalled());
     expect(history).toHaveBeenCalledWith(expect.objectContaining({ orderId: id }), expect.any(AbortSignal));
+  });
+  it('Sửa lỗi chạy thử: dán mã ORD-… đang hiện trên màn hình vẫn tìm được đơn', async () => {
+    const find = vi.spyOn(returnsApi, 'eligibility').mockResolvedValue(eligibility);
+    render(<MemoryRouter initialEntries={['/staff/returns']}><ReturnsPage /></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText('ID đơn gốc'), { target: { value: ` ORD-${id} ` } });
+    fireEvent.submit(screen.getByLabelText('ID đơn gốc').closest('form')!);
+    await screen.findByText(/Còn trả: 1\/2/);
+    expect(find).toHaveBeenCalledWith(id);
+  });
+  it('Sửa lỗi chạy thử: đơn đã trả hết thì không hiện form nhận trả', async () => {
+    vi.spyOn(returnsApi, 'eligibility').mockResolvedValue({ ...eligibility, items: [{ ...eligibility.items[0], remaining: 0 }] });
+    render(<MemoryRouter initialEntries={[`/staff/returns?orderId=${id}`]}><ReturnsPage /></MemoryRouter>);
+    expect(await screen.findByText(/Đơn đã trả hết/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Xác nhận nhận hàng' })).toBeNull();
+  });
+  it('Sửa lỗi chạy thử: trang hoàn tiền ghi rõ đang xem gì; mã RF: mở chi tiết; mã sai báo tại chỗ, bảng còn nguyên', async () => {
+    const list = vi.spyOn(refundsApi, 'list').mockResolvedValue({ items: [refund], total: 1, totalPages: 1 });
+    const detail = vi.spyOn(refundsApi, 'detail').mockResolvedValue(refund);
+    render(<MemoryRouter initialEntries={['/staff/refunds']}><RefundsPage /></MemoryRouter>);
+    expect(await screen.findByText(/Đang xem: Chờ hoàn · 30 ngày gần nhất/)).toBeTruthy();
+    const search = screen.getByLabelText('ID đơn');
+    const find = (value: string) => { fireEvent.change(search, { target: { value } }); fireEvent.submit(search.closest('form')!); };
+    await screen.findByText(/Trả hàng/);
+    find('RF:123');
+    expect((await screen.findByRole('alert')).textContent).toContain('Mã chưa đúng');
+    expect(screen.getByText(/Trả hàng/)).toBeTruthy(); expect(list).toHaveBeenCalledTimes(1);
+    find(`RF:${refundId}`);
+    await screen.findByRole('heading', { name: `Chi tiết · RF:${refundId}` });
+    expect(detail).toHaveBeenCalledWith(refundId); expect(list).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem mọi trạng thái' }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: '' }), expect.any(AbortSignal)));
+    expect(screen.getByText(/Đang xem: Tất cả trạng thái/)).toBeTruthy();
   });
   it('routes only Staff/Admin to returns', () => {
     expect(resolveReturnTo('/staff/returns', 'STAFF')).toBe('/staff/returns');

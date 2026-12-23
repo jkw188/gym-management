@@ -1,3 +1,4 @@
+import { refundLabel } from '../orders/OrderCancellation';
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { orderDate, orderMoney } from '../orders/orders.api';
@@ -136,7 +137,7 @@ export function RefundPayout({ refund, onChanged }: { refund: RefundDetail; onCh
     {refund.attempts && refund.attempts.length > 0 && <div style={{ marginTop: 12 }}>
       <strong style={{ fontSize: 12, color: '#354666' }}>Lịch sử đối soát ({refund.attempts.length})</strong>
       {refund.attempts.map(attempt => <p key={attempt.id} style={{ margin: '6px 0 0', fontSize: 12, color: '#425a79' }}>
-        <b>{orderDate(attempt.occurredAt)}</b> · {attempt.statusBefore} → {attempt.statusAfter} · {attempt.evidenceNote}{attempt.failureReason ? ` (${attempt.failureReason})` : ''}
+        <b>{orderDate(attempt.occurredAt)}</b> · {refundLabel(attempt.statusBefore)} → {refundLabel(attempt.statusAfter)} · {attempt.evidenceNote}{attempt.failureReason ? ` (${attempt.failureReason})` : ''}
       </p>)}
     </div>}
   </section>;

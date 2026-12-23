@@ -3,6 +3,7 @@ import { ApiError } from '../../api/client';
 import { CatalogError, catalogError } from './PlanForm';
 import { findCreatedPolicy, plansApi, type CatalogPage, type CatalogStatus, type Plan, type PlanPolicy } from './plans.api';
 import { formatVnd } from '../../utils/money';
+import { usePlanNames } from './plan-names';
 import { Icon } from '../../components/Icon';
 
 // Search/page rather than truncating the selectable catalog to its first 100 entries.
@@ -23,7 +24,7 @@ export function PlanPicker({ label, value, onChange }: { label: string; value: s
   return <div><label>{`Tìm ${label.toLowerCase()}`}<input value={q} maxLength={120} onChange={e => { setQ(e.target.value); setPage(1); }} /></label>
     <label>{label}<select required value={value} disabled={loading || Boolean(error)} onChange={e => onChange(e.target.value)}><option value="">Chọn gói</option>
       {value && !result?.items.some(plan => plan.id === value) && <option value={value}>{value} (đã chọn)</option>}
-      {result?.items.map(plan => <option key={plan.id} value={plan.id}>{plan.code} — {plan.kind} — {formatVnd(plan.price)} — {plan.status}</option>)}</select></label>
+      {result?.items.map(plan => <option key={plan.id} value={plan.id}>{plan.code} — {plan.kind} — {formatVnd(plan.price)} — {plan.status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}</option>)}</select></label>
     {loading && <p role="status">Đang tải gói…</p>}
     {!loading && !error && result?.items.length === 0 && <p>Không tìm thấy gói.</p>}
     <CatalogError error={error} />{error && <button type="button" onClick={() => setRetry(value => value + 1)}>Thử lại {label.toLowerCase()}</button>}
@@ -34,6 +35,7 @@ export function PlanPicker({ label, value, onChange }: { label: string; value: s
 
 export function PolicyForm({ initial, onClose, onSaved }: { initial?: PlanPolicy; onClose: () => void; onSaved: () => void }) {
   const [policy, setPolicy] = useState(initial);
+  const planName = usePlanNames(Boolean(policy));
   const [from, setFrom] = useState(initial?.fromPlanId ?? '');
   const [to, setTo] = useState(initial?.toPlanId ?? '');
   const [status, setStatus] = useState<CatalogStatus>(initial?.status ?? 'INACTIVE');
@@ -69,12 +71,12 @@ export function PolicyForm({ initial, onClose, onSaved }: { initial?: PlanPolicy
   }
   const fieldError = (field: string) => error?.details?.filter(detail => detail.field === field).map((detail, i) => <p key={i} className="field-error">{detail.message}</p>);
   return <section aria-label="Chính sách chuyển đổi"><h3>{policy ? 'Sửa chính sách' : 'Tạo chính sách'}</h3>
-    <p className="gm-form-note">Công thức cố định: PRORATED_REMAINING_DAYS_V1. Bật khi hai gói đang bán, cùng loại, giá đích cao hơn; quota PT đích không thấp hơn.</p>
+    <p className="gm-form-note">Cách tính cố định: trừ tiền theo số ngày còn lại của gói cũ. Bật khi hai gói đang bán, cùng loại, giá đích cao hơn; số buổi PT của gói đích không thấp hơn.</p>
     <form onSubmit={event => void submit(event)}><fieldset disabled={pending || uncertain}>
       <div className="gm-form-grid">
         {policy ? <div className="gm-form-field gm-form-wide"><div className="gm-form-meta" style={{ margin: 0 }}><dl className="gm-facts">
-          <div><dt>Gói nguồn</dt><dd>{from}</dd></div>
-          <div><dt>Gói đích</dt><dd>{to}</dd></div>
+          <div><dt>Gói nguồn</dt><dd>{planName(from)}</dd></div>
+          <div><dt>Gói đích</dt><dd>{planName(to)}</dd></div>
         </dl></div></div> : <>
           <div className="gm-form-field"><PlanPicker label="Gói nguồn" value={from} onChange={setFrom} />{fieldError('fromPlanId')}</div>
           <div className="gm-form-field"><PlanPicker label="Gói đích" value={to} onChange={setTo} />{fieldError('toPlanId')}</div>

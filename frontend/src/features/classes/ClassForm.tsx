@@ -1,5 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
+import { formatDay } from '../../utils/day';
 import { adminClassesApi, type AdminClass, type ClassCommand, type ClassInput } from './admin-classes.api';
 import type { Subject } from './classes.api';
 import { ClassTrainerPicker } from './ClassTrainerPicker';
@@ -22,26 +23,38 @@ export function ClassForm({ initial, subjects, disabled, onSubmit, onClose }: {
   const [previewTime, setPreviewTime] = useState('');
   const [error, setError] = useState('');
   const [previewing, setPreviewing] = useState(false);
+  // PT đang bận mà vẫn muốn lưu nháp thì phải tích ô này (lớp nháp chưa chiếm giờ của PT).
+  const [acceptBusy, setAcceptBusy] = useState(false);
   const previewRound = useRef(0);
+  const isDraft = initial?.status !== 'PUBLISHED';
   function input(): ClassInput {
     return { title: title.trim(), trainerId, subjectCode, location: location.trim(), startAt: `${day}T${start}:00+07:00`,
       endAt: `${end === '00:00' ? addDays(day, 1) : day}T${end}:00+07:00` };
   }
-  function changed() { previewRound.current++; setPreview([]); setPreviewTime(''); setConfirmed(false); }
-  async function showPreview() {
+  function changed() { previewRound.current++; setPreview([]); setPreviewTime(''); setConfirmed(false); setAcceptBusy(false); }
+  // Điền đủ thông tin và ngừng gõ nửa giây thì tự kiểm tra lịch bận, không đợi người dùng bấm "Xem trước".
+  const ready = Boolean(title.trim() && trainerId && subjectCode && location.trim() && day && start && end);
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => void showPreview(true), 500);
+    return () => clearTimeout(timer);
+  }, [ready, title, trainerId, subjectCode, location, day, start, end]);
+  // automatic = true: tự kiểm tra ngầm, lỗi thì im lặng (bấm nút hoặc lưu sẽ báo sau).
+  async function showPreview(automatic = false) {
     const round = ++previewRound.current;
     setPreviewing(true); setError(''); setPreviewTime(''); setPreview([]);
     try {
       const result = await adminClassesApi.preview({ ...input(), ...(initial ? { sessionId: initial.id } : {}) });
       if (round !== previewRound.current) return;
       setPreview(result.conflictCodes);
-      setPreviewTime(`${vietnamDate(new Date(result.startAt))} ${vietnamTime(result.startAt)} – ${vietnamDate(new Date(result.endAt))} ${vietnamTime(result.endAt)} (giờ Việt Nam)`);
-    } catch (failure) { if (round === previewRound.current) setError(failure instanceof Error ? failure.message : 'Không xem trước được.'); }
+      setPreviewTime(`${formatDay(vietnamDate(new Date(result.startAt)))} ${vietnamTime(result.startAt)} – ${formatDay(vietnamDate(new Date(result.endAt)))} ${vietnamTime(result.endAt)} (giờ Việt Nam)`);
+    } catch (failure) { if (round === previewRound.current && !automatic) setError(failure instanceof Error ? failure.message : 'Không xem trước được.'); }
     finally { setPreviewing(false); }
   }
+  const busyDraft = isDraft && preview.length > 0;
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (disabled || !title.trim() || !location.trim() || initial?.status === 'PUBLISHED' && !confirmed) return;
+    if (disabled || !title.trim() || !location.trim() || initial?.status === 'PUBLISHED' && !confirmed || busyDraft && !acceptBusy) return;
     onSubmit(initial ? { operation: 'PUBLIC_SESSION_UPDATE', id: initial.id, input: { ...input(), version: initial.version } }
       : { operation: 'PUBLIC_SESSION_CREATE', input: input() });
   }
@@ -68,9 +81,13 @@ export function ClassForm({ initial, subjects, disabled, onSubmit, onClose }: {
     </fieldset>
     {initial?.status === 'PUBLISHED' && <label style={{ marginTop: 12 }}><input type="checkbox" checked={confirmed} disabled={disabled}
       onChange={e => setConfirmed(e.target.checked)} /> Tôi xác nhận thay đổi lớp đang công khai, bao gồm thời gian hiển thị cho mọi người.</label>}
+    {busyDraft && <div role="alert" className="gm-form-alert" style={{ marginTop: 12 }}>
+      <p>Khung giờ này đang vướng lịch. Lớp nháp vẫn lưu được nhưng chưa công bố được cho tới khi đổi giờ hoặc đổi huấn luyện viên.</p>
+      <label><input type="checkbox" checked={acceptBusy} disabled={disabled} onChange={e => setAcceptBusy(e.target.checked)} /> Tôi vẫn muốn lưu nháp</label>
+    </div>}
     <div className="jk-dialog-actions">
       <button type="button" className="secondary" disabled={disabled} onClick={onClose}>Quay lại</button>
-      <button type="submit" disabled={disabled || !subjects.length || initial?.status === 'PUBLISHED' && !confirmed}>Lưu {initial ? 'thay đổi lớp' : 'lớp nháp'}</button>
+      <button type="submit" disabled={disabled || !subjects.length || initial?.status === 'PUBLISHED' && !confirmed || busyDraft && !acceptBusy}>Lưu {initial ? 'thay đổi lớp' : 'lớp nháp'}</button>
     </div>
   </form>;
 }

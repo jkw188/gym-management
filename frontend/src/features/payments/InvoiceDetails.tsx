@@ -1,7 +1,10 @@
+import { formatDay } from '../../utils/day';
 import { useEffect, useState } from 'react';
 import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
 import { paymentsApi, type InvoiceDetail, type PaymentSettlementResult } from './payments.api';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { refundLabel } from '../orders/OrderCancellation';
+import { kindLabel, orderStatusLabel } from '../../utils/labels';
 import { buyerLabel, money, paymentError, timestamp } from './payments-format';
 
 const methodLabels: Record<string, string> = { CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản', VNPAY: 'VNPay' };
@@ -14,6 +17,14 @@ export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false,
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [linePage, setLinePage] = useState(1);
+  const [printing, setPrinting] = useState(false);
+  // Khi in thì bỏ phân trang để giấy có đủ mọi dòng hàng; hộp in đóng lại thì trở về như cũ.
+  const linesPerPage = printing ? 1000 : 4;
+  useEffect(() => {
+    if (!printing) return;
+    window.print();
+    setPrinting(false);
+  }, [printing]);
   useEffect(() => {
     let active = true;
     setInvoice(null); setError('');
@@ -23,20 +34,20 @@ export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false,
   return <section aria-label="Chứng từ nội bộ">
     {!headless && <button type="button" className="secondary" onClick={() => setOpen(value => !value)}>{open ? 'Ẩn chứng từ' : 'Xem chứng từ'}</button>}
     {open && (error ? <div role="alert" className="gm-form-alert"><p>{error}</p><button type="button" className="secondary" onClick={() => setRetry(value => value + 1)}>Tải lại chứng từ</button></div>
-      : !invoice ? <p role="status">Đang tải chứng từ…</p> : <article style={headless ? undefined : { marginTop: 12 }}>
+      : !invoice ? <p role="status">Đang tải chứng từ…</p> : <article className={printing ? 'jk-invoice-print' : undefined} style={headless ? undefined : { marginTop: 12 }}>
         <dl className="gm-facts">
           <div><dt>Số chứng từ</dt><dd>{invoice.invoiceNo}</dd></div>
           <div><dt>Mã giao dịch</dt><dd>{invoice.transactionCode}</dd></div>
           <div><dt>Ngày lập</dt><dd>{timestamp(invoice.issuedAt)}</dd></div>
           <div><dt>Tổng tiền</dt><dd>{money(invoice.totalAmount)}</dd></div>
           <div className="gm-facts-wide"><dt>Người mua lúc lập</dt><dd>{buyerLabel(invoice.buyerSnapshot)}</dd></div>
-          {invoice.orderCode && <div className="gm-facts-wide"><dt>Đơn hàng</dt><dd>{invoice.orderCode} · {invoice.orderStatus}{' '}
+          {invoice.orderCode && <div className="gm-facts-wide"><dt>Đơn hàng</dt><dd>{invoice.orderCode}{invoice.orderStatus ? ` · ${orderStatusLabel(invoice.orderStatus)}` : ''}{' '}
             {linkToOrder && <OperationsRecordLink record="order" id={invoice.orderId}>Mở đơn hàng</OperationsRecordLink>}</dd></div>}
           {invoice.serviceLine && <>
-            <div><dt>Gói dịch vụ</dt><dd>{invoice.serviceLine.planName} ({invoice.serviceLine.kind})</dd></div>
+            <div><dt>Gói dịch vụ</dt><dd>{invoice.serviceLine.planName} ({kindLabel(invoice.serviceLine.kind)})</dd></div>
             {/* US-21-TC17: chứng từ giữ quyền lợi gói theo snapshot lúc thu, không đọc lại gói hiện tại. */}
             <div className="gm-facts-wide"><dt>Quyền lợi lúc bán</dt><dd>{invoice.serviceLine.benefits}</dd></div>
-            <div><dt>Kỳ dịch vụ</dt><dd>{invoice.serviceLine.startDate} – {invoice.serviceLine.endDate}</dd></div>
+            <div><dt>Kỳ dịch vụ</dt><dd>{formatDay(invoice.serviceLine.startDate)} – {formatDay(invoice.serviceLine.endDate)}</dd></div>
             <div><dt>Giá gốc / Khấu trừ</dt><dd>{money(invoice.serviceLine.listPrice)} / {money(invoice.serviceLine.creditAmount)}</dd></div>
             <div><dt>Số buổi</dt><dd>{invoice.serviceLine.sessions ? `${invoice.serviceLine.sessions} buổi` : '—'}</dd></div>
           </>}
@@ -50,16 +61,19 @@ export function InvoiceDetails({ id, initiallyOpen = false, linkToOrder = false,
           <div className="puzzler-scroll">
             <table className="puzzler-table"><PuzzlerColGroup widths={['44%', '10%', '22%', '24%']} /><thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
               {(() => {
-                const safeLinePage = Math.min(linePage, Math.max(1, Math.ceil(invoice.retailLines.length / 4)));
-                const visibleLines = invoice.retailLines.slice((safeLinePage - 1) * 4, safeLinePage * 4);
+                const safeLinePage = Math.min(linePage, Math.max(1, Math.ceil(invoice.retailLines.length / linesPerPage)));
+                const visibleLines = invoice.retailLines.slice((safeLinePage - 1) * linesPerPage, safeLinePage * linesPerPage);
                 return <tbody key={safeLinePage}>{visibleLines.map(line => <tr key={line.productId}><td><strong>{line.name}</strong><small className="jk-table-date">{line.sku}</small></td><td>{line.quantity}</td><td>{money(line.unitPrice)}</td><td><strong>{money(line.lineTotal)}</strong></td></tr>)}{invoice.retailLines.length > 4 && <PuzzlerBlanks columns={4} count={4 - visibleLines.length} />}</tbody>;
               })()}</table>
           </div>
-          {invoice.retailLines.length > 4 && <PuzzlerPagination page={Math.min(linePage, Math.ceil(invoice.retailLines.length / 4))} totalPages={Math.ceil(invoice.retailLines.length / 4)} label="Phân trang dòng hàng chứng từ" onPage={setLinePage} />}
+          {invoice.retailLines.length > linesPerPage && <PuzzlerPagination page={Math.min(linePage, Math.ceil(invoice.retailLines.length / 4))} totalPages={Math.ceil(invoice.retailLines.length / 4)} label="Phân trang dòng hàng chứng từ" onPage={setLinePage} />}
         </div>}
         {invoice.refunds && invoice.refunds.length > 0 && invoice.refunds.map(refund => <p key={refund.id} className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>
-          Nghĩa vụ hoàn: <strong>{money(refund.amount)}</strong> · {refund.status}
+          Nghĩa vụ hoàn: <strong>{money(refund.amount)}</strong> · {refundLabel(refund.status)}
         </p>)}
+        <div className="jk-dialog-actions jk-no-print">
+          <button type="button" className="secondary" onClick={() => setPrinting(true)}>In / Lưu PDF</button>
+        </div>
       </article>)}
   </section>;
 }
@@ -72,7 +86,7 @@ export function SettlementSummary({ result }: { result: PaymentSettlementResult 
       {result.kind === 'RETAIL'
         ? <div className="gm-facts-wide"><dt>Đơn hàng</dt><dd>{result.orderCode} đã thanh toán (bàn giao là bước riêng)</dd></div>
         : <>
-          <div><dt>Kỳ gói thực tế</dt><dd>{result.startDate} – {result.endDate}</dd></div>
+          <div><dt>Kỳ gói thực tế</dt><dd>{formatDay(result.startDate)} – {formatDay(result.endDate)}</dd></div>
           <div><dt>Mã gói hội viên</dt><dd>{result.membershipId}</dd></div>
         </>}
     </dl>

@@ -1,4 +1,5 @@
 import { apiClient } from '../../api/client';
+import { memberSearchTerm } from '../../utils/phone';
 
 export interface Member {
   id: string; memberCode: string; fullName: string; phone: string; birthDate?: string; address?: string;
@@ -44,6 +45,7 @@ export const membersApi = {
   list: (query: MemberQuery, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') params.set(key, String(value));
+    if (query.q) params.set('q', memberSearchTerm(query.q));
     return apiClient.request<MemberPage<MemberListItem>>(`/members?${params}`, { signal });
   },
   memberships: (id: string, page: number, signal?: AbortSignal, limit = 20) => apiClient.request<MemberPage<MemberMembership>>(

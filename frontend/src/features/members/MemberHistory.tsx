@@ -1,3 +1,4 @@
+import { formatDay } from '../../utils/day';
 import { useEffect, useState } from 'react';
 import { useViewportList } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
@@ -93,7 +94,7 @@ function MemberTransactionDialog({ id, onClose, onSettled, onOpenInvoice }: {
             <div><dt>Phải thu</dt><dd>{money(tx.amountDue)}</dd></div>
             <div><dt>Mã chứng từ</dt><dd>{detail.invoice?.invoiceNo ?? 'Chưa phát hành'}</dd></div>
             <div><dt>Phương thức</dt><dd>{latestPayment ? (methodLabels[latestPayment.method] ?? latestPayment.method) : '—'}</dd></div>
-            {detail.sale && <div className="gm-facts-wide"><dt>Gói dịch vụ</dt><dd>{detail.sale.planName} · {detail.sale.startDate} – {detail.sale.endDate}{detail.sale.sessions ? ` (${detail.sale.sessions} buổi)` : ''}</dd></div>}
+            {detail.sale && <div className="gm-facts-wide"><dt>Gói dịch vụ</dt><dd>{detail.sale.planName} · {formatDay(detail.sale.startDate)} – {formatDay(detail.sale.endDate)}{detail.sale.sessions ? ` (${detail.sale.sessions} buổi)` : ''}</dd></div>}
             <div><dt>Tham chiếu</dt><dd>{latestPayment?.reference || '—'}</dd></div>
             <div><dt>Giờ đối chiếu</dt><dd>{latestPayment?.paidAt ? timestamp(latestPayment.paidAt) : '—'}</dd></div>
             {latestPayment?.evidenceNote && <div className="gm-facts-wide"><dt>Căn cứ</dt><dd>{latestPayment.evidenceNote}</dd></div>}
@@ -172,7 +173,7 @@ function HistoryPage({ id, tab, active, revision, onRenew, onUpgrade, renewalLoc
           <tbody>
             {data?.items.map(item => 'membershipId' in item ? <tr key={item.membershipId}>
               <td><strong>{item.planName}</strong><small className="jk-table-date">{kindLabels[item.kind] ?? item.kind}</small></td>
-              <td>{item.startDate} – {item.endDate}</td>
+              <td>{formatDay(item.startDate)} – {formatDay(item.endDate)}</td>
               <td><StatusChip tone={item.storedStatus === 'CANCELLED' ? 'bad' : item.storedStatus === 'SUPERSEDED' ? 'neutral' : membershipStateTone[item.timeState]}>
                 {item.storedStatus === 'CANCELLED' ? 'Đã hủy' : item.storedStatus === 'SUPERSEDED' ? 'Đã thay thế' : membershipStateNames[item.timeState]}
               </StatusChip></td>

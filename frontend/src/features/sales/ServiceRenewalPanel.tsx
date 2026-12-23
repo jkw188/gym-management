@@ -1,3 +1,5 @@
+import { formatDay } from '../../utils/day';
+import { kindLabel } from '../../utils/labels';
 import { useEffect, useRef, useState } from 'react';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
@@ -129,11 +131,11 @@ export function ServiceRenewalPanel({ memberId, source, onLockedChange, onRefres
   return <WorkspaceDialog title="Gia hạn gói" busy={busy || !!command} onClose={handleClose}>
     <section aria-label="Gia hạn kỳ gói" aria-busy={busy}>
       {source && <div className="gm-form-meta"><dl className="gm-facts">
-        <div><dt>Gói nguồn</dt><dd>{source.planName} ({source.kind})</dd></div>
-        <div><dt>Hết hạn</dt><dd>{source.endDate}</dd></div>
+        <div><dt>Gói nguồn</dt><dd>{source.planName} ({kindLabel(source.kind)})</dd></div>
+        <div><dt>Hết hạn</dt><dd>{formatDay(source.endDate)}</dd></div>
         {plan && <>
           <div><dt>Giá kỳ mới</dt><dd>{formatVnd(plan.price)}</dd></div>
-          <div><dt>Thời hạn / Quota</dt><dd>{plan.durationDays} ngày{plan.sessions ? ` · ${plan.sessions} buổi` : ''}</dd></div>
+          <div><dt>Thời hạn / Số buổi</dt><dd>{plan.durationDays} ngày{plan.sessions ? ` · ${plan.sessions} buổi` : ''}</dd></div>
         </>}
       </dl></div>}
       {busy && <p role="status" className="gm-form-note">Đang xử lý gia hạn…</p>}
@@ -146,9 +148,9 @@ export function ServiceRenewalPanel({ memberId, source, onLockedChange, onRefres
         </div></div>}
       {!command && !result && <>
         {preview && <div className="gm-form-meta" style={{ marginBottom: 0 }}><dl className="gm-facts">
-          <div><dt>Ngày hết nguồn</dt><dd>{preview.sourceEndDate}</dd></div>
+          <div><dt>Ngày hết nguồn</dt><dd>{formatDay(preview.sourceEndDate)}</dd></div>
           <div><dt>Cần thu</dt><dd>{formatVnd(preview.amountDue)}</dd></div>
-          <div className="gm-facts-wide"><dt>Kỳ dự kiến</dt><dd>{preview.expectedStartDate} → {preview.expectedEndDate}</dd></div>
+          <div className="gm-facts-wide"><dt>Kỳ dự kiến</dt><dd>{formatDay(preview.expectedStartDate)} → {formatDay(preview.expectedEndDate)}</dd></div>
         </dl>
           <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>Ngày thực tế được tính lại khi hoàn tất thu; chờ thu không kéo dài quyền kỳ cũ.</p>
           {preview.blockingCode && <p role="alert" className="gm-form-alert">{messages[preview.blockingCode] ?? 'Chưa thể gia hạn.'}</p>}
@@ -168,7 +170,7 @@ export function ServiceRenewalPanel({ memberId, source, onLockedChange, onRefres
           <div><dt>Mã giao dịch</dt><dd>{result.transactionCode}</dd></div>
           <div><dt>Số tiền</dt><dd>{formatVnd(result.amountDue)}</dd></div>
           <div><dt>Gói gia hạn</dt><dd>{result.planName}</dd></div>
-          <div><dt>Kỳ dự kiến / thực tế</dt><dd>{result.startDate} → {result.endDate}</dd></div>
+          <div><dt>Kỳ dự kiến / thực tế</dt><dd>{formatDay(result.startDate)} → {formatDay(result.endDate)}</dd></div>
           {result.invoiceNumber && <div><dt>Chứng từ</dt><dd>{result.invoiceNumber}</dd></div>}
         </dl></div>
         {result.transactionStatus === 'PENDING' && <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>Gia hạn đang chờ thu — chưa cấp kỳ mới, kỳ cũ giữ nguyên.</p>}

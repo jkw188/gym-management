@@ -329,6 +329,8 @@
 .gm-member-metrics>div:nth-child(2) .gm-icon-tile{background:#e5f7ef;color:#16765d}
 .gm-member-metrics>div:nth-child(3) .gm-icon-tile{background:#f0eafa;color:#615099}
 @media(min-width:761px){.gm-members .gm-table-wrap{--gm-member-row-height:44px}}
+/* Khung hẹp hiện mỗi hội viên thành thẻ 4 dòng: cần cao 160px, nếu giữ 44px thì chữ đè nhau. */
+@container (max-width:820px){.gm-members .gm-table-wrap{--gm-member-row-height:160px}}
 @media(max-width:720px){
   .jk-workspace-main :is(.jk-booking-columns,.jk-cart-columns){grid-template-columns:1fr}
   .jk-membership-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -434,6 +436,16 @@
 .jk-pos-empty{text-align:center;padding:30px 12px;color:#405e7e}
 .jk-receive-form{max-width:670px;padding:18px}
 .jk-receive-form input{display:block;max-width:360px}
+.jk-receive-form input,.jk-return-order :is(input[type=number],textarea){border:1px solid #c5d5e8;border-radius:8px;background:#fff}
+.jk-return-order{max-width:760px;margin-top:14px;padding:18px}
+.jk-return-order fieldset{min-width:0;margin:0;padding:0;border:0}
+.jk-return-order fieldset fieldset{margin:12px 0;padding:12px 14px;border:1px solid #d8e8fb;border-radius:12px}
+.jk-return-order legend{padding:0 6px;font-weight:700}
+.jk-return-order label{display:block;margin-top:10px}
+.jk-return-order input[type=number]{display:block;width:120px;margin-top:4px}
+.jk-return-order input[type=checkbox]{width:16px;height:16px;margin-right:8px;vertical-align:-3px}
+.jk-return-order textarea{display:block;width:100%;min-height:64px;margin-top:4px}
+.jk-return-order button{margin-top:14px}
 
 .gm-desk-list{min-width:0;overflow:hidden;border:1px solid #dde5f1;border-radius:14px;background:#fff}
 .gm-desk-list > .jk-filter-bar{
@@ -531,6 +543,8 @@
 .gm-pos-money{font-size:13px;font-weight:700;color:#122346;white-space:nowrap}
 .gm-pos-icon-btn{flex:none;width:34px;height:34px;min-height:34px;padding:0;border-radius:9px;display:inline-grid;place-items:center}
 .gm-pos-qty{display:inline-flex;align-items:center;gap:7px;flex:none}
+.gm-pos-qty-input{width:52px;min-height:28px;height:28px;padding:0 6px;text-align:center;font-weight:700}
+.gm-pos-qty-note{color:#b42318;font-weight:700;white-space:nowrap}
 .gm-pos-qty strong{min-width:18px;text-align:center;font-size:13px;color:#122346}
 .gm-pos-qty-btn{width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;display:inline-grid;place-items:center;font-size:15px;font-weight:700;line-height:1}
 .gm-pos-summary-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #e8edf5;font-size:13px;color:#425a79}
@@ -1077,3 +1091,14 @@
 .jk-account-panel a:hover{background:#eaf2ff}
 .jk-account-panel button{width:100%;margin:0}
 @media(max-width:675px){.jk-member-quick .jk-account-toggle{width:35px;height:35px;padding:5px}}
+
+/* In chứng từ: chỉ in phần chứng từ, ẩn mọi thứ khác của trang và các nút. */
+@media print{
+  body:has(.jk-invoice-print) *{visibility:hidden}
+  body:has(.jk-invoice-print) :has(.jk-invoice-print){position:static;max-height:none;height:auto;overflow:visible;transform:none}
+  .jk-invoice-print,body .jk-invoice-print *{visibility:visible}
+  body .jk-invoice-print{position:absolute;inset:0 0 auto 0;padding:16px}
+  .jk-invoice-print :is(.jk-no-print,.gm-row-link,a,.puzzler-pagination){display:none}
+}
+
+.jk-refund-viewing{display:flex;align-items:center;gap:10px;margin:0;padding:0 14px 8px}

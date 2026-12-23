@@ -1,3 +1,4 @@
+import { shortId } from '../../utils/labels';
 import { FilterBar } from '../../components/FilterBar';
 import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
 import { Icon } from '../../components/Icon';
@@ -154,7 +155,7 @@ function ReviewContent() {
           {summary && summary.items.length === 0 && <PuzzlerEmpty><p>Không có PT trong trang này.</p></PuzzlerEmpty>}
           <table className="puzzler-table puzzler-rows-56"><PuzzlerColGroup widths={['32%', '20%', '14%', '20%', '14%']} /><thead><tr><th>Huấn luyện viên</th><th>Trạng thái</th><th>Số lượt</th><th>Điểm</th><th>Thao tác</th></tr></thead>
           <tbody>{summary?.items.map(trainer => <tr key={trainer.trainerId} aria-label={`PT ${trainer.trainerId}`}>
-            <td>{trainer.currentTrainerName || 'Chưa có tên PT hiện tại'}<small className="gm-table-code" title={trainer.trainerId}>{trainer.trainerId}</small></td>
+            <td>{trainer.currentTrainerName || 'Chưa có tên PT hiện tại'}<small className="gm-table-code" title={trainer.trainerId}>Mã {shortId(trainer.trainerId)}</small></td>
             <td><StatusChip tone={trainer.status === 'ACTIVE' ? 'good' : 'neutral'}>{trainer.status === 'INACTIVE' ? 'Ngừng hoạt động' : trainer.status === 'ACTIVE' ? 'Đang hoạt động' : 'Chưa có trạng thái'}</StatusChip></td>
             <td>{trainer.reviewCount}</td><td>{trainer.averageRating?.toFixed(2) ?? 'Chưa có đánh giá'}</td>
             <td><button type="button" className="gm-row-link" aria-label={`Xem nhận xét của PT ${trainer.currentTrainerName || trainer.trainerId}`} onClick={() => selectTrainer(trainer.trainerId)}>Xem <Icon name="next" /></button></td>

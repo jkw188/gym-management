@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '../../api/client';
+import { InvoiceDetails } from './InvoiceDetails';
 import { PaymentReviewForm } from './PaymentReviewForm';
 import { paymentsApi, type SettlementResult, type TransactionItem } from './payments.api';
 import type { AuthSnapshot } from '../auth/auth.types';
@@ -52,11 +53,26 @@ describe('US22 explicit confirmation and safe recovery', () => {
     expect(sessionStorage.length).toBe(1);
     await act(async () => finish(settled));
     expect(await screen.findByText(/Đã xác nhận khoản thu/)).toBeTruthy();
-    expect(screen.getByText('Kỳ gói thực tế').nextElementSibling?.textContent).toBe('2026-11-14 – 2026-12-13');
+    expect(screen.getByText('Kỳ gói thực tế').nextElementSibling?.textContent).toBe('14/11/2026 – 13/12/2026');
     expect(screen.getByText(/lưu thông báo/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Xem chứng từ' }));
     expect(await screen.findByText(/Tên lúc thu/)).toBeTruthy(); expect(screen.getByText(/Điều khoản gốc/)).toBeTruthy();
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it('Sửa lỗi chạy thử: In / Lưu PDF in đủ mọi dòng hàng dù màn hình chia trang 4 dòng', async () => {
+    const base = await paymentsApi.invoice('x');
+    vi.mocked(paymentsApi.invoice).mockResolvedValue({ ...base, serviceLine: null, retailLines: [1, 2, 3, 4, 5, 6].map(n => ({
+      productId: `p${n}`, name: `Hàng ${n}`, sku: `SKU${n}`, quantity: 1, unitPrice: '10000', lineTotal: '10000' })) });
+    let printedRows = 0;
+    const print = vi.fn(() => { printedRows = document.querySelectorAll('.jk-invoice-print tbody tr').length; });
+    vi.stubGlobal('print', print);
+    render(<InvoiceDetails id="x" headless />);
+    await screen.findByText('Hàng 4'); expect(screen.queryByText('Hàng 5')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'In / Lưu PDF' }));
+    expect(print).toHaveBeenCalledTimes(1); expect(printedRows).toBe(6);
+    expect(screen.queryByText('Hàng 5')).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it('TC09/16/17: network failure retains immutable input/key across remount; unknown lookup never creates a new intent', async () => {

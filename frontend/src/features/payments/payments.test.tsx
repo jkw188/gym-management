@@ -76,7 +76,7 @@ describe('US21 staff lookup and manual review', () => {
     await user.click(await screen.findByRole('button', { name: 'Chi tiết TX-001' }));
     const section = await screen.findByRole('dialog', { name: 'Chi tiết · TX-001' });
     // Snapshot gói của giao dịch: tên gói và kỳ lúc bán.
-    expect((await within(section).findByText('Gói dịch vụ')).nextElementSibling?.textContent).toBe('Gym 30 ngày · 2026-11-14 – 2026-12-13');
+    expect((await within(section).findByText('Gói dịch vụ')).nextElementSibling?.textContent).toBe('Gym 30 ngày · 14/11/2026 – 13/12/2026');
   });
 
   it('TC04/06/14: screenshot-only is not sufficient; no auto confirmation after READY; edit invalidates result', async () => {
@@ -87,14 +87,14 @@ describe('US21 staff lookup and manual review', () => {
     expect((screen.getByRole('button', { name: 'Kiểm tra đối chiếu' }) as HTMLButtonElement).disabled).toBe(true);
     const user = await fillCash();
     await user.click(screen.getByRole('button', { name: 'Kiểm tra đối chiếu' }));
-    expect(await screen.findByText(/Đủ điều kiện \(READY\)/)).toBeTruthy();
+    expect(await screen.findByText('Đủ điều kiện')).toBeTruthy();
     expect(paymentsApi.preview).toHaveBeenCalledWith(item.id, { method: 'CASH', amount: '300000', evidenceNote: 'Đã đếm đủ tiền mặt thực nhận' });
     expect(requests).not.toHaveBeenCalled();
     expect((screen.getByRole('button', { name: /Xác nhận thu/ }) as HTMLButtonElement).disabled).toBe(true);
     await user.clear(screen.getByLabelText('Số tiền đối chiếu (VND) *'));
     await user.type(screen.getByLabelText('Số tiền đối chiếu (VND) *'), '299999');
-    expect(screen.queryByText(/Đủ điều kiện \(READY\)/)).toBeNull();
-    expect(screen.getByText('300.000 đ')).toBeTruthy();
+    expect(screen.queryByText('Đủ điều kiện')).toBeNull();
+    expect(screen.getByText('300.000 ₫')).toBeTruthy();
   });
 
   it('TC05/08/14: sends the actual transfer timestamp/reference and renders blocking reasons', async () => {
@@ -135,7 +135,7 @@ describe('US21 staff lookup and manual review', () => {
     vi.mocked(paymentsApi.preview).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     await user.click(screen.getByRole('button', { name: 'Kiểm tra đối chiếu' }));
     expect(screen.getByLabelText('Số tiền đối chiếu (VND) *').matches(':disabled')).toBe(true);
-    await act(async () => finish(ready)); await screen.findByText(/Đủ điều kiện \(READY\)/);
+    await act(async () => finish(ready)); await screen.findByText('Đủ điều kiện');
   });
 
   it('clears sensitive data on logout/account change and ignores late responses', async () => {

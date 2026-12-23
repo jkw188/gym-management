@@ -1,3 +1,4 @@
+import { formatDay } from '../../utils/day';
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
@@ -34,7 +35,7 @@ const timestamp = (value: string | null) => value ? `${new Intl.DateTimeFormat('
 // Format the exact integer string; never coerce report totals through Number.
 // US-68-TC19: nhãn hiển thị của phương thức; VNPAY hiện là "VNPay".
 const methodLabels: Record<string, string> = { CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản', VNPAY: 'VNPay', UNKNOWN: 'Chưa xác định', ALL: 'Tất cả' };
-const kindLabels: Record<string, string> = { GYM: 'Gym', PT: 'PT', RETAIL: 'Bán lẻ', ALL: 'Tất cả' };
+const kindLabels: Record<string, string> = { GYM: 'Gym', PT: 'PT', RETAIL: 'Bán lẻ', UNKNOWN: 'Chưa xác định', ALL: 'Tất cả' };
 const methodLabel = (method: string) => methodLabels[method] ?? method;
 const kindLabel = (kind: string) => kindLabels[kind] ?? kind;
 const money = (value: string | null) => value === null ? 'Không xác định' : `${value.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ₫`;
@@ -64,7 +65,7 @@ function CashFlowChart({ days, rangeLabel }: { days: CashFlowPage['byDate']; ran
         const value = day.totals[key];
         const amount = BigInt(value ?? 0);
         const height = amount > 0n ? Math.max(3, Number(amount * 1000n / max) / 10) : 0;
-        return <span key={key} data-series={key} style={{ height: height + '%' }} title={`${day.date} · ${label}: ${money(value)}`}>
+        return <span key={key} data-series={key} style={{ height: height + '%' }} title={`${formatDay(day.date)} · ${label}: ${money(value)}`}>
           <span className="sr-only">{label} {money(value)}</span>
         </span>;
       })}</div>
@@ -126,7 +127,7 @@ function CashFlowContent() {
   }
   const paginate = (page: number) => data && setFilter({ ...filter, fromDate: data.range.fromDate, toDate: data.range.toDate, page });
   return <>
-    {!error && <p className="gm-report-range"><Icon name="calendar" /> {data ? <>Kỳ đang hiển thị: <strong>{data.range.fromDate} – {data.range.toDate}</strong> (VN)
+    {!error && <p className="gm-report-range"><Icon name="calendar" /> {data ? <>Kỳ đang hiển thị: <strong>{formatDay(data.range.fromDate)} – {formatDay(data.range.toDate)}</strong> (VN)
       {data.filter.kind !== 'ALL' && <StatusChip tone="info">{kindLabel(data.filter.kind)}</StatusChip>}
       {data.range.isOngoing && <StatusChip tone="info">Hôm nay chưa kết thúc</StatusChip>}</> : <span>Đang tải kỳ báo cáo…</span>}</p>}
     <div className="gm-report-toolbar">
@@ -170,7 +171,7 @@ function CashFlowContent() {
             note: (data.currentOutstandingRefunds.count ?? 'Không xác định') + ' khoản tại thời điểm tra cứu' },
         ]} />
         <div className="gm-cash-bento">
-          <CashFlowChart days={data.byDate} rangeLabel={`${data.range.fromDate} – ${data.range.toDate} (VN)`} />
+          <CashFlowChart days={data.byDate} rangeLabel={`${formatDay(data.range.fromDate)} – ${formatDay(data.range.toDate)} (VN)`} />
           <div className="gm-cash-side">
             <section className="gm-panel gm-report-overview-card">
               <header><h3>Cơ cấu theo loại dịch vụ</h3><span>Thu · Hoàn · Ròng</span></header>
@@ -233,7 +234,7 @@ function CashFlowContent() {
       <h3>Theo ngày Việt Nam</h3>
       <LocalViewportList items={data.byDate} label="dòng tiền theo ngày" rowHeight={42} headerHeight={39}>
         {(days, slotCount, currentPage) => <div className="puzzler-scroll"><table className="puzzler-table" aria-label="Theo ngày"><PuzzlerColGroup widths={['28%', '24%', '24%', '24%']} /><thead><tr><th>Ngày</th><th className="gm-num">Thu</th><th className="gm-num">Đã hoàn</th><th className="gm-num">Thu trừ hoàn</th></tr></thead>
-          <tbody key={currentPage}>{days.map(row => <tr key={row.date}><th>{row.date}{!row.isComplete && ' (chưa kết thúc)'}</th><MoneyCells metrics={row} /></tr>)}<PuzzlerBlanks columns={4} count={slotCount - days.length} /></tbody>
+          <tbody key={currentPage}>{days.map(row => <tr key={row.date}><th>{formatDay(row.date)}{!row.isComplete && ' (chưa kết thúc)'}</th><MoneyCells metrics={row} /></tr>)}<PuzzlerBlanks columns={4} count={slotCount - days.length} /></tbody>
         </table></div>}
       </LocalViewportList>
       </section>
@@ -256,7 +257,7 @@ function CashFlowContent() {
         <dl className="gm-facts">
           <div><dt>Đọc dữ liệu (observedAt)</dt><dd>{timestamp(data.observedAt)}</dd></div>
           <div><dt>Phiên bản chỉ số</dt><dd>{data.metricVersion}</dd></div>
-          <div><dt>Loại dịch vụ</dt><dd>{data.filter.kind}</dd></div>
+          <div><dt>Loại dịch vụ</dt><dd>{kindLabel(data.filter.kind)}</dd></div>
           <div><dt>Phương thức thu / chi</dt><dd>{data.filter.paymentMethod} / {data.filter.payoutMethod}</dd></div>
         </dl>
         <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>Dòng tiền ghi nhận các khoản thực nhận và thực chi (thu trừ hoàn có thể âm). Xác minh muộn có thể làm thay đổi kỳ cũ khi tải lại.</p>
@@ -297,7 +298,7 @@ function CashFlowContent() {
       {detailError && <p role="alert" className="gm-form-alert">{detailError}</p>}
       {detail && <>
         <dl className="gm-facts">
-          <div><dt>Loại / Trạng thái</dt><dd>{detail.event.kind} · {detail.event.status}</dd></div>
+          <div><dt>Loại / Trạng thái</dt><dd>{kindLabel(detail.event.kind)} · {detail.event.status}</dd></div>
           <div><dt>Số tiền</dt><dd>{money(detail.event.amount)}</dd></div>
           <div><dt>Phương thức</dt><dd>{methodLabel(detail.event.method)}</dd></div>
           <div><dt>Ngày thực tế (VN)</dt><dd>{timestamp(detail.event.occurredAt)}</dd></div>

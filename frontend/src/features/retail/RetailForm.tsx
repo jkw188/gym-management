@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { retailApi, type CatalogKind, type Category, type Product, type ProductInput, type RetailPage, type RetailStatus } from './retail.api';
+import { formatVnd } from '../../utils/money';
+import { priceInputProps } from '../../utils/price-input';
 import { RetailImage } from './RetailImage';
 
 const issueOf = (failure: unknown) => failure instanceof ApiError ? failure : new ApiError(failure instanceof Error ? failure.message : 'Không thể lưu dữ liệu.');
@@ -82,7 +84,7 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
   const targetCategory = categories?.items.find(category => category.id === categoryId);
   const effective = status === 'ACTIVE' && (targetCategory?.status ?? existing?.categoryStatus) === 'ACTIVE';
   return <section aria-label={product ? 'Biểu mẫu sản phẩm' : 'Biểu mẫu danh mục'}><h3>{row ? 'Sửa' : 'Tạo'} {product ? 'sản phẩm' : 'danh mục'}</h3>
-    {row && <p className="gm-form-note">Phiên bản hiện tại: <strong>v{row.version}</strong>{product ? <> · Hiệu lực bán dự kiến: <strong>{effective ? 'Đang bán' : 'Ẩn'}</strong></> : null}</p>}
+    {row && product && <p className="gm-form-note">Hiệu lực bán dự kiến: <strong>{effective ? 'Đang bán' : 'Ẩn'}</strong></p>}
     <form onSubmit={event => void prepare(event)}><fieldset disabled={pending || unknown || Boolean(preview)}>
       <div className="gm-form-grid">
         <div className="gm-form-field gm-form-wide"><label>Tên *<input required maxLength={120} value={name} onChange={event => setName(event.target.value)} /></label></div>
@@ -91,10 +93,10 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
         {product && <>
           <div className="gm-form-field"><label>Danh mục *<select required value={categoryId} onChange={event => setCategoryId(event.target.value)}>
             <option value="">Chọn danh mục</option>
-            {existing && !categories?.items.some(category => category.id === existing.categoryId) && <option value={existing.categoryId}>{existing.categoryName} ({existing.categoryStatus})</option>}
-            {categories?.items.map(category => <option key={category.id} value={category.id}>{category.name} ({category.status})</option>)}
+            {existing && !categories?.items.some(category => category.id === existing.categoryId) && <option value={existing.categoryId}>{existing.categoryName}{existing.categoryStatus === 'ACTIVE' ? '' : ' (Ngừng bán)'}</option>}
+            {categories?.items.map(category => <option key={category.id} value={category.id}>{category.name}{category.status === 'ACTIVE' ? '' : ' (Ngừng bán)'}</option>)}
           </select></label></div>
-          <div className="gm-form-field"><label>Giá bán (VND) *<input required inputMode="numeric" pattern="[0-9]{1,12}" maxLength={12} value={price} onChange={event => setPrice(event.target.value)} /></label></div>
+          <div className="gm-form-field"><label>Giá bán (VND) *<input required inputMode="numeric" pattern="[0-9]{1,12}" {...priceInputProps} maxLength={12} value={price} onChange={event => setPrice(event.target.value)} /></label></div>
           {categoryLoading && <p role="status" className="gm-form-wide" style={{ margin: 0, fontSize: 12 }}>Đang tải danh mục…</p>}
           {categoryError && <p role="alert" className="gm-form-wide gm-form-alert" style={{ margin: 0 }}>{categoryError}</p>}
           {!categoryLoading && categories?.items.length === 0 && <p className="gm-form-wide gm-form-note" style={{ margin: 0 }}>Chưa có danh mục. Tạo danh mục trước khi tạo sản phẩm.</p>}
@@ -117,11 +119,11 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
         <dl className="gm-facts">
           <div className="gm-facts-wide"><dt>Tên</dt><dd>{name}</dd></div>
           <div><dt>Trạng thái</dt><dd>{status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}</dd></div>
-          {product && <><div><dt>SKU</dt><dd>{sku}</dd></div><div><dt>Giá bán</dt><dd>{price} VND</dd></div></>}
+          {product && <><div><dt>SKU</dt><dd>{sku}</dd></div><div><dt>Giá bán</dt><dd>{formatVnd(price)}</dd></div></>}
           {product && description && <div className="gm-facts-wide"><dt>Mô tả</dt><dd>{description}</dd></div>}
         </dl>
         {product && <div style={{ marginTop: 10 }}><RetailImage url={imageUrl} name={name} /></div>}
-        {!product && row && status !== row.status && <p style={{ margin: '10px 0 0', fontSize: 12 }}>{affected} sản phẩm có trạng thái ACTIVE sẽ {status === 'ACTIVE' ? 'xuất hiện lại' : 'bị ẩn'}.</p>}
+        {!product && row && status !== row.status && <p style={{ margin: '10px 0 0', fontSize: 12 }}>{affected} sản phẩm đang bán sẽ {status === 'ACTIVE' ? 'xuất hiện lại' : 'bị ẩn'}.</p>}
         <div className="jk-dialog-actions">
           <button type="button" className="secondary" disabled={pending || unknown} onClick={() => setPreview(null)}>Quay lại sửa</button>
           <button type="button" className="gm-primary" disabled={pending || unknown} onClick={() => {
