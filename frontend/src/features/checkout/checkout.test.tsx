@@ -20,6 +20,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CART_UPDATED } from '../cart/cart.api';
 
 // Socket thông báo không liên quan US-41: thay bằng socket giả không làm gì.
 vi.mock('socket.io-client', () => {
@@ -422,6 +423,16 @@ describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
     expect(attempts(server)).toHaveLength(0);
     expect(text()).toContain(`ORD-${ORDER_ID}`);
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('EN-04: đặt hàng xong thì báo biểu tượng giỏ về 0', async () => {
+    const quantities: number[] = [];
+    const listen = (event: Event) => quantities.push((event as CustomEvent<number>).detail);
+    window.addEventListener(CART_UPDATED, listen);
+    await orderWithVnpay(fakeServer({ instructions: [instructionsOf({ vnpayAvailable: false })] }));
+    await screen.findByText(/VNPAY hiện không khả dụng/);
+    window.removeEventListener(CART_UPDATED, listen);
+    expect(quantities.at(-1)).toBe(0);
   });
 
   it('US-68-TC04 (UI, D27): tạo attempt bị 409 PAYMENT_IN_PROGRESS → báo đang có lần thanh toán VNPAY chờ kết quả, không chuyển trang', async () => {

@@ -86,6 +86,21 @@ describe('US-04 profile page', () => {
     expect(screen.queryByText(/Mã tra cứu/)).toBeNull();
   });
 
+  it('EN-04: gõ số khác thì lỗi ở ô số điện thoại mất ngay, con trỏ vẫn ở ô đó', async () => {
+    vi.spyOn(profileApi, 'get').mockResolvedValue(profile);
+    vi.spyOn(profileApi, 'update').mockRejectedValue(new ApiError('Số điện thoại đã tồn tại', 409, 'req-3', undefined, undefined, 'PHONE_ALREADY_EXISTS'));
+    renderPage();
+    await editName('Bản Nháp');
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu' }));
+    expect(await screen.findByRole('alert')).toBeDefined();
+
+    const phone = screen.getByLabelText('Số điện thoại');
+    await userEvent.type(phone, '1');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.activeElement).toBe(phone);
+  });
+
   it('TC14: a 409 VERSION_CONFLICT keeps the draft and reloads only after a second confirmation', async () => {
     const get = vi.spyOn(profileApi, 'get').mockResolvedValueOnce(profile).mockResolvedValueOnce({ ...profile, fullName: 'Bản Mới Nhất', version: 5 });
     vi.spyOn(profileApi, 'update').mockRejectedValue(new ApiError('Tài khoản đã thay đổi.', 409, undefined, undefined, undefined, 'VERSION_CONFLICT'));

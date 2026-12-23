@@ -39,6 +39,8 @@ export function ProfilePage({ role }: { role: RoleCode }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  // Tăng 1 mỗi lần có kết quả kiểm tra mới.
+  const [errorRound, setErrorRound] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -63,21 +65,32 @@ export function ProfilePage({ role }: { role: RoleCode }) {
 
   useEffect(() => { void load(); return () => request.current?.abort(); }, [load]);
 
+  // Chỉ đưa con trỏ tới ô lỗi khi vừa kiểm tra xong, không giật con trỏ lúc người dùng đang gõ sửa.
   useEffect(() => {
     const first = Object.keys(fields)[0];
     if (first) document.getElementById(`profile-${first}`)?.focus();
-  }, [fields]);
+  }, [errorRound]);
+
+  function showFieldErrors(errors: Record<string, string>) {
+    setFields(errors);
+    setErrorRound(round => round + 1);
+  }
 
   function change(field: keyof Draft, value: string) {
     setDraft(current => current && { ...current, [field]: value });
     setNotice(''); setConfirming(false);
+    // Sửa ô nào thì bỏ lỗi cũ của ô đó.
+    if (fields[field]) {
+      setFields(Object.fromEntries(Object.entries(fields).filter(([name]) => name !== field)));
+      setError(null);
+    }
   }
 
   function review(event: FormEvent) {
     event.preventDefault();
     if (!draft || error?.code === 'VERSION_CONFLICT') return;
     const errors = validate(draft);
-    setFields(errors);
+    showFieldErrors(errors);
     if (!Object.keys(errors).length) setConfirming(true);
   }
 
@@ -107,7 +120,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       setError(problem);
       const taken = IDENTIFIER_TAKEN[problem.code ?? ''];
       const details = taken ? [taken] : problem.details ?? [];
-      setFields(Object.fromEntries(details.map(detail => [detail.field, detail.message])));
+      showFieldErrors(Object.fromEntries(details.map(detail => [detail.field, detail.message])));
     } finally { sending.current = false; setPending(false); setConfirming(false); }
   }
 

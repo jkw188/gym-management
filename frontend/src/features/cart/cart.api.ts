@@ -48,11 +48,16 @@ export function isOutcomeUnknown(error: unknown): boolean {
 
 export const CART_UPDATED = 'gm:cart-updated';
 
+// Báo số sản phẩm trong giỏ cho biểu tượng giỏ ở thanh trên.
+export function announceCartQuantity(quantity: number) {
+  window.dispatchEvent(new CustomEvent(CART_UPDATED, { detail: quantity }));
+}
+
 export const cartApi = {
   async get(signal?: AbortSignal) {
     const cart = await apiClient.request<Cart>('/me/cart', { signal });
     if (typeof window !== 'undefined' && !signal?.aborted) {
-      window.dispatchEvent(new CustomEvent(CART_UPDATED, { detail: cart.items.reduce((sum, item) => sum + item.quantity, 0) }));
+      announceCartQuantity(cart.items.reduce((sum, item) => sum + item.quantity, 0));
     }
     return cart;
   },

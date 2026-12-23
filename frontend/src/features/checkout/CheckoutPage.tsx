@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon';
 import { formatVnd } from '../../utils/money';
 import { isValidPhone, localPhone } from '../../utils/phone';
 import { useAuth } from '../auth/AuthProvider';
-import { cartApi, isOutcomeUnknown, type Cart } from '../cart/cart.api';
+import { announceCartQuantity, cartApi, isOutcomeUnknown, type Cart } from '../cart/cart.api';
 import { myOrdersApi } from '../orders/my-orders.api';
 import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
 import { checkoutApi, type CreatedOrder, type CreateOrderCommand, type OrderPreview } from './checkout.api';
@@ -119,6 +119,8 @@ export function CheckoutPage() {
       const result = await checkoutApi.create(command);
       setFailedCommand(null);
       setCreated(result);
+      // Server đã làm trống giỏ khi tạo đơn, nên biểu tượng giỏ cũng về 0.
+      announceCartQuantity(0);
       // US-68 D27: đơn tạo với ý định VNPAY → đọc hướng dẫn thanh toán của đơn rồi mở VNPAY.
       if (method === 'VNPAY') await vnpay.payFromInstructions(() => myOrdersApi.paymentInstructions(result.id), result.transactionId);
     } catch (failure) {
