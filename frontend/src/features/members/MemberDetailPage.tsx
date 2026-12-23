@@ -9,6 +9,7 @@ import { ServiceSalePanel } from '../sales/ServiceSalePanel';
 import { Icon } from '../../components/Icon';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { MemberAccountLink } from './MemberAccountLink';
+import { isValidPhone } from '../../utils/phone';
 
 const fields = ['fullName', 'phone', 'birthDate', 'address'] as const;
 type Field = typeof fields[number];
@@ -29,17 +30,7 @@ function validate(draft: Draft): FieldErrors {
   const errors: FieldErrors = {};
   const length = Array.from(draft.fullName.trim().replace(/\s+/g, ' ')).length;
   if (length < 2 || length > 120) errors.fullName = 'Họ tên phải từ 2 đến 120 ký tự.';
-  let depth = 0;
-  let balanced = true;
-  for (const char of draft.phone) {
-    if (char === '(' && ++depth > 1) balanced = false;
-    if (char === ')' && --depth < 0) balanced = false;
-  }
-  let phone = draft.phone.replace(/[\s.()\-]/g, '');
-  if (/^0\d{9,10}$/.test(phone)) phone = `+84${phone.slice(1)}`;
-  else if (/^84\d{9,10}$/.test(phone)) phone = `+${phone}`;
-  if (draft.phone.length > 32 || !/^[+\d\s.()\-]+$/.test(draft.phone) || !/^\+[1-9]\d{7,14}$/.test(phone) ||
-    !balanced || depth !== 0 || /\(\s*\)/.test(draft.phone)) errors.phone = 'Số điện thoại không hợp lệ.';
+  if (draft.phone.length > 32 || !isValidPhone(draft.phone)) errors.phone = 'Số điện thoại không hợp lệ.';
   if (draft.birthDate) {
     const date = new Date(`${draft.birthDate}T00:00:00.000Z`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.birthDate) || Number.isNaN(date.getTime()) ||

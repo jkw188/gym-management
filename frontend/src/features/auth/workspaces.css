@@ -1042,3 +1042,6 @@
     transform: none !important;
   }
 }
+
+/* Trang 404: chừa lề để chữ không dính mép thẻ. */
+.page-frame>.auth-card.jk-not-found{padding:32px}

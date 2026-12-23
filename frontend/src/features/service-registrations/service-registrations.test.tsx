@@ -356,7 +356,7 @@ describe('US-18 bước 3: trang /member/service-registrations', () => {
 
   // US-68 bước 9: hướng dẫn thanh toán có vnpayAvailable → hiện nút VNPayButton (src/features/payments/VnpayPayButton.tsx).
   it('US-68-TC05 (UI): hướng dẫn thanh toán có vnpayAvailable=true → trong vùng hướng dẫn có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
-    handlers['GET /me/transactions/:id/payment-instructions'] = () => cashInstructions({ vnpayAvailable: true });
+    handlers['GET /me/transactions/:id/payment-instructions'] = () => cashInstructions({ preferredPaymentMethod: 'TRANSFER', vnpayAvailable: true });
     const user = userEvent.setup();
     renderPage();
     await previewThenConfirm(user);

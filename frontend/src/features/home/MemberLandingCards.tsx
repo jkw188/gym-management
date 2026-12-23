@@ -1,3 +1,5 @@
+// Tầng giao diện – thành phần: ba thẻ ở đầu trang chủ Hội viên (gói Gym, tiến độ gói PT, buổi PT tiếp theo).
+// Chỉ hiển thị dữ liệu server trả về; gói nào còn hiệu lực do server quyết định (timeState).
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { membershipsApi, type MyMembership } from '../memberships/memberships.api';
@@ -7,14 +9,14 @@ import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
 const dateLabel = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 
 export function MemberLandingCards() {
-  const [memberships, setMemberships] = useState<MyMembership[]>();
+  const [memberships, setMemberships] = useState<MyMembership[] | null>(); // undefined = đang tải, null = tải lỗi
   const [booking, setBooking] = useState<MyPtBooking | null>();
   useEffect(() => {
     let current = true;
     const today = vietnamDate(new Date());
     membershipsApi.listMemberships().then(result => {
       if (current) setMemberships(result.items);
-    }).catch(() => { if (current) setMemberships([]); });
+    }).catch(() => { if (current) setMemberships(null); });
     ptBookingsApi.listBookings({ fromDate: today, toDate: addDays(today, 29), status: 'BOOKED', page: 1 }).then(result => {
       if (!current) return;
       const time = Date.now();
@@ -28,9 +30,14 @@ export function MemberLandingCards() {
   const gym = active?.find(item => item.kind === 'GYM' || (!item.kind && item.sessionsQuota === 0));
   const pt = active?.find(item => item.kind === 'PT' || (!item.kind && item.sessionsQuota > 0));
   const used = pt && pt.sessionsQuota > 0 ? Math.min(pt.sessionsUsed / pt.sessionsQuota * 100, 100) : 0;
+  // Chưa có gói thì nói rõ là chưa có, không ghi tên gói mặc định.
+  let gymTitle = 'Đang tải gói tập…';
+  if (gym) gymTitle = gym.planName;
+  else if (memberships) gymTitle = 'Chưa có gói Gym';
+  else if (memberships === null) gymTitle = 'Gói tập của tôi';
   return <nav className="jk-hero-cards" aria-label="Quyền lợi hội viên">
     <Link to="/member/memberships">
-      <small>Gói đang hiệu lực</small><strong>{gym?.planName ?? (memberships ? 'Gói Gym' : 'Đang tải gói tập…')}</strong>
+      <small>{gym ? 'Gói đang hiệu lực' : 'Gói Gym'}</small><strong>{gymTitle}</strong>
       <small>{gym ? 'Đến ' + dateLabel.format(new Date(gym.endDate + 'T12:00:00+07:00')) : 'Xem các gói của bạn'}</small>
       <span className="jk-hero-dot" aria-hidden="true">↗</span>
     </Link>

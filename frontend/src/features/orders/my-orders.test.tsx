@@ -240,6 +240,14 @@ describe('US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán', () 
     expect(await screen.findByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' })).toBeDefined();
   });
 
+  it('Sửa lỗi chạy thử: đơn chọn tiền mặt → không có nút VNPAY dù VNPAY đã cấu hình', async () => {
+    const server = fakeServer({ instructions: [instructionsOf({ preferredPaymentMethod: 'CASH', transferOptions: undefined,
+      transactionId: '690000000000000000000001', transactionVersion: 0, vnpayAvailable: true })] });
+    await openDetail(server);
+    await screen.findByText(new RegExp(TX_CODE));
+    expect(screen.queryByRole('button', { name: /VNPAY/ })).toBeNull();
+  });
+
   it('US-68-TC05 (UI): đơn chờ thu, vnpayAvailable=false → không có nút VNPAY', async () => {
     const server = fakeServer({ instructions: [instructionsOf({ transactionId: '690000000000000000000001', transactionVersion: 0, vnpayAvailable: false })] });
     await openDetail(server);

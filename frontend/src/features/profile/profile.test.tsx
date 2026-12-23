@@ -71,6 +71,21 @@ describe('US-04 profile page', () => {
     expect((screen.getByLabelText('Họ tên') as HTMLInputElement).value).toBe('Bản Nháp');
   });
 
+  it.each([
+    ['PHONE_ALREADY_EXISTS', 'phone', 'Số điện thoại đã tồn tại', /Không thể dùng số điện thoại này/],
+    ['EMAIL_ALREADY_EXISTS', 'email', 'Email đã tồn tại', /Không thể dùng email này/],
+  ])('Sửa lỗi chạy thử: 409 %s → báo trung tính đúng một lần, không lộ là đã có người dùng', async (code, field, serverText, expected) => {
+    vi.spyOn(profileApi, 'get').mockResolvedValue(profile);
+    vi.spyOn(profileApi, 'update').mockRejectedValue(new ApiError(serverText, 409, 'req-2', [{ field, message: serverText }], undefined, code));
+    renderPage();
+    await editName('Bản Nháp');
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận lưu' }));
+    expect(await screen.findAllByText(expected)).toHaveLength(1);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByText(/đã tồn tại/)).toBeNull();
+    expect(screen.queryByText(/Mã tra cứu/)).toBeNull();
+  });
+
   it('TC14: a 409 VERSION_CONFLICT keeps the draft and reloads only after a second confirmation', async () => {
     const get = vi.spyOn(profileApi, 'get').mockResolvedValueOnce(profile).mockResolvedValueOnce({ ...profile, fullName: 'Bản Mới Nhất', version: 5 });
     vi.spyOn(profileApi, 'update').mockRejectedValue(new ApiError('Tài khoản đã thay đổi.', 409, undefined, undefined, undefined, 'VERSION_CONFLICT'));

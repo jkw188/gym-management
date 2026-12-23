@@ -6,7 +6,7 @@ import { ApiError } from '../../api/client';
 import { useAccountId } from '../notifications/inbox-signals';
 import type { PaymentInstructions } from '../service-registrations/service-registrations.api';
 import { VnpayPayButton } from '../payments/VnpayPayButton';
-import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
+import { showVnpayButton, toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
 import { membershipsApi, type MyMembership } from './memberships.api';
 import { upgradesApi, type UpgradeInput, type UpgradeOption, type UpgradeQuote, type UpgradeResult } from './upgrades.api';
 
@@ -344,7 +344,9 @@ export function MembershipUpgradePage() {
           {result.transactionStatus === 'PENDING'
             ? <>
               <p>Chờ xác nhận thu – {formatVnd(result.amountDue)}</p>
-              <p>Gói hiện tại vẫn còn hiệu lực theo kỳ cũ. Gói mới chỉ được cấp sau khi quầy xác nhận đã thu đủ tiền.</p>
+              <p>Gói hiện tại vẫn còn hiệu lực theo kỳ cũ. {method === 'VNPAY'
+                ? 'Gói mới được cấp tự động khi VNPAY báo thanh toán thành công.'
+                : 'Gói mới chỉ được cấp sau khi quầy xác nhận đã thu đủ tiền.'}</p>
             </>
             : <p>Nâng cấp đã hoàn tất. Gói mới đã có trong danh sách gói của bạn.</p>}
           {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
@@ -355,7 +357,7 @@ export function MembershipUpgradePage() {
               {option.bankName} – {option.accountNumber} – {option.accountName}. Nội dung chuyển khoản: {option.transferContent}
             </p>)}
             {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
-            {guide.vnpayAvailable && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
+            {showVnpayButton(guide) && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
           </div>}
           <div className="jk-checkout-actions">
             <Link to="/member/memberships" className="jk-work-primary">Lịch sử giao dịch</Link>

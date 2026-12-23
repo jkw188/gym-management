@@ -3,7 +3,6 @@ import { SESSION_EXPIRED } from '../../api/client';
 import { useAuth } from './AuthProvider';
 import { roleNames, rolePaths } from './auth.routes';
 import type { RoleCode } from './auth.types';
-import { NotificationBell } from '../notifications/NotificationBell';
 import { Icon } from '../../components/Icon';
 import { HomePage } from '../home/HomePage';
 import { TrainerDashboard } from '../home/TrainerDashboard';
@@ -97,39 +96,4 @@ export function AccountInfoPage({ role }: { role: RoleCode }) {
       <div><dt>Vai trò</dt><dd>{roleNames[role]}</dd></div>
     </dl>
   </section>;
-}
-
-// Khối bên phải thanh header: Guest thấy "Đăng nhập" + "Đăng ký"; đã đăng nhập thấy chuông (member),
-// ô tên tài khoản (bấm vào mở trang thông tin tài khoản) và nút đăng xuất.
-export function HeaderAccount() {
-  const auth = useAuth();
-  if (auth.status === 'checking') return null;
-  if (!auth.user) return <div className="header-account">
-    <Link to="/login" className="header-link">Đăng nhập</Link>
-    <Link to="/register" className="button-link">Đăng ký</Link>
-  </div>;
-  const role = auth.user.roleCode;
-  // Admin/Staff xem thông tin ở /account (chỉ đọc); Member/PT dùng /profile (sửa được, có đổi mật khẩu).
-  const accountPath = role === 'ADMIN' || role === 'STAFF' ? `${rolePaths[role]}/account` : `${rolePaths[role]}/profile`;
-  // Chữ cái đầu của tên cuối (vd. "Lê Minh An" → "A") làm ảnh đại diện.
-  const initial = auth.user.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase() ?? '?';
-  return <div className="header-account">
-    <MemberNotificationBell />
-    <Link to={accountPath} className="account-chip" aria-label="Thông tin tài khoản" title="Thông tin tài khoản">
-      <span className="account-avatar" aria-hidden="true">{initial}</span>
-      {/* Tên và vai trò xếp hai dòng như bản thiết kế; aria-label của link đã đọc "Thông tin tài khoản". */}
-      <span className="account-text" aria-hidden="true">
-        <strong className="account-name">{auth.user.fullName}</strong>
-        <span className="account-role">{roleNames[role]}</span>
-      </span>
-    </Link>
-    <LogoutButton />
-  </div>;
-}
-
-// US-47: chuông thông báo nằm trên thanh điều hướng chung nên mọi trang của member đều thấy; role khác không hiện.
-export function MemberNotificationBell() {
-  const auth = useAuth();
-  if (auth.status !== 'authenticated' || auth.user?.roleCode !== 'MEMBER') return null;
-  return <NotificationBell />;
 }

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { formatVnd } from '../../utils/money';
+import { isValidPhone } from '../../utils/phone';
 import { cartApi, isOutcomeUnknown, type Cart } from '../cart/cart.api';
 import { myOrdersApi } from '../orders/my-orders.api';
 import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
@@ -34,6 +35,16 @@ function paymentStatusText(status: string): string {
   return status === 'SETTLED' ? 'Đã thanh toán' : 'Chưa thanh toán';
 }
 
+// Kiểm tra sơ bộ từng ô, trả về câu lỗi hoặc chuỗi rỗng. Server vẫn kiểm lại theo EN01-D01 (US-41-F01).
+function checkName(value: string): string {
+  const length = value.trim().length;
+  return length < NAME_MIN || length > NAME_MAX ? `Tên người nhận từ ${NAME_MIN} đến ${NAME_MAX} ký tự` : '';
+}
+function checkPhone(value: string): string {
+  if (!value.trim()) return 'Vui lòng nhập số điện thoại người nhận';
+  return isValidPhone(value.trim()) ? '' : 'Số điện thoại người nhận không hợp lệ';
+}
+
 export function CheckoutPage() {
   const [cart, setCart] = useState<Cart | null>(null);
   const [preview, setPreview] = useState<OrderPreview | null>(null);
@@ -49,6 +60,16 @@ export function CheckoutPage() {
   const vnpay = useVnpayRedirect();
   const [nameError, setNameError] = useState('');
   const [phoneError, setPhoneError] = useState('');
+
+  // Đang có lỗi mà gõ lại thì kiểm tra ngay, để lỗi mất đi khi đã đúng.
+  function changeName(value: string) {
+    setRecipientName(value);
+    if (nameError) setNameError(checkName(value));
+  }
+  function changePhone(value: string) {
+    setRecipientPhone(value);
+    if (phoneError) setPhoneError(checkPhone(value));
+  }
 
   // Lỗi của lệnh tạo đơn; failedCommand còn giữ khi chưa biết kết quả để "Thử lại" cùng key.
   const [alert, setAlert] = useState('');
@@ -107,8 +128,14 @@ export function CheckoutPage() {
         // Lỗi rõ ràng: bỏ lệnh cũ; tải lại giỏ + giá trước rồi mới báo, lần xác nhận sau là ý định mới với key mới.
         setFailedCommand(null);
         await load();
+        // Server chỉ rõ ô sai thì báo ngay dưới ô đó, không hiện câu chung "Dữ liệu không hợp lệ".
+        const details = failure instanceof ApiError ? failure.details ?? [] : [];
+        const nameDetail = details.find(detail => detail.field === 'recipientName' || detail.field === 'fullName');
+        const phoneDetail = details.find(detail => detail.field === 'recipientPhone' || detail.field === 'phone');
+        if (nameDetail) setNameError(nameDetail.message);
+        if (phoneDetail) setPhoneError(phoneDetail.message);
         const code = failure instanceof ApiError ? failure.code ?? '' : '';
-        setAlert(CHANGED_CODES.includes(code)
+        if (!nameDetail && !phoneDetail) setAlert(CHANGED_CODES.includes(code)
           ? 'Giá hoặc giỏ hàng đã thay đổi. Vui lòng xem lại giá mới rồi xác nhận lại.'
           : (failure as ApiError).message);
       }
@@ -122,19 +149,14 @@ export function CheckoutPage() {
     event.preventDefault();
     if (!cart || !preview || busyRef.current) return;
     // Kiểm tra TẤT CẢ các ô rồi mới dừng, để người dùng thấy hết lỗi trong một lần bấm.
-    // Đây chỉ là kiểm tra sơ bộ; server vẫn chuẩn hóa và kiểm số điện thoại theo EN01-D01 (US-41-F01).
-    const name = recipientName.trim();
-    const phone = recipientPhone.trim();
-    const nameMessage = name.length < NAME_MIN || name.length > NAME_MAX ? `Tên người nhận từ ${NAME_MIN} đến ${NAME_MAX} ký tự` : '';
-    let phoneMessage = '';
-    if (!phone) phoneMessage = 'Vui lòng nhập số điện thoại người nhận';
-    else if (!/^[+\d\s.()-]+$/.test(phone)) phoneMessage = 'Số điện thoại người nhận không hợp lệ';
+    const nameMessage = checkName(recipientName);
+    const phoneMessage = checkPhone(recipientPhone);
     setNameError(nameMessage);
     setPhoneError(phoneMessage);
     if (nameMessage || phoneMessage) return;
     void send({ key: crypto.randomUUID(), body: {
-      cartVersion: cart.version, quoteToken: preview.quoteToken, recipientName: name,
-      recipientPhone: phone, preferredPaymentMethod: toPreferredMethod(method),
+      cartVersion: cart.version, quoteToken: preview.quoteToken, recipientName: recipientName.trim(),
+      recipientPhone: recipientPhone.trim(), preferredPaymentMethod: toPreferredMethod(method),
     } });
   }
 
@@ -205,13 +227,15 @@ export function CheckoutPage() {
         <h2>Thông tin nhận tại quầy</h2>
         <form onSubmit={submit} noValidate>
           <label>Tên người nhận
-            <input value={recipientName} onChange={event => setRecipientName(event.target.value)} autoComplete="name" />
+            <input value={recipientName} onChange={event => changeName(event.target.value)} autoComplete="name"
+              onBlur={() => setNameError(checkName(recipientName))} aria-invalid={Boolean(nameError)} aria-describedby={nameError ? 'checkout-name-error' : undefined} />
           </label>
-          {nameError && <p className="form-error">{nameError}</p>}
+          {nameError && <p id="checkout-name-error" className="form-error">{nameError}</p>}
           <label>Số điện thoại người nhận
-            <input value={recipientPhone} onChange={event => setRecipientPhone(event.target.value)} autoComplete="tel" inputMode="tel" />
+            <input value={recipientPhone} onChange={event => changePhone(event.target.value)} autoComplete="tel" inputMode="tel"
+              onBlur={() => setPhoneError(checkPhone(recipientPhone))} aria-invalid={Boolean(phoneError)} aria-describedby={phoneError ? 'checkout-phone-error' : undefined} />
           </label>
-          {phoneError && <p className="form-error">{phoneError}</p>}
+          {phoneError && <p id="checkout-phone-error" className="form-error">{phoneError}</p>}
 
           <fieldset className="jk-payment-methods">
             <legend>Cách thanh toán dự kiến</legend>

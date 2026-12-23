@@ -5,7 +5,7 @@ import { StockIssuesPage } from "./features/stock/StockIssuesPage";
 import { StockAdjustmentsPage } from "./features/stock/StockAdjustmentsPage";
 // Tầng giao diện – khung chung: thông báo nổi, khung trang (AppLayout) và khai báo mọi route.
 import { FoundationStatus } from "./features/foundation/FoundationStatus";
-import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./features/auth/AuthProvider";
 import {
   AccountInfoPage,
@@ -65,6 +65,7 @@ import { TrainerPerformancePage } from "./features/reports/TrainerPerformancePag
 import { ReconciliationQueuePage } from "./features/payments/ReconciliationQueuePage";
 import { VnpayResultPage } from "./features/payments/VnpayResultPage";
 import { ChatbotPage, FloatingChatbot } from "./features/chatbot/ChatbotPage";
+import { NotFoundPage } from "./components/NotFoundPage";
 import { PageEffects } from "./components/PageEffects";
 
 export default function App() {
@@ -400,12 +401,7 @@ export default function App() {
               )}
               <Route
                 path="*"
-                element={
-                  <section>
-                    <h2>Không tìm thấy trang</h2>
-                    <Link to="/">Về trang chính</Link>
-                  </section>
-                }
+                element={<NotFoundPage />}
               />
             </Routes>
           </PageFrame>

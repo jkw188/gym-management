@@ -25,6 +25,13 @@ function validate(draft: Draft): Record<string, string> {
   return errors;
 }
 
+// Email/số điện thoại đã có người dùng: báo trung tính để không lộ dữ liệu của tài khoản khác,
+// giống cách trang đăng nhập và đăng ký đang làm.
+const IDENTIFIER_TAKEN: Record<string, { field: string; message: string }> = {
+  PHONE_ALREADY_EXISTS: { field: 'phone', message: 'Không thể dùng số điện thoại này. Hãy kiểm tra lại hoặc liên hệ quầy.' },
+  EMAIL_ALREADY_EXISTS: { field: 'email', message: 'Không thể dùng email này. Hãy kiểm tra lại hoặc liên hệ quầy.' },
+};
+
 export function ProfilePage({ role }: { role: RoleCode }) {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -95,7 +102,9 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     } catch (failure) {
       const problem = failure instanceof ApiError ? failure : new ApiError('Không thể lưu thông tin tài khoản.');
       setError(problem);
-      setFields(Object.fromEntries((problem.details ?? []).map(detail => [detail.field, detail.message])));
+      const taken = IDENTIFIER_TAKEN[problem.code ?? ''];
+      const details = taken ? [taken] : problem.details ?? [];
+      setFields(Object.fromEntries(details.map(detail => [detail.field, detail.message])));
     } finally { sending.current = false; setPending(false); setConfirming(false); }
   }
 
@@ -124,7 +133,8 @@ export function ProfilePage({ role }: { role: RoleCode }) {
           <div><label htmlFor="profile-address">Địa chỉ (tùy chọn)</label><input {...attributes('address')} maxLength={255} autoComplete="street-address" />{fieldError('address')}</div>
         </details>
       </fieldset>
-      {error && <div className="form-error" role="alert"><p>{error.message}</p>
+      {/* Lỗi đã hiện ngay dưới ô nhập thì không nhắc lại ở đây. */}
+      {error && !Object.keys(fields).some(name => name in draft) && <div className="form-error" role="alert"><p>{error.message}</p>
         {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
         {error.status === undefined && <><p>Chưa xác nhận được kết quả lưu. Hãy tải lại để xem dữ liệu thực tế trước khi sửa tiếp.</p>
           <button type="button" onClick={() => void load()}><Icon name="retry" label="Tải lại" /></button></>}

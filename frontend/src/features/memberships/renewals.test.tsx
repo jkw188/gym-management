@@ -196,7 +196,7 @@ describe('US-19 bước 3: gia hạn trên trang /member/memberships', () => {
   // US-68 bước 9: hướng dẫn thanh toán của yêu cầu gia hạn có vnpayAvailable → nút VNPAY (VnpayPayButton).
   it('US-68-TC05 (UI): gia hạn PENDING, hướng dẫn có vnpayAvailable=true → vùng kết quả có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
     handlers['GET /me/transactions/:id/payment-instructions'] = () => ({ transactionCode: code, amountDue: '300000',
-      preferredPaymentMethod: 'CASH', cashInstruction: 'Thanh toán tiền mặt tại quầy lễ tân.', vnpayAvailable: true, transactionVersion: 0 });
+      preferredPaymentMethod: 'TRANSFER', cashInstruction: 'Thanh toán tiền mặt tại quầy lễ tân.', vnpayAvailable: true, transactionVersion: 0 });
     const user = userEvent.setup();
     renderPage();
     await previewThenConfirm(user);

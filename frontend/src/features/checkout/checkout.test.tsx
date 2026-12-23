@@ -222,6 +222,30 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
     expect(creates(server)).toHaveLength(0);
   });
 
+  it('Sửa lỗi chạy thử: số điện thoại thiếu số → báo ngay khi rời ô, gõ đúng thì hết lỗi', async () => {
+    const server = fakeServer();
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient('Nguyễn Văn Nhận', '09123');
+    await userEvent.tab();
+    expect(await screen.findByText('Số điện thoại người nhận không hợp lệ')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Số điện thoại người nhận'), '45678');
+    expect(screen.queryByText('Số điện thoại người nhận không hợp lệ')).toBeNull();
+    expect(creates(server)).toHaveLength(0);
+  });
+
+  it('Sửa lỗi chạy thử: server trả 400 chỉ rõ ô số điện thoại → lỗi hiện dưới ô đó, không hiện câu chung', async () => {
+    const server = fakeServer({ creates: [json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ',
+      details: [{ field: 'phone', message: 'Số điện thoại không hợp lệ' }] } }, 400)] });
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient();
+    await userEvent.click(await confirmButton());
+    expect(await screen.findByText('Số điện thoại không hợp lệ')).toBeTruthy();
+    expect(screen.getByLabelText('Số điện thoại người nhận').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText('Dữ liệu không hợp lệ')).toBeNull();
+  });
+
   it('US-41-TC18: xác nhận gửi POST /me/orders đúng body và Idempotency-Key UUID v4; xong hiện mã đơn, trạng thái đơn và tiền tách riêng', async () => {
     const server = fakeServer();
     await renderApp(server);

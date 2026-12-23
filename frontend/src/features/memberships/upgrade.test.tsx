@@ -284,7 +284,7 @@ describe('US-20 bước 3: trang nâng cấp /member/memberships/:id/upgrade', (
   // US-68 bước 9: hướng dẫn thanh toán của đề nghị nâng cấp có vnpayAvailable → nút VNPAY (VnpayPayButton).
   it('US-68-TC05 (UI): nâng cấp PENDING, hướng dẫn có vnpayAvailable=true → vùng kết quả có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
     handlers['GET /me/transactions/:id/payment-instructions'] = () => ({ transactionCode: code, amountDue: '450000',
-      preferredPaymentMethod: 'CASH', cashInstruction: 'Thanh toán tiền mặt tại quầy lễ tân.', vnpayAvailable: true, transactionVersion: 0 });
+      preferredPaymentMethod: 'TRANSFER', cashInstruction: 'Thanh toán tiền mặt tại quầy lễ tân.', vnpayAvailable: true, transactionVersion: 0 });
     const user = userEvent.setup();
     renderPage();
     await quoteThenSubmit(user);
