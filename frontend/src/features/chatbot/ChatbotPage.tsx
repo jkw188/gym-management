@@ -416,10 +416,10 @@ function ChatWorkspace({ guest }: { guest: boolean }) {
     {error && <p role="alert">{error} <button type="button" className="chatbot-link-button" onClick={() => { setError(''); void refresh(); }}>Tải lại</button></p>}
     {paused && <p role="status" className="chatbot-paused">{PAUSED_TEXT}</p>}
     <div className="chatbot-toolbar">
-      <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(value => !value)}><Icon name="history" /> Lịch sử</button>
+      {!paused && <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(value => !value)}><Icon name="history" /> Lịch sử</button>}
       {id && <button type="button" onClick={() => select()}><Icon name="plus" /> Chat mới</button>}
     </div>
-    {historyOpen && <aside className="chatbot-history" aria-label="Lịch sử tư vấn">
+    {historyOpen && !paused && <aside className="chatbot-history" aria-label="Lịch sử tư vấn">
         {items === undefined && !error && <p role="status">Đang tải lịch sử…</p>}
         {items?.length === 0 && <p>Chưa có hội thoại.</p>}
         {!!items?.length && <ul>{items.map(item => <li key={item.id}>

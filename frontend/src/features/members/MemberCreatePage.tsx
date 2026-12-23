@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { membersApi, type LinkCandidate, type Member, type VerificationMethod } from './members.api';
 import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
 // Lỗi mạng (không có status) hoặc server báo chưa rõ kết quả: chưa biết lệnh đã chạy hay chưa, phải gửi lại cùng key.
 const isOutcomeUnknown = (error: ApiError) => error.status === undefined || error.code === 'OPERATION_OUTCOME_UNKNOWN';
@@ -197,13 +198,13 @@ export function MemberCreatePage() {
         {candidates?.length === 0 && <p>Không tìm thấy tài khoản</p>}
         {candidates && candidates.length > 0 && <ul>
           {candidates.map(candidate => <li key={candidate.id}>
-            {candidate.fullName} – {candidate.phone}{!candidate.canLink && ' (đã gắn hồ sơ khác hoặc là PT)'}{' '}
+            {candidate.fullName} – {localPhone(candidate.phone)}{!candidate.canLink && ' (đã gắn hồ sơ khác hoặc là PT)'}{' '}
             {/* Không chọn sẵn dù khớp: nhân viên phải tự bấm sau khi đối chiếu đúng người. */}
             <button type="button" disabled={!candidate.canLink} onClick={() => chooseAccount(candidate)}>Chọn tài khoản này</button>
           </li>)}
         </ul>}
         {selected && <div>
-          <p>Tài khoản đã chọn: {selected.fullName} – {selected.phone}</p>
+          <p>Tài khoản đã chọn: {selected.fullName} – {localPhone(selected.phone)}</p>
           <fieldset>
             <legend>Cách đối chiếu</legend>
             <label><input type="radio" name="verification-method" checked={method === 'IN_PERSON_ACCOUNT'}

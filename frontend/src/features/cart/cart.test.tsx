@@ -513,7 +513,7 @@ describe('US-40 bước 3: đổi tài khoản và lưu trữ trình duyệt', (
     render(<App />);
 
     expect(await screen.findByText('Hàng riêng của A')).toBeTruthy();
-    await userEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tài khoản' }));
     await userEvent.click(await button('Đăng xuất'));
     await waitFor(() => expect(screen.queryByText('Hàng riêng của A')).toBeNull());
 

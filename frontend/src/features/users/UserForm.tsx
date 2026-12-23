@@ -3,6 +3,7 @@ import { ApiError } from '../../api/client';
 import { usersApi, type UserAccount, type UserRole, type UpdateUserInput } from './users.api';
 import type { RoleCode } from '../auth/auth.types';
 import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
 interface Props {
   account?: UserAccount; roles: UserRole[]; onClose: () => void;
@@ -12,7 +13,7 @@ interface Props {
 
 export function UserForm({ account, roles, onClose, onSaved, onReload }: Props) {
   const [fullName, setFullName] = useState(account?.fullName ?? '');
-  const [phone, setPhone] = useState(account?.phone ?? '');
+  const [phone, setPhone] = useState(localPhone(account?.phone ?? ''));
   const [email, setEmail] = useState(account?.email ?? '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -44,7 +45,7 @@ export function UserForm({ account, roles, onClose, onSaved, onReload }: Props) 
       if (account) {
         const input: UpdateUserInput = { version: account.version };
         if (fullName !== account.fullName) input.fullName = fullName;
-        if (phone !== account.phone) input.phone = phone;
+        if (phone !== localPhone(account.phone)) input.phone = phone;
         if (email !== (account.email ?? '')) input.email = email.trim() ? email : null;
         // A form with no edits still uses the API's version-checked no-op contract.
         if (Object.keys(input).length === 1) input.fullName = fullName;

@@ -5,11 +5,12 @@ import { rolePaths } from '../auth/auth.routes';
 import type { RoleCode } from '../auth/auth.types';
 import { profileApi, type Profile } from './profile.api';
 import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
 interface Draft { fullName: string; phone: string; email: string; birthDate: string; address: string }
 
 const toDraft = (profile: Profile): Draft => ({
-  fullName: profile.fullName, phone: profile.phone, email: profile.email ?? '',
+  fullName: profile.fullName, phone: localPhone(profile.phone), email: profile.email ?? '',
   birthDate: profile.birthDate ?? '', address: profile.address ?? '',
 });
 const todayInVietnam = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
@@ -85,7 +86,9 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     sending.current = true; setPending(true); setError(null); setNotice('');
     try {
       const result = await profileApi.update({
-        version: profile.version, fullName: draft.fullName, phone: draft.phone,
+        version: profile.version, fullName: draft.fullName,
+        // Không sửa số thì gửi lại đúng số server đang lưu.
+        phone: draft.phone === localPhone(profile.phone) ? profile.phone : draft.phone,
         email: draft.email.trim() ? draft.email : null,
         birthDate: draft.birthDate || null,
         address: draft.address.trim() ? draft.address : null,
@@ -146,7 +149,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       </div>}
       {confirming ? <div className="user-actions" role="group" aria-label="Xác nhận lưu">
         <p>Lưu các thay đổi này?</p>
-        {(draft.phone.trim() !== profile.phone || draft.email.trim() !== (profile.email ?? '')) &&
+        {(draft.phone.trim() !== localPhone(profile.phone) || draft.email.trim() !== (profile.email ?? '')) &&
           <p>Nếu số điện thoại hoặc email thay đổi, bạn sẽ cần đăng nhập lại sau khi lưu.</p>}
         <button type="button" onClick={() => void save()} disabled={pending} autoFocus>{pending ? 'Đang lưu…' : 'Xác nhận lưu'}</button>
         <button type="button" className="secondary" onClick={() => setConfirming(false)} disabled={pending}>Hủy</button>

@@ -11,6 +11,7 @@ import { ordersApi, orderDate, orderMoney, orderStatus, paymentMethodLabel, tran
 import { OperationsRecordLink, useRecordId } from '../auth/OperationsRecordLink';
 import { OrderFulfillment } from './OrderFulfillment';
 import { OrderCancellation } from './OrderCancellation';
+import { localPhone } from '../../utils/phone';
 
 const initialQuery: OrderQuery = { channel: 'WEBSITE', status: 'PENDING', transactionStatus: '', q: '', memberId: '', fromDate: '', toDate: '', page: 1, limit: 20 };
 const messageOf = (error: unknown) => error instanceof Error ? error.message : 'Không thực hiện được yêu cầu';
@@ -100,7 +101,7 @@ function OrdersWorkspace({ orderId }: { orderId: string }) {
             <div><dt>Trạng thái đơn</dt><dd><StatusChip tone={orderTone(row.status)}>{orderStatus[row.status]}</StatusChip></dd></div>
             <div><dt>Thanh toán</dt><dd><StatusChip tone={txTone(row.transactionStatus)}>{row.transactionStatus ? transactionStatus[row.transactionStatus] : 'Cần đối chiếu'}</StatusChip></dd></div>
             <div><dt>Tổng tiền</dt><dd>{row.total !== null ? orderMoney(row.total) : 'Cần đối chiếu'}</dd></div>
-            <div><dt>Người nhận</dt><dd>{row.recipient.name}{row.recipient.phone ? ` · ${row.recipient.phone}` : ''}</dd></div>
+            <div><dt>Người nhận</dt><dd>{row.recipient.name}{row.recipient.phone ? ` · ${localPhone(row.recipient.phone)}` : ''}</dd></div>
             <div><dt>Điểm nhận</dt><dd>{row.pickupLocation}</dd></div>
             <div><dt>Hạn giữ hàng (VN)</dt><dd>{orderDate(row.reservationExpiresAt)}</dd></div>
             {row.paymentMethod && <div><dt>Cách trả</dt><dd>{paymentMethodLabel[row.paymentMethod]}</dd></div>}

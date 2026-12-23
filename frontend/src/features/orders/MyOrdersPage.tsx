@@ -14,6 +14,7 @@ import { OrderCancellation } from './OrderCancellation';
 import { showVnpayButton } from '../payments/useVnpayRedirect';
 import { VnpayPayButton } from '../payments/VnpayPayButton';
 import { orderDate } from './orders.api';
+import { localPhone } from '../../utils/phone';
 
 // US-42-F02, TC05: nhãn riêng cho từng lớp trạng thái để không nhầm "đã trả" với "đã nhận hàng".
 const ORDER_LABEL: Record<string, string> = { PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã chuẩn bị', COMPLETED: 'Đã nhận hàng', CANCELLED: 'Đã hủy' };
@@ -173,7 +174,7 @@ function OwnOrderDetailView({ id, onBack }: { id: string; onBack: () => void }) 
       {/* US-42-F03: snapshot lúc đặt – tên, giá, người nhận, quầy không đổi theo catalog/hồ sơ hiện tại. */}
       <ul>{order.items.map(item => <li key={item.id}>{item.name} · {formatVnd(item.unitPrice)} × {item.quantity} = {formatVnd(item.lineTotal)}</li>)}</ul>
       <p>Tổng: {moneyOrUnknown(order.total)}</p>
-      <p>Người nhận: {order.recipientName}{order.recipientPhone && ` · ${order.recipientPhone}`}</p>
+      <p>Người nhận: {order.recipientName}{order.recipientPhone && ` · ${localPhone(order.recipientPhone)}`}</p>
       <p>Quầy nhận hàng: {order.pickupLocation}</p>
       {/* US-42-F05: đã thu và còn hạn → chỉ nhắc đến quầy nhận hàng. */}
       {order.transactionStatus === 'SETTLED' && !order.expired && (order.status === 'PENDING' || order.status === 'CONFIRMED') &&

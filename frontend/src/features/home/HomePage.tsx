@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { servicesApi, type PublicPlan } from '../services/services.api';
+import { comparePlans } from '../services/plan-order';
 import { shopApi, type PublicPage, type PublicProduct } from '../shop/shop.api';
 import { AVAILABILITY_TEXT, ShopImage } from '../shop/ShopParts';
 import { classesApi, type PublicSession } from '../classes/classes.api';
@@ -88,7 +89,7 @@ export function HomePage() {
   useEffect(() => {
     let cancelled = false;
     servicesApi.list({ kind: planKind, q: '', minPrice: '', maxPrice: '', page: 1, limit: 3 })
-      .then(result => { if (!cancelled) setPlans(result.items); })
+      .then(result => { if (!cancelled) setPlans([...result.items].sort(comparePlans)); })
       .catch(() => { if (!cancelled) setPlans([]); });
     return () => { cancelled = true; };
   }, [planKind]);

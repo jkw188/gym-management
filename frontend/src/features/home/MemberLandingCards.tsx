@@ -6,7 +6,7 @@ import { membershipsApi, type MyMembership } from '../memberships/memberships.ap
 import { ptBookingsApi, type MyPtBooking } from '../pt-bookings/pt-bookings.api';
 import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
 
-const dateLabel = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+const dateLabel = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
 
 export function MemberLandingCards() {
   const [memberships, setMemberships] = useState<MyMembership[] | null>(); // undefined = đang tải, null = tải lỗi

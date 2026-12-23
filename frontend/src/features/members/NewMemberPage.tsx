@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { isMemberOutcomeUnknown, MemberAccountLink, memberErrorMessage, recoverMemberOperation } from './MemberAccountLink';
 import { membersApi, type Member, type MemberInput } from './members.api';
+import { localPhone } from '../../utils/phone';
 
 type Intent = { key: string; input: MemberInput };
 
@@ -67,7 +68,7 @@ export function NewMemberPage({ base, onCreated, onCancel }: { base?: string; on
       {duplicate && <p>Không gửi lại yêu cầu tạo. Vui lòng tra cứu hồ sơ có sẵn để tiếp tục phục vụ.</p>}
     </fieldset></form> : <>
       <dl><dt>Mã hội viên</dt><dd>{member.memberCode}</dd><dt>Họ tên</dt><dd>{member.fullName}</dd>
-        <dt>Số điện thoại</dt><dd>{member.phone}</dd><dt>Tài khoản</dt><dd>{member.accountId ? 'Đã liên kết' : 'Chưa liên kết'}</dd></dl>
+        <dt>Số điện thoại</dt><dd>{localPhone(member.phone)}</dd><dt>Tài khoản</dt><dd>{member.accountId ? 'Đã liên kết' : 'Chưa liên kết'}</dd></dl>
       {base ? <Link to={base + "/" + member.id}>Xem và chỉnh sửa hồ sơ</Link> : <a href={member.id}>Xem và chỉnh sửa hồ sơ</a>}
       {!member.accountId && <><h3>Liên kết tài khoản sau đối chiếu</h3>
         <MemberAccountLink key={member.version} member={member} onReloaded={setMember} onLinked={saved => {

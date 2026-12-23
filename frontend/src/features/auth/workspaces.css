@@ -1065,3 +1065,14 @@
 .notification-preview{display:block;overflow:hidden;color:#5a6f88;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
 
 .jk-empty-membership{display:grid;justify-items:start;gap:12px}
+
+/* Menu tài khoản mở từ avatar ở thanh trên. */
+.jk-account-menu{position:relative}
+.jk-member-quick .jk-account-toggle{display:grid;place-items:center;width:43px;height:43px;min-height:0;padding:7px;border:1px solid #a7d3fa67;border-radius:50%;background:#0c2946b0;box-shadow:none}
+.jk-workspace .jk-member-quick .jk-account-toggle{background:#fbfdffe8;border-color:#d7e8fa}
+.jk-member-quick .jk-account-toggle[aria-current=page]{outline:2px solid #537ed0}
+.jk-account-panel{position:absolute;z-index:30;top:calc(100% + 8px);right:0;display:grid;gap:4px;width:190px;padding:8px;border:1px solid #d7e8fa;border-radius:14px;background:#fff;box-shadow:0 12px 30px #1b365e2e}
+.jk-account-panel a{padding:9px 12px;border-radius:9px;color:#172e50;font-size:14px;font-weight:600;text-decoration:none}
+.jk-account-panel a:hover{background:#eaf2ff}
+.jk-account-panel button{width:100%;margin:0}
+@media(max-width:675px){.jk-member-quick .jk-account-toggle{width:35px;height:35px;padding:5px}}

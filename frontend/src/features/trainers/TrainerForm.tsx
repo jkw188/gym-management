@@ -3,6 +3,7 @@ import { ApiError } from '../../api/client';
 import { usersApi, type UsersPage } from '../users/users.api';
 import { blockerNames, TrainerBlockers } from './TrainerBlockers';
 import { trainersApi, type CreateTrainerInput, type Trainer, type TrainerStatus, type UpdateTrainerInput } from './trainers.api';
+import { localPhone } from '../../utils/phone';
 
 interface Props { initial?: Trainer; onClose: () => void; onSaved: () => void }
 interface PendingCommand { key: string; input: CreateTrainerInput | UpdateTrainerInput }
@@ -81,7 +82,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
   }
   return <section aria-label={trainer ? 'Sửa hồ sơ PT' : 'Tạo hồ sơ PT'}><h3>{trainer ? `Hồ sơ ${trainer.fullName}` : 'Tạo hồ sơ PT'}</h3>
     {trainer && <div className="gm-form-meta"><dl className="gm-facts">
-      <div><dt>Điện thoại</dt><dd>{trainer.phone}</dd></div>
+      <div><dt>Điện thoại</dt><dd>{localPhone(trainer.phone)}</dd></div>
       <div><dt>Email</dt><dd>{trainer.email || '—'}</dd></div>
       <div><dt>Tài khoản</dt><dd>{trainer.accountStatus} · {trainer.roleCode}</dd></div>
       <div><dt>Phiên bản</dt><dd>v{trainer.version}</dd></div>
@@ -102,7 +103,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
             <div className="gm-form-field gm-form-wide">
               <label htmlFor="trainer-account">Tài khoản PT *</label>
               <select id="trainer-account" value={accountId} required onChange={e => setAccountId(e.target.value)}>
-                <option value="">Chọn tài khoản</option>{accounts?.items.map(account => <option key={account.id} value={account.id}>{account.fullName} — {account.phone}</option>)}
+                <option value="">Chọn tài khoản</option>{accounts?.items.map(account => <option key={account.id} value={account.id}>{account.fullName} — {localPhone(account.phone)}</option>)}
               </select>
             </div>
             {/* Trạng thái rỗng phải nói rõ, không để ô chọn trống không giải thích. */}

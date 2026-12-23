@@ -40,6 +40,39 @@ const MENUS: Record<Exclude<RoleCode, OperationsRole>, { to: string; label: stri
   ],
 };
 
+// Bấm avatar mở menu tài khoản: hồ sơ, đổi mật khẩu, đăng xuất (Hội viên và PT).
+function AccountMenu({ home }: { home: string }) {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const onAccountPage = pathname === home + '/profile' || pathname === home + '/security';
+
+  // Chuyển trang, bấm ra ngoài hoặc bấm Esc thì đóng menu.
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    function onMouseDown(event: MouseEvent) {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) { if (event.key === 'Escape') setOpen(false); }
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => { document.removeEventListener('mousedown', onMouseDown); document.removeEventListener('keydown', onKeyDown); };
+  }, [open]);
+
+  return <div className="jk-account-menu" ref={wrapper}>
+    <button type="button" className="jk-account-toggle" aria-label="Tài khoản" aria-expanded={open}
+      aria-current={onAccountPage ? 'page' : undefined} onClick={() => setOpen(value => !value)}>
+      <img src="/images/jikang-account.webp" alt="" />
+    </button>
+    {open && <div className="jk-account-panel">
+      <Link to={home + '/profile'} onClick={() => setOpen(false)}>Hồ sơ</Link>
+      <Link to={home + '/security'} onClick={() => setOpen(false)}>Đổi mật khẩu</Link>
+      <LogoutButton className="secondary" />
+    </div>}
+  </div>;
+}
+
 function MemberLandingActions({ accountId, loadCartCount = true }: { accountId: string; loadCartCount?: boolean }) {
   const { pathname } = useLocation();
   const [quantity, setQuantity] = useState(0);
@@ -71,7 +104,7 @@ function MemberLandingActions({ accountId, loadCartCount = true }: { accountId: 
     <Link to="/member/cart" aria-current={pathname === "/member/cart" || pathname === "/member/checkout" ? "page" : undefined} aria-label={quantity ? "Giỏ hàng, " + quantity + " sản phẩm" : "Giỏ hàng"}>
       <img src="/images/jikang-cart.webp" alt="" />{quantity > 0 && <span className="jk-cart-count" aria-hidden="true">{quantity}</span>}
     </Link>
-    <Link to="/member/profile" aria-current={pathname === "/member/profile" || pathname === "/member/security" ? "page" : undefined} aria-label="Hồ sơ"><img src="/images/jikang-account.webp" alt="" /></Link>
+    <AccountMenu home="/member" />
   </div>;
 }
 
@@ -152,8 +185,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   // Admin và Nhân viên luôn dùng khung vận hành; PT luôn dùng khung làm việc riêng.
   if (role === 'ADMIN' || role === 'STAFF') return <OperationsLayout user={user} role={role}>{children}</OperationsLayout>;
   if (role === 'TRAINER') return <RoleWorkspace user={user} role={role}>{children}</RoleWorkspace>;
-  // Hội viên: trang con /member/... dùng khung làm việc; trang chủ, trang công khai và đường dẫn lạ (404) dùng khung công khai.
-  if (path.startsWith('/member/')) return <RoleWorkspace user={user} role={role}>{children}</RoleWorkspace>;
+  // Hội viên: trang con /member/... dùng khung làm việc; trang chủ, trang công khai khác và đường dẫn lạ (404) dùng khung công khai.
+  // Cửa hàng cũng dùng khung làm việc để hội viên không bị mất menu khi đi mua hàng.
+  if (path.startsWith('/member/') || matchesPage(path, '/shop')) return <RoleWorkspace user={user} role={role}>{children}</RoleWorkspace>;
   return <PublicLayout member={user}>{children}</PublicLayout>;
 }
 
@@ -206,8 +240,9 @@ function RoleWorkspace({ children, user, role }: { children: ReactNode; user: Au
           {MENUS[role].filter(item => workspaceLabels[item.to]).map(item => <NavLink key={item.to} to={item.to}
             aria-label={item.label}>{workspaceLabels[item.to]}</NavLink>)}
         </nav>
-        {role === 'MEMBER' ? <MemberLandingActions key={user.id} accountId={user.id} /> :
-          <div className="jk-member-quick"><Link to={profile} aria-current={matchesPage(pathname, profile) || pathname === home + '/security' ? 'page' : undefined} aria-label="Hồ sơ"><img src="/images/jikang-account.webp" alt="" /></Link></div>}
+        {/* Trang cửa hàng không tự tải giỏ (US-35-TC11); số trên giỏ cập nhật khi thêm hàng. */}
+        {role === 'MEMBER' ? <MemberLandingActions key={user.id} accountId={user.id} loadCartCount={!matchesPage(pathname, '/shop')} /> :
+          <div className="jk-member-quick"><AccountMenu home={home} /></div>}
       </div>
     </header>
     <main className="jk-workspace-main">{children}{onProfile && <LogoutButton className="secondary jk-workspace-logout" />}</main>

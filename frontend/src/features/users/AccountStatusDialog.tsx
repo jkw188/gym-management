@@ -4,6 +4,7 @@ import { usersApi, type ChangeStatusResult, type UserAccount } from './users.api
 import { Icon } from '../../components/Icon';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { localPhone } from '../../utils/phone';
 
 interface Props {
   id: string; ownAccount: boolean; onClose: () => void;
@@ -74,7 +75,7 @@ export function AccountStatusDialog({ id, ownAccount, onClose, onSaved, onUnauth
     {account && <>
       <div className="gm-form-meta"><dl className="gm-facts">
         <div><dt>Tài khoản</dt><dd>{account.fullName}</dd></div>
-        <div><dt>Số điện thoại</dt><dd>{account.phone}</dd></div>
+        <div><dt>Số điện thoại</dt><dd>{localPhone(account.phone)}</dd></div>
         <div><dt>Trạng thái hiện tại</dt><dd><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></dd></div>
         <div><dt>Phiên bản</dt><dd>v{account.version}</dd></div>
       </dl></div>

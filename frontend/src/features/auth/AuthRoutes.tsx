@@ -8,6 +8,7 @@ import { HomePage } from '../home/HomePage';
 import { TrainerDashboard } from '../home/TrainerDashboard';
 import { OperationsHome } from '../home/OperationsHome';
 import { OperationsBackLink } from './OperationsRecordLink';
+import { localPhone } from '../../utils/phone';
 
 export function AuthChecking() {
   const auth = useAuth();
@@ -91,7 +92,7 @@ export function AccountInfoPage({ role }: { role: RoleCode }) {
     </header>
     <dl className="gm-profile-facts">
       <div><dt>Họ tên</dt><dd>{user?.fullName}</dd></div>
-      <div><dt>Điện thoại</dt><dd>{user?.phone}</dd></div>
+      <div><dt>Điện thoại</dt><dd>{user && localPhone(user.phone)}</dd></div>
       <div><dt>Email</dt><dd>{user?.email || 'Chưa cập nhật'}</dd></div>
       <div><dt>Vai trò</dt><dd>{roleNames[role]}</dd></div>
     </dl>

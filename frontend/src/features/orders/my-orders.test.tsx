@@ -458,7 +458,7 @@ describe('US-42 bước 3: đổi tài khoản', () => {
     });
     await renderApp(fetcher);
     expect(await screen.findByRole('button', { name: `Xem ORD-${A_ID}` })).toBeTruthy();
-    await userEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tài khoản' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
     await waitFor(() => expect(screen.queryByText(`ORD-${A_ID}`)).toBeNull());
     // Đăng xuất xong: storage trình duyệt không còn dữ liệu đơn của A.
