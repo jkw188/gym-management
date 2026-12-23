@@ -45,6 +45,11 @@ describe('US-23 admin UI', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await screen.findByText('PT An');
   });
+  it('Sửa lỗi chạy thử: tài khoản đã có hồ sơ PT thì không chọn được', async () => {
+    render(<TrainerForm onClose={vi.fn()} onSaved={vi.fn()} />);
+    const used = await screen.findByRole('option', { name: /PT An.*đã có hồ sơ/ });
+    expect(used).toHaveProperty('disabled', true);
+  });
   it('creates using an existing active trainer account, trims specialty and prevents double submission', async () => {
     let finish!: (result: Trainer) => void;
     const create = vi.spyOn(trainersApi, 'create').mockReturnValue(new Promise(resolve => { finish = resolve; }));

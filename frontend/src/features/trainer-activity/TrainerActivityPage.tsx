@@ -11,6 +11,8 @@ import { ApiError, apiClient } from '../../api/client';
 import { useRecordId } from '../auth/OperationsRecordLink';
 import { BookingCorrectionForm } from './BookingCorrectionForm';
 import { formatAsOf } from '../pt-bookings/pt-booking-format';
+import { formatDay } from '../../utils/day';
+import { shortId } from '../../utils/labels';
 import { trainerActivityApi, type ActivityDetail, type ActivityFilter, type ActivityList, type ActivitySummary,
   type AttendanceSource, type BookingSource, type Page } from './trainer-activity.api';
 
@@ -122,8 +124,8 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
     {bookingId && sourceContent()}
     {!listError && <ReportMetrics loading={loading || !list} label="Tổng toàn bộ tập lọc" metrics={[
       { label: 'Tổng ca', value: list?.summary.shiftCount ?? '—', icon: 'calendar' },
-      { label: 'Đã ghi ra', value: list?.summary.attendanceClosed ?? '—', icon: 'clock' },
-      { label: 'Chưa chấm công', value: list?.summary.attendanceMissing ?? '—', icon: 'user' },
+      { label: 'Đã chấm công đủ', value: list?.summary.attendanceClosed ?? '—', icon: 'clock' },
+      { label: 'Ca chưa có chấm công', value: list?.summary.attendanceMissing ?? '—', icon: 'user' },
       { label: 'Buổi PT đã hoàn tất', value: list?.summary.completedCount ?? '—', icon: 'weights' },
     ]} />}
     <div className="gm-desk-list">
@@ -141,15 +143,15 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
     {listError && <div role="alert">{listError}<button onClick={() => setRevision(value => value + 1)}>Thử lại</button></div>}
     {infoOpen && list && <WorkspaceDialog title="Kỳ báo cáo và số liệu chi tiết" onClose={() => setInfoOpen(false)}>
       <dl className="gm-facts">
-        <div><dt>Kỳ báo cáo (VN)</dt><dd>{list.range.fromDate} – {list.range.toDate}</dd></div>
+        <div><dt>Kỳ báo cáo (VN)</dt><dd>{formatDay(list.range.fromDate)} – {formatDay(list.range.toDate)}</dd></div>
         <div><dt>Dữ liệu tại</dt><dd>{time(list.asOf)}</dd></div>
         <div><dt>Tổng ca</dt><dd>{list.summary.shiftCount}</dd></div>
-        <div><dt>Đã ghi ra (CLOSED)</dt><dd>{list.summary.attendanceClosed}</dd></div>
-        <div><dt>Đang mở (OPEN)</dt><dd>{list.summary.attendanceOpen}</dd></div>
-        <div><dt>Chưa chấm công (MISSING)</dt><dd>{list.summary.attendanceMissing}</dd></div>
+        <div><dt>Đã chấm công đủ (có giờ vào và ra)</dt><dd>{list.summary.attendanceClosed}</dd></div>
+        <div><dt>Đã vào, chưa ra</dt><dd>{list.summary.attendanceOpen}</dd></div>
+        <div><dt>Chưa có chấm công (tính cả ca đã hủy và ca chưa tới giờ)</dt><dd>{list.summary.attendanceMissing}</dd></div>
         <div><dt>Buổi PT hoàn tất / Tổng</dt><dd>{list.summary.completedCount} / {list.summary.bookingCount}</dd></div>
-        <div><dt>Chờ xác nhận (BOOKED) / Hủy</dt><dd>{list.summary.pendingCompletionCount} / {list.summary.cancelledCount}</dd></div>
-        <div className="gm-facts-wide"><dt>Tổng giờ thực tế (CLOSED hợp lệ)</dt><dd>{(list.summary.actualMinutesTotal / 60).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giờ ({list.summary.actualMinutesTotal} phút)</dd></div>
+        <div><dt>Chờ xác nhận / Hủy</dt><dd>{list.summary.pendingCompletionCount} / {list.summary.cancelledCount}</dd></div>
+        <div className="gm-facts-wide"><dt>Tổng giờ thực tế (ca chấm công đủ, hợp lệ)</dt><dd>{(list.summary.actualMinutesTotal / 60).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giờ ({list.summary.actualMinutesTotal} phút)</dd></div>
       </dl>
       <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>Lọc theo giờ bắt đầu ca và buổi PT, múi giờ Việt Nam. Mặc định 30 ngày gần nhất, tối đa 366 ngày.</p>
       <div className="jk-dialog-actions">
@@ -165,7 +167,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
         <thead><tr><th>Huấn luyện viên</th><th>Mã hồ sơ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody>{list?.items.map(trainer => <tr key={trainer.id}>
           <td>{trainer.displayName ?? 'Thiếu hồ sơ/tài khoản PT'}<Issues values={trainer.dataIssue} inline /></td>
-          <td><span className="gm-table-code" title={trainer.id}>{trainer.id}</span></td>
+          <td><span className="gm-table-code" title={trainer.id}>{shortId(trainer.id)}</span></td>
           <td><StatusChip tone={trainer.status === 'ACTIVE' ? 'good' : 'neutral'}>{trainer.status === 'ACTIVE' ? 'Hoạt động' : trainer.status === 'INACTIVE' ? 'Ngừng hoạt động' : trainer.status ?? 'Không có trạng thái'}</StatusChip></td>
           <td>{/^[a-f0-9]{24}$/i.test(trainer.id) && <button type="button" className="gm-row-link" aria-label={`Đối chiếu ${trainer.displayName ?? trainer.id}`} disabled={correctionLocked} onClick={() => {
             setSelected(trainer.id); setPages({ shiftPage: 1, bookingPage: 1 }); setSource(null);
@@ -184,8 +186,8 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
       <div ref={sources.listRef}>
       {detail && <>
         <dl className="gm-facts gm-facts-3">
-          <div><dt>Kỳ báo cáo (VN)</dt><dd>{detail.range.fromDate} – {detail.range.toDate}</dd></div>
-          <div><dt>Tổng ca / Đã ghi ra</dt><dd>{detail.summary.shiftCount} / {detail.summary.attendanceClosed}</dd></div>
+          <div><dt>Kỳ báo cáo (VN)</dt><dd>{formatDay(detail.range.fromDate)} – {formatDay(detail.range.toDate)}</dd></div>
+          <div><dt>Tổng ca / Đã chấm công đủ</dt><dd>{detail.summary.shiftCount} / {detail.summary.attendanceClosed}</dd></div>
           <div><dt>Giờ thực tế</dt><dd>{(detail.summary.actualMinutesTotal / 60).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} giờ</dd></div>
           <div><dt>Buổi PT hoàn tất / Tổng</dt><dd>{detail.summary.completedCount} / {detail.summary.bookingCount}</dd></div>
           <div><dt>Chờ xác nhận / Hủy</dt><dd>{detail.summary.pendingCompletionCount} / {detail.summary.cancelledCount}</dd></div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import type { RoleCode } from '../auth/auth.types';
 import { usersApi, type AccessRole, type ChangeStatusResult, type UserAccount } from './users.api';
+import { LAST_ADMIN_MESSAGE, useIsLastAdmin } from './last-admin';
 import { Icon } from '../../components/Icon';
 import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
 import { StatusChip } from '../../components/StatusChip';
@@ -65,14 +66,19 @@ export function AccountRoleDialog({ id, ownAccount, onClose, onSaved, onUnauthen
       const uncertain = !(failure instanceof ApiError) || failure.status === undefined || failure.status >= 500;
       setBlocked(uncertain || failure instanceof ApiError && failure.status === 409);
       const explanations: Record<string, string> = {
-        ROLE_IN_USE: 'Cần xử lý hồ sơ hội viên/PT liên kết qua module quản trị trước khi đổi vai trò.',
         LAST_ACTIVE_ADMIN: 'Cần giữ ít nhất một Admin đang hoạt động.',
         ROLE_NOT_CONFIGURED: 'Vai trò đích chưa được seed. Cần kiểm tra cấu hình.',
       };
+      if (failure instanceof ApiError && failure.code === 'ROLE_IN_USE') {
+        setError(`Tài khoản này đang gắn với hồ sơ hội viên hoặc hồ sơ PT nên không đổi vai trò được.${failure.requestId ? ` Mã tra cứu: ${failure.requestId}` : ''}`);
+        return;
+      }
       setError(`${uncertain ? 'Chưa xác định được kết quả thao tác. Hãy tải lại tài khoản hoặc đăng nhập lại trước khi quyết định gửi lại. ' : ''}${message(failure)} ${failure instanceof ApiError ? explanations[failure.code ?? ''] ?? '' : ''}${failure instanceof ApiError && failure.status === 409 ? ' Hãy tải lại để kiểm tra phiên bản và xác nhận lại.' : ''}`);
     } finally { busy.current = false; setPending(false); }
   }
 
+  // Admin cuối cùng: vẫn mở được để xem quyền, nhưng không đổi sang vai trò khác được.
+  const isLastAdmin = useIsLastAdmin(account);
   const permissions = [...new Map(roles.flatMap(role => role.permissions).map(permission => [permission.code, permission])).values()].sort((a, b) => a.code.localeCompare(b.code));
   const permPageSize = 6;
   const permTotalPages = Math.max(1, Math.ceil(permissions.length / permPageSize));
@@ -92,8 +98,9 @@ export function AccountRoleDialog({ id, ownAccount, onClose, onSaved, onUnauthen
             <div><dt>Trạng thái</dt><dd><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></dd></div>
           </dl></div>
           <p className="gm-form-note" style={{ marginBottom: 0 }}>Đổi vai trò sẽ thu hồi mọi phiên đăng nhập cũ. Tài khoản đã khóa vẫn giữ trạng thái khóa.</p>
-          {ownAccount && roleCode !== 'ADMIN' && <p role="alert" className="gm-form-alert" style={{ margin: 0 }}>Bạn đang tự hạ quyền Admin. Sau khi lưu, bạn sẽ cần đăng nhập lại bằng vai trò mới.</p>}
-          <fieldset disabled={loading || pending}>
+          {isLastAdmin && <p role="alert" className="gm-form-alert" style={{ margin: 0 }}>{LAST_ADMIN_MESSAGE}</p>}
+          {ownAccount && roleCode !== 'ADMIN' && !isLastAdmin && <p role="alert" className="gm-form-alert" style={{ margin: 0 }}>Bạn đang tự hạ quyền Admin. Sau khi lưu, bạn sẽ cần đăng nhập lại bằng vai trò mới.</p>}
+          <fieldset disabled={loading || pending || isLastAdmin}>
             <div className="gm-form-grid">
               <div className="gm-form-field gm-form-wide">
                 <label htmlFor="account-role-code">Vai trò đích *</label>
@@ -120,7 +127,7 @@ export function AccountRoleDialog({ id, ownAccount, onClose, onSaved, onUnauthen
                 <PuzzlerColGroup widths={['44%', ...roles.map(() => `${(56 / Math.max(1, roles.length)).toFixed(2)}%`)]} />
                 <thead><tr><th scope="col">Quyền</th>{roles.map(role => <th scope="col" key={role.code}>{role.name}</th>)}</tr></thead>
                 <tbody key={safePermPage}>{visiblePermissions.map(permission => <tr key={permission.code}>
-                  <td><strong>{permission.name}</strong><small className="jk-table-date">{permission.code}</small></td>
+                  <td><strong title={permission.code}>{permission.name}</strong></td>
                   {roles.map(role => {
                     const has = role.permissions.some(item => item.code === permission.code);
                     return <td key={role.code} style={{ textAlign: 'center', fontWeight: 700, color: has ? '#126040' : '#94a3b8' }}>{has ? '✓' : '—'}</td>;
@@ -138,7 +145,7 @@ export function AccountRoleDialog({ id, ownAccount, onClose, onSaved, onUnauthen
       <div className="jk-dialog-actions">
         <button type="button" className="secondary" disabled={pending} onClick={onClose}>Quay lại</button>
         <button type="button" className="secondary" title="Tải lại tài khoản và quyền" disabled={loading || pending} onClick={() => void reload()}><Icon name="retry" label="Tải lại tài khoản và quyền" /></button>
-        <button type="submit" disabled={loading || pending || blocked || !confirmed}>{pending ? 'Đang xử lý…' : 'Xác nhận phân quyền'}</button>
+        <button type="submit" disabled={loading || pending || blocked || !confirmed || isLastAdmin}>{pending ? 'Đang xử lý…' : 'Xác nhận phân quyền'}</button>
       </div>
     </form>}
     {!account && !loading && <div className="jk-dialog-actions">

@@ -46,6 +46,14 @@ describe('US-07 status confirmation', () => {
     expect(screen.getByText(/Hồ sơ, gói tập, lịch hẹn và đơn hàng vẫn được giữ nguyên/)).toBeDefined();
   });
 
+  it('Sửa lỗi chạy thử: Admin hoạt động cuối cùng thì khóa form ngay từ đầu, kèm lý do', async () => {
+    vi.spyOn(usersApi, 'countActiveAdmins').mockResolvedValue(1);
+    show();
+    expect((await screen.findByText(/Admin đang hoạt động cuối cùng/)).closest('[role="alert"]')).toBeTruthy();
+    expect((screen.getByLabelText(/^Lý do khóa/) as HTMLTextAreaElement).matches(':disabled')).toBe(true);
+    expect((screen.getByRole('button', { name: 'Xác nhận khóa' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('prevents duplicate submit and close while pending; does not update optimistically', async () => {
     let finish!: (result: ChangeStatusResult) => void;
     const submit = vi.spyOn(usersApi, 'changeStatus').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
@@ -55,7 +63,7 @@ describe('US-07 status confirmation', () => {
     expect(submit).toHaveBeenCalledTimes(1);
     expect((screen.getByRole('button', { name: 'Quay lại' }) as HTMLButtonElement).disabled).toBe(true);
     expect(callbacks.onSaved).not.toHaveBeenCalled();
-    expect(screen.getByText('Hoạt động', { selector: '.gm-chip' })).toBeDefined(); expect(screen.getByText('v4')).toBeDefined();
+    expect(screen.getByText('Hoạt động', { selector: '.gm-chip' })).toBeDefined();
     await act(async () => finish(locked));
     expect(callbacks.onSaved).toHaveBeenCalledWith(locked);
   });
@@ -83,7 +91,10 @@ describe('US-07 status confirmation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tải lại trạng thái' }));
     await screen.findByRole('button', { name: 'Xác nhận mở khóa' });
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Đã khóa', { selector: '.gm-chip' })).toBeDefined(); expect(screen.getByText('v5')).toBeDefined();
+    expect(screen.getByText('Đã khóa', { selector: '.gm-chip' })).toBeDefined();
+    // Giao diện không in phiên bản nữa: gửi lại thì lệnh phải mang version 5 vừa tải.
+    await fill(); fireEvent.click(screen.getByRole('button', { name: 'Xác nhận mở khóa' }));
+    await waitFor(() => expect(submit).toHaveBeenLastCalledWith(account.id, { status: 'ACTIVE', version: 5, reason }));
   });
 
   it('warns about self-lock; GET 401 after losing the response returns to login without refresh', async () => {
@@ -131,7 +142,7 @@ describe('US-07 status confirmation', () => {
     render(<MemoryRouter initialEntries={['/admin/users']}><AuthProvider><Routes>
       <Route path="/admin/users" element={<UsersPage />} /><Route path="/login" element={<h2>Đăng nhập lại</h2>} />
     </Routes></AuthProvider></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Khóa / Mở khóa Test Admin' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Khóa Test Admin' }));
     await fill();
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận khóa' }));
     await screen.findByRole('heading', { name: 'Đăng nhập lại' });

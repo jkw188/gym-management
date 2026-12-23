@@ -61,6 +61,16 @@ describe('US-08 TC16: role dialog and UsersPage', () => {
     expect(submit).toHaveBeenCalledExactlyOnceWith(account.id, { roleCode: 'STAFF', version: 4, reason });
   });
 
+  it('Sửa lỗi chạy thử: Admin hoạt động cuối cùng không đổi được vai trò; còn Admin khác thì đổi được', async () => {
+    const count = vi.spyOn(usersApi, 'countActiveAdmins').mockResolvedValue(1);
+    show();
+    await screen.findByText(/Admin đang hoạt động cuối cùng/);
+    expect((screen.getByLabelText('Vai trò đích *') as HTMLSelectElement).matches(':disabled')).toBe(true);
+    cleanup(); count.mockResolvedValue(2); show(); await fill();
+    expect(screen.queryByText(/Admin đang hoạt động cuối cùng/)).toBeNull();
+    expect(submitButton().disabled).toBe(false);
+  });
+
   it('blocks duplicate submit/close while waiting and updates only after 200', async () => {
     let finish!: (result: ChangeStatusResult) => void;
     const submit = vi.spyOn(usersApi, 'changeRole').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
@@ -77,7 +87,9 @@ describe('US-08 TC16: role dialog and UsersPage', () => {
   it.each(['VERSION_CONFLICT', 'LAST_ACTIVE_ADMIN', 'ROLE_IN_USE', 'ROLE_NOT_CONFIGURED'])('409 %s preserves draft and requires explicit reload/reconfirmation without retry', async code => {
     const submit = vi.spyOn(usersApi, 'changeRole').mockRejectedValue(new ApiError(code, 409, 'request-us08', undefined, undefined, code));
     show(); await fill(); fireEvent.click(submitButton());
-    await screen.findByText(new RegExp(`${code}.*request-us08`));
+    // ROLE_IN_USE hiện câu dễ hiểu thay cho câu của backend, vẫn kèm mã tra cứu.
+    const expectedText = code === 'ROLE_IN_USE' ? 'đang gắn với hồ sơ hội viên hoặc hồ sơ PT' : code;
+    await screen.findByText(new RegExp(`${expectedText}.*request-us08`));
     expect(submitButton().disabled).toBe(true);
     expect((screen.getByLabelText('Vai trò đích *') as HTMLSelectElement).value).toBe('STAFF');
     expect((screen.getByLabelText('Lý do đổi vai trò (10–500 ký tự) *') as HTMLTextAreaElement).value.trim()).toBe(reason);

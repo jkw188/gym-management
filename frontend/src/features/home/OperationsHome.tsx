@@ -8,7 +8,9 @@ import { servicesApi, type PublicPlan } from '../services/services.api';
 import { shopApi, type PublicProduct } from '../shop/shop.api';
 import { canRetry } from '../shop/ShopParts';
 
-const loadPlans = async () => (await servicesApi.list({ kind: '', q: '', minPrice: '', maxPrice: '', page: 1, limit: 3 })).items.slice(0, 3);
+// Xếp gói ngắn trước, gói dài sau (1 → 3 → 12 tháng) cho dễ so sánh.
+const loadPlans = async () => (await servicesApi.list({ kind: '', q: '', minPrice: '', maxPrice: '', page: 1, limit: 3 })).items.slice(0, 3)
+  .sort((a, b) => a.durationDays - b.durationDays);
 const loadProducts = async () => (await shopApi.listProducts({ q: '', categoryId: '', availability: '', limit: 4 })).items.slice(0, 4);
 const planPeriod = (plan: PublicPlan) => `${plan.kind === 'PT' ? `${plan.sessionsQuota} buổi · ` : ''}${plan.durationDays} ngày`;
 const greetingDate = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Ho_Chi_Minh' });

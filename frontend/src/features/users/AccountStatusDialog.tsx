@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, apiClient } from '../../api/client';
 import { usersApi, type ChangeStatusResult, type UserAccount } from './users.api';
+import { LAST_ADMIN_MESSAGE, useIsLastAdmin } from './last-admin';
 import { Icon } from '../../components/Icon';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
@@ -66,7 +67,9 @@ export function AccountStatusDialog({ id, ownAccount, onClose, onSaved, onUnauth
     } finally { busy.current = false; setPending(false); }
   }
 
+  const isLastAdmin = useIsLastAdmin(account);
   const locking = account?.status === 'ACTIVE';
+  const lastAdminBlocked = locking && isLastAdmin;
   const title = !account ? 'Khóa / Mở khóa tài khoản' : locking ? 'Khóa tài khoản' : 'Mở khóa tài khoản';
 
   return <WorkspaceDialog title={title} busy={pending} onClose={onClose}>
@@ -77,12 +80,12 @@ export function AccountStatusDialog({ id, ownAccount, onClose, onSaved, onUnauth
         <div><dt>Tài khoản</dt><dd>{account.fullName}</dd></div>
         <div><dt>Số điện thoại</dt><dd>{localPhone(account.phone)}</dd></div>
         <div><dt>Trạng thái hiện tại</dt><dd><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></dd></div>
-        <div><dt>Phiên bản</dt><dd>v{account.version}</dd></div>
       </dl></div>
       <p className="gm-form-note">Thao tác chỉ thay đổi quyền truy cập. Hồ sơ, gói tập, lịch hẹn và đơn hàng vẫn được giữ nguyên.</p>
-      {ownAccount && locking && <p role="alert" className="gm-form-alert" style={{ marginBottom: 10 }}>Bạn đang tự khóa tài khoản của mình. Sau khi xác nhận, bạn sẽ mất quyền truy cập và cần Admin khác mở khóa.</p>}
+      {lastAdminBlocked && <p role="alert" className="gm-form-alert" style={{ marginBottom: 10 }}>{LAST_ADMIN_MESSAGE}</p>}
+      {ownAccount && locking && !lastAdminBlocked && <p role="alert" className="gm-form-alert" style={{ marginBottom: 10 }}>Bạn đang tự khóa tài khoản của mình. Sau khi xác nhận, bạn sẽ mất quyền truy cập và cần Admin khác mở khóa.</p>}
       <form onSubmit={submit}>
-        <fieldset disabled={pending || loading}>
+        <fieldset disabled={pending || loading || lastAdminBlocked}>
           <div className="gm-form-grid">
             <div className="gm-form-field gm-form-wide">
               <label htmlFor="account-status-reason">Lý do {locking ? 'khóa' : 'mở khóa'} (10–500 ký tự) *</label>
@@ -90,14 +93,14 @@ export function AccountStatusDialog({ id, ownAccount, onClose, onSaved, onUnauth
             </div>
             <div className="gm-form-field gm-form-wide">
               <label className="account-status-confirm"><input type="checkbox" checked={confirmed} disabled={blocked} onChange={event => setConfirmed(event.target.checked)} />
-                Tôi xác nhận {locking ? 'khóa' : 'mở khóa'} tài khoản{ownAccount && locking ? ' của mình và mất quyền truy cập' : ''}.</label>
+                Tôi xác nhận {locking ? 'khóa' : 'mở khóa'} tài khoản {ownAccount && locking ? 'của mình và mất quyền truy cập' : account.fullName}.</label>
             </div>
           </div>
         </fieldset>
         <div className="jk-dialog-actions">
           <button type="button" className="secondary" disabled={pending} onClick={onClose}>Quay lại</button>
           <button type="button" className="secondary" title="Tải lại trạng thái" disabled={pending || loading} onClick={() => void reload()}><Icon name="retry" label="Tải lại trạng thái" /></button>
-          <button type="submit" className={locking ? 'danger' : 'gm-primary'} disabled={pending || loading || blocked || !confirmed}>
+          <button type="submit" className={locking ? 'danger' : 'gm-primary'} disabled={pending || loading || blocked || !confirmed || lastAdminBlocked}>
             {pending ? 'Đang xử lý…' : locking ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
           </button>
         </div>

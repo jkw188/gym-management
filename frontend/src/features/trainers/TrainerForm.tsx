@@ -24,6 +24,8 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
   const [error, setError] = useState<ApiError | null>(null);
   const [unknown, setUnknown] = useState(false);
   const [showBlockers, setShowBlockers] = useState(false);
+  // Tài khoản đã có hồ sơ PT: vẫn hiện trong danh sách nhưng không chọn được, kèm lý do.
+  const [usedAccounts, setUsedAccounts] = useState<string[]>([]);
   const command = useRef<PendingCommand | null>(null);
   const busy = useRef(false);
   useEffect(() => {
@@ -35,6 +37,25 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
       .finally(() => { if (!controller.signal.aborted) setAccountLoading(false); });
     return () => controller.abort();
   }, [trainer, search, accountPage, accountRevision]);
+
+  useEffect(() => {
+    if (trainer) return;
+    const controller = new AbortController();
+    async function loadUsedAccounts() {
+      const used: string[] = [];
+      let page = 1;
+      let totalPages = 1;
+      while (page <= totalPages) {
+        const result = await trainersApi.list({ page, limit: 100 }, controller.signal);
+        used.push(...result.items.map(item => item.accountId));
+        totalPages = result.totalPages;
+        page++;
+      }
+      if (!controller.signal.aborted) setUsedAccounts(used);
+    }
+    loadUsedAccounts().catch(() => { /* Không tải được thì vẫn chọn được; backend báo nếu tài khoản đã có hồ sơ. */ });
+    return () => controller.abort();
+  }, [trainer]);
 
   async function send(savedCommand: PendingCommand) {
     if (busy.current) return;
@@ -84,8 +105,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
     {trainer && <div className="gm-form-meta"><dl className="gm-facts">
       <div><dt>Điện thoại</dt><dd>{localPhone(trainer.phone)}</dd></div>
       <div><dt>Email</dt><dd>{trainer.email || '—'}</dd></div>
-      <div><dt>Tài khoản</dt><dd>{trainer.accountStatus} · {trainer.roleCode}</dd></div>
-      <div><dt>Phiên bản</dt><dd>v{trainer.version}</dd></div>
+      <div><dt>Tài khoản</dt><dd>{trainer.accountStatus === 'ACTIVE' ? 'Hoạt động' : trainer.accountStatus === 'LOCKED' ? 'Đã khóa' : 'Không tìm thấy tài khoản'}</dd></div>
     </dl></div>}
     <form onSubmit={submit}><fieldset disabled={pending || unknown}>
       <div className="gm-form-grid">
@@ -103,7 +123,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
             <div className="gm-form-field gm-form-wide">
               <label htmlFor="trainer-account">Tài khoản PT *</label>
               <select id="trainer-account" value={accountId} required onChange={e => setAccountId(e.target.value)}>
-                <option value="">Chọn tài khoản</option>{accounts?.items.map(account => <option key={account.id} value={account.id}>{account.fullName} — {localPhone(account.phone)}</option>)}
+                <option value="">Chọn tài khoản</option>{accounts?.items.map(account => <option key={account.id} value={account.id} disabled={usedAccounts.includes(account.id)}>{account.fullName} — {localPhone(account.phone)}{usedAccounts.includes(account.id) ? ' (đã có hồ sơ)' : ''}</option>)}
               </select>
             </div>
             {/* Trạng thái rỗng phải nói rõ, không để ô chọn trống không giải thích. */}

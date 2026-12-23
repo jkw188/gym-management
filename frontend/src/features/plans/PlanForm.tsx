@@ -1,3 +1,4 @@
+import { priceInputProps } from '../../utils/price-input';
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { findCreatedPlan, plansApi, type CatalogStatus, type Plan, type PlanInput } from './plans.api';
@@ -67,7 +68,7 @@ export function PlanForm({ initial, onClose, onSaved }: { initial?: Plan; onClos
           <option value="GYM">GYM</option><option value="PT">PT</option></select></div>
         <div className="gm-form-field gm-form-wide"><label htmlFor="plan-name">Tên gói *</label><input id="plan-name" value={draft.name} required minLength={2} maxLength={120} {...fieldProps('name')} onChange={e => change('name', e.target.value)} />{fieldError('name')}</div>
         <div className="gm-form-field"><label htmlFor="plan-duration">Thời hạn (ngày) *</label><input id="plan-duration" type="number" min={1} max={3650} step={1} required value={draft.durationDays} {...fieldProps('durationDays')} onChange={e => change('durationDays', e.target.valueAsNumber)} />{fieldError('durationDays')}</div>
-        <div className="gm-form-field"><label htmlFor="plan-price">Giá (VND) *</label><input id="plan-price" inputMode="numeric" pattern="0*[0-9]{1,12}" required value={draft.price} {...fieldProps('price')} onChange={e => change('price', e.target.value)} />{fieldError('price')}</div>
+        <div className="gm-form-field"><label htmlFor="plan-price">Giá (VND) *</label><input id="plan-price" inputMode="numeric" pattern="0*[0-9]{1,12}" {...priceInputProps} required value={draft.price} {...fieldProps('price')} onChange={e => change('price', e.target.value)} />{fieldError('price')}</div>
         {draft.kind === 'PT' && <div className="gm-form-field"><label htmlFor="plan-quota">Số buổi PT *</label><input id="plan-quota" type="number" min={1} max={10000} step={1} required value={draft.sessionsQuota} {...fieldProps('sessionsQuota')} onChange={e => change('sessionsQuota', e.target.valueAsNumber)} />{fieldError('sessionsQuota')}</div>}
         {plan && <div className="gm-form-field"><label htmlFor="plan-status">Trạng thái gói</label><select id="plan-status" value={status} onChange={e => setStatus(e.target.value as CatalogStatus)}><option value="ACTIVE">Đang bán</option><option value="INACTIVE">Ngừng bán</option></select></div>}
         <div className="gm-form-field gm-form-wide"><label htmlFor="plan-benefits">Quyền lợi *</label><textarea id="plan-benefits" required maxLength={1000} value={draft.benefits} {...fieldProps('benefits')} onChange={e => change('benefits', e.target.value)} />{fieldError('benefits')}</div>

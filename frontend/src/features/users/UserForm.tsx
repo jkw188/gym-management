@@ -35,7 +35,7 @@ export function UserForm({ account, roles, onClose, onSaved, onReload }: Props) 
     if (!account) {
       if (Array.from(password).length < 12 || Array.from(password).length > 128) errors.password = 'Mật khẩu phải từ 12 đến 128 ký tự.';
       if (confirmPassword !== password) errors.confirmPassword = 'Xác nhận mật khẩu không khớp.';
-      if (!roles.some(role => role.code === roleCode)) errors.roleCode = 'Chọn vai trò đã được cấu hình.';
+      if (!roles.some(role => role.code === roleCode)) errors.roleCode = 'Vui lòng chọn vai trò.';
     }
     setFields(errors);
     if (Object.keys(errors).length) return;
@@ -70,7 +70,6 @@ export function UserForm({ account, roles, onClose, onSaved, onReload }: Props) 
     {account && <div className="gm-form-meta"><dl className="gm-facts">
       <div><dt>Vai trò</dt><dd>{account.roleName}</dd></div>
       <div><dt>Trạng thái</dt><dd>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</dd></div>
-      <div><dt>Phiên bản</dt><dd>{account.version}</dd></div>
       <div><dt>Cập nhật</dt><dd>{new Date(account.updatedAt).toLocaleString('vi-VN')}</dd></div>
     </dl></div>}
     <form onSubmit={event => void submit(event)} noValidate aria-busy={pending}>
@@ -88,7 +87,9 @@ export function UserForm({ account, roles, onClose, onSaved, onReload }: Props) 
           </>}
         </div>
       </fieldset>
-      {error && <div className="gm-form-alert" role="alert"><p>{error.message}</p>
+      {error && <div className="gm-form-alert" role="alert">
+        {/* Lỗi đã hiện ngay dưới ô nhập thì không lặp lại câu đó ở đây. */}
+        {!error.details?.some(detail => detail.message === error.message) && <p>{error.message}</p>}
         {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
         {!account && error.status === undefined && <p>Yêu cầu có thể đã được xử lý. Hãy đóng form và tìm theo số điện thoại trước khi thử tạo lại.</p>}
         {error.code === 'VERSION_CONFLICT' && <>

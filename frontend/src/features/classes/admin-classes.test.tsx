@@ -30,7 +30,7 @@ describe('US-66 admin UI', () => {
   it('filters, shows VN time, handles empty/error and reloads without stale data', async () => {
     render(<AdminClassesPage />);
     await screen.findByRole('button', { name: 'Chi tiết Yoga sáng' });
-    expect(screen.getByText('2035-11-16')).toBeDefined();
+    expect(screen.getByText('16/11/2035')).toBeDefined();
     expect(screen.getByText('08:00 – 08:45')).toBeDefined();
     await userEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
     await screen.findByLabelText('Lọc trạng thái lớp');
@@ -81,6 +81,22 @@ describe('US-66 admin UI', () => {
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ operation: 'PUBLIC_SESSION_UPDATE', id: row.id, input: expect.objectContaining({ version: 2 }) }));
     fireEvent.change(screen.getByLabelText('Giờ bắt đầu *'), { target: { value: '09:00' } });
     expect(screen.getByRole('checkbox')).toHaveProperty('checked', false); expect(screen.queryByText('PT bận lịch đặt riêng.')).toBeNull();
+  });
+  it('Sửa lỗi chạy thử: PT bận thì lưu nháp phải tích xác nhận, và hộp Công bố báo trước rồi khóa nút', async () => {
+    vi.spyOn(adminClassesApi, 'preview').mockResolvedValue({ startAt: row.startAt, endAt: row.endAt, conflictCodes: ['BOOKING_CONFLICT'] });
+    const submit = vi.fn();
+    render(<ClassForm initial={row} subjects={subjects} disabled={false} onSubmit={submit} onClose={vi.fn()} />);
+    await screen.findByText(/Khung giờ này đang vướng lịch/);
+    expect(screen.getByRole('button', { name: 'Lưu thay đổi lớp' })).toHaveProperty('disabled', true);
+    await userEvent.click(screen.getByLabelText('Tôi vẫn muốn lưu nháp'));
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi lớp' }));
+    expect(submit).toHaveBeenCalledTimes(1);
+    cleanup();
+    render(<AdminClassesPage />); await screen.findByText('Yoga sáng');
+    await userEvent.click(screen.getByRole('button', { name: 'Công bố Yoga sáng' }));
+    await screen.findByText(/Chưa công bố được lớp này/);
+    expect(screen.getByRole('button', { name: 'Xác nhận công bố' })).toHaveProperty('disabled', true);
+    expect(adminClassesApi.preview).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: row.id, startAt: '2035-11-16T08:00:00+07:00' }));
   });
   it('publishes using fresh detail/version; unknown outcome retains exact key/payload and permits lookup', async () => {
     vi.mocked(adminClassesApi.detail).mockResolvedValue({ ...row, version: 3 });

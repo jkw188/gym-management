@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError } from '../../api/client';
-import { addDays, mondayOf, vietnamDate, vietnamTime } from '../shifts/shift-time';
+import { formatDay } from '../../utils/day';
+import { addDays, mondayOf, toVietnamIso, vietnamDate, vietnamTime } from '../shifts/shift-time';
 import { adminClassesApi, type AdminClass, type AdminClassPage, type ClassCommand, type ClassQuery } from './admin-classes.api';
 import { classesApi, type Subject } from './classes.api';
 import { invalidateClasses, subscribeClassChanges } from './class-signals';
@@ -15,7 +16,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { Icon } from '../../components/Icon';
 
 const statuses = { DRAFT: 'Nháp', PUBLISHED: 'Đã công bố', CANCELLED: 'Đã hủy' };
-const time = (value: string) => `${vietnamDate(new Date(value))} ${vietnamTime(value)}`;
+const time = (value: string) => `${formatDay(vietnamDate(new Date(value)))} ${vietnamTime(value)}`;
 export function AdminClassesPage() {
   const [query, setQuery] = useState<ClassQuery>(() => ({ fromDate: mondayOf(new Date()), toDate: addDays(mondayOf(new Date()), 6), page: 1 }));
   const [q, setQ] = useState('');
@@ -29,6 +30,7 @@ export function AdminClassesPage() {
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<AdminClass | 'new'>();
   const [selected, setSelected] = useState<{ row: AdminClass; action: 'publish' | 'cancel' | 'detail' }>();
+  const [publishConflicts, setPublishConflicts] = useState<string[]>([]);
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState(false);
@@ -48,6 +50,18 @@ export function AdminClassesPage() {
     return () => controller.abort();
   }, [query, revision, ready, limit]);
   useEffect(() => () => { openingRound.current++; }, []);
+  // Mở hộp Công bố thì kiểm tra lịch bận của PT ngay, để báo trước khi bấm xác nhận.
+  useEffect(() => {
+    setPublishConflicts([]);
+    if (selected?.action !== 'publish') return;
+    let active = true;
+    const { id, title, trainerId, subjectCode, location, startAt, endAt } = selected.row;
+    const vietnamIso = (value: string) => toVietnamIso(vietnamDate(new Date(value)), vietnamTime(value));
+    adminClassesApi.preview({ sessionId: id, title, trainerId, subjectCode, location, startAt: vietnamIso(startAt), endAt: vietnamIso(endAt) })
+      .then(result => { if (active) setPublishConflicts(result.conflictCodes); })
+      .catch(() => { /* Không kiểm tra trước được thì backend vẫn kiểm lại khi công bố. */ });
+    return () => { active = false; };
+  }, [selected]);
   function saved() {
     command.current = undefined; setUnknown(false); setEditing(undefined); setSelected(undefined); setReason('');
     setCommandError(undefined); setNotice('Đã lưu lớp. Lịch công khai và giờ trống sẽ được tải lại.'); invalidateClasses();
@@ -125,7 +139,7 @@ export function AdminClassesPage() {
             <PuzzlerColGroup widths={['15%', '10%', '13%', '9%', '10%', '12%', '14%', '17%']} />
             <thead><tr><th>Tên lớp</th><th>Bộ môn</th><th>Huấn luyện viên</th><th>Ngày</th><th>Giờ</th><th>Địa điểm</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
             <tbody>{data?.items.map(row => <tr key={row.id}><td>{row.title}</td><td>{row.subjectLabel}</td><td>{row.trainerName ?? 'Chưa có tên'}</td>
-            <td style={{ whiteSpace: 'nowrap' }}>{vietnamDate(new Date(row.startAt))}</td><td style={{ whiteSpace: 'nowrap' }}>{vietnamTime(row.startAt)} – {vietnamTime(row.endAt)}</td><td>{row.location}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{formatDay(vietnamDate(new Date(row.startAt)))}</td><td style={{ whiteSpace: 'nowrap' }}>{vietnamTime(row.startAt)} – {vietnamTime(row.endAt)}</td><td>{row.location}</td>
             <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}><StatusChip tone={row.status === 'PUBLISHED' ? 'good' : row.status === 'CANCELLED' ? 'bad' : 'warn'}>{statuses[row.status]}</StatusChip>{row.ended && <StatusChip tone="neutral">Đã kết thúc</StatusChip>}</span></td>
             <td><div className="gm-row-actions"><button type="button" className="gm-row-link" aria-label={`Chi tiết ${row.title}`} disabled={blocked || Boolean(selected)} onClick={() => void open(row.id, 'detail')}>Xem <Icon name="next" /></button>
               {row.status !== 'CANCELLED' && new Date(row.startAt) > new Date() && <>
@@ -155,10 +169,14 @@ export function AdminClassesPage() {
         {selected.row.cancelledAt && <div className="gm-facts-wide"><dt>Hủy lúc / lý do</dt><dd>{time(selected.row.cancelledAt)} · {selected.row.cancellationReason}</dd></div>}
       </dl>
       {selected.action === 'publish' && <p style={{ marginTop: 12 }}>Công bố lớp này cho mọi người và chặn giờ PT tương ứng. {selected.row.subjectCode === 'OTHER' && 'Hãy kiểm tra bộ môn Khác trước khi công bố.'}</p>}
+      {selected.action === 'publish' && publishConflicts.length > 0 && <div role="alert" className="gm-form-alert" style={{ marginTop: 12 }}>
+        {publishConflicts.map(code => <p key={code}>{classConflictLabels[code] ?? code}</p>)}
+        <p>Chưa công bố được lớp này. Hãy đóng hộp rồi bấm Sửa để đổi giờ hoặc đổi huấn luyện viên.</p>
+      </div>}
       {selected.action === 'cancel' && <div style={{ marginTop: 12 }}><label htmlFor="class-cancel-reason">Lý do hủy (10–500 ký tự)</label><textarea id="class-cancel-reason" style={{ width: '100%', marginTop: 4 }} disabled={blocked} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></div>}
       <div className="jk-dialog-actions">
         <button type="button" className="secondary" disabled={blocked} onClick={() => { setSelected(undefined); setCommandError(undefined); }}>Đóng</button>
-        {selected.action === 'publish' && <button type="button" className="gm-primary" disabled={blocked} onClick={() => submit({ operation: 'PUBLIC_SESSION_PUBLISH', id: selected.row.id, input: { version: selected.row.version } })}>Xác nhận công bố</button>}
+        {selected.action === 'publish' && <button type="button" className="gm-primary" disabled={blocked || publishConflicts.length > 0} onClick={() => submit({ operation: 'PUBLIC_SESSION_PUBLISH', id: selected.row.id, input: { version: selected.row.version } })}>Xác nhận công bố</button>}
         {selected.action === 'cancel' && <button type="button" className="danger" disabled={blocked || reason.trim().length < 10} onClick={() => submit({ operation: 'PUBLIC_SESSION_CANCEL', id: selected.row.id, input: { version: selected.row.version, reason: reason.trim() } })}>Xác nhận hủy lớp</button>}
       </div>
     </WorkspaceDialog>}

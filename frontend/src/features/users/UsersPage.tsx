@@ -5,7 +5,7 @@ import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, apiClient } from '../../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { roleNames } from '../auth/auth.routes';
@@ -22,9 +22,12 @@ type Editor = { mode: 'create' } | { mode: 'edit'; id: string; account?: UserAcc
 export function UsersPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [query, setQuery] = useState<UsersQuery>({ page: 1, limit: 20 });
+  // Mở trang bằng link có ?q=… thì tìm sẵn theo chữ đó. Khi gõ tìm thì KHÔNG ghi lên URL vì có thể là số điện thoại, email.
+  const [searchParams] = useSearchParams();
+  const linkSearch = (searchParams.get('q') ?? '').trim().slice(0, 120);
+  const [query, setQuery] = useState<UsersQuery>({ page: 1, limit: 20, ...(linkSearch && { q: linkSearch }) });
   const { listRef, limit, ready } = useViewportList(() => setQuery(current => current.page === 1 ? current : { ...current, page: 1 }), { rowHeight: 42, headerHeight: 39 });
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(linkSearch);
   const [roleCode, setRoleCode] = useState('');
   const [status, setStatus] = useState('');
   const [draftLimit, setDraftLimit] = useState(query.limit);
@@ -97,7 +100,7 @@ export function UsersPage() {
         ...(account.email ? { email: account.email } : {}), roleCode: account.roleCode });
     }
     setEditor(null);
-    setNotice(`${created ? 'Đã tạo' : 'Đã lưu'} tài khoản ${account.id}.`);
+    setNotice(`${created ? 'Đã tạo' : 'Đã lưu'} tài khoản ${account.fullName}.`);
     setRevision(value => value + 1);
   }
 
@@ -114,7 +117,7 @@ export function UsersPage() {
       onSaved={result => {
         if (result.reauthenticationRequired) { apiClient.requireLogin(); navigate('/login', { replace: true }); return; }
         setRoleTarget(undefined);
-        setNotice(result.changed ? `Đã phân quyền ${result.user.roleName} cho tài khoản ${result.user.id}. Các phiên cũ đã mất hiệu lực.` : 'Vai trò đã đúng, không có thay đổi.');
+        setNotice(result.changed ? `Đã phân quyền ${result.user.roleName} cho tài khoản ${result.user.fullName}. Các phiên cũ đã mất hiệu lực.` : 'Vai trò đã đúng, không có thay đổi.');
         setData(current => current ? { ...current, items: current.items.map(item => item.id === result.user.id ? result.user : item) } : null);
         setRevision(value => value + 1);
       }} />}
@@ -124,7 +127,7 @@ export function UsersPage() {
       onSaved={result => {
         if (result.reauthenticationRequired) { apiClient.requireLogin(); navigate('/login', { replace: true }); return; }
         setStatusTarget(undefined);
-        setNotice(result.changed ? `Đã ${result.user.status === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản ${result.user.id}.` : 'Trạng thái tài khoản đã đúng, không có thay đổi.');
+        setNotice(result.changed ? `Đã ${result.user.status === 'LOCKED' ? 'khóa' : 'mở khóa'} tài khoản ${result.user.fullName}.` : 'Trạng thái tài khoản đã đúng, không có thay đổi.');
         setData(current => current ? { ...current, items: current.items.map(item => item.id === result.user.id ? result.user : item) } : null);
         setRevision(value => value + 1);
       }} />}
@@ -176,7 +179,7 @@ export function UsersPage() {
           <tbody>{data?.items.map(account => <tr key={account.id}><td>{account.fullName}</td><td>{localPhone(account.phone)}</td><td>{account.email || '—'}</td>
             <td>{account.roleName}</td><td><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></td>
             <td><div className="gm-row-actions"><button type="button" className="gm-row-link" disabled={!!editor || !!statusTarget || !!roleTarget} aria-label={`Xem và sửa ${account.fullName}`} onClick={() => void edit(account.id)}>Xem <Icon name="next" /></button>
-              <button type="button" className="gm-row-link" disabled={!!editor || !!statusTarget || !!roleTarget} aria-label={`Khóa / Mở khóa ${account.fullName}`} onClick={() => setStatusTarget(account.id)}>Khóa / Mở khóa <Icon name="next" /></button>
+              <button type="button" className="gm-row-link" disabled={!!editor || !!statusTarget || !!roleTarget} aria-label={`${account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'} ${account.fullName}`} onClick={() => setStatusTarget(account.id)}>{account.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'} <Icon name="next" /></button>
               <button type="button" className="gm-row-link" disabled={!!editor || !!statusTarget || !!roleTarget} aria-label={`Phân quyền ${account.fullName}`} onClick={() => setRoleTarget(account.id)}>Phân quyền <Icon name="next" /></button></div></td></tr>)}
             <PuzzlerBlanks columns={6} count={(limit !== undefined ? Math.min(query.limit, limit) : (data && data.totalPages > 1 ? Math.min(query.limit, data.limit) : 5)) - (data?.items.length ?? 0)} loading={loading && !data} />
           </tbody>
