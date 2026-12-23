@@ -280,6 +280,21 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     expect((screen.getByLabelText('Địa điểm') as HTMLInputElement).value).toBe('Phòng PT 1');
   });
 
+  it('Sửa lỗi chạy thử: để trống rồi bấm lưu thì báo dưới từng ô, không gọi API; điền ô nào thì lỗi ô đó mất', async () => {
+    vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));
+    const create = vi.spyOn(shiftsApi, 'create');
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm ca nháp' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu ca nháp' }));
+    for (const message of ['Hãy chọn ngày.', 'Hãy chọn giờ bắt đầu.', 'Hãy chọn giờ kết thúc.', 'Hãy nhập địa điểm.']) {
+      expect(screen.getByText(message)).toBeDefined();
+    }
+    expect(create).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText('Địa điểm'), 'Phòng PT 1');
+    expect(screen.queryByText('Hãy nhập địa điểm.')).toBeNull();
+    expect(screen.getByText('Hãy chọn ngày.')).toBeDefined();
+  });
+
   it('US-24-TC12: đóng form chưa gửi thì không tạo ca', async () => {
     const user = userEvent.setup();
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));

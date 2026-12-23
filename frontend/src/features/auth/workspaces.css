@@ -867,6 +867,7 @@
 }
 .jk-workspace .jk-workspace-main .jk-workspace-logout { margin-top: 10px; padding-inline: 12px; border-radius: 999px; }
 .jk-workspace-main .jk-screen-bar .view-switch, .jk-workspace-main .jk-screen-bar .view-switch button { border-radius: 999px; }
+.jk-trainer-range { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; color: #44627e; font-size: 13px; }
 .jk-workspace-main .jk-trainer-bookings-bar > .jk-filter-bar { margin-inline-start: auto; }
 .jk-workspace-main .jk-shift-week { padding: 3px; gap: 3px; border-radius: 999px; background: #f5fbffcf; }
 .jk-workspace-main .jk-shift-week button { padding-inline: 12px; border-radius: 999px; background: transparent; }

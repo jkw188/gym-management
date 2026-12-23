@@ -143,6 +143,48 @@ describe('US-64 bước 4: danh sách buổi dạy của PT', () => {
     }
   });
 
+  it('Sửa lỗi chạy thử: trang ghi rõ khoảng ngày đang xem; "Xem 31 ngày gần nhất" tải đúng 31 ngày tới hôm nay', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-23T03:00:00.000Z'));
+    try {
+      renderPage();
+      expect(await screen.findByText('Đang xem: 23/12/2026 – 29/12/2026')).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Xem 31 ngày gần nhất' }));
+      expect(await screen.findByText('Đang xem: 23/11/2026 – 23/12/2026')).toBeDefined();
+      await waitFor(() => expect(listCalls().at(-1)).toContain('fromDate=2026-11-23&toDate=2026-12-23'));
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('Sửa lỗi chạy thử: mở từ trang chủ PT (?view=to-confirm) thì chỉ hiện buổi server cho phép xác nhận', async () => {
+    items = [item(), item({ id: 'e'.repeat(24), memberName: 'Trần Văn Bình', permittedActions: [] })];
+    render(<MemoryRouter initialEntries={['/trainer/bookings?view=to-confirm']}><TrainerBookingsPage /></MemoryRouter>);
+    expect(await screen.findByText('Nguyễn Thị Hoa')).toBeDefined();
+    expect(screen.queryByText('Trần Văn Bình')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Chờ xác nhận' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each([
+    ['khoảng ngày ngược', '2026-12-10', '2026-12-01', /phải bằng hoặc sau/],
+    ['dài hơn 31 ngày', '2026-11-01', '2026-12-02', /tối đa 31 ngày/],
+    ['bỏ trống ngày', '', '2026-12-02', /Hãy chọn đủ/],
+  ])('Sửa lỗi chạy thử: %s → báo rõ lý do trong hộp lọc, hộp vẫn mở, không tải lại', async (_name, from, to, message) => {
+    renderPage();
+    await bookingCard();
+    const before = listCalls().length;
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: from } });
+    fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: to } });
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(message);
+    expect(listCalls().length).toBe(before);
+    // Sửa thành đúng 31 ngày thì áp dụng được và hộp lọc đóng.
+    fireEvent.change(screen.getByLabelText('Từ ngày'), { target: { value: '2026-11-01' } });
+    fireEvent.change(screen.getByLabelText('Đến ngày'), { target: { value: '2026-12-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    await waitFor(() => expect(listCalls().at(-1)).toContain('fromDate=2026-11-01&toDate=2026-12-01'));
+    expect(screen.queryByLabelText('Từ ngày')).toBeNull();
+  });
+
   it('US-64-TC15: đổi "Từ ngày"/"Đến ngày" → tải lại với ngày mới', async () => {
     renderPage();
     await bookingCard();

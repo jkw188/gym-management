@@ -27,6 +27,19 @@ const LOCATION_SUGGESTIONS = ['Khu tạ tầng 1', 'Khu tập chức năng', 'Ph
 // Dữ liệu form: shift = null là tạo mới, có shift là đang sửa ca đó.
 interface ShiftForm { shift: Shift | null; date: string; from: string; to: string; location: string }
 
+// Câu báo khi để trống từng ô. Chỉ kiểm ô trống; luật giờ và chồng ca vẫn do server kiểm (US-24-F05).
+type ShiftField = 'date' | 'from' | 'to' | 'location';
+const EMPTY_MESSAGES: Record<ShiftField, string> = {
+  date: 'Hãy chọn ngày.', from: 'Hãy chọn giờ bắt đầu.', to: 'Hãy chọn giờ kết thúc.', location: 'Hãy nhập địa điểm.',
+};
+function findEmptyFields(form: ShiftForm): Partial<Record<ShiftField, string>> {
+  const errors: Partial<Record<ShiftField, string>> = {};
+  for (const field of ['date', 'from', 'to', 'location'] as const) {
+    if (!form[field].trim()) errors[field] = EMPTY_MESSAGES[field];
+  }
+  return errors;
+}
+
 // Chỉ ca nháp chưa bắt đầu mới sửa được (US-24-F04); ca đã công bố muốn đổi phải hủy theo US-25.
 const canEdit = (shift: Shift) => shift.status === 'SCHEDULED' && Date.parse(shift.startAt) > Date.now();
 
@@ -64,6 +77,7 @@ export function ShiftsPage() {
   const [form, setForm] = useState<ShiftForm | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<ApiError | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<ShiftField, string>>>({});
   const [notice, setNotice] = useState('');
   // Số thứ tự lần tải mới nhất: đổi tuần nhanh thì kết quả của tuần cũ về muộn bị bỏ qua.
   const latestLoad = useRef(0);
@@ -108,6 +122,7 @@ export function ShiftsPage() {
   function openForm(next: ShiftForm) {
     idempotencyKey.current = null;
     setFormError(null);
+    setFieldErrors({});
     setNotice('');
     setForm(next);
   }
@@ -127,8 +142,9 @@ export function ShiftsPage() {
   }
 
   // Sửa dữ liệu là một ý định mới: lần gửi sau dùng key mới.
-  function changeField(field: 'date' | 'from' | 'to' | 'location', value: string) {
+  function changeField(field: ShiftField, value: string) {
     idempotencyKey.current = null;
+    setFieldErrors(current => ({ ...current, [field]: undefined }));
     setForm(current => (current ? { ...current, [field]: value } : current));
   }
 
@@ -136,6 +152,13 @@ export function ShiftsPage() {
     event.preventDefault();
     // US-24-TC12: đang gửi thì bỏ qua các lần bấm thêm.
     if (!form || sending.current) return;
+    // Còn ô trống thì báo ngay dưới từng ô, không gửi lên server.
+    const emptyFields = findEmptyFields(form);
+    setFieldErrors(emptyFields);
+    if (Object.keys(emptyFields).length > 0) {
+      setFormError(null);
+      return;
+    }
     sending.current = true;
     setSubmitting(true);
     setFormError(null);
@@ -359,21 +382,29 @@ export function ShiftsPage() {
         <fieldset disabled={submitting} className="shift-form-fields">
           <div className="shift-field">
             <label htmlFor="shift-date">Ngày</label>
-            <input id="shift-date" type="date" value={form.date} onChange={event => changeField('date', event.target.value)} />
+            <input id="shift-date" type="date" value={form.date} onChange={event => changeField('date', event.target.value)}
+              aria-invalid={Boolean(fieldErrors.date)} aria-describedby={fieldErrors.date ? 'shift-date-error' : undefined} />
+            {fieldErrors.date && <p id="shift-date-error" className="field-error">{fieldErrors.date}</p>}
           </div>
           <div className="shift-field shift-field-time">
             <label htmlFor="shift-from">Giờ bắt đầu</label>
-            <input id="shift-from" type="time" value={form.from} onChange={event => changeField('from', event.target.value)} />
+            <input id="shift-from" type="time" value={form.from} onChange={event => changeField('from', event.target.value)}
+              aria-invalid={Boolean(fieldErrors.from)} aria-describedby={fieldErrors.from ? 'shift-from-error' : undefined} />
+            {fieldErrors.from && <p id="shift-from-error" className="field-error">{fieldErrors.from}</p>}
           </div>
           <div className="shift-field shift-field-time">
             <label htmlFor="shift-to">Giờ kết thúc</label>
-            <input id="shift-to" type="time" value={form.to} onChange={event => changeField('to', event.target.value)} />
+            <input id="shift-to" type="time" value={form.to} onChange={event => changeField('to', event.target.value)}
+              aria-invalid={Boolean(fieldErrors.to)} aria-describedby={fieldErrors.to ? 'shift-to-error' : undefined} />
+            {fieldErrors.to && <p id="shift-to-error" className="field-error">{fieldErrors.to}</p>}
           </div>
           <div className="shift-field shift-field-wide">
             <label htmlFor="shift-location">Địa điểm</label>
             {/* list= nối ô nhập với <datalist>: bấm vào ô sẽ hiện danh sách để chọn, gõ thì lọc theo chữ đã gõ. */}
             <input id="shift-location" list="shift-location-options" maxLength={120} placeholder="Chọn hoặc nhập địa điểm"
-              value={form.location} onChange={event => changeField('location', event.target.value)} />
+              value={form.location} onChange={event => changeField('location', event.target.value)}
+              aria-invalid={Boolean(fieldErrors.location)} aria-describedby={fieldErrors.location ? 'shift-location-error' : undefined} />
+            {fieldErrors.location && <p id="shift-location-error" className="field-error">{fieldErrors.location}</p>}
             <datalist id="shift-location-options">
               {locationOptions.map(location => <option key={location} value={location} />)}
             </datalist>

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { IconSvg, type IconName } from '../../components/Icon';
 import { ptBookingsApi, type TrainerBooking } from '../pt-bookings/pt-bookings.api';
+import { recentRange, TO_CONFIRM_LINK } from '../pt-bookings/trainer-range';
 import { shiftsApi, type Shift } from '../shifts/shifts.api';
 import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
 import { trainerReviewsApi, type TrainerReviewSummary } from '../trainer-reviews/trainer-reviews.api';
@@ -41,6 +42,8 @@ function upcoming<T extends { startAt: string }>(items: T[], now: number): T[] {
 export function TrainerDashboard({ name }: { name: string }) {
   const [shifts, setShifts] = useState<Shift[] | null>();
   const [bookings, setBookings] = useState<TrainerBooking[] | null>();
+  // Số buổi đã dạy xong đang chờ PT xác nhận trong 31 ngày gần nhất; null là không tải được.
+  const [toConfirm, setToConfirm] = useState<number | null>(0);
   const [reviews, setReviews] = useState<TrainerReviewSummary | null>();
 
   useEffect(() => {
@@ -54,6 +57,11 @@ export function TrainerDashboard({ name }: { name: string }) {
     ptBookingsApi.listTrainerBookings(fromDate, toDate).then(result => {
       if (current) setBookings(upcoming(result.items.filter(item => item.status === 'BOOKED'), now.getTime()));
     }).catch(() => { if (current) setBookings(null); });
+    // Buổi nào được xác nhận do server quyết định (permittedActions), trang chỉ đếm.
+    const recent = recentRange();
+    ptBookingsApi.listTrainerBookings(recent.fromDate, recent.toDate).then(result => {
+      if (current) setToConfirm(result.items.filter(item => item.permittedActions.includes('COMPLETE')).length);
+    }).catch(() => { if (current) setToConfirm(null); });
     trainerReviewsApi.list({ fromDate: '', toDate: '', rating: '', page: 1 }).then(result => {
       if (current) setReviews(result.summary);
     }).catch(() => { if (current) setReviews(null); });
@@ -65,6 +73,11 @@ export function TrainerDashboard({ name }: { name: string }) {
       <p>Lịch huấn luyện</p><h1 id="pt-dash-title">Chào {name}!</h1>
       <Link to="/trainer/bookings">Xem lịch buổi dạy <span aria-hidden="true">→</span></Link>
     </div></section>
+    {toConfirm === null && <p className="pt-dash-alert">Chưa kiểm tra được buổi chờ xác nhận. Hãy mở trang Buổi dạy để xem.</p>}
+    {toConfirm !== null && toConfirm > 0 && <p className="pt-dash-alert">
+      <span><strong>{toConfirm} buổi đã dạy đang chờ bạn xác nhận</strong> trong 31 ngày gần nhất.</span>
+      <Link to={TO_CONFIRM_LINK}>Xem và xác nhận <span aria-hidden="true">→</span></Link>
+    </p>}
     <div className="pt-dash-grid">
       <DashboardCard title="Ca làm tiếp theo" to="/trainer/shifts">
         <Schedule items={shifts && shifts.map(item => ({ id: item.id, starts: item.startAt,
