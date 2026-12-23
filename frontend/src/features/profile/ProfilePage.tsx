@@ -107,7 +107,8 @@ export function ProfilePage({ role }: { role: RoleCode }) {
         address: draft.address.trim() ? draft.address : null,
       });
       if (result.reauthenticationRequired) {
-        apiClient.requireLogin();
+        // Kèm lý do để trang đăng nhập vẫn hiện thông báo khi ProtectedRoute chuyển trang trước.
+        apiClient.requireLogin('identity-changed');
         navigate('/login?reason=identity-changed', { replace: true });
         return;
       }

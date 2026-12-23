@@ -88,7 +88,8 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
       )}
       {reason === "identity-changed" && (
         <p role="status">
-          Đã lưu thông tin tài khoản. Vui lòng đăng nhập lại bằng thông tin mới.
+          Bạn đã đổi số điện thoại hoặc email. Vui lòng đăng nhập lại bằng thông
+          tin mới.
         </p>
       )}
       {reason === "password-changed" && (

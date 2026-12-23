@@ -88,7 +88,8 @@ export function UsersPage() {
   function saved(account: UserAccount, created: boolean, identityChanged: boolean) {
     if (!created && account.id === user?.id) {
       if (identityChanged) {
-        apiClient.requireLogin();
+        // Kèm lý do để trang đăng nhập vẫn hiện thông báo khi ProtectedRoute chuyển trang trước.
+        apiClient.requireLogin('identity-changed');
         navigate('/login?reason=identity-changed', { replace: true });
         return;
       }

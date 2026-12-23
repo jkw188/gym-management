@@ -9,8 +9,9 @@ export function formatNotificationBody(body: string): string {
     .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1')
     // 300000 VND → 300.000 ₫
     .replace(/\b(\d+) VND\b/g, (_match, amount: string) => `${new Intl.NumberFormat('vi-VN').format(BigInt(amount))} ₫`)
-    .replace('Khoản đã thu được ghi nghĩa vụ chờ hoàn để đối soát, chưa phải tiền đã hoàn.', 'Nếu bạn đã thanh toán, khoản tiền đang chờ hoàn, chưa phải đã hoàn.')
-    .replace('Nghĩa vụ đang chờ hoàn; đơn vẫn hủy, chưa thực chi hoàn tiền.', 'Đơn vẫn hủy, khoản tiền đang chờ hoàn cho bạn.');
+    // Bản xem trước chỉ có 120 ký tự nên câu có thể bị cắt giữa chừng: thay từ đầu câu đến hết.
+    .replace(/Khoản đã thu được ghi.*$/s, 'Nếu bạn đã thanh toán, khoản tiền đang chờ hoàn, chưa phải đã hoàn.')
+    .replace(/Nghĩa vụ đang chờ hoàn.*$/s, 'Đơn vẫn hủy, khoản tiền đang chờ hoàn cho bạn.');
 }
 
 // API chỉ trả nguồn cho thông báo nhắc hạn, nên các loại còn lại chọn trang theo tiêu đề cố định của server.

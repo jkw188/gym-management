@@ -345,6 +345,34 @@ describe('US-40 bước 3: sửa, xóa, version và key', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
+  it('EN-04: gõ 999 chưa gửi mà bấm "Tiếp tục đặt hàng" → ở lại giỏ, báo vượt tồn và nhắc kiểm tra', async () => {
+    const server = fakeServer({ carts: [cartOf([line({ quantity: 1 })], { canCheckout: true })],
+      put: () => apiError('INSUFFICIENT_STOCK', 'Số lượng vượt quá tồn kho hiện có', 409) });
+    await renderApp(server);
+    const input = await screen.findByRole('spinbutton');
+    // Đổi số mà không có sự kiện rời ô (ví dụ trình duyệt tự điền).
+    fireEvent.change(input, { target: { value: '999' } });
+
+    fireEvent.click(screen.getByRole('link', { name: /đặt hàng/i }));
+
+    expect(await screen.findByText('Số lượng vượt quá tồn kho hiện có')).toBeTruthy();
+    expect(await screen.findByText(/Hãy kiểm tra lại số lượng trong giỏ/)).toBeTruthy();
+    expect(window.location.pathname).toBe('/member/cart');
+  });
+
+  it('EN-04: gõ số rồi Tab qua các nút cùng dòng ra ngoài → vẫn gửi số vừa gõ', async () => {
+    const server = fakeServer({ carts: [cartOf([line({ quantity: 1 })], { canCheckout: true })],
+      put: () => apiError('INSUFFICIENT_STOCK', 'Số lượng vượt quá tồn kho hiện có', 409) });
+    await renderApp(server);
+    const input = await screen.findByRole('spinbutton');
+    await userEvent.clear(input);
+    await userEvent.type(input, '999');
+    await userEvent.tab();
+    await userEvent.tab();
+
+    expect(await screen.findByText('Số lượng vượt quá tồn kho hiện có')).toBeTruthy();
+  });
+
   it.each(['0', '1000', 'abc'])('US-40-TC04: nhập "%s" rồi Enter → báo "Số lượng từ 1 đến 999", không gửi', async value => {
     const server = fakeServer();
     await renderApp(server);

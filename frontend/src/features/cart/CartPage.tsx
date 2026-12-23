@@ -1,6 +1,6 @@
 // Tầng giao diện – trang (US-40 bước 3): /member/cart – Member xem giỏ, tăng/giảm/nhập số lượng, xóa dòng và xem tạm tính.
 // Mọi số tiền, trạng thái dòng và tổng do server tính; trang chỉ hiển thị. Liên kết "Đặt hàng" theo canCheckout (US-41 S06).
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
@@ -46,6 +46,8 @@ export function CartPage() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   // Lỗi của riêng một dòng (nhập sai số, vượt tồn…), hiện ngay tại sản phẩm đó.
   const [lineError, setLineError] = useState<{ productId: string; text: string } | null>(null);
+  // Đã chặn một lần bấm "Tiếp tục đặt hàng" để người mua kiểm tra lại số lượng.
+  const [checkQuantity, setCheckQuantity] = useState(false);
   // Chỉ nhận kết quả của lần tải mới nhất (bỏ kết quả cũ về muộn).
   const loadNo = useRef(0);
   // Giỏ đang hiện trên màn hình, để lần tải sau so đơn giá. Dùng ref vì loadCart không đọc lại state mới nhất.
@@ -98,6 +100,7 @@ export function CartPage() {
     setBusy(true);
     setAlert('');
     setLineError(null);
+    setCheckQuantity(false);
     try {
       await cartApi.send(command);
       setFailedCommand(null);
@@ -155,11 +158,24 @@ export function CartPage() {
     submitQuantity(item);
   }
 
-  function onQuantityBlur(event: FocusEvent<HTMLInputElement>, item: CartItem) {
-    // Chưa gõ gì thì thôi. Rời ô để bấm nút Tăng/Giảm/Xóa của chính dòng này thì để nút đó xử lý.
+  // Gắn ở cả dòng sản phẩm: chuyển sang nút Tăng/Giảm/Xóa của dòng này thì để nút đó xử lý, rời khỏi dòng mới gửi số đang gõ.
+  function onLineBlur(event: FocusEvent<HTMLLIElement>, item: CartItem) {
     if (drafts[item.productId] === undefined) return;
-    if (event.currentTarget.closest('.cart-line')?.contains(event.relatedTarget)) return;
+    if (event.currentTarget.contains(event.relatedTarget)) return;
     submitQuantity(item);
+  }
+
+  // Không sang trang đặt hàng khi số lượng đang gõ chưa được server nhận, hoặc vừa bị từ chối mà người mua chưa xem lại.
+  function onCheckoutClick(event: MouseEvent<HTMLAnchorElement>) {
+    const unsent = cart?.items.find(item => {
+      const draft = drafts[item.productId];
+      return draft !== undefined && draft.trim() !== String(item.quantity);
+    });
+    const mustCheck = busyRef.current || unsent !== undefined || (lineError !== null && !checkQuantity);
+    if (!mustCheck) return;
+    event.preventDefault();
+    if (unsent && !busyRef.current) submitQuantity(unsent);
+    setCheckQuantity(true);
   }
 
   // ---------- Hiển thị ----------
@@ -203,7 +219,7 @@ export function CartPage() {
       : <ul aria-label="Dòng giỏ hàng" className="cart-lines">
         {cart.items.map(item => {
           const name = item.name ?? MISSING_NAME;
-          return <li key={item.productId} className="cart-line">
+          return <li key={item.productId} className="cart-line" onBlur={event => onLineBlur(event, item)}>
             {/* Ảnh sản phẩm: dùng lại ShopImage của Cửa hàng (không có ảnh hoặc ảnh lỗi thì hiện "Không có ảnh"). */}
             <div className="cart-line-image"><ShopImage url={item.imageUrl ?? undefined} name={name} size={96} /></div>
             <div className="cart-line-info">
@@ -224,7 +240,7 @@ export function CartPage() {
               <input type="number" aria-label={`Số lượng ${name}`} min={MIN_QUANTITY} max={MAX_QUANTITY} step={1} disabled={busy}
                 value={drafts[item.productId] ?? String(item.quantity)}
                 onChange={event => setDrafts(current => ({ ...current, [item.productId]: event.target.value }))}
-                onKeyDown={event => onQuantityKey(event, item)} onBlur={event => onQuantityBlur(event, item)} />
+                onKeyDown={event => onQuantityKey(event, item)} />
               {/* US-40-TC05: dòng bị chặn không được tăng; đủ 999 cũng khóa. */}
               <button type="button" className="secondary" aria-label={`Tăng ${name}`}
                 disabled={busy || item.lineState === 'BLOCKED' || item.quantity >= MAX_QUANTITY}
@@ -250,8 +266,8 @@ export function CartPage() {
       </dl>
       {/* US-41-TC18: chỉ có liên kết "Đặt hàng" khi server trả canCheckout true; giá và tồn vẫn được kiểm lại khi đặt. */}
       {cart.canCheckout && <Link className="button-link jk-work-primary" to="/member/checkout"
-        // Số lượng vừa gõ đang được gửi hoặc bị sai thì chưa sang trang đặt hàng.
-        onClick={event => { if (busyRef.current || lineError) event.preventDefault(); }}>Tiếp tục đặt hàng</Link>}
+        onClick={onCheckoutClick}>Tiếp tục đặt hàng</Link>}
+      {checkQuantity && !busy && <p role="status">Hãy kiểm tra lại số lượng trong giỏ rồi bấm "Tiếp tục đặt hàng" lần nữa.</p>}
     </div></div>
   </section>;
 }
