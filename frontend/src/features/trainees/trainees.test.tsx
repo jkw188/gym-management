@@ -300,6 +300,16 @@ describe('US-30 bước 3: chi tiết học viên', () => {
     expect(within(detail).getByText('Tuần hiện tại.')).toBeDefined();
   });
 
+  it('Sửa lỗi chạy thử: mã hội viên dài rút gọn trong bảng, rê chuột thấy đủ, chi tiết ghi đủ', async () => {
+    const code = 'HV-6b08ef80aaaabbbbcccc12ef';
+    const hoa = { ...dataByAccount[ptA.id].items[0], memberCode: code };
+    dataByAccount[ptA.id].items[0] = hoa;
+    dataByAccount[ptA.id].details[HOA] = detailOf(hoa);
+    const detail = await openDetail();
+    expect(screen.getByText('HV-…cc12ef').getAttribute('title')).toBe(code);
+    expect(within(detail).getByText(code)).toBeDefined();
+  });
+
   it('US-30-TC12: "Gói liên quan" hiện số liệu nguyên từ server và "Cập nhật lúc 10:05 20/11/2026"', async () => {
     const detail = await openDetail();
 

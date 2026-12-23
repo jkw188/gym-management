@@ -116,7 +116,7 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     expect(key).toMatch(UUID);
     expect((await screen.findByRole('status')).textContent).toMatch(/Đã công bố ca/i);
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
-    expect(within(await draftItem()).getByText('Công bố')).toBeTruthy();
+    expect(within(await draftItem()).getByText('Đã công bố')).toBeTruthy();
   });
 
   it('US-25-TC12: sau công bố không báo booking cần PT duyệt, trạng thái lấy từ REST (không cần realtime)', async () => {
@@ -128,7 +128,7 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     renderPage();
     await user.click(within(await draftItem()).getByRole('button', { name: 'Công bố ca' }));
     await screen.findByRole('status');
-    await waitFor(async () => expect(within(await draftItem()).getByText('Công bố')).toBeTruthy());
+    await waitFor(async () => expect(within(await draftItem()).getByText('Đã công bố')).toBeTruthy());
     expect(screen.queryByText(/duyệt/i)).toBeNull();
     expect(screen.queryByText(/WAITING_APPROVAL/i)).toBeNull();
   });
@@ -161,7 +161,7 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
       expect(list).toHaveBeenCalledTimes(1);
       await user.click(screen.getByRole('button', { name: 'Tải lại ca' }));
       await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
-      expect(within(await draftItem()).getByText('Công bố')).toBeTruthy();
+      expect(within(await draftItem()).getByText('Đã công bố')).toBeTruthy();
     });
   }
 
@@ -214,7 +214,7 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     expect((await screen.findByRole('status')).textContent).toMatch(/Đã hủy ca/i);
     expect(screen.queryByRole('dialog', { name: 'Hủy ca' })).toBeNull();
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
-    expect(within(await confirmedItem()).getByText('Hủy')).toBeTruthy();
+    expect(within(await confirmedItem()).getByText('Đã hủy')).toBeTruthy();
   });
 
   it('US-25-TC04: lý do dưới 10 ký tự sau trim thì không gọi API', async () => {
@@ -274,7 +274,7 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     await submitCancel(user, dialog);
     expect((await screen.findByRole('alert')).textContent).toMatch(/từng lịch/i);
     expect(screen.getByRole('dialog', { name: 'Hủy ca' })).toBeTruthy();
-    expect(within(await confirmedItem()).getByText('Công bố')).toBeTruthy();
+    expect(within(await confirmedItem()).getByText('Đã công bố')).toBeTruthy();
   });
 
   it('US-25-TC10: đang hủy thì nút "Xác nhận hủy ca" bị khóa, bấm nhiều lần chỉ gọi API một lần', async () => {
@@ -382,6 +382,6 @@ describe('US-25 bước 3: công bố và hủy ca trên trang ca làm việc', 
     expect(list).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Tải lại ca' }));
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
-    expect(within(await confirmedItem()).getByText('Hủy')).toBeTruthy();
+    expect(within(await confirmedItem()).getByText('Đã hủy')).toBeTruthy();
   });
 });

@@ -12,9 +12,9 @@ import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 // US-24-TC12: nhãn trạng thái rõ ràng cho PT.
 const STATUS_LABELS: Record<ShiftStatus, string> = {
   SCHEDULED: 'Nháp',
-  CONFIRMED: 'Công bố',
+  CONFIRMED: 'Đã công bố',
   COMPLETED: 'Hoàn tất',
-  CANCELLED: 'Hủy',
+  CANCELLED: 'Đã hủy',
 };
 
 // Số ca tối đa một lần tải (tối đa của API theo mục 2 spec). Mặc định server chỉ trả 20, không đủ cho một tuần.

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SESSION_EXPIRED } from '../../api/client';
 import { useAuth } from './AuthProvider';
@@ -42,6 +43,14 @@ export function LogoutPending() {
   </section>;
 }
 
+// Đăng nhập rồi nhưng sai vai trò. Tự đặt tiêu đề tab vì PageEffects chỉ biết tên trang gốc, không biết trang bị chặn.
+function AccessDenied() {
+  const { pathname } = useLocation();
+  useEffect(() => { document.title = 'Không có quyền truy cập · JiKang'; }, [pathname]);
+  return <section className="auth-card"><h2>Không có quyền truy cập</h2>
+    <p role="alert">Tài khoản của bạn không có quyền truy cập trang này.</p></section>;
+}
+
 export function ProtectedRoute({ role }: { role: RoleCode }) {
   const auth = useAuth();
   const location = useLocation();
@@ -52,8 +61,7 @@ export function ProtectedRoute({ role }: { role: RoleCode }) {
   if (!auth.user && auth.loginReason === SESSION_EXPIRED) return <Navigate to={`/login?reason=${SESSION_EXPIRED}&returnTo=${returnTo}`} replace />;
   if (!auth.user && auth.loginReason) return <Navigate to={`/login?reason=${auth.loginReason}`} replace />;
   if (!auth.user) return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
-  if (auth.user.roleCode !== role) return <section className="auth-card"><h2>Không có quyền truy cập</h2>
-    <p role="alert">Tài khoản của bạn không có quyền truy cập trang này.</p></section>;
+  if (auth.user.roleCode !== role) return <AccessDenied />;
   return <>{(role === 'ADMIN' || role === 'STAFF') && <OperationsBackLink />}<Outlet /></>;
 }
 

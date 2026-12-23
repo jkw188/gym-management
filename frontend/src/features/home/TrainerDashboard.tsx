@@ -8,7 +8,7 @@ import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
 import { trainerReviewsApi, type TrainerReviewSummary } from '../trainer-reviews/trainer-reviews.api';
 import './trainer-dashboard.css';
 
-const date = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+const date = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
 const rating = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
 const shortcuts: { label: string; path: string; icon: IconName }[] = [
   { label: 'Buổi dạy', path: '/trainer/bookings', icon: 'clock' },
@@ -82,7 +82,7 @@ export function TrainerDashboard({ name }: { name: string }) {
       <DashboardCard title="Ca làm tiếp theo" to="/trainer/shifts">
         <Schedule items={shifts && shifts.map(item => ({ id: item.id, starts: item.startAt,
           title: vietnamTime(item.startAt) + '–' + vietnamTime(item.endAt), detail: item.location,
-          status: item.status === 'CONFIRMED' ? 'Công bố' : 'Nháp' }))} empty="Chưa có ca làm sắp tới." />
+          status: item.status === 'CONFIRMED' ? 'Đã công bố' : 'Nháp' }))} empty="Chưa có ca làm sắp tới." />
       </DashboardCard>
       <DashboardCard title="Buổi dạy tiếp theo" to="/trainer/bookings">
         <Schedule items={bookings && bookings.map(item => ({ id: item.id, starts: item.startAt,

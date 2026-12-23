@@ -11,7 +11,7 @@
 //     - Tiêu đề "Ca làm việc"; đang tải hiện "Đang tải"; lỗi hiện role="alert" + nút "Thử lại".
 //     - Mặc định tuần hiện tại (thứ Hai → Chủ nhật, theo ngày Việt Nam); nút "Tuần trước" / "Tuần sau".
 //     - Mỗi ngày là <section aria-label="Thứ Hai 02/11"> … "Chủ nhật 08/11"; mỗi ca là một listitem hiện "HH:mm–HH:mm"
-//       giờ Asia/Ho_Chi_Minh, địa điểm và nhãn trạng thái: SCHEDULED "Nháp", CONFIRMED "Công bố", COMPLETED "Hoàn tất", CANCELLED "Hủy".
+//       giờ Asia/Ho_Chi_Minh, địa điểm và nhãn trạng thái: SCHEDULED "Nháp", CONFIRMED "Đã công bố", COMPLETED "Hoàn tất", CANCELLED "Đã hủy".
 //     - Ca "Nháp" chưa bắt đầu có nút "Sửa"; ca khác không có nút sửa.
 //     - Nút "Thêm ca nháp" mở form có các ô nhãn "Ngày" (YYYY-MM-DD), "Giờ bắt đầu", "Giờ kết thúc" (HH:mm), "Địa điểm";
 //       nút "Lưu ca nháp" và "Đóng". Vùng aria-label "Xem trước slot" liệt kê slot 60 phút và phần dư "Dư N phút … không mở đặt".
@@ -118,15 +118,15 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     expect(shiftItem('03/11', '06:00', '07:00')).toBeUndefined();
   });
 
-  it('US-24-TC12: nhãn trạng thái Nháp / Công bố / Hoàn tất / Hủy rõ ràng', async () => {
+  it('US-24-TC12: nhãn trạng thái Nháp / Đã công bố / Hoàn tất / Đã hủy rõ ràng', async () => {
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf(weekItems));
     renderPage();
     await screen.findByRole('cell', { name: /^05\/11/ });
     const thursday = '05/11';
     expect(within(shiftItem(thursday, '08:10', '10:40')).getByText('Nháp')).toBeTruthy();
-    expect(within(shiftItem('06/11', '09:00', '10:00')).getByText('Công bố')).toBeTruthy();
+    expect(within(shiftItem('06/11', '09:00', '10:00')).getByText('Đã công bố')).toBeTruthy();
     expect(within(shiftItem('03/11', '07:00', '08:00')).getByText('Hoàn tất')).toBeTruthy();
-    expect(within(shiftItem('07/11', '14:00', '15:00')).getByText('Hủy')).toBeTruthy();
+    expect(within(shiftItem('07/11', '14:00', '15:00')).getByText('Đã hủy')).toBeTruthy();
   });
 
   it('US-24-TC12: chỉ ca Nháp chưa bắt đầu có nút "Sửa"; ca Công bố/Hoàn tất/Hủy không có', async () => {

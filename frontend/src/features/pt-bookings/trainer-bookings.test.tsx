@@ -360,6 +360,7 @@ describe('US-64 bước 4: route /trainer/bookings', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { name: 'Không có quyền truy cập' })).toBeDefined();
+    expect(document.title).toBe('Không có quyền truy cập · JiKang');
     expect(listCalls()).toEqual([]);
   });
 });

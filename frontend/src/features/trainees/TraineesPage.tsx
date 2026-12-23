@@ -20,6 +20,8 @@ const MEMBERSHIP_STATUS_LABELS: Record<MembershipStoredStatus, string> = {
 
 // "2026-10-01" → "01/10/2026" (ngày gói là ngày VN, không cần đổi múi giờ).
 const formatDay = (day: string) => day.split('-').reverse().join('/');
+// Mã thật có dạng "HV-" + 24 ký tự, quá dài cho bảng: chỉ hiện 6 ký tự cuối (gõ 6 ký tự này vào ô tìm vẫn ra). Mã ngắn thì giữ nguyên.
+const shortCode = (code: string) => (code.length > 12 ? `HV-…${code.slice(-6)}` : code);
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // Điều kiện tải danh sách: đổi object này (kể cả cùng giá trị) là tải lại.
@@ -147,7 +149,7 @@ function TraineesContent() {
         <thead><tr><th scope="col">Họ tên</th><th scope="col">Mã hội viên</th><th scope="col">Buổi tới</th><th scope="col">Hoàn tất gần nhất</th><th scope="col">Buổi với tôi</th><th scope="col">Thao tác</th></tr></thead>
         <tbody>{list?.items.map(item =>
           <tr key={item.memberId} aria-label={item.fullName}>
-            <td className="jk-wrap-cell"><strong>{item.fullName}</strong></td><td>{item.memberCode}</td>
+            <td className="jk-wrap-cell"><strong>{item.fullName}</strong></td><td title={item.memberCode}>{shortCode(item.memberCode)}</td>
             <td>{item.nextBookingAt ? formatAsOf(item.nextBookingAt) : 'Chưa có buổi sắp tới'}</td>
             <td>{item.lastCompletedAt ? formatAsOf(item.lastCompletedAt) : '—'}</td>
             <td>{item.relatedBookingCount}</td>
@@ -161,7 +163,7 @@ function TraineesContent() {
       </div>
       </div>}
     </section>
-    {openMemberId && <WorkspaceDialog title={selected ? `${selected.fullName} · ${selected.memberCode}` : 'Chi tiết học viên'} onClose={closeDetail}>
+    {openMemberId && <WorkspaceDialog title={selected ? `${selected.fullName} · ${shortCode(selected.memberCode)}` : 'Chi tiết học viên'} onClose={closeDetail}>
           {detailLoading && <p>Đang tải chi tiết học viên...</p>}
           {detailError && <div role="alert">
             <p>{detailError.text}</p>

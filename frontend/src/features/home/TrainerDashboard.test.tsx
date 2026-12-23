@@ -28,6 +28,8 @@ it('uses real schedule and rating sources and shows at most three upcoming rows'
   expect(screen.getByText('4,8')).toBeDefined();
   expect(screen.getByText('12 lượt đánh giá')).toBeDefined();
   const shifts = screen.getByRole('heading', { name: 'Ca làm tiếp theo' }).closest('article')!;
+  // Ngày hiện đủ dạng dd/mm/yyyy và ca đã công bố ghi "Đã công bố".
+  expect(within(shifts).getAllByRole('listitem')[0].textContent).toMatch(/^\d{2}\/\d{2}\/\d{4}.*Đã công bố$/);
   expect(within(shifts).getAllByRole('listitem').map(row => row.textContent)).toEqual([
     expect.stringContaining('Khu tập 1'), expect.stringContaining('Khu tập 2'), expect.stringContaining('Khu tập 3'),
   ]);
