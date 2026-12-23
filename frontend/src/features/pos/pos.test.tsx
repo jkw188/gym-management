@@ -67,6 +67,7 @@ describe('US-53 TC14 POS counter workflow', () => {
     expect(screen.getByRole('button', { name: 'Giỏ hàng (2)' })).toBeDefined();
     await userEvent.clear(quantity); await userEvent.type(quantity, '9');
     expect(quantity.value).toBe('3'); expect(screen.getByText('Chỉ còn 3')).toBeDefined();
+    await userEvent.tab(); expect(screen.getByText('Chỉ còn 3')).toBeDefined();
     await userEvent.clear(quantity); await userEvent.tab();
     expect(quantity.value).toBe('3');
   });

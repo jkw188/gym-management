@@ -1,4 +1,4 @@
-import { formatAsOf } from '../pt-bookings/pt-booking-format';
+import { formatAsOf, formatDate, formatRange } from '../pt-bookings/pt-booking-format';
 import { FilterBar } from '../../components/FilterBar';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { Icon } from '../../components/Icon';
@@ -11,6 +11,12 @@ import { ApiError, apiClient } from '../../api/client';
 import { attendanceApi, type AttendanceDetail, type AttendanceFilter, type AttendancePage, type PendingAttendance } from './attendance.api';
 
 const time = (value?: string | null) => value ? formatAsOf(value) : 'Chưa có dữ liệu';
+// Hai mốc giờ cùng ngày thì chỉ ghi ngày một lần: "21/12/2026 07:00–11:00".
+const timeRange = (start?: string | null, end?: string | null) => {
+  if (!start && !end) return 'Chưa có dữ liệu';
+  if (start && end && formatDate(start) === formatDate(end)) return `${formatDate(start)} ${formatRange(start, end)}`;
+  return `${time(start)} – ${time(end)}`;
+};
 const localTime = (value?: string | null) => value ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 23) : '';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Không tải được dữ liệu';
 const initialFilter: AttendanceFilter = { q: '', fromDate: '', toDate: '', trainerId: '', status: '', page: 1 };
@@ -108,10 +114,10 @@ function AttendanceContent({ admin }: { admin: boolean }) {
         {!loading && list?.items.length === 0 && <PuzzlerEmpty><p>Không có ca trong khoảng ngày đã chọn.</p></PuzzlerEmpty>}
         <table className="puzzler-table"><PuzzlerColGroup widths={['16%', '22%', '13%', '14%', '23%', '12%']} /><thead><tr><th>PT</th><th>Giờ ca</th><th>Trạng thái ca</th><th>Chấm công</th><th>Giờ thực tế</th><th>Thao tác</th></tr></thead>
             <tbody>{list?.items.map(shift => <tr key={shift.id}><td>{list.trainers.find(t => t.id === shift.trainerId)?.displayName ?? shift.trainerId}</td>
-              <td>{time(shift.startAt)} – {time(shift.endAt)}</td>
+              <td>{timeRange(shift.startAt, shift.endAt)}</td>
               <td><StatusChip tone={shift.status === 'COMPLETED' ? 'good' : shift.status === 'CONFIRMED' ? 'info' : shift.status === 'CANCELLED' ? 'bad' : 'warn'}>{shift.status ? shiftStatuses[shift.status] ?? shift.status : '—'}</StatusChip></td>
               <td><StatusChip tone={shift.attendance.state === 'CLOSED' ? 'good' : shift.attendance.state === 'OPEN' ? 'info' : 'warn'}>{shift.attendance.state ? attendanceLabels[shift.attendance.state] ?? shift.attendance.state : 'Chưa có dữ liệu'}</StatusChip></td>
-              <td>{time(shift.attendance.checkInAt)} – {time(shift.attendance.checkOutAt)}</td>
+              <td>{timeRange(shift.attendance.checkInAt, shift.attendance.checkOutAt)}</td>
               <td><button type="button" className="gm-row-link" aria-label={`Chọn ca ${shift.id}`} disabled={locked} onClick={() => { setSelected(shift.id); setError(''); setSuccess(''); }}>Chọn ca <Icon name="next" /></button></td></tr>)}
               <PuzzlerBlanks columns={6} count={(limit ?? 5) - (list?.items.length ?? 0)} loading={loading && !list} />
             </tbody></table>
@@ -130,10 +136,10 @@ function AttendanceContent({ admin }: { admin: boolean }) {
       <div className="gm-dialog-split">
         <div className="gm-dialog-col">
           <dl className="gm-facts">
-            <div className="gm-facts-wide"><dt>Giờ ca</dt><dd>{time(detail.shift.startAt)} – {time(detail.shift.endAt)}</dd></div>
+            <div className="gm-facts-wide"><dt>Giờ ca</dt><dd>{timeRange(detail.shift.startAt, detail.shift.endAt)}</dd></div>
             <div><dt>Địa điểm</dt><dd>{detail.shift.location || '—'}</dd></div>
             <div><dt>Trạng thái chấm công</dt><dd><StatusChip tone={detail.state === 'CLOSED' ? 'good' : detail.state === 'OPEN' ? 'info' : 'warn'}>{attendanceLabels[detail.state] ?? detail.state}</StatusChip></dd></div>
-            <div><dt>Giờ thực tế</dt><dd>{time(detail.shift.attendance.checkInAt)} – {time(detail.shift.attendance.checkOutAt)}</dd></div>
+            <div><dt>Giờ thực tế</dt><dd>{timeRange(detail.shift.attendance.checkInAt, detail.shift.attendance.checkOutAt)}</dd></div>
             <div><dt>Thời lượng thực tế</dt><dd>{detail.shift.attendance.actualMinutes === null ? 'Chưa có dữ liệu' : `${detail.shift.attendance.actualMinutes} phút`}</dd></div>
           </dl>
           {!!detail.shift.dataIssue.length && <p role="alert" className="gm-form-alert">Cần đối chiếu dữ liệu: {detail.shift.dataIssue.join(', ')}</p>}

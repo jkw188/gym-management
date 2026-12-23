@@ -544,6 +544,7 @@
 .gm-pos-icon-btn{flex:none;width:34px;height:34px;min-height:34px;padding:0;border-radius:9px;display:inline-grid;place-items:center}
 .gm-pos-qty{display:inline-flex;align-items:center;gap:7px;flex:none}
 .gm-pos-qty-input{width:52px;min-height:28px;height:28px;padding:0 6px;text-align:center;font-weight:700}
+.gm-pos-qty-note{color:#b42318;font-weight:700;white-space:nowrap}
 .gm-pos-qty strong{min-width:18px;text-align:center;font-size:13px;color:#122346}
 .gm-pos-qty-btn{width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;display:inline-grid;place-items:center;font-size:15px;font-weight:700;line-height:1}
 .gm-pos-summary-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #e8edf5;font-size:13px;color:#425a79}
@@ -1099,3 +1100,5 @@
   body .jk-invoice-print{position:absolute;inset:0 0 auto 0;padding:16px}
   .jk-invoice-print :is(.jk-no-print,.gm-row-link,a,.puzzler-pagination){display:none}
 }
+
+.jk-refund-viewing{display:flex;align-items:center;gap:10px;margin:0;padding:0 14px 8px}

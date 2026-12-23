@@ -43,8 +43,9 @@ function QuantityInput({ name, value, max, onChange }: { name: string; value: nu
   }
   return <>
     <input className="gm-pos-qty-input" inputMode="numeric" aria-label={`Số lượng ${name}`} value={text}
-      onChange={event => type(event.target.value)} onBlur={() => { setText(String(value)); setCapped(false); }} />
-    {capped && <small role="status">Chỉ còn {max}</small>}
+      onChange={event => type(event.target.value)} onBlur={() => setText(String(value))} />
+    {/* Rời ô rồi vẫn giữ câu báo để nhân viên biết vì sao số bị giảm; đổi sang số khác thì câu này ẩn đi. */}
+    {capped && value === max && <small role="status" className="gm-pos-qty-note">Chỉ còn {max}</small>}
   </>;
 }
 
