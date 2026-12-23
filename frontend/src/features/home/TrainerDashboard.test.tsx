@@ -28,7 +28,22 @@ it('uses real schedule and rating sources and shows at most three upcoming rows'
   expect(screen.getByText('4,8')).toBeDefined();
   expect(screen.getByText('12 lượt đánh giá')).toBeDefined();
   const shifts = screen.getByRole('heading', { name: 'Ca làm tiếp theo' }).closest('article')!;
+  // Ngày hiện đủ dạng dd/mm/yyyy và ca đã công bố ghi "Đã công bố".
+  expect(within(shifts).getAllByRole('listitem')[0].textContent).toMatch(/^\d{2}\/\d{2}\/\d{4}.*Đã công bố$/);
   expect(within(shifts).getAllByRole('listitem').map(row => row.textContent)).toEqual([
     expect.stringContaining('Khu tập 1'), expect.stringContaining('Khu tập 2'), expect.stringContaining('Khu tập 3'),
   ]);
+});
+
+it('Sửa lỗi chạy thử: nhắc số buổi chờ xác nhận và link tới trang Buổi dạy đã lọc sẵn', async () => {
+  const past = new Date(Date.now() - 3 * 86400000).toISOString();
+  vi.spyOn(shiftsApi, 'list').mockResolvedValue({ profileLinked: true, items: [], page: 1, limit: 100, total: 0, totalPages: 0 });
+  vi.spyOn(ptBookingsApi, 'listTrainerBookings').mockResolvedValue({ items: [
+    { id: 'waiting', memberName: 'Lê Minh An', startAt: past, endAt: past, status: 'BOOKED', version: 0, permittedActions: ['COMPLETE'] },
+    { id: 'done', memberName: 'Trần Văn Bình', startAt: past, endAt: past, status: 'COMPLETED', version: 1, permittedActions: [] },
+  ] });
+  vi.spyOn(trainerReviewsApi, 'list').mockRejectedValue(new Error('không cần cho test này'));
+  render(<MemoryRouter><TrainerDashboard name="Quốc Duy" /></MemoryRouter>);
+  expect(await screen.findByText('1 buổi đã dạy đang chờ bạn xác nhận')).toBeDefined();
+  expect(screen.getByRole('link', { name: /Xem và xác nhận/ }).getAttribute('href')).toBe('/trainer/bookings?view=to-confirm');
 });

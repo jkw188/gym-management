@@ -9,12 +9,13 @@ import { ServiceSalePanel } from '../sales/ServiceSalePanel';
 import { Icon } from '../../components/Icon';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { MemberAccountLink } from './MemberAccountLink';
+import { isValidPhone, localPhone } from '../../utils/phone';
 
 const fields = ['fullName', 'phone', 'birthDate', 'address'] as const;
 type Field = typeof fields[number];
 type Draft = Record<Field, string>;
 type FieldErrors = Partial<Record<Field, string>>;
-const draftOf = (member: Member): Draft => ({ fullName: member.fullName, phone: member.phone,
+const draftOf = (member: Member): Draft => ({ fullName: member.fullName, phone: localPhone(member.phone),
   birthDate: member.birthDate ?? '', address: member.address ?? '' });
 const vietnamToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 const profileTabs = [
@@ -29,17 +30,7 @@ function validate(draft: Draft): FieldErrors {
   const errors: FieldErrors = {};
   const length = Array.from(draft.fullName.trim().replace(/\s+/g, ' ')).length;
   if (length < 2 || length > 120) errors.fullName = 'Họ tên phải từ 2 đến 120 ký tự.';
-  let depth = 0;
-  let balanced = true;
-  for (const char of draft.phone) {
-    if (char === '(' && ++depth > 1) balanced = false;
-    if (char === ')' && --depth < 0) balanced = false;
-  }
-  let phone = draft.phone.replace(/[\s.()\-]/g, '');
-  if (/^0\d{9,10}$/.test(phone)) phone = `+84${phone.slice(1)}`;
-  else if (/^84\d{9,10}$/.test(phone)) phone = `+${phone}`;
-  if (draft.phone.length > 32 || !/^[+\d\s.()\-]+$/.test(draft.phone) || !/^\+[1-9]\d{7,14}$/.test(phone) ||
-    !balanced || depth !== 0 || /\(\s*\)/.test(draft.phone)) errors.phone = 'Số điện thoại không hợp lệ.';
+  if (draft.phone.length > 32 || !isValidPhone(draft.phone)) errors.phone = 'Số điện thoại không hợp lệ.';
   if (draft.birthDate) {
     const date = new Date(`${draft.birthDate}T00:00:00.000Z`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.birthDate) || Number.isNaN(date.getTime()) ||
@@ -156,7 +147,8 @@ function MemberProfileEditor({ id }: { id: string }) {
     busy.current = true; setPending(true);
     try {
       const result = await membersApi.update(id, { version: member.version, fullName: draft.fullName,
-        phone: draft.phone, birthDate: draft.birthDate || null, address: draft.address.trim() || null });
+        // Không sửa số thì gửi lại đúng số server đang lưu.
+        phone: draft.phone === localPhone(member.phone) ? member.phone : draft.phone, birthDate: draft.birthDate || null, address: draft.address.trim() || null });
       if (!alive.current) return;
       setMember(result.member); setDraft(draftOf(result.member)); setEditing(false);
       setStatus(result.changed ? 'Đã cập nhật hồ sơ hội viên.' : 'Thông tin không thay đổi.');
@@ -192,7 +184,7 @@ function MemberProfileEditor({ id }: { id: string }) {
       <ServiceSalePanel memberId={id} headerClassName="gm-panel gm-profile-summary" disabled={editing}
         onUpdated={() => { setHistoryRevision(value => value + 1); setRightsRevision(value => value + 1); }} heading={<>
         <span className="gm-avatar" aria-hidden="true">{member.fullName.trim().split(/\s+/).slice(-2).map(part => part[0]).join('').toUpperCase()}</span>
-        <div><h2>{member.fullName}</h2><p><span>{member.memberCode}</span> · {member.phone}</p></div>
+        <div><h2>{member.fullName}</h2><p><span>{member.memberCode}</span> · {localPhone(member.phone)}</p></div>
         <span className="gm-chip" data-state={member.accountId ? 'LINKED' : 'NONE'}>{member.accountId ? 'Đã liên kết' : 'Chưa liên kết'}</span>
         {!editing && <button type="button" className="secondary" disabled={pending || blocked || linkLocked}
           onClick={() => { setTab('overview'); void load(true); }}><Icon name="document" /> Chỉnh sửa</button>}
@@ -206,7 +198,7 @@ function MemberProfileEditor({ id }: { id: string }) {
       <section className="gm-panel gm-profile-panel" role="tabpanel" id="gm-member-panel-overview" aria-labelledby="gm-member-tab-overview"
         hidden={tab !== 'overview'} tabIndex={0}>
       <h3>Thông tin cá nhân</h3>
-      <dl className="gm-facts"><div><dt>Số điện thoại</dt><dd>{member.phone}</dd></div>
+      <dl className="gm-facts"><div><dt>Số điện thoại</dt><dd>{localPhone(member.phone)}</dd></div>
         <div><dt>Ngày sinh</dt><dd>{member.birthDate ?? 'Chưa cập nhật'}</dd></div>
         <div><dt>Địa chỉ</dt><dd>{member.address ?? 'Chưa cập nhật'}</dd></div>
         <div><dt>Tài khoản</dt><dd>{member.accountId ?? 'Chưa liên kết'}</dd></div></dl>

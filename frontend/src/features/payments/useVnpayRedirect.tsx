@@ -1,5 +1,5 @@
 // Tầng giao diện – dùng chung: US-68 bước 9 + D27, tạo lần thanh toán VNPAY rồi chuyển trình duyệt sang cổng.
-// Dùng ở nút "Thanh toán qua VNPAY (Sandbox)" và khi Member chọn "Chuyển khoản qua VNPAY (Sandbox)" ngay lúc tạo giao dịch.
+// Dùng ở nút "Thanh toán qua VNPAY" và khi Member chọn "Chuyển khoản qua VNPAY" ngay lúc tạo giao dịch.
 import { useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { vnpayApi } from './vnpay.api';
@@ -7,7 +7,14 @@ import { vnpayApi } from './vnpay.api';
 export interface VnpayError { text: string; canRetry: boolean }
 
 // Phần hướng dẫn thanh toán cần để mở VNPAY (lấy từ GET .../payment-instructions).
-export interface VnpayInstructions { transactionId?: string; transactionVersion?: number; vnpayAvailable?: boolean }
+export interface VnpayInstructions {
+  transactionId?: string; transactionVersion?: number; vnpayAvailable?: boolean; preferredPaymentMethod?: 'CASH' | 'TRANSFER';
+}
+
+// Nút VNPAY chỉ hiện khi server đã cấu hình VNPAY và khách không chọn tiền mặt.
+export function showVnpayButton(guide: VnpayInstructions): boolean {
+  return guide.vnpayAvailable === true && guide.preferredPaymentMethod !== 'CASH';
+}
 
 // D27: ba lựa chọn trên giao diện. Server chỉ biết CASH/TRANSFER, nên VNPAY gửi lên là TRANSFER (không đổi field/enum của spec).
 export type PaymentChoice = 'CASH' | 'TRANSFER' | 'VNPAY';

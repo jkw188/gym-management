@@ -148,7 +148,8 @@ describe('TC02/17–19/22: login and role routes', () => {
   it.each(Object.keys(rolePaths) as RoleCode[])('authenticated %s visiting login reaches only their shell', async role => {
     mockAuth({ status: 'authenticated', user: { ...user, roleCode: role } });
     routes('/login');
-    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Đăng nhập thành công.');
+    // Trang chủ hội viên còn có <output> (số trang) cũng mang role status, nên tìm đúng câu thông báo.
+    expect(await screen.findByText('Đăng nhập thành công.', { selector: '[role="status"]' })).toBeDefined();
     expect(screen.queryByRole('heading', { name: 'Đăng nhập' })).toBeNull();
   });
 

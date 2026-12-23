@@ -224,6 +224,8 @@ export function MyMembershipsPage() {
   const memberships = data?.memberships ?? [];
   const sales = data?.sales ?? [];
   const pendingSales = sales.filter(sale => sale.status === 'PENDING');
+  // Chưa có gói và chưa mua lần nào: chỉ hiện một câu kèm nút đăng ký, không hiện các nhóm gói trống.
+  const isEmpty = memberships.length === 0 && sales.length === 0;
   const [screen, setScreen] = useState<"manage" | "history">("manage");
   const [group, setGroup] = useState<"current" | "scheduled" | "past">("current");
 
@@ -233,7 +235,7 @@ export function MyMembershipsPage() {
     <div className="jk-screen-bar">
       <WorkspacePills label="Màn hình gói tập" value={screen} onChange={setScreen}
         options={[{ value: "manage", label: "Gói đang quản lý" }, { value: "history", label: "Lịch sử mua" }]} />
-      {screen === "manage" && <div className="jk-screen-actions">
+      {screen === "manage" && !(data?.memberLinked && isEmpty) && <div className="jk-screen-actions">
         <Link to="/member/service-registrations" className="button-link jk-work-primary">Đăng ký gói mới</Link>
         <WorkspacePills label="Trạng thái gói" value={group} onChange={setGroup} options={[
           { value: "current", label: "Đang hiệu lực" },
@@ -260,12 +262,15 @@ export function MyMembershipsPage() {
       {data.membershipsTotal > memberships.length &&
         <p role="note">Đang hiện {memberships.length} gói gần nhất trên tổng {data.membershipsTotal}.</p>}
       {/* US-17-TC12: đã liên kết nhưng chưa có gói và chưa mua lần nào → câu rỗng chung, không phải lỗi. */}
-      {memberships.length === 0 && sales.length === 0 && <p>Bạn chưa có gói tập nào.</p>}
-      {group === "current" && <MembershipGroup title="Gói hiện hành" id="memberships-current" items={memberships.filter(isCurrent)}
+      {isEmpty && <div className="jk-glass-panel jk-empty-membership">
+        <p>Bạn chưa có gói tập nào.</p>
+        <Link to="/member/service-registrations" className="button-link jk-work-primary">Đăng ký gói</Link>
+      </div>}
+      {!isEmpty && group === "current" && <MembershipGroup title="Gói hiện hành" id="memberships-current" items={memberships.filter(isCurrent)}
         inHistory={false} emptyText="Không có gói đang hiệu lực." onRenew={openRenewal} />}
-      {group === "scheduled" && <MembershipGroup title="Gói chờ hiệu lực" id="memberships-scheduled" items={memberships.filter(isScheduled)}
+      {!isEmpty && group === "scheduled" && <MembershipGroup title="Gói chờ hiệu lực" id="memberships-scheduled" items={memberships.filter(isScheduled)}
         inHistory={false} emptyText="Không có gói chờ hiệu lực." onRenew={openRenewal} />}
-      {group === "past" && <MembershipGroup title="Lịch sử gói" id="memberships-history"
+      {!isEmpty && group === "past" && <MembershipGroup title="Lịch sử gói" id="memberships-history"
         items={memberships.filter(item => !isCurrent(item) && !isScheduled(item))} inHistory emptyText="Chưa có gói cũ." onRenew={openRenewal} />}
 
       {/* US-17-F02, TC06: lần mua PENDING chỉ là chờ thu, không phải gói đã có. */}

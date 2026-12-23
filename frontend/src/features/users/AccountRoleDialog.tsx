@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon';
 import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
 import { StatusChip } from '../../components/StatusChip';
 import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { localPhone } from '../../utils/phone';
 
 interface Props {
   id: string; ownAccount: boolean; onClose: () => void;
@@ -86,7 +87,7 @@ export function AccountRoleDialog({ id, ownAccount, onClose, onSaved, onUnauthen
         <div className="gm-dialog-col">
           <div className="gm-form-meta" style={{ marginBottom: 0 }}><dl className="gm-facts">
             <div><dt>Tài khoản</dt><dd>{account.fullName}</dd></div>
-            <div><dt>Số điện thoại</dt><dd>{account.phone}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{localPhone(account.phone)}</dd></div>
             <div><dt>Vai trò hiện tại</dt><dd>{account.roleName}</dd></div>
             <div><dt>Trạng thái</dt><dd><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></dd></div>
           </dl></div>

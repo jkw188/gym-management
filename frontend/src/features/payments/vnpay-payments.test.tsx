@@ -7,7 +7,7 @@
 //     GET  /payment-attempts?reconciliation=open  → {items:[{attemptId, transactionId, status, reconciliationState, expectedAmount, openCases:[{cause}]}], asOf}
 //     POST /payment-attempts/:id/reconcile        body {} + header Idempotency-Key
 //   src/features/payments/VnpayPayButton.tsx: export function VnpayPayButton({ transactionId, transactionVersion })
-//     - nút "Thanh toán qua VNPAY (Sandbox)"; bấm → tạo attempt rồi window.location.assign(paymentUrl); đang gửi thì nút bị khóa.
+//     - nút "Thanh toán qua VNPAY"; bấm → tạo attempt rồi window.location.assign(paymentUrl); đang gửi thì nút bị khóa.
 //     - 503 VNPAY_NOT_CONFIGURED → "VNPAY hiện không khả dụng"; 409 PAYMENT_IN_PROGRESS → "đang có một lần thanh toán VNPAY chờ kết quả";
 //       409 QUOTE_EXPIRED / RESERVATION_EXPIRED → "đã hết hạn"; lỗi mạng → role="alert" + nút "Thử lại" gửi lại CÙNG Idempotency-Key.
 //   src/features/payments/VnpayResultPage.tsx: export function VnpayResultPage() – route /member/vnpay-result?attempt=<id>
@@ -89,7 +89,7 @@ afterEach(() => {
 // ---------------- Nút thanh toán VNPAY ----------------
 describe('US-68 bước 9 – VnpayPayButton', () => {
   const renderButton = (version = 3) => render(<VnpayPayButton transactionId={transactionId} transactionVersion={version} />);
-  const button = () => screen.getByRole('button', { name: 'Thanh toán qua VNPAY (Sandbox)' });
+  const button = () => screen.getByRole('button', { name: 'Thanh toán qua VNPAY' });
 
   it('US-68-TC05: bấm nút → POST vnpay-attempts body đúng {version} + Idempotency-Key, rồi chuyển trình duyệt tới paymentUrl của server', async () => {
     const user = userEvent.setup();
@@ -341,6 +341,7 @@ describe('US-68-TC05 (UI, D28): VnpayResultPage – lời nhắn theo loại gia
     await flush();
     expect(text()).toContain('Thanh toán thành công. Giao dịch đã được ghi nhận.');
     expect(text()).toContain('Gói tập đã được ghi nhận, xem trong Gói tập của tôi.');
+    expect(screen.getByRole('link', { name: 'Gói tập của tôi' }).getAttribute('href')).toBe('/member/memberships');
     expect(text()).not.toMatch(/Vui lòng ra quầy/);
   });
 

@@ -7,7 +7,7 @@ export function PuzzlerPagination({ page, totalPages, onPage, label, context, bu
   const active = Math.min(Math.max(1, page), count);
   const pages = [...new Set([1, active - 1, active, active + 1, count].filter(value => value >= 1 && value <= count))].sort((a, b) => a - b);
   return <nav className="puzzler-pagination" aria-label={label}>
-    <button type="button" disabled={busy || active === 1} onClick={() => onPage(active - 1)} aria-label={context ? `Trang trước — ${context}` : 'Trang trước'}>‹ Previous</button>
+    <button type="button" disabled={busy || active === 1} onClick={() => onPage(active - 1)} aria-label={context ? `Trang trước — ${context}` : 'Trang trước'}>‹ Trước</button>
     <div className="puzzler-pages">
       {pages.map((value, index) => <span key={value}>
         {index > 0 && value - pages[index - 1] > 1 && <span aria-hidden="true">…</span>}
@@ -15,7 +15,7 @@ export function PuzzlerPagination({ page, totalPages, onPage, label, context, bu
           aria-label={'Trang ' + value} onClick={() => { if (value !== active) onPage(value); }}>{value}</button>
       </span>)}
     </div>
-    <button type="button" disabled={busy || active === count} onClick={() => onPage(active + 1)} aria-label={context ? `Trang sau — ${context}` : 'Trang sau'}>Next ›</button>
+    <button type="button" disabled={busy || active === count} onClick={() => onPage(active + 1)} aria-label={context ? `Trang sau — ${context}` : 'Trang sau'}>Sau ›</button>
   </nav>;
 }
 

@@ -6,6 +6,7 @@ import { EntitlementChips, MemberReadTime, membershipStateNames } from './Member
 import { NewMemberPage } from "./NewMemberPage";
 import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
 export function MembersPage() {
   const { pathname, search, key, state } = useLocation();
@@ -159,7 +160,7 @@ export function MembersPage() {
             aria-label={`${member.memberCode} — ${member.fullName}`}>
             <span className="gm-avatar" aria-hidden="true">{member.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}</span>
             <strong title={member.fullName}>{member.fullName}</strong></Link></td>
-          <td className="gm-member-phone" title={member.phone}>{member.phone}</td>
+          <td className="gm-member-phone" title={localPhone(member.phone)}>{localPhone(member.phone)}</td>
           <td className="gm-member-link-state"><span className="gm-chip" data-state={member.accountLinked ? 'LINKED' : 'NONE'}>
             {member.accountLinked ? 'Đã liên kết tài khoản' : 'Chưa liên kết tài khoản'}</span></td>
           <td><EntitlementChips kind="GYM" states={member.entitlementSummary.GYM} /></td>

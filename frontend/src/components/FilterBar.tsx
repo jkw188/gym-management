@@ -7,7 +7,8 @@ export function FilterBar({ search, liveSearch, actions, children, onSubmit, onC
   liveSearch?: boolean;
   actions?: ReactNode;
   children: ReactNode;
-  onSubmit: (event: FormEvent<HTMLFormElement>, fromDialog: boolean) => void;
+  // Trả về false nghĩa là dữ liệu lọc chưa hợp lệ: giữ hộp lọc mở để người dùng sửa.
+  onSubmit: (event: FormEvent<HTMLFormElement>, fromDialog: boolean) => void | false;
   onCancel?: () => void;
   onOpen?: () => void;
   disabled?: boolean;
@@ -23,8 +24,7 @@ export function FilterBar({ search, liveSearch, actions, children, onSubmit, onC
       <form className="jk-filter-form" onSubmit={event => {
         event.preventDefault();
         if (disabled) return;
-        onSubmit(event, true);
-        setOpen(false);
+        if (onSubmit(event, true) !== false) setOpen(false);
       }}>
         <div className="jk-filter-fields">{children}</div>
         <div className="jk-filter-footer">

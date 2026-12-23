@@ -11,8 +11,10 @@ import { formatVnd } from '../../utils/money';
 import { notificationFeed } from '../notifications/notification-feed';
 import { myOrdersApi, type OwnOrderDetail, type OwnOrderFilter, type OwnOrderPage, type OwnPaymentInstructions } from './my-orders.api';
 import { OrderCancellation } from './OrderCancellation';
+import { showVnpayButton } from '../payments/useVnpayRedirect';
 import { VnpayPayButton } from '../payments/VnpayPayButton';
 import { orderDate } from './orders.api';
+import { localPhone } from '../../utils/phone';
 
 // US-42-F02, TC05: nhãn riêng cho từng lớp trạng thái để không nhầm "đã trả" với "đã nhận hàng".
 const ORDER_LABEL: Record<string, string> = { PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã chuẩn bị', COMPLETED: 'Đã nhận hàng', CANCELLED: 'Đã hủy' };
@@ -170,9 +172,9 @@ function OwnOrderDetailView({ id, onBack }: { id: string; onBack: () => void }) 
       {order.expired && (order.status === 'PENDING' || order.status === 'CONFIRMED') &&
         <p>Đã hết hạn giữ hàng. Đơn đang chờ hệ thống hủy; nếu bạn đã chuyển khoản, hãy liên hệ quầy để đối chiếu.</p>}
       {/* US-42-F03: snapshot lúc đặt – tên, giá, người nhận, quầy không đổi theo catalog/hồ sơ hiện tại. */}
-      <ul>{order.items.map(item => <li key={item.id}>{item.name} ({item.sku}) · {formatVnd(item.unitPrice)} × {item.quantity} = {formatVnd(item.lineTotal)}</li>)}</ul>
+      <ul>{order.items.map(item => <li key={item.id}>{item.name} · {formatVnd(item.unitPrice)} × {item.quantity} = {formatVnd(item.lineTotal)}</li>)}</ul>
       <p>Tổng: {moneyOrUnknown(order.total)}</p>
-      <p>Người nhận: {order.recipientName}{order.recipientPhone && ` · ${order.recipientPhone}`}</p>
+      <p>Người nhận: {order.recipientName}{order.recipientPhone && ` · ${localPhone(order.recipientPhone)}`}</p>
       <p>Quầy nhận hàng: {order.pickupLocation}</p>
       {/* US-42-F05: đã thu và còn hạn → chỉ nhắc đến quầy nhận hàng. */}
       {order.transactionStatus === 'SETTLED' && !order.expired && (order.status === 'PENDING' || order.status === 'CONFIRMED') &&
@@ -212,7 +214,7 @@ function PaymentInstructionsView({ value, deadline }: { value: OwnPaymentInstruc
         {' · '}Nội dung: {option.transferContent === value.transactionCode ? 'ghi đúng mã giao dịch ở trên' : option.transferContent}
       </li>)}
     </ul>}
-    {/* US-68-TC05: đơn WEBSITE trả qua VNPAY Sandbox khi backend báo đã cấu hình. */}
-    {value.vnpayAvailable && value.transactionId && <VnpayPayButton transactionId={value.transactionId} transactionVersion={value.transactionVersion ?? 0} />}
+    {/* US-68-TC05: đơn WEBSITE trả qua VNPAY khi backend báo đã cấu hình và khách không chọn tiền mặt. */}
+    {showVnpayButton(value) && value.transactionId && <VnpayPayButton transactionId={value.transactionId} transactionVersion={value.transactionVersion ?? 0} />}
   </section>;
 }

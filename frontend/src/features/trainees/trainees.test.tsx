@@ -11,7 +11,7 @@
 //   Đang tải → chữ "Đang tải". Lỗi mạng/503 → role="alert" + nút "Thử lại"; KHÔNG hiện như danh sách trống.
 //   Bấm "Xem chi tiết" → GET /me/trainees/:id, /me/trainees/:id/bookings, /me/trainees/:id/memberships;
 //     vùng <section aria-labelledby> tên "Chi tiết học viên" có fullName, memberCode và hai vùng con:
-//     "Lịch với tôi": mỗi buổi một <article>, giờ "HH:mm–HH:mm dd/mm/yyyy" (giờ VN), nhãn "Đã đặt" / "Đã hoàn thành" / "Đã hủy".
+//     "Lịch với tôi": mỗi buổi một <article>, giờ "HH:mm–HH:mm dd/mm/yyyy" (giờ VN), nhãn "Đã đặt" / "Đã hoàn tất" / "Đã hủy".
 //     "Gói liên quan": mỗi gói một <article> theo thứ tự server trả, nhãn storedStatus "Đang hiệu lực" (ACTIVE) /
 //       "Đã được thay thế" (SUPERSEDED) / "Đã hủy" (CANCELLED); số liệu lấy NGUYÊN từ server: "Tổng: <quota>", "Đã dùng: <sessionsUsed>",
 //       "Đang giữ chỗ: <reserved>", "Còn lại: <available>"; quotaInvalid=true → chữ có "bất thường". Có "Cập nhật lúc HH:mm dd/mm/yyyy" theo asOf.
@@ -282,8 +282,32 @@ describe('US-30 bước 3: chi tiết học viên', () => {
     expect(sessions).toHaveLength(3);
     expect(sessions[0].textContent).toContain('09:00–10:00 25/11/2026');
     expect(within(sessions[0]).getByText('Đã đặt')).toBeDefined();
-    expect(within(sessions[1]).getByText('Đã hoàn thành')).toBeDefined();
+    expect(within(sessions[1]).getByText('Đã hoàn tất')).toBeDefined();
     expect(within(sessions[2]).getByText('Đã hủy')).toBeDefined();
+  });
+
+  it('Sửa lỗi chạy thử: "Xem buổi cũ hơn" tải 31 ngày trước tuần này, bấm nữa lùi tiếp; "Về tuần này" quay lại', async () => {
+    const day = (text: string) => Date.parse(text + 'T00:00:00Z') / 86400000;
+    const lastRange = () => new URLSearchParams(traineeCalls().filter(path => path.includes('/bookings?')).at(-1)!.split('?')[1]);
+    const detail = await openDetail();
+    await userEvent.click(await within(detail).findByRole('button', { name: 'Xem buổi cũ hơn' }));
+    await within(detail).findByRole('button', { name: 'Về tuần này' });
+    const first = lastRange();
+    expect(day(first.get('toDate')!) - day(first.get('fromDate')!)).toBe(30);
+    await userEvent.click(within(detail).getByRole('button', { name: 'Xem buổi cũ hơn' }));
+    await waitFor(() => expect(day(lastRange().get('toDate')!)).toBe(day(first.get('fromDate')!) - 1));
+    await userEvent.click(await within(detail).findByRole('button', { name: 'Về tuần này' }));
+    expect(within(detail).getByText('Tuần hiện tại.')).toBeDefined();
+  });
+
+  it('Sửa lỗi chạy thử: mã hội viên dài rút gọn trong bảng, rê chuột thấy đủ, chi tiết ghi đủ', async () => {
+    const code = 'HV-6b08ef80aaaabbbbcccc12ef';
+    const hoa = { ...dataByAccount[ptA.id].items[0], memberCode: code };
+    dataByAccount[ptA.id].items[0] = hoa;
+    dataByAccount[ptA.id].details[HOA] = detailOf(hoa);
+    const detail = await openDetail();
+    expect(screen.getByText('HV-…cc12ef').getAttribute('title')).toBe(code);
+    expect(within(detail).getByText(code)).toBeDefined();
   });
 
   it('US-30-TC12: "Gói liên quan" hiện số liệu nguyên từ server và "Cập nhật lúc 10:05 20/11/2026"', async () => {

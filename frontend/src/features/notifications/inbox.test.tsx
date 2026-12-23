@@ -117,7 +117,7 @@ describe('US-47 bước 3: trang inbox và badge chuông', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /Gói tập kích hoạt/ }));
 
-    expect(await screen.findByText('Gói Gym 1 tháng, hạn dùng đến 2026-12-04')).toBeDefined();
+    expect(await screen.findByText('Gói Gym 1 tháng, hạn dùng đến 04/12/2026')).toBeDefined();
     await waitFor(() => expect(markRead).toHaveBeenCalledWith('n1'));
     expect(order).toEqual(['detail:n1', 'read:n1']);
     expect(await screen.findByText('Chưa đọc: 1')).toBeDefined();

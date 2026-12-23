@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { passwordResetApi } from './password-reset.api';
 import { useResetFlow } from './PasswordResetFlow';
+import { retryMessage } from '../../utils/retry-message';
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ export function ForgotPasswordPage() {
       navigate('/reset-password');
     } catch (failure) {
       // US-05-TC16: chỉ báo lỗi, không tự gửi lại.
-      if (failure instanceof ApiError && failure.retryAfter) setError(`${failure.message} Thử lại sau ${failure.retryAfter} giây.`);
+      if (failure instanceof ApiError && failure.retryAfter) setError(retryMessage(failure.message, failure.retryAfter));
       else setError(failure instanceof Error ? failure.message : 'Không gửi được yêu cầu, hãy thử lại.');
     } finally {
       submitting.current = false;

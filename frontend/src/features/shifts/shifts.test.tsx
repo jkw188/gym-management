@@ -11,7 +11,7 @@
 //     - Tiêu đề "Ca làm việc"; đang tải hiện "Đang tải"; lỗi hiện role="alert" + nút "Thử lại".
 //     - Mặc định tuần hiện tại (thứ Hai → Chủ nhật, theo ngày Việt Nam); nút "Tuần trước" / "Tuần sau".
 //     - Mỗi ngày là <section aria-label="Thứ Hai 02/11"> … "Chủ nhật 08/11"; mỗi ca là một listitem hiện "HH:mm–HH:mm"
-//       giờ Asia/Ho_Chi_Minh, địa điểm và nhãn trạng thái: SCHEDULED "Nháp", CONFIRMED "Công bố", COMPLETED "Hoàn tất", CANCELLED "Hủy".
+//       giờ Asia/Ho_Chi_Minh, địa điểm và nhãn trạng thái: SCHEDULED "Nháp", CONFIRMED "Đã công bố", COMPLETED "Hoàn tất", CANCELLED "Đã hủy".
 //     - Ca "Nháp" chưa bắt đầu có nút "Sửa"; ca khác không có nút sửa.
 //     - Nút "Thêm ca nháp" mở form có các ô nhãn "Ngày" (YYYY-MM-DD), "Giờ bắt đầu", "Giờ kết thúc" (HH:mm), "Địa điểm";
 //       nút "Lưu ca nháp" và "Đóng". Vùng aria-label "Xem trước slot" liệt kê slot 60 phút và phần dư "Dư N phút … không mở đặt".
@@ -118,15 +118,15 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     expect(shiftItem('03/11', '06:00', '07:00')).toBeUndefined();
   });
 
-  it('US-24-TC12: nhãn trạng thái Nháp / Công bố / Hoàn tất / Hủy rõ ràng', async () => {
+  it('US-24-TC12: nhãn trạng thái Nháp / Đã công bố / Hoàn tất / Đã hủy rõ ràng', async () => {
     vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf(weekItems));
     renderPage();
     await screen.findByRole('cell', { name: /^05\/11/ });
     const thursday = '05/11';
     expect(within(shiftItem(thursday, '08:10', '10:40')).getByText('Nháp')).toBeTruthy();
-    expect(within(shiftItem('06/11', '09:00', '10:00')).getByText('Công bố')).toBeTruthy();
+    expect(within(shiftItem('06/11', '09:00', '10:00')).getByText('Đã công bố')).toBeTruthy();
     expect(within(shiftItem('03/11', '07:00', '08:00')).getByText('Hoàn tất')).toBeTruthy();
-    expect(within(shiftItem('07/11', '14:00', '15:00')).getByText('Hủy')).toBeTruthy();
+    expect(within(shiftItem('07/11', '14:00', '15:00')).getByText('Đã hủy')).toBeTruthy();
   });
 
   it('US-24-TC12: chỉ ca Nháp chưa bắt đầu có nút "Sửa"; ca Công bố/Hoàn tất/Hủy không có', async () => {
@@ -277,6 +277,47 @@ describe('US-24 bước 3: trang ca làm việc của PT', () => {
     await save(user);
     expect((await screen.findByRole('alert')).textContent).toMatch(/trùng/i);
     expect(screen.getByRole('button', { name: 'Lưu ca nháp' })).toBeTruthy();
+    expect((screen.getByLabelText('Địa điểm') as HTMLInputElement).value).toBe('Phòng PT 1');
+  });
+
+  it('Sửa lỗi chạy thử: để trống rồi bấm lưu thì báo dưới từng ô, không gọi API; điền ô nào thì lỗi ô đó mất', async () => {
+    vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));
+    const create = vi.spyOn(shiftsApi, 'create');
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Thêm ca nháp' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu ca nháp' }));
+    for (const message of ['Hãy chọn ngày.', 'Hãy chọn giờ bắt đầu.', 'Hãy chọn giờ kết thúc.', 'Hãy nhập địa điểm.']) {
+      expect(screen.getByText(message)).toBeDefined();
+    }
+    expect(create).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText('Địa điểm'), 'Phòng PT 1');
+    expect(screen.queryByText('Hãy nhập địa điểm.')).toBeNull();
+    expect(screen.getByText('Hãy chọn ngày.')).toBeDefined();
+  });
+
+  it('Sửa lỗi chạy thử: lưu ca của tuần sau thì lịch chuyển sang tuần đó', async () => {
+    const user = userEvent.setup();
+    const list = vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));
+    vi.spyOn(shiftsApi, 'create').mockResolvedValue(draftThu);
+    renderPage();
+    await openForm(user);
+    await fillForm(user, { date: '2026-11-11', from: '08:00', to: '10:00', location: 'Phòng PT 1' });
+    await save(user);
+    await waitFor(() => expect(list.mock.calls.at(-1)![0]).toMatchObject({ fromDate: '2026-11-09', toDate: '2026-11-15' }));
+  });
+
+  it('Sửa lỗi chạy thử: sửa ô thì lỗi lần gửi trước mất; phím Esc không đóng form đang nhập', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(shiftsApi, 'list').mockResolvedValue(pageOf([]));
+    vi.spyOn(shiftsApi, 'create').mockRejectedValue(new ApiError('Ca bị trùng', 409, 'req-1', undefined, undefined, 'SHIFT_OVERLAP'));
+    renderPage();
+    await openForm(user);
+    await fillForm(user, { date: '2026-11-05', from: '08:00', to: '10:00', location: 'Phòng PT 1' });
+    await save(user);
+    expect(await screen.findByText('Ca bị trùng')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Giờ kết thúc'), { target: { value: '11:00' } });
+    expect(screen.queryByText('Ca bị trùng')).toBeNull();
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
     expect((screen.getByLabelText('Địa điểm') as HTMLInputElement).value).toBe('Phòng PT 1');
   });
 

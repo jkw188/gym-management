@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { servicesApi, type PublicPlan } from '../services/services.api';
+import { comparePlans } from '../services/plan-order';
 import { shopApi, type PublicPage, type PublicProduct } from '../shop/shop.api';
 import { AVAILABILITY_TEXT, ShopImage } from '../shop/ShopParts';
 import { classesApi, type PublicSession } from '../classes/classes.api';
@@ -86,15 +87,9 @@ export function HomePage() {
   useLandingReveal();
 
   useEffect(() => {
-    const previous = document.title;
-    document.title = "Trang chủ · JiKang";
-    return () => { document.title = previous; };
-  }, []);
-
-  useEffect(() => {
     let cancelled = false;
     servicesApi.list({ kind: planKind, q: '', minPrice: '', maxPrice: '', page: 1, limit: 3 })
-      .then(result => { if (!cancelled) setPlans(result.items); })
+      .then(result => { if (!cancelled) setPlans([...result.items].sort(comparePlans)); })
       .catch(() => { if (!cancelled) setPlans([]); });
     return () => { cancelled = true; };
   }, [planKind]);
@@ -223,7 +218,7 @@ export function HomePage() {
     <section id="home-shop" className="jk-band jk-shop" data-reveal aria-labelledby="jk-shop-title">
       <div className="jk-shop-heading">
         <div className="jk-section-copy"><h2 id="jk-shop-title">Cửa hàng tại quầy</h2><p>Xem phụ kiện tập luyện và nhận trực tiếp tại phòng.</p></div>
-        <label>Tìm sản phẩm<input type="search" value={query} placeholder="Tên sản phẩm hoặc SKU" maxLength={100}
+        <label>Tìm sản phẩm<input type="search" value={query} placeholder="Nhập tên sản phẩm" maxLength={100}
           onChange={event => { setQuery(event.target.value); setPage(1); setAnimateShopPage(false); }} /></label>
       </div>
       <div className="jk-shop-window" aria-busy={shopPending}>
@@ -233,7 +228,7 @@ export function HomePage() {
               <ShopImage url={product.imageUrl} name={product.name} size={320} />
             </Link>
             <div className="jk-product-copy"><h3>{product.name}</h3>
-              <small>{product.category.name} · {product.sku}{product.availability !== "IN_STOCK" && " · " + AVAILABILITY_TEXT[product.availability]}</small>
+              <small>{product.category.name}{product.availability !== "IN_STOCK" && " · " + AVAILABILITY_TEXT[product.availability]}</small>
               <strong>{formatVnd(product.price)}</strong>
               <Link className="jk-button jk-light" to={'/shop/' + product.id}>Xem sản phẩm <span aria-hidden="true">↗</span></Link>
             </div>

@@ -16,9 +16,11 @@ const target = { id: 'a'.repeat(24), status: 'PENDING', version: 2, total: '5000
 const result: CancelResult = { id: target.id, code: `ORD-${target.id}`, status: 'CANCELLED', version: 3, reservationState: 'RELEASED', cancelledAt: '2035-11-14T17:00:00Z', transactionStatus: 'SETTLED', refundState: 'PENDING', refundAmount: '50000', refundId: 'b'.repeat(24), notificationState: 'STORED' };
 beforeEach(() => { sessionStorage.clear(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); sessionStorage.clear(); });
-const confirm = async () => {
+// Nhân viên hủy hộ phải tích ô xác nhận; Member (own) thì không có ô này.
+const confirm = async (own = false) => {
   await userEvent.type(screen.getByLabelText('Lý do hủy'), '  Khách yêu cầu hủy toàn bộ đơn  ');
-  await userEvent.click(screen.getByLabelText('Tôi xác nhận hủy toàn bộ đơn chưa bàn giao'));
+  if (own) expect(screen.queryByRole('checkbox')).toBeNull();
+  else await userEvent.click(screen.getByLabelText('Tôi xác nhận hủy toàn bộ đơn chưa bàn giao'));
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận hủy đơn' }));
 };
 describe('US-45 TC16: deliberate cancel, immutable recovery keys and financial wording', () => {
@@ -28,13 +30,13 @@ describe('US-45 TC16: deliberate cancel, immutable recovery keys and financial w
     expect(resolveReturnTo('/admin/refunds', 'ADMIN')).toBe('/admin/refunds');
     expect(resolveReturnTo('/staff/refunds', 'MEMBER')).toBe('/member');
   });
-  it('requires reason and acknowledgement, prevents double submit and labels pending refund correctly', async () => {
+  it('member: requires reason (no acknowledgement checkbox), prevents double submit and labels pending refund correctly', async () => {
     let finish!: (value: CancelResult) => void;
     const send = vi.spyOn(cancellationApi, 'send').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
     const changed = vi.fn().mockResolvedValue(undefined), lock = vi.fn();
     render(<OrderCancellation order={target} own onLockedChange={lock} onChanged={changed} />);
     expect(screen.getByRole('button', { name: 'Xác nhận hủy đơn' })).toHaveProperty('disabled', true);
-    await confirm();
+    await confirm(true);
     expect(send).toHaveBeenCalledOnce(); expect(send.mock.calls[0]).toEqual([target.id, { key: expect.any(String), operation: 'ORDER_CANCEL_OWN', body: { version: 2, reason: 'Khách yêu cầu hủy toàn bộ đơn' } }]);
     expect(screen.queryByRole('button', { name: 'Xác nhận hủy đơn' })).toBeNull(); finish(result);
     await screen.findByText(/Đã hủy đơn.*Chờ hoàn/); expect(changed).toHaveBeenCalledOnce(); expect(sessionStorage.length).toBe(0);

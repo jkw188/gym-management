@@ -168,7 +168,6 @@ export function ProductDetailPage() {
       </div>
 
       <div className="product-detail-info">
-        <span className="jk-product-sku">{product.sku}</span>
         <h1>{product.name}</h1>
         <p className="jk-product-category">{product.category.name}</p>
         <span className={canBuy ? 'product-stock in-stock' : 'product-stock out-of-stock'}>{AVAILABILITY_TEXT[product.availability]}</span>
@@ -189,7 +188,7 @@ export function ProductDetailPage() {
         {addError && <div className="form-error" role="alert"><p>{addError}</p>
           {pendingAdd && <button type="button" disabled={adding} onClick={() => void retryAdd()}><Icon name="retry" label="Thử lại" /></button>}</div>}
 
-        <p className="hint">Cập nhật lúc {formatTime(product.asOf)}. Giá và tồn có thể đổi khi thêm vào giỏ.</p>
+        <p className="hint">Cập nhật lúc {formatTime(product.asOf)}. Giá được xác nhận khi bạn đặt hàng.</p>
       </div>
     </div>
   </section>;

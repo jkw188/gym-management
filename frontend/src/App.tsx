@@ -5,7 +5,7 @@ import { StockIssuesPage } from "./features/stock/StockIssuesPage";
 import { StockAdjustmentsPage } from "./features/stock/StockAdjustmentsPage";
 // Tầng giao diện – khung chung: thông báo nổi, khung trang (AppLayout) và khai báo mọi route.
 import { FoundationStatus } from "./features/foundation/FoundationStatus";
-import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./features/auth/AuthProvider";
 import {
   AccountInfoPage,
@@ -64,12 +64,15 @@ import { CashFlowReportsPage } from "./features/reports/CashFlowReportsPage";
 import { TrainerPerformancePage } from "./features/reports/TrainerPerformancePage";
 import { ReconciliationQueuePage } from "./features/payments/ReconciliationQueuePage";
 import { VnpayResultPage } from "./features/payments/VnpayResultPage";
-import { ChatbotPage } from "./features/chatbot/ChatbotPage";
+import { ChatbotPage, FloatingChatbot } from "./features/chatbot/ChatbotPage";
+import { NotFoundPage } from "./components/NotFoundPage";
+import { PageEffects } from "./components/PageEffects";
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <PageEffects />
         <NotificationToast />
         <AppLayout>
           <PageFrame scope="main">
@@ -98,7 +101,7 @@ export default function App() {
               <Route path="/classes" element={<ClassesPage />} />
               {/* US-13: danh mục gói GYM/PT công khai, KHÔNG bọc ProtectedRoute nên Guest xem được. */}
               <Route path="/services" element={<ServicesPage />} />
-              <Route path="/chatbot" element={null} />
+              <Route path="/chatbot" element={<ChatbotPage />} />
               {/* US-35: cửa hàng bán lẻ công khai, KHÔNG bọc ProtectedRoute nên Guest xem được. */}
               <Route path="/shop" element={<ShopPage />} />
               <Route path="/shop/:id" element={<ProductDetailPage />} />
@@ -398,17 +401,12 @@ export default function App() {
               )}
               <Route
                 path="*"
-                element={
-                  <section>
-                    <h2>Không tìm thấy trang</h2>
-                    <Link to="/">Về trang chính</Link>
-                  </section>
-                }
+                element={<NotFoundPage />}
               />
             </Routes>
           </PageFrame>
         </AppLayout>
-        <ChatbotPage />
+        <FloatingChatbot />
       </AuthProvider>
     </BrowserRouter>
   );

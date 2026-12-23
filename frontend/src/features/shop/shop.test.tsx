@@ -9,7 +9,7 @@
 //     nhãn "Còn hàng" / "Hết hàng" / "Không khả dụng", liên kết "Xem chi tiết" tới /shop/:id. Giá "0" hiện "0 ₫", không hiện "Liên hệ".
 //   - Đang tải: "Đang tải". Rỗng: "Không tìm thấy sản phẩm phù hợp". Lỗi mạng/503: role="alert" + nút "Thử lại";
 //     không hiện danh sách giả; thử lại gửi đúng query cũ và ô tìm kiếm giữ nguyên chữ đã gõ.
-//   - /shop/:id: gọi GET /api/products/:id; h1 là tên sản phẩm; hiện SKU, tên danh mục, giá, nhãn tình trạng, "Cập nhật lúc …" (asOf);
+//   - /shop/:id: gọi GET /api/products/:id; h1 là tên sản phẩm; hiện tên danh mục (không hiện SKU cho khách), giá, nhãn tình trạng, "Cập nhật lúc …" (asOf);
 //     mô tả hiện nguyên văn dạng chữ (không chèn HTML); ảnh <img alt="<tên sản phẩm>">, ảnh lỗi hoặc không có ảnh thì hiện "Không có ảnh".
 //     Ô số lượng nhãn "Số lượng" và nút "Thêm vào giỏ"; hàng "Hết hàng"/"Không khả dụng" thì nút bị khóa (disabled).
 //     404 PRODUCT_NOT_AVAILABLE: role="alert" chứa "không còn được bán" và liên kết "Quay lại cửa hàng".
@@ -236,12 +236,12 @@ describe('US-35 bước 3: trang /shop', () => {
 
 // =====================================================================
 describe('US-35 bước 3: trang chi tiết /shop/:id', () => {
-  it('US-35-TC12: Guest xem chi tiết: tên, SKU, danh mục, giá, nhãn, thời điểm cập nhật', async () => {
+  it('US-35-TC12: Guest xem chi tiết: tên, danh mục, giá, nhãn, thời điểm cập nhật; không lộ SKU', async () => {
     const fetcher = fakeServer();
     await renderApp(fetcher, `/shop/${water.id}`);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Nước suối' })).toBeTruthy();
-    expect(screen.getByText('WATER_01', { exact: false })).toBeTruthy();
+    expect(screen.queryByText('WATER_01', { exact: false })).toBeNull();
     expect(screen.getByText('Đồ uống', { exact: false })).toBeTruthy();
     expect(document.body.textContent).toMatch(/9\.000\s?₫/);
     expect(document.body.textContent).toContain('Còn hàng');

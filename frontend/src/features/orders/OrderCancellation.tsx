@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { apiClient, ApiError } from '../../api/client';
 import { cancellationApi, type CancelResult, type LateReceiptResult, type OrderCommand } from './order-cancellation.api';
+import { formatVnd } from '../../utils/money';
 import { orderMoney } from './orders.api';
 import { Icon } from '../../components/Icon';
 
@@ -50,10 +51,16 @@ export function OrderCancellation({ order, own = false, disabled = false, allowe
     try { if (value) sessionStorage.setItem(storageKey, JSON.stringify(value)); else sessionStorage.removeItem(storageKey); }
     catch { setNotice('Không lưu được khóa trên trình duyệt. Giữ trang mở để đối soát cùng yêu cầu.'); }
   }
+  // Hội viên đọc câu đơn giản; nhân viên giữ câu có đủ thông tin đối soát.
+  function cancelledText(result: CancelResult) {
+    if (!own) return `Đã hủy đơn. Khoản hoàn ${orderMoney(result.refundAmount)} · ${refundLabel(result.refundState)}.`;
+    if (result.refundState === 'NONE') return 'Đã hủy đơn.';
+    return `Đã hủy đơn. Số tiền hoàn: ${formatVnd(result.refundAmount)} · ${refundLabel(result.refundState)}.`;
+  }
   async function complete(result: CancelResult | LateReceiptResult) {
     if (('id' in result ? result.id : result.orderId) !== order.id) throw new ApiError('Kết quả chưa khớp đơn; giữ khóa để đối soát');
     keep(null); onLockedChange(false); setChecked(false); setOpen(false);
-    setNotice('refundAmount' in result ? `Đã hủy đơn. Khoản hoàn ${orderMoney(result.refundAmount)} · ${refundLabel(result.refundState)}.` : 'Đã ghi khoản thu muộn và nghĩa vụ chờ hoàn. Đơn vẫn hủy; chưa thực chi hoàn tiền.');
+    setNotice('refundAmount' in result ? cancelledText(result) : 'Đã ghi khoản thu muộn và nghĩa vụ chờ hoàn. Đơn vẫn hủy; chưa thực chi hoàn tiền.');
     try { await onChanged(); } catch (cause) { setError(`Đã ghi nhận kết quả; chưa tải lại được đơn. ${messageOf(cause)}`); }
   }
   async function send(next: OrderCommand) {
@@ -78,7 +85,8 @@ export function OrderCancellation({ order, own = false, disabled = false, allowe
   }
   function cancel(event: FormEvent) {
     event.preventDefault();
-    if (!checked || disabled || denied || reason.trim().length < REASON_MIN || command) return;
+    // Hội viên đã mở cửa sổ và nhập lý do nên không phải tích thêm ô xác nhận; nhân viên hủy hộ thì vẫn phải tích.
+    if ((!own && !checked) || disabled || denied || reason.trim().length < REASON_MIN || command) return;
     void send({ key: crypto.randomUUID(), operation: own ? 'ORDER_CANCEL_OWN' : 'ORDER_CANCEL_SUPPORT', body: { version: order.version, reason: reason.trim() } });
   }
   function late(event: FormEvent) {
@@ -94,7 +102,7 @@ export function OrderCancellation({ order, own = false, disabled = false, allowe
       <button type="button" className="close-x" disabled={pending} onClick={() => setOpen(false)}><Icon name="close" label="Đóng" /></button></div> : <h4>Hủy đơn hàng</h4>}
     {/* Trong cửa sổ nổi thì lỗi hiện ngay trong cửa sổ để người dùng thấy. */}
     {dialog && error && <p role="alert">{error}</p>}
-    <p>Giải phóng hàng đang giữ. Khoản đã thu được ghi nghĩa vụ chờ hoàn để đối soát.</p>
+    <p>{own ? 'Sau khi hủy, phòng tập không giữ hàng cho đơn này nữa.' : 'Giải phóng hàng đang giữ. Khoản đã thu được ghi nghĩa vụ chờ hoàn để đối soát.'}</p>
     {/* US-42-TC09: đơn đã thu – nói rõ hủy chỉ ghi khoản chờ hoàn, chưa phải tiền đã về. Member và nhân viên nhận câu khác nhau theo người đọc. */}
     {order.transactionStatus === 'SETTLED' && (own
       ? <p>Đơn đã thanh toán: sau khi hủy, số tiền được ghi là khoản chờ hoàn, chưa phải tiền đã về tài khoản của bạn.</p>
@@ -106,8 +114,8 @@ export function OrderCancellation({ order, own = false, disabled = false, allowe
     <label>Lý do hủy<textarea required minLength={REASON_MIN} maxLength={REASON_MAX} value={reason} disabled={pending || disabled || denied} onChange={event => setReason(event.target.value)} /></label>
     {/* Nói rõ vì sao nút xác nhận còn khóa: lý do chưa đủ 10 ký tự (không tính khoảng trắng hai đầu). */}
     {reason.trim().length < REASON_MIN && <p className="field-hint">Cần ít nhất {REASON_MIN} ký tự (hiện có {reason.trim().length}).</p>}
-    <label><input type="checkbox" checked={checked} disabled={pending || disabled || denied} onChange={event => setChecked(event.target.checked)} />Tôi xác nhận hủy toàn bộ đơn chưa bàn giao</label>
-    <button type="submit" disabled={!checked || reason.trim().length < REASON_MIN || pending || disabled || denied}>Xác nhận hủy đơn</button>
+    {!own && <label><input type="checkbox" checked={checked} disabled={pending || disabled || denied} onChange={event => setChecked(event.target.checked)} />Tôi xác nhận hủy toàn bộ đơn chưa bàn giao</label>}
+    <button type="submit" disabled={(!own && !checked) || reason.trim().length < REASON_MIN || pending || disabled || denied}>Xác nhận hủy đơn</button>
   </form>;
 
   const canRecordLate = !own && order.status === 'CANCELLED' && order.reservationState === 'RELEASED' && order.transactionStatus === 'CANCELLED' && order.refunds.length === 0;

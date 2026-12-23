@@ -20,6 +20,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CART_UPDATED } from '../cart/cart.api';
 
 // Socket thông báo không liên quan US-41: thay bằng socket giả không làm gì.
 vi.mock('socket.io-client', () => {
@@ -222,6 +223,37 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
     expect(creates(server)).toHaveLength(0);
   });
 
+  it('Sửa lỗi chạy thử: tên và số điện thoại được điền sẵn theo tài khoản', async () => {
+    await renderApp(fakeServer());
+    await confirmButton();
+    expect((screen.getByLabelText('Tên người nhận') as HTMLInputElement).value).toBe('Hội viên A');
+    expect((screen.getByLabelText('Số điện thoại người nhận') as HTMLInputElement).value).toBe('0901234567');
+  });
+
+  it('Sửa lỗi chạy thử: số điện thoại thiếu số → báo ngay khi rời ô, gõ đúng thì hết lỗi', async () => {
+    const server = fakeServer();
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient('Nguyễn Văn Nhận', '09123');
+    await userEvent.tab();
+    expect(await screen.findByText('Số điện thoại người nhận không hợp lệ')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('Số điện thoại người nhận'), '45678');
+    expect(screen.queryByText('Số điện thoại người nhận không hợp lệ')).toBeNull();
+    expect(creates(server)).toHaveLength(0);
+  });
+
+  it('Sửa lỗi chạy thử: server trả 400 chỉ rõ ô số điện thoại → lỗi hiện dưới ô đó, không hiện câu chung', async () => {
+    const server = fakeServer({ creates: [json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ',
+      details: [{ field: 'phone', message: 'Số điện thoại không hợp lệ' }] } }, 400)] });
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient();
+    await userEvent.click(await confirmButton());
+    expect(await screen.findByText('Số điện thoại không hợp lệ')).toBeTruthy();
+    expect(screen.getByLabelText('Số điện thoại người nhận').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText('Dữ liệu không hợp lệ')).toBeNull();
+  });
+
   it('US-41-TC18: xác nhận gửi POST /me/orders đúng body và Idempotency-Key UUID v4; xong hiện mã đơn, trạng thái đơn và tiền tách riêng', async () => {
     const server = fakeServer();
     await renderApp(server);
@@ -332,7 +364,7 @@ describe('US-41 bước 4: trang đặt hàng /member/checkout', () => {
   });
 });
 
-// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY (Sandbox)" khi đặt hàng ----------------
+// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY" khi đặt hàng ----------------
 // Hợp đồng: radio thứ ba; xác nhận → POST /me/orders với preferredPaymentMethod TRANSFER → GET /me/orders/:id/payment-instructions
 // → nếu vnpayAvailable thì POST /me/transactions/:transactionId/vnpay-attempts {version} + Idempotency-Key UUID v4 → window.location.assign(paymentUrl).
 describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
@@ -356,7 +388,7 @@ describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
     await renderApp(server);
     await confirmButton();
     await fillRecipient();
-    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY (Sandbox)' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY' }));
     await userEvent.click(await confirmButton());
   }
 
@@ -365,7 +397,7 @@ describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
     await confirmButton();
     expect((screen.getByRole('radio', { name: 'Tiền mặt tại quầy' }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole('radio', { name: 'Chuyển khoản ngân hàng' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY (Sandbox)' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Chuyển khoản qua VNPAY' })).toBeTruthy();
   });
 
   it('US-68-TC05 (UI, D27): chọn VNPAY rồi xác nhận → đơn TRANSFER → payment-instructions → attempt {version} + key UUID v4 → chuyển tới paymentUrl', async () => {
@@ -391,6 +423,16 @@ describe('US-68 (D27): chọn VNPAY ngay khi đặt hàng', () => {
     expect(attempts(server)).toHaveLength(0);
     expect(text()).toContain(`ORD-${ORDER_ID}`);
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('EN-04: đặt hàng xong thì báo biểu tượng giỏ về 0', async () => {
+    const quantities: number[] = [];
+    const listen = (event: Event) => quantities.push((event as CustomEvent<number>).detail);
+    window.addEventListener(CART_UPDATED, listen);
+    await orderWithVnpay(fakeServer({ instructions: [instructionsOf({ vnpayAvailable: false })] }));
+    await screen.findByText(/VNPAY hiện không khả dụng/);
+    window.removeEventListener(CART_UPDATED, listen);
+    expect(quantities.at(-1)).toBe(0);
   });
 
   it('US-68-TC04 (UI, D27): tạo attempt bị 409 PAYMENT_IN_PROGRESS → báo đang có lần thanh toán VNPAY chờ kết quả, không chuyển trang', async () => {

@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { membersApi, type LinkCandidate, type LinkInput, type LinkResult, type Member, type MemberOperation } from './members.api';
+import { localPhone } from '../../utils/phone';
 
 export function memberErrorMessage(cause: unknown) {
   const message = cause instanceof Error ? cause.message : 'Không thể thực hiện thao tác';
@@ -103,7 +104,7 @@ export function MemberAccountLink({ member, onLinked, onReloaded, onLockChange }
     {!!candidates?.length && <form onSubmit={link} className="gm-form-meta" style={{ marginTop: 10, marginBottom: 0 }}><fieldset disabled={frozen} style={{ margin: 0, padding: 0, border: 0, display: 'grid', gap: 10 }}>
       {candidates.map(candidate => <label key={candidate.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}><input type="radio" name="account" required disabled={!candidate.canLink}
         checked={selectedId === candidate.id} onChange={() => { setSelectedId(candidate.id); setConfirmed(false); }} />
-        <span><strong>{candidate.fullName}</strong> — {candidate.phone}{!candidate.canLink && ' (Không đủ điều kiện liên kết)'}</span></label>)}
+        <span><strong>{candidate.fullName}</strong> — {localPhone(candidate.phone)}{!candidate.canLink && ' (Không đủ điều kiện liên kết)'}</span></label>)}
       <div className="gm-form-grid">
         <div className="gm-form-field gm-form-wide"><label>Cách đối chiếu *<select required value={method} onChange={event => { setMethod(event.target.value as typeof method); setConfirmed(false); }}>
           <option value="">Chọn cách đối chiếu</option><option value="IN_PERSON_ACCOUNT">Đối chiếu tài khoản trực tiếp</option>

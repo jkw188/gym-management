@@ -74,7 +74,7 @@ export function ShopPage() {
 
   return <section className="auth-card classes-page jk-catalog-page">
     <h1>Cửa hàng</h1>
-    <p>Giá và tình trạng hàng tại thời điểm xem. Xem sản phẩm không giữ hàng hay giữ giá.</p>
+    <p>Đặt trên website, nhận sản phẩm tại quầy JiKang.</p>
 
     <div className="gm-desk-list">
       <FilterBar title="Bộ lọc sản phẩm"
@@ -88,7 +88,7 @@ export function ShopPage() {
             setAvailability(draftAvailability);
           }
         }}
-        search={<SearchField label="Tìm sản phẩm" placeholder="Nhập tên hoặc mã sản phẩm" maxLength={120} value={searchText} onChange={event => setSearchText(event.target.value)} />}>
+        search={<SearchField label="Tìm sản phẩm" placeholder="Nhập tên sản phẩm" maxLength={120} value={searchText} onChange={event => setSearchText(event.target.value)} />}>
         <label>Danh mục
           <select value={draftCategoryId} onChange={event => setDraftCategoryId(event.target.value)}>
             <option value="">Tất cả</option>
@@ -117,7 +117,7 @@ export function ShopPage() {
           <div className="jk-catalog-media"><ShopImage url={product.imageUrl} name={product.name} size={320} /></div>
           <div className="jk-catalog-copy">
           <h2>{product.name}</h2>
-          <small>{product.category.name} · {product.sku}</small>
+          <small>{product.category.name}</small>
           <span className="shop-price">{formatVnd(product.price)}</span>
           <span className={product.availability === 'IN_STOCK' ? 'status status-good' : 'status'}>{AVAILABILITY_TEXT[product.availability]}</span>
           <Link className="jk-cart-continue" to={`/shop/${product.id}`}>Xem chi tiết</Link>

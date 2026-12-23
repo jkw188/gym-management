@@ -14,6 +14,7 @@ import { InvoiceDetails } from '../payments/InvoiceDetails';
 import { PaymentReviewForm } from '../payments/PaymentReviewForm';
 import { paymentsApi } from '../payments/payments.api';
 import { posApi, type PosCreated, type PosInput, type PosProduct, type PosQuote } from './pos.api';
+import { localPhone } from '../../utils/phone';
 
 type Recovery = { key: string } | { orderId: string };
 const message = (cause: unknown) => cause instanceof Error ? cause.message : 'Không thể kết nối máy chủ';
@@ -162,7 +163,7 @@ export function PosPage() {
     </section> : order ? <div className="gm-pos-columns">
       <section className="gm-panel gm-pos-card" aria-label="Đơn POS hiện tại">
         <div className="gm-pos-card-head">
-          <div><h3>Đơn {order.code}</h3><small>{order.recipient.name}{order.recipient.phone ? ` · ${order.recipient.phone}` : ''} · {order.pickupLocation}</small></div>
+          <div><h3>Đơn {order.code}</h3><small>{order.recipient.name}{order.recipient.phone ? ` · ${localPhone(order.recipient.phone)}` : ''} · {order.pickupLocation}</small></div>
           <button type="button" className="secondary" title="Tải lại đơn POS" disabled={locked} onClick={() => void loadOrder(order.id).catch(report)}><Icon name="retry" label="Tải lại đơn POS" /></button>
         </div>
         <div className="gm-pos-summary-line"><span>Đơn hàng</span><StatusChip tone={order.status === 'COMPLETED' ? 'good' : order.status === 'CANCELLED' ? 'bad' : 'info'}>{order.status === 'COMPLETED' ? 'Đã bàn giao' : order.status === 'CANCELLED' ? 'Đã hủy' : 'Chờ bàn giao'}</StatusChip></div>
@@ -221,7 +222,7 @@ export function PosPage() {
         {quote ? <section className="gm-panel gm-pos-card" aria-label="Báo giá POS">
           <div className="gm-pos-card-head"><div><h3>Kiểm tra báo giá</h3><small>Xác nhận thông tin trước khi lập đơn.</small></div></div>
           <dl className="gm-facts">
-            <div><dt>Người mua</dt><dd>{quote.buyer.name}{quote.buyer.phone ? ` · ${quote.buyer.phone}` : ''}</dd></div>
+            <div><dt>Người mua</dt><dd>{quote.buyer.name}{quote.buyer.phone ? ` · ${localPhone(quote.buyer.phone)}` : ''}</dd></div>
             <div><dt>Phương thức thu</dt><dd>{methodLabels[method]}</dd></div>
             <div><dt>Điểm bàn giao</dt><dd>{quote.pickupLocation}</dd></div>
             <div><dt>Báo giá hết hạn lúc</dt><dd>{orderDate(quote.quoteExpiresAt)}</dd></div>
@@ -250,7 +251,7 @@ export function PosPage() {
                   {memberLoading && <p role="status">Đang tìm hội viên…</p>}
                   {members?.items.length === 0 && <p>Không có hội viên phù hợp.</p>}
                   {members?.items.map(item => <div className="gm-pos-product" data-list-row key={item.id}>
-                    <div className="gm-pos-row-label"><strong>{item.fullName}</strong><small>{item.memberCode} · {item.phone}</small></div>
+                    <div className="gm-pos-row-label"><strong>{item.fullName}</strong><small>{item.memberCode} · {localPhone(item.phone)}</small></div>
                     <button type="button" className="gm-row-link" onClick={() => { setMember(item); setQuote(null); }}>Chọn <Icon name="next" /></button>
                   </div>)}
                   {members && members.totalPages > 1 && <div className="gm-form-inline-pager" style={{ marginTop: 8 }}>
@@ -261,7 +262,7 @@ export function PosPage() {
                     </div>
                   </div>}
                 </div>
-                {member && <p className="gm-form-note" style={{ margin: 0, gridColumn: '1 / -1' }}>Đã chọn: <strong>{member.memberCode} · {member.fullName}</strong> ({member.phone})</p>}
+                {member && <p className="gm-form-note" style={{ margin: 0, gridColumn: '1 / -1' }}>Đã chọn: <strong>{member.memberCode} · {member.fullName}</strong> ({localPhone(member.phone)})</p>}
               </>}
               <div className="jk-dialog-actions" style={{ gridColumn: '1 / -1', borderTop: 0, paddingTop: 4, marginTop: 4 }}>
                 <button type="button" className="gm-primary" onClick={() => setDeskTab('products')}>Chọn sản phẩm <Icon name="next" /></button>

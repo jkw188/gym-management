@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, apiClient } from '../../api/client';
 import { passwordResetApi } from './password-reset.api';
 import { useResetFlow } from './PasswordResetFlow';
+import { retryMessage } from '../../utils/retry-message';
 
 const RESEND_SECONDS = 60; // US-05-F02: gửi lại mã sau tối thiểu 60 giây.
 
@@ -58,7 +59,7 @@ export function ResetPasswordPage() {
     } catch (failure) {
       // US-05-TC16: bị giới hạn thì giữ mã đang nhập, chỉ báo lỗi, không tự gửi lại khi hết thời gian chờ.
       if (failure instanceof ApiError && failure.retryAfter) {
-        setError(`${failure.message} Thử lại sau ${failure.retryAfter} giây.`);
+        setError(retryMessage(failure.message, failure.retryAfter));
         lockResend(failure.retryAfter);
       } else {
         setError(failure instanceof Error ? failure.message : 'Không gửi lại được mã, hãy thử lại.');
@@ -106,7 +107,7 @@ export function ResetPasswordPage() {
       return;
     }
     if (failure.retryAfter) {
-      setError(`${failure.message} Thử lại sau ${failure.retryAfter} giây.`);
+      setError(retryMessage(failure.message, failure.retryAfter));
       return;
     }
     // 400 RESET_INVALID / VALIDATION_ERROR: hiện thông báo của server và chi tiết từng ô nếu có.

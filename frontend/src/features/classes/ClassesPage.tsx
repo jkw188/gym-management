@@ -176,20 +176,18 @@ export function ClassesPage() {
           : <>
             <div className="puzzler-scroll">
               {!loading && data?.items.length === 0 && <PuzzlerEmpty><p>Không có lớp nào trong khoảng này.</p></PuzzlerEmpty>}
-              <table className="puzzler-table puzzler-rows-56" aria-label="Danh sách lớp">
-                <PuzzlerColGroup widths={['19%', '12%', '15%', '9%', '12%', '13%', '12%', '8%']} />
-                <thead><tr><th>Tên lớp</th><th>Bộ môn</th><th>Huấn luyện viên</th><th>Ngày</th><th>Giờ</th><th>Địa điểm</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
+              <table className="puzzler-table puzzler-rows-56 gm-class-table" aria-label="Danh sách lớp">
+                <PuzzlerColGroup widths={['25%', '21%', '14%', '16%', '14%', '10%']} />
+                <thead><tr><th>Tên lớp</th><th>Huấn luyện viên</th><th>Thời gian</th><th>Địa điểm</th><th>Tình trạng</th><th>Thao tác</th></tr></thead>
                 <tbody>{data?.items.map(session => <tr key={session.id}>
-                  <td>{session.title}</td>
-                  <td>{session.subjectLabel}</td>
+                  <td>{session.title} <small className="jk-table-date">{session.subjectLabel}</small></td>
                   <td>{session.trainerName ?? 'Chưa có tên'}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{shortDate(vietnamDate(new Date(session.startAt)))}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{vietnamTime(session.startAt)} – {vietnamTime(session.endAt)}</td>
+                  <td>{shortDate(vietnamDate(new Date(session.startAt)))} <small className="jk-table-date">{vietnamTime(session.startAt)} – {vietnamTime(session.endAt)}</small></td>
                   <td>{session.location}</td>
                   <td style={{ whiteSpace: 'nowrap' }}><StatusChip tone={session.ended ? 'neutral' : 'good'}>{session.ended ? 'Đã kết thúc' : 'Đã công bố'}</StatusChip></td>
                   <td><button type="button" className="gm-row-link" aria-label={`Xem chi tiết ${session.title}`} onClick={() => openDetail(session.id)}>Xem <Icon name="next" /></button></td>
                 </tr>)}
-                <PuzzlerBlanks columns={8} count={slotCount - (data?.items.length ?? 0)} loading={loading && !data} />
+                <PuzzlerBlanks columns={6} count={slotCount - (data?.items.length ?? 0)} loading={loading && !data} />
                 </tbody>
               </table>
             </div>

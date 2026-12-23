@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { inboxApi, type InboxItem } from './inbox.api';
 import { useAccountId, useReloadSignals } from './inbox-signals';
+import { formatNotificationBody } from './notification-text';
 import { formatNotificationTime } from './notification-time';
 
 // Số thông báo hiện trong dropdown; muốn xem hết thì bấm "Xem tất cả thông báo".
@@ -106,7 +107,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
         {/* Dropdown chỉ hiện nội dung xem trước và thời gian; chưa đọc thì có chấm xanh. React hiện chữ thuần (US-47-TC11). */}
         {items.map(item => <li key={item.id}>
           <button type="button" className={item.readAt ? 'bell-item' : 'bell-item notification-unread'} onClick={() => openItem(item.id)}>
-            <span className="notification-text">{item.bodyPreview}</span>
+            <span className="notification-text">{formatNotificationBody(item.bodyPreview)}</span>
             <time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time>
           </button>
         </li>)}

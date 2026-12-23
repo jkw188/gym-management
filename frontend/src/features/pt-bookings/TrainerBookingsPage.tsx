@@ -5,14 +5,23 @@ import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
 import { FilterBar } from '../../components/FilterBar';
 import { SearchField } from '../../components/SearchField';
 import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { addDays, formatAsOf, formatDate, formatRange, todayInVietnam } from './pt-booking-format';
 import { ptBookingsApi, type PtBookingStatus, type TrainerBooking } from './pt-bookings.api';
+import { dateRangeError, recentRange, showDay } from './trainer-range';
 import { Icon } from '../../components/Icon';
 
 // US-64-TC15: nhãn trạng thái của trang PT (spec dùng "hoàn tất" cho buổi PT đã xác nhận).
 const TRAINER_STATUS_LABELS: Record<PtBookingStatus, string> = { BOOKED: 'Đã đặt', COMPLETED: 'Đã hoàn tất', CANCELLED: 'Đã hủy' };
+
+// "Chờ xác nhận" không phải trạng thái của server: đó là buổi đã dạy xong mà server cho phép PT xác nhận (có COMPLETE).
+type StatusFilter = PtBookingStatus | 'TO_CONFIRM' | '';
+const needsConfirm = (booking: TrainerBooking) => booking.permittedActions.includes('COMPLETE');
+const matchesStatus = (booking: TrainerBooking, filter: StatusFilter) =>
+  filter === '' || (filter === 'TO_CONFIRM' ? needsConfirm(booking) : booking.status === filter);
 
 // Giờ buổi đầy đủ theo giờ VN: "09:00–10:00 25/11/2026".
 const sessionTime = (booking: TrainerBooking) => `${formatRange(booking.startAt, booking.endAt)} ${formatDate(booking.startAt)}`;
@@ -22,14 +31,18 @@ const errorMessage = (error: unknown, fallback: string) => (error instanceof Api
 type Notice = { kind: 'success' | 'error'; text: string } | null;
 
 export function TrainerBookingsPage() {
-  // Mặc định xem 7 ngày tính từ hôm nay (giờ VN) để PT thấy cả lịch sắp tới, không chỉ hôm nay.
-  const [fromDate, setFromDate] = useState(todayInVietnam);
-  const [toDate, setToDate] = useState(() => addDays(todayInVietnam(), 6));
+  // Mở từ dòng nhắc ở trang chủ PT (?view=to-confirm) thì lọc sẵn buổi chờ xác nhận trong 31 ngày gần nhất.
+  const [searchParams] = useSearchParams();
+  const openToConfirm = searchParams.get('view') === 'to-confirm';
+  // Còn lại mặc định xem 7 ngày tính từ hôm nay (giờ VN) để PT thấy cả lịch sắp tới, không chỉ hôm nay.
+  const [fromDate, setFromDate] = useState(() => (openToConfirm ? recentRange().fromDate : todayInVietnam()));
+  const [toDate, setToDate] = useState(() => (openToConfirm ? todayInVietnam() : addDays(todayInVietnam(), 6)));
   const [draftDates, setDraftDates] = useState({ fromDate, toDate });
+  const [dateError, setDateError] = useState('');
   const [items, setItems] = useState<TrainerBooking[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [status, setStatus] = useState<PtBookingStatus | ''>('');
+  const [status, setStatus] = useState<StatusFilter>(openToConfirm ? 'TO_CONFIRM' : '');
   const [query, setQuery] = useState('');
 
   // Buổi đang mở bảng xác nhận, trạng thái gửi và thông báo kết quả.
@@ -58,6 +71,17 @@ export function TrainerBookingsPage() {
   }, [fromDate, toDate]);
 
   useEffect(() => { void load(); }, [load]);
+
+  function showRecentDays() {
+    const range = recentRange();
+    setFromDate(range.fromDate);
+    setToDate(range.toDate);
+  }
+
+  function changeDraftDates(next: { fromDate: string; toDate: string }) {
+    setDateError('');
+    setDraftDates(next);
+  }
 
   function openConfirm(booking: TrainerBooking) {
     setNotice(null);
@@ -102,33 +126,49 @@ export function TrainerBookingsPage() {
     <h2 className="sr-only">Buổi dạy của tôi</h2>
     <div className="jk-screen-bar jk-trainer-bookings-bar">
       <WorkspacePills label="Trạng thái buổi dạy" value={status} onChange={setStatus}
-        options={[{ value: "", label: "Tất cả" }, ...(Object.entries(TRAINER_STATUS_LABELS) as [PtBookingStatus, string][]).map(([value,label]) => ({ value, label }))]} />
-    <FilterBar onOpen={() => setDraftDates({ fromDate, toDate })}
+        options={[{ value: "", label: "Tất cả" }, { value: "TO_CONFIRM", label: "Chờ xác nhận" }, ...(Object.entries(TRAINER_STATUS_LABELS) as [PtBookingStatus, string][]).map(([value,label]) => ({ value, label }))]} />
+    <FilterBar onOpen={() => changeDraftDates({ fromDate, toDate })}
       onSubmit={(_, fromDialog) => {
         if (!fromDialog) return;
+        // Khoảng ngày sai: nói rõ lý do ngay trong hộp lọc, không đóng hộp và không gọi server.
+        const problem = dateRangeError(draftDates.fromDate, draftDates.toDate);
+        setDateError(problem);
+        if (problem) return false;
         setFromDate(draftDates.fromDate);
         setToDate(draftDates.toDate);
       }}
       liveSearch search={<SearchField hideLabel label="Tìm học viên hoặc ngày" placeholder="Tìm học viên hoặc ngày"
         value={query} onChange={event => setQuery(event.target.value)} />}>
       <label>Từ ngày<input type="date" value={draftDates.fromDate}
-        onChange={event => setDraftDates({ ...draftDates, fromDate: event.target.value })} /></label>
+        onChange={event => changeDraftDates({ ...draftDates, fromDate: event.target.value })} /></label>
       <label>Đến ngày<input type="date" value={draftDates.toDate}
-        onChange={event => setDraftDates({ ...draftDates, toDate: event.target.value })} /></label>
+        onChange={event => changeDraftDates({ ...draftDates, toDate: event.target.value })} /></label>
+      {dateError && <p className="field-error" role="alert">{dateError}</p>}
     </FilterBar>
     </div>
 
-    {notice?.kind === 'success' && <p role="status">{notice.text}</p>}
-    {notice?.kind === 'error' && <p role="alert">{notice.text}</p>}
+    {/* Luôn ghi rõ đang xem ngày nào, để bảng trống không bị hiểu là chưa từng có buổi dạy. */}
+    <div className="jk-trainer-range">
+      <span>Đang xem: {showDay(fromDate)} – {showDay(toDate)}</span>
+      <button type="button" className="secondary" onClick={showRecentDays}>Xem 31 ngày gần nhất</button>
+    </div>
 
-    {confirming && <section aria-labelledby="trainer-confirm-title" className="pt-confirm">
-      <h3 id="trainer-confirm-title">Xác nhận buổi đã dạy</h3>
+    {notice?.kind === 'success' && <p role="status">{notice.text}</p>}
+    {notice?.kind === 'error' && !confirming && <p role="alert">{notice.text}</p>}
+
+    {/* Mở thành hộp thoại để bảng bên dưới không bị đẩy xuống và co số dòng; lỗi gửi hiện ngay trong hộp. */}
+    {confirming && <WorkspaceDialog title="Xác nhận buổi đã dạy" busy={submitting} onClose={() => setConfirming(null)}>
+      <section aria-label="Xác nhận buổi đã dạy">
+      {notice?.kind === 'error' && <p role="alert">{notice.text}</p>}
       <p>Hội viên: {confirming.memberName}</p>
       <p>Giờ buổi: {sessionTime(confirming)}</p>
       <p>Xác nhận sẽ trừ 1 buổi trong gói PT của hội viên. Chỉ xác nhận khi buổi đã thực sự diễn ra.</p>
+      <div className="user-actions">
       <button type="button" onClick={() => void submitComplete()} disabled={submitting}>Xác nhận</button>
-      <button type="button" onClick={() => setConfirming(null)} disabled={submitting}><Icon name="close" label="Đóng" /></button>
-    </section>}
+      <button type="button" className="secondary" onClick={() => setConfirming(null)} disabled={submitting}><Icon name="close" label="Đóng" /></button>
+      </div>
+      </section>
+    </WorkspaceDialog>}
 
     <section aria-labelledby="trainer-list-title">
       <h3 id="trainer-list-title" className="sr-only">Danh sách buổi dạy</h3>
@@ -136,7 +176,7 @@ export function TrainerBookingsPage() {
       {loadError && <p role="alert">{loadError}</p>}
       {/* Mỗi buổi một hàng: giờ · học viên · trạng thái (chấm màu) · nút (DESIGN.md mục 6). */}
       {(() => {
-        const filtered = (items ?? []).filter(booking => (!status || status === booking.status) &&
+        const filtered = (items ?? []).filter(booking => matchesStatus(booking, status) &&
           (booking.memberName + " " + sessionTime(booking)).toLocaleLowerCase("vi").includes(query.trim().toLocaleLowerCase("vi")));
         return <LocalPuzzlerTable resetKey={`${fromDate}:${toDate}:${status}:${query}`} label="Buổi dạy"
           columnWidths={['26%', '24%', '18%', '32%']}
@@ -151,7 +191,7 @@ export function TrainerBookingsPage() {
             <td>{sessionTime(booking)}</td><td><strong>{booking.memberName}</strong></td>
             <td><StatusChip tone={booking.status === 'COMPLETED' ? 'good' : booking.status === 'CANCELLED' ? 'bad' : 'info'}>{TRAINER_STATUS_LABELS[booking.status]}</StatusChip></td>
             <td>{booking.status === "COMPLETED" && booking.completedAt && <small>Xác nhận lúc: {formatAsOf(booking.completedAt)}</small>}
-              {booking.permittedActions.includes("COMPLETE") && <button type="button" className="secondary" onClick={() => openConfirm(booking)}>Xác nhận đã dạy</button>}</td>
+              {needsConfirm(booking) && <button type="button" className="secondary" onClick={() => openConfirm(booking)}>Xác nhận đã dạy</button>}</td>
           </tr>} />;
       })()}
     </section>

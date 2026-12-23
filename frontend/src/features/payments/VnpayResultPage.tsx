@@ -96,6 +96,8 @@ export function VnpayResultPage() {
     <div className="jk-checkout-actions">
       {/* Luôn có "Làm mới" để hỏi lại một lần, kể cả khi đã hết 20 lần tự hỏi. */}
       {attemptId && problem !== 'NOT_FOUND' && <button type="button" className="jk-work-primary" onClick={() => void load()}>Làm mới</button>}
+      {/* Trả tiền gói thành công thì có lối sang thẳng trang gói tập. */}
+      {view?.sourceType === 'SERVICE' && isSuccess(view) && <Link to="/member/memberships" className="jk-cart-continue">Gói tập của tôi</Link>}
       <Link to="/member/orders" className="jk-cart-continue">Đơn hàng của tôi</Link>
       <Link to="/member/service-registrations" className="jk-cart-continue">Yêu cầu mua gói</Link>
     </div>

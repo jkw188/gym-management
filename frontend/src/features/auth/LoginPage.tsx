@@ -1,21 +1,23 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { ApiError, SESSION_EXPIRED } from "../../api/client";
 import { AuthChecking } from "./AuthRoutes";
 import { useAuth } from "./AuthProvider";
 import { resolveReturnTo } from "./auth.routes";
 import { Icon } from "../../components/Icon";
+import { retryMessage } from "../../utils/retry-message";
 
 export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
   const auth = useAuth();
   const [params] = useSearchParams();
-  const [phone, setPhone] = useState("");
+  // Vừa đăng ký xong thì trang đăng ký chuyển sang kèm số điện thoại (trong state, không đưa lên URL).
+  const registeredPhone = (useLocation().state as { phone?: string } | null)?.phone;
+  const [phone, setPhone] = useState(registeredPhone ?? "");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const [error, setError] = useState("");
-  const [requestId, setRequestId] = useState<string>();
   const [fields, setFields] = useState<Record<string, string>>({});
   if (auth.status === "checking") return <AuthChecking />;
   if (auth.user)
@@ -36,7 +38,6 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
     if (!password) invalid.password = "Vui lòng nhập mật khẩu.";
     setFields(invalid);
     setError("");
-    setRequestId(undefined);
     if (Object.keys(invalid).length) return;
     submitting.current = true;
     setPending(true);
@@ -50,7 +51,6 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
           : "Không thể đăng nhập. Vui lòng thử lại.",
       );
       if (failure instanceof ApiError) {
-        setRequestId(failure.requestId);
         setFields(
           Object.fromEntries(
             (failure.details ?? [])
@@ -59,9 +59,7 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
           ),
         );
         if (failure.retryAfter)
-          setError(
-            `${failure.message} Thử lại sau ${failure.retryAfter} giây.`,
-          );
+          setError(retryMessage(failure.message, failure.retryAfter));
       }
     } finally {
       submitting.current = false;
@@ -69,42 +67,46 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
     }
   }
 
+  // Đăng nhập sai thì chỉ hiện lỗi, không giữ thông báo của trang trước.
+  const reason = error ? null : params.get("reason");
+
   return (
     <section className="auth-card" aria-labelledby="login-title">
       {embedded ? <h1 id="login-title">Chào mừng trở lại</h1> : <h2 id="login-title">Đăng nhập</h2>}
       <p>{embedded ? "Đăng nhập để xem lịch tập và gói của bạn." : "Dùng số điện thoại và mật khẩu của tài khoản phòng Gym."}</p>
       {/* US-42-TC11: phiên bị thu hồi/hết hiệu lực khi đang thao tác. */}
-      {params.get("reason") === SESSION_EXPIRED && (
+      {reason === SESSION_EXPIRED && (
         <p role="status">
           Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.
         </p>
       )}
-      {params.get("reason") === "registered" && (
+      {reason === "registered" && (
         <p role="status">
           Đã tạo tài khoản. Vui lòng đăng nhập bằng số điện thoại và mật khẩu
           vừa đăng ký.
         </p>
       )}
-      {params.get("reason") === "identity-changed" && (
+      {reason === "identity-changed" && (
         <p role="status">
-          Đã lưu thông tin tài khoản. Vui lòng đăng nhập lại bằng thông tin mới.
+          Bạn đã đổi số điện thoại hoặc email. Vui lòng đăng nhập lại bằng thông
+          tin mới.
         </p>
       )}
-      {params.get("reason") === "password-changed" && (
+      {reason === "password-changed" && (
         <p role="status">
           Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.
         </p>
       )}
-      {params.get("reason") === "password-unconfirmed" && (
+      {reason === "password-unconfirmed" && (
         <p role="status">
           Chưa xác nhận được mật khẩu đã đổi hay chưa. Hãy thử đăng nhập bằng
           mật khẩu mới, nếu không được thì dùng mật khẩu cũ.
         </p>
       )}
-      {params.get("reason") === "password-reset" && (
+      {reason === "password-reset" && (
         <p role="status">Đã cập nhật mật khẩu, vui lòng đăng nhập lại.</p>
       )}
-      {params.get("reason") === "credentials-changed" && (
+      {reason === "credentials-changed" && (
         <p role="status">
           Thông tin đăng nhập đã thay đổi. Vui lòng đăng nhập lại.
         </p>
@@ -171,7 +173,6 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
         {error && (
           <div className="form-error" role="alert">
             <p>{error}</p>
-            {requestId && <small>Mã tra cứu: {requestId}</small>}
           </div>
         )}
         {embedded && <Link className="jk-auth-forgot" to="/forgot-password">Quên mật khẩu?</Link>}

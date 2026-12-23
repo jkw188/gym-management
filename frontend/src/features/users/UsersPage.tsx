@@ -15,6 +15,7 @@ import { AccountStatusDialog } from './AccountStatusDialog';
 import { AccountRoleDialog } from './AccountRoleDialog';
 import { usersApi, type UserAccount, type UserRole, type UsersPage as PageData, type UsersQuery } from './users.api';
 import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
 type Editor = { mode: 'create' } | { mode: 'edit'; id: string; account?: UserAccount; error?: string };
 
@@ -87,7 +88,8 @@ export function UsersPage() {
   function saved(account: UserAccount, created: boolean, identityChanged: boolean) {
     if (!created && account.id === user?.id) {
       if (identityChanged) {
-        apiClient.requireLogin();
+        // Kèm lý do để trang đăng nhập vẫn hiện thông báo khi ProtectedRoute chuyển trang trước.
+        apiClient.requireLogin('identity-changed');
         navigate('/login?reason=identity-changed', { replace: true });
         return;
       }
@@ -171,7 +173,7 @@ export function UsersPage() {
         <table className="puzzler-table"><caption className="sr-only">Danh sách tài khoản</caption>
           <PuzzlerColGroup widths={['18%', '12%', '20%', '13%', '12%', '25%']} />
           <thead><tr><th scope="col">Họ tên</th><th scope="col">Điện thoại</th><th scope="col">Email</th><th scope="col">Vai trò</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
-          <tbody>{data?.items.map(account => <tr key={account.id}><td>{account.fullName}</td><td>{account.phone}</td><td>{account.email || '—'}</td>
+          <tbody>{data?.items.map(account => <tr key={account.id}><td>{account.fullName}</td><td>{localPhone(account.phone)}</td><td>{account.email || '—'}</td>
             <td>{account.roleName}</td><td><StatusChip tone={account.status === 'ACTIVE' ? 'good' : 'bad'}>{account.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</StatusChip></td>
             <td><div className="gm-row-actions"><button type="button" className="gm-row-link" disabled={!!editor || !!statusTarget || !!roleTarget} aria-label={`Xem và sửa ${account.fullName}`} onClick={() => void edit(account.id)}>Xem <Icon name="next" /></button>
               <button type="button" className="gm-row-link" disabled={!!editor || !!statusTarget || !!roleTarget} aria-label={`Khóa / Mở khóa ${account.fullName}`} onClick={() => setStatusTarget(account.id)}>Khóa / Mở khóa <Icon name="next" /></button>
