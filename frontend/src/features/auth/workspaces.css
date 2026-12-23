@@ -466,6 +466,17 @@
   padding: 12px 15px; border-bottom: 1px solid #edf1f7; background: #fff;
 }
 .gm-classes-bar .jk-desk-tabs { margin: 0; }
+/* Lịch lớp trên màn hình hẹp: mỗi dòng của bảng thành một thẻ, không phải cuộn ngang. */
+@media (max-width: 760px) {
+  .puzzler-scroll:has(> .gm-class-table) { min-height: 160px; }
+  :is(.gm-main, .jk-public) .puzzler-table.gm-class-table { display: block; min-width: 0; }
+  .gm-class-table > :is(colgroup, thead), .gm-class-table .puzzler-blank:not(.puzzler-skeleton) { display: none; }
+  .gm-class-table > tbody { display: block; }
+  :is(.gm-main, .jk-public) .puzzler-table.gm-class-table > tbody > tr:not(.puzzler-blank) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; height: auto; padding: 12px 14px; border-bottom: 1px solid #e8edf4; }
+  :is(.gm-main, .jk-public) .puzzler-table.gm-class-table > tbody > tr:not(.puzzler-blank) > td { grid-column: 1; height: auto; padding: 0; border: 0; font-size: 13px; white-space: normal; }
+  :is(.gm-main, .jk-public) .puzzler-table.gm-class-table > tbody > tr:not(.puzzler-blank) > td:nth-child(5) { grid-column: 2; grid-row: 1; }
+  :is(.gm-main, .jk-public) .puzzler-table.gm-class-table > tbody > tr:not(.puzzler-blank) > td:nth-child(6) { grid-column: 2; grid-row: 2 / span 3; align-self: end; justify-self: end; }
+}
 .gm-week-picker {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px;
   border: 1px solid #dce5f0; border-radius: 10px; background: #f8fafd;
