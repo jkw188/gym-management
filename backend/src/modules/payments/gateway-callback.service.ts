@@ -101,14 +101,17 @@ export class GatewayCallbackService {
   // Còn chưa rõ: tăng reconcile_count và hẹn lần sau theo backoff 1, 5, 15 phút; hỏi đủ 3 lần vẫn chưa rõ → MANUAL (hàng đợi Staff).
   // Attempt CREATED mà đã hỏi cổng vẫn chưa biết kết quả → UNKNOWN (TC17: không FAILED, vẫn giữ slot).
   async recordQueryRun(session: ClientSession, attemptId: Types.ObjectId, now: Date): Promise<void> {
+    // Đọc lần đầu chỉ để biết phải khóa hội viên và giao dịch nào.
     const found = await this.attempts.findById(attemptId, session);
     if (!found || !isOpen(found)) return;
     const route = await this.query.transaction(found.transaction_id, session);
     if (!route?.member_id) throw new Error("US68_ATTEMPT_WITHOUT_TRANSACTION");
     // Khóa member → transaction (EN-02) như apply; guard re-entrant nên gọi sau apply trong cùng session vẫn được.
     await this.guards.acquire(session, { members: [route.member_id], transactions: [route._id] });
+    // Đọc lại sau khi khóa: trong lúc chờ khóa, IPN có thể đã ghi kết quả.
     const attempt = (await this.attempts.findById(attemptId, session))!;
     if (!isOpen(attempt)) return;
+    // Tăng số lần đã hỏi. Hết lịch hẹn (nextDelay là undefined) thì chuyển cho nhân viên xử lý tay.
     const count = attempt.reconcile_count + 1;
     const status = attempt.status === "CREATED" ? "UNKNOWN" : attempt.status;
     const nextDelay = RECONCILE_BACKOFF_MS[count];
@@ -121,6 +124,7 @@ export class GatewayCallbackService {
 
   // Áp kết quả cổng thanh toán vào giao dịch: khóa dữ liệu, kiểm tra trùng và số tiền rồi mới ghi nhận.
   private async applyWithinSession(session: ClientSession, vnpay: VnpayConfig, receipt: GatewayReceipt): Promise<CallbackResult> {
+    // Bước 1: tìm lần thanh toán theo mã đã gửi cho VNPAY; không có thì báo không tìm thấy.
     const found = await this.attempts.findByMerchantRef(vnpay.environment, vnpay.tmnCode, receipt.merchantRef, session);
     if (!found) return "NOT_FOUND";
     const route = await this.query.transaction(found.transaction_id, session);
@@ -129,6 +133,7 @@ export class GatewayCallbackService {
     const orderId = await this.sources.orderIdToLock(route, session);
     await this.guards.acquire(session, { members: [route.member_id], transactions: [route._id], ...(orderId ? { orders: [orderId] } : {}) });
     const attempt = (await this.attempts.findById(found._id, session))!;
+    // Bước 2: đọc kết quả cổng: có tiền, thất bại, đang xử lý hay chưa rõ.
     const now = this.clock.now();
     // US-68-D14: IPN theo D07 (ResponseCode + TransactionStatus); QUERYDR theo TransactionStatus.
     const outcome =
@@ -165,10 +170,12 @@ export class GatewayCallbackService {
       await this.cases.openOnce(attempt._id, !receipt.payDate ? "MISSING_PAY_DATE" : "UNKNOWN_OUTCOME", now, session);
       return "RECORDED";
     }
+    // Bước 3: tiền đã vào thật. Đọc giao dịch và thứ khách đang mua (gói tập hoặc đơn hàng).
     const transaction = (await this.query.transaction(attempt.transaction_id, session))!;
     // Bước 8: nguồn là gói REGISTER/RENEW/UPGRADE hoặc đơn WEBSITE (attempt chỉ tạo được cho các nguồn này).
     const source = await this.sources.load(transaction, session);
     if (!source) throw new Error("US68_SOURCE_NOT_SUPPORTED");
+    // Thông tin khoản thu để ghi vào sổ; người xác nhận là hệ thống, không phải nhân viên.
     const verified: VerifiedPayment = {
       method: "VNPAY",
       reference,
@@ -231,10 +238,12 @@ export class GatewayCallbackService {
   }
 }
 
+// Lỗi trùng mã giao dịch ngân hàng (mã 11000 của MongoDB): khoản tiền này đã được ghi rồi.
 export function isDuplicateReference(error: unknown): boolean {
   return error instanceof MongoServerError && error.code === 11000 && error.keyPattern?.reference === 1;
 }
 
+// Lần thanh toán còn chờ kết quả (CREATED, PENDING, UNKNOWN).
 function isOpen(attempt: PaymentAttempt): boolean {
   return (OPEN_ATTEMPT_STATUSES as readonly string[]).includes(attempt.status);
 }

@@ -105,6 +105,7 @@ export class PaymentAttemptsRepository {
       .exec();
   }
 
+  // Lưu một lần thanh toán mới.
   async create(attempt: Omit<PaymentAttempt, "reconcile_count" | "created_at">, session: ClientSession) {
     await this.attempts.create([attempt], { session });
   }

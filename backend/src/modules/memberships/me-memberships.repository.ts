@@ -19,6 +19,7 @@ export interface SaleFilter {
   endDateOnOrAfter?: string; // end_date >= giá trị
 }
 
+// Điều kiện tìm gói: thuộc các lần mua đã cho, có chọn trạng thái thì lọc thêm.
 function membershipCondition(saleIds: Types.ObjectId[], status: MembershipStatus | undefined): QueryFilter<Membership> {
   return status ? { service_sale_id: { $in: saleIds }, status } : { service_sale_id: { $in: saleIds } };
 }
@@ -39,6 +40,7 @@ export class MeMembershipsRepository {
 
   // Đếm buổi PT theo từng gói, trạng thái do service quyết định. Trả Map<membershipId hex, số buổi>; gói không có buổi nào thì không có trong Map.
   async countBookingsByStatus(membershipIds: Types.ObjectId[], status: PtBookingStatus): Promise<Map<string, number>> {
+    // Lọc các buổi đúng gói và đúng trạng thái, rồi đếm theo từng gói.
     const rows = await this.bookings
       .aggregate<{ _id: Types.ObjectId; count: number }>([
         { $match: { membership_id: { $in: membershipIds }, status } },
@@ -76,10 +78,12 @@ export class MeMembershipsRepository {
     return this.sales.find({ member_id: memberId }).sort({ _id: -1 }).skip(skip).limit(limit).maxTimeMS(5000).lean<ServiceSale[]>().exec();
   }
 
+  // Tổng số lần mua, dùng để tính số trang.
   countSales(memberId: Types.ObjectId): Promise<number> {
     return this.sales.countDocuments({ member_id: memberId }).maxTimeMS(5000).exec();
   }
 
+  // Đọc nhiều lần mua một lúc, chỉ lấy của hội viên này.
   findSalesByIds(memberId: Types.ObjectId, ids: Types.ObjectId[]): Promise<ServiceSale[]> {
     return this.sales
       .find({ _id: { $in: ids }, member_id: memberId })
@@ -88,10 +92,12 @@ export class MeMembershipsRepository {
       .exec();
   }
 
+  // Một lần mua theo mã, chỉ khi thuộc hội viên này.
   findOwnSale(memberId: Types.ObjectId, saleId: Types.ObjectId): Promise<ServiceSale | null> {
     return this.sales.findOne({ _id: saleId, member_id: memberId }).maxTimeMS(5000).lean<ServiceSale>().exec();
   }
 
+  // Lần mua gắn với một giao dịch, chỉ khi thuộc hội viên này.
   findOwnSaleByTransaction(memberId: Types.ObjectId, transactionId: Types.ObjectId): Promise<ServiceSale | null> {
     return this.sales.findOne({ transaction_id: transactionId, member_id: memberId }).maxTimeMS(5000).lean<ServiceSale>().exec();
   }
@@ -103,10 +109,12 @@ export class MeMembershipsRepository {
     return this.memberships.find(membershipCondition(saleIds, status)).sort({ _id: -1 }).skip(skip).limit(limit).maxTimeMS(5000).lean<Membership[]>().exec();
   }
 
+  // Tổng số gói khớp điều kiện, dùng để tính số trang.
   countMemberships(saleIds: Types.ObjectId[], status: MembershipStatus | undefined): Promise<number> {
     return this.memberships.countDocuments(membershipCondition(saleIds, status)).maxTimeMS(5000).exec();
   }
 
+  // Đọc gói theo mã. Chưa kiểm tra chủ, nơi gọi phải kiểm tra qua lần mua.
   findMembershipById(id: Types.ObjectId): Promise<Membership | null> {
     return this.memberships.findById(id).maxTimeMS(5000).lean<Membership>().exec();
   }
@@ -120,6 +128,7 @@ export class MeMembershipsRepository {
       .exec();
   }
 
+  // Các gói được tạo từ những lần mua đã cho.
   findMembershipsBySaleIds(saleIds: Types.ObjectId[]): Promise<Membership[]> {
     return this.memberships
       .find({ service_sale_id: { $in: saleIds } })
@@ -130,6 +139,7 @@ export class MeMembershipsRepository {
 
   // ----- transactions: luôn có điều kiện member_id -----
 
+  // Một giao dịch theo mã, chỉ khi thuộc hội viên này.
   findOwnTransaction(memberId: Types.ObjectId, id: Types.ObjectId): Promise<Transaction | null> {
     return this.transactions.findOne({ _id: id, member_id: memberId }).maxTimeMS(5000).lean<Transaction>().exec();
   }
@@ -140,6 +150,7 @@ export class MeMembershipsRepository {
     return rows.map((row) => row._id);
   }
 
+  // Đọc nhiều giao dịch một lúc, chỉ lấy của hội viên này.
   findOwnTransactionsByIds(memberId: Types.ObjectId, ids: Types.ObjectId[]): Promise<Transaction[]> {
     return this.transactions
       .find({ _id: { $in: ids }, member_id: memberId })
@@ -155,10 +166,12 @@ export class MeMembershipsRepository {
     return this.payments.findOne({ transaction_id: transactionId, status }).maxTimeMS(5000).lean<Payment>().exec();
   }
 
+  // Chứng từ của một giao dịch.
   findInvoiceByTransaction(transactionId: Types.ObjectId): Promise<Invoice | null> {
     return this.invoices.findOne({ transaction_id: transactionId }).maxTimeMS(5000).lean<Invoice>().exec();
   }
 
+  // Chứng từ theo mã. Chưa kiểm tra chủ, nơi gọi phải kiểm tra qua giao dịch.
   findInvoiceById(id: Types.ObjectId): Promise<Invoice | null> {
     return this.invoices.findById(id).maxTimeMS(5000).lean<Invoice>().exec();
   }

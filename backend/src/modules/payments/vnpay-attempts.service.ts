@@ -88,6 +88,7 @@ export class VnpayAttemptsService {
           // US-68-TC18 (bước 7, sinh viên chốt 09/12): vnp_TxnRef là chuỗi ngẫu nhiên riêng, KHÔNG trùng attemptId,
           // để API trạng thái trả attemptId mà không lộ mã tham chiếu gửi cổng.
           const merchantRef = randomBytes(16).toString("hex");
+          // Giờ tạo theo định dạng của VNPAY; lưu lại vì lúc hỏi kết quả phải gửi đúng giá trị này.
           const createDate = formatVnpayDate(now);
           await this.attempts.create(
             {
@@ -129,6 +130,7 @@ export class VnpayAttemptsService {
             },
             vnpay.hashSecret,
           );
+          // Trả đường dẫn để trình duyệt chuyển khách sang trang VNPAY.
           return {
             status: 201,
             body: { attemptId: attemptId.toHexString(), paymentUrl, expiresAt: expiresAt.toISOString() },
@@ -144,6 +146,7 @@ export class VnpayAttemptsService {
   }
 }
 
+// Lỗi 409: giao dịch không còn ở trạng thái chờ trả.
 function invalidState() {
   return new ApplicationError(409, "INVALID_TRANSACTION_STATE", "Trạng thái giao dịch không cho phép thao tác");
 }

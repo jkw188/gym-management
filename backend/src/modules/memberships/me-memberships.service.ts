@@ -47,11 +47,14 @@ export class MeMembershipsService {
   // US-17-TC01, US-17-TC03: danh sách kỳ gói của member; chưa link thì memberLinked=false, items rỗng.
   // Spec mục 2: lọc kind/storedStatus/timeState ngay trong DB, không tải hết rồi lọc.
   async listMemberships(accountId: string, query: MeMembershipsQuery): Promise<MeListPage<MeMembershipDto>> {
+    // Bước 1: tìm hồ sơ hội viên của tài khoản đang đăng nhập.
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
     if (!memberId) return emptyPage(query);
+    // Bước 2: đổi bộ lọc trên màn hình thành điều kiện tìm trong database.
     const filter = timeStateFilter(query.timeState, this.clock.today());
     // Loại gói (GYM/PT) lấy từ transaction của sale, chốt lúc bán (sale không có snapshot loại gói).
     if (query.kind) filter.transactionIds = await this.repository.findOwnTransactionIdsByKind(memberId, query.kind);
+    // Bước 3: gói không lưu mã hội viên, nên tìm các lần mua của hội viên trước rồi mới tìm gói theo lần mua.
     const saleIds = await this.repository.findSaleIdsOfMember(memberId, filter);
     const skip = (query.page - 1) * query.limit;
     const memberships = await this.repository.findMembershipsPage(saleIds, query.storedStatus, skip, query.limit);
@@ -61,6 +64,7 @@ export class MeMembershipsService {
       memberId,
       memberships.map((item) => item.service_sale_id),
     );
+    // Bước 4: ghép mỗi gói với lần mua của nó.
     const pairs: MembershipWithSale[] = [];
     for (const membership of memberships) {
       const sale = sales.find((item) => item._id.equals(membership.service_sale_id));
@@ -75,6 +79,7 @@ export class MeMembershipsService {
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
     // US-17-TC03: chưa link thì mọi chi tiết đều 404.
     if (!memberId) throw notFound("gói tập");
+    // Tìm gói, rồi kiểm tra lần mua tạo ra gói đó có phải của hội viên này không.
     const membership = await this.repository.findMembershipById(id);
     if (!membership) throw notFound("gói tập");
     const sale = await this.repository.findOwnSale(memberId, membership.service_sale_id);
@@ -99,6 +104,7 @@ export class MeMembershipsService {
     // US-19-TC12: kỳ nào hiện nút "Gia hạn" do RenewalService (US-15) quyết định, không viết lại luật nguồn ở đây.
     const renewals: (MeRenewalOption | null)[] = [];
     for (const { sale } of pairs) renewals.push(await this.renewals.renewalOption(memberId, sale._id));
+    // Ghép tất cả lại. Gói không có buổi nào đang giữ chỗ thì reserved = 0.
     return pairs.map(({ membership, sale }, index) => {
       const transaction = transactions.find((item) => item._id.equals(sale.transaction_id));
       const reserved = booked.get(membership._id.toHexString()) ?? 0;
@@ -117,6 +123,7 @@ export class MeMembershipsService {
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
     if (!memberId) return emptyPage(query);
     const skip = (query.page - 1) * query.limit;
+    // Lấy một trang lần mua, rồi đọc giao dịch và gói tương ứng của cả trang trong một lần.
     const sales = await this.repository.findSalesPage(memberId, skip, query.limit);
     const total = await this.repository.countSales(memberId);
     const transactions = await this.repository.findOwnTransactionsByIds(
@@ -124,6 +131,7 @@ export class MeMembershipsService {
       sales.map((sale) => sale.transaction_id),
     );
     const memberships = await this.repository.findMembershipsBySaleIds(sales.map((sale) => sale._id));
+    // Ghép mỗi lần mua với giao dịch và gói của nó, kèm việc hội viên có tự hủy được không.
     const items = sales.map((sale) => {
       const transaction = transactions.find((item) => item._id.equals(sale.transaction_id));
       const membership = memberships.find((item) => item.service_sale_id.equals(sale._id));
@@ -137,6 +145,7 @@ export class MeMembershipsService {
     const id = parseId(saleId, "lần mua gói");
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
     if (!memberId) throw notFound("lần mua gói");
+    // Chỉ tìm trong các lần mua của chính hội viên này.
     const sale = await this.repository.findOwnSale(memberId, id);
     if (!sale) throw notFound("lần mua gói");
     const transaction = await this.repository.findOwnTransaction(memberId, sale.transaction_id);
@@ -169,6 +178,7 @@ export class MeMembershipsService {
     if (!memberId) throw notFound("chứng từ");
     const invoice = await this.repository.findInvoiceById(id);
     if (!invoice) throw notFound("chứng từ");
+    // Chứng từ không lưu mã hội viên, nên phải kiểm tra qua giao dịch của nó.
     const transaction = await this.repository.findOwnTransaction(memberId, invoice.transaction_id);
     if (!transaction) throw notFound("chứng từ");
     return toMeInvoice(invoice);

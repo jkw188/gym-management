@@ -16,6 +16,7 @@ export class PaymentInProgressService {
   }
 }
 
+// Lỗi 409 dùng chung: đang có lần thanh toán VNPAY chưa rõ kết quả.
 export function paymentInProgress() {
   return new ApplicationError(409, "PAYMENT_IN_PROGRESS", "Giao dịch đang có lần thanh toán VNPAY chưa rõ kết quả. Hãy chờ đối soát xong rồi mới đổi cách trả");
 }

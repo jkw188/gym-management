@@ -45,6 +45,7 @@ export class PaymentAttemptsService {
     }
     const transaction = await this.query.transaction(attempt.transaction_id);
     if (!transaction) throw new Error("US68_ATTEMPT_WITHOUT_TRANSACTION");
+    // Khoản tiền đã ghi nhận cho lần thanh toán này, chưa có thì là null.
     const payment = await this.query.paymentOfAttempt(attempt._id);
     // US-68-TC05 (D28): giao dịch RETAIL là đơn WEBSITE → kèm mã đơn và quầy nhận; GYM/PT là gói tập.
     const order = transaction.kind === "RETAIL" ? await this.query.orderOfTransaction(transaction._id) : null;
@@ -58,6 +59,7 @@ export class PaymentAttemptsService {
       orderCode: order?.code ?? null,
       pickupLocation: order?.pickup_location_snapshot ?? null,
     };
+    // Tiền đã vào nhưng không dùng được cho giao dịch thì cho khách biết việc hoàn tiền tới đâu.
     if (payment?.allocation_status === "UNAPPLIED") {
       const refundState = await this.refunds.gatewayRefundStatus(payment._id);
       if (refundState) view.refundState = refundState;
@@ -68,6 +70,7 @@ export class PaymentAttemptsService {
   // US-68-TC18: GET /payment-attempts?reconciliation=open – attempt chưa rõ đã quá lịch/hết hạn/MANUAL và attempt có case OPEN.
   async reconciliationQueue() {
     const now = this.clock.now();
+    // Lấy các hồ sơ đang mở, rồi lấy các lần thanh toán cần xử lý (gồm cả những lần có hồ sơ đó).
     const openCases = await this.cases.listOpen(QUEUE_LIMIT);
     const rows = await this.attempts.findReconciliationQueue(
       now,

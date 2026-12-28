@@ -39,6 +39,7 @@ export class MeUpgradesService {
 
   // US-20-TC05: preview giống hệt quầy vì dùng chung UpgradeService.preview; chỉ đọc, không tạo gì.
   async preview(accountId: string, dto: MeUpgradeDto) {
+    // Đổi yêu cầu của hội viên thành yêu cầu giống như quầy gửi, rồi để UpgradeService tính tiền.
     const input = await this.toCounterInput(accountId, dto);
     return this.upgrades.preview(input);
   }

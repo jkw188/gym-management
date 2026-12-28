@@ -6,6 +6,7 @@ import { fromVnpayAmount, parseVnpayDate } from './vnpay-signer';
 // Thiếu field bắt buộc → null (nơi gọi không áp dụng gì).
 export function toGatewayReceipt(fields: Record<string, string>, channel: GatewayReceipt["channel"]): GatewayReceipt | null {
   const { vnp_TmnCode, vnp_TxnRef, vnp_ResponseCode, vnp_TransactionStatus } = fields;
+  // Thiếu một trong bốn thông tin bắt buộc thì không dùng được.
   if (!vnp_TmnCode || !vnp_TxnRef || !vnp_ResponseCode || !vnp_TransactionStatus) return null;
   return {
     channel,

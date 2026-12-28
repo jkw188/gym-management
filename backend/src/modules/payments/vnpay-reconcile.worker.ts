@@ -13,12 +13,14 @@ export class VnpayReconcileWorker implements OnModuleDestroy {
 
   constructor(private readonly reconcile: VnpayReconcileService) {}
 
+  // Bắt đầu chạy nền: hỏi ngay một lần, sau đó cứ 30 giây hỏi lại. Gọi hai lần cũng chỉ có một bộ hẹn giờ.
   start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => void this.tick(), TICK_MS);
     void this.tick(); // khởi động lại thì hỏi ngay các attempt đã quá hạn
   }
 
+  // Tắt bộ hẹn giờ khi backend dừng.
   onModuleDestroy(): void {
     clearInterval(this.timer);
     this.timer = undefined;

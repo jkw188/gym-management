@@ -62,10 +62,12 @@ export class VnpayQuerydrClient {
       vnp_CreateDate: formatVnpayDate(now),
       vnp_IpAddr: SERVER_IP,
     };
+    // Ký yêu cầu bằng khóa bí mật để VNPAY biết đúng là mình gửi.
     request.vnp_SecureHash = apiChecksum(REQUEST_HASH_FIELDS, request, vnpay.hashSecret);
 
     let body: unknown;
     try {
+      // Gửi đi và chờ tối đa 10 giây; mã HTTP không phải 2xx thì coi như chưa biết kết quả.
       const response = await fetch(vnpay.apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

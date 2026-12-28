@@ -28,6 +28,7 @@ export class MeSalesService {
 
   // US-18-TC01: quote giống hệt quầy vì dùng chung SalesService.preview.
   async preview(accountId: string, dto: MeRegisterSaleDto) {
+    // Đổi yêu cầu của hội viên thành yêu cầu giống như quầy gửi, rồi dùng chung cách tính của quầy.
     const input = await this.toCounterInput(accountId, dto);
     return this.sales.preview(input);
   }
@@ -60,14 +61,17 @@ export class MeSalesService {
   async paymentInstructions(accountId: string, transactionId: string) {
     const id = objectId(transactionId);
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
+    // Chỉ tìm giao dịch thuộc chính hội viên này; của người khác thì coi như không có.
     const transaction = memberId ? await this.repository.findOwnTransaction(memberId, id) : null;
     if (!transaction) throw new ApplicationError(404, "TRANSACTION_NOT_FOUND", "Không tìm thấy giao dịch");
     const amountDue = fromVndDecimal(transaction.amount_due);
     // Gói 0đ không cần trả; kiểm trước trạng thái vì giao dịch 0đ đã SETTLED ngay khi tạo.
     if (amountDue === "0") throw new ApplicationError(409, "NO_PAYMENT_REQUIRED", "Giao dịch này không cần thanh toán");
+    // Chỉ giao dịch đang chờ trả mới cần hướng dẫn; đã trả hoặc đã hủy thì báo lỗi.
     if (transaction.status !== "PENDING") {
       throw new ApplicationError(409, "INVALID_TRANSACTION_STATE", "Trạng thái giao dịch không cho phép thao tác");
     }
+    // Xem lúc đăng ký hội viên đã chọn trả bằng cách nào.
     const sale = await this.repository.findSaleByTransaction(transaction._id);
     const preferred = sale?.preferred_payment_method;
     // US-18-TC08: thiếu cấu hình thì không có tài khoản nào, không bao giờ đưa tài khoản mẫu.
