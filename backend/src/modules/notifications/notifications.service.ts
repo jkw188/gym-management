@@ -16,6 +16,7 @@ import { AckResult, BusinessEventSource, NotificationState, PersistedEvent, Sync
 export const RECIPIENT_ROLES: RoleCode[] = ["ADMIN", "STAFF", "MEMBER", "TRAINER"];
 const DEFAULT_SYNC_LIMIT = 50;
 const OBJECT_ID = /^[a-f0-9]{24}$/i;
+// Lỗi 400 khi con trỏ đọc tiếp không hợp lệ.
 const invalidCursor = () => new ApplicationError(400, "VALIDATION_ERROR", "Cursor không hợp lệ");
 
 @Injectable()
@@ -71,16 +72,19 @@ export class NotificationsService {
 
   // EN-03-TC11: cursor rác hoặc bị sửa (sai chữ ký) thì 400, không chạy query với giá trị lạ.
   private readCursor(cursor: string): bigint {
+    // Cursor có dạng "số thứ tự.chữ ký"; thiếu hoặc thừa phần nào đều là sai.
     const [encoded, signature, extra] = cursor.split(".");
     if (!encoded || !signature || extra !== undefined) throw invalidCursor();
     const sequence = Buffer.from(encoded, "base64url").toString();
     if (!/^\d{1,19}$/.test(sequence)) throw invalidCursor();
+    // Ký lại số thứ tự rồi so với chữ ký gửi lên, để người dùng không tự sửa cursor được.
     const expected = Buffer.from(this.signature(sequence));
     const actual = Buffer.from(signature);
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw invalidCursor();
     return BigInt(sequence);
   }
 
+  // Ký số thứ tự bằng khóa bí mật của server.
   private signature(sequence: string): string {
     return createHmac("sha256", this.cursorKey).update(sequence).digest("base64url");
   }
@@ -130,6 +134,7 @@ function stateFor(recipientCount: number): NotificationState {
   return recipientCount > 0 ? "STORED" : "NO_LINKED_ACCOUNT";
 }
 
+// Đổi chuỗi thành ObjectId, không có thì giữ undefined.
 function toObjectId(id: string | undefined): Types.ObjectId | undefined {
   return id === undefined ? undefined : new Types.ObjectId(id);
 }

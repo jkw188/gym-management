@@ -193,6 +193,7 @@ export class CompleteBookingService {
   private async findRecipients(booking: PtBooking, session: ClientSession): Promise<string[]> {
     const memberAccount = await this.repository.findAccountIdOfMember(booking.member_id, session);
     const trainerAccount = await this.repository.findAccountIdOfTrainer(booking.trainer_id, session);
+    // Hội viên chưa liên kết tài khoản thì không có ai để gửi, nên chỉ thêm người có tài khoản.
     const recipients: string[] = [];
     if (memberAccount) recipients.push(memberAccount.toHexString());
     if (trainerAccount) recipients.push(trainerAccount.toHexString());

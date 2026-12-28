@@ -29,6 +29,7 @@ const WITH_MEMBER: PipelineStage[] = [
 // Tạo điều kiện tìm theo mã hội viên, tên hội viên, tên PT hoặc mã buổi.
 function searchBooking(filter: SupportBookingFilter): PipelineStage[] {
   const text = literalSearch(filter.q);
+  // Không gõ từ khóa thì không thêm điều kiện nào.
   if (!text) return [];
   const id = filter.q!.trim();
   return [
@@ -39,6 +40,7 @@ function searchBooking(filter: SupportBookingFilter): PipelineStage[] {
           { member_code: text },
           { member_name: text },
           { trainer_name_snapshot: text },
+          // Từ khóa có dạng mã 24 ký tự thì tìm thêm theo mã buổi.
           ...(/^[a-f\d]{24}$/i.test(id) ? [{ _id: new Types.ObjectId(id) }] : []),
         ],
       },
@@ -64,6 +66,7 @@ export class SupportPtBookingsRepository {
         { $sort: { start_at: 1, _id: 1 } },
         { $skip: skip },
         { $limit: limit },
+        // Tìm theo tên thì đã nối bảng hội viên ở trên rồi; không tìm thì chỉ nối cho các buổi của trang này để chạy nhanh.
         ...(search.length ? [] : WITH_MEMBER),
       ])
       .option({ maxTimeMS: 5000 })
@@ -73,6 +76,7 @@ export class SupportPtBookingsRepository {
   // Đếm tổng số buổi khớp bộ lọc, để tính số trang.
   async count(filter: SupportBookingFilter): Promise<number> {
     const search = searchBooking(filter);
+    // Có từ khóa thì phải nối bảng hội viên rồi mới đếm; không có thì đếm thẳng cho nhanh.
     if (search.length) {
       const [result] = await this.bookings
         .aggregate<{ total: number }>([{ $match: supportCondition(filter) }, ...search, { $count: "total" }])
@@ -108,6 +112,7 @@ export class SupportPtBookingsRepository {
     const membership = await this.connection
       .db!.collection("memberships")
       .findOne({ _id: membershipId }, { session, projection: { sessions_used: 1, service_sale_id: 1 } });
+    // Gói chỉ lưu số buổi đã dùng, còn tổng số buổi nằm ở lần mua.
     const sale = membership
       ? await this.connection.db!.collection("service_sales").findOne({ _id: membership.service_sale_id }, { session, projection: { sessions_snapshot: 1 } })
       : null;

@@ -80,6 +80,7 @@ export class ReviewRepository {
   //   items: sắp mới gửi trước rồi _id giảm dần, cắt một trang;  summary: đếm và cộng điểm của TOÀN BỘ tập lọc.
   // Một lệnh aggregate đọc một lần nên trang và tổng không lệch nhau (US-31 mục 2: cùng snapshot read).
   async findTrainerReviewPage(filter: TrainerReviewFilter): Promise<TrainerReviewPage> {
+    // Điều kiện lọc: đúng PT, trong kỳ; có chọn số sao hoặc gõ tên hội viên thì lọc thêm.
     const match: Record<string, unknown> = { trainer_id: filter.trainerId, created_at: { $gte: filter.from, $lt: filter.to } };
     if (filter.rating !== undefined) match.rating = filter.rating;
     if (filter.q) match.member_display_name_snapshot = new RegExp(filter.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");

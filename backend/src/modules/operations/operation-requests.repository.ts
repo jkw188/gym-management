@@ -47,7 +47,9 @@ export class OperationRequestsRepository implements OnModuleInit {
 
   // Kiểm tra đơn hàng có thuộc tài khoản này không, trước khi cho xem kết quả lệnh.
   async ownsOrder(accountId: string, orderId: unknown): Promise<boolean> {
+    // Mã đơn sai dạng thì chắc chắn không phải của họ.
     if (!(orderId instanceof Types.ObjectId) && !(typeof orderId === "string" && /^[a-f\d]{24}$/i.test(orderId))) return false;
+    // Tìm hồ sơ hội viên của tài khoản, rồi tìm đơn có đúng mã và đúng hội viên đó.
     const member = await this.requests.db.collection("members").findOne({ account_id: new Types.ObjectId(accountId) }, { projection: { _id: 1 } });
     return Boolean(
       member &&

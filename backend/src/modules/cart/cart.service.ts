@@ -21,6 +21,7 @@ const CART_LINES_MAX = 100;
 
 // ---------- Lỗi nghiệp vụ (mã theo bảng "400 / 409 nghiệp vụ" của spec) ----------
 const profileRequired = () => new ApplicationError(409, "MEMBER_PROFILE_REQUIRED", "Tài khoản chưa được liên kết hồ sơ hội viên");
+// Các lỗi dùng chung của giỏ hàng, gom lại một chỗ để câu báo luôn giống nhau.
 const versionConflict = () => new ApplicationError(409, "CART_VERSION_CONFLICT", "Giỏ hàng đã thay đổi, vui lòng tải lại");
 const itemNotFound = () => new ApplicationError(404, "CART_ITEM_NOT_FOUND", "Sản phẩm không có trong giỏ");
 const productNotFound = () => new ApplicationError(404, "PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm");
@@ -218,6 +219,7 @@ export class CartService {
       session,
     );
     const inventories = await this.repository.findInventories(productIds, session);
+    // Đổi thành Map để tra theo mã cho nhanh, không phải tìm lại cả danh sách ở mỗi dòng.
     return {
       products: new Map(products.map((row) => [row._id.toHexString(), row])),
       categories: new Map(categories.map((row) => [row._id.toHexString(), row])),
@@ -263,18 +265,21 @@ export class CartService {
   private totalOf(lines: { quantity: number; price: Decimal | null }[]): { subtotal: string | null; totalsState: CartTotalsState } {
     let sum = new Decimal(0);
     let overLimit = false;
+    // Cộng dần giá × số lượng. Một dòng không có giá thì không tính được tổng.
     for (const line of lines) {
       if (line.price === null) return { subtotal: null, totalsState: "UNAVAILABLE" };
       const lineTotal = line.price.times(line.quantity);
       if (lineTotal.gt(VND_MAX)) overLimit = true;
       sum = sum.plus(lineTotal);
     }
+    // Vượt mức tối đa thì không trả con số, chỉ báo vượt mức.
     if (overLimit || sum.gt(VND_MAX)) return { subtotal: null, totalsState: "OVER_LIMIT" };
     return { subtotal: sum.toFixed(0), totalsState: "OK" };
   }
 
   // Đổi một dòng giỏ thành dữ liệu trả về; dòng lỗi vẫn giữ productId/quantity (US-40-F05).
   private toItem(line: CartLineRow, view: CatalogView): CartItemResponse {
+    // Kiểm tra dòng này còn mua được không và vì sao.
     const check = this.checkLine(line.product_id, line.quantity, view);
     const lineTotal = check.price?.times(line.quantity) ?? null;
     return {
@@ -295,6 +300,7 @@ export class CartService {
 }
 
 // US-40-F05, giống US-35: tồn thiếu, không phải số nguyên, âm hoặc reserved > on_hand → không dùng được (null).
+// Số lượng còn bán được = tồn kho trừ phần đang giữ cho đơn khác.
 function availableOf(inventory: CartInventoryRow | undefined): number | null {
   if (!inventory) return null;
   const { on_hand: onHand, reserved } = inventory;
@@ -304,6 +310,7 @@ function availableOf(inventory: CartInventoryRow | undefined): number | null {
 }
 
 // US-40-F04: giá Decimal128 → Decimal; chỉ nhận số nguyên VND 0..999999999999, sai thì null (dòng không tính được tiền).
+// Đọc giá sản phẩm và kiểm tra giá hợp lệ.
 function priceOf(value: unknown): Decimal | null {
   if (value === null || value === undefined) return null;
   const text = String(value);

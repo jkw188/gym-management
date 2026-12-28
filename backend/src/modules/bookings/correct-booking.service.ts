@@ -46,6 +46,7 @@ export class CorrectBookingService {
 
   // Admin sửa kết quả buổi PT (mở lại hoặc xác nhận hoàn tất), bắt buộc có lý do.
   async correct(input: CorrectBookingInput): Promise<CorrectedPtBooking> {
+    // Mã người làm không hợp lệ thì yêu cầu đăng nhập lại.
     if (!Types.ObjectId.isValid(input.actorId)) throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
     // US-64-TC10: kiểm lý do TRƯỚC khi mở transaction, không cần đọc DB.
     const reason = this.normalizeReason(input.reason);
@@ -56,6 +57,7 @@ export class CorrectBookingService {
     // US-64-TC11 (EN-02): payload chuẩn hóa gồm id booking, version, hành động và lý do ĐÃ trim.
     const payload = { bookingId: bookingId.toHexString(), version: input.version, action: input.action, reason };
 
+    // Cùng Idempotency-Key thì chỉ sửa một lần, gửi lại sẽ nhận kết quả cũ.
     const result = await this.idempotency.execute(
       { actorId: input.actorId, operation: OPERATION, clientKey: input.idempotencyKey, payload },
       async (session): Promise<WorkResult> => {

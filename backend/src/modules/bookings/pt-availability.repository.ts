@@ -14,6 +14,7 @@ function escapeRegex(text: string): string {
 
 // Lọc PT theo điều kiện service đưa vào: trạng thái hồ sơ, trạng thái account, mã role. Chỉ lấy id, tên, chuyên môn.
 function trainerStages(trainerMatch: Record<string, unknown>, rule: TrainerAvailabilityRule) {
+  // Lọc lần lượt: hồ sơ PT -> nối tài khoản, lọc trạng thái -> nối vai trò, lọc đúng vai trò PT.
   return [
     { $match: { ...trainerMatch, status: rule.trainerStatus } },
     { $lookup: { from: "accounts", localField: "account_id", foreignField: "_id", as: "account" } },

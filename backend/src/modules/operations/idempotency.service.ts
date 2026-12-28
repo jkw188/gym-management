@@ -120,16 +120,20 @@ export class IdempotencyService {
   // Chạy work đúng một lần cho mỗi key. work ghi bằng session được truyền vào; record kết quả được insert
   // trong CÙNG transaction, nên work lỗi thì cả dữ liệu nghiệp vụ lẫn record đều rollback (EN-02-TC07).
   async execute(command: IdempotentCommand, work: (session: ClientSession) => Promise<WorkResult>): Promise<OperationResult> {
+    // Khóa do trình duyệt tạo, phải đúng dạng UUID v4.
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(command.clientKey)) {
       throw new ApplicationError(400, "VALIDATION_ERROR", "Idempotency-Key phải là UUID v4");
     }
     const clientKey = command.clientKey.toLowerCase();
     const actorId = new Types.ObjectId(command.actorId);
+    // Băm dữ liệu gửi lên, để biết lần gửi lại có đúng là cùng một yêu cầu không.
     const requestHash = hashRequest(command.payload, command.targetId);
 
+    // Thử lại khi hai request cùng khóa đến một lúc.
     for (let attempt = 1; ; attempt++) {
       try {
         return await this.transactions.run(async (session) => {
+          // Khóa này đã chạy xong lần nào chưa?
           const existing = await this.requests.findByKey(actorId, command.operation, clientKey, session);
           if (existing) {
             // EN-02-TC06: cùng key nhưng payload/target khác sau chuẩn hóa thì từ chối, không ghi thêm.
@@ -140,6 +144,7 @@ export class IdempotencyService {
             return { status: existing.response_status, body: existing.response_body };
           }
 
+          // Chưa chạy: thực hiện công việc thật, rồi lưu kết quả lại cho lần gửi sau.
           const result = await work(session);
           assertSafeResult(result);
           await this.requests.insert(
@@ -204,10 +209,12 @@ export function transactionRequestKey(actorId: string, operation: Operation, cli
     .digest("hex");
 }
 
-// Callers build response DTOs using their own public-field allowlist (e.g. toShiftResponse).
-// Reject non-JSON results and credential fields as a second boundary, before any commit/replay record.
+// Nơi gọi tự chọn field được phép trả về (ví dụ toShiftResponse).
+// Hàm này chặn thêm lần nữa: kết quả lưu lại phải là JSON và không chứa mật khẩu, token, mã OTP…
 function assertSafeResult(result: WorkResult): void {
+  // Chỉ lưu kết quả thành công (mã HTTP 200–299).
   if (!Number.isInteger(result.status) || result.status < 200 || result.status > 299) throw new Error("OPERATION_RESULT_INVALID");
+  // Kiểm tra từng giá trị, đi vào cả mảng và object lồng bên trong.
   const inspect = (value: unknown): void => {
     if (value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return;
     if (Array.isArray(value)) {
@@ -215,12 +222,14 @@ function assertSafeResult(result: WorkResult): void {
       return;
     }
     if (typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) throw new Error("OPERATION_RESULT_NOT_JSON");
+    // Tên field có dấu hiệu là thông tin bí mật thì dừng ngay.
     for (const [key, child] of Object.entries(value)) {
       if (/password|secret|credential|token|authorization|cookie|pepper|otp/i.test(key)) throw new Error("OPERATION_RESULT_SENSITIVE");
       inspect(child);
     }
   };
   inspect(result.body);
+  // Các mã kết quả phải có tên kết thúc bằng Id và đúng dạng mã 24 ký tự.
   for (const [key, id] of Object.entries(result.resultIds)) {
     if (!/^[a-z][a-zA-Z]*Id$/.test(key) || !(id instanceof Types.ObjectId || (typeof id === "string" && /^[a-f\d]{24}$/i.test(id))))
       throw new Error("OPERATION_RESULT_IDS_INVALID");

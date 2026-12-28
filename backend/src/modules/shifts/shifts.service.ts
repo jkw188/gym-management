@@ -286,6 +286,7 @@ function snapshotOf(shift: WorkShift): ShiftSnapshot {
   return { start_at: shift.start_at, end_at: shift.end_at, location: shift.location, status: shift.status, version: shift.version };
 }
 
+// Các lỗi dùng chung của ca làm.
 const notFound = () => new ApplicationError(404, "SHIFT_NOT_FOUND", "Không tìm thấy ca làm việc");
 const overlap = () => new ApplicationError(409, "SHIFT_OVERLAP", "Ca bị trùng giờ với một ca khác của bạn");
 const versionConflict = () => new ApplicationError(409, "VERSION_CONFLICT", "Ca đã được thay đổi. Vui lòng tải lại");

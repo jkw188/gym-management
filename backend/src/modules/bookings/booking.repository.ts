@@ -36,6 +36,7 @@ export class BookingRepository {
     return member ? (member._id as Types.ObjectId) : null;
   }
 
+  // Đọc gói tập theo mã.
   findMembership(id: Types.ObjectId, session: ClientSession): Promise<Membership | null> {
     return this.connection.db!.collection<Membership>("memberships").findOne({ _id: id }, { session });
   }
@@ -59,6 +60,7 @@ export class BookingRepository {
 
   // Hồ sơ PT kèm trạng thái account, role và tên hiển thị (trainers → accounts → roles); null nếu không có hồ sơ/account.
   async findTrainer(trainerId: Types.ObjectId, session: ClientSession): Promise<TrainerForBooking | null> {
+    // Nối ba bảng: hồ sơ PT -> tài khoản -> vai trò. $lookup là nối bảng, $unwind là lấy phần tử ra khỏi mảng.
     const [row] = await this.connection
       .db!.collection("trainers")
       .aggregate<TrainerForBooking>(
@@ -145,6 +147,7 @@ export class BookingRepository {
   // Thành công trả booking sau khi ghi (version+1); null nếu booking đã bị đổi trước (service báo VERSION_CONFLICT).
   // Không DELETE, không đụng member_id/membership_id hay memberships: reserved = số buổi BOOKED nên tự giảm 1.
   cancelBooking(change: CancelPtBookingChange, session: ClientSession): Promise<PtBooking | null> {
+    // Hủy là đổi trạng thái và ghi ai hủy, lúc nào, vì sao; buổi tập vẫn còn trong database.
     return this.bookings
       .findOneAndUpdate(
         { _id: change.bookingId, status: change.fromStatus, version: change.version },

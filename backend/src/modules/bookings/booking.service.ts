@@ -169,6 +169,7 @@ export class BookingService {
   // Trả hồ sơ PT: tên để lưu snapshot, account_id để làm người nhận thông báo.
   private async requireAvailableTrainer(trainerId: Types.ObjectId, session: ClientSession): Promise<TrainerForBooking> {
     const trainer = await this.repository.findTrainer(trainerId, session);
+    // Hồ sơ PT đang hoạt động, tài khoản không bị khóa và vẫn mang vai trò PT; thiếu một điều kiện là không nhận lịch.
     if (!trainer || trainer.status !== "ACTIVE" || trainer.account_status !== "ACTIVE" || trainer.role_code !== "TRAINER") {
       throw conflict("TRAINER_UNAVAILABLE", "PT hiện không nhận lịch");
     }

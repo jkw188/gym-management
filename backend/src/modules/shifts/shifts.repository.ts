@@ -216,8 +216,10 @@ export class ShiftsRepository {
 
   // Danh sách lịch của PT: ca bắt đầu trong khoảng ngày lọc, sắp startAt rồi _id tăng dần.
   async listOwn(trainerId: Types.ObjectId, range: DateRange, status: ShiftStatus | undefined, page: number, limit: number) {
+    // Ca của PT trong khoảng ngày; có chọn trạng thái thì lọc thêm.
     const filter: Record<string, unknown> = { trainer_id: trainerId, start_at: { $gte: range.from, $lt: range.to } };
     if (status) filter.status = status;
+    // Lấy một trang và đếm tổng số, chạy cùng lúc.
     const [items, total] = await Promise.all([
       this.shifts
         .find(filter)

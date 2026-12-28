@@ -47,6 +47,7 @@ export async function ensureSchedulingIntegrity(connection: Connection): Promise
   await backfillBookings(connection, bookings);
 
   // 4. Booking tạo trước US-28 chưa có version → đặt 0; booking đã có version giữ nguyên.
+  // Nối lần lượt: buổi tập -> gói -> lần mua (để biết hội viên), PT -> tài khoản (để biết tên), ca (để biết địa điểm).
   await connection.collection("pt_bookings").updateMany({ version: { $exists: false } }, { $set: { version: 0 } });
 
   // 5. US-64-C04/F02: backfill nguồn hoàn tất cho booking cũ. Chạy SAU bước 1 (đã đối chiếu used + BOOKED ≤ quota).
@@ -106,6 +107,7 @@ function assertNoOverlap(bookings: BookingRow[], groupOf: (booking: BookingRow) 
   let currentGroup = "";
   let latestEnd = 0;
   for (const booking of sorted) {
+    // Sang người khác thì tính lại từ đầu.
     if (groupOf(booking) !== currentGroup) {
       currentGroup = groupOf(booking);
       latestEnd = 0;
@@ -135,6 +137,7 @@ async function assertQuotaNotExceeded(connection: Connection): Promise<void> {
     if (membership.quota === undefined || membership.quota === null) continue; // gói mồ côi: không có sale để so
     const used = Number(membership.used ?? 0);
     const reserved = reservedByMembership.get(String(membership._id)) ?? 0;
+    // Đã dùng cộng đang giữ chỗ mà vượt tổng số buổi thì dữ liệu sai.
     if (used + reserved > Number(membership.quota)) throw scheduleDataInvalid("quota_exceeded", String(membership._id));
   }
 }

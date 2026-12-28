@@ -30,6 +30,7 @@ const PRODUCT_FIELDS = {
 // Nối bản ghi inventory (US-37) vào field "stock", rồi tính nhãn theo biểu thức service truyền xuống.
 // Tính ngay trong MongoDB để lọc availability xong mới đếm total và phân trang.
 function addAvailability(rules: StockRules): Document[] {
+  // Nối bảng tồn kho, lấy dòng đầu tiên, rồi tính nhãn còn hàng/hết hàng.
   return [
     { $lookup: { from: "inventory", localField: "_id", foreignField: "product_id", as: "stock" } },
     { $set: { stock: { $first: "$stock" } } },
@@ -72,6 +73,7 @@ export class PublicProductsRepository {
   findCategoryPage(keyword: string | undefined, page: number, limit: number): Promise<{ items: CategoryRow[]; total: number }> {
     const match: Document = { status: "ACTIVE" };
     if (keyword) match.name = literal(keyword);
+    // $facet chạy hai nhánh trên cùng dữ liệu: một nhánh lấy trang, một nhánh đếm tổng.
     return this.withSnapshot(async (session) => {
       const [result] = await this.connection
         .db!.collection("categories")
@@ -110,6 +112,7 @@ export class PublicProductsRepository {
     // US-35-TC05: lọc theo nhãn đã tính; bản UNAVAILABLE không khớp IN_STOCK lẫn OUT_OF_STOCK.
     const matchAvailability: Document[] = filter.availability ? [{ $match: { availability: filter.availability } }] : [];
 
+    // Thứ tự: lọc sản phẩm -> chỉ giữ danh mục đang bán -> tính tồn -> lọc theo tồn -> sắp xếp -> cắt trang và đếm.
     return this.withSnapshot(async (session) => {
       const [result] = await this.connection
         .db!.collection("products")

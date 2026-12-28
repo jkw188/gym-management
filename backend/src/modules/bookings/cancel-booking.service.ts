@@ -179,6 +179,7 @@ export class CancelBookingService {
   private async findRecipients(booking: PtBooking, session: ClientSession): Promise<string[]> {
     const memberAccount = await this.repository.findAccountIdOfMember(booking.member_id, session);
     const trainerAccount = await this.repository.findAccountIdOfTrainer(booking.trainer_id, session);
+    // Hội viên chưa liên kết tài khoản thì không có ai để gửi, nên chỉ thêm người có tài khoản.
     const recipients: string[] = [];
     if (memberAccount) recipients.push(memberAccount.toHexString());
     if (trainerAccount) recipients.push(trainerAccount.toHexString());
@@ -195,6 +196,7 @@ export class CancelBookingService {
   // US-29-TC06: reason bắt buộc, trim rồi kiểm 10–500 ký tự; trả bản đã trim để lưu.
   private normalizeReason(reason: string | undefined): string {
     const trimmed = (reason ?? "").trim();
+    // Cắt khoảng trắng trước rồi mới đếm, để gõ toàn dấu cách không qua được.
     if (trimmed.length < REASON_MIN_LENGTH || trimmed.length > REASON_MAX_LENGTH) {
       invalidField("reason", `Lý do hủy phải dài từ ${REASON_MIN_LENGTH} đến ${REASON_MAX_LENGTH} ký tự`);
     }

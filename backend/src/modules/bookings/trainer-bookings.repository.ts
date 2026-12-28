@@ -24,6 +24,7 @@ export class TrainerBookingsRepository {
   findForTrainer(filter: TrainerBookingFilter): Promise<TrainerBookingRow[]> {
     const condition: Record<string, unknown> = { trainer_id: filter.trainerId, start_at: { $gte: filter.from, $lt: filter.to } };
     if (filter.status) condition.status = filter.status;
+    // Lọc và sắp xếp, nối bảng hội viên để lấy tên, rồi bỏ phần hồ sơ còn lại để không trả thừa.
     return this.bookings
       .aggregate<TrainerBookingRow>([
         { $match: condition },

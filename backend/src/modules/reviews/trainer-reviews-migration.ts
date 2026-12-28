@@ -38,6 +38,7 @@ export async function ensureTrainerReviewsIntegrity(connection: Connection): Pro
 // Đọc mọi đánh giá một lần, kèm booking → member và booking → trainer → account của PT.
 async function loadReviews(connection: Connection): Promise<ReviewRow[]> {
   return connection
+    // Nối lần lượt: đánh giá -> buổi tập -> hội viên, PT -> tài khoản PT, rồi chỉ giữ các field cần dùng.
     .collection("trainer_reviews")
     .aggregate<ReviewRow>([
       { $lookup: { from: "pt_bookings", localField: "booking_id", foreignField: "_id", as: "booking" } },

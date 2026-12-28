@@ -88,6 +88,7 @@ export class CartRepository {
     await this.carts.updateOne({ member_id: memberId, product_id: productId }, { $set: { quantity } }, { upsert: true, runValidators: true, session });
   }
 
+  // Xóa một dòng khỏi giỏ của hội viên này.
   async deleteLine(memberId: Types.ObjectId, productId: Types.ObjectId, session: ClientSession): Promise<void> {
     await this.carts.deleteOne({ member_id: memberId, product_id: productId }, { session });
   }

@@ -45,6 +45,7 @@ export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection,
     socket.data = data;
   }
 
+  // Có kết nối mới: ghi nhớ socket theo tài khoản. Một người mở nhiều tab thì có nhiều socket.
   handleConnection(socket: Socket): void {
     const { accountId } = socket.data as SocketData;
     const sockets = this.socketsByAccount.get(accountId) ?? new Set<Socket>();
@@ -52,6 +53,7 @@ export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection,
     this.socketsByAccount.set(accountId, sockets);
   }
 
+  // Mất kết nối: bỏ socket ra; tài khoản không còn socket nào thì xóa luôn khỏi danh sách.
   handleDisconnect(socket: Socket): void {
     const accountId = (socket.data as SocketData | undefined)?.accountId;
     if (!accountId) return;
@@ -66,6 +68,7 @@ export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection,
     for (const accountId of message.recipientAccountIds) {
       const sockets = [...(this.socketsByAccount.get(accountId) ?? [])];
       for (const socket of sockets) {
+        // Kiểm tra lại phiên ngay trước khi gửi: người vừa đăng xuất hoặc bị khóa sẽ không nhận được.
         const principal = await this.recheck(socket);
         if (principal) socket.emit("notification.created", message.notification);
       }

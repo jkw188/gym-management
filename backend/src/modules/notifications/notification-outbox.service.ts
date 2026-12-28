@@ -38,6 +38,7 @@ export class NotificationOutboxService implements OnModuleDestroy {
     this.timer = setInterval(() => void this.autoTick(), TICK_INTERVAL_MS);
   }
 
+  // Dừng việc gửi nền, dùng khi tắt backend.
   stop(): void {
     clearInterval(this.timer);
     this.timer = undefined;

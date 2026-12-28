@@ -20,6 +20,7 @@ export class NotificationInboxService {
   async listOwn(accountId: string, query: InboxQuery): Promise<InboxPage> {
     const account = new Types.ObjectId(accountId);
     const skip = (query.page - 1) * query.limit;
+    // Lấy một trang, tổng số theo bộ lọc, và tổng số chưa đọc để hiện trên chuông.
     const rows = await this.repository.findInboxPage(account, query.readState, skip, query.limit);
     const total = await this.repository.countInbox(account, query.readState);
     const unreadCount = await this.repository.countInbox(account, "UNREAD");

@@ -60,6 +60,7 @@ export class PublicSessionsRepository {
   async findTrainerNames(trainerIds: Types.ObjectId[]): Promise<Map<string, string>> {
     const names = new Map<string, string>();
     if (trainerIds.length === 0) return names;
+    // Tên nằm ở tài khoản, nên đi hai bước: hồ sơ PT -> tài khoản -> họ tên.
     const trainers = await this.connection
       .db!.collection<{ _id: Types.ObjectId; account_id: Types.ObjectId }>("trainers")
       .find({ _id: { $in: trainerIds } }, { projection: { account_id: 1 } })
@@ -68,6 +69,7 @@ export class PublicSessionsRepository {
       .db!.collection<{ _id: Types.ObjectId; full_name: string }>("accounts")
       .find({ _id: { $in: trainers.map((trainer) => trainer.account_id) } }, { projection: { full_name: 1 } })
       .toArray();
+    // Ghép lại thành bảng tra: mã PT -> họ tên. Không tìm được tên thì bỏ qua PT đó.
     const nameByAccount = new Map(accounts.map((account) => [account._id.toHexString(), account.full_name]));
     for (const trainer of trainers) {
       const name = nameByAccount.get(trainer.account_id.toHexString());

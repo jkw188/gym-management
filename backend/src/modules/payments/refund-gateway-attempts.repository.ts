@@ -25,9 +25,11 @@ export class RefundGatewayAttemptsRepository {
     return this.connection.db!.collection<Refund>("refunds");
   }
 
+  // Đọc một khoản hoàn tiền theo mã.
   findRefund(id: Types.ObjectId, session?: ClientSession) {
     return this.refunds().findOne({ _id: id }, { session });
   }
+  // Đọc khoản thu gốc.
   findPayment(id: Types.ObjectId, session?: ClientSession) {
     return this.payments
       .findById(id)
@@ -35,7 +37,9 @@ export class RefundGatewayAttemptsRepository {
       .lean<Payment>()
       .exec();
   }
+  // Đọc giao dịch của khoản thu.
   findTransaction(id: Types.ObjectId, session: ClientSession) {
+    // Đọc một lệnh hoàn tiền đã gửi cổng.
     return this.transactions.findById(id).session(session).lean<Transaction>().exec();
   }
   findById(id: Types.ObjectId, session?: ClientSession) {
@@ -66,6 +70,7 @@ export class RefundGatewayAttemptsRepository {
     return [...succeeded.map((row) => row.amount), ...open.map((row) => row.amount)];
   }
 
+  // Lưu lệnh hoàn trước khi gửi sang VNPAY.
   async create(row: Omit<RefundGatewayAttempt, "_id">, session: ClientSession) {
     const [created] = await this.attempts.create([row], { session });
     return created.toObject() as RefundGatewayAttempt;

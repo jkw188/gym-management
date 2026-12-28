@@ -55,6 +55,7 @@ export function readVnpayConfig(env: NodeJS.ProcessEnv): VnpayConfig | null {
 // Đúng giao thức https và đúng host sandbox; "sandbox.vnpayment.vn.evil.com" có host khác nên bị loại.
 function isSandboxUrl(text: string): boolean {
   try {
+    // new URL ném lỗi khi chuỗi không phải địa chỉ, lúc đó trả false ở catch.
     const url = new URL(text);
     return url.protocol === "https:" && url.hostname === SANDBOX_HOST;
   } catch {

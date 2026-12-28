@@ -33,6 +33,7 @@ export class CatalogRepository {
       if (filter.maxPrice !== undefined) price.$lte = Types.Decimal128.fromString(filter.maxPrice);
       query.price = price;
     }
+    // Có từ khóa thì tìm trong mã gói hoặc tên gói, không phân biệt hoa thường.
     if (filter.keyword) {
       const literal = new RegExp(escapeRegex(filter.keyword), "i");
       query.$or = [{ code: literal }, { name: literal }];
@@ -43,6 +44,7 @@ export class CatalogRepository {
   // US-13-TC07: sắp name tăng dần rồi _id tăng dần để các trang ổn định khi trùng tên.
   async findPage(filter: CatalogPlanFilter, page: number, limit: number): Promise<{ items: Plan[]; total: number }> {
     const query = this.toQuery(filter);
+    // Lấy một trang và đếm tổng số, chạy cùng lúc.
     const [items, total] = await Promise.all([
       this.plans
         .find(query)

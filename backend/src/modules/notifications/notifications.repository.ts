@@ -63,6 +63,7 @@ export class NotificationsRepository implements OnModuleInit {
     return this.notifications.findOne({ event_key: eventKey }).session(session).lean().exec();
   }
 
+  // Thông báo này gửi cho bao nhiêu người.
   countRecipients(notificationId: Types.ObjectId, session: ClientSession): Promise<number> {
     return this.recipients.countDocuments({ notification_id: notificationId }).session(session).exec();
   }
@@ -134,10 +135,12 @@ export class NotificationsRepository implements OnModuleInit {
       .exec();
   }
 
+  // Đọc thông báo theo mã.
   findNotificationById(notificationId: Types.ObjectId) {
     return this.notifications.findById(notificationId).lean().exec();
   }
 
+  // Danh sách tài khoản nhận thông báo này.
   async findRecipientAccountIds(notificationId: Types.ObjectId): Promise<Types.ObjectId[]> {
     const rows = await this.recipients.find({ notification_id: notificationId }, { account_id: 1 }).lean().exec();
     return rows.map((row) => row.account_id);
@@ -174,6 +177,7 @@ export class NotificationsRepository implements OnModuleInit {
     return result.modifiedCount === 1;
   }
 
+  // Tìm việc gửi theo khóa sự kiện.
   findJobByEventKey(eventKey: string) {
     return this.outbox.findOne({ event_key: eventKey }).lean().exec();
   }
@@ -196,6 +200,7 @@ export class NotificationsRepository implements OnModuleInit {
       .exec();
   }
 
+  // Tài khoản này có phải người nhận của thông báo không.
   findRecipient(notificationId: Types.ObjectId, accountId: Types.ObjectId) {
     return this.recipients.findOne({ notification_id: notificationId, account_id: accountId }).lean().exec();
   }

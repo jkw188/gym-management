@@ -33,6 +33,7 @@ export class MePtBookingsRepository {
     return this.bookings.find(ownBookingCondition(filter)).sort({ start_at: 1, _id: 1 }).skip(skip).limit(limit).maxTimeMS(5000).lean<PtBooking[]>().exec();
   }
 
+  // Tổng số buổi của hội viên khớp bộ lọc, dùng để tính số trang.
   countOwn(filter: OwnBookingFilter): Promise<number> {
     return this.bookings.countDocuments(ownBookingCondition(filter)).maxTimeMS(5000).exec();
   }

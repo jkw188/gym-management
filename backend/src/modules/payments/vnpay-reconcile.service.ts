@@ -51,6 +51,7 @@ export class VnpayReconcileService {
     // Thua cuộc đua với IPN cùng receipt (unique reference) → chạy lại một lần, lúc đó apply thấy receipt đã có → ALREADY_CONFIRMED.
     for (let round = 1; ; round++) {
       try {
+        // Áp kết quả cổng vào giao dịch, rồi đọc lại để trả trạng thái mới nhất cho nhân viên.
         return await this.commands.execute(
           { actorId, operation: "VNPAY_RECONCILE", clientKey: key, targetId: attemptId.toHexString(), payload: {} },
           async (session) => {
@@ -64,6 +65,7 @@ export class VnpayReconcileService {
           },
         );
       } catch (error) {
+        // Chỉ thử lại đúng một lần, và chỉ khi lỗi là trùng khoản thu; lỗi khác thì ném ra.
         if (round < 2 && isDuplicateReference(error)) continue;
         throw error;
       }
@@ -90,6 +92,7 @@ export class VnpayReconcileService {
     const now = this.clock.now();
     let checked = 0;
     for (const attempt of await this.attempts.findDueForReconcile(now, WORKER_BATCH)) {
+      // Tiến trình khác đã giữ lượt này thì bỏ qua.
       if (!(await this.attempts.claimForReconcile(attempt, now))) continue;
       try {
         await this.reconcileOnce(attempt);

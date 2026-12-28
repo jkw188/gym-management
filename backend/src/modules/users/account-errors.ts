@@ -11,6 +11,7 @@ export function duplicateIdentifier(field: "phone" | "email") {
 // Lỗi trùng khóa của MongoDB thì đổi thành lỗi dễ hiểu, lỗi khác thì ném lại như cũ.
 export function rethrowDuplicate(error: unknown): never {
   if (isDuplicateKey(error) && typeof error === "object" && error !== null && "keyPattern" in error) {
+    // keyPattern cho biết index nào bị trùng, từ đó biết là trùng số điện thoại hay email.
     const pattern = error.keyPattern;
     if (pattern && typeof pattern === "object") {
       if ("phone" in pattern) throw duplicateIdentifier("phone");
@@ -20,6 +21,7 @@ export function rethrowDuplicate(error: unknown): never {
   throw error;
 }
 
+// Lỗi 409: tài khoản đã bị người khác sửa sau khi mở form.
 export function versionConflict() {
   return new ApplicationError(409, "VERSION_CONFLICT", "Tài khoản đã thay đổi. Hãy tải lại trước khi sửa tiếp.");
 }

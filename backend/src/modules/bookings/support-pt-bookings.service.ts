@@ -26,7 +26,9 @@ export class SupportPtBookingsService {
 
   // GET /api/pt-bookings: US-29-TC05 – lọc ngày + memberId/trainerId/status tùy chọn; ngày sai, ngược hoặc > 31 ngày → 400.
   async list(query: SupportPtBookingsQueryDto): Promise<SupportPtBookingPage> {
+    // Đổi ngày Việt Nam thành khoảng giờ và kiểm tra khoảng ngày hợp lệ.
     const range = this.interval.vietnamDateRange(query.fromDate, query.toDate, this.clock.now());
+    // Chỉ thêm điều kiện nào có gửi lên.
     const filter: SupportBookingFilter = {
       from: range.from,
       to: range.to,
@@ -52,6 +54,7 @@ export class SupportPtBookingsService {
   // GET /api/admin/pt-bookings/:id: US-64-C04 – chi tiết có lịch sử COMPLETE/REOPEN/CANCELLED và nguồn quota.
   // id đã được PtBookingIdParamDto kiểm định dạng ở controller (sai → 400).
   async adminDetail(bookingId: string): Promise<AdminPtBookingDetail> {
+    // Đọc trong một transaction để buổi tập, số buổi và lịch sử khớp cùng một thời điểm.
     return this.transactions.run(async (session) => {
       const id = new Types.ObjectId(bookingId);
       const row = await this.repository.findById(id, session);
