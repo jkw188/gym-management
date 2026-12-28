@@ -1,10 +1,7 @@
 // Tầng giao diện – gọi API (US-19 bước 3): Member tự gia hạn – xem trước, tạo kỳ gia hạn, hướng dẫn thanh toán.
 // Tất cả qua ApiClient. Không gửi memberId/accountId/channel/endDate/amountDue: server tính hết (US-19-F01, F02).
-import { apiClient } from "../../api/client";
-import type {
-  PaymentInstructions,
-  PaymentMethod,
-} from "../service-registrations/service-registrations.api";
+import { apiClient } from '../../api/client';
+import type { PaymentInstructions, PaymentMethod } from '../service-registrations/service-registrations.api';
 
 // Body xem trước/tạo: ĐÚNG 3 field (US-19 mục 2). previousSaleId và planVersion lấy từ field renewal của server.
 export interface RenewalInput {

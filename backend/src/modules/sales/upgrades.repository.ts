@@ -1,11 +1,13 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { SalesRepository } from "./sales.repository";
+// Tầng dữ liệu (chỉ đọc, US-16): đọc kỳ gói nguồn và kiểm tra hội viên đã có kỳ tương lai chưa.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { SalesRepository } from './sales.repository';
 
 @Injectable()
 export class UpgradesRepository {
   constructor(private readonly sales: SalesRepository) {}
+  // Đi theo chuỗi gói hội viên → lần bán → giao dịch, luôn kèm memberId để không đọc nhầm gói của người khác.
   async source(
     memberId: Types.ObjectId,
     membershipId: Types.ObjectId,
@@ -30,6 +32,7 @@ export class UpgradesRepository {
       .exec();
     return { membership, sale, transaction };
   }
+  // Hội viên đã có kỳ cùng loại, đã trả tiền và bắt đầu sau hôm nay chưa? Trả về true/false.
   async futurePeriod(
     memberId: Types.ObjectId,
     kind: "GYM" | "PT",

@@ -1,10 +1,7 @@
 // Tầng giao diện – gọi API (US-20 bước 3): Member tự nâng cấp – gói đích, báo giá, tạo đề nghị, hướng dẫn thanh toán.
 // Tất cả qua ApiClient. Không gửi memberId/credit/amountDue/quota/channel: server tính hết (US-20-F01, F02).
-import { apiClient } from "../../api/client";
-import type {
-  PaymentInstructions,
-  PaymentMethod,
-} from "../service-registrations/service-registrations.api";
+import { apiClient } from '../../api/client';
+import type { PaymentInstructions, PaymentMethod } from '../service-registrations/service-registrations.api';
 
 // Một gói đích trong 200 của GET /api/me/memberships/:id/upgrade-options.
 export interface UpgradeOption {

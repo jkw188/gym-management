@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { Icon, type IconName } from "../../components/Icon";
-import { formatVnd } from "../../utils/money";
-import { rolePaths } from "../auth/auth.routes";
-import { servicesApi, type PublicPlan } from "../services/services.api";
-import { shopApi, type PublicProduct } from "../shop/shop.api";
-import { canRetry } from "../shop/ShopParts";
+// Tầng giao diện – trang: trang chủ của Admin và Nhân viên, kèm gói tập và sản phẩm nổi bật.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { Icon, type IconName } from '../../components/Icon';
+import { formatVnd } from '../../utils/money';
+import { rolePaths } from '../auth/auth.routes';
+import { servicesApi, type PublicPlan } from '../services/services.api';
+import { shopApi, type PublicProduct } from '../shop/shop.api';
+import { canRetry } from '../shop/ShopParts';
 
 // Xếp gói ngắn trước, gói dài sau (1 → 3 → 12 tháng) cho dễ so sánh.
 const loadPlans = async () =>
@@ -22,6 +23,7 @@ const loadPlans = async () =>
   ).items
     .slice(0, 3)
     .sort((a, b) => a.durationDays - b.durationDays);
+// Lấy 4 sản phẩm đầu để giới thiệu ở trang chủ.
 const loadProducts = async () =>
   (
     await shopApi.listProducts({
@@ -40,6 +42,7 @@ const greetingDate = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
+// Khối dùng chung cho mục nổi bật: tự tải dữ liệu, tự hiện lúc đang tải, lỗi hoặc rỗng.
 function FeaturedSection<T>({
   id,
   title,
@@ -132,6 +135,7 @@ function FeaturedSection<T>({
   );
 }
 
+// Trang chủ của Admin và Nhân viên.
 export function OperationsHome({
   role,
   name,

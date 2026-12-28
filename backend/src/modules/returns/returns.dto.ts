@@ -1,20 +1,9 @@
-import { Transform, Type } from "class-transformer";
-import { ApiProperty, PickType } from "@nestjs/swagger";
-import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  IsArray,
-  IsBoolean,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Length,
-  Max,
-  Min,
-  ValidateNested,
-} from "class-validator";
-import { CancelOrderDto } from "../orders/order-cancellation.dto";
-import { RefundQueryDto } from "../refunds/refunds.dto";
+// Tầng kiểm tra dữ liệu: hàng khách trả, bộ lọc và khuôn dữ liệu trả về.
+import { Transform, Type } from 'class-transformer';
+import { ApiProperty, PickType } from '@nestjs/swagger';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsMongoId, IsString, Length, Max, Min, ValidateNested } from 'class-validator';
+import { CancelOrderDto } from '../orders/order-cancellation.dto';
+import { RefundQueryDto } from '../refunds/refunds.dto';
 
 export class ReturnItemInputDto {
   @ApiProperty() @IsMongoId() orderItemId!: string;

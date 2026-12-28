@@ -1,6 +1,8 @@
-import { MemberDto } from "./members.dto";
-import { Member } from "./schemas/member.schema";
+// Tầng kiểu dữ liệu: đổi document hội viên thành dữ liệu trả về.
+import { MemberDto } from './members.dto';
+import { Member } from './schemas/member.schema';
 
+// Đổi hồ sơ hội viên thành dữ liệu trả về; ô trống thì không trả field đó.
 export function toMemberResponse(member: Member): MemberDto {
   return {
     id: member._id.toHexString(),

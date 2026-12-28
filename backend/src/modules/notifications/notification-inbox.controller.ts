@@ -1,20 +1,12 @@
 // Tầng API (US-47 bước 2): 4 endpoint inbox /api/me/notifications cho member xem và đánh dấu đã đọc thông báo của mình.
 // Biết ai gọi qua JwtAuthGuard toàn cục; chỉ MEMBER; account lấy từ phiên đăng nhập, không nhận từ client (US-47-F01).
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  Query,
-} from "@nestjs/common";
-import { ApiOkResponse } from "@nestjs/swagger";
-import { NotificationDetailDto } from "./notifications.dto";
-import { CurrentUser, Roles } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { InboxQueryDto, MarkReadDto } from "./notification-inbox.dto";
-import { NotificationInboxService } from "./notification-inbox.service";
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { ApiOkResponse } from '@nestjs/swagger';
+import { NotificationDetailDto } from './notifications.dto';
+import { CurrentUser, Roles } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { InboxQueryDto, MarkReadDto } from './notification-inbox.dto';
+import { NotificationInboxService } from './notification-inbox.service';
 
 @Controller("me/notifications")
 // US-47-TC03: không token/phiên bị thu hồi → 401 (Guard); TRAINER/STAFF/ADMIN → 403.

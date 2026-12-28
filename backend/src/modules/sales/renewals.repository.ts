@@ -1,12 +1,14 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { SalesRepository } from "./sales.repository";
+// Tầng dữ liệu (chỉ đọc): tìm kỳ gói cần gia hạn, kiểm tra kỳ mới nhất và giao dịch đang chờ thu.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { SalesRepository } from './sales.repository';
 
 @Injectable()
 export class RenewalsRepository {
   constructor(private readonly repository: SalesRepository) {}
 
+  // Đọc lần bán cùng giao dịch và gói của đúng hội viên.
   async source(
     memberId: Types.ObjectId,
     saleId: Types.ObjectId,
@@ -31,6 +33,7 @@ export class RenewalsRepository {
     return { sale, transaction, membership };
   }
 
+  // Kỳ này có phải kỳ cuối cùng cùng loại và chưa được gia hạn không.
   async isLatest(
     memberId: Types.ObjectId,
     kind: "GYM" | "PT",
@@ -58,6 +61,7 @@ export class RenewalsRepository {
       .session(session ?? null));
   }
 
+  // Hội viên có giao dịch mua gói cùng loại đang chờ thu không; excludedTransactionId là giao dịch bỏ qua.
   async pending(
     memberId: Types.ObjectId,
     kind: "GYM" | "PT",

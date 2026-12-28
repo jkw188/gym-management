@@ -1,39 +1,18 @@
 // Tầng nghiệp vụ (US-30 bước 1–2): TraineeQueryService – PT tra cứu học viên của chính mình (chỉ đọc).
 // Học viên suy từ booking thật: có ít nhất một buổi BOOKED hoặc COMPLETED với PT; không có bảng phân công thủ công.
 // Bước 2: hồ sơ tối thiểu, lịch riêng của PT và gói liên quan; quan hệ được kiểm lại ở MỖI request (US-30-F04).
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import {
-  PT_BOOKING_STATUSES,
-  PtBookingStatus,
-} from "../bookings/schemas/pt-booking.schema";
-import { MeMembershipsRepository } from "../memberships/me-memberships.repository";
-import { availableSessions } from "../memberships/me-memberships.service";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import {
-  toTraineeBookingItem,
-  toTraineeDetail,
-  toTraineeListItem,
-  toTraineeMembershipItem,
-} from "./trainees.mapper";
-import {
-  TraineeBookingsQueryDto,
-  TraineeMembershipsQueryDto,
-  TraineesQueryDto,
-} from "./trainees.dto";
-import { TraineesRepository } from "./trainees.repository";
-import {
-  TraineeBookingItem,
-  TraineeDetail,
-  TraineeListResponse,
-  TraineeMembershipItem,
-  TraineeMembershipPage,
-  TraineePage,
-  TraineeRelationFilter,
-  TraineeRow,
-} from "./trainees.types";
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { PT_BOOKING_STATUSES, PtBookingStatus } from '../bookings/schemas/pt-booking.schema';
+import { MeMembershipsRepository } from '../memberships/me-memberships.repository';
+import { availableSessions } from '../memberships/me-memberships.service';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { toTraineeBookingItem, toTraineeDetail, toTraineeListItem, toTraineeMembershipItem } from './trainees.mapper';
+import { TraineeBookingsQueryDto, TraineeMembershipsQueryDto, TraineesQueryDto } from './trainees.dto';
+import { TraineesRepository } from './trainees.repository';
+import { TraineeBookingItem, TraineeDetail, TraineeListResponse, TraineeMembershipItem, TraineeMembershipPage, TraineePage, TraineeRelationFilter, TraineeRow } from './trainees.types';
 
 // US-30-F01: chỉ BOOKED và COMPLETED tạo quan hệ; chỉ có CANCELLED thì không còn là học viên (US-30-TC02).
 // BOOKED đã quá giờ vẫn tính cho đến khi được xử lý (US-30-TC11).

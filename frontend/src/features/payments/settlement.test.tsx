@@ -1,21 +1,10 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiClient } from "../../api/client";
 import { InvoiceDetails } from "./InvoiceDetails";
 import { PaymentReviewForm } from "./PaymentReviewForm";
-import {
-  paymentsApi,
-  type SettlementResult,
-  type TransactionItem,
-} from "./payments.api";
+import { paymentsApi, type SettlementResult, type TransactionItem } from "./payments.api";
 import type { AuthSnapshot } from "../auth/auth.types";
 
 const transaction: TransactionItem = {

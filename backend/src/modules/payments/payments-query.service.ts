@@ -1,16 +1,13 @@
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  addCalendarDays,
-  assertBusinessDate,
-  ServerClock,
-} from "../../common/utils/business-date";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { Member } from "../members/schemas/member.schema";
-import { TransactionQueryDto } from "./payment-review.dto";
-import { PaymentsQueryRepository } from "./payments-query.repository";
-import { Transaction } from "./schemas/transaction.schema";
+// Tầng nghiệp vụ (chỉ đọc): danh sách và chi tiết giao dịch.
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { addCalendarDays, assertBusinessDate, ServerClock } from '../../common/utils/business-date';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { Member } from '../members/schemas/member.schema';
+import { TransactionQueryDto } from './payment-review.dto';
+import { PaymentsQueryRepository } from './payments-query.repository';
+import { Transaction } from './schemas/transaction.schema';
 
 @Injectable()
 export class PaymentsQueryService {
@@ -19,6 +16,7 @@ export class PaymentsQueryService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Danh sách giao dịch theo loại, trạng thái, hội viên, mã.
   async list(query: TransactionQueryDto) {
     const filter: Record<string, unknown> = {
       kind: query.kind ?? { $in: ["GYM", "PT", "RETAIL"] },
@@ -74,6 +72,7 @@ export class PaymentsQueryService {
     };
   }
 
+  // Chi tiết giao dịch: ghép hội viên, lần bán, khoản thu và hóa đơn.
   async detail(id: string) {
     const asOf = this.clock.now();
     const transaction = await this.requireTransaction(id);
@@ -142,6 +141,7 @@ export class PaymentsQueryService {
   }
 }
 
+// Đổi giao dịch thành dữ liệu trả về.
 function transactionDto(row: Transaction, member?: Member | null) {
   return {
     id: row._id.toHexString(),
@@ -166,6 +166,7 @@ function transactionDto(row: Transaction, member?: Member | null) {
   };
 }
 
+// Kiểm tra mã đúng 24 ký tự hex rồi đổi thành ObjectId.
 export function parseTransactionId(id: string) {
   if (!/^[a-f0-9]{24}$/i.test(id))
     throw new ApplicationError(

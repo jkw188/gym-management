@@ -14,14 +14,7 @@
 //   Mất phản hồi/503: role="alert", bảng xác nhận và thẻ lịch giữ nguyên, không tự gửi lại; bấm "Xác nhận hủy" lần nữa dùng LẠI key cũ.
 //   409 CANCELLATION_WINDOW_CLOSED: role="alert" có "liên hệ quầy"; 409 VERSION_CONFLICT/INVALID_BOOKING_STATE: role="alert" có "tải lại";
 //     cả hai: tự tải lại lịch, thẻ lịch không bị xóa khỏi màn hình; lần hủy sau là ý định mới → key mới.
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

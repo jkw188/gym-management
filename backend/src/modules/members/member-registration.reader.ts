@@ -1,7 +1,8 @@
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { MembersRepository } from "./members.repository";
-import { MemberSchema } from "./schemas/member.schema";
+// Tầng dữ liệu (US-01): chỉ đọc, cho biết số điện thoại đã có hồ sơ hội viên chưa khi đăng ký.
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { MembersRepository } from './members.repository';
+import { MemberSchema } from './schemas/member.schema';
 
 // Chỉ mô tả các field cần đọc theo báo cáo mục 4.2.7; không cung cấp thao tác ghi hồ sơ.
 export interface MemberRegistrationRecord {

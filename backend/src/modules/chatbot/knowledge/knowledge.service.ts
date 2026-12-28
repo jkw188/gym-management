@@ -1,14 +1,15 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { createHash, randomUUID } from "node:crypto";
-import { Model, QueryFilter } from "mongoose";
-import { ApplicationError } from "../../../common/errors/application-error";
-import { TransactionRunner } from "../../../infrastructure/transaction/transaction-runner";
-import { ChatbotConfig } from "../chatbot.config";
-import { EmbeddingProvider } from "../model-provider";
-import { Owner } from "../chatbot.schema";
-import { CreateKnowledgeDto } from "./knowledge.dto";
-import { KnowledgeChunk, KnowledgeDocument } from "./knowledge.schema";
+// Tầng nghiệp vụ: cắt tài liệu thành đoạn, công bố, và tìm đoạn liên quan đến câu hỏi.
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { createHash, randomUUID } from 'node:crypto';
+import { Model, QueryFilter } from 'mongoose';
+import { ApplicationError } from '../../../common/errors/application-error';
+import { TransactionRunner } from '../../../infrastructure/transaction/transaction-runner';
+import { ChatbotConfig } from '../chatbot.config';
+import { EmbeddingProvider } from '../model-provider';
+import { Owner } from '../chatbot.schema';
+import { CreateKnowledgeDto } from './knowledge.dto';
+import { KnowledgeChunk, KnowledgeDocument } from './knowledge.schema';
 
 export type Source = {
   sourceId: string;
@@ -50,6 +51,7 @@ const notReady = () =>
     "Chỉ mục tri thức chưa sẵn sàng",
   );
 
+// Cắt tài liệu dài thành đoạn nhỏ. Hai đoạn liền nhau có phần chung để không mất ý ở chỗ cắt.
 export function chunkKnowledge(content: string) {
   const limit = 2300;
   const overlap = 300;
@@ -82,6 +84,7 @@ export class KnowledgeService {
     private readonly transactions: TransactionRunner,
   ) {}
 
+  // Lưu tài liệu nháp; đã có đúng nguồn, phiên bản và nội dung thì không tạo thêm.
   async create(input: CreateKnowledgeDto) {
     const content = input.content
       .normalize("NFC")
@@ -132,6 +135,7 @@ export class KnowledgeService {
     }
   }
 
+  // Danh sách tài liệu, không kèm nội dung cho nhẹ.
   async list() {
     const items = await this.documents
       .find()
@@ -148,6 +152,7 @@ export class KnowledgeService {
     return document;
   }
 
+  // Cắt đoạn, tạo vector cho từng đoạn rồi mới cho chatbot dùng tài liệu.
   async publish(id: string, adminId: string, beforeCall: () => Promise<void>) {
     const document = await this.documents.findById(id).lean();
     if (!document) throw notFound();
@@ -328,6 +333,7 @@ export class KnowledgeService {
     }
   }
 
+  // Ngừng dùng tài liệu, chatbot không tìm thấy nó nữa.
   async retire(id: string) {
     const document = await this.documents
       .findOneAndUpdate(
@@ -339,6 +345,7 @@ export class KnowledgeService {
     return { id, status: "RETIRED" };
   }
 
+  // Điều kiện chọn tài liệu người này được xem: khách chỉ thấy tài liệu PUBLIC.
   private active(owner: Owner): QueryFilter<KnowledgeDocument> {
     return {
       status: "PUBLISHED",
@@ -351,6 +358,7 @@ export class KnowledgeService {
     };
   }
 
+  // Tìm các đoạn tài liệu gần nghĩa nhất với câu hỏi để đưa cho AI.
   async retrieve(
     owner: Owner,
     query: string,
@@ -433,6 +441,7 @@ export class KnowledgeService {
     return { chunks, usage: result.usage };
   }
 
+  // Kiểm tra lại các tài liệu đã dùng vẫn đang được công bố trước khi trả lời.
   async stillPublished(owner: Owner, sources: RetrievedChunk[]) {
     const versions = [
       ...new Set(sources.map((source) => source.indexedVersion)),
@@ -447,6 +456,7 @@ export class KnowledgeService {
     );
   }
 
+  // Tìm bằng cách tính độ giống với từng đoạn; dùng khi không có vector index.
   private async exactSearch(
     vector: number[],
     filter: QueryFilter<KnowledgeChunk>,
@@ -466,6 +476,7 @@ export class KnowledgeService {
       .slice(0, 5);
   }
 
+  // Tìm bằng vector index của MongoDB.
   private async vectorSearch(
     vector: number[],
     filter: QueryFilter<KnowledgeChunk>,
@@ -496,6 +507,7 @@ export class KnowledgeService {
     }
   }
 
+  // Kiểm tra vector index đã sẵn sàng và đúng số chiều; không cấu hình index thì bỏ qua.
   private async checkIndex() {
     if (!this.config.vectorIndex) return;
     try {

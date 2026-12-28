@@ -1,5 +1,6 @@
-import type { ProfileInput } from "./chatbot.dto";
-import type { RetrievedChunk } from "./knowledge/knowledge.service";
+// Tầng nghiệp vụ: đọc mong muốn tập luyện của người dùng và dựng lịch tập gợi ý.
+import type { ProfileInput } from './chatbot.dto';
+import type { RetrievedChunk } from './knowledge/knowledge.service';
 
 type TrainingEquipment = NonNullable<ProfileInput["trainingEquipment"]>;
 
@@ -73,6 +74,7 @@ const goalNotes = {
   GENERAL: "Làm quen với kỹ thuật trước khi tăng khối lượng hoặc tải tập.",
 };
 
+// Đọc dụng cụ, số buổi, mục tiêu, kinh nghiệm từ câu hỏi hoặc hồ sơ.
 export function trainingPreferences(
   question: string,
   profile?: ProfileInput,
@@ -120,6 +122,7 @@ export function trainingPreferences(
   return { equipment, days, goal, experience };
 }
 
+// Dựng lịch tập gợi ý theo mong muốn; thiếu tài liệu nguồn thì không dựng.
 export function buildTrainingPlan(
   preferences: ReturnType<typeof trainingPreferences>,
   chunks: RetrievedChunk[],

@@ -1,55 +1,28 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Post,
-  Query,
-  Req,
-  Res,
-  UseFilters,
-  UseGuards,
-} from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import {
-  ApiAcceptedResponse,
-  ApiBearerAuth,
-  ApiBody,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiOkResponse,
-  ApiResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { CookieOptions, Request, Response } from "express";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { normalizePhone } from "../../common/utils/normalization";
-import { CurrentUser, Public, Roles } from "./auth.decorators";
-import { AuthOriginGuard } from "./auth.guards";
-import { AuthService } from "./auth.service";
-import { extractAccessToken } from "./jwt.strategy";
-import { AuthPrincipal } from "./auth.types";
-import {
-  ChangePasswordDto,
-  ChangePasswordQueryDto,
-  ChangePasswordResponseDto,
-} from "./change-password.dto";
-import { PasswordErrorFilter } from "./password-error.filter";
-import { LoginLimiter } from "./login-limiter.service";
-import { AuthResponseDto, LoginDto, PrincipalDto } from "./login.dto";
-import { LOGOUT_BODY_SCHEMA } from "./logout.dto";
-import {
-  RegisterDto,
-  RegisterResponseDto,
-  RequestRegistrationCodeDto,
-  RequestRegistrationCodeResponseDto,
-} from "./register.dto";
-import { RegistrationCodeService } from "./registration-code.service";
-import { RegistrationGuard } from "./registration.guard";
-import { UsersService } from "../users/users.service";
-import { FixedPermission } from "../users/access.policy";
+// Tầng API: đăng ký, đăng nhập, làm mới token, đăng xuất, đổi mật khẩu và lấy thông tin người đang đăng nhập.
+import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseFilters, UseGuards } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ApiAcceptedResponse, ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { CookieOptions, Request, Response } from 'express';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { normalizePhone } from '../../common/utils/normalization';
+import { CurrentUser, Public, Roles } from './auth.decorators';
+import { AuthOriginGuard } from './auth.guards';
+import { AuthService } from './auth.service';
+import { extractAccessToken } from './jwt.strategy';
+import { AuthPrincipal } from './auth.types';
+import { ChangePasswordDto, ChangePasswordQueryDto, ChangePasswordResponseDto } from './change-password.dto';
+import { PasswordErrorFilter } from './password-error.filter';
+import { LoginLimiter } from './login-limiter.service';
+import { AuthResponseDto, LoginDto, PrincipalDto } from './login.dto';
+import { LOGOUT_BODY_SCHEMA } from './logout.dto';
+import { RegisterDto, RegisterResponseDto, RequestRegistrationCodeDto, RequestRegistrationCodeResponseDto } from './register.dto';
+import { RegistrationCodeService } from './registration-code.service';
+import { RegistrationGuard } from './registration.guard';
+import { UsersService } from '../users/users.service';
+import { FixedPermission } from '../users/access.policy';
 
+// Cài đặt cho cookie giữ refresh token (hạn dùng, phạm vi, bảo mật). Tạo và xóa cookie phải dùng chung cài đặt này.
 export function refreshCookieOptions(
   nodeEnv: string,
   frontendOrigin: string,
@@ -69,6 +42,7 @@ export function refreshCookieOptions(
   return options;
 }
 
+// Lấy refresh token từ cookie của request.
 function refreshCookie(req: Request): unknown {
   const cookies: unknown = req.cookies;
   if (cookies && typeof cookies === "object" && "gym_refresh" in cookies) {
@@ -77,6 +51,7 @@ function refreshCookie(req: Request): unknown {
   return undefined;
 }
 
+// Bắt lỗi khi client gửi dữ liệu vào API không nhận body.
 function requireEmptyBody(body: Record<string, unknown>, endpoint: string) {
   const fieldCount = Object.keys(body).length;
   if (fieldCount > 0) {
@@ -165,6 +140,7 @@ export class AuthController {
     return this.registrationCodes.confirm(dto);
   }
 
+  // Trả kết quả đăng nhập: refresh token đặt vào cookie, phần còn lại trả trong body.
   private respond(
     result: Awaited<ReturnType<AuthService["login"]>>,
     response: Response,
@@ -181,6 +157,7 @@ export class AuthController {
     return result.body;
   }
 
+  // Đăng nhập bằng số điện thoại và mật khẩu.
   @Public()
   @UseGuards(AuthOriginGuard)
   @Post("login")
@@ -212,6 +189,7 @@ export class AuthController {
     return this.respond(await this.auth.login(phone, dto.password), res);
   }
 
+  // Đổi refresh token trong cookie lấy access token mới, để người dùng không phải đăng nhập lại.
   @Public()
   @UseGuards(AuthOriginGuard)
   @Post("refresh")
@@ -229,6 +207,7 @@ export class AuthController {
     return this.respond(await this.auth.refresh(refreshCookie(req)), res);
   }
 
+  // Đăng xuất: thu hồi phiên và xóa cookie.
   @Public()
   @FixedPermission("auth.logout")
   @UseGuards(AuthOriginGuard)
@@ -256,6 +235,7 @@ export class AuthController {
     );
   }
 
+  // Hội viên hoặc PT tự đổi mật khẩu của mình.
   @Post("change-password")
   @HttpCode(200)
   @Roles("MEMBER", "TRAINER")
@@ -294,6 +274,7 @@ export class AuthController {
     return result;
   }
 
+  // Trả thông tin người đang đăng nhập.
   @Get("me")
   @FixedPermission("auth.me")
   @ApiBearerAuth()

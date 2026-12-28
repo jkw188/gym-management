@@ -13,14 +13,7 @@
 //     "Xác nhận hủy" gọi POST /pt-bookings/:id/cancel body CHỈ {version, reason} (version của chi tiết đang xem), header Idempotency-Key UUID.
 //   Thành công: role="status" "Đã hủy lịch", tải lại kết quả và chi tiết. Mất phản hồi/503: role="alert", giữ ô lý do, bấm lại dùng LẠI key cũ.
 //   409: role="alert" có "tải lại", tự tải lại chi tiết. Không có nút "Hoàn tất" ở đâu trên trang (S04).
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

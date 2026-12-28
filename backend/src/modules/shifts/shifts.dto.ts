@@ -1,19 +1,11 @@
 // Tầng kiểm tra dữ liệu (US-24 bước 1–2, US-25 bước 2): body của POST/PATCH, confirm/cancel và query của GET /api/me/work-shifts.
 // Chỉ kiểm kiểu cơ bản; luật thời gian (offset, 60 phút, nửa đêm, khoảng 31 ngày…) nằm ở ShiftIntervalService.
 // ValidationPipe toàn cục bật forbidNonWhitelisted nên trainerId, status, createdBy gửi lên đều bị 400 (US-24-F01).
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  Min,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import { SHIFT_STATUSES, ShiftStatus } from "./shifts.types";
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { SHIFT_STATUSES, ShiftStatus } from './shifts.types';
 
 export class CreateShiftDto {
   // Chuỗi ISO 8601 có Z hoặc offset, ví dụ 2026-12-01T08:10:00+07:00.

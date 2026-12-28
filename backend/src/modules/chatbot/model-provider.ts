@@ -1,8 +1,9 @@
-import { Injectable } from "@nestjs/common";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ChatbotConfig } from "./chatbot.config";
-import { ChatbotLimits } from "./chatbot-limits.service";
-import { Usage } from "./chatbot.schema";
+// Kết nối dịch vụ ngoài: gọi Gemini để sinh câu trả lời và tạo vector (embedding) cho tìm kiếm.
+import { Injectable } from '@nestjs/common';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ChatbotConfig } from './chatbot.config';
+import { ChatbotLimits } from './chatbot-limits.service';
+import { Usage } from './chatbot.schema';
 
 type BeforeCall = () => Promise<void>;
 type InlineData = { mimeType: string; data: string };
@@ -57,6 +58,7 @@ export class GeminiProvider implements LlmProvider, EmbeddingProvider {
     private readonly limits: ChatbotLimits,
   ) {}
 
+  // Gửi một request tới Gemini, có giới hạn thời gian; lỗi được đổi thành ProviderError.
   private async call(
     model: string,
     method: string,
@@ -98,6 +100,7 @@ export class GeminiProvider implements LlmProvider, EmbeddingProvider {
     }
   }
 
+  // Nhờ AI sinh câu trả lời. Giữ trước chi phí, gọi xong thì tính lại theo số token thật.
   async generate(input: GenerationInput) {
     this.config.requireProvider();
     const deadline = Date.now() + this.config.timeout;
@@ -190,6 +193,7 @@ export class GeminiProvider implements LlmProvider, EmbeddingProvider {
     }
   }
 
+  // Đổi đoạn chữ thành vector để so độ giống nhau về nghĩa.
   async embed(
     text: string,
     purpose: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY",
@@ -241,6 +245,7 @@ export class GeminiProvider implements LlmProvider, EmbeddingProvider {
     return { vector: vector.map((value) => value / norm), usage };
   }
 
+  // Tính số token và chi phí của một lần gọi; số liệu bất thường thì trả undefined.
   private generationUsage(response: ModelResponse): Usage | undefined {
     const usage = response.usageMetadata;
     const input = usage?.promptTokenCount;

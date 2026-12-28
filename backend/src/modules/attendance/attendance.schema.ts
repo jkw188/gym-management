@@ -1,4 +1,5 @@
-import { Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection trainer_attendance (chấm công) và attendance_events (lịch sử thay đổi).
+import { Schema, Types } from 'mongoose';
 
 export interface AttendanceRecord {
   _id: Types.ObjectId;

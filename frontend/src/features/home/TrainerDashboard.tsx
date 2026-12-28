@@ -1,18 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { IconSvg, type IconName } from "../../components/Icon";
-import {
-  ptBookingsApi,
-  type TrainerBooking,
-} from "../pt-bookings/pt-bookings.api";
-import { recentRange, TO_CONFIRM_LINK } from "../pt-bookings/trainer-range";
-import { shiftsApi, type Shift } from "../shifts/shifts.api";
-import { addDays, vietnamDate, vietnamTime } from "../shifts/shift-time";
-import {
-  trainerReviewsApi,
-  type TrainerReviewSummary,
-} from "../trainer-reviews/trainer-reviews.api";
-import "./trainer-dashboard.css";
+// Tầng giao diện – trang: trang chủ của PT với lịch dạy, ca làm, học viên và đánh giá.
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { IconSvg, type IconName } from '../../components/Icon';
+import { ptBookingsApi, type TrainerBooking } from '../pt-bookings/pt-bookings.api';
+import { recentRange, TO_CONFIRM_LINK } from '../pt-bookings/trainer-range';
+import { shiftsApi, type Shift } from '../shifts/shifts.api';
+import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
+import { trainerReviewsApi, type TrainerReviewSummary } from '../trainer-reviews/trainer-reviews.api';
+import './trainer-dashboard.css';
 
 const date = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
@@ -28,6 +23,7 @@ const shortcuts: { label: string; path: string; icon: IconName }[] = [
   { label: "Đánh giá", path: "/trainer/reviews", icon: "star" },
 ];
 
+// Khung một thẻ trên trang chủ PT, có thể kèm liên kết "Xem tất cả".
 function DashboardCard({
   title,
   to,
@@ -60,6 +56,7 @@ interface ScheduleItem {
   status: string;
 }
 
+// Danh sách lịch trong thẻ: null là tải lỗi, undefined là đang tải.
 function Schedule({
   items,
   empty,
@@ -98,6 +95,7 @@ function upcoming<T extends { startAt: string }>(items: T[], now: number): T[] {
     .slice(0, 3);
 }
 
+// Trang chủ PT: tải ca, buổi dạy và các số cần chú ý.
 export function TrainerDashboard({ name }: { name: string }) {
   const [shifts, setShifts] = useState<Shift[] | null>();
   const [bookings, setBookings] = useState<TrainerBooking[] | null>();

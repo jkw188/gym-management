@@ -1,17 +1,17 @@
 // Tầng nghiệp vụ (US-18 bước 1–2): adapter cho Member tự đăng ký gói – tìm hồ sơ của chính account đang đăng nhập
 // rồi gọi lại đúng REGISTER_V1/hủy của SalesService (US-14), không viết lại công thức giá/ngày/điều kiện cấp gói (US-18-F02).
 // Bước 2: ghi kênh SELF_SERVICE + cách trả dự kiến, Member tự hủy yêu cầu của mình, hướng dẫn thanh toán.
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ReceivingAccountPolicy } from "../../common/utils/receiving-account";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { MemberOwnerReader } from "../members/member-owner.reader";
-import { isOwnSelfServiceRequest } from "../memberships/me-memberships.service";
-import { MeRegisterSaleDto } from "./me-sales.dto";
-import { CancelSaleDto, RegisterSaleDto } from "./sales.dto";
-import { SalesRepository } from "./sales.repository";
-import { SalesService, objectId } from "./sales.service";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ReceivingAccountPolicy } from '../../common/utils/receiving-account';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { MemberOwnerReader } from '../members/member-owner.reader';
+import { isOwnSelfServiceRequest } from '../memberships/me-memberships.service';
+import { MeRegisterSaleDto } from './me-sales.dto';
+import { CancelSaleDto, RegisterSaleDto } from './sales.dto';
+import { SalesRepository } from './sales.repository';
+import { SalesService, objectId } from './sales.service';
 
 // Hướng dẫn trả tiền mặt hiển thị cho mọi giao dịch còn phải trả (spec mục 2: cashInstruction).
 const CASH_INSTRUCTION =

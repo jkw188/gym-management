@@ -1,21 +1,15 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Connection, Model, Types } from "mongoose";
-import { ServiceSale } from "../memberships/schemas/service-sale.schema";
-import { Membership } from "../memberships/schemas/membership.schema";
-import { PtBooking } from "../bookings/schemas/pt-booking.schema";
-import { Transaction } from "../payments/schemas/transaction.schema";
-import { ReminderOccurrence } from "./reminder-occurrence.schema";
-import {
-  ensureRemindersIntegrity,
-  REMINDER_SOURCE_INDEXES,
-} from "./reminders-migration";
-import {
-  ReminderMilestone,
-  ReminderSource,
-  vietnamDay,
-} from "./reminder.policy";
+// Tầng dữ liệu: tìm gói tập, buổi PT cần nhắc và lưu kết quả nhắc.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { ServiceSale } from '../memberships/schemas/service-sale.schema';
+import { Membership } from '../memberships/schemas/membership.schema';
+import { PtBooking } from '../bookings/schemas/pt-booking.schema';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { ReminderOccurrence } from './reminder-occurrence.schema';
+import { ensureRemindersIntegrity, REMINDER_SOURCE_INDEXES } from './reminders-migration';
+import { ReminderMilestone, ReminderSource, vietnamDay } from './reminder.policy';
 
 export interface ReminderCandidate {
   sourceType: ReminderSource;
@@ -36,6 +30,7 @@ export class RemindersRepository implements OnModuleInit {
     return this.connection.db!;
   }
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit(): Promise<void> {
     if (this.config.get("nodeEnv") !== "production")
       await ensureRemindersIntegrity(this.connection);
@@ -77,6 +72,7 @@ export class RemindersRepository implements OnModuleInit {
     }
   }
 
+  // Tìm các gói và buổi PT đã đến giờ nhắc mà chưa xử lý.
   async candidates(now: Date, limit: number): Promise<ReminderCandidate[]> {
     // Anti-join loại terminal TRƯỚC limit; nguồn lỗi không làm dừng xử lý các candidate còn lại trong batch.
     // Cả hai milestone lấy trực tiếp từ nguồn thật, kể cả nguồn đã cancel để ghi quyết định skip đến hạn.
@@ -209,6 +205,7 @@ export class RemindersRepository implements OnModuleInit {
       .toArray();
   }
 
+  // Mốc nhắc này đã được xử lý chưa.
   findOccurrence(candidate: ReminderCandidate, session: ClientSession) {
     return this.occurrences
       .findOne({
@@ -261,6 +258,7 @@ export class RemindersRepository implements OnModuleInit {
       .findOne({ _id: id }, { session });
   }
 
+  // Tìm tài khoản của hội viên để gửi nhắc; chưa liên kết thì không có.
   async linkedMemberAccount(
     memberId: Types.ObjectId,
     session: ClientSession,
@@ -277,6 +275,7 @@ export class RemindersRepository implements OnModuleInit {
     return role ? member.account_id : undefined;
   }
 
+  // Hội viên đã có gói nối tiếp chưa; có rồi thì không cần nhắc gia hạn.
   async hasContinuation(
     sale: ServiceSale,
     kind: string,

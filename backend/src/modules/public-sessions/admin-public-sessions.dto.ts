@@ -1,21 +1,8 @@
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-} from "class-validator";
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { PublicSessionQueryDto } from "./public-sessions.dto";
-import {
-  SESSION_STATUSES,
-  SessionStatus,
-  SUBJECT_CODES,
-  SubjectCode,
-} from "./public-sessions.types";
+// Tầng kiểm tra dữ liệu: thông tin lớp tập, lý do hủy, bộ lọc và khuôn dữ liệu trả về.
+import { IsIn, IsInt, IsMongoId, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PublicSessionQueryDto } from './public-sessions.dto';
+import { SESSION_STATUSES, SessionStatus, SUBJECT_CODES, SubjectCode } from './public-sessions.types';
 
 export class AdminSessionQueryDto extends PublicSessionQueryDto {
   @ApiPropertyOptional({ maxLength: 120 })

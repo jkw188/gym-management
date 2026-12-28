@@ -1,21 +1,12 @@
-import { Controller, Get, Header, Param, Query } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiOkResponse,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-  SchemaObject,
-} from "@nestjs/swagger";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { FixedPermission } from "../users/access.policy";
-import {
-  CashFlowEventParamsDto,
-  CashFlowEventsQueryDto,
-  CashFlowQueryDto,
-} from "./cash-flow.dto";
-import { CashFlowService } from "./cash-flow.service";
+// Tầng API: báo cáo dòng tiền – tổng hợp, danh sách khoản thu/hoàn và chi tiết từng khoản.
+import { Controller, Get, Header, Param, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiResponse, ApiTags, SchemaObject } from '@nestjs/swagger';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { FixedPermission } from '../users/access.policy';
+import { CashFlowEventParamsDto, CashFlowEventsQueryDto, CashFlowQueryDto } from './cash-flow.dto';
+import { CashFlowService } from './cash-flow.service';
 
+// Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
 const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
   type: "object",
   required: Object.keys(properties),
@@ -137,6 +128,7 @@ const summary = {
 @FixedPermission("reports.cashFlow.read")
 export class CashFlowController {
   constructor(private readonly reports: CashFlowService) {}
+  // Số tổng hợp thu, hoàn tiền trong kỳ.
   @Get("summary")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
@@ -149,6 +141,7 @@ export class CashFlowController {
   summary(@Query() query: CashFlowQueryDto) {
     return this.reports.summary(query);
   }
+  // Danh sách từng khoản thu, khoản hoàn trong kỳ.
   @Get("events")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
@@ -170,6 +163,7 @@ export class CashFlowController {
   events(@Query() query: CashFlowEventsQueryDto) {
     return this.reports.events(query);
   }
+  // Chi tiết một khoản thu hoặc khoản hoàn.
   @Get("events/:eventType/:id")
   @Header("Cache-Control", "no-store")
   @ApiOperation({

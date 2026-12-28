@@ -1,17 +1,11 @@
 // Tầng giao diện – thành phần của trang /member/pt-bookings (US-65 bước 3): Member gửi đánh giá buổi PT đã hoàn tất
 // (chọn sao, nhận xét, xem trước, xác nhận) và xem lại đánh giá đã gửi. Đánh giá không sửa/xóa sau khi gửi (US-65-F03).
 // Được đánh giá hay không là gợi ý reviewState của server; server kiểm lại khi gửi, React không tự quyết theo gói hay giờ.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError } from "../../api/client";
-import { Icon } from "../../components/Icon";
-import {
-  ptBookingsApi,
-  REVIEW_COMMENT_MAX,
-  type CreateReviewInput,
-  type MyPtBooking,
-  type PtReview,
-} from "./pt-bookings.api";
-import { formatAsOf, formatDate, formatRange } from "./pt-booking-format";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError } from '../../api/client';
+import { Icon } from '../../components/Icon';
+import { ptBookingsApi, REVIEW_COMMENT_MAX, type CreateReviewInput, type MyPtBooking, type PtReview } from './pt-bookings.api';
+import { formatAsOf, formatDate, formatRange } from './pt-booking-format';
 
 // US-65 spec mục 2 (UI): mỗi mức sao có nhãn chữ, không chỉ con số.
 const RATING_LABELS: Record<number, string> = {
@@ -84,6 +78,7 @@ function ReviewView({
   );
 }
 
+// Khung chấm sao và nhận xét cho một buổi PT đã hoàn tất.
 export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
   // Dữ liệu Member đang nhập.
   const [step, setStep] = useState<Step>(

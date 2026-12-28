@@ -23,14 +23,7 @@
 //     payment-instructions, tải lại GET /me/memberships để thấy kỳ mới riêng.
 //   - apiClient.subscribe báo đổi account → xóa ngay vùng gia hạn và dữ liệu của account cũ.
 import { StrictMode } from "react";
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -1,10 +1,10 @@
 // Tầng dữ liệu (US-13 bước 1): nơi duy nhất của module catalog đọc collection plans. Chỉ đọc, không ghi.
 // Dùng schema Plan của PlansModule (US-12); select chỉ lấy đúng các field PublicPlanDto cần.
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { Model, QueryFilter, Types } from "mongoose";
-import { Plan } from "../plans/schemas/plan.schema";
-import { CatalogPlanFilter } from "./catalog.types";
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, QueryFilter, Types } from 'mongoose';
+import { Plan } from '../plans/schemas/plan.schema';
+import { CatalogPlanFilter } from './catalog.types';
 
 // Projection allowlist ngay backend (US-13 mục 2): không đọc guard_revision, created_by, updated_by.
 const PUBLIC_FIELDS =

@@ -1,9 +1,6 @@
-import { Schema, Types } from "mongoose";
-import {
-  ReminderMilestone,
-  ReminderSource,
-  ReminderStatus,
-} from "./reminder.policy";
+// Tầng dữ liệu: cấu trúc collection reminder_occurrences, ghi lại các lần nhắc đã xử lý.
+import { Schema, Types } from 'mongoose';
+import { ReminderMilestone, ReminderSource, ReminderStatus } from './reminder.policy';
 
 export interface ReminderOccurrence {
   _id: Types.ObjectId;

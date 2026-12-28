@@ -1,22 +1,17 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { membersApi, type Member, type MemberDetail } from "./members.api";
-import { formatDay } from "../../utils/day";
-import { MemberEntitlements, MemberReadTime } from "./MemberEntitlements";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import { MemberHistory } from "./MemberHistory";
-import { ServiceSalePanel } from "../sales/ServiceSalePanel";
-import { Icon } from "../../components/Icon";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { MemberAccountLink } from "./MemberAccountLink";
-import { isValidPhone, localPhone } from "../../utils/phone";
+// Tầng giao diện – trang: chi tiết một hội viên, sửa hồ sơ và các thao tác về gói.
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { membersApi, type Member, type MemberDetail } from './members.api';
+import { formatDay } from '../../utils/day';
+import { MemberEntitlements, MemberReadTime } from './MemberEntitlements';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { MemberHistory } from './MemberHistory';
+import { ServiceSalePanel } from '../sales/ServiceSalePanel';
+import { Icon } from '../../components/Icon';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { MemberAccountLink } from './MemberAccountLink';
+import { isValidPhone, localPhone } from '../../utils/phone';
 
 const fields = ["fullName", "phone", "birthDate", "address"] as const;
 type Field = (typeof fields)[number];
@@ -40,6 +35,7 @@ const profileTabs = [
 ] as const;
 type ProfileTab = (typeof profileTabs)[number]["id"];
 
+// Kiểm tra các ô nhập trước khi gửi, để báo lỗi ngay dưới ô.
 function validate(draft: Draft): FieldErrors {
   const errors: FieldErrors = {};
   const length = Array.from(draft.fullName.trim().replace(/\s+/g, " ")).length;
@@ -69,6 +65,7 @@ export function MemberDetailPage() {
   return <MemberProfileEditor key={id} id={id} />;
 }
 
+// Nội dung trang chi tiết: xem và sửa hồ sơ một hội viên.
 function MemberProfileEditor({ id }: { id: string }) {
   const { pathname, search, state } = useLocation();
   const listPath = pathname.toLowerCase().startsWith("/admin")

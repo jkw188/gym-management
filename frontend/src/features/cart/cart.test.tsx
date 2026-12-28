@@ -24,14 +24,7 @@
 //   - /shop/:id (Member): bấm "Thêm vào giỏ" → GET /me/cart lấy version → POST /me/cart/items {version, productId, quantity} có key;
 //     thành công: chữ "Đã thêm vào giỏ" + liên kết "Xem giỏ hàng" tới /member/cart. 409 nghiệp vụ → role="alert"; không tự gửi lại.
 //     Bấm đúp thật nhanh chỉ gửi một POST.
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

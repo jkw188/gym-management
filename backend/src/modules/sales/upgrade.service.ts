@@ -1,47 +1,27 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  ServerClock,
-  membershipEndDate,
-} from "../../common/utils/business-date";
-import { todayInVietnam } from "../../common/utils/normalization";
-import {
-  addVnd,
-  fromVndDecimal,
-  toVndDecimal,
-} from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { MembersRepository } from "../members/members.repository";
-import {
-  PreferredPaymentMethod,
-  SaleChannel,
-} from "../memberships/schemas/service-sale.schema";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { PlansReader } from "../plans/plans.reader";
-import { CONVERSION_RULE } from "../plans/schemas/plan-policy.schema";
-import {
-  ActivationResult,
-  ActivationTarget,
-  invalidState,
-} from "./sale-activation.contract";
-import { SaleReader } from "./sale-reader.service";
-import { SalesRepository } from "./sales.repository";
-import { RenewalsRepository } from "./renewals.repository";
-import { UpgradeBookingsAdapter } from "./upgrade-bookings.adapter";
-import {
-  readUpgradeQuote,
-  UpgradeQuote,
-  valueUpgrade,
-} from "./upgrade-valuation";
-import { UpgradeDto, UpgradeSourceDto } from "./upgrades.dto";
-import { UpgradesRepository } from "./upgrades.repository";
-import { ZeroSettlement } from "./zero-settlement.service";
+// Tầng nghiệp vụ (US-16, US-20): luật nâng cấp gói – chọn gói đích, báo giá, tạo giao dịch và kích hoạt gói mới.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock, membershipEndDate } from '../../common/utils/business-date';
+import { todayInVietnam } from '../../common/utils/normalization';
+import { addVnd, fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { MembersRepository } from '../members/members.repository';
+import { PreferredPaymentMethod, SaleChannel } from '../memberships/schemas/service-sale.schema';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { PlansReader } from '../plans/plans.reader';
+import { CONVERSION_RULE } from '../plans/schemas/plan-policy.schema';
+import { ActivationResult, ActivationTarget, invalidState } from './sale-activation.contract';
+import { SaleReader } from './sale-reader.service';
+import { SalesRepository } from './sales.repository';
+import { RenewalsRepository } from './renewals.repository';
+import { UpgradeBookingsAdapter } from './upgrade-bookings.adapter';
+import { readUpgradeQuote, UpgradeQuote, valueUpgrade } from './upgrade-valuation';
+import { UpgradeDto, UpgradeSourceDto } from './upgrades.dto';
+import { UpgradesRepository } from './upgrades.repository';
+import { ZeroSettlement } from './zero-settlement.service';
 
 @Injectable()
 export class UpgradeService {
@@ -60,6 +40,8 @@ export class UpgradeService {
     private readonly zero: ZeroSettlement,
   ) {}
 
+  // Kiểm tra các số phiên bản và đưa mọi ID về cùng một dạng chữ,
+  // để cùng một yêu cầu luôn cho ra cùng một nội dung khi so khóa chống gửi trùng.
   private normalize(input: UpgradeDto) {
     for (const version of [
       input.sourceVersion,
@@ -82,6 +64,7 @@ export class UpgradeService {
       policyVersion: input.policyVersion,
     };
   }
+  // Đọc kỳ gói nguồn (gói đang dùng) và kiểm tra nó có được phép nâng cấp hôm nay không.
   private async source(
     memberId: Types.ObjectId,
     membershipId: Types.ObjectId,
@@ -96,6 +79,7 @@ export class UpgradeService {
         "NOT_FOUND",
         "Không tìm thấy kỳ gói của hội viên",
       );
+    // Số phiên bản khác nghĩa là gói đã bị thay đổi sau lúc người dùng mở trang.
     if (version !== undefined && source.membership.version !== version)
       throw conflict(
         "SOURCE_CHANGED",
@@ -103,6 +87,7 @@ export class UpgradeService {
       );
     const { membership, sale, transaction } = source;
     if (
+      // Kỳ nguồn phải đang hoạt động, đã thu đủ tiền và hôm nay nằm trong thời hạn gói.
       membership.status !== "ACTIVE" ||
       transaction?.status !== "SETTLED" ||
       !["GYM", "PT"].includes(transaction.kind) ||
@@ -116,6 +101,7 @@ export class UpgradeService {
       );
     }
     const kind = transaction.kind as "GYM" | "PT";
+    // Đã gia hạn sẵn một kỳ cùng loại trong tương lai thì không cho nâng cấp kỳ hiện tại.
     if (await this.upgrades.futurePeriod(memberId, kind, today, session))
       throw conflict(
         "FUTURE_PERIOD_EXISTS",
@@ -124,6 +110,7 @@ export class UpgradeService {
     return { ...source, transaction, kind };
   }
 
+  // Danh sách gói có thể nâng cấp lên từ gói đang dùng.
   targets(input: UpgradeSourceDto) {
     const memberId = objectId(input.memberId),
       membershipId = objectId(input.sourceMembershipId);
@@ -140,6 +127,7 @@ export class UpgradeService {
         session,
       );
       const items = [];
+      // Mỗi edge là một chính sách "gói A được đổi sang gói B". Bỏ qua gói đã ngừng bán hoặc khác loại GYM/PT.
       for (const edge of edges) {
         const plan = await this.plans.findById(
           edge.to_plan_id.toHexString(),
@@ -184,6 +172,8 @@ export class UpgradeService {
     });
   }
 
+  // Kiểm tra mọi điều kiện rồi tính báo giá. Cả preview (xem trước) và create (tạo thật) đều gọi hàm này
+  // nên hai bên áp dụng cùng một bộ luật.
   private async terms(input: UpgradeDto, session: ClientSession) {
     const now = this.clock.now(),
       today = todayInVietnam(now),
@@ -228,6 +218,7 @@ export class UpgradeService {
         "POLICY_CHANGED",
         "Chính sách đã thay đổi. Hãy tải lại và xác nhận",
       );
+    // Tính giá trị còn lại của gói cũ và số tiền phải trả thêm.
     const valuation = valueUpgrade({
       startDate: source.sale.start_date,
       endDate: source.sale.end_date,
@@ -236,6 +227,7 @@ export class UpgradeService {
       sourceCredit: fromVndDecimal(source.sale.credit_amount),
       targetListPrice: fromVndDecimal(plan.price),
     });
+    // Kiểm tra số buổi đã dùng và các buổi PT đã đặt có chuyển hết sang gói mới được không.
     const usage = await this.bookings.inspect(
       {
         memberId,
@@ -249,6 +241,7 @@ export class UpgradeService {
       },
       session,
     );
+    // Lý do chưa nâng cấp được: đang có giao dịch chờ thu cùng loại, hoặc vướng số buổi/lịch PT.
     const blockingCode = (await this.pending.pending(
       memberId,
       source.kind,
@@ -274,6 +267,7 @@ export class UpgradeService {
     return { source, plan, edge, now, quote, blockingCode };
   }
 
+  // Xem trước báo giá, không ghi dữ liệu. Nếu chưa nâng cấp được thì trả canProceed = false kèm mã lý do.
   preview(dto: UpgradeDto) {
     const input = this.normalize(dto);
     return this.transactions.run(async (session) => {
@@ -304,6 +298,7 @@ export class UpgradeService {
       channel,
       preferredPaymentMethod,
     };
+    // Chống gửi trùng: cùng key và cùng nội dung thì trả lại kết quả cũ, không tạo giao dịch thứ hai.
     return this.commands.execute(
       { actorId: actor, operation: "SALE_UPGRADE", clientKey: key, payload },
       async (session) => {
@@ -335,6 +330,7 @@ export class UpgradeService {
             "MEMBER_NOT_FOUND",
             "Không tìm thấy hội viên",
           );
+        // Khóa gói nguồn, gói đích và hội viên để không ai sửa chúng trong lúc đang tạo giao dịch.
         // US-12 policy writers lock BOTH endpoints. These same locks freeze policy + target terms before the member gate.
         await this.guards.acquire(session, {
           plans: [source.sale.plan_id, objectId(input.targetPlanId)],
@@ -350,6 +346,7 @@ export class UpgradeService {
           transactionId = new Types.ObjectId(),
           q = terms.quote,
           plan = terms.plan;
+        // Ghi 1: giao dịch chờ thu tiền (PENDING).
         await this.repository.transactions.create(
           [
             {
@@ -369,6 +366,8 @@ export class UpgradeService {
           ],
           { session },
         );
+        // Ghi 2: lần bán. Các field *_snapshot chép lại giá và quyền lợi lúc này,
+        // để sau này Admin sửa gói thì lần bán cũ không đổi theo.
         await this.repository.sales.create(
           [
             {
@@ -413,6 +412,7 @@ export class UpgradeService {
           ],
           { session },
         );
+        // Không phải trả thêm đồng nào thì hoàn tất và kích hoạt gói mới ngay, không chờ thu tiền.
         if (q.amountDue === "0") {
           const target = {
             saleId,
@@ -435,6 +435,8 @@ export class UpgradeService {
     );
   }
 
+  // Kiểm tra lại giao dịch nâng cấp đang chờ ngay trước khi kích hoạt,
+  // vì từ lúc báo giá đến lúc thu tiền, gói nguồn hoặc lịch PT có thể đã thay đổi.
   private async inspectPending(
     target: ActivationTarget,
     session?: ClientSession,
@@ -466,6 +468,7 @@ export class UpgradeService {
       transaction.status !== "PENDING" ||
       !transaction.member_id?.equals(target.memberId) ||
       transaction.kind !== sale.kind_snapshot ||
+      // Tiền phải trả + tiền được trừ phải đúng bằng giá niêm yết, nếu lệch thì dữ liệu không hợp lệ.
       addVnd(
         fromVndDecimal(transaction.amount_due),
         fromVndDecimal(sale.credit_amount),
@@ -476,6 +479,7 @@ export class UpgradeService {
       throw invalidState();
     const now = this.clock.now(),
       today = todayInVietnam(now);
+    // Báo giá chỉ có hiệu lực trong ngày, vì giá trị còn lại của gói cũ giảm theo từng ngày.
     if (sale.valuation_date !== today || now >= sale.quote_expires_at)
       throw conflict(
         "QUOTE_EXPIRED",
@@ -521,6 +525,7 @@ export class UpgradeService {
     return { sale, transaction, source, now, today, endDate, ...usage };
   }
 
+  // Cho nơi khác hỏi "giao dịch này có đang bị chặn không". Lỗi 409 được đổi thành mã lý do thay vì ném lỗi.
   async blockingCode(
     target: ActivationTarget,
     session?: ClientSession,
@@ -534,6 +539,7 @@ export class UpgradeService {
     }
   }
 
+  // Kích hoạt gói mới sau khi đã thu đủ tiền. Phải chạy trong transaction: lỗi ở bước nào thì hủy hết các bước.
   // Caller holds member -> transaction (or plan endpoints -> member for a new zero sale). No live plan/policy reads.
   async activateWithinSession(
     session: ClientSession,
@@ -546,12 +552,14 @@ export class UpgradeService {
         state.blockingCode,
         "Quota hoặc lịch PT không còn phù hợp",
       );
+    // Lần bán này đã sinh ra gói rồi thì không kích hoạt lần hai.
     if (
       await this.repository.memberships
         .exists({ service_sale_id: target.saleId })
         .session(session)
     )
       throw invalidState();
+    // Có tiền phải trả thì bắt buộc có khoản thu thành công với đúng số tiền đó.
     if (fromVndDecimal(state.transaction.amount_due) !== "0") {
       // US-68-TC14: chỉ khoản đã áp dụng mới là "đã thu"; bỏ qua khoản cổng UNAPPLIED.
       const payment = await this.repository.payments
@@ -572,6 +580,8 @@ export class UpgradeService {
     }
     const membershipId = new Types.ObjectId(),
       old = state.source.membership;
+    // Bước 1: chuyển gói cũ sang SUPERSEDED (đã bị thay thế).
+    // Điều kiện version chặn trường hợp có người vừa sửa gói cũ: khi đó modifiedCount khác 1.
     const changed = await this.repository.memberships.updateOne(
       { _id: old._id, status: "ACTIVE", version: old.version },
       {
@@ -586,6 +596,7 @@ export class UpgradeService {
     );
     if (changed.modifiedCount !== 1)
       throw conflict("SOURCE_CHANGED", "Kỳ nguồn đã thay đổi");
+    // Bước 2: ghi ngày bắt đầu/kết thúc thật và số buổi đã dùng mang sang.
     await this.repository.sales.updateOne(
       { _id: target.saleId },
       {
@@ -597,6 +608,7 @@ export class UpgradeService {
       },
       { session, runValidators: true },
     );
+    // Bước 3: tạo gói mới, giữ nguyên số buổi đã dùng của gói cũ.
     await this.repository.memberships.create(
       [
         {
@@ -611,6 +623,7 @@ export class UpgradeService {
       ],
       { session },
     );
+    // Bước 4: chuyển các buổi PT đã đặt từ gói cũ sang gói mới.
     await this.bookings.moveWithinSession(
       state.booked.map((row) => row._id),
       target.memberId,
@@ -626,6 +639,7 @@ export class UpgradeService {
     };
   }
 }
+// Đổi chuỗi thành ObjectId của MongoDB, sai định dạng thì báo lỗi 400.
 function objectId(value: string) {
   if (typeof value !== "string" || !/^[a-f\d]{24}$/i.test(value))
     throw new ApplicationError(
@@ -635,6 +649,7 @@ function objectId(value: string) {
     );
   return new Types.ObjectId(value);
 }
+// Tạo lỗi 409: dữ liệu hiện tại không cho phép làm thao tác này.
 function conflict(code: string, message: string) {
   return new ApplicationError(409, code, message);
 }

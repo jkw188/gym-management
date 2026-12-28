@@ -1,6 +1,6 @@
 // Tầng kiểm tra dữ liệu (EN-03 bước 3): query của GET /api/notifications/sync.
-import { IsOptional, IsString, Matches, MaxLength } from "class-validator";
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class NotificationSourceDto {
   @ApiProperty({ enum: ["MEMBERSHIP", "PT_BOOKING"] }) type!:

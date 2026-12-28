@@ -1,4 +1,5 @@
-import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+// Tầng giao diện – hook dùng chung: đo màn hình để biết một trang danh sách hiện được bao nhiêu dòng.
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 interface ListOptions {
   rowHeight?: number;
@@ -14,6 +15,7 @@ export function withListLimit<Query>(query: Query, limit: number | undefined) {
   return limit === undefined ? query : { ...query, limit };
 }
 
+// Đo khung danh sách để tính số dòng mỗi trang. Đổi kích thước thì gọi resetPage để về trang 1.
 export function useViewportList(
   resetPage: () => void,
   {

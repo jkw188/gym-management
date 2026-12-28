@@ -1,15 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import { usersApi, type UsersPage } from "../users/users.api";
-import { blockerNames, TrainerBlockers } from "./TrainerBlockers";
-import {
-  trainersApi,
-  type CreateTrainerInput,
-  type Trainer,
-  type TrainerStatus,
-  type UpdateTrainerInput,
-} from "./trainers.api";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện: form tạo/sửa hồ sơ PT.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { usersApi, type UsersPage } from '../users/users.api';
+import { blockerNames, TrainerBlockers } from './TrainerBlockers';
+import { trainersApi, type CreateTrainerInput, type Trainer, type TrainerStatus, type UpdateTrainerInput } from './trainers.api';
+import { localPhone } from '../../utils/phone';
 
 interface Props {
   initial?: Trainer;
@@ -26,6 +21,7 @@ const failureError = (failure: unknown) =>
     : new ApiError(
         failure instanceof Error ? failure.message : "Không thể lưu hồ sơ PT.",
       );
+// Form tạo hoặc sửa hồ sơ PT. Có initial là đang sửa.
 export function TrainerForm({ initial, onClose, onSaved }: Props) {
   const [trainer, setTrainer] = useState(initial);
   const [accountId, setAccountId] = useState("");

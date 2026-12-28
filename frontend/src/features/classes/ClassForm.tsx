@@ -1,20 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { addDays, vietnamDate, vietnamTime } from "../shifts/shift-time";
-import { formatDay } from "../../utils/day";
-import {
-  adminClassesApi,
-  type AdminClass,
-  type ClassCommand,
-  type ClassInput,
-} from "./admin-classes.api";
-import type { Subject } from "./classes.api";
-import { ClassTrainerPicker } from "./ClassTrainerPicker";
+// Tầng giao diện: form tạo/sửa lớp tập, có báo trùng lịch.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
+import { formatDay } from '../../utils/day';
+import { adminClassesApi, type AdminClass, type ClassCommand, type ClassInput } from './admin-classes.api';
+import type { Subject } from './classes.api';
+import { ClassTrainerPicker } from './ClassTrainerPicker';
 
 export const classConflictLabels: Record<string, string> = {
   SESSION_OVERLAP: "PT bận lớp đã công bố.",
   BOOKING_CONFLICT: "PT bận lịch đặt riêng.",
   TRAINER_UNAVAILABLE: "PT hoặc tài khoản PT không khả dụng.",
 };
+// Form tạo hoặc sửa lớp. Có initial là đang sửa, không có là tạo mới.
 export function ClassForm({
   initial,
   subjects,

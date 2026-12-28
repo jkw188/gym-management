@@ -1,5 +1,6 @@
-import { IndexDescription, Long, MongoServerError } from "mongodb";
-import { Connection } from "mongoose";
+// Hạ tầng (EN-02): danh sách index bắt buộc của các collection liên quan đến tiền, kèm hàm tạo và kiểm tra index.
+import { IndexDescription, Long, MongoServerError } from 'mongodb';
+import { Connection } from 'mongoose';
 
 // EN-02 owns these constraints; full document schemas and business state machines belong to their US.
 export const FINANCIAL_INDEXES: {
@@ -172,6 +173,7 @@ export async function ensureFinancialIntegrity(
     ]);
 }
 
+// Kiểm tra index đã có trong database và đúng như khai báo chưa.
 export async function hasFinancialIndex(
   connection: Connection,
   collection: string,

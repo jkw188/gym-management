@@ -1,3 +1,4 @@
+// Phần dùng chung: lớp lỗi nghiệp vụ, gồm mã HTTP, mã lỗi và câu báo tiếng Việt trả cho người dùng.
 export interface ErrorDetail {
   field: string;
   message: string;

@@ -1,6 +1,6 @@
 // Tầng cấu hình – US-68 bước 1: đọc biến môi trường VNPAY, CHỈ cho phép VNPAY Sandbox.
 // Thiếu mã merchant hoặc secret thì trả null (tắt VNPAY); cấu hình trỏ sang production thì báo lỗi, không khởi động.
-import { ConfigurationError } from "../../config/configuration-error";
+import { ConfigurationError } from '../../config/configuration-error';
 
 // Host duy nhất được phép cho cả URL thanh toán và URL QUERYDR/REFUND (spec US-68 mục 4).
 const SANDBOX_HOST = "sandbox.vnpayment.vn";
@@ -17,6 +17,7 @@ export type VnpayConfig = {
   environment: "SANDBOX";
 };
 
+// Đọc cấu hình VNPAY; thiếu mã merchant hoặc khóa thì trả null (tắt VNPAY).
 export function readVnpayConfig(env: NodeJS.ProcessEnv): VnpayConfig | null {
   const tmnCode = env.VNPAY_TMN_CODE?.trim() ?? "";
   const hashSecret = env.VNPAY_HASH_SECRET?.trim() ?? "";
@@ -79,6 +80,7 @@ function isSandboxUrl(text: string): boolean {
   }
 }
 
+// Kiểm tra chuỗi là địa chỉ http/https hợp lệ.
 function isHttpUrl(text: string): boolean {
   try {
     const url = new URL(text);

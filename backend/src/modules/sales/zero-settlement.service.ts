@@ -1,21 +1,14 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ServerClock } from "../../common/utils/business-date";
-import {
-  addVnd,
-  fromVndDecimal,
-  toVndDecimal,
-} from "../../common/utils/vnd-money";
-import { MembersRepository } from "../members/members.repository";
-import { NotificationsService } from "../notifications/notifications.service";
-import { NotificationState } from "../notifications/notifications.types";
-import {
-  ActivationResult,
-  ActivationTarget,
-  invalidState,
-} from "./sale-activation.contract";
-import { SalesRepository } from "./sales.repository";
+// Tầng nghiệp vụ: hoàn tất giao dịch 0 đồng – kích hoạt gói, lập hóa đơn 0 đồng và lưu thông báo.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ServerClock } from '../../common/utils/business-date';
+import { addVnd, fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { MembersRepository } from '../members/members.repository';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationState } from '../notifications/notifications.types';
+import { ActivationResult, ActivationTarget, invalidState } from './sale-activation.contract';
+import { SalesRepository } from './sales.repository';
 
 // Separate completion port: the future US-22 settlement module can implement this without importing SalesModule.
 export abstract class ZeroSettlement {
@@ -43,6 +36,7 @@ export class ZeroSettlementService extends ZeroSettlement {
     super();
   }
 
+  // Hoàn tất giao dịch 0 đồng ngay trong transaction đang mở của nơi gọi.
   async completeZeroWithinSession(
     session: ClientSession,
     target: ActivationTarget,
@@ -59,6 +53,7 @@ export class ZeroSettlementService extends ZeroSettlement {
       .session(session)
       .lean()
       .exec();
+    // Chỉ xử lý giao dịch đúng 0 đồng, còn chờ và khớp số tiền; ngoài ra báo trạng thái không hợp lệ.
     if (
       !session.inTransaction() ||
       !sale ||
@@ -76,6 +71,7 @@ export class ZeroSettlementService extends ZeroSettlement {
       throw invalidState();
     const member = await this.members.findById(target.memberId, session);
     if (!member) throw invalidState();
+    // Kích hoạt gói trước; hàm activate do nơi gọi truyền vào (đăng ký, gia hạn hoặc nâng cấp).
     const activated = await activate();
     const id = new Types.ObjectId();
     await this.repository.invoices.create(
@@ -96,6 +92,7 @@ export class ZeroSettlementService extends ZeroSettlement {
       ],
       { session },
     );
+    // Chuyển giao dịch sang SETTLED (đã hoàn tất), chỉ khi nó còn PENDING và chưa ai sửa.
     const changed = await this.repository.transactions.updateOne(
       { _id: transaction._id, status: "PENDING", version: transaction.version },
       {
@@ -105,6 +102,7 @@ export class ZeroSettlementService extends ZeroSettlement {
       { session },
     );
     if (changed.modifiedCount !== 1) throw invalidState();
+    // Lưu thông báo trong cùng transaction: gói được kích hoạt thì chắc chắn có thông báo.
     const event = await this.notifications.persistBusinessEvent(
       session,
       {

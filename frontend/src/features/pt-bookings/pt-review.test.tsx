@@ -18,14 +18,7 @@
 //   "Xem đánh giá": GET /me/pt-bookings/:id/review; đang tải hiện "Đang tải"; hiện "Đánh giá của bạn"; không có nút Sửa/Xóa, không ô nhập.
 //   Lỗi mạng khi tải review: role="alert", không hiện "Đã gửi đánh giá".
 //   Nhận xét hiển thị dạng chữ thường (React escape), HTML không thành thẻ.
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

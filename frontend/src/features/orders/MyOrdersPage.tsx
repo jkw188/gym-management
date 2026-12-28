@@ -1,34 +1,21 @@
-import { FilterBar } from "../../components/FilterBar";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
+// Tầng giao diện – trang: hội viên xem đơn hàng của mình.
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
 // Tầng giao diện – trang (US-42 bước 3): /member/orders – Member lọc lịch sử đơn → xem chi tiết → làm theo hướng dẫn thanh toán
 // hoặc hủy có lý do → tải lại. Ba lớp trạng thái (đơn, tiền, hoàn) hiển thị riêng; mọi cờ và số liệu lấy từ server.
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { formatVnd } from "../../utils/money";
-import { notificationFeed } from "../notifications/notification-feed";
-import {
-  myOrdersApi,
-  type OwnOrderDetail,
-  type OwnOrderFilter,
-  type OwnOrderPage,
-  type OwnPaymentInstructions,
-} from "./my-orders.api";
-import { OrderCancellation } from "./OrderCancellation";
-import { showVnpayButton } from "../payments/useVnpayRedirect";
-import { VnpayPayButton } from "../payments/VnpayPayButton";
-import { orderDate } from "./orders.api";
-import { localPhone } from "../../utils/phone";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { useViewportList, withListLimit } from "../../components/useViewportList";
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { formatVnd } from '../../utils/money';
+import { notificationFeed } from '../notifications/notification-feed';
+import { myOrdersApi, type OwnOrderDetail, type OwnOrderFilter, type OwnOrderPage, type OwnPaymentInstructions } from './my-orders.api';
+import { OrderCancellation } from './OrderCancellation';
+import { showVnpayButton } from '../payments/useVnpayRedirect';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { orderDate } from './orders.api';
+import { localPhone } from '../../utils/phone';
 
 // US-42-F02, TC05: nhãn riêng cho từng lớp trạng thái để không nhầm "đã trả" với "đã nhận hàng".
 const ORDER_LABEL: Record<string, string> = {
@@ -58,6 +45,7 @@ const moneyOrUnknown = (value: string | null) =>
 const transactionLabel = (value: string | null) =>
   value ? TRANSACTION_LABEL[value] : "Cần đối chiếu";
 
+// Trang đơn hàng của hội viên: danh sách, lọc và chi tiết.
 export function MyOrdersPage() {
   // filter = bộ lọc đang áp dụng; statusInput/qInput = giá trị đang gõ, chỉ áp dụng khi bấm "Lọc".
   const [filter, setFilter] = useState<OwnOrderFilter>({

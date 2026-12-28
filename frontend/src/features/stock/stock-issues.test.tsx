@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,12 +9,7 @@ import { StockDocumentEditor } from "./StockDocumentEditor";
 import { StockIssuesPage } from "./StockIssuesPage";
 import { stockIssuesApi } from "./stock-issues.api";
 import { inventoryApi } from "../inventory/inventory.api";
-import type {
-  Receipt,
-  ProductOption,
-  StockPage,
-  PostedReceipt,
-} from "./stock-receipts.api";
+import type { Receipt, ProductOption, StockPage, PostedReceipt } from "./stock-receipts.api";
 
 const option: ProductOption = {
   id: "b".repeat(24),

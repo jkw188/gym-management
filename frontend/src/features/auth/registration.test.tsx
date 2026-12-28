@@ -1,14 +1,7 @@
 // Tầng kiểm thử frontend (Vitest + Testing Library): trang /register 2 bước của US-01 bản 1.1 (bước 4).
 // TC13 (lỗi 409/429/503/mạng), TC21 (bước 1 → bước 2 → thành công), TC22 (gửi lại mã, sửa thông tin, bấm kép).
 // API được giả ở apiClient.publicPost theo đúng đường dẫn trong spec, không phụ thuộc tên hàm trong *.api.ts.
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";

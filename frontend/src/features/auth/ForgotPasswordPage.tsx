@@ -1,11 +1,12 @@
 // Tầng giao diện – trang: bước 1 quên mật khẩu, nhập số điện thoại hoặc email để xin mã (US-05).
-import { useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { passwordResetApi } from "./password-reset.api";
-import { useResetFlow } from "./PasswordResetFlow";
-import { retryMessage } from "../../utils/retry-message";
+import { useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { passwordResetApi } from './password-reset.api';
+import { useResetFlow } from './PasswordResetFlow';
+import { retryMessage } from '../../utils/retry-message';
 
+// Bước đầu của quên mật khẩu: nhập thông tin tài khoản để nhận mã.
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
   const { setFlow } = useResetFlow();

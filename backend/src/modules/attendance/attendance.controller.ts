@@ -1,33 +1,21 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiHeader,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-  SchemaObject,
-} from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import {
-  AttendanceCheckoutDto,
-  AttendanceCorrectionDto,
-  AttendanceIdDto,
-  AttendanceListDto,
-  AttendanceNoteDto,
-  EmptyAttendanceQueryDto,
-} from "./attendance.dto";
-import { AttendanceService } from "./attendance.service";
+// Tầng API: xem ca dạy, check-in, check-out và sửa chấm công của PT.
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiHeader, ApiOperation, ApiResponse, ApiTags, SchemaObject } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { AttendanceCheckoutDto, AttendanceCorrectionDto, AttendanceIdDto, AttendanceListDto, AttendanceNoteDto, EmptyAttendanceQueryDto } from './attendance.dto';
+import { AttendanceService } from './attendance.service';
 
 const nullableTime: SchemaObject = {
   type: "string",
   format: "date-time",
   nullable: true,
 };
+// Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
 const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
   type: "object",
   required: Object.keys(properties),
@@ -114,6 +102,7 @@ const detailSchema: SchemaObject = {
 @Controller("work-shifts")
 export class AttendanceController {
   constructor(private readonly attendance: AttendanceService) {}
+  // Danh sách ca dạy kèm tình trạng chấm công.
   @Get()
   @FixedPermission("attendance.read")
   @ApiOperation({
@@ -142,6 +131,7 @@ export class AttendanceController {
     return this.attendance.list(query);
   }
 
+  // Chi tiết chấm công của một ca, để đối chiếu.
   @Get(":id/attendance")
   @FixedPermission("attendance.read")
   @ApiOperation({
@@ -155,6 +145,7 @@ export class AttendanceController {
   ) {
     return this.attendance.detail(params.id, user.roleCode === "ADMIN");
   }
+  // Ghi nhận PT đã bắt đầu ca.
   @Post(":id/attendance/check-in")
   @FixedPermission("attendance.record")
   @ApiHeader({
@@ -181,6 +172,7 @@ export class AttendanceController {
     response.status(result.status);
     return result.body;
   }
+  // Ghi nhận PT đã kết thúc ca.
   @Post(":id/attendance/check-out")
   @FixedPermission("attendance.record")
   @ApiHeader({
@@ -208,6 +200,7 @@ export class AttendanceController {
     response.status(result.status);
     return result.body;
   }
+  // Sửa lại giờ chấm công đã ghi sai; cần quyền attendance.correct.
   @Post(":id/attendance/corrections")
   @FixedPermission("attendance.correct")
   @ApiHeader({

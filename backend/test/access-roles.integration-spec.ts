@@ -13,33 +13,20 @@ import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { configureHttp } from "../src/common/http/configure-http";
 import { PasswordService } from "../src/common/security/password.service";
 import { TransactionRunner } from "../src/infrastructure/transaction/transaction-runner";
-import {
-  PUBLIC_ROUTE,
-  REQUIRED_ROLES,
-} from "../src/modules/auth/auth.decorators";
+import { PUBLIC_ROUTE, REQUIRED_ROLES } from "../src/modules/auth/auth.decorators";
 import { AuthController } from "../src/modules/auth/auth.controller";
 import { AuthService } from "../src/modules/auth/auth.service";
 import { LoginLimiter } from "../src/modules/auth/login-limiter.service";
 import { ProfileController } from "../src/modules/profile/profile.controller";
 import { AccessCatalogService } from "../src/modules/users/access-catalog.service";
 import { AccessController } from "../src/modules/users/access.controller";
-import {
-  ACCESS_POLICY,
-  FIXED_PERMISSION,
-  PermissionCode,
-} from "../src/modules/users/access.policy";
+import { ACCESS_POLICY, FIXED_PERMISSION, PermissionCode } from "../src/modules/users/access.policy";
 import { AccountSecurityService } from "../src/modules/users/account-security.service";
 import { Account } from "../src/modules/users/schemas/account.schema";
-import {
-  Permission,
-  RolePermission,
-} from "../src/modules/users/schemas/permission.schema";
+import { Permission, RolePermission } from "../src/modules/users/schemas/permission.schema";
 import { ROLE_CODES, RoleCode } from "../src/modules/users/schemas/role.schema";
 import { SecurityEvent } from "../src/modules/users/schemas/security-event.schema";
-import {
-  ACCOUNT_ADMINISTRATION,
-  SecurityState,
-} from "../src/modules/users/schemas/security-state.schema";
+import { ACCOUNT_ADMINISTRATION, SecurityState } from "../src/modules/users/schemas/security-state.schema";
 import { UsersController } from "../src/modules/users/users.controller";
 import { UsersRepository } from "../src/modules/users/users.repository";
 

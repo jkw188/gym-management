@@ -1,45 +1,22 @@
-import { FilterBar } from "../../components/FilterBar";
-import { StatusChip } from "../../components/StatusChip";
+import { FilterBar } from '../../components/FilterBar';
+import { StatusChip } from '../../components/StatusChip';
 // Tầng giao diện – trang (US-27 bước 3, US-28 bước 4, US-29 bước 3): trang /member/pt-bookings – lịch PT riêng của Member, chọn PT/ngày/gói
 // để xem slot trống và đặt slot sau bảng xác nhận; tự hủy buổi BOOKED khi server báo còn hạn (US-29).
 // Quota, asOf, bookable, cancelAllowed lấy nguyên từ server, React không tự tính (US-27-TC12, US-29-TC02).
 // US-65 bước 3: nút "Đánh giá"/"Xem đánh giá" theo reviewState của server; form đánh giá nằm ở PtReviewPanel.
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import type { MyMembership } from "../memberships/memberships.api";
-import { serviceRegistrationsApi } from "../service-registrations/service-registrations.api";
-import { useAccountId } from "../notifications/inbox-signals";
-import {
-  isValidCancelReason,
-  ptBookingsApi,
-  type BookingFilter,
-  type CancelBookingInput,
-  type CreateBookingInput,
-  type MyPtBooking,
-  type PtAvailability,
-  type PtBookingStatus,
-  type PtSlot,
-  type PtTrainer,
-  type SlotReason,
-} from "./pt-bookings.api";
-import {
-  addDays,
-  formatAsOf,
-  formatDate,
-  formatRange,
-  STATUS_LABELS,
-} from "./pt-booking-format";
-import { Icon } from "../../components/Icon";
-import { PtReviewPanel, type ReviewMode } from "./PtReviewPanel";
-import { upcomingFirst } from "./booking-order";
-import { subscribeClassChanges } from "../classes/class-signals";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import type { MyMembership } from '../memberships/memberships.api';
+import { serviceRegistrationsApi } from '../service-registrations/service-registrations.api';
+import { useAccountId } from '../notifications/inbox-signals';
+import { isValidCancelReason, ptBookingsApi, type BookingFilter, type CancelBookingInput, type CreateBookingInput, type MyPtBooking, type PtAvailability, type PtBookingStatus, type PtSlot, type PtTrainer, type SlotReason } from './pt-bookings.api';
+import { addDays, formatAsOf, formatDate, formatRange, STATUS_LABELS } from './pt-booking-format';
+import { Icon } from '../../components/Icon';
+import { PtReviewPanel, type ReviewMode } from './PtReviewPanel';
+import { upcomingFirst } from './booking-order';
+import { subscribeClassChanges } from '../classes/class-signals';
 
 // US-27-TC12: giải thích vì sao slot chưa đặt được.
 const REASON_LABELS: Record<SlotReason, string> = {

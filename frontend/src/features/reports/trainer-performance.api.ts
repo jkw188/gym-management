@@ -1,9 +1,7 @@
-import { apiClient } from "../../api/client";
-import type {
-  AttendanceSource,
-  BookingSource,
-} from "../trainer-activity/trainer-activity.api";
-import type { AdminReview } from "../trainer-reviews/admin-trainer-reviews.api";
+// Tầng giao diện – gọi API: báo cáo hiệu suất PT.
+import { apiClient } from '../../api/client';
+import type { AttendanceSource, BookingSource } from '../trainer-activity/trainer-activity.api';
+import type { AdminReview } from '../trainer-reviews/admin-trainer-reviews.api';
 
 export interface PerformancePage<T> {
   items: T[];

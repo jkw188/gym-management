@@ -1,5 +1,6 @@
-import { apiClient } from "../../api/client";
-import type { TrainerReview } from "./trainer-reviews.api";
+// Tầng giao diện – gọi API: tổng hợp, danh sách và chi tiết đánh giá PT.
+import { apiClient } from '../../api/client';
+import type { TrainerReview } from './trainer-reviews.api';
 
 export interface ReviewMetrics {
   reviewCount: number;

@@ -1,10 +1,10 @@
 // Tầng giao diện – thành phần của trang /classes: chế độ xem "Tháng" dạng cuốn lịch 7 cột (Thứ Hai → Chủ nhật).
 // Ngày có lớp ghi tên lớp và giờ; bấm vào lớp thì trang cha mở chi tiết (vẫn hỏi lại server). Chỉ đọc, không gửi request ghi.
-import { useEffect, useState } from "react";
-import { ApiError } from "../../api/client";
-import { addDays, vietnamDate, vietnamTime } from "../shifts/shift-time";
-import { classesApi, type PublicSessionPage } from "./classes.api";
-import { Icon } from "../../components/Icon";
+import { useEffect, useState } from 'react';
+import { ApiError } from '../../api/client';
+import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
+import { classesApi, type PublicSessionPage } from './classes.api';
+import { Icon } from '../../components/Icon';
 
 // Mỗi ô ngày hiện tối đa 3 lớp, còn lại ghi "+N lớp khác" để ô không quá cao.
 const MAX_PER_DAY = 3;
@@ -24,6 +24,7 @@ function addMonths(month: string, n: number): string {
   return date.toISOString().slice(0, 7);
 }
 
+// Lịch lớp tập xem theo cả tháng.
 export function ClassesMonthView({
   subjectCode,
   reloadCount,

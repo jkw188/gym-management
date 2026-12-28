@@ -1,7 +1,9 @@
-import { Account } from "../users/schemas/account.schema";
-import { RoleCode } from "../users/schemas/role.schema";
-import { ProfileResponseDto } from "./profile.dto";
+// Tầng kiểu dữ liệu: đổi tài khoản thành dữ liệu hồ sơ cá nhân trả về.
+import { Account } from '../users/schemas/account.schema';
+import { RoleCode } from '../users/schemas/role.schema';
+import { ProfileResponseDto } from './profile.dto';
 
+// Đổi tài khoản thành dữ liệu hồ sơ trả về; ô trống thì không trả field đó.
 export function mapProfileResponse(
   account: Account,
   roleCode: RoleCode,

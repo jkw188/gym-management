@@ -1,11 +1,4 @@
-import {
-  clipInterval,
-  decimalRatio,
-  durationFields,
-  interval,
-  reportRange,
-  unionIntervals,
-} from "../src/modules/reports/report-interval";
+import { clipInterval, decimalRatio, durationFields, interval, reportRange, unionIntervals } from "../src/modules/reports/report-interval";
 
 describe("US52 owns S08-P01 interval contract (independent literal expectations)", () => {
   it("clips half-open edges and merges adjacent/overlapping intervals without rounding rows", () => {

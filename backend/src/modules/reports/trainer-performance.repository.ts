@@ -1,8 +1,9 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { ClientSession, Document, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { reportRange } from "./report-interval";
+// Tầng dữ liệu (chỉ đọc): lấy ca dạy, chấm công, buổi tập, đánh giá cho báo cáo hiệu suất PT.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Document, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { reportRange } from './report-interval';
 
 // Deliberately unknown legacy values: invalid source data must remain visible.
 export interface PerformanceSource extends Record<string, unknown> {
@@ -32,6 +33,7 @@ const timeProjection = {
 @Injectable()
 export class TrainerPerformanceRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}
+  // Đọc mọi dữ liệu tại cùng một thời điểm, để các số liệu khớp nhau.
   async snapshot<T>(read: (session: ClientSession) => Promise<T>): Promise<T> {
     const session = await this.connection.startSession({ snapshot: true });
     try {
@@ -40,6 +42,7 @@ export class TrainerPerformanceRepository {
       await session.endSession();
     }
   }
+  // Đọc toàn bộ dữ liệu nguồn trong kỳ, lọc theo một PT nếu có.
   async sources(
     session: ClientSession,
     range: ReturnType<typeof reportRange>,

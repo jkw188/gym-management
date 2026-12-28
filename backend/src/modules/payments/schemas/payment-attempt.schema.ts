@@ -1,7 +1,7 @@
 // Tầng dữ liệu – US-68 bước 2: collection payment_attempts, mỗi dòng là MỘT lần Member mở cổng VNPAY cho một transaction.
 // Index: merchant_ref duy nhất theo (environment, merchant_code); mỗi transaction chỉ một attempt chưa rõ kết quả.
-import { Schema, Types } from "mongoose";
-import { fromVndDecimal } from "../../../common/utils/vnd-money";
+import { Schema, Types } from 'mongoose';
+import { fromVndDecimal } from '../../../common/utils/vnd-money';
 
 export const ATTEMPT_STATUSES = [
   "CREATED",

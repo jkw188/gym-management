@@ -1,42 +1,21 @@
-import { formatDay } from "../../utils/day";
-import { useEffect, useState } from "react";
-import { useViewportList } from "../../components/useViewportList";
-import { ApiError } from "../../api/client";
-import {
-  membersApi,
-  type MemberMembership,
-  type MemberPage,
-  type MemberTransaction,
-} from "./members.api";
-import {
-  membershipStateNames,
-  membershipStateTone,
-} from "./MemberEntitlements";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { ServiceRenewalPanel } from "../sales/ServiceRenewalPanel";
-import { ServiceUpgradePanel } from "../sales/ServiceUpgradePanel";
-import {
-  paymentsApi,
-  type PaymentSettlementResult,
-  type TransactionDetail,
-} from "../payments/payments.api";
-import { PaymentReviewForm } from "../payments/PaymentReviewForm";
-import { InvoiceDetails, SettlementSummary } from "../payments/InvoiceDetails";
-import {
-  buyerLabel,
-  money,
-  paymentError,
-  timestamp,
-} from "../payments/payments-format";
-import { formatVnd } from "../../utils/money";
+// Tầng giao diện: lịch sử gói và giao dịch của hội viên.
+import { formatDay } from '../../utils/day';
+import { useEffect, useState } from 'react';
+import { useViewportList } from '../../components/useViewportList';
+import { ApiError } from '../../api/client';
+import { membersApi, type MemberMembership, type MemberPage, type MemberTransaction } from './members.api';
+import { membershipStateNames, membershipStateTone } from './MemberEntitlements';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { ServiceRenewalPanel } from '../sales/ServiceRenewalPanel';
+import { ServiceUpgradePanel } from '../sales/ServiceUpgradePanel';
+import { paymentsApi, type PaymentSettlementResult, type TransactionDetail } from '../payments/payments.api';
+import { PaymentReviewForm } from '../payments/PaymentReviewForm';
+import { InvoiceDetails, SettlementSummary } from '../payments/InvoiceDetails';
+import { buyerLabel, money, paymentError, timestamp } from '../payments/payments-format';
+import { formatVnd } from '../../utils/money';
 
 const transactionStatusNames = {
   PENDING: "Chờ thanh toán",
@@ -61,6 +40,7 @@ const methodLabels: Record<string, string> = {
 
 type HistoryTab = "memberships" | "transactions";
 
+// Khu lịch sử của hội viên: tab gói và tab giao dịch, kèm gia hạn, nâng cấp.
 export function MemberHistory({
   id,
   tab,
@@ -178,6 +158,7 @@ export function MemberHistory({
   );
 }
 
+// Hộp chi tiết giao dịch, thu tiền được nếu giao dịch còn chờ.
 function MemberTransactionDialog({
   id,
   onClose,
@@ -377,6 +358,7 @@ function MemberTransactionDialog({
   );
 }
 
+// Một trang danh sách trong lịch sử, theo tab đang chọn.
 function HistoryPage({
   id,
   tab,

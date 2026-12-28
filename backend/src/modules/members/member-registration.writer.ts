@@ -2,9 +2,9 @@
 // tạo hồ sơ hội viên đã liên kết account vừa đăng ký. Chỉ AuthModule dùng, trong transaction của
 // RegistrationCodeService.confirm. Tách khỏi MemberRegistrationReader (chỉ đọc, UsersModule dùng) để luồng đăng ký
 // không có quyền sửa/liên kết hồ sơ có sẵn của quầy.
-import { Injectable } from "@nestjs/common";
-import { ClientSession, Types } from "mongoose";
-import { MembersRepository } from "./members.repository";
+import { Injectable } from '@nestjs/common';
+import { ClientSession, Types } from 'mongoose';
+import { MembersRepository } from './members.repository';
 
 @Injectable()
 export class MemberRegistrationWriter {

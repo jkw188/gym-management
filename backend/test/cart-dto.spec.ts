@@ -11,11 +11,7 @@
 //   Idempotency-Key đọc từ header bằng @IdempotencyKey() đã có (EN-02), không nằm trong DTO.
 //   Pipe dưới đây dùng đúng tùy chọn của ValidationPipe toàn cục trong configure-http.ts.
 import { ValidationError, ValidationPipe } from "@nestjs/common";
-import {
-  AddCartItemDto,
-  RemoveCartItemQueryDto,
-  SetCartItemDto,
-} from "../src/modules/cart/cart.dto";
+import { AddCartItemDto, RemoveCartItemQueryDto, SetCartItemDto } from "../src/modules/cart/cart.dto";
 
 const PRODUCT_ID = "6650a1b2c3d4e5f6a7b8c9d0";
 

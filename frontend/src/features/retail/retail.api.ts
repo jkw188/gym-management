@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: danh mục và sản phẩm bán lẻ cho Admin.
+import { apiClient } from '../../api/client';
 
 export type RetailStatus = "ACTIVE" | "INACTIVE";
 export type CatalogKind = "categories" | "products";

@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,12 +8,7 @@ import { resolveReturnTo } from "../auth/auth.routes";
 import { RetailCatalogPage } from "./RetailCatalogPage";
 import { RetailForm } from "./RetailForm";
 import { DEFAULT_PRODUCT_IMAGE, RetailImage } from "./RetailImage";
-import {
-  retailApi,
-  type Category,
-  type Product,
-  type RetailPage,
-} from "./retail.api";
+import { retailApi, type Category, type Product, type RetailPage } from "./retail.api";
 
 const category: Category = {
   id: "a".repeat(24),

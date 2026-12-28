@@ -1,14 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import {
-  IsInt,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from "class-validator";
-import { ROLE_CODES, RoleCode } from "../users/schemas/role.schema";
-import { AccountStatus } from "../users/schemas/account.schema";
+// Tầng kiểm tra dữ liệu: dữ liệu sửa hồ sơ cá nhân và khuôn dữ liệu trả về.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsInt, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { ROLE_CODES, RoleCode } from '../users/schemas/role.schema';
+import { AccountStatus } from '../users/schemas/account.schema';
 
 const present = (_object: unknown, value: unknown) => value !== undefined;
 const presentAndNotNull = (_object: unknown, value: unknown) =>

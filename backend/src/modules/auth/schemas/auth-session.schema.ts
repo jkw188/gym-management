@@ -1,4 +1,5 @@
-import { Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection auth_sessions, mỗi document là một phiên đăng nhập.
+import { Schema, Types } from 'mongoose';
 
 export interface AuthSession {
   _id: Types.ObjectId;

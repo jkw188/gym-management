@@ -1,25 +1,13 @@
 ﻿import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { OperationsBackLink } from "../auth/OperationsRecordLink";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiClient } from "../../api/client";
 import App from "../../App";
 import type { AuthSnapshot } from "../auth/auth.types";
 import { CashFlowReportsPage } from "./CashFlowReportsPage";
-import type {
-  CashFlowDetail,
-  CashFlowPage,
-  CashMetrics,
-} from "./cash-flow.api";
+import type { CashFlowDetail, CashFlowPage, CashMetrics } from "./cash-flow.api";
 
 vi.mock("socket.io-client", () => ({
   io: vi.fn(() => ({

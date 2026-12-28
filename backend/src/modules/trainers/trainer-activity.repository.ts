@@ -1,13 +1,15 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { ClientSession, Document, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { ActivityRange, ActivitySummary } from "./trainer-activity.types";
+// Tầng dữ liệu (chỉ đọc): thống kê ca dạy, buổi tập và chấm công của PT.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Document, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { ActivityRange, ActivitySummary } from './trainer-activity.types';
 
 export interface ActivityStats extends Partial<ActivitySummary> {
   _id: ObjectId;
   dataIssueCount?: number;
 }
+// Các bước kiểm tra bản ghi liên kết có tồn tại không, kết quả đặt vào field output.
 const exists = (
   collection: string,
   field: string,
@@ -61,6 +63,7 @@ export class TrainerActivityRepository {
       ...(trainerId ? { trainer_id: trainerId } : {}),
     };
   }
+  // Danh sách PT kèm tên; có trainerId thì chỉ lấy PT đó.
   trainers(session: ClientSession, trainerId?: ObjectId): Promise<Document[]> {
     return this.aggregate(
       "trainers",
@@ -180,6 +183,7 @@ export class TrainerActivityRepository {
       session,
     );
   }
+  // Đếm buổi PT theo trạng thái cho từng PT.
   bookingStats(
     range: ActivityRange,
     session: ClientSession,
@@ -208,6 +212,7 @@ export class TrainerActivityRepository {
       session,
     );
   }
+  // Tìm PT có chấm công nhưng ca tương ứng không còn, là dữ liệu cần kiểm tra.
   orphanAttendance(
     session: ClientSession,
     trainerId?: ObjectId,
@@ -223,6 +228,7 @@ export class TrainerActivityRepository {
       session,
     );
   }
+  // Một trang ca dạy hoặc buổi PT của một huấn luyện viên.
   async page(
     collection: "work_shifts" | "pt_bookings",
     range: ActivityRange,
@@ -254,6 +260,7 @@ export class TrainerActivityRepository {
     );
     return { items: result.items, total: result.count[0]?.total ?? 0 };
   }
+  // Đọc một ca kèm dữ liệu liên quan.
   async shift(id: ObjectId, session: ClientSession): Promise<Document | null> {
     const rows = await this.aggregate(
       "work_shifts",
@@ -262,6 +269,7 @@ export class TrainerActivityRepository {
     );
     return rows[0] ?? null;
   }
+  // Lịch sử thay đổi chấm công của một ca, cũ trước mới sau.
   attendanceEvents(
     shiftId: ObjectId,
     session: ClientSession,

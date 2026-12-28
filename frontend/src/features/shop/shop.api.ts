@@ -1,6 +1,6 @@
 // Tầng giao diện – gọi API (US-35 bước 3): xem danh mục/sản phẩm bán lẻ công khai, chỉ có lệnh GET.
 // Dùng apiGet (không gắn access token) vì route public; Guest và Member nhận cùng dữ liệu (US-35-TC01).
-import { apiGet } from "../../api/client";
+import { apiGet } from '../../api/client';
 
 export type Availability = "IN_STOCK" | "OUT_OF_STOCK" | "UNAVAILABLE";
 

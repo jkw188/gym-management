@@ -1,21 +1,16 @@
 // Tầng API – US-68 bước 7: Member xem trạng thái lần thanh toán VNPAY của mình; Staff/Admin đối soát QUERYDR và xem hàng đợi.
 // Quyền theo FixedPermission: /me chỉ MEMBER (Staff gọi → 403), reconcile và hàng đợi chỉ STAFF/ADMIN (Member gọi → 403).
-import { Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiHeader,
-  ApiResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { ReconciliationQueueQueryDto } from "./payment-attempts.dto";
-import { PaymentAttemptsService } from "./payment-attempts.service";
-import { VnpayReconcileService } from "./vnpay-reconcile.service";
+import { Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiHeader, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { ReconciliationQueueQueryDto } from './payment-attempts.dto';
+import { PaymentAttemptsService } from './payment-attempts.service';
+import { VnpayReconcileService } from './vnpay-reconcile.service';
 
 @ApiTags("vnpay")
 @ApiBearerAuth()

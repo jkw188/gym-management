@@ -1,23 +1,16 @@
 // Tầng API (US-19 bước 1): Member tự xem trước/tạo kỳ gia hạn cho gói của mình.
 // Biết ai gọi qua JwtAuthGuard toàn cục; chỉ MEMBER (FixedPermission); chuyển cho MeRenewalsService, không tự tính ngày/giá.
-import { Body, Controller, HttpCode, Post, Res } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiHeader,
-  ApiOkResponse,
-  ApiResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { MeRenewalDto } from "./me-renewals.dto";
-import { MeRenewalsService } from "./me-renewals.service";
-import { RenewalPreviewResponseDto } from "./renewals.dto";
+import { Body, Controller, HttpCode, Post, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { MeRenewalDto } from './me-renewals.dto';
+import { MeRenewalsService } from './me-renewals.service';
+import { RenewalPreviewResponseDto } from './renewals.dto';
 
 // US-19-TC02: không token → 401 (Guard); STAFF/ADMIN/TRAINER → 403 (FixedPermission chỉ MEMBER).
 @ApiTags("me-service-renewals")

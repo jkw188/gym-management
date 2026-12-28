@@ -1,6 +1,6 @@
 // Tầng dữ liệu: cấu trúc collection password_resets, mỗi record là một flow quên mật khẩu (US-05, bảng "Lưu mã").
 // Không lưu OTP hay challenge thô: chỉ lưu token_hash (HMAC) và challenge_hash (SHA-256).
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export interface PasswordReset {
   _id: Types.ObjectId;

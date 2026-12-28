@@ -1,11 +1,11 @@
 // Tầng giao diện – thành phần dùng chung: khung trang (PageFrame) có nút "Trở về" ở góc trên trái, nội dung trang nằm ngay dưới.
 // Mọi trang dùng chung một khung nên nút luôn cùng chỗ, cùng kiểu. Không có khung ở trang chủ, trang chính theo vai trò và trang đăng nhập/đăng ký.
-import type { ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../features/auth/AuthProvider";
-import { rolePaths } from "../features/auth/auth.routes";
-import { operationsNavigation } from "../features/auth/operations.routes";
-import { Icon } from "./Icon";
+import type { ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../features/auth/AuthProvider';
+import { rolePaths } from '../features/auth/auth.routes';
+import { operationsNavigation } from '../features/auth/operations.routes';
+import { Icon } from './Icon';
 
 // Trang xác thực là thẻ hẹp giữa màn hình, đã có link riêng (Đăng ký, Quên mật khẩu…) nên không cần khung.
 const AUTH_PAGES = [
@@ -18,6 +18,7 @@ const AUTH_PAGES = [
 // Trang của Member/PT nằm trong AccountLayout (có menu trái); khung của chúng do AccountLayout đặt trong cột nội dung.
 const isAccountPage = (path: string) => /^\/(member|trainer)\/./.test(path);
 
+// Nút quay lại: có trang trước trong web thì lùi về, không có thì về trang home truyền vào.
 function BackButton({ home }: { home: string }) {
   const navigate = useNavigate();
   function goBack() {

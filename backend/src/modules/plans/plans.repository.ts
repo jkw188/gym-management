@@ -1,14 +1,11 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Model, QueryFilter, Types } from "mongoose";
-import {
-  CatalogPaginationDto,
-  PlanListQueryDto,
-  PolicyListQueryDto,
-} from "./plans.dto";
-import { Plan } from "./schemas/plan.schema";
-import { PlanPolicy } from "./schemas/plan-policy.schema";
+// Tầng dữ liệu: đọc/ghi gói tập và chính sách chuyển đổi.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Model, QueryFilter, Types } from 'mongoose';
+import { CatalogPaginationDto, PlanListQueryDto, PolicyListQueryDto } from './plans.dto';
+import { Plan } from './schemas/plan.schema';
+import { PlanPolicy } from './schemas/plan-policy.schema';
 
 @Injectable()
 export class PlansRepository implements OnModuleInit {
@@ -18,6 +15,7 @@ export class PlansRepository implements OnModuleInit {
     private readonly config: ConfigService,
   ) {}
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit() {
     for (const model of [this.plans, this.policies]) {
       if (this.config.get("nodeEnv") !== "production")
@@ -67,6 +65,7 @@ export class PlansRepository implements OnModuleInit {
       .session(session)
       .exec();
   }
+  // Các chính sách đang áp dụng có dính tới gói này (là gói nguồn hoặc gói đích).
   related(id: Types.ObjectId, session: ClientSession) {
     return this.policies
       .find({
@@ -77,6 +76,7 @@ export class PlansRepository implements OnModuleInit {
       .session(session)
       .exec();
   }
+  // Danh sách gói theo bộ lọc. publicOnly: chỉ lấy gói đang bán cho trang công khai.
   async listPlans(query: PlanListQueryDto, publicOnly = false) {
     const filter: QueryFilter<Plan> = {};
     if (query.kind) filter.kind = query.kind;
@@ -92,6 +92,7 @@ export class PlansRepository implements OnModuleInit {
     }
     return this.page(this.plans, filter, query);
   }
+  // Danh sách chính sách, lọc theo gói nguồn nếu có.
   listPolicies(query: PolicyListQueryDto) {
     return this.page(
       this.policies,
@@ -101,6 +102,7 @@ export class PlansRepository implements OnModuleInit {
       query,
     );
   }
+  // Phần chia trang dùng chung cho gói và chính sách.
   private async page<T>(
     model: Model<T>,
     filter: QueryFilter<T>,

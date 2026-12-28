@@ -1,5 +1,6 @@
-import { Schema, Types } from "mongoose";
-import { RoleCode, ROLE_CODES } from "../../users/schemas/role.schema";
+// Tầng dữ liệu: cấu trúc collection notification_broadcasts, mỗi document là một lần gửi thông báo chung.
+import { Schema, Types } from 'mongoose';
+import { RoleCode, ROLE_CODES } from '../../users/schemas/role.schema';
 
 export interface NotificationBroadcast {
   _id: Types.ObjectId;

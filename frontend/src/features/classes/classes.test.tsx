@@ -13,13 +13,7 @@
 //   - Detail 404 SESSION_NOT_FOUND: role="alert" chứa "không còn được công bố" và tự tải lại danh sách.
 //   - Đang tải: "Đang tải". Rỗng: "Không có lớp". Lỗi mạng/503: role="alert" + nút "Thử lại", giữ bộ lọc.
 //   - Không có nút đăng ký/đặt chỗ/giữ chỗ; trang không gửi request ghi nào (POST/PUT/PATCH/DELETE) ngoài /auth.
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

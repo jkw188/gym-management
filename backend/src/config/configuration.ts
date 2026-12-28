@@ -1,7 +1,8 @@
-import { ConfigurationError } from "./configuration-error";
+import { ConfigurationError } from './configuration-error';
 // Xuất lại để main.ts và scripts/admin.cjs vẫn lấy ConfigurationError từ file này như cũ.
 export { ConfigurationError };
 
+// Đọc và kiểm tra toàn bộ biến môi trường của backend khi khởi động.
 export function readConfiguration(env: NodeJS.ProcessEnv) {
   const invalid: string[] = [];
   const nodeEnv = env.NODE_ENV ?? "development";
@@ -137,6 +138,7 @@ export type ReceivingAccountDetail = {
   accountName: string;
 };
 
+// Đọc thông tin tài khoản ngân hàng nhận tiền (JSON trong biến môi trường) để hiện cho khách chuyển khoản.
 export function readReceivingAccountDetails(
   env: NodeJS.ProcessEnv,
   codes: string[],
@@ -214,8 +216,8 @@ export default () => {
   };
 };
 
-import { readAuthConfiguration } from "./auth.configuration";
-import { readVnpayConfig } from "../modules/payments/vnpay.config";
+import { readAuthConfiguration } from './auth.configuration';
+import { readVnpayConfig } from '../modules/payments/vnpay.config';
 
 // Separate allowlist for money leaving the gym; never infer it from receiving accounts.
 export function readPayoutAccounts(env: NodeJS.ProcessEnv): string[] {

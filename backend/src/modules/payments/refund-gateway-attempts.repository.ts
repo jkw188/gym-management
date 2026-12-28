@@ -1,17 +1,13 @@
 // Tầng dữ liệu – US-68 bước 10: nơi DUY NHẤT đọc/ghi refund_gateway_attempts và phần refunds/payments/transactions
 // mà luồng hoàn tiền qua cổng VNPAY cần (nghĩa vụ hoàn, khoản thu gốc, attempt thanh toán gốc).
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { Refund } from "../refunds/refund.schema";
-import { Payment } from "./schemas/payment.schema";
-import {
-  OPEN_REFUND_GATEWAY_STATUSES,
-  RefundGatewayAttempt,
-  RefundGatewayStatus,
-} from "./schemas/refund-gateway-attempt.schema";
-import { Transaction } from "./schemas/transaction.schema";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { Refund } from '../refunds/refund.schema';
+import { Payment } from './schemas/payment.schema';
+import { OPEN_REFUND_GATEWAY_STATUSES, RefundGatewayAttempt, RefundGatewayStatus } from './schemas/refund-gateway-attempt.schema';
+import { Transaction } from './schemas/transaction.schema';
 
 @Injectable()
 export class RefundGatewayAttemptsRepository {
@@ -53,6 +49,7 @@ export class RefundGatewayAttemptsRepository {
       .lean<RefundGatewayAttempt>()
       .exec();
   }
+  // Khoản hoàn này có lệnh hoàn nào chưa rõ kết quả không, để không gửi thêm lệnh thứ hai.
   hasOpenAttempt(refundId: Types.ObjectId, session: ClientSession) {
     return this.attempts
       .exists({

@@ -1,12 +1,13 @@
-import { Injectable } from "@nestjs/common";
-import { ApplicationError } from "../../common/errors/application-error";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { PaymentsQueryRepository } from "./payments-query.repository";
-import { parseTransactionId } from "./payments-query.service";
-import { SettlementRepository } from "./settlement.repository";
-import { OrdersRepository } from "../orders/orders.repository";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { Order } from "../orders/order.schema";
+// Tầng nghiệp vụ (chỉ đọc): ghép chứng từ với giao dịch, đơn hàng hoặc gói tập để hiển thị.
+import { Injectable } from '@nestjs/common';
+import { ApplicationError } from '../../common/errors/application-error';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { PaymentsQueryRepository } from './payments-query.repository';
+import { parseTransactionId } from './payments-query.service';
+import { SettlementRepository } from './settlement.repository';
+import { OrdersRepository } from '../orders/orders.repository';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { Order } from '../orders/order.schema';
 
 @Injectable()
 export class InvoicesService {
@@ -16,6 +17,7 @@ export class InvoicesService {
     private readonly orders: OrdersRepository,
     private readonly transactions: TransactionRunner,
   ) {}
+  // Chi tiết hóa đơn: hóa đơn bán lẻ kèm dòng hàng, hóa đơn gói kèm thông tin gói.
   async detail(id: string) {
     const invoice = await this.repository.invoice(parseTransactionId(id));
     if (!invoice)

@@ -1,11 +1,11 @@
 // Tầng API (US-27 bước 2): Member xem lịch PT riêng của mình – danh sách theo ngày và chi tiết một buổi.
 // Biết ai gọi qua JwtAuthGuard toàn cục; chỉ MEMBER (FixedPermission); chủ thể lấy từ phiên, không nhận memberId từ query.
-import { Controller, Get, Param, Query } from "@nestjs/common";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { MePtBookingsQueryDto } from "./me-pt-bookings.dto";
-import { MePtBookingsService } from "./me-pt-bookings.service";
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { MePtBookingsQueryDto } from './me-pt-bookings.dto';
+import { MePtBookingsService } from './me-pt-bookings.service';
 
 @Controller("me")
 export class MePtBookingsController {

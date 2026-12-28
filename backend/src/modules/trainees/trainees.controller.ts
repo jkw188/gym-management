@@ -1,15 +1,11 @@
 // Tầng API (US-30 bước 1–2): /api/me/trainees – PT xem học viên có booking với mình, hồ sơ tối thiểu, lịch riêng và gói liên quan.
 // Chỉ TRAINER (trainees.readRelated); Member/Staff/Admin → 403. PT lấy từ phiên đăng nhập, không nhận từ client.
-import { Controller, Get, Param, Query } from "@nestjs/common";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import {
-  TraineeBookingsQueryDto,
-  TraineeMembershipsQueryDto,
-  TraineesQueryDto,
-} from "./trainees.dto";
-import { TraineeQueryService } from "./trainees.service";
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { TraineeBookingsQueryDto, TraineeMembershipsQueryDto, TraineesQueryDto } from './trainees.dto';
+import { TraineeQueryService } from './trainees.service';
 
 @Controller("me/trainees")
 export class TraineesController {

@@ -1,25 +1,10 @@
 // Tầng kiểm tra dữ liệu (US-35 bước 1): query của GET /api/categories, /api/products, /api/products/:id.
 // ValidationPipe toàn cục bật forbidNonWhitelisted nên query ngoài allowlist (status, unitCost…) đều bị 400 (US-35-TC02).
-import { ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import {
-  AVAILABILITY_FILTERS,
-  AvailabilityFilter,
-  PRODUCT_SORTS,
-  ProductSort,
-} from "./products.types";
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsMongoId, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { AVAILABILITY_FILTERS, AvailabilityFilter, PRODUCT_SORTS, ProductSort } from './products.types';
 
 // Giá VND là chuỗi số nguyên 0–999999999999: không âm, không phần lẻ, không exponent, không dấu phân cách (US-35-TC07).
 const VND_INTEGER = /^\d{1,12}$/;

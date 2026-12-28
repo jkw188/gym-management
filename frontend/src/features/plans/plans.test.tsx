@@ -1,25 +1,11 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiClient } from "../../api/client";
 import { PlanForm } from "./PlanForm";
 import { PolicyForm } from "./PolicyForm";
 import { PlansPage } from "./PlansPage";
-import {
-  findCreatedPolicy,
-  formatVnd,
-  plansApi,
-  type CatalogPage,
-  type Plan,
-  type PlanPolicy,
-} from "./plans.api";
+import { findCreatedPolicy, formatVnd, plansApi, type CatalogPage, type Plan, type PlanPolicy } from "./plans.api";
 
 const gym: Plan = {
   id: "123456789012345678901234",
@@ -125,6 +111,40 @@ describe("US-12 TC15: catalog and forms", () => {
     await user.clear(price);
     await user.type(price, "5000");
     expect(price.validationMessage).toBe("");
+  });
+  it("Sửa lỗi chạy thử: gói xếp GYM trước PT, ngắn trước dài sau, kể cả khi backend chia nhiều trang; bỏ cột Phiên bản", async () => {
+    const make = (code: string, kind: "GYM" | "PT", durationDays: number) =>
+      ({
+        ...gym,
+        id: code,
+        code,
+        name: code,
+        kind,
+        durationDays,
+        sessionsQuota: kind === "PT" ? 10 : null,
+      }) as typeof gym;
+    vi.mocked(plansApi.list).mockImplementation(async (query) => ({
+      ...page(
+        query.page === 1
+          ? [make("PT_30", "PT", 30), make("GYM_365", "GYM", 365)]
+          : [make("GYM_1", "GYM", 1)],
+      ),
+      page: query.page,
+      total: 3,
+      totalPages: 2,
+    }));
+    const user = userEvent.setup();
+    render(<PlansPage />);
+    await screen.findByText("GYM_365", { selector: "strong" });
+    const codes = screen
+      .getAllByText(/^(GYM|PT)_/, { selector: "strong" })
+      .map((item) => item.textContent);
+    expect(codes).toEqual(["GYM_1", "GYM_365", "PT_30"]);
+    await user.click(screen.getByRole("tab", { name: "Chuyển đổi" }));
+    await screen.findByRole("button", { name: `Sửa chính sách ${policy.id}` });
+    expect(
+      screen.queryByRole("columnheader", { name: "Phiên bản" }),
+    ).toBeNull();
   });
   it("shows empty/error and retries loading", async () => {
     vi.mocked(plansApi.list)

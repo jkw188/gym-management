@@ -1,16 +1,7 @@
-import {
-  validateAnswer,
-  classifyQuestion,
-} from "../src/modules/chatbot/consultation.service";
+import { validateAnswer, classifyQuestion } from "../src/modules/chatbot/consultation.service";
 import { normalizeEvidence } from "../src/modules/chatbot/inbody-file";
-import {
-  chunkKnowledge,
-  RetrievedChunk,
-} from "../src/modules/chatbot/knowledge/knowledge.service";
-import {
-  NutritionCalculator,
-  validateBody,
-} from "../src/modules/chatbot/nutrition-calculator";
+import { chunkKnowledge, RetrievedChunk } from "../src/modules/chatbot/knowledge/knowledge.service";
+import { NutritionCalculator, validateBody } from "../src/modules/chatbot/nutrition-calculator";
 import { buildTrainingPlan } from "../src/modules/chatbot/training-plan";
 import { buildFoodReferences } from "../src/modules/chatbot/food-reference";
 

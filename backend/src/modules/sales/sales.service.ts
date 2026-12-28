@@ -1,30 +1,21 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  ServerClock,
-  assertBusinessDate,
-  membershipEndDate,
-} from "../../common/utils/business-date";
-import { fromVndDecimal, toVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { SaleReader } from "./sale-reader.service";
-import { MembersRepository } from "../members/members.repository";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { RegisterSaleDto, CancelSaleDto } from "./sales.dto";
-import { SalesRepository } from "./sales.repository";
-import { SaleActivationService, invalidState } from "./sale-activation.service";
-import { ZeroSettlement } from "./zero-settlement.service";
-import { PlansReader } from "../plans/plans.reader";
-import {
-  PreferredPaymentMethod,
-  SaleChannel,
-} from "../memberships/schemas/service-sale.schema";
-import { PaymentInProgressService } from "../payments/payment-in-progress.service";
+// Tầng nghiệp vụ: luật đăng ký gói mới – báo giá, tạo giao dịch chờ thu và hủy.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock, assertBusinessDate, membershipEndDate } from '../../common/utils/business-date';
+import { fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { SaleReader } from './sale-reader.service';
+import { MembersRepository } from '../members/members.repository';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { RegisterSaleDto, CancelSaleDto } from './sales.dto';
+import { SalesRepository } from './sales.repository';
+import { SaleActivationService, invalidState } from './sale-activation.service';
+import { ZeroSettlement } from './zero-settlement.service';
+import { PlansReader } from '../plans/plans.reader';
+import { PreferredPaymentMethod, SaleChannel } from '../memberships/schemas/service-sale.schema';
+import { PaymentInProgressService } from '../payments/payment-in-progress.service';
 
 // Nguồn tạo sale do server đặt: kênh bán và cách trả dự kiến của Member (US-18-F05).
 export interface SaleOrigin {
@@ -47,6 +38,7 @@ export class SalesService {
     private readonly inProgress: PaymentInProgressService,
   ) {}
 
+  // Các gói đang bán để nhân viên chọn.
   async catalog() {
     const plans = await this.plans.activeCatalog();
     return {
@@ -63,6 +55,7 @@ export class SalesService {
     };
   }
 
+  // Các giao dịch chờ thu của một hội viên.
   async pending(memberId: string, page: number) {
     const id = objectId(memberId);
     if (!(await this.members.findById(id)))
@@ -74,6 +67,7 @@ export class SalesService {
     return this.repository.pending(id, page);
   }
 
+  // Kiểm tra và đưa mã về cùng một dạng, để so khóa chống gửi trùng.
   private normalize(input: RegisterSaleDto) {
     return {
       memberId: objectId(input.memberId).toHexString(),
@@ -83,6 +77,7 @@ export class SalesService {
     };
   }
 
+  // Kiểm tra hội viên, gói, ngày bắt đầu và tính ngày hết hạn; dùng chung cho xem trước và tạo thật.
   private async terms(input: RegisterSaleDto, session?: ClientSession) {
     if (input.startDate < this.clock.today())
       throw new ApplicationError(
@@ -125,6 +120,7 @@ export class SalesService {
     return { plan, expectedEndDate, blockingCode };
   }
 
+  // Xem trước giá và ngày hết hạn, không ghi dữ liệu.
   async preview(dto: RegisterSaleDto) {
     const input = this.normalize(dto);
     const { plan, expectedEndDate, blockingCode } = await this.terms(input);

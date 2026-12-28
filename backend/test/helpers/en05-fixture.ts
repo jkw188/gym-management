@@ -3,10 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { Db, Decimal128, Long, MongoClient, ObjectId } from "mongodb";
-import {
-  createTestDatabase,
-  TestDatabase,
-} from "../../scripts/test-database.cjs";
+import { createTestDatabase, TestDatabase } from "../../scripts/test-database.cjs";
 import { captureFailure, inspectCommitted } from "./en05-oracle";
 
 export const NOW = "2035-11-14T17:00:00.000Z"; // 00:00 VN, UTC is the previous date.

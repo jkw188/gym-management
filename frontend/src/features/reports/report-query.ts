@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+// Tầng giao diện – hook dùng chung: giữ bộ lọc báo cáo trên thanh địa chỉ để tải lại trang không mất.
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
+// Giữ bộ lọc đồng bộ với địa chỉ trang. preservedKey là tham số không bị mất khi đổi bộ lọc.
 export function useReportQuery<T extends { page: number }>(
   read: (search: URLSearchParams) => T,
   preservedKey?: string,

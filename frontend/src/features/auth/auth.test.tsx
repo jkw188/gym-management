@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -14,12 +8,7 @@ import { HomeRedirect, ProtectedRoute, RoleShell } from "./AuthRoutes";
 import { LoginPage } from "./LoginPage";
 import { AppLayout } from "./RoleSidebar";
 import { resolveReturnTo, rolePaths } from "./auth.routes";
-import type {
-  AuthResponse,
-  AuthSnapshot,
-  AuthUser,
-  RoleCode,
-} from "./auth.types";
+import type { AuthResponse, AuthSnapshot, AuthUser, RoleCode } from "./auth.types";
 
 const user: AuthUser = {
   id: "a".repeat(24),

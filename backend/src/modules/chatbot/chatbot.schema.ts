@@ -1,6 +1,7 @@
-import { Schema } from "mongoose";
-import type { BodyInput, ChatConsent, ProfileInput } from "./chatbot.dto";
-import type { ChatAnswer } from "./consultation.service";
+// Tầng dữ liệu: cấu trúc collection chat_conversations, guest_sessions, chatbot_counters và các hằng giới hạn.
+import { Schema } from 'mongoose';
+import type { BodyInput, ChatConsent, ProfileInput } from './chatbot.dto';
+import type { ChatAnswer } from './consultation.service';
 
 export const DAY = 86_400_000;
 export const CHAT_RETENTION = 30 * DAY;

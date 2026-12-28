@@ -1,6 +1,6 @@
 // Tầng dữ liệu: cấu trúc collection auth_rate_limits, bộ đếm giới hạn dùng chung giữa các instance (US-67-F05).
 // Mỗi key có một khung 15 phút riêng, tính từ lần đếm đầu tiên (window_start) đến expires_at.
-import { Schema } from "mongoose";
+import { Schema } from 'mongoose';
 
 export interface AuthRateLimit {
   key: string;

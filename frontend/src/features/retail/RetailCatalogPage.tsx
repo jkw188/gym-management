@@ -1,26 +1,17 @@
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
-import { useEffect, useRef, useState } from "react";
-import { useViewportList } from "../../components/useViewportList";
-import {
-  retailApi,
-  type CatalogKind,
-  type Category,
-  type Product,
-  type RetailPage,
-} from "./retail.api";
-import { RetailForm } from "./RetailForm";
-import { RetailImage } from "./RetailImage";
+// Tầng giao diện – trang: Admin quản lý danh mục và sản phẩm bán lẻ.
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
+import { useEffect, useRef, useState } from 'react';
+import { useViewportList } from '../../components/useViewportList';
+import { retailApi, type CatalogKind, type Category, type Product, type RetailPage } from './retail.api';
+import { RetailForm } from './RetailForm';
+import { RetailImage } from './RetailImage';
 
+// Một trang dùng cho cả danh mục và sản phẩm, phân biệt bằng kind.
 export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
   const product = kind === "products";
   const [q, setQ] = useState(""),

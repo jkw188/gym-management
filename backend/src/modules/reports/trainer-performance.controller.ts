@@ -1,21 +1,12 @@
-import { Controller, Get, Header, Param, Query } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiOkResponse,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-  SchemaObject,
-} from "@nestjs/swagger";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { FixedPermission } from "../users/access.policy";
-import {
-  TrainerPerformanceDetailDto,
-  TrainerPerformanceIdDto,
-  TrainerPerformanceListDto,
-} from "./trainer-performance.dto";
-import { TrainerPerformanceService } from "./trainer-performance.service";
+// Tầng API: báo cáo hiệu suất PT – danh sách và chi tiết từng PT.
+import { Controller, Get, Header, Param, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiResponse, ApiTags, SchemaObject } from '@nestjs/swagger';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { FixedPermission } from '../users/access.policy';
+import { TrainerPerformanceDetailDto, TrainerPerformanceIdDto, TrainerPerformanceListDto } from './trainer-performance.dto';
+import { TrainerPerformanceService } from './trainer-performance.service';
 
+// Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
 const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
   type: "object",
   required: Object.keys(properties),
@@ -112,6 +103,7 @@ const source = object({
   sourceLink: text,
   dataIssue: codes,
 });
+// Viết gọn phần mô tả một trang dữ liệu cho tài liệu API.
 const page = (item: SchemaObject) =>
   object({
     items: { type: "array", items: item },
@@ -150,6 +142,7 @@ const common = {
 @FixedPermission("reports.trainers.read")
 export class TrainerPerformanceController {
   constructor(private readonly reports: TrainerPerformanceService) {}
+  // Bảng hiệu suất của các PT trong kỳ.
   @Get("performance")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
@@ -168,6 +161,7 @@ export class TrainerPerformanceController {
   list(@Query() query: TrainerPerformanceListDto) {
     return this.reports.list(query);
   }
+  // Hiệu suất và dữ liệu nguồn của một PT.
   @Get(":id/performance")
   @Header("Cache-Control", "no-store")
   @ApiOperation({

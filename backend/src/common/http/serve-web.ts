@@ -1,13 +1,10 @@
-import type { INestApplication } from "@nestjs/common";
-import {
-  static as serveStatic,
-  type NextFunction,
-  type Request,
-  type Response,
-} from "express";
-import { accessSync, constants } from "node:fs";
-import { extname, resolve } from "node:path";
+// Phần dùng chung – HTTP: backend trả luôn file giao diện đã build; đường dẫn /api và /socket.io không đi qua đây.
+import type { INestApplication } from '@nestjs/common';
+import { static as serveStatic, type NextFunction, type Request, type Response } from 'express';
+import { accessSync, constants } from 'node:fs';
+import { extname, resolve } from 'node:path';
 
+// Cho backend trả file giao diện. Đường dẫn trang của React thì trả index.html để React tự chọn trang.
 export function serveWeb(app: INestApplication, directory: string): void {
   const root = resolve(directory);
   const index = resolve(root, "index.html");

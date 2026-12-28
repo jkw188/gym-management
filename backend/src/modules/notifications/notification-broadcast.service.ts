@@ -1,26 +1,19 @@
-import { Injectable } from "@nestjs/common";
-import { createHash } from "node:crypto";
-import { ClientSession, Types } from "mongoose";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { IdempotencyService } from "../operations/idempotency.service";
-import { ROLE_CODES } from "../users/schemas/role.schema";
-import { reviewPeriod } from "../reviews/review-period";
-import {
-  BroadcastQueryDto,
-  PreviewBroadcastDto,
-} from "./notification-broadcast.dto";
-import {
-  AudienceAccount,
-  NotificationBroadcastRepository,
-} from "./notification-broadcast.repository";
-import { NotificationsService } from "./notifications.service";
-import { NotificationBroadcast } from "./schemas/notification-broadcast.schema";
+// Tầng nghiệp vụ: luật xem trước và gửi thông báo chung tới nhóm người nhận.
+import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { ClientSession, Types } from 'mongoose';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { ROLE_CODES } from '../users/schemas/role.schema';
+import { reviewPeriod } from '../reviews/review-period';
+import { BroadcastQueryDto, PreviewBroadcastDto } from './notification-broadcast.dto';
+import { AudienceAccount, NotificationBroadcastRepository } from './notification-broadcast.repository';
+import { NotificationsService } from './notifications.service';
+import { NotificationBroadcast } from './schemas/notification-broadcast.schema';
 
+// Băm nội dung và danh sách người nhận, để phát hiện có thay đổi giữa lúc xem trước và lúc gửi.
 function digest(
   input: {
     audience: string;
@@ -46,6 +39,7 @@ function digest(
     )
     .digest("hex");
 }
+// Dữ liệu trả về cho màn hình xem trước.
 const previewView = (row: NotificationBroadcast) => ({
   previewId: row._id.toHexString(),
   version: row.version,
@@ -70,6 +64,7 @@ export class NotificationBroadcastService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Tính danh sách người nhận và lưu bản xem trước, chưa gửi.
   preview(actorId: string, input: PreviewBroadcastDto) {
     // ALL_ACTIVE không chấp nhận thêm điều kiện role gây hiểu nhầm nhóm sẽ nhận.
     if (input.audience === "ALL_ACTIVE" && input.roles !== undefined)
@@ -101,6 +96,7 @@ export class NotificationBroadcastService {
       return previewView(row);
     });
   }
+  // Gửi bản đã xem trước; kiểm tra lại người gửi, thời hạn và danh sách nhận rồi mới tạo thông báo.
   send(actorId: string, id: string, version: number, key: string) {
     return this.idempotency.execute(
       {
@@ -171,6 +167,7 @@ export class NotificationBroadcastService {
       },
     );
   }
+  // Danh sách thông báo chung theo khoảng ngày.
   list(query: BroadcastQueryDto) {
     if (!Number.isSafeInteger(query.page * query.limit))
       invalidField("page", "Trang vượt giới hạn");
@@ -201,6 +198,7 @@ export class NotificationBroadcastService {
       };
     });
   }
+  // Chi tiết một thông báo chung kèm tiến độ.
   detail(id: string) {
     return this.transactions.run(async (session) => {
       const asOf = this.clock.now().toISOString();
@@ -214,6 +212,7 @@ export class NotificationBroadcastService {
       return this.view(row, session, asOf);
     });
   }
+  // Ghép thông tin thông báo với số người đã nhận, đã đọc.
   private async view(
     row: NotificationBroadcast,
     session: ClientSession,

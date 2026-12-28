@@ -1,35 +1,13 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession, ObjectId } from "mongodb";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import {
-  addCalendarDays,
-  assertBusinessDate,
-  ServerClock,
-} from "../../common/utils/business-date";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import {
-  ActivityDetailQueryDto,
-  ActivityListQueryDto,
-} from "./trainer-activity.dto";
-import {
-  activityBooking,
-  activityShift,
-  sourceDate,
-  sourceId,
-} from "./trainer-activity.mapper";
-import { TrainerActivityRepository } from "./trainer-activity.repository";
-import {
-  ACTIVITY_METRICS,
-  ActivityDetail,
-  ActivityList,
-  ActivityPage,
-  ActivityRange,
-  ActivityTrainer,
-  emptyActivitySummary,
-} from "./trainer-activity.types";
+// Tầng nghiệp vụ (chỉ đọc): tổng hợp hoạt động của từng PT cho Admin.
+import { Injectable } from '@nestjs/common';
+import { ClientSession, ObjectId } from 'mongodb';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { addCalendarDays, assertBusinessDate, ServerClock } from '../../common/utils/business-date';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { ActivityDetailQueryDto, ActivityListQueryDto } from './trainer-activity.dto';
+import { activityBooking, activityShift, sourceDate, sourceId } from './trainer-activity.mapper';
+import { TrainerActivityRepository } from './trainer-activity.repository';
+import { ACTIVITY_METRICS, ActivityDetail, ActivityList, ActivityPage, ActivityRange, ActivityTrainer, emptyActivitySummary } from './trainer-activity.types';
 
 @Injectable()
 export class TrainerActivityService {
@@ -39,6 +17,7 @@ export class TrainerActivityService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Tính khoảng ngày xem, mặc định 30 ngày gần nhất, tối đa 366 ngày.
   period(fromDate?: string, toDate?: string): ActivityRange {
     const toDay = assertBusinessDate(toDate ?? this.clock.today());
     const fromDay = assertBusinessDate(fromDate ?? addCalendarDays(toDay, -29));
@@ -59,6 +38,7 @@ export class TrainerActivityService {
     };
   }
 
+  // Ghép số ca, chấm công và buổi PT cho từng PT, kèm cảnh báo dữ liệu thiếu.
   private async overview(
     range: ActivityRange,
     session: ClientSession,
@@ -124,6 +104,7 @@ export class TrainerActivityService {
     );
   }
 
+  // Danh sách PT kèm số liệu, tìm theo từ khóa và chia trang.
   list(query: ActivityListQueryDto): Promise<ActivityList> {
     const range = this.period(query.fromDate, query.toDate);
     this.checkPage(query.page, query.limit);
@@ -160,6 +141,7 @@ export class TrainerActivityService {
     });
   }
 
+  // Số liệu một PT cùng trang ca dạy và trang buổi tập.
   detail(id: string, query: ActivityDetailQueryDto): Promise<ActivityDetail> {
     const range = this.period(query.fromDate, query.toDate);
     this.checkPage(query.shiftPage, query.limit);
@@ -213,6 +195,7 @@ export class TrainerActivityService {
     });
   }
 
+  // Chi tiết chấm công của một ca; includeAudit = true thì kèm lịch sử sửa.
   attendance(id: string, includeAudit = true) {
     return this.transactions.run(async (session) => {
       const asOf = this.clock.now().toISOString();
@@ -257,6 +240,7 @@ export class TrainerActivityService {
     if (!Number.isSafeInteger(page * limit))
       invalidField("page", "Trang vượt giới hạn cho phép");
   }
+  // Dựng khuôn phân trang chung cho kết quả.
   private page<T>(
     items: T[],
     total: number,

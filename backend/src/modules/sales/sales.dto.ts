@@ -1,15 +1,8 @@
-import { Transform } from "class-transformer";
-import {
-  IsInt,
-  IsMongoId,
-  IsString,
-  Length,
-  Matches,
-  Max,
-  Min,
-} from "class-validator";
-import { Type } from "class-transformer";
-import { ApiProperty } from "@nestjs/swagger";
+// Tầng kiểm tra dữ liệu: dữ liệu đăng ký gói, hủy lần bán và bộ lọc giao dịch chờ.
+import { Transform } from 'class-transformer';
+import { IsInt, IsMongoId, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterSaleDto {
   @ApiProperty() @IsMongoId() memberId!: string;

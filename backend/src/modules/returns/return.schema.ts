@@ -1,4 +1,5 @@
-import { Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection returns (phiếu trả) và return_items (hàng trả).
+import { Schema, Types } from 'mongoose';
 
 export interface ReturnDocument {
   _id: Types.ObjectId;

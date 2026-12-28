@@ -1,24 +1,16 @@
 // Tầng nghiệp vụ (US-29 bước 3): Staff/Admin tra cứu danh sách và chi tiết lịch PT để hỗ trợ (chỉ đọc).
 // Quyền ptBookings.readSupport do controller kiểm; service đổi ngày VN → khoảng UTC và chọn bộ lọc. Hủy hỗ trợ ở CancelBookingService.
 // US-64 bước 3: thêm chi tiết Admin (quyền ptBookings.correct) kèm nguồn quota và lịch sử hoàn tất.
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import {
-  toAdminPtBookingDetail,
-  toSupportPtBookingItem,
-} from "./support-pt-bookings.mapper";
-import { SupportPtBookingsQueryDto } from "./support-pt-bookings.dto";
-import { SupportPtBookingsRepository } from "./support-pt-bookings.repository";
-import {
-  AdminPtBookingDetail,
-  SupportBookingFilter,
-  SupportPtBookingItem,
-  SupportPtBookingPage,
-} from "./support-pt-bookings.types";
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { toAdminPtBookingDetail, toSupportPtBookingItem } from './support-pt-bookings.mapper';
+import { SupportPtBookingsQueryDto } from './support-pt-bookings.dto';
+import { SupportPtBookingsRepository } from './support-pt-bookings.repository';
+import { AdminPtBookingDetail, SupportBookingFilter, SupportPtBookingItem, SupportPtBookingPage } from './support-pt-bookings.types';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 

@@ -1,22 +1,8 @@
-import { Transform, Type } from "class-transformer";
-import { ApiProperty, ApiPropertyOptional, OmitType } from "@nestjs/swagger";
-import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  IsArray,
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-  ValidateIf,
-  ValidateNested,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
+// Tầng kiểm tra dữ liệu: dữ liệu phiếu nhập kho, bộ lọc và khuôn dữ liệu trả về.
+import { Transform, Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsMongoId, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
 
 const optional = (_: unknown, value: unknown) => value !== undefined;
 const trim = ({ value }: { value: unknown }) =>

@@ -1,4 +1,5 @@
-import type { BodyFields, ChatConsent, ProfileFields } from "./chatbot.api";
+// Tầng giao diện: form nhập chỉ số cơ thể, mục tiêu và đồng ý trước khi được tư vấn.
+import type { BodyFields, ChatConsent, ProfileFields } from './chatbot.api';
 
 const measurements = [
   { key: "heightCm", label: "Chiều cao (cm)", min: 80, max: 250 },
@@ -19,6 +20,7 @@ const measurements = [
   },
 ] as const;
 
+// Các ô nhập chỉ số cơ thể, dùng chung cho form tư vấn và phiếu InBody.
 export function BodyForm<T extends BodyFields>({
   fields,
   change,
@@ -150,6 +152,7 @@ const allergies = {
   OTHER: "Khác",
 };
 
+// Form thông tin tư vấn: chỉ số, mục tiêu và các ô đồng ý.
 export function ConsultationForm({
   consent,
   setConsent,

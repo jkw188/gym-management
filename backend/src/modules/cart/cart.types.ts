@@ -1,6 +1,6 @@
 // Tầng kiểu dữ liệu (US-40 bước 2): type dùng chung của module giỏ – dữ liệu đọc từ DB và dữ liệu trả về cho Member.
 // Không có field giá vốn/on_hand/reserved trong response (US-40-TC07).
-import { Types } from "mongoose";
+import { Types } from 'mongoose';
 
 // ---------- Dữ liệu đọc từ DB (repository trả về) ----------
 

@@ -1,38 +1,20 @@
-import { shortId } from "../../utils/labels";
-import { FilterBar } from "../../components/FilterBar";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+// Tầng giao diện – trang: Admin/Nhân viên tra cứu và hỗ trợ các buổi PT.
+import { shortId } from '../../utils/labels';
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 // Tầng giao diện – trang (US-29 bước 3): trang /staff/pt-bookings – Staff/Admin tra cứu lịch PT theo ngày/trạng thái, xem chi tiết
 // và hủy hỗ trợ có lý do (kể cả sát giờ hoặc đã qua giờ). Không có nút hoàn tất buổi trong S04. Luật hủy do server kiểm.
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { ApiError } from "../../api/client";
-import { formatDate, formatRange, STATUS_LABELS } from "./pt-booking-format";
-import {
-  isValidCancelReason,
-  ptBookingsApi,
-  type CancelBookingInput,
-  type PtBookingStatus,
-  type SupportFilter,
-  type SupportPtBooking,
-  type SupportPtBookingPage,
-} from "./pt-bookings.api";
-import {
-  OperationsRecordLink,
-  useRecordId,
-} from "../auth/OperationsRecordLink";
-import { MemberTrainerFilters } from "./MemberTrainerFilters";
-import { Icon } from "../../components/Icon";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { ApiError } from '../../api/client';
+import { formatDate, formatRange, STATUS_LABELS } from './pt-booking-format';
+import { isValidCancelReason, ptBookingsApi, type CancelBookingInput, type PtBookingStatus, type SupportFilter, type SupportPtBooking, type SupportPtBookingPage } from './pt-bookings.api';
+import { OperationsRecordLink, useRecordId } from '../auth/OperationsRecordLink';
+import { MemberTrainerFilters } from './MemberTrainerFilters';
+import { Icon } from '../../components/Icon';
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof ApiError && error.message ? error.message : fallback;
@@ -42,6 +24,7 @@ const errorMessage = (error: unknown, fallback: string) =>
 const isOverdue = (booking: { status: PtBookingStatus; endAt: string }) =>
   booking.status === "BOOKED" && Date.parse(booking.endAt) <= Date.now();
 
+// Vỏ ngoài: đọc mã buổi, hội viên, PT trên địa chỉ rồi dựng nội dung.
 export function SupportPtBookingsPage() {
   const bookingId = useRecordId("bookingId");
   const memberId = useRecordId("memberId");
@@ -56,6 +39,7 @@ export function SupportPtBookingsPage() {
   );
 }
 
+// Nội dung trang hỗ trợ: tìm buổi PT, xem chi tiết và hủy giúp khách.
 function SupportBookingsContent({
   bookingId,
   memberId,

@@ -1,10 +1,6 @@
-import { Schema, Types } from "mongoose";
-import {
-  SESSION_STATUSES,
-  SessionStatus,
-  SUBJECT_CODES,
-  SubjectCode,
-} from "../public-sessions.types";
+// Tầng dữ liệu: cấu trúc collection public_session_events, lịch sử thay đổi lớp tập.
+import { Schema, Types } from 'mongoose';
+import { SESSION_STATUSES, SessionStatus, SUBJECT_CODES, SubjectCode } from '../public-sessions.types';
 
 export interface SessionSnapshot {
   title: string;

@@ -1,18 +1,15 @@
-import { formatDay } from "../../utils/day";
-import { kindLabel } from "../../utils/labels";
-import { useEffect, useRef, useState } from "react";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import { formatVnd } from "../../utils/money";
-import { apiClient, ApiError } from "../../api/client";
-import type { MemberMembership } from "../members/members.api";
-import {
-  renewalsApi,
-  type RenewalInput,
-  type RenewalPreview,
-} from "./renewals.api";
-import { salesApi, type SaleDetail, type SalePlan } from "./sales.api";
+// Tầng giao diện: nhân viên gia hạn gói cho hội viên tại quầy.
+import { formatDay } from '../../utils/day';
+import { kindLabel } from '../../utils/labels';
+import { useEffect, useRef, useState } from 'react';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { formatVnd } from '../../utils/money';
+import { apiClient, ApiError } from '../../api/client';
+import type { MemberMembership } from '../members/members.api';
+import { renewalsApi, type RenewalInput, type RenewalPreview } from './renewals.api';
+import { salesApi, type SaleDetail, type SalePlan } from './sales.api';
 
 interface Command {
   key: string;
@@ -33,6 +30,7 @@ const messages: Record<string, string> = {
   PENDING_SALE_EXISTS:
     "Đã có giao dịch chờ cùng loại. Mở giao dịch chờ ở mục đăng ký gói để xử lý.",
 };
+// Đọc lại lệnh gia hạn chưa rõ kết quả đã lưu trong trình duyệt, đúng hội viên này mới dùng.
 function recover(key: string, memberId: string): Command | null {
   try {
     const value = JSON.parse(
@@ -53,6 +51,7 @@ function recover(key: string, memberId: string): Command | null {
   return null;
 }
 
+// Khung gia hạn gói tại quầy: xem trước, xác nhận rồi thu tiền.
 export function ServiceRenewalPanel({
   memberId,
   source,

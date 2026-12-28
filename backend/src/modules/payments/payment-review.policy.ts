@@ -1,6 +1,7 @@
-import { ApplicationError } from "../../common/errors/application-error";
-import { normalizeVnd } from "../../common/utils/vnd-money";
-import { PaymentReviewDto } from "./payment-review.dto";
+// Tầng nghiệp vụ – luật nhỏ dùng chung: chuẩn hóa thông tin khoản thu và dựng kết quả đối chiếu.
+import { ApplicationError } from '../../common/errors/application-error';
+import { normalizeVnd } from '../../common/utils/vnd-money';
+import { PaymentReviewDto } from './payment-review.dto';
 
 export interface NormalizedPaymentReview {
   method: "CASH" | "TRANSFER";
@@ -77,6 +78,7 @@ export function normalizePaymentIntent(
   };
 }
 
+// Kết luận đối chiếu: READY là thu được, NEEDS_REVIEW là lệch tiền, BLOCKED là bị chặn.
 export function paymentReviewResult(
   amountDue: string,
   input: NormalizedPaymentReview,

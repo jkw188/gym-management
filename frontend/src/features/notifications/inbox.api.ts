@@ -1,7 +1,7 @@
 // Tầng giao diện – gọi API (US-47 bước 3): inbox thông báo của chính member qua ApiClient (tự gắn Bearer token).
 // Chỉ có 3 lệnh đọc (GET) và 1 lệnh ghi là mark-read; không gửi accountId vì server lấy từ phiên đăng nhập.
-import { apiClient } from "../../api/client";
-import type { NotificationSource } from "./notifications.types";
+import { apiClient } from '../../api/client';
+import type { NotificationSource } from './notifications.types';
 
 export type ReadState = "ALL" | "UNREAD" | "READ";
 

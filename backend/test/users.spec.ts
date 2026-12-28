@@ -3,11 +3,7 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { Types } from "mongoose";
 import { mapUserResponse } from "../src/modules/users/account.mapper";
-import {
-  CreateUserDto,
-  ListUsersDto,
-  UpdateUserDto,
-} from "../src/modules/users/users.dto";
+import { CreateUserDto, ListUsersDto, UpdateUserDto } from "../src/modules/users/users.dto";
 import { UsersRepository } from "../src/modules/users/users.repository";
 import { UsersService } from "../src/modules/users/users.service";
 import { PasswordService } from "../src/common/security/password.service";

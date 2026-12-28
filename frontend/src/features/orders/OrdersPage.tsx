@@ -1,37 +1,18 @@
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip, type StatusTone } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { ApiError } from "../../api/client";
-import {
-  ordersApi,
-  orderDate,
-  orderMoney,
-  orderStatus,
-  paymentMethodLabel,
-  transactionStatus,
-  type OrderDetail,
-  type OrderQuery,
-} from "./orders.api";
-import {
-  OperationsRecordLink,
-  useRecordId,
-} from "../auth/OperationsRecordLink";
-import { OrderFulfillment } from "./OrderFulfillment";
-import { OrderCancellation } from "./OrderCancellation";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện – trang: nhân viên xem và xử lý đơn hàng.
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip, type StatusTone } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { ApiError } from '../../api/client';
+import { ordersApi, orderDate, orderMoney, orderStatus, paymentMethodLabel, transactionStatus, type OrderDetail, type OrderQuery } from './orders.api';
+import { OperationsRecordLink, useRecordId } from '../auth/OperationsRecordLink';
+import { OrderFulfillment } from './OrderFulfillment';
+import { OrderCancellation } from './OrderCancellation';
+import { localPhone } from '../../utils/phone';
 
 const initialQuery: OrderQuery = {
   channel: "WEBSITE",
@@ -52,6 +33,7 @@ export function OrdersPage() {
   return <OrdersWorkspace key={orderId} orderId={orderId} />;
 }
 
+// Nội dung trang đơn hàng: danh sách, bộ lọc, chi tiết và các thao tác.
 function OrdersWorkspace({ orderId }: { orderId: string }) {
   const [filter, setFilter] = useState(initialQuery),
     [query, setQuery] = useState(initialQuery),

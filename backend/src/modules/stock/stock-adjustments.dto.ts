@@ -1,21 +1,9 @@
-import { Type } from "class-transformer";
-import { ApiProperty, OmitType } from "@nestjs/swagger";
-import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  IsArray,
-  IsInt,
-  Max,
-  Min,
-  ValidateNested,
-} from "class-validator";
-import {
-  CreateReceiptDto,
-  ReceiptItemDto,
-  ReceiptItemResponseDto,
-  ReceiptResponseDto,
-} from "./stock-receipts.dto";
-import { IssueAuditResponseDto } from "./stock-issues.dto";
+// Tầng kiểm tra dữ liệu: dữ liệu phiếu điều chỉnh kho và khuôn dữ liệu trả về.
+import { Type } from 'class-transformer';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, Max, Min, ValidateNested } from 'class-validator';
+import { CreateReceiptDto, ReceiptItemDto, ReceiptItemResponseDto, ReceiptResponseDto } from './stock-receipts.dto';
+import { IssueAuditResponseDto } from './stock-issues.dto';
 
 export class AdjustmentItemDto extends OmitType(ReceiptItemDto, [
   "quantity",

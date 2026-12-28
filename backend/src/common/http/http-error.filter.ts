@@ -1,12 +1,8 @@
-import {
-  ArgumentsHost,
-  Catch,
-  ExceptionFilter,
-  HttpException,
-} from "@nestjs/common";
-import { randomUUID } from "node:crypto";
-import { Request, Response } from "express";
-import { ApplicationError, ErrorDetail } from "../errors/application-error";
+// Phần dùng chung – HTTP: đổi mọi lỗi (nghiệp vụ, MongoDB, lỗi lạ) thành một khuôn JSON lỗi thống nhất.
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Request, Response } from 'express';
+import { ApplicationError, ErrorDetail } from '../errors/application-error';
 
 const httpErrors: Record<number, [string, string]> = {
   400: ["VALIDATION_ERROR", "Dữ liệu không hợp lệ"],
@@ -19,6 +15,7 @@ const httpErrors: Record<number, [string, string]> = {
   503: ["DATABASE_UNAVAILABLE", "Cơ sở dữ liệu chưa sẵn sàng"],
 };
 
+// Mã 11000 là lỗi trùng khóa unique của MongoDB.
 export function isDuplicateKey(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -28,6 +25,7 @@ export function isDuplicateKey(error: unknown): boolean {
   );
 }
 
+// Đổi một lỗi bất kỳ thành mã HTTP, mã lỗi và câu báo để trả cho client.
 export function mapError(error: unknown): {
   status: number;
   code: string;
@@ -83,6 +81,7 @@ export function mapError(error: unknown): {
 
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
+  // NestJS gọi hàm này khi có lỗi: ghi log ngắn gọn (không kèm dữ liệu nhạy cảm) rồi trả JSON lỗi.
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const req = ctx.getRequest<Request & { requestId?: string }>();

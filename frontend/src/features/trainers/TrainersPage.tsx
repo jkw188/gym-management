@@ -1,28 +1,16 @@
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
-import { useEffect, useRef, useState } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { TrainerForm } from "./TrainerForm";
-import {
-  trainersApi,
-  type Trainer,
-  type TrainerPage,
-  type TrainerQuery,
-  type TrainerSummary,
-} from "./trainers.api";
+// Tầng giao diện – trang: danh sách PT.
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
+import { useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { TrainerForm } from './TrainerForm';
+import { trainersApi, type Trainer, type TrainerPage, type TrainerQuery, type TrainerSummary } from './trainers.api';
 
+// Trang danh sách PT, có tìm kiếm, lọc và form tạo/sửa.
 export function TrainersPage() {
   const [query, setQuery] = useState<TrainerQuery>({ page: 1, limit: 20 });
   const [q, setQ] = useState("");

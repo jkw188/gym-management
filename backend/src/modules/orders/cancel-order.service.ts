@@ -1,27 +1,24 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession, Int32 } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { InventoryWriter } from "../inventory/inventory-writer";
-import { NotificationsService } from "../notifications/notifications.service";
-import { IdempotencyService } from "../operations/idempotency.service";
-import { Payment } from "../payments/schemas/payment.schema";
-import { PaymentInProgressService } from "../payments/payment-in-progress.service";
-import { RefundSchema } from "../refunds/refund.schema";
-import { RefundsService } from "../refunds/refunds.service";
-import { CancelOrderDto } from "./order-cancellation.dto";
-import { Order } from "./order.schema";
-import {
-  assertOrderIntegrity,
-  orderConflict,
-  orderIntegrityError,
-} from "./order.policy";
-import { OrdersRepository } from "./orders.repository";
+// Tầng nghiệp vụ: hủy đơn hàng (người dùng hủy hoặc hết hạn giữ hàng), trả lại hàng đang giữ.
+import { Injectable } from '@nestjs/common';
+import { ClientSession, Int32 } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { InventoryWriter } from '../inventory/inventory-writer';
+import { NotificationsService } from '../notifications/notifications.service';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { Payment } from '../payments/schemas/payment.schema';
+import { PaymentInProgressService } from '../payments/payment-in-progress.service';
+import { RefundSchema } from '../refunds/refund.schema';
+import { RefundsService } from '../refunds/refunds.service';
+import { CancelOrderDto } from './order-cancellation.dto';
+import { Order } from './order.schema';
+import { assertOrderIntegrity, orderConflict, orderIntegrityError } from './order.policy';
+import { OrdersRepository } from './orders.repository';
 
 @Injectable()
 export class CancelOrderService {
@@ -37,6 +34,7 @@ export class CancelOrderService {
     private readonly inProgress: PaymentInProgressService,
   ) {}
 
+  // Người dùng hoặc nhân viên hủy đơn: kiểm tra lý do, quyền sở hữu và chống gửi trùng.
   async cancel(
     actorId: string,
     id: string,
@@ -75,6 +73,7 @@ export class CancelOrderService {
         }),
     );
   }
+  // Hệ thống tự hủy đơn hết hạn giữ hàng.
   async expire(id: string) {
     const target = new Types.ObjectId(validateObjectId(id));
     return this.transactions.run((session) =>
@@ -84,6 +83,7 @@ export class CancelOrderService {
       }),
     );
   }
+  // Phần chung của mọi kiểu hủy: khóa dữ liệu, trả hàng đang giữ, đổi trạng thái đơn và tạo khoản hoàn nếu đã thu tiền.
   private async withinSession(
     target: Types.ObjectId,
     session: ClientSession,
@@ -332,6 +332,7 @@ export class CancelOrderService {
       throw error;
     }
   }
+  // Dựng kết quả hủy đơn, kèm tình trạng hoàn tiền.
   private async result(
     row: Order,
     transactionStatus: string,

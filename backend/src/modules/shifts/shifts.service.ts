@@ -1,30 +1,21 @@
 // Tầng nghiệp vụ (US-24 bước 2, US-25 bước 2): PT tạo, sửa, xem, công bố và hủy ca của chính mình.
 // Mỗi lệnh ghi chạy trong MỘT transaction: khóa lịch S04-G01 (DataGuardsService) → tìm PT → kiểm luật → ghi ca → audit → operation_requests (EN-02).
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import {
-  IdempotencyService,
-  WorkResult,
-} from "../operations/idempotency.service";
-import { Operation } from "../operations/schemas/operation-request.schema";
-import { ShiftSnapshot } from "./schemas/shift-event.schema";
-import { WorkShift } from "./schemas/work-shift.schema";
-import { ShiftIntervalService } from "./shift-interval.service";
-import { ShiftTransitionService } from "./shift-transition.service";
-import {
-  CancelShiftDto,
-  ConfirmShiftDto,
-  CreateShiftDto,
-  ShiftListQueryDto,
-  UpdateShiftDto,
-} from "./shifts.dto";
-import { toShiftResponse } from "./shifts.mapper";
-import { ShiftsRepository, TrainerProfile } from "./shifts.repository";
-import { ShiftDetail, ShiftPage } from "./shifts.types";
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { IdempotencyService, WorkResult } from '../operations/idempotency.service';
+import { Operation } from '../operations/schemas/operation-request.schema';
+import { ShiftSnapshot } from './schemas/shift-event.schema';
+import { WorkShift } from './schemas/work-shift.schema';
+import { ShiftIntervalService } from './shift-interval.service';
+import { ShiftTransitionService } from './shift-transition.service';
+import { CancelShiftDto, ConfirmShiftDto, CreateShiftDto, ShiftListQueryDto, UpdateShiftDto } from './shifts.dto';
+import { toShiftResponse } from './shifts.mapper';
+import { ShiftsRepository, TrainerProfile } from './shifts.repository';
+import { ShiftDetail, ShiftPage } from './shifts.types';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
@@ -428,6 +419,7 @@ export class ShiftsService {
     return trainer;
   }
 
+  // Ca đã chấm công thì không cho sửa hoặc hủy nữa.
   private async assertNoAttendance(
     shiftId: Types.ObjectId,
     session: ClientSession,

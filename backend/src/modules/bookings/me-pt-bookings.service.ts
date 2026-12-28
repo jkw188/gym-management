@@ -2,21 +2,17 @@
 // Chủ thể lấy từ account đang đăng nhập qua MemberOwnerReader (US-17); chủ buổi theo member_id, không theo gói hiện tại.
 // Chỉ đọc, không đổi trạng thái buổi (BOOKED quá giờ vẫn BOOKED – US-27-TC10).
 // US-65 bước 3: mỗi buổi có thêm gợi ý reviewState/reviewId; GET không ghi gì, không khóa.
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { MemberOwnerReader } from "../members/member-owner.reader";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import { MePtBookingsQueryDto } from "./me-pt-bookings.dto";
-import { toMePtBookingItem } from "./me-pt-bookings.mapper";
-import { MePtBookingsRepository } from "./me-pt-bookings.repository";
-import {
-  MePtBookingDetail,
-  MePtBookingPage,
-  ReviewProjection,
-} from "./me-pt-bookings.types";
-import { PT_BOOKING_STATUSES, PtBooking } from "./schemas/pt-booking.schema";
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { MemberOwnerReader } from '../members/member-owner.reader';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { MePtBookingsQueryDto } from './me-pt-bookings.dto';
+import { toMePtBookingItem } from './me-pt-bookings.mapper';
+import { MePtBookingsRepository } from './me-pt-bookings.repository';
+import { MePtBookingDetail, MePtBookingPage, ReviewProjection } from './me-pt-bookings.types';
+import { PT_BOOKING_STATUSES, PtBooking } from './schemas/pt-booking.schema';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 // US-29-F01: chỉ hủy được buổi BOOKED khi còn ít nhất 120 phút trước giờ bắt đầu (đúng 2 giờ vẫn được).

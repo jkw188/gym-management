@@ -1,6 +1,8 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { IconSvg } from "./Icon";
+// Tầng giao diện – thành phần dùng chung: khung hộp thoại của các trang làm việc.
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { IconSvg } from './Icon';
 
+// Khung hộp thoại dùng chung: tiêu đề, nút đóng và phím Esc; đang gửi dữ liệu (busy) thì không cho đóng.
 export function WorkspaceDialog({
   title,
   onClose,

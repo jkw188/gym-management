@@ -1,7 +1,7 @@
 // Tầng dữ liệu (US-17 bước 1): cấu trúc collection payments theo báo cáo mục 4.2.23 – một lần thu tiền cho một transaction.
 // US-17 chỉ ĐỌC method/amount/paid_at; reference và verified_by là thông tin đối chiếu nội bộ (US-17-F04).
-import { Schema, Types } from "mongoose";
-import { fromVndDecimal } from "../../../common/utils/vnd-money";
+import { Schema, Types } from 'mongoose';
+import { fromVndDecimal } from '../../../common/utils/vnd-money';
 
 // US-68 bước 2: thêm VNPAY; allocation_status cho biết khoản thu có được dùng để trả giao dịch không;
 // verified_actor_type: USER = nhân viên xác nhận, SYSTEM = cổng thanh toán xác nhận (không có verified_by).

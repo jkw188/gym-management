@@ -1,30 +1,15 @@
 // Tầng API (US-20 bước 1): Member xem gói đích được phép và xem trước/tạo đề nghị nâng cấp gói của mình.
 // Biết ai gọi qua JwtAuthGuard toàn cục; chỉ MEMBER (FixedPermission); chuyển cho MeUpgradesService, không tự tính tiền.
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  Res,
-} from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiHeader,
-  ApiOkResponse,
-  ApiResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { MeUpgradeDto } from "./me-upgrades.dto";
-import { MeUpgradesService } from "./me-upgrades.service";
+import { Body, Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { MeUpgradeDto } from './me-upgrades.dto';
+import { MeUpgradesService } from './me-upgrades.service';
 
 // US-20-TC02: không token → 401 (Guard); STAFF/ADMIN/TRAINER → 403 (FixedPermission chỉ MEMBER).
 @ApiTags("me-service-upgrades")

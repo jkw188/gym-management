@@ -1,16 +1,10 @@
 // Tầng giao diện – thành phần: ba thẻ ở đầu trang chủ Hội viên (gói Gym, tiến độ gói PT, buổi PT tiếp theo).
 // Chỉ hiển thị dữ liệu server trả về; gói nào còn hiệu lực do server quyết định (timeState).
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import {
-  membershipsApi,
-  type MyMembership,
-} from "../memberships/memberships.api";
-import {
-  ptBookingsApi,
-  type MyPtBooking,
-} from "../pt-bookings/pt-bookings.api";
-import { addDays, vietnamDate, vietnamTime } from "../shifts/shift-time";
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { membershipsApi, type MyMembership } from '../memberships/memberships.api';
+import { ptBookingsApi, type MyPtBooking } from '../pt-bookings/pt-bookings.api';
+import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
 
 const dateLabel = new Intl.DateTimeFormat("vi-VN", {
   day: "2-digit",
@@ -19,6 +13,7 @@ const dateLabel = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
 });
 
+// Thẻ tóm tắt cho hội viên: gói đang dùng và buổi PT sắp tới.
 export function MemberLandingCards() {
   const [memberships, setMemberships] = useState<MyMembership[] | null>(); // undefined = đang tải, null = tải lỗi
   const [booking, setBooking] = useState<MyPtBooking | null>();

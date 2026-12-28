@@ -1,14 +1,8 @@
 // Tầng kiểu dữ liệu (US-29 bước 3): đổi booking (kèm mã/tên Member) thành dữ liệu tra cứu hỗ trợ trả cho Staff/Admin.
 // Chỉ chép field trong hợp đồng; không trả request_key, created_by, cancelled_by hay dữ liệu liên hệ.
 // US-64 bước 3: thêm chi tiết Admin (thông tin hoàn tất, nguồn quota, lịch sử booking_events).
-import { BookingEvent } from "./schemas/booking-event.schema";
-import {
-  AdminPtBookingDetail,
-  AdminPtBookingEvent,
-  AdminQuotaSource,
-  SupportPtBookingItem,
-  SupportPtBookingRow,
-} from "./support-pt-bookings.types";
+import { BookingEvent } from './schemas/booking-event.schema';
+import { AdminPtBookingDetail, AdminPtBookingEvent, AdminQuotaSource, SupportPtBookingItem, SupportPtBookingRow } from './support-pt-bookings.types';
 
 // US-29-TC05: tên PT và địa điểm lấy snapshot lúc đặt (giống lịch riêng US-27), mã/tên Member lấy từ hồ sơ hiện tại.
 export function toSupportPtBookingItem(
@@ -47,6 +41,7 @@ export function toAdminPtBookingDetail(
   };
 }
 
+// Đổi một dòng lịch sử buổi PT thành dữ liệu trả về: ai làm, lý do, trước và sau.
 function toAdminPtBookingEvent(event: BookingEvent): AdminPtBookingEvent {
   return {
     action: event.action,

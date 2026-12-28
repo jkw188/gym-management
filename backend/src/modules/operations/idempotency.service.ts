@@ -1,16 +1,16 @@
 // Tầng nghiệp vụ (EN-02 bước 3): chống xử lý lặp theo Idempotency-Key và tra cứu kết quả lệnh đã commit.
 // Cùng actor + operation + key chỉ có một kết quả; gửi lại thì trả lại kết quả gốc, không ghi thêm.
-import { Injectable } from "@nestjs/common";
-import { ClientSession, MongoServerError } from "mongodb";
-import { Types } from "mongoose";
-import { createHash } from "node:crypto";
-import { ApplicationError } from "../../common/errors/application-error";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { AuthPrincipal } from "../auth/auth.types";
-import { RoleCode } from "../users/schemas/role.schema";
-import { OperationRequestsRepository } from "./operation-requests.repository";
-import { Operation } from "./schemas/operation-request.schema";
-import { ACCESS_POLICY } from "../users/access.policy";
+import { Injectable } from '@nestjs/common';
+import { ClientSession, MongoServerError } from 'mongodb';
+import { Types } from 'mongoose';
+import { createHash } from 'node:crypto';
+import { ApplicationError } from '../../common/errors/application-error';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { AuthPrincipal } from '../auth/auth.types';
+import { RoleCode } from '../users/schemas/role.schema';
+import { OperationRequestsRepository } from './operation-requests.repository';
+import { Operation } from './schemas/operation-request.schema';
+import { ACCESS_POLICY } from '../users/access.policy';
 
 // Lệnh nghiệp vụ cần chống lặp. actorId lấy từ người đang đăng nhập, không nhận từ client (EN-02-F04).
 export interface IdempotentCommand {

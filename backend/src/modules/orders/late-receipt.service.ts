@@ -1,30 +1,24 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession, MongoServerError } from "mongodb";
-import { Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { ReceivingAccountPolicy } from "../../common/utils/receiving-account";
-import {
-  assertPaymentAmount,
-  fromVndDecimal,
-  toVndDecimal,
-} from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { NotificationsService } from "../notifications/notifications.service";
-import { IdempotencyService } from "../operations/idempotency.service";
-import {
-  normalizePaymentIntent,
-  normalizePaymentReview,
-} from "../payments/payment-review.policy";
-import { PaymentInProgressService } from "../payments/payment-in-progress.service";
-import { Payment, PaymentSchema } from "../payments/schemas/payment.schema";
-import { RefundSchema } from "../refunds/refund.schema";
-import { RefundsService } from "../refunds/refunds.service";
-import { LateReceiptDto } from "./order-cancellation.dto";
-import { assertOrderIntegrity, orderIntegrityError } from "./order.policy";
-import { OrdersRepository } from "./orders.repository";
+// Tầng nghiệp vụ: ghi nhận khoản tiền đến muộn, sau khi đơn đã hủy, để hoàn lại cho khách.
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, MongoServerError } from 'mongodb';
+import { Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { ReceivingAccountPolicy } from '../../common/utils/receiving-account';
+import { assertPaymentAmount, fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { normalizePaymentIntent, normalizePaymentReview } from '../payments/payment-review.policy';
+import { PaymentInProgressService } from '../payments/payment-in-progress.service';
+import { Payment, PaymentSchema } from '../payments/schemas/payment.schema';
+import { RefundSchema } from '../refunds/refund.schema';
+import { RefundsService } from '../refunds/refunds.service';
+import { LateReceiptDto } from './order-cancellation.dto';
+import { assertOrderIntegrity, orderIntegrityError } from './order.policy';
+import { OrdersRepository } from './orders.repository';
 
 @Injectable()
 export class LateReceiptService {
@@ -39,6 +33,7 @@ export class LateReceiptService {
     private readonly clock: ServerClock,
     private readonly inProgress: PaymentInProgressService,
   ) {}
+  // Ghi nhận khoản tiền đến sau khi đơn đã hủy và tạo khoản phải hoàn.
   async record(
     actorId: string,
     id: string,
@@ -241,6 +236,7 @@ export class LateReceiptService {
       throw error;
     }
   }
+  // Báo lỗi mã tham chiếu đã dùng, kèm thông tin khoản thu cũ để đối chiếu.
   private async referenceUsed(
     payment: Payment,
     target: Types.ObjectId,

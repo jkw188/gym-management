@@ -1,20 +1,9 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  HttpException,
-  NotFoundException,
-  UnauthorizedException,
-} from "@nestjs/common";
+import { BadRequestException, ForbiddenException, HttpException, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { Types } from "mongoose";
 import { ApplicationError } from "../src/common/errors/application-error";
 import { mapError } from "../src/common/http/http-error.filter";
 import { PasswordService } from "../src/common/security/password.service";
-import {
-  normalizeEmail,
-  normalizeFullName,
-  normalizePhone,
-  validateObjectId,
-} from "../src/common/utils/normalization";
+import { normalizeEmail, normalizeFullName, normalizePhone, validateObjectId } from "../src/common/utils/normalization";
 import { readConfiguration } from "../src/config/configuration";
 import { mapAccount } from "../src/modules/users/account.mapper";
 

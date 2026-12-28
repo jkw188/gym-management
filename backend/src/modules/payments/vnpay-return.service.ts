@@ -1,13 +1,13 @@
 // Tầng nghiệp vụ – US-68 bước 7: Return URL VNPAY (trình duyệt Member quay về). Return KHÔNG quyết định đã thu (spec F04):
 // chỉ tìm attempt, nhờ QUERYDR hỏi cổng (đường server-to-server) rồi trả địa chỉ trang kết quả frontend để redirect.
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { ApplicationError } from "../../common/errors/application-error";
-import { PaymentAttemptsRepository } from "./payment-attempts.repository";
-import { OPEN_ATTEMPT_STATUSES } from "./schemas/payment-attempt.schema";
-import { VnpayConfig } from "./vnpay.config";
-import { VnpayReconcileService } from "./vnpay-reconcile.service";
-import { verifyQuery } from "./vnpay-signer";
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ApplicationError } from '../../common/errors/application-error';
+import { PaymentAttemptsRepository } from './payment-attempts.repository';
+import { OPEN_ATTEMPT_STATUSES } from './schemas/payment-attempt.schema';
+import { VnpayConfig } from './vnpay.config';
+import { VnpayReconcileService } from './vnpay-reconcile.service';
+import { verifyQuery } from './vnpay-signer';
 
 @Injectable()
 export class VnpayReturnService {

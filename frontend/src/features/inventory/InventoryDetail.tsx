@@ -1,30 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { FilterBar } from "../../components/FilterBar";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { Link, useLocation } from "react-router-dom";
-import { stockDate } from "../stock/stock-receipts.api";
-import {
-  inventoryApi,
-  inventoryError,
-  inventoryNumber,
-  inventoryState,
-  type InventoryBalance,
-  type Movement,
-  type MovementPage,
-  type MovementQuery,
-} from "./inventory.api";
+// Tầng giao diện: hộp chi tiết tồn kho của một sản phẩm và lịch sử biến động.
+import { useEffect, useState, type FormEvent } from 'react';
+import { FilterBar } from '../../components/FilterBar';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { Link, useLocation } from 'react-router-dom';
+import { stockDate } from '../stock/stock-receipts.api';
+import { inventoryApi, inventoryError, inventoryNumber, inventoryState, type InventoryBalance, type Movement, type MovementPage, type MovementQuery } from './inventory.api';
 
 export const MOVEMENT_KINDS: ReadonlyArray<readonly [string, string]> = [
   ["RECEIPT_POST", "Nhập kho"],
@@ -47,6 +31,7 @@ export function formatDelta(value: number): string {
   return inventoryNumber(value);
 }
 
+// Hộp chi tiết tồn kho của một sản phẩm.
 export function InventoryDetail({
   productId,
   revision,
@@ -304,6 +289,7 @@ export function InventoryDetail({
   );
 }
 
+// Hộp chi tiết một lần biến động kho, có liên kết tới phiếu gốc.
 export function MovementDetailDialog({
   id,
   onClose,

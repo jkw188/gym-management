@@ -1,17 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { ApiError, apiClient } from "../../api/client";
-import {
-  paymentsApi,
-  type PaymentReviewInput,
-  type PaymentSettlementResult,
-} from "./payments.api";
-import { money, paymentError, timestamp } from "./payments-format";
-import { InvoiceDetails, SettlementSummary } from "./InvoiceDetails";
+// Tầng giao diện: bước xác nhận thu tiền sau khi đã đối chiếu.
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, apiClient } from '../../api/client';
+import { paymentsApi, type PaymentReviewInput, type PaymentSettlementResult } from './payments.api';
+import { money, paymentError, timestamp } from './payments-format';
+import { InvoiceDetails, SettlementSummary } from './InvoiceDetails';
 
 interface PaymentCommand {
   key: string;
   input: PaymentReviewInput;
 }
+// Đọc lại lệnh thu tiền chưa rõ kết quả đã lưu trong trình duyệt, để không thu trùng.
 function recover(storageKey: string): PaymentCommand | null {
   try {
     const value: unknown = JSON.parse(
@@ -48,6 +46,7 @@ function recover(storageKey: string): PaymentCommand | null {
   }
 }
 
+// Nút xác nhận thu tiền và phần xử lý kết quả, lỗi, mất mạng.
 export function PaymentConfirmation({
   transactionId,
   input,

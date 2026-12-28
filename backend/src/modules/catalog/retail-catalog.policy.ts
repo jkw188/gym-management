@@ -1,4 +1,5 @@
-import { ApplicationError } from "../../common/errors/application-error";
+// Tầng nghiệp vụ – luật nhỏ dùng chung: chuẩn hóa tên danh mục, mã SKU, đường dẫn ảnh và trạng thái bán.
+import { ApplicationError } from '../../common/errors/application-error';
 
 export const RETAIL_STATUSES = ["ACTIVE", "INACTIVE"] as const;
 export type RetailStatus = (typeof RETAIL_STATUSES)[number];
@@ -25,6 +26,7 @@ export function safeRetailImage(value: string): boolean {
   }
 }
 
+// Báo lỗi nếu địa chỉ ảnh không phải HTTPS hợp lệ.
 export function assertRetailImage(value: string | null | undefined): void {
   if (value && !safeRetailImage(value))
     throw new ApplicationError(
@@ -34,6 +36,7 @@ export function assertRetailImage(value: string | null | undefined): void {
     );
 }
 
+// Báo lỗi nếu danh mục đang ngừng bán.
 export function assertCategoryActive(status: RetailStatus): void {
   if (status !== "ACTIVE")
     throw new ApplicationError(

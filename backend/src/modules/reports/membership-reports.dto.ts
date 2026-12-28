@@ -1,18 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsISO8601,
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
+// Tầng kiểm tra dữ liệu: thời điểm, bộ lọc và phân trang của báo cáo hội viên.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsISO8601, IsIn, IsInt, IsMongoId, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
 
 export class MembershipReportTimeDto {
   @ApiPropertyOptional({

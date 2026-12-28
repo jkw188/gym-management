@@ -1,19 +1,13 @@
-import { formatDay } from "../../utils/day";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { apiClient, ApiError } from "../../api/client";
-import { vietnamDate } from "../shifts/shift-time";
-import {
-  salesApi,
-  type PendingSales,
-  type SaleDetail,
-  type SaleInput,
-  type SalePlan,
-  type SalePreview,
-} from "./sales.api";
-import { Icon } from "../../components/Icon";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { formatVnd } from "../../utils/money";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
+// Tầng giao diện: nhân viên đăng ký gói mới cho hội viên tại quầy.
+import { formatDay } from '../../utils/day';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { apiClient, ApiError } from '../../api/client';
+import { vietnamDate } from '../shifts/shift-time';
+import { salesApi, type PendingSales, type SaleDetail, type SaleInput, type SalePlan, type SalePreview } from './sales.api';
+import { Icon } from '../../components/Icon';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { formatVnd } from '../../utils/money';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 
 type Command =
   | { type: "create"; key: string; input: SaleInput }
@@ -34,6 +28,7 @@ const blockingText: Record<string, string> = {
     "Hội viên có giao dịch chờ cùng loại. Hãy mở và xử lý giao dịch chờ.",
 };
 
+// Đọc lại lệnh bán gói chưa rõ kết quả đã lưu trong trình duyệt, đúng hội viên này mới dùng.
 function recoverCommand(storageKey: string, memberId: string): Command | null {
   try {
     const value = JSON.parse(
@@ -61,6 +56,7 @@ function recoverCommand(storageKey: string, memberId: string): Command | null {
   return null;
 }
 
+// Khu đăng ký gói trong trang hội viên, gồm nút mở và phần đăng ký.
 export function ServiceSalePanel({
   memberId,
   heading,
@@ -105,6 +101,7 @@ export function ServiceSalePanel({
   );
 }
 
+// Các bước đăng ký gói: chọn gói, xem trước, tạo giao dịch, thu tiền.
 function SaleWizard({
   memberId,
   onUpdated,

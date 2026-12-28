@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
-import { Icon, type IconName } from "../../components/Icon";
+// Tầng giao diện: hàng ô số liệu dùng chung cho các trang báo cáo.
+import type { ReactNode } from 'react';
+import { Icon, type IconName } from '../../components/Icon';
 
+// Hàng ô số liệu ở đầu trang báo cáo.
 export function ReportMetrics({
   label,
   metrics,

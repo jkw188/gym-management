@@ -1,27 +1,12 @@
 // Tầng API (US-40 bước 2): Member xem giỏ, thêm, đặt số lượng và xóa dòng giỏ của chính mình.
 // Người gọi lấy từ phiên đăng nhập (JwtAuthGuard toàn cục); FixedPermission chặn PT/Staff/Admin bằng 403 (US-40-TC02).
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Header,
-  Param,
-  Post,
-  Put,
-  Query,
-} from "@nestjs/common";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import {
-  AddCartItemDto,
-  CartItemParamDto,
-  RemoveCartItemQueryDto,
-  SetCartItemDto,
-} from "./cart.dto";
-import { CartService } from "./cart.service";
+import { Body, Controller, Delete, Get, Header, Param, Post, Put, Query } from '@nestjs/common';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { AddCartItemDto, CartItemParamDto, RemoveCartItemQueryDto, SetCartItemDto } from './cart.dto';
+import { CartService } from './cart.service';
 
 @Controller("me/cart")
 export class CartController {
@@ -46,6 +31,7 @@ export class CartController {
     return this.cart.addItem(user.id, key, dto);
   }
 
+  // Đặt số lượng một sản phẩm trong giỏ của chính mình.
   @Put("items/:productId")
   @FixedPermission("cart.writeOwn")
   set(
@@ -57,6 +43,7 @@ export class CartController {
     return this.cart.setItem(user.id, key, params.productId, dto);
   }
 
+  // Bỏ một sản phẩm khỏi giỏ của chính mình.
   @Delete("items/:productId")
   @FixedPermission("cart.writeOwn")
   remove(

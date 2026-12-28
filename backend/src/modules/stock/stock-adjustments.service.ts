@@ -1,43 +1,23 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession, Filter } from "mongodb";
-import { Types } from "mongoose";
-import Decimal from "decimal.js";
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import {
-  addCalendarDays,
-  assertBusinessDate,
-  ServerClock,
-} from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import {
-  addVnd,
-  fromVndDecimal,
-  normalizeVnd,
-  toVndDecimal,
-} from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { RetailProduct } from "../catalog/retail-catalog.schema";
-import {
-  InventoryWriter,
-  inventoryIntegrityError,
-  LockedBalance,
-  STOCK_MAX,
-  validBalance,
-} from "../inventory/inventory-writer";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import {
-  CreateAdjustmentDto,
-  UpdateAdjustmentDto,
-} from "./stock-adjustments.dto";
-import { stockDocumentHeader } from "./stock-documents.service";
-import { PostReceiptDto, ReceiptQueryDto } from "./stock-receipts.dto";
-import { literalStockQuery, StockRepository } from "./stock.repository";
-import { StockDocument, StockDocumentItem } from "./stock.schema";
+// Tầng nghiệp vụ: luật lập và ghi sổ phiếu điều chỉnh kho.
+import { Injectable } from '@nestjs/common';
+import { ClientSession, Filter } from 'mongodb';
+import { Types } from 'mongoose';
+import Decimal from 'decimal.js';
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { addCalendarDays, assertBusinessDate, ServerClock } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { addVnd, fromVndDecimal, normalizeVnd, toVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { RetailProduct } from '../catalog/retail-catalog.schema';
+import { InventoryWriter, inventoryIntegrityError, LockedBalance, STOCK_MAX, validBalance } from '../inventory/inventory-writer';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { CreateAdjustmentDto, UpdateAdjustmentDto } from './stock-adjustments.dto';
+import { stockDocumentHeader } from './stock-documents.service';
+import { PostReceiptDto, ReceiptQueryDto } from './stock-receipts.dto';
+import { literalStockQuery, StockRepository } from './stock.repository';
+import { StockDocument, StockDocumentItem } from './stock.schema';
 
 const idOf = (id: string) => new Types.ObjectId(validateObjectId(id));
 const missing = () =>
@@ -73,6 +53,7 @@ export class StockAdjustmentsService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Danh sách phiếu điều chỉnh trong khoảng ngày, mặc định 30 ngày gần nhất.
   async list(query: ReceiptQueryDto) {
     const to = assertBusinessDate(query.toDate ?? this.clock.today());
     const from = assertBusinessDate(query.fromDate ?? addCalendarDays(to, -29));
@@ -109,6 +90,7 @@ export class StockAdjustmentsService {
       return { ...page, items: page.items.map(stockDocumentHeader) };
     });
   }
+  // Chi tiết phiếu kèm lịch sử thao tác.
   async detail(id: string) {
     const target = idOf(id);
     return this.transactions.run(async (session) => {
@@ -134,6 +116,7 @@ export class StockAdjustmentsService {
       };
     });
   }
+  // Ghép các dòng phiếu với sản phẩm và tồn kho hiện tại để hiển thị.
   private async mapDetail(row: StockDocument, session: ClientSession) {
     const items = [];
     for (const line of await this.repository.lines(row._id, session)) {
@@ -207,6 +190,7 @@ export class StockAdjustmentsService {
       movementIds: movements.map((item) => item.id),
     };
   }
+  // Tạo hoặc sửa phiếu nháp: có id là sửa. Phiếu đã ghi sổ thì không sửa được.
   async save(
     actorId: string,
     input: CreateAdjustmentDto | UpdateAdjustmentDto,
@@ -360,6 +344,7 @@ export class StockAdjustmentsService {
       },
     );
   }
+  // Ghi sổ phiếu: khóa dữ liệu, kiểm tra tồn kho còn khớp rồi mới thay đổi tồn kho.
   async post(actorId: string, id: string, input: PostReceiptDto, key: string) {
     const target = idOf(id),
       operation = "STOCK_ADJUST_POST" as const;
@@ -519,6 +504,7 @@ export class StockAdjustmentsService {
       throw error;
     }
   }
+  // Dựng kết quả sau khi ghi sổ, kèm mã các dòng biến động kho.
   private async postedResult(row: StockDocument, session: ClientSession) {
     return {
       id: String(row._id),
@@ -535,6 +521,7 @@ export class StockAdjustmentsService {
       ),
     };
   }
+  // Kiểm tra lý do, nguồn và danh sách sản phẩm trước khi lưu.
   private normalize(input: CreateAdjustmentDto | UpdateAdjustmentDto) {
     if (
       typeof input.reason !== "string" ||

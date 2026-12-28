@@ -1,11 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Model, Types } from "mongoose";
-import { Member } from "../members/schemas/member.schema";
-import { Invoice } from "./schemas/invoice.schema";
-import { Payment } from "./schemas/payment.schema";
-import { Transaction } from "./schemas/transaction.schema";
+// Tầng dữ liệu: ghi khoản thu, hóa đơn và chuyển giao dịch sang đã hoàn tất.
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Model, Types } from 'mongoose';
+import { Member } from '../members/schemas/member.schema';
+import { Invoice } from './schemas/invoice.schema';
+import { Payment } from './schemas/payment.schema';
+import { Transaction } from './schemas/transaction.schema';
 
 @Injectable()
 export class SettlementRepository {
@@ -17,6 +18,7 @@ export class SettlementRepository {
     private readonly transactions: Model<Transaction>,
   ) {}
 
+  // Đọc hội viên trong transaction, để in hóa đơn và gửi thông báo.
   member(id: Types.ObjectId, session: ClientSession) {
     return this.members
       .findById(id, {
@@ -40,6 +42,7 @@ export class SettlementRepository {
   insertInvoice(invoice: Invoice, session: ClientSession) {
     return this.invoices.create([invoice], { session });
   }
+  // Chuyển giao dịch sang SETTLED, chỉ khi còn PENDING và version chưa đổi.
   settle(
     id: Types.ObjectId,
     version: number,
@@ -55,6 +58,7 @@ export class SettlementRepository {
       { session, runValidators: true },
     );
   }
+  // Đọc một hóa đơn theo mã.
   invoice(id: Types.ObjectId) {
     return this.invoices
       .findById(id, {

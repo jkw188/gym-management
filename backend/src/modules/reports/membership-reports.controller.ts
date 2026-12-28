@@ -1,26 +1,16 @@
-import { Controller, Get, Header, Param, Query } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiOkResponse,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-  SchemaObject,
-} from "@nestjs/swagger";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { FixedPermission } from "../users/access.policy";
-import {
-  MembershipMembersQueryDto,
-  MembershipReportIdDto,
-  MembershipReportTimeDto,
-  MembershipSummaryQueryDto,
-} from "./membership-reports.dto";
-import { MembershipReportsService } from "./membership-reports.service";
+// Tầng API: báo cáo hội viên – tổng hợp, danh sách và chi tiết một hội viên.
+import { Controller, Get, Header, Param, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiResponse, ApiTags, SchemaObject } from '@nestjs/swagger';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { FixedPermission } from '../users/access.policy';
+import { MembershipMembersQueryDto, MembershipReportIdDto, MembershipReportTimeDto, MembershipSummaryQueryDto } from './membership-reports.dto';
+import { MembershipReportsService } from './membership-reports.service';
 
 const number: SchemaObject = { type: "number", nullable: true, minimum: 0 };
 const string: SchemaObject = { type: "string", nullable: true };
 const timestamp: SchemaObject = { ...string, format: "date-time" };
 const codes: SchemaObject = { type: "array", items: { type: "string" } };
+// Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
 const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
   type: "object",
   required: Object.keys(properties),
@@ -95,6 +85,7 @@ const source = object({
 @FixedPermission("reports.memberships.read")
 export class MembershipReportsController {
   constructor(private readonly reports: MembershipReportsService) {}
+  // Số tổng hợp hội viên có và không có gói hiệu lực.
   @Get("summary")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
@@ -107,6 +98,7 @@ export class MembershipReportsController {
     return this.reports.summary(query);
   }
 
+  // Danh sách hội viên trong báo cáo.
   @Get("members")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
@@ -128,6 +120,7 @@ export class MembershipReportsController {
     return this.reports.members(query);
   }
 
+  // Các gói làm căn cứ tính cho một hội viên.
   @Get("members/:id")
   @Header("Cache-Control", "no-store")
   @ApiOperation({

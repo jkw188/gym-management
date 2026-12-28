@@ -1,5 +1,6 @@
-import { apiClient } from "../../api/client";
-import type { StockPage } from "../stock/stock-receipts.api";
+// Tầng giao diện – gọi API: tồn kho và lịch sử biến động kho.
+import { apiClient } from '../../api/client';
+import type { StockPage } from '../stock/stock-receipts.api';
 
 export interface InventoryBalance {
   productId: string;

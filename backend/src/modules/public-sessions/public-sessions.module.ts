@@ -1,18 +1,18 @@
 // Cấu hình NestJS (US-26 bước 1, 2): module lịch lớp miễn phí công khai, khai báo model public_sessions,
 // controller public US-26 và quản trị US-66 dùng chung nguồn public_sessions.
-import { Module } from "@nestjs/common";
-import { MongooseModule } from "@nestjs/mongoose";
-import { ShiftsModule } from "../shifts/shifts.module";
-import { PublicSessionQueryService } from "./public-session-query.service";
-import { PublicSessionsController } from "./public-sessions.controller";
-import { PublicSessionsRepository } from "./public-sessions.repository";
-import { PublicSessionSchema } from "./schemas/public-session.schema";
-import { TransactionModule } from "../../infrastructure/transaction/transaction.module";
-import { OperationsModule } from "../operations/operations.module";
-import { AdminPublicSessionsController } from "./admin-public-sessions.controller";
-import { AdminPublicSessionsRepository } from "./admin-public-sessions.repository";
-import { AdminPublicSessionsService } from "./admin-public-sessions.service";
-import { PublicSessionEventSchema } from "./schemas/public-session-event.schema";
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { ShiftsModule } from '../shifts/shifts.module';
+import { PublicSessionQueryService } from './public-session-query.service';
+import { PublicSessionsController } from './public-sessions.controller';
+import { PublicSessionsRepository } from './public-sessions.repository';
+import { PublicSessionSchema } from './schemas/public-session.schema';
+import { TransactionModule } from '../../infrastructure/transaction/transaction.module';
+import { OperationsModule } from '../operations/operations.module';
+import { AdminPublicSessionsController } from './admin-public-sessions.controller';
+import { AdminPublicSessionsRepository } from './admin-public-sessions.repository';
+import { AdminPublicSessionsService } from './admin-public-sessions.service';
+import { PublicSessionEventSchema } from './schemas/public-session-event.schema';
 
 @Module({
   imports: [

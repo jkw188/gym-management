@@ -1,13 +1,8 @@
 // Tầng kiểu dữ liệu (EN-03 bước 1): đổi document notifications thành dữ liệu trả về client theo allowlist.
 // Chỉ lấy các field công khai; không trả member_id, transaction_id hay danh sách người nhận.
-import { NotificationRecipient } from "./schemas/notification-recipient.schema";
-import { Notification } from "./schemas/notification.schema";
-import {
-  InboxDetail,
-  InboxItem,
-  NotificationCreatedPayload,
-  NotificationItem,
-} from "./notifications.types";
+import { NotificationRecipient } from './schemas/notification-recipient.schema';
+import { Notification } from './schemas/notification.schema';
+import { InboxDetail, InboxItem, NotificationCreatedPayload, NotificationItem } from './notifications.types';
 
 // Nội dung worker gửi qua socket (EN-03 bước 2, sự kiện notification.created).
 export function toCreatedPayload(
@@ -23,6 +18,7 @@ export function toCreatedPayload(
   };
 }
 
+// Đổi thông báo thành dữ liệu gửi qua socket và đồng bộ.
 export function toNotificationItem(
   notification: Notification,
 ): NotificationItem {
@@ -63,6 +59,7 @@ function recipientState(recipient: NotificationRecipient): {
   };
 }
 
+// Đổi thông báo thành một dòng trong hộp thư, chỉ kèm đoạn đầu nội dung.
 export function toInboxItem(
   notification: Notification,
   recipient: NotificationRecipient,

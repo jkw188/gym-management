@@ -1,22 +1,10 @@
 import { MemoryRouter } from "react-router-dom";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiClient } from "../../api/client";
 import type { AuthSnapshot } from "../auth/auth.types";
-import {
-  paymentsApi,
-  type TransactionDetail,
-  type TransactionItem,
-} from "./payments.api";
+import { paymentsApi, type TransactionDetail, type TransactionItem } from "./payments.api";
 import { PaymentReviewForm } from "./PaymentReviewForm";
 import { TransactionsPage } from "./TransactionsPage";
 import App from "../../App";

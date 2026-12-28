@@ -1,14 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  DataGuardsService,
-  DataGuardTargets,
-} from "../../infrastructure/transaction/data-guards.service";
-import { PlanListQueryDto } from "./plans.dto";
-import { mapPlan } from "./plans.mapper";
-import { PlansRepository } from "./plans.repository";
-import { planId } from "./plans.service";
+// Tầng nghiệp vụ (chỉ đọc): cung cấp danh mục gói đang bán cho trang công khai và phần bán gói.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { ApplicationError } from '../../common/errors/application-error';
+import { DataGuardsService, DataGuardTargets } from '../../infrastructure/transaction/data-guards.service';
+import { PlanListQueryDto } from './plans.dto';
+import { mapPlan } from './plans.mapper';
+import { PlansRepository } from './plans.repository';
+import { planId } from './plans.service';
 
 @Injectable()
 export class PlanReaderService {

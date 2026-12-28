@@ -1,6 +1,7 @@
-import { Injectable } from "@nestjs/common";
-import * as argon2 from "argon2";
-import { ApplicationError, invalidField } from "../errors/application-error";
+// Phần dùng chung – bảo mật: kiểm tra độ dài, băm mật khẩu và so mật khẩu người dùng nhập với bản băm.
+import { Injectable } from '@nestjs/common';
+import * as argon2 from 'argon2';
+import { ApplicationError, invalidField } from '../errors/application-error';
 
 @Injectable()
 export class PasswordService {
@@ -16,6 +17,7 @@ export class PasswordService {
     }
   }
 
+  // Băm mật khẩu bằng argon2id trước khi lưu, nên trong database không có mật khẩu thật.
   async hash(password: string): Promise<string> {
     this.validate(password);
     return argon2.hash(password, {
@@ -26,6 +28,7 @@ export class PasswordService {
     });
   }
 
+  // So mật khẩu người dùng nhập với bản băm đã lưu; có lỗi gì cũng coi là sai.
   async verify(hash: string, password: string): Promise<boolean> {
     try {
       this.validate(password);

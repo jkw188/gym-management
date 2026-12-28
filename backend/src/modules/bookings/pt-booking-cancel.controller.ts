@@ -1,13 +1,13 @@
 // Tầng API (US-29 bước 3): hai đường hủy buổi PT dùng CHUNG CancelBookingService.
 // POST /api/me/pt-bookings/:id/cancel – Member tự hủy (ptBookings.cancelOwn); POST /api/pt-bookings/:id/cancel – Staff/Admin hủy hỗ trợ (ptBookings.cancelSupport).
 // Người gọi lấy từ phiên đăng nhập (JwtAuthGuard toàn cục); FixedPermission chặn sai vai trò bằng 403 trước khi vào service.
-import { Body, Controller, HttpCode, Param, Post } from "@nestjs/common";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { CancelPtBookingDto } from "./booking.dto";
-import { CancelBookingService } from "./cancel-booking.service";
+import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { CancelPtBookingDto } from './booking.dto';
+import { CancelBookingService } from './cancel-booking.service';
 
 @Controller()
 export class PtBookingCancelController {

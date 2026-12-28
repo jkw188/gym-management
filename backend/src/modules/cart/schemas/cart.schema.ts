@@ -1,6 +1,6 @@
 // Tầng dữ liệu (US-40 bước 1): cấu trúc collection carts, mỗi document là một dòng giỏ của một Member cho một sản phẩm.
 // Giỏ không lưu giá hay tổng tiền: giá luôn đọc lại từ products lúc GET (US-40-F04, US-40-TC07).
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 // US-40-F02: mỗi dòng có số lượng 1–999.
 export const CART_QUANTITY_MIN = 1;

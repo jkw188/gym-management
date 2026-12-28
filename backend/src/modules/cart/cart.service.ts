@@ -1,29 +1,20 @@
 // Tầng nghiệp vụ (US-40 bước 2): toàn bộ luật giỏ hàng của Member – xem giỏ, thêm, đặt số lượng, xóa dòng.
 // Lệnh ghi: kiểm chủ giỏ → Idempotency-Key (EN-02) → khóa catalog_state rồi members (S05-C01) → CAS version cart_states
 // → kiểm bán/tồn/tổng → ghi dòng + version + operation_requests trong MỘT transaction. Giỏ KHÔNG giữ tồn (US-40-F03).
-import { Injectable } from "@nestjs/common";
-import Decimal from "decimal.js";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { VND_MAX } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { IdempotencyService } from "../operations/idempotency.service";
-import { Operation } from "../operations/schemas/operation-request.schema";
-import { CartOwnerResolver } from "./cart-owner.resolver";
-import { CartRepository } from "./cart.repository";
-import {
-  CartCategoryRow,
-  CartInventoryRow,
-  CartItemResponse,
-  CartLineReason,
-  CartLineRow,
-  CartProductRow,
-  CartResponse,
-  CartTotalsState,
-} from "./cart.types";
-import { CART_QUANTITY_MAX } from "./schemas/cart.schema";
+import { Injectable } from '@nestjs/common';
+import Decimal from 'decimal.js';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { VND_MAX } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { Operation } from '../operations/schemas/operation-request.schema';
+import { CartOwnerResolver } from './cart-owner.resolver';
+import { CartRepository } from './cart.repository';
+import { CartCategoryRow, CartInventoryRow, CartItemResponse, CartLineReason, CartLineRow, CartProductRow, CartResponse, CartTotalsState } from './cart.types';
+import { CART_QUANTITY_MAX } from './schemas/cart.schema';
 
 // US-40-F02: tối đa 100 SKU mỗi giỏ.
 const CART_LINES_MAX = 100;

@@ -1,17 +1,12 @@
 // Tầng dữ liệu (US-24 bước 2, US-25 bước 2): nơi duy nhất đọc/ghi work_shifts, shift_events
 // và đọc hồ sơ PT (trainers), lịch đặt PT (pt_bookings) phục vụ ca. Khóa lịch schedule_guards do DataGuardsService lấy (US-28-G02).
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { ShiftEvent, ShiftSnapshot } from "./schemas/shift-event.schema";
-import { WorkShift } from "./schemas/work-shift.schema";
-import {
-  DateRange,
-  ShiftAction,
-  ShiftStatus,
-  ValidDraft,
-} from "./shifts.types";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { ShiftEvent, ShiftSnapshot } from './schemas/shift-event.schema';
+import { WorkShift } from './schemas/work-shift.schema';
+import { DateRange, ShiftAction, ShiftStatus, ValidDraft } from './shifts.types';
 
 // Hồ sơ PT theo mục 4.2.8. US-23 (của bạn cùng nhóm) sở hữu collection này; ở đây chỉ đọc.
 export interface TrainerProfile {
@@ -153,6 +148,7 @@ export class ShiftsRepository {
     return (await this.countBookedReferences(shiftId, session)) > 0;
   }
 
+  // Ca này đã có chấm công chưa.
   async hasAttendance(
     shiftId: Types.ObjectId,
     session: ClientSession,
@@ -238,6 +234,7 @@ export class ShiftsRepository {
       .exec();
   }
 
+  // Lưu ca mới của PT.
   async insertShift(
     trainerId: Types.ObjectId,
     draft: ValidDraft,

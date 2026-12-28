@@ -1,24 +1,12 @@
 import { StrictMode } from "react";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ApiError, apiClient } from "../../api/client";
 import { AuthProvider } from "../auth/AuthProvider";
 import { AccountRoleDialog } from "./AccountRoleDialog";
 import { UsersPage } from "./UsersPage";
-import {
-  usersApi,
-  type AccessRole,
-  type ChangeStatusResult,
-  type UserAccount,
-} from "./users.api";
+import { usersApi, type AccessRole, type ChangeStatusResult, type UserAccount } from "./users.api";
 
 const account: UserAccount = {
   id: "a".repeat(24),
@@ -201,12 +189,14 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
       show();
       await fill();
       fireEvent.click(submitButton());
-      // ROLE_IN_USE hiện câu dễ hiểu thay cho câu của backend, vẫn kèm mã tra cứu.
+      // ROLE_IN_USE hiện câu dễ hiểu thay cho câu của backend và không kèm mã tra cứu; các lỗi khác vẫn kèm mã.
       const expectedText =
         code === "ROLE_IN_USE"
           ? "đang gắn với hồ sơ hội viên hoặc hồ sơ PT"
-          : code;
-      await screen.findByText(new RegExp(`${expectedText}.*request-us08`));
+          : `${code}.*request-us08`;
+      await screen.findByText(new RegExp(expectedText));
+      if (code === "ROLE_IN_USE")
+        expect(screen.queryByText(/request-us08/)).toBeNull();
       expect(submitButton().disabled).toBe(true);
       expect(
         (screen.getByLabelText("Vai trò đích *") as HTMLSelectElement).value,

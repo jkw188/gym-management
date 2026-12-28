@@ -3,37 +3,27 @@
 // Bước 6: tiền muộn/thừa → payment UNAPPLIED + nghĩa vụ hoàn + case đối soát (F07, F08).
 // Bước 7: QUERYDR dùng chung apply; ghi lịch đối soát backoff sau mỗi lần hỏi cổng.
 // Bước 8: thêm RENEW/UPGRADE (settle gói) và đơn WEBSITE (settle bán lẻ US-45); tiền sau hạn quote/giữ hàng là tiền muộn.
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { ClientSession, MongoServerError } from "mongodb";
-import { Types } from "mongoose";
-import { ServerClock } from "../../common/utils/business-date";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import {
-  CallbackResult,
-  GatewayOutcome,
-  GatewayReceipt,
-} from "./gateway-callback.types";
-import {
-  AttemptOutcomeUpdate,
-  PaymentAttemptsRepository,
-} from "./payment-attempts.repository";
-import { PaymentsQueryRepository } from "./payments-query.repository";
-import { ReconciliationCasesRepository } from "./reconciliation-cases.repository";
-import {
-  OPEN_ATTEMPT_STATUSES,
-  PaymentAttempt,
-} from "./schemas/payment-attempt.schema";
-import { SettlementRepository } from "./settlement.repository";
-import { SettlementService } from "./settlement.service";
-import { toUnappliedPayment, VerifiedPayment } from "./settlement.types";
-import { RefundsService } from "../refunds/refunds.service";
-import { OrdersRepository } from "../orders/orders.repository";
-import { RetailSettlementService } from "../orders/retail-settlement.service";
-import { VnpaySourceService } from "./vnpay-source.service";
-import { VnpayConfig } from "./vnpay.config";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ClientSession, MongoServerError } from 'mongodb';
+import { Types } from 'mongoose';
+import { ServerClock } from '../../common/utils/business-date';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { CallbackResult, GatewayOutcome, GatewayReceipt } from './gateway-callback.types';
+import { AttemptOutcomeUpdate, PaymentAttemptsRepository } from './payment-attempts.repository';
+import { PaymentsQueryRepository } from './payments-query.repository';
+import { ReconciliationCasesRepository } from './reconciliation-cases.repository';
+import { OPEN_ATTEMPT_STATUSES, PaymentAttempt } from './schemas/payment-attempt.schema';
+import { SettlementRepository } from './settlement.repository';
+import { SettlementService } from './settlement.service';
+import { toUnappliedPayment, VerifiedPayment } from './settlement.types';
+import { RefundsService } from '../refunds/refunds.service';
+import { OrdersRepository } from '../orders/orders.repository';
+import { RetailSettlementService } from '../orders/retail-settlement.service';
+import { VnpaySourceService } from './vnpay-source.service';
+import { VnpayConfig } from './vnpay.config';
 
 // Spec D07 (1.4-kit): mã vnp_ResponseCode là thất bại CHẮC CHẮN (không có tiền), chỉ khi đi kèm TransactionStatus 02.
 // Mã khác (07 nghi ngờ, 99…) là UNKNOWN.
@@ -170,6 +160,7 @@ export class GatewayCallbackService {
     await this.markAttempt(attempt, update, session);
   }
 
+  // Áp kết quả cổng thanh toán vào giao dịch: khóa dữ liệu, kiểm tra trùng và số tiền rồi mới ghi nhận.
   private async applyWithinSession(
     session: ClientSession,
     vnpay: VnpayConfig,
@@ -349,6 +340,7 @@ export class GatewayCallbackService {
     );
   }
 
+  // Kết quả chưa rõ thì hẹn giờ để hệ thống hỏi lại cổng thanh toán.
   private async scheduleReconcile(
     attempt: PaymentAttempt,
     status: "PENDING" | "UNKNOWN",
@@ -366,6 +358,7 @@ export class GatewayCallbackService {
     );
   }
 
+  // Cập nhật kết quả một lần thanh toán, chỉ khi version chưa đổi.
   private async markAttempt(
     attempt: PaymentAttempt,
     update: AttemptOutcomeUpdate,

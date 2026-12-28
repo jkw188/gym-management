@@ -2,31 +2,20 @@
 // và xác nhận OTP để đặt mật khẩu mới theo F06.
 // Mọi trường hợp đều trả cùng một phản hồi 202 để không lộ account có tồn tại, bị khóa hay không có email.
 // Thư chứa OTP chỉ được gửi SAU khi transaction đã commit và SAU khi phản hồi 202 đã sẵn sàng (bước 2).
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { Types } from "mongoose";
-import { randomBytes } from "node:crypto";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import {
-  hashChallenge,
-  hashesMatch,
-  hmacHex,
-  newOtp,
-} from "../../common/security/otp";
-import { PasswordService } from "../../common/security/password.service";
-import {
-  normalizeEmail,
-  normalizePhone,
-} from "../../common/utils/normalization";
-import { Account } from "../users/schemas/account.schema";
-import { UsersRepository } from "../users/users.repository";
-import { PasswordResetLimiter } from "./password-reset-limiter.service";
-import { PasswordResetMailer } from "./password-reset-mailer.service";
-import { PasswordResetsRepository } from "./password-resets.repository";
-import { PasswordReset } from "./schemas/password-reset.schema";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Types } from 'mongoose';
+import { randomBytes } from 'node:crypto';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { hashChallenge, hashesMatch, hmacHex, newOtp } from '../../common/security/otp';
+import { PasswordService } from '../../common/security/password.service';
+import { normalizeEmail, normalizePhone } from '../../common/utils/normalization';
+import { Account } from '../users/schemas/account.schema';
+import { UsersRepository } from '../users/users.repository';
+import { PasswordResetLimiter } from './password-reset-limiter.service';
+import { PasswordResetMailer } from './password-reset-mailer.service';
+import { PasswordResetsRepository } from './password-resets.repository';
+import { PasswordReset } from './schemas/password-reset.schema';
 
 const PUBLIC_MESSAGE =
   "Nếu tài khoản đủ điều kiện, mã xác thực sẽ được gửi đến email đã lưu";
@@ -62,6 +51,7 @@ export class PasswordResetService {
     private readonly config: ConfigService,
   ) {}
 
+  // Bước xin mã đặt lại mật khẩu. Tài khoản có tồn tại hay không cũng trả lời giống nhau, để không lộ thông tin.
   async request(
     identifier: string,
     challenge: string | undefined,

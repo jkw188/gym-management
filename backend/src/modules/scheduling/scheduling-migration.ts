@@ -1,11 +1,11 @@
 // Tầng dữ liệu – migration vận hành (US-28 bước 1–2, US-29 bước 2): chạy trong lệnh ensure-indexes, TRƯỚC khi mở writer lịch.
 // Kiểm HẾT dữ liệu lịch cũ trước, có vi phạm thì dừng và không sửa gì; hợp lệ thì tạo index, backfill booking cũ, cuối cùng tạo guard.
 // US-64 bước 1: thêm backfill nguồn hoàn tất (completion_revision, completion_membership_id) sau khi đã đối chiếu used/BOOKED.
-import { Long, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { BookingEventSchema } from "../bookings/schemas/booking-event.schema";
-import { PtBookingSchema } from "../bookings/schemas/pt-booking.schema";
-import { SCHEDULE_GUARD_ID } from "../../infrastructure/transaction/data-guards.service";
+import { Long, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { BookingEventSchema } from '../bookings/schemas/booking-event.schema';
+import { PtBookingSchema } from '../bookings/schemas/pt-booking.schema';
+import { SCHEDULE_GUARD_ID } from '../../infrastructure/transaction/data-guards.service';
 
 // Booking còn chiếm giờ (CANCELLED thì không).
 const ACTIVE_STATUSES = ["BOOKED", "COMPLETED"];
@@ -25,6 +25,7 @@ interface BookingRow {
   shift_location?: string; // work_shifts.location, dùng làm snapshot
 }
 
+// Kiểm tra lịch cũ không trùng giờ và đủ thông tin chủ sở hữu; có vi phạm thì dừng, hợp lệ thì mới tạo index và bổ sung field còn thiếu.
 export async function ensureSchedulingIntegrity(
   connection: Connection,
 ): Promise<void> {

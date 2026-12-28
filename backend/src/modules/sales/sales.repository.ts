@@ -1,17 +1,15 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Model, Types } from "mongoose";
-import { ServiceSale } from "../memberships/schemas/service-sale.schema";
-import { Membership } from "../memberships/schemas/membership.schema";
-import { Transaction } from "../payments/schemas/transaction.schema";
-import { Invoice } from "../payments/schemas/invoice.schema";
-import { Payment } from "../payments/schemas/payment.schema";
-import {
-  FINANCIAL_INDEXES,
-  hasFinancialIndex,
-} from "../../infrastructure/transaction/financial-integrity";
+// Tầng dữ liệu: đọc/ghi lần bán gói cùng giao dịch, gói hội viên và hóa đơn liên quan.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Model, Types } from 'mongoose';
+import { ServiceSale } from '../memberships/schemas/service-sale.schema';
+import { Membership } from '../memberships/schemas/membership.schema';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { Invoice } from '../payments/schemas/invoice.schema';
+import { Payment } from '../payments/schemas/payment.schema';
+import { FINANCIAL_INDEXES, hasFinancialIndex } from '../../infrastructure/transaction/financial-integrity';
 
 @Injectable()
 export class SalesRepository implements OnModuleInit {
@@ -24,6 +22,7 @@ export class SalesRepository implements OnModuleInit {
     private readonly config: ConfigService,
   ) {}
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit() {
     for (const { collection, index } of FINANCIAL_INDEXES.filter((item) =>
       [
@@ -171,6 +170,7 @@ export class SalesRepository implements OnModuleInit {
     return undefined;
   }
 
+  // Thông báo của lần bán đã lưu chưa: chưa tạo, đã lưu, hay hội viên chưa có tài khoản để nhận.
   async notificationState(saleId: string, session?: ClientSession) {
     const event = await this.sales.db
       .collection("notifications")
@@ -182,6 +182,7 @@ export class SalesRepository implements OnModuleInit {
     return recipient ? "STORED" : "NO_LINKED_ACCOUNT";
   }
 
+  // Các lần bán đang chờ thu tiền của hội viên, có chia trang.
   async pending(memberId: Types.ObjectId, page: number) {
     const result = await this.sales
       .aggregate<{

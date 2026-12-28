@@ -1,40 +1,31 @@
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import { ServerClock } from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { NotificationsService } from "../notifications/notifications.service";
-import { NotificationSchema } from "../notifications/schemas/notification.schema";
-import { NotificationRecipientSchema } from "../notifications/schemas/notification-recipient.schema";
-import { NotificationOutboxSchema } from "../notifications/schemas/notification-outbox.schema";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { OperationRequestSchema } from "../operations/schemas/operation-request.schema";
-import { Order } from "../orders/order.schema";
-import { Payment } from "../payments/schemas/payment.schema";
-import { Transaction } from "../payments/schemas/transaction.schema";
-import {
-  RefundGatewayCheckRepository,
-  usesVnpayRefund,
-} from "./refund-gateway-check.repository";
-import { Refund, RefundSchema } from "./refund.schema";
-import { RefundAttempt, RefundAttemptSchema } from "./refund-attempt.schema";
-import {
-  assertRefundIndexes,
-  refundAmount,
-  refundBudget,
-  refundIntegrityError,
-} from "./refund-integrity";
-import { ConfirmRefundDto, FailRefundDto } from "./refunds.dto";
+// Tầng nghiệp vụ: xác nhận đã chi tiền hoàn hoặc ghi nhận lần chi thất bại.
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { ServerClock } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationSchema } from '../notifications/schemas/notification.schema';
+import { NotificationRecipientSchema } from '../notifications/schemas/notification-recipient.schema';
+import { NotificationOutboxSchema } from '../notifications/schemas/notification-outbox.schema';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { OperationRequestSchema } from '../operations/schemas/operation-request.schema';
+import { Order } from '../orders/order.schema';
+import { Payment } from '../payments/schemas/payment.schema';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { RefundGatewayCheckRepository, usesVnpayRefund } from './refund-gateway-check.repository';
+import { Refund, RefundSchema } from './refund.schema';
+import { RefundAttempt, RefundAttemptSchema } from './refund-attempt.schema';
+import { assertRefundIndexes, refundAmount, refundBudget, refundIntegrityError } from './refund-integrity';
+import { ConfirmRefundDto, FailRefundDto } from './refunds.dto';
 
+// Tạo mã tham chiếu từ chứng từ chi, để một chứng từ không dùng cho hai khoản hoàn.
 export function payoutReference(input: ConfirmRefundDto): string {
   const normalize = (value: string) =>
     value.normalize("NFKC").trim().toUpperCase();
@@ -91,6 +82,7 @@ export class RefundPayoutService {
     private readonly gatewayChecks: RefundGatewayCheckRepository,
   ) {}
 
+  // Phần chung của xác nhận đã chi và báo thất bại: chống gửi trùng, khóa, kiểm tra trạng thái rồi ghi.
   async execute(
     actorId: string,
     id: string,

@@ -1,7 +1,9 @@
+// Tầng giao diện – hàm hỗ trợ: vẽ trước ảnh/PDF InBody và tạo file đã che thông tin riêng trước khi gửi.
 const MAX_PIXELS = 24_000_000;
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_PREVIEW_SIZE = 2000;
 
+// Vẽ ảnh hoặc từng trang PDF ra canvas để xem trước; từ chối file quá 10 MB hoặc quá 5 trang.
 export async function previewPages(file: File): Promise<HTMLCanvasElement[]> {
   if (file.size > MAX_BYTES)
     throw new Error("Tệp InBody phải từ 10 MB trở xuống.");
@@ -68,6 +70,7 @@ export async function previewPages(file: File): Promise<HTMLCanvasElement[]> {
   }
 }
 
+// Đổi canvas thành ảnh JPEG.
 async function jpeg(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
     canvas.toBlob(
@@ -81,6 +84,7 @@ async function jpeg(canvas: HTMLCanvasElement): Promise<Blob> {
   );
 }
 
+// Tạo file mới từ các trang đã che, nên file gửi đi không còn phần thông tin bị che.
 export async function redactedFile(file: File, pages: HTMLCanvasElement[]) {
   if (file.type !== "application/pdf") {
     return new File([await jpeg(pages[0])], "inbody-redacted.jpg", {

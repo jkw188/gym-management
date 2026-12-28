@@ -13,11 +13,7 @@
 //         endAt = startAt + 60 phút ≤ shift.endAt, startAt > now. endAt do server tính.
 //       → { ok: false, code: 'SHIFT_UNAVAILABLE' } khi ca không CONFIRMED (ca nháp SCHEDULED, CANCELLED, COMPLETED).
 //       → { ok: false, code: 'SLOT_UNAVAILABLE' } khi lệch mốc, rơi vào phần dư, nằm ngoài ca hoặc startAt ≤ now.
-import {
-  insidePeriod,
-  overlaps,
-  vietnamPeriod,
-} from "../src/modules/scheduling/interval.policy";
+import { insidePeriod, overlaps, vietnamPeriod } from "../src/modules/scheduling/interval.policy";
 import { checkSlot } from "../src/modules/scheduling/slot.policy";
 
 // Giờ Việt Nam → Date (UTC bên trong).

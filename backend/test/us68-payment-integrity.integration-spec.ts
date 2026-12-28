@@ -7,11 +7,7 @@ import { ObjectId } from "mongodb";
 import * as os from "node:os";
 import { randomUUID } from "node:crypto";
 import { toVndDecimal } from "../src/common/utils/vnd-money";
-import {
-  ensureFinancialIntegrity,
-  FINANCIAL_INDEXES,
-  hasFinancialIndex,
-} from "../src/infrastructure/transaction/financial-integrity";
+import { ensureFinancialIntegrity, FINANCIAL_INDEXES, hasFinancialIndex } from "../src/infrastructure/transaction/financial-integrity";
 import { migrateGatewayPayments } from "../src/infrastructure/transaction/gateway-payments-migration";
 import { PaymentAttemptSchema } from "../src/modules/payments/schemas/payment-attempt.schema";
 

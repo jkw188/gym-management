@@ -21,14 +21,7 @@
 //     - tiêu đề h2 "Hàng đợi đối soát VNPay", nhãn "Sandbox"; mỗi attempt là một dòng có số tiền dạng 500.000,
 //       nhãn case AMOUNT_MISMATCH "Lệch số tiền", LATE_PAYMENT "Tiền đến muộn", reconciliationState MANUAL "Cần xử lý tay";
 //       nút "Đối soát" → POST reconcile (Idempotency-Key) rồi tải lại hàng đợi; rỗng → "Không có lần thanh toán cần đối soát".
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

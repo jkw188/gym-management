@@ -1,40 +1,21 @@
-import { FilterBar } from "../../components/FilterBar";
-import { SearchField } from "../../components/SearchField";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { StatusChip } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { apiClient } from "../../api/client";
-import { orderDate, orderIdFromCode, orderMoney } from "../orders/orders.api";
-import { channelLabel, orderStatusLabel, shortId } from "../../utils/labels";
-import { refundLabel } from "../orders/OrderCancellation";
-import {
-  returnsApi,
-  type Eligibility,
-  type ReturnDetail,
-  type ReturnResult,
-} from "./returns.api";
-import {
-  OperationsRecordLink,
-  useRecordId,
-} from "../auth/OperationsRecordLink";
-import { CommandRecovery, useReturnCommand } from "./useReturnCommand";
+// Tầng giao diện – trang: nhận hàng trả và xem phiếu trả.
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { apiClient } from '../../api/client';
+import { orderDate, orderIdFromCode, orderMoney } from '../orders/orders.api';
+import { channelLabel, orderStatusLabel, shortId } from '../../utils/labels';
+import { refundLabel } from '../orders/OrderCancellation';
+import { returnsApi, type Eligibility, type ReturnDetail, type ReturnResult } from './returns.api';
+import { OperationsRecordLink, useRecordId } from '../auth/OperationsRecordLink';
+import { CommandRecovery, useReturnCommand } from './useReturnCommand';
 
+// Vỏ ngoài: đọc mã đơn/phiếu trả trên địa chỉ rồi dựng nội dung theo tài khoản.
 export function ReturnsPage() {
   const sourceOrderId = useRecordId("orderId");
   const returnId = useRecordId("returnId");
@@ -48,6 +29,7 @@ export function ReturnsPage() {
   );
 }
 const initial = { orderId: "", fromDate: "", toDate: "", page: 1 };
+// Nội dung trang trả hàng: tab nhận trả và tab lịch sử.
 function ReturnsWorkspace({
   sourceOrderId,
   returnId,

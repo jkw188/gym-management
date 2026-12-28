@@ -3,15 +3,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { Types } from "mongoose";
-import {
-  startUs18App,
-  stopUs18App,
-  seedUs18World,
-  us18Api,
-  Us18App,
-  Us18World,
-  TEST_RECEIVING_ACCOUNTS,
-} from "./helpers/us18-fixture";
+import { startUs18App, stopUs18App, seedUs18World, us18Api, Us18App, Us18World, TEST_RECEIVING_ACCOUNTS } from "./helpers/us18-fixture";
 
 // Hợp đồng test đặt ra cho Builder (US-18 bước 2, theo mục 1 và 2 của spec; sinh viên chốt 2026-11-15):
 //   service_sales.channel = 'SELF_SERVICE' và service_sales.preferred_payment_method = CASH|TRANSFER do server ghi

@@ -1,13 +1,9 @@
-import { Decimal128, Int32, Long, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import {
-  categoryKey,
-  categoryName,
-  retailSku,
-  safeRetailImage,
-} from "./retail-catalog.policy";
-import { RETAIL_MODELS } from "./retail-catalog.schema";
+// Lệnh bảo trì dữ liệu: kiểm tra toàn bộ danh mục, sản phẩm cũ trước rồi mới bổ sung field và index.
+import { Decimal128, Int32, Long, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { categoryKey, categoryName, retailSku, safeRetailImage } from './retail-catalog.policy';
+import { RETAIL_MODELS } from './retail-catalog.schema';
 
 // Maintenance command: stop all catalog/stock/cart writers first. Preflight all rows before backfilling.
 // Missing inventory is deliberately blocked: absence alone cannot prove that no stock/history exists.
@@ -68,6 +64,7 @@ export async function ensureRetailCatalogIntegrity(
     );
 }
 
+// Kiểm tra toàn bộ dữ liệu trước khi sửa; có dòng sai thì dừng, chưa thay đổi gì.
 export async function preflightRetailCatalog(
   connection: Connection,
 ): Promise<void> {

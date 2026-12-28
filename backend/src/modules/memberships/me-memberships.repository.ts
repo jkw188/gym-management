@@ -1,20 +1,14 @@
 // Tầng dữ liệu (US-17 bước 1–2): nơi duy nhất ĐỌC service_sales, memberships, transactions, payments, invoices, pt_bookings
 // cho API cá nhân. Spec US-17 mục 2: mọi truy vấn lọc chủ sở hữu (member_id) ngay trong DB, không tải hết rồi lọc. Không có hàm ghi.
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { QueryFilter, Model, Types } from "mongoose";
-import {
-  PtBooking,
-  PtBookingStatus,
-} from "../bookings/schemas/pt-booking.schema";
-import { Invoice } from "../payments/schemas/invoice.schema";
-import { Payment, PaymentStatus } from "../payments/schemas/payment.schema";
-import {
-  Transaction,
-  TransactionKind,
-} from "../payments/schemas/transaction.schema";
-import { Membership, MembershipStatus } from "./schemas/membership.schema";
-import { ServiceSale } from "./schemas/service-sale.schema";
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { QueryFilter, Model, Types } from 'mongoose';
+import { PtBooking, PtBookingStatus } from '../bookings/schemas/pt-booking.schema';
+import { Invoice } from '../payments/schemas/invoice.schema';
+import { Payment, PaymentStatus } from '../payments/schemas/payment.schema';
+import { Transaction, TransactionKind } from '../payments/schemas/transaction.schema';
+import { Membership, MembershipStatus } from './schemas/membership.schema';
+import { ServiceSale } from './schemas/service-sale.schema';
 
 // Điều kiện lọc sale, không chứa luật nghiệp vụ: service quyết định giá trị (ví dụ đổi timeState thành ngày).
 export interface SaleFilter {

@@ -1,9 +1,11 @@
-import Decimal from "decimal.js";
-import { invalidField } from "../../common/errors/application-error";
-import { assertBusinessDate } from "../../common/utils/business-date";
+// Hàm dùng chung cho báo cáo: kiểm tra kỳ báo cáo, giao và gộp các khoảng thời gian, tính tỉ lệ.
+import Decimal from 'decimal.js';
+import { invalidField } from '../../common/errors/application-error';
+import { assertBusinessDate } from '../../common/utils/business-date';
 
 // S08-P01: integer UTC milliseconds, half-open windows, union within ONE trainer/source.
 export type Interval = readonly [number, number];
+// Tính kỳ báo cáo, mặc định từ đầu tháng tới hôm nay, tối đa 366 ngày. Kỳ còn đang diễn ra thì chỉ tính đến hiện tại.
 export function reportRange(
   query: { fromDate?: string; toDate?: string },
   observedAt: Date,
@@ -50,6 +52,7 @@ export function clipInterval(
     e = Math.min(value[1], window[1]);
   return e > s ? [s, e] : null;
 }
+// Gộp các khoảng thời gian chồng nhau, để giờ làm không bị tính hai lần.
 export function unionIntervals(values: readonly Interval[]) {
   const merged: [number, number][] = [];
   let overlappingCount = 0;

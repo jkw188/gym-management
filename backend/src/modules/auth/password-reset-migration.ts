@@ -1,3 +1,4 @@
+// Lệnh bảo trì dữ liệu (US-05): bổ sung field recovery_revision cho dữ liệu cũ còn thiếu.
 import { Long } from "mongodb";
 import { Connection } from "mongoose";
 

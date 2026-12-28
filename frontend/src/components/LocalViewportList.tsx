@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from "react";
+// Tầng giao diện – thành phần dùng chung: danh sách tự chia trang trên dữ liệu đã tải sẵn, vừa chiều cao màn hình.
+import { useState, type ReactNode } from 'react';
 import { PuzzlerPagination } from "./Puzzler";
-import { useViewportList } from "./useViewportList";
+import { useViewportList } from './useViewportList';
 
+// Giống LocalPuzzlerTable nhưng nơi dùng tự vẽ từng dòng (truyền vào qua children).
 export function LocalViewportList<Item>({
   items,
   label,

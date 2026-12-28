@@ -1,15 +1,12 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { Trainer } from "./schemas/trainer.schema";
-import { TrainerEvent } from "./schemas/trainer-event.schema";
-import {
-  BlockerKind,
-  TrainerBlockerQueryDto,
-  TrainerListQueryDto,
-} from "./trainers.dto";
+// Tầng dữ liệu: đọc/ghi hồ sơ PT và tìm lịch còn lại khiến PT chưa thể ngừng hoạt động.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { Trainer } from './schemas/trainer.schema';
+import { TrainerEvent } from './schemas/trainer-event.schema';
+import { BlockerKind, TrainerBlockerQueryDto, TrainerListQueryDto } from './trainers.dto';
 
 interface TrainerRow extends Trainer {
   full_name?: string;
@@ -86,6 +83,7 @@ export class TrainersRepository implements OnModuleInit {
     private readonly config: ConfigService,
   ) {}
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit() {
     for (const model of [this.trainers, this.events] as Model<
       Trainer | TrainerEvent
@@ -111,6 +109,7 @@ export class TrainersRepository implements OnModuleInit {
     }
   }
 
+  // Tìm PT theo tên, số điện thoại, trạng thái, có chia trang.
   async list(query: TrainerListQueryDto) {
     const stages: object[] = [
       { $match: query.status ? { status: query.status } : {} },
@@ -159,6 +158,7 @@ export class TrainersRepository implements OnModuleInit {
     return { items: result.items, total: result.total[0]?.count ?? 0 };
   }
 
+  // Đọc một PT kèm thông tin tài khoản.
   async detail(
     id: Types.ObjectId,
     session?: ClientSession,
@@ -176,6 +176,7 @@ export class TrainersRepository implements OnModuleInit {
     return this.trainers.findById(id).session(session).lean().exec();
   }
 
+  // Đọc trạng thái và vai trò của tài khoản, để biết có lập hồ sơ PT được không.
   async account(id: Types.ObjectId, session: ClientSession) {
     const account = await this.connection
       .db!.collection("accounts")
@@ -202,6 +203,7 @@ export class TrainersRepository implements OnModuleInit {
     const [row] = await this.trainers.create([data], { session });
     return row.toObject();
   }
+  // Sửa hồ sơ PT, chỉ khi version chưa đổi.
   update(
     id: Types.ObjectId,
     version: number,
@@ -226,6 +228,7 @@ export class TrainersRepository implements OnModuleInit {
     await this.events.create([data], { session });
   }
 
+  // Đếm buổi PT, ca và lớp chưa kết thúc của PT.
   async blockerCounts(
     id: Types.ObjectId,
     now: Date,
@@ -246,6 +249,7 @@ export class TrainersRepository implements OnModuleInit {
         );
     return counts;
   }
+  // Danh sách chi tiết các lịch chưa kết thúc của PT.
   async blockers(id: Types.ObjectId, now: Date, query: TrainerBlockerQueryDto) {
     const sources = SOURCES.filter(
       (source) => !query.kind || source.kind === query.kind,
@@ -285,6 +289,7 @@ export class TrainersRepository implements OnModuleInit {
   }
 }
 
+// Đổi PT thành dữ liệu trả về. detail = false thì chỉ trả thông tin ngắn cho danh sách.
 export function trainerResponse(row: TrainerRow, detail = true) {
   const summary = {
     id: row._id.toHexString(),

@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { servicesApi, type PublicPlan } from "../services/services.api";
-import { comparePlans } from "../services/plan-order";
-import { shopApi, type PublicPage, type PublicProduct } from "../shop/shop.api";
-import { AVAILABILITY_TEXT, ShopImage } from "../shop/ShopParts";
-import { classesApi, type PublicSession } from "../classes/classes.api";
-import { addDays, mondayOf, vietnamTime } from "../shifts/shift-time";
-import { formatVnd } from "../../utils/money";
-import { useAuth } from "../auth/AuthProvider";
-import { MemberLandingCards } from "./MemberLandingCards";
-import "./landing.css";
+// Tầng giao diện – trang: trang chủ giới thiệu phòng tập.
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { servicesApi, type PublicPlan } from '../services/services.api';
+import { comparePlans } from '../services/plan-order';
+import { shopApi, type PublicPage, type PublicProduct } from '../shop/shop.api';
+import { AVAILABILITY_TEXT, ShopImage } from '../shop/ShopParts';
+import { classesApi, type PublicSession } from '../classes/classes.api';
+import { addDays, mondayOf, vietnamTime } from '../shifts/shift-time';
+import { formatVnd } from '../../utils/money';
+import { useAuth } from '../auth/AuthProvider';
+import { MemberLandingCards } from './MemberLandingCards';
+import './landing.css';
 
 const slides = [
   { name: "Yoga", image: "jikang-yoga.webp" },
@@ -25,6 +26,7 @@ export const landingSections = [
   { id: "home-shop", label: "Cửa hàng" },
 ];
 
+// Băng chuyền ảnh các bộ môn, kèm giờ lớp sắp tới nếu có. Không tự chạy nếu người dùng tắt hiệu ứng chuyển động.
 function ClassCarousel({ sessions }: { sessions?: PublicSession[] }) {
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -108,6 +110,7 @@ function ClassCarousel({ sessions }: { sessions?: PublicSession[] }) {
   );
 }
 
+// Hiệu ứng hiện dần từng phần khi cuộn tới; bỏ qua nếu người dùng tắt chuyển động.
 function useLandingReveal() {
   useEffect(() => {
     if (
@@ -138,6 +141,7 @@ function useLandingReveal() {
   }, []);
 }
 
+// Trang chủ: giới thiệu, gói tập, lớp tập và sản phẩm.
 export function HomePage() {
   const { user } = useAuth();
   const member = user?.roleCode === "MEMBER";

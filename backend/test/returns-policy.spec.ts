@@ -1,7 +1,4 @@
-import {
-  assertReturnWindow,
-  returnDeadline,
-} from "../src/modules/returns/return.policy";
+import { assertReturnWindow, returnDeadline } from "../src/modules/returns/return.policy";
 import { payoutReference } from "../src/modules/refunds/refund-payout.service";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";

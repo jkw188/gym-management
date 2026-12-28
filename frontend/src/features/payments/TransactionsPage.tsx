@@ -1,33 +1,20 @@
-import { formatDay } from "../../utils/day";
-import { FilterBar } from "../../components/FilterBar";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import { kindLabel } from "../../utils/labels";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { apiClient } from "../../api/client";
-import {
-  paymentsApi,
-  type PaymentSettlementResult,
-  type TransactionDetail,
-  type TransactionFilters,
-  type TransactionPage,
-} from "./payments.api";
-import { PaymentReviewForm } from "./PaymentReviewForm";
-import { money, paymentError, timestamp } from "./payments-format";
-import { useRecordId } from "../auth/OperationsRecordLink";
-import { InvoiceDetails, SettlementSummary } from "./InvoiceDetails";
+// Tầng giao diện – trang: danh sách giao dịch và thu tiền.
+import { formatDay } from '../../utils/day';
+import { FilterBar } from '../../components/FilterBar';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { kindLabel } from '../../utils/labels';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { apiClient } from '../../api/client';
+import { paymentsApi, type PaymentSettlementResult, type TransactionDetail, type TransactionFilters, type TransactionPage } from './payments.api';
+import { PaymentReviewForm } from './PaymentReviewForm';
+import { money, paymentError, timestamp } from './payments-format';
+import { useRecordId } from '../auth/OperationsRecordLink';
+import { InvoiceDetails, SettlementSummary } from './InvoiceDetails';
 
 const initialFilters: TransactionFilters = {
   kind: "",
@@ -49,6 +36,7 @@ const methodLabels: Record<string, string> = {
   VNPAY: "VNPay",
 };
 
+// Vỏ ngoài: đọc mã giao dịch/hóa đơn trên địa chỉ rồi dựng nội dung theo tài khoản.
 export function TransactionsPage() {
   const transactionId = useRecordId("transactionId");
   const invoiceId = useRecordId("invoiceId");
@@ -65,6 +53,7 @@ export function TransactionsPage() {
   );
 }
 
+// Nội dung trang giao dịch: danh sách, bộ lọc, chi tiết và thu tiền.
 function TransactionsContent({
   transactionId,
   invoiceId,

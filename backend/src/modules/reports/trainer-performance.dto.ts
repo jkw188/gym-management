@@ -1,16 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
+// Tầng kiểm tra dữ liệu: kỳ báo cáo, bộ lọc và phân trang của báo cáo hiệu suất PT.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsInt, IsMongoId, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
 
 export class TrainerPerformanceRangeDto {
   @ApiPropertyOptional({

@@ -1,24 +1,18 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Filter } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  ServerClock,
-  addCalendarDays,
-  assertBusinessDate,
-} from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { fromVndDecimal, toVndDecimal } from "../../common/utils/vnd-money";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { Payment } from "../payments/schemas/payment.schema";
-import {
-  RefundGatewayCheckRepository,
-  usesVnpayRefund,
-} from "./refund-gateway-check.repository";
-import { Refund } from "./refund.schema";
-import { RefundQueryDto } from "./refunds.dto";
-import { RefundAttempt } from "./refund-attempt.schema";
+// Tầng nghiệp vụ: tạo khoản phải hoàn khi hủy đơn, xem danh sách và chi tiết khoản hoàn.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Filter } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock, addCalendarDays, assertBusinessDate } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { Payment } from '../payments/schemas/payment.schema';
+import { RefundGatewayCheckRepository, usesVnpayRefund } from './refund-gateway-check.repository';
+import { Refund } from './refund.schema';
+import { RefundQueryDto } from './refunds.dto';
+import { RefundAttempt } from './refund-attempt.schema';
 
 const inconsistent = () =>
   new ApplicationError(
@@ -147,6 +141,7 @@ export class RefundsService {
     return row?.status ?? null;
   }
 
+  // Đọc số tiền hoàn; phải là số nguyên lớn hơn 0, sai thì coi là lỗi dữ liệu.
   private amount(value: Types.Decimal128): bigint {
     try {
       if (value?._bsontype !== "Decimal128") throw inconsistent();
@@ -157,6 +152,7 @@ export class RefundsService {
       throw inconsistent();
     }
   }
+  // Danh sách khoản hoàn trong khoảng ngày, mặc định 30 ngày gần nhất.
   async list(query: RefundQueryDto) {
     const to = assertBusinessDate(query.toDate ?? this.clock.today()),
       from = assertBusinessDate(query.fromDate ?? addCalendarDays(to, -29));
@@ -206,6 +202,7 @@ export class RefundsService {
       };
     });
   }
+  // Chi tiết khoản hoàn kèm khoản thu gốc và các lần chi.
   async detail(id: string) {
     const target = new Types.ObjectId(validateObjectId(id));
     return this.transactions.run(async (session) => {
@@ -278,6 +275,7 @@ export class RefundsService {
       };
     });
   }
+  // Đổi khoản hoàn thành dữ liệu trả về.
   private map(row: Refund) {
     // US-68-D04, D13, TC10: refund bán lẻ có order_id; refund GYM/PT chỉ có transaction_id – trường nào thiếu thì trả null.
     return {

@@ -1,18 +1,9 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Length,
-  Max,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import { TRAINER_STATUSES, TrainerStatus } from "./schemas/trainer.schema";
+// Tầng kiểm tra dữ liệu: dữ liệu tạo/sửa hồ sơ PT, bộ lọc và khuôn dữ liệu trả về.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsMongoId, IsString, Length, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { TRAINER_STATUSES, TrainerStatus } from './schemas/trainer.schema';
 
 const present = (_object: unknown, value: unknown) => value !== undefined;
 const trim = ({ value }: { value: unknown }) =>

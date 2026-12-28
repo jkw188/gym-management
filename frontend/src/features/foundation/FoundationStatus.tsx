@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { ApiError, apiGet } from "../../api/client";
+// Tầng giao diện: hiện backend còn chạy và đã sẵn sàng hay chưa.
+import { useEffect, useState } from 'react';
+import { ApiError, apiGet } from '../../api/client';
 
 type Check = {
   state: "loading" | "success" | "error";
@@ -8,6 +9,7 @@ type Check = {
 };
 const loading: Check = { state: "loading", message: "Đang kiểm tra…" };
 
+// Gọi hai API kiểm tra sức khỏe của backend rồi hiện kết quả.
 export function FoundationStatus() {
   const [attempt, setAttempt] = useState(0);
   const [live, setLive] = useState<Check>(loading);

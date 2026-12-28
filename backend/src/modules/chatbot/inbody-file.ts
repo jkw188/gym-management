@@ -1,8 +1,9 @@
-import { ApplicationError } from "../../common/errors/application-error";
-import sharp from "sharp";
-import type { getDocument as GetDocument } from "pdfjs-dist";
-import type { Evidence } from "./chatbot.schema";
-import type { BodyInput } from "./chatbot.dto";
+// Hàm hỗ trợ chatbot: kiểm tra file InBody tải lên (loại, dung lượng) và chuẩn hóa các số đọc được.
+import { ApplicationError } from '../../common/errors/application-error';
+import sharp from 'sharp';
+import type { getDocument as GetDocument } from 'pdfjs-dist';
+import type { Evidence } from './chatbot.schema';
+import type { BodyInput } from './chatbot.dto';
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_PIXELS = 24_000_000;
@@ -60,6 +61,7 @@ export interface CheckedFile {
 const invalidFile = (message: string) =>
   new ApplicationError(400, "INBODY_INVALID_FILE", message);
 
+// Đọc chỉ số trực tiếp từ chữ trong PDF bằng biểu thức tìm kiếm, không cần AI.
 function localEvidence(text: string, page: number): Evidence[] {
   const result: Evidence[] = [];
   for (const [key, field] of Object.entries(numericFields)) {
@@ -96,6 +98,7 @@ function localEvidence(text: string, page: number): Evidence[] {
   return result;
 }
 
+// Kiểm tra file thật sự là ảnh hoặc PDF hợp lệ và không quá dung lượng.
 export async function validateInBodyFile(
   file: FileInput,
 ): Promise<CheckedFile> {
@@ -209,6 +212,7 @@ export async function validateInBodyFile(
   }
 }
 
+// Lọc các chỉ số đọc được: bỏ số sai khuôn và cảnh báo khi một chỉ số có nhiều giá trị khác nhau.
 export function normalizeEvidence(value: unknown, pageCount: number) {
   const warnings: string[] = [];
   const evidence: Evidence[] = [];

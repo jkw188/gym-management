@@ -1,15 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import { PasswordService } from "../../common/security/password.service";
-import {
-  normalizeEmail,
-  normalizeFullName,
-  normalizePhone,
-} from "../../common/utils/normalization";
-import { UsersRepository } from "./users.repository";
-import { Account } from "./schemas/account.schema";
-import { ROLE_CODES } from "./schemas/role.schema";
+// Tầng nghiệp vụ: tạo tài khoản Admin đầu tiên cho hệ thống.
+import { Injectable } from '@nestjs/common';
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { PasswordService } from '../../common/security/password.service';
+import { normalizeEmail, normalizeFullName, normalizePhone } from '../../common/utils/normalization';
+import { UsersRepository } from './users.repository';
+import { Account } from './schemas/account.schema';
+import { ROLE_CODES } from './schemas/role.schema';
 
 export interface SeedAdminInput {
   phone: string;
@@ -25,6 +22,7 @@ export class SeedAdminService {
     private readonly passwords: PasswordService,
   ) {}
 
+  // Tạo các vai trò và Admin đầu tiên. Đã có rồi thì giữ nguyên, nên chạy lại nhiều lần vẫn an toàn.
   async run(input: SeedAdminInput): Promise<"created" | "unchanged"> {
     const phone = normalizePhone(input.phone);
     const fullName = normalizeFullName(input.fullName);

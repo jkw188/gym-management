@@ -1,7 +1,8 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { ClientSession, Document, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
+// Tầng dữ liệu (chỉ đọc): lấy khoản thu, khoản hoàn cho báo cáo dòng tiền.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Document, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
 
 // Unknown fields deliberately remain unknown: legacy corruption must never become a zero.
 export interface CashSource extends Document {
@@ -34,6 +35,7 @@ export interface CashFlowSources {
 export class CashFlowRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}
 
+  // Đọc mọi dữ liệu tại cùng một thời điểm, để số thu và số hoàn khớp nhau.
   async snapshot<T>(read: (session: ClientSession) => Promise<T>): Promise<T> {
     // Read-only snapshot sessions pin atClusterTime on the first read (MongoDB >=5).
     // This needs no write transaction and keeps subsequent getMore/source reads on that snapshot.
@@ -45,6 +47,7 @@ export class CashFlowRepository {
     }
   }
 
+  // Các khoản thu thành công.
   receipts(session: ClientSession) {
     return this.connection
       .db!.collection<CashSource>("payments")
@@ -68,6 +71,7 @@ export class CashFlowRepository {
       )
       .toArray();
   }
+  // Đọc toàn bộ dữ liệu nguồn cần cho báo cáo.
   async sources(session: ClientSession): Promise<CashFlowSources> {
     // Sequential reads on the SAME primary snapshot. Each _id is read once, no unwind of items/attempts.
     // Include undated sources so corrupt SUCCEEDED records cannot disappear behind a date predicate.

@@ -1,4 +1,5 @@
-import { Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc và index của collection trainers (hồ sơ PT).
+import { Schema, Types } from 'mongoose';
 
 export const TRAINER_STATUSES = ["ACTIVE", "INACTIVE"] as const;
 export type TrainerStatus = (typeof TRAINER_STATUSES)[number];

@@ -1,17 +1,14 @@
 // Tầng dữ liệu (US-29 bước 3): nơi duy nhất đọc pt_bookings cho màn tra cứu hỗ trợ của Staff/Admin.
 // Nối members để lấy mã và tên Member; chỉ lấy các field cần hiển thị, không đọc số điện thoại hay tiền.
 // US-64 bước 3: thêm đọc lịch sử booking_events và nguồn quota (memberships, service_sales) cho chi tiết Admin.
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { Connection, Model, PipelineStage, Types } from "mongoose";
-import { ClientSession } from "mongodb";
-import { literalSearch } from "../../common/utils/literal-search";
-import { BookingEvent } from "./schemas/booking-event.schema";
-import { PtBooking } from "./schemas/pt-booking.schema";
-import {
-  SupportBookingFilter,
-  SupportPtBookingRow,
-} from "./support-pt-bookings.types";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, PipelineStage, Types } from 'mongoose';
+import { ClientSession } from 'mongodb';
+import { literalSearch } from '../../common/utils/literal-search';
+import { BookingEvent } from './schemas/booking-event.schema';
+import { PtBooking } from './schemas/pt-booking.schema';
+import { SupportBookingFilter, SupportPtBookingRow } from './support-pt-bookings.types';
 
 // Buổi có giờ bắt đầu trong [from, to) và khớp các điều kiện tùy chọn đã gửi.
 function supportCondition(
@@ -45,6 +42,7 @@ const WITH_MEMBER: PipelineStage[] = [
   { $unset: "member" },
 ];
 
+// Tạo điều kiện tìm theo mã hội viên, tên hội viên, tên PT hoặc mã buổi.
 function searchBooking(filter: SupportBookingFilter): PipelineStage[] {
   const text = literalSearch(filter.q);
   if (!text) return [];
@@ -94,6 +92,7 @@ export class SupportPtBookingsRepository {
       .exec();
   }
 
+  // Đếm tổng số buổi khớp bộ lọc, để tính số trang.
   async count(filter: SupportBookingFilter): Promise<number> {
     const search = searchBooking(filter);
     if (search.length) {

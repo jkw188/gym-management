@@ -1,30 +1,16 @@
 // Tầng API (US-42): route /api/me/orders của Member – xem danh sách/chi tiết đơn, hướng dẫn thanh toán, hóa đơn qua đơn và hủy.
 // Actor luôn lấy từ principal (guard US-02); controller chỉ gọi MeOrdersService, không gọi thẳng nghiệp vụ US-45.
-import { Body, Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiHeader,
-  ApiOkResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import {
-  OwnInvoiceResponseDto,
-  OwnOrderDetailResponseDto,
-  OwnOrderPageResponseDto,
-  OwnOrderQueryDto,
-  OwnPaymentInstructionsResponseDto,
-} from "./me-orders.dto";
-import { MeOrdersService } from "./me-orders.service";
-import {
-  CancelOrderDto,
-  CancelOrderResponseDto,
-} from "./order-cancellation.dto";
-import { EmptyOrderQueryDto } from "./orders.dto";
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiHeader, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { OwnInvoiceResponseDto, OwnOrderDetailResponseDto, OwnOrderPageResponseDto, OwnOrderQueryDto, OwnPaymentInstructionsResponseDto } from './me-orders.dto';
+import { MeOrdersService } from './me-orders.service';
+import { CancelOrderDto, CancelOrderResponseDto } from './order-cancellation.dto';
+import { EmptyOrderQueryDto } from './orders.dto';
 
 @ApiTags("My orders")
 @ApiBearerAuth()

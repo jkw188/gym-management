@@ -1,7 +1,8 @@
-import { ApiError } from "../../api/client";
-import { formatVnd } from "../../utils/money";
-import { formatAsOf } from "../pt-bookings/pt-booking-format";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện – hàm hỗ trợ: định dạng tiền, thời gian, tên người mua và câu báo lỗi thanh toán.
+import { ApiError } from '../../api/client';
+import { formatVnd } from '../../utils/money';
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
+import { localPhone } from '../../utils/phone';
 
 export const money = formatVnd;
 export const timestamp = formatAsOf;

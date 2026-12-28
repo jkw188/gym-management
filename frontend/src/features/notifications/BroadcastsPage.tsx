@@ -1,38 +1,25 @@
-import { FilterBar } from "../../components/FilterBar";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { useAuth } from "../auth/AuthProvider";
-import { roleNames } from "../auth/auth.routes";
-import type { RoleCode } from "../auth/auth.types";
-import {
-  broadcastsApi as api,
-  pendingBroadcast,
-  type BroadcastDetail,
-  type BroadcastPage,
-  type BroadcastPreview,
-  type BroadcastSent,
-} from "./broadcasts.api";
+// Tầng giao diện – trang: Admin soạn, xem trước, gửi và tra cứu thông báo chung.
+import { FilterBar } from '../../components/FilterBar';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { useAuth } from '../auth/AuthProvider';
+import { roleNames } from '../auth/auth.routes';
+import type { RoleCode } from '../auth/auth.types';
+import { broadcastsApi as api, pendingBroadcast, type BroadcastDetail, type BroadcastPage, type BroadcastPreview, type BroadcastSent } from './broadcasts.api';
 
 const date = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const issue = (failure: unknown) =>
   failure instanceof Error ? failure.message : "Chưa thể thực hiện thao tác";
 
+// Vỏ ngoài: đổi tài khoản thì dựng lại màn hình từ đầu.
 export function BroadcastsPage() {
   const { user } = useAuth();
   const { id } = useParams();
@@ -48,6 +35,7 @@ export function BroadcastsPage() {
   );
 }
 
+// Nội dung trang thông báo chung: danh sách, soạn, xem trước và gửi.
 function BroadcastScreen({
   actorId,
   routeId,

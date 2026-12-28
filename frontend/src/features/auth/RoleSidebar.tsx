@@ -1,27 +1,17 @@
 // Khung trang theo phiên đăng nhập. ProtectedRoute và API kiểm tra quyền truy cập.
-import {
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "./AuthProvider";
-import { LogoutButton } from "./AuthRoutes";
-import { roleNames, rolePaths } from "./auth.routes";
-import type { AuthUser, RoleCode } from "./auth.types";
-import { Icon } from "../../components/Icon";
-import {
-  operationsNavigation,
-  type OperationsItem,
-  type OperationsRole,
-} from "./operations.routes";
-import { landingSections } from "../home/HomePage";
-import { cartApi, CART_UPDATED } from "../cart/cart.api";
-import { NotificationBell } from "../notifications/NotificationBell";
-import "./operations.css";
-import "./workspaces.css";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from './AuthProvider';
+import { LogoutButton } from './AuthRoutes';
+import { roleNames, rolePaths } from './auth.routes';
+import type { AuthUser, RoleCode } from './auth.types';
+import { Icon } from '../../components/Icon';
+import { operationsNavigation, type OperationsItem, type OperationsRole } from './operations.routes';
+import { landingSections } from '../home/HomePage';
+import { cartApi, CART_UPDATED } from '../cart/cart.api';
+import { NotificationBell } from '../notifications/NotificationBell';
+import './operations.css';
+import './workspaces.css';
 
 // Menu trái của Member và PT: danh sách phẳng, không icon, đúng thứ tự DESIGN.md mục 5
 // (giao diện sáng riêng, KHÔNG dùng khung tối của Admin/Staff).
@@ -108,6 +98,7 @@ function AccountMenu({ home }: { home: string }) {
   );
 }
 
+// Cụm nút của hội viên trên thanh đầu trang, có số sản phẩm trong giỏ.
 function MemberLandingActions({
   accountId,
   loadCartCount = true,
@@ -170,6 +161,7 @@ function MemberLandingActions({
   );
 }
 
+// Khung trang công khai (đầu trang, menu), dùng cho khách và hội viên.
 function PublicLayout({
   children,
   member,
@@ -336,6 +328,7 @@ const normalizePath = (pathname: string) =>
 const matchesPage = (pathname: string, to: string) =>
   pathname === to || pathname.startsWith(`${to}/`);
 
+// Chọn khung trang phù hợp: đăng nhập, công khai, hội viên, PT hay Admin/Nhân viên.
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -380,6 +373,7 @@ const workspaceLabels: Partial<Record<string, string>> = {
   "/trainer/reviews": "Đánh giá",
 };
 
+// Khung trang làm việc của PT và hội viên.
 function RoleWorkspace({
   children,
   user,
@@ -482,6 +476,7 @@ function RoleWorkspace({
   );
 }
 
+// Khung trang làm việc của Admin và Nhân viên, có menu theo vai trò.
 function OperationsLayout({
   children,
   user,

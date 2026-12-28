@@ -1,14 +1,7 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from "class-validator";
+// Tầng kiểm tra dữ liệu: bộ lọc, phân trang khi xem hội viên và khuôn dữ liệu trả về.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 export const SERVICE_KINDS = ["GYM", "PT"] as const;
 export type ServiceKind = (typeof SERVICE_KINDS)[number];

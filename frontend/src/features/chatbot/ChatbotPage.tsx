@@ -1,31 +1,14 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { formatVnd } from "../../utils/money";
-import { useAuth } from "../auth/AuthProvider";
-import { AuthChecking, LogoutPending } from "../auth/AuthRoutes";
-import {
-  aiError,
-  chatbotEnabled,
-  chatError,
-  chatbotApi,
-  CONSENT_VERSION,
-  PAUSED_TEXT,
-  type ChatConsent,
-  type Conversation,
-  type ConversationSummary,
-  type ProfileFields,
-  type Turn,
-} from "./chatbot.api";
-import { ConsultationForm } from "./ConsultationForm";
-import { InBodyPanel } from "./InBodyPanel";
-import "./chatbot.css";
+// Tầng giao diện – trang: chatbot tư vấn và nút chat nổi.
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { formatVnd } from '../../utils/money';
+import { useAuth } from '../auth/AuthProvider';
+import { AuthChecking, LogoutPending } from '../auth/AuthRoutes';
+import { aiError, chatbotEnabled, chatError, chatbotApi, CONSENT_VERSION, PAUSED_TEXT, type ChatConsent, type Conversation, type ConversationSummary, type ProfileFields, type Turn } from './chatbot.api';
+import { ConsultationForm } from './ConsultationForm';
+import { InBodyPanel } from './InBodyPanel';
+import './chatbot.css';
 
 const initialConsent: ChatConsent = {
   version: CONSENT_VERSION,
@@ -45,6 +28,7 @@ const prompts = [
   "Ăn uống khi tập gym thế nào?",
 ];
 
+// Các biểu tượng nhỏ của khung chat.
 function Icon({
   name,
 }: {
@@ -75,6 +59,7 @@ function Icon({
   );
 }
 
+// Ba chấm báo trợ lý đang soạn câu trả lời.
 function TypingIndicator() {
   return (
     <div
@@ -212,6 +197,7 @@ function NewChat({
   );
 }
 
+// Một lượt chat: câu hỏi của người dùng và câu trả lời (hoặc lỗi).
 function ChatTurn({
   turn,
   paused,
@@ -391,6 +377,7 @@ function ChatTurn({
   );
 }
 
+// Một cuộc trò chuyện: danh sách lượt chat, ô nhập và phần thông tin tư vấn.
 function ChatConversation({
   selection,
   guest,
@@ -834,6 +821,7 @@ interface Selection {
   sentTurnId?: string;
 }
 
+// Khung chính của chatbot: danh sách cuộc trò chuyện và cuộc đang mở.
 function ChatWorkspace({ guest }: { guest: boolean }) {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -1003,6 +991,7 @@ export function FloatingChatbot() {
   return useLocation().pathname === "/chatbot" ? null : <ChatbotPage />;
 }
 
+// Mở chatbot dạng trang riêng (/chatbot) hoặc cửa sổ nổi trên trang khác.
 export function ChatbotPage() {
   const auth = useAuth();
   const direct = useLocation().pathname === "/chatbot";

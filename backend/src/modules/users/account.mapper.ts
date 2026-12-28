@@ -1,7 +1,9 @@
-import { Account } from "./schemas/account.schema";
-import { Role } from "./schemas/role.schema";
-import { UserResponseDto } from "./users.dto";
+// Tầng kiểu dữ liệu: đổi document tài khoản, vai trò thành dữ liệu trả về.
+import { Account } from './schemas/account.schema';
+import { Role } from './schemas/role.schema';
+import { UserResponseDto } from './users.dto';
 
+// Đổi tài khoản thành dữ liệu trả về cho Admin, không có mật khẩu.
 export function mapUserResponse(account: Account, role: Role): UserResponseDto {
   return {
     id: account.id.toHexString(),
@@ -17,6 +19,7 @@ export function mapUserResponse(account: Account, role: Role): UserResponseDto {
   };
 }
 
+// Đổi tài khoản thành dữ liệu dùng nội bộ giữa các service, không có mật khẩu.
 export function mapAccount(account: Account) {
   return {
     id: account.id.toHexString(),
@@ -32,6 +35,7 @@ export function mapAccount(account: Account) {
   };
 }
 
+// Đổi vai trò thành dữ liệu dùng nội bộ.
 export function mapRole(role: Role) {
   return {
     id: role.id.toHexString(),

@@ -1,6 +1,8 @@
-import { isEmail } from "class-validator";
-import { invalidField } from "../errors/application-error";
+// Hàm dùng chung: chuẩn hóa và kiểm tra số điện thoại, email, họ tên, ngày sinh, địa chỉ, ObjectId.
+import { isEmail } from 'class-validator';
+import { invalidField } from '../errors/application-error';
 
+// Kiểm tra và đưa số điện thoại về một dạng chuẩn, để cùng một số gõ khác kiểu vẫn nhận ra là trùng.
 export function normalizePhone(value: string): string {
   if (typeof value !== "string" || !/^[+\d\s.()\-]+$/.test(value))
     invalidField("phone", "Số điện thoại không hợp lệ");
@@ -22,6 +24,7 @@ export function normalizePhone(value: string): string {
   return phone;
 }
 
+// Bỏ khoảng trắng, đổi sang chữ thường và kiểm tra email; để trống thì coi như không có.
 export function normalizeEmail(value?: string): string | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== "string") invalidField("email", "Email không hợp lệ");
@@ -32,6 +35,7 @@ export function normalizeEmail(value?: string): string | undefined {
   return email;
 }
 
+// Bỏ khoảng trắng thừa và kiểm tra họ tên dài 2–120 ký tự.
 export function normalizeFullName(value: string): string {
   if (typeof value !== "string")
     invalidField("fullName", "Họ tên phải từ 2 đến 120 ký tự");

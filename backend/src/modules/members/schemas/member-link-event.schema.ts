@@ -1,4 +1,5 @@
-import { Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection member_link_events, lịch sử liên kết hồ sơ với tài khoản.
+import { Schema, Types } from 'mongoose';
 
 export const VERIFICATION_METHODS = [
   "IN_PERSON_ACCOUNT",

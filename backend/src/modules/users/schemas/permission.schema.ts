@@ -1,4 +1,5 @@
-import { Query, Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection permissions (quyền) và role_permissions (quyền của vai trò).
+import { Query, Schema, Types } from 'mongoose';
 
 export interface Permission {
   _id: Types.ObjectId;

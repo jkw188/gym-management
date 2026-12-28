@@ -40,6 +40,7 @@ export class PasswordResetLimiter {
     return count <= MAX_REQUESTS_PER_IDENTIFIER;
   }
 
+  // Đếm một lần dùng; vượt giới hạn thì báo lỗi kèm số giây phải chờ.
   private async consumeOrThrow(text: string, max: number): Promise<void> {
     const { count, expiresAt } = await this.limits.increment(
       this.key(text),

@@ -1,17 +1,9 @@
-import { Transform } from "class-transformer";
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import { ORDER_STATUSES, OrderStatus } from "./order.schema";
+// Tầng kiểm tra dữ liệu: bộ lọc đơn, lệnh chuẩn bị/bàn giao và khuôn dữ liệu trả về.
+import { Transform } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsInt, IsMongoId, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { ORDER_STATUSES, OrderStatus } from './order.schema';
 
 const optional = (_: unknown, value: unknown) => value !== undefined;
 export class EmptyOrderQueryDto {}

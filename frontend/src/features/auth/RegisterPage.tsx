@@ -1,14 +1,14 @@
 // Tầng giao diện – trang: /register 2 bước của US-01 (bước 4).
 // Bước 1 nhập thông tin rồi "Gửi mã" về email; bước 2 nhập mã 6 số rồi "Xác nhận" để tạo tài khoản.
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { useAuth } from "./AuthProvider";
-import { AuthChecking, LogoutPending } from "./AuthRoutes";
-import { rolePaths } from "./auth.routes";
-import { registrationApi } from "./registration.api";
-import { Icon } from "../../components/Icon";
-import { retryMessage } from "../../utils/retry-message";
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { useAuth } from './AuthProvider';
+import { AuthChecking, LogoutPending } from './AuthRoutes';
+import { rolePaths } from './auth.routes';
+import { registrationApi } from './registration.api';
+import { Icon } from '../../components/Icon';
+import { retryMessage } from '../../utils/retry-message';
 
 // Thứ tự ô để focus vào ô lỗi đầu tiên.
 const step1Fields = [
@@ -22,6 +22,7 @@ const fieldOrder = [...step1Fields, "otp"];
 // US-01-TC22: phải chờ 60 giây mới được gửi lại mã (khớp cooldown của server).
 const RESEND_WAIT_MS = 60 * 1000;
 
+// Trang đăng ký tài khoản hội viên.
 export function RegisterPage({
   embedded = false,
 }: { embedded?: boolean } = {}) {

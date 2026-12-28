@@ -1,9 +1,5 @@
-import type {
-  AuthResponse,
-  AuthSnapshot,
-  AuthUser,
-  LogoutResult,
-} from "../features/auth/auth.types";
+// Tầng giao diện – gọi API: nơi dùng chung để gọi backend, giữ access token, tự làm mới token và báo lỗi thống nhất.
+import type { AuthResponse, AuthSnapshot, AuthUser, LogoutResult } from '../features/auth/auth.types';
 
 const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(
   /\/$/,
@@ -84,6 +80,7 @@ export class ApiClient {
     this.anonymous(loginReason);
   }
 
+  // Cập nhật thông tin người đang đăng nhập (ví dụ sau khi sửa hồ sơ) để tên trên giao diện đổi theo.
   updateCurrentUser(user: AuthUser) {
     if (
       this.snapshot.status === "authenticated" &&
@@ -93,6 +90,7 @@ export class ApiClient {
     }
   }
 
+  // Hàm gọi fetch duy nhất: kiểm tra địa chỉ, đặt giới hạn thời gian và đổi mọi lỗi thành ApiError.
   private async send<T>(
     path: string,
     init: RequestInit = {},
@@ -167,6 +165,7 @@ export class ApiClient {
     });
   }
 
+  // Gọi API đăng nhập rồi lưu access token và thông tin người dùng.
   async login(phone: string, password: string): Promise<AuthUser> {
     const generation = ++this.sessionGeneration;
     const result = await this.send<AuthResponse>("/auth/login", {
@@ -227,6 +226,7 @@ export class ApiClient {
     return this.refreshPromise;
   }
 
+  // Khi vừa mở web: thử lấy lại phiên từ cookie để không phải đăng nhập lại.
   async restore(): Promise<void> {
     if (this.snapshot.status !== "checking") return;
     this.publish({ status: "checking", user: null });
@@ -251,6 +251,7 @@ export class ApiClient {
     return this.logoutPromise;
   }
 
+  // Thực hiện đăng xuất; chờ lần làm mới token đang chạy xong rồi mới gửi.
   private async runLogout(): Promise<LogoutResult> {
     this.publish({ status: "loggingOut", user: null });
     await this.refreshPromise?.catch(() => undefined);
@@ -304,6 +305,7 @@ export class ApiClient {
     );
   }
 
+  // Gọi API có kèm access token; token hết hạn thì làm mới rồi gửi lại một lần. Các file *.api.ts đều đi qua đây.
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (this.snapshot.status === "loggingOut")
       throw new ApiError("Đang đăng xuất.");

@@ -1,14 +1,16 @@
-import { INestApplication, ValidationPipe } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { IoAdapter } from "@nestjs/platform-socket.io";
-import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import { ValidationError } from "class-validator";
-import { json, Request, Response, NextFunction } from "express";
-import { randomUUID } from "node:crypto";
-import { ApplicationError, ErrorDetail } from "../errors/application-error";
-import { HttpErrorFilter } from "./http-error.filter";
-import cookieParser from "cookie-parser";
+// Phần dùng chung – HTTP: cài đặt chung cho mọi API (tiền tố /api, kiểm tra dữ liệu, bắt lỗi, header).
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { IoAdapter } from '@nestjs/platform-socket.io';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { ValidationError } from 'class-validator';
+import { json, Request, Response, NextFunction } from 'express';
+import { randomUUID } from 'node:crypto';
+import { ApplicationError, ErrorDetail } from '../errors/application-error';
+import { HttpErrorFilter } from './http-error.filter';
+import cookieParser from 'cookie-parser';
 
+// Đổi lỗi kiểm tra dữ liệu của NestJS thành danh sách {field, message}, gồm cả lỗi của object lồng bên trong.
 function validationDetails(
   errors: ValidationError[],
   prefix = "",
@@ -26,6 +28,7 @@ function validationDetails(
   });
 }
 
+// Áp dụng cài đặt chung cho mọi request: tiền tố /api, mã requestId để tra cứu, kiểm tra dữ liệu và bắt lỗi.
 export function configureHttp(app: INestApplication): void {
   const config = app.get(ConfigService);
   // Only enable one trusted hop behind the isolated EN-07 reverse proxy; never trust arbitrary chains.

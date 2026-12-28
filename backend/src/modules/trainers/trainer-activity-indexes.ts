@@ -1,4 +1,4 @@
-import { Connection } from "mongoose";
+import { Connection } from 'mongoose';
 
 // Operational setup only. No backfill, inferred hours or fabricated audit for US-63 data.
 export async function ensureTrainerActivityIndexes(

@@ -1,6 +1,8 @@
-import { isEmail } from "class-validator";
-import { ConfigurationError } from "./configuration-error";
+// Cấu hình: đọc và kiểm tra biến môi trường về đăng nhập (khóa JWT, cookie, SMTP), thiếu thì báo lỗi ngay.
+import { isEmail } from 'class-validator';
+import { ConfigurationError } from './configuration-error';
 
+// Đọc biến môi trường về đăng nhập và gom tên các biến sai, để phát hiện ngay lúc khởi động.
 export function readAuthConfiguration(env: NodeJS.ProcessEnv) {
   const invalid: string[] = [];
   const jwtAccessSecret = env.JWT_ACCESS_SECRET ?? "";

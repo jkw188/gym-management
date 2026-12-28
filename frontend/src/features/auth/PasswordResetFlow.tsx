@@ -1,7 +1,7 @@
 // Tầng giao diện – khung chung cho hai trang /forgot-password và /reset-password (US-05).
 // Giữ challenge trong bộ nhớ (state React), không đưa lên URL hay localStorage (US-05-TC16).
-import { useState } from "react";
-import { Outlet, useOutletContext } from "react-router-dom";
+import { useState } from 'react';
+import { Outlet, useOutletContext } from 'react-router-dom';
 
 // Thông tin của flow đang làm: định danh đã nhập, challenge server trả, và thông báo chung.
 export interface ResetFlow {

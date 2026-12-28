@@ -1,10 +1,10 @@
 // Tầng dữ liệu – migration (US-41 bước 1): kiểm TTL, đối chiếu orders/items/transaction và inventory.reserved với tổng HELD, rồi tạo index.
 // Chỉ báo lỗi bằng mã riêng; không tự sửa số dư, không xóa chứng từ.
-import { Connection } from "mongoose";
-import { Long, ObjectId } from "mongodb";
-import { Order, OrderItem, ORDER_MODELS } from "./order.schema";
-import { Transaction } from "../payments/schemas/transaction.schema";
-import { assertOrderIntegrity } from "./order.policy";
+import { Connection } from 'mongoose';
+import { Long, ObjectId } from 'mongodb';
+import { Order, OrderItem, ORDER_MODELS } from './order.schema';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { assertOrderIntegrity } from './order.policy';
 
 // Preflight only: never reconstruct missing snapshots, reset reservations, or guess historical deadlines.
 export async function ensureOrdersIntegrity(connection: Connection) {
@@ -126,6 +126,7 @@ const OLD_ORDER_INDEXES = [
   "orders_channel_status_created_id",
 ];
 
+// Xóa các index cũ không còn dùng của đơn hàng.
 async function dropOldOrderIndexes(connection: Connection) {
   const orders = connection.db!.collection("orders");
   // Collection chưa tồn tại thì listIndexes báo lỗi; coi như không có index nào.

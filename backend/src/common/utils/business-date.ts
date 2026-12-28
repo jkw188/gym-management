@@ -1,5 +1,6 @@
-import { Injectable } from "@nestjs/common";
-import { ApplicationError } from "../errors/application-error";
+// Hàm dùng chung: đồng hồ của server và phép tính ngày YYYY-MM-DD (cộng ngày, tính ngày hết hạn gói).
+import { Injectable } from '@nestjs/common';
+import { ApplicationError } from '../errors/application-error';
 
 const vietnamDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -22,6 +23,7 @@ export class ServerClock {
   }
 }
 
+// Kiểm tra chuỗi đúng dạng YYYY-MM-DD và là ngày có thật (ví dụ 2026-02-30 bị từ chối).
 export function assertBusinessDate(value: unknown): string {
   if (
     typeof value !== "string" ||
@@ -38,6 +40,7 @@ export function assertBusinessDate(value: unknown): string {
   return value;
 }
 
+// Cộng hoặc trừ số ngày. Tính theo UTC để không bị lệch ngày do múi giờ.
 export function addCalendarDays(value: string, days: number): string {
   assertBusinessDate(value);
   if (!Number.isSafeInteger(days)) throw invalidDate();

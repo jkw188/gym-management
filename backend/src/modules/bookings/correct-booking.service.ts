@@ -2,29 +2,17 @@
 // COMPLETE (C01): xác nhận hỗ trợ, dùng CÙNG luật với PT qua CompleteBookingService.completeInSession.
 // REOPEN (C02, C03): rút xác nhận sai COMPLETED → BOOKED, hoàn 1 buổi; bị chặn khi đã có đánh giá hoặc used đã qua nâng cấp.
 // Chạy qua IdempotencyService (EN-02) với operation PT_BOOKING_CORRECT.
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-  WorkResult,
-} from "../operations/idempotency.service";
-import { toReopenedPtBooking } from "./booking.mapper";
-import { BookingRepository } from "./booking.repository";
-import { CorrectedPtBooking } from "./booking.types";
-import {
-  bookingNotFound,
-  CompleteBookingService,
-  dataIntegrityError,
-  versionConflict,
-} from "./complete-booking.service";
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { IdempotencyService, transactionRequestKey, WorkResult } from '../operations/idempotency.service';
+import { toReopenedPtBooking } from './booking.mapper';
+import { BookingRepository } from './booking.repository';
+import { CorrectedPtBooking } from './booking.types';
+import { bookingNotFound, CompleteBookingService, dataIntegrityError, versionConflict } from './complete-booking.service';
 
 export type CorrectionAction = "COMPLETE" | "REOPEN";
 
@@ -57,6 +45,7 @@ export class CorrectBookingService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Admin sửa kết quả buổi PT (mở lại hoặc xác nhận hoàn tất), bắt buộc có lý do.
   async correct(input: CorrectBookingInput): Promise<CorrectedPtBooking> {
     if (!Types.ObjectId.isValid(input.actorId))
       throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");

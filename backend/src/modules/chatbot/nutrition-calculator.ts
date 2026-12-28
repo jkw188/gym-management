@@ -1,6 +1,7 @@
-import { Injectable } from "@nestjs/common";
-import { invalidField } from "../../common/errors/application-error";
-import { BodyInput, ProfileInput } from "./chatbot.dto";
+// Tầng nghiệp vụ: kiểm tra chỉ số cơ thể và ước tính nhu cầu dinh dưỡng bằng công thức, không nhờ AI tính.
+import { Injectable } from '@nestjs/common';
+import { invalidField } from '../../common/errors/application-error';
+import { BodyInput, ProfileInput } from './chatbot.dto';
 
 export const NUTRITION_VERSION = "mifflin-st-jeor-rounded-v1";
 export const NUTRITION_SOURCE = "https://pubmed.ncbi.nlm.nih.gov/2305711/";
@@ -9,6 +10,7 @@ export const MISSING_NUTRITION_POLICY =
 export const GENERAL_NUTRITION_ONLY =
   "Trường hợp này phù hợp với thông tin chung. Hãy trao đổi với chuyên gia dinh dưỡng hoặc bác sĩ để có hướng dẫn cá nhân.";
 
+// Kiểm tra chỉ số cơ thể có hợp lý với nhau không.
 export function validateBody(body: BodyInput, requireMeasurement = false) {
   const {
     weightKg,
@@ -55,6 +57,7 @@ export function validateBody(body: BodyInput, requireMeasurement = false) {
 
 @Injectable()
 export class NutritionCalculator {
+  // Ước tính năng lượng cơ thể dùng lúc nghỉ từ tuổi, cân nặng, chiều cao; thiếu dữ liệu hoặc không an toàn thì không tính.
   estimate(profile?: ProfileInput) {
     if (
       !profile ||

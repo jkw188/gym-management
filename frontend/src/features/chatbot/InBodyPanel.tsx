@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import {
-  aiError,
-  chatError,
-  chatbotApi,
-  type BodyFields,
-  type InBodyUpload,
-} from "./chatbot.api";
-import { BodyForm } from "./ConsultationForm";
-import { previewPages, redactedFile } from "./inbody-preview";
+// Tầng giao diện: tải phiếu InBody lên, xem chỉ số đọc được và xác nhận.
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { aiError, chatError, chatbotApi, type BodyFields, type InBodyUpload } from './chatbot.api';
+import { BodyForm } from './ConsultationForm';
+import { previewPages, redactedFile } from './inbody-preview';
 
+// Xem trước phiếu InBody và che phần thông tin riêng trước khi gửi.
 function InBodyPreview({
   pages,
   editable,
@@ -102,6 +98,7 @@ function InBodyPreview({
   );
 }
 
+// Toàn bộ bước InBody: chọn file, che thông tin, gửi, xem chỉ số và xác nhận.
 export function InBodyPanel({
   conversationId,
   uploads,

@@ -1,22 +1,11 @@
 import { MemoryRouter } from "react-router-dom";
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient, ApiError } from "../../api/client";
 import { OrderFulfillment } from "./OrderFulfillment";
 import { OrdersPage } from "./OrdersPage";
-import {
-  ordersApi,
-  orderDate,
-  type FulfilledOrder,
-  type OrderDetail,
-} from "./orders.api";
+import { ordersApi, orderDate, type FulfilledOrder, type OrderDetail } from "./orders.api";
 
 const row: OrderDetail = {
   id: "a".repeat(24),

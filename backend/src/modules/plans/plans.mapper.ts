@@ -1,8 +1,10 @@
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { PlanDto, PolicyDto } from "./plans.dto";
-import { Plan } from "./schemas/plan.schema";
-import { PlanPolicy } from "./schemas/plan-policy.schema";
+// Tầng kiểu dữ liệu: đổi document gói tập và chính sách thành dữ liệu trả về.
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { PlanDto, PolicyDto } from './plans.dto';
+import { Plan } from './schemas/plan.schema';
+import { PlanPolicy } from './schemas/plan-policy.schema';
 
+// Đổi gói tập thành dữ liệu trả về cho Admin.
 export function mapPlan(plan: Plan): PlanDto {
   return {
     id: plan._id.toHexString(),
@@ -19,6 +21,7 @@ export function mapPlan(plan: Plan): PlanDto {
     updatedAt: plan.updated_at.toISOString(),
   };
 }
+// Đổi chính sách chuyển đổi thành dữ liệu trả về.
 export function mapPolicy(policy: PlanPolicy): PolicyDto {
   return {
     id: policy._id.toHexString(),

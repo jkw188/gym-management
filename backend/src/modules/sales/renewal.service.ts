@@ -1,36 +1,22 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  addCalendarDays,
-  assertBusinessDate,
-  membershipEndDate,
-  ServerClock,
-} from "../../common/utils/business-date";
-import { fromVndDecimal, toVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { MembersRepository } from "../members/members.repository";
-import {
-  PreferredPaymentMethod,
-  SaleChannel,
-} from "../memberships/schemas/service-sale.schema";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { PlansReader } from "../plans/plans.reader";
-import {
-  ActivationResult,
-  ActivationTarget,
-  invalidState,
-} from "./sale-activation.contract";
-import { RenewalDto } from "./renewals.dto";
-import { RenewalsRepository } from "./renewals.repository";
-import { SaleReader } from "./sale-reader.service";
-import { SalesRepository } from "./sales.repository";
-import { ZeroSettlement } from "./zero-settlement.service";
+// Tầng nghiệp vụ: luật gia hạn gói – kiểm tra kỳ cũ, báo giá, tạo giao dịch và kích hoạt kỳ mới.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { addCalendarDays, assertBusinessDate, membershipEndDate, ServerClock } from '../../common/utils/business-date';
+import { fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { MembersRepository } from '../members/members.repository';
+import { PreferredPaymentMethod, SaleChannel } from '../memberships/schemas/service-sale.schema';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { PlansReader } from '../plans/plans.reader';
+import { ActivationResult, ActivationTarget, invalidState } from './sale-activation.contract';
+import { RenewalDto } from './renewals.dto';
+import { RenewalsRepository } from './renewals.repository';
+import { SaleReader } from './sale-reader.service';
+import { SalesRepository } from './sales.repository';
+import { ZeroSettlement } from './zero-settlement.service';
 
 @Injectable()
 export class RenewalService {
@@ -47,6 +33,7 @@ export class RenewalService {
     private readonly zero: ZeroSettlement,
   ) {}
 
+  // Kiểm tra và đưa mã về cùng một dạng, để so khóa chống gửi trùng.
   private normalize(input: RenewalDto) {
     if (!Number.isSafeInteger(input.planVersion) || input.planVersion < 0)
       throw new ApplicationError(
@@ -61,6 +48,7 @@ export class RenewalService {
     };
   }
 
+  // Tìm kỳ gói cần gia hạn; phải đủ điều kiện và là kỳ mới nhất của loại đó.
   private async source(
     memberId: Types.ObjectId,
     previousSaleId: Types.ObjectId,
@@ -96,6 +84,7 @@ export class RenewalService {
     return { sale, kind };
   }
 
+  // Kiểm tra mọi điều kiện rồi tính giá và ngày của kỳ mới; dùng chung cho xem trước và tạo thật.
   private async terms(input: RenewalDto, session: ClientSession) {
     const memberId = idOf(input.memberId);
     if (!(await this.members.findById(memberId, session)))
@@ -152,6 +141,7 @@ export class RenewalService {
     return { previousSaleId: saleId.toHexString(), planVersion: plan.version };
   }
 
+  // Xem trước giá và ngày của kỳ mới, không ghi dữ liệu.
   preview(dto: RenewalDto) {
     const input = this.normalize(dto);
     return this.transactions.run(async (session) => {
@@ -415,6 +405,7 @@ export class RenewalService {
   }
 }
 
+// Đổi chuỗi thành ObjectId, sai định dạng thì báo lỗi 400.
 function idOf(value: string) {
   if (typeof value !== "string" || !/^[a-f\d]{24}$/i.test(value))
     throw new ApplicationError(
@@ -435,6 +426,7 @@ export interface RenewalOption {
 type RenewalSource = NonNullable<
   Awaited<ReturnType<RenewalsRepository["source"]>>
 >;
+// Trả loại gói (GYM/PT) nếu kỳ này được phép gia hạn, ngược lại trả null.
 function eligibleSourceKind({
   sale,
   transaction,

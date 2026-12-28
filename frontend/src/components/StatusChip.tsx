@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+// Tầng giao diện – thành phần dùng chung: nhãn trạng thái có màu theo mức tốt, cảnh báo, trung tính…
+import type { ReactNode } from 'react';
 
 export type StatusTone = "good" | "info" | "warn" | "bad" | "neutral";
 

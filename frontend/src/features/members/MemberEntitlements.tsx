@@ -1,13 +1,9 @@
-import { formatDay } from "../../utils/day";
-import { Icon } from "../../components/Icon";
-import { StatusChip } from "../../components/StatusChip";
-import { formatAsOf } from "../pt-bookings/pt-booking-format";
-import type {
-  EntitlementSummary,
-  MembershipState,
-  ReadTime,
-  ServiceKind,
-} from "./members.api";
+// Tầng giao diện: nhãn trạng thái và thông tin gói đang có của hội viên.
+import { formatDay } from '../../utils/day';
+import { Icon } from '../../components/Icon';
+import { StatusChip } from '../../components/StatusChip';
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
+import type { EntitlementSummary, MembershipState, ReadTime, ServiceKind } from './members.api';
 
 export const membershipStateNames: Record<MembershipState, string> = {
   CURRENT: "Đang hiệu lực",
@@ -24,6 +20,7 @@ export const membershipStateTone: Record<
   EXPIRED: "neutral",
   NONE: "neutral",
 };
+// Các nhãn trạng thái của một loại gói (GYM hoặc PT).
 export function EntitlementChips({
   kind,
   states,
@@ -41,6 +38,7 @@ export function EntitlementChips({
     </span>
   );
 }
+// Danh sách quyền lợi GYM và PT của hội viên.
 export function MemberEntitlements({
   summary,
 }: {
@@ -73,6 +71,7 @@ export function MemberEntitlements({
     </ul>
   );
 }
+// Ghi rõ dữ liệu được đọc lúc nào và tính theo ngày nào.
 export function MemberReadTime({ time }: { time: ReadTime }) {
   return (
     <p className="gm-read-time">

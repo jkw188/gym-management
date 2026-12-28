@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: hồ sơ PT và lịch còn lại của PT.
+import { apiClient } from '../../api/client';
 
 export type TrainerStatus = "ACTIVE" | "INACTIVE";
 export interface TrainerSummary {

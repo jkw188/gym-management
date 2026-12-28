@@ -16,14 +16,7 @@
 //   - Guest bấm "Thêm vào giỏ" → sang /login?returnTo=/shop/:id, không gọi API ghi, không lưu giỏ ở trình duyệt.
 //   - Member đăng nhập với returnTo=/shop/:id → quay lại đúng trang chi tiết, KHÔNG tự gửi yêu cầu thêm giỏ.
 //   - PT/Staff/Admin: không hiện nút "Thêm vào giỏ" (họ có màn nghiệp vụ riêng), không gọi API /me/.
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

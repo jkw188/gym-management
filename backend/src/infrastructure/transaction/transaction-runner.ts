@@ -1,16 +1,11 @@
 // Tầng hạ tầng (EN-02 bước 1): chạy một đơn vị công việc trong MỘT transaction MongoDB.
 // Mọi lệnh ghi trong work phải dùng session được truyền vào; lỗi thì tất cả cùng rollback.
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import {
-  ClientSession,
-  MongoError,
-  MongoOperationTimeoutError,
-  TransactionOptions,
-} from "mongodb";
-import { Connection } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { supportsTransactions } from "../environment/environment-check";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, MongoError, MongoOperationTimeoutError, TransactionOptions } from 'mongodb';
+import { Connection } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { supportsTransactions } from '../environment/environment-check';
 
 // EN-02-F03: driver chỉ được retry lỗi tạm thời trong tối đa 10 giây.
 const TRANSACTION_DEADLINE_MS = 10_000;

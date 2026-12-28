@@ -2,30 +2,20 @@
 // OWN (Member tự hủy, phải còn ≥ 2 giờ) và SUPPORT (Staff/Admin hủy hỗ trợ, được vượt hạn). Toàn bộ luật F01–F05 nằm ở file này.
 // Bước 2: trong CÙNG transaction: khóa lịch → khóa member → CAS hủy → audit booking_events → thông báo EN-03.
 // Bước 3: chạy qua IdempotencyService (EN-02) để gửi lại cùng Idempotency-Key trả kết quả gốc, operation_requests cùng commit.
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { NotificationsService } from "../notifications/notifications.service";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-  WorkResult,
-} from "../operations/idempotency.service";
-import { Operation } from "../operations/schemas/operation-request.schema";
-import {
-  toBookingCancelledMessage,
-  toCancelledPtBooking,
-} from "./booking.mapper";
-import { BookingRepository } from "./booking.repository";
-import { CancelledPtBooking } from "./booking.types";
-import { BookingEventActorRole } from "./schemas/booking-event.schema";
-import { PtBooking } from "./schemas/pt-booking.schema";
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { IdempotencyService, transactionRequestKey, WorkResult } from '../operations/idempotency.service';
+import { Operation } from '../operations/schemas/operation-request.schema';
+import { toBookingCancelledMessage, toCancelledPtBooking } from './booking.mapper';
+import { BookingRepository } from './booking.repository';
+import { CancelledPtBooking } from './booking.types';
+import { BookingEventActorRole } from './schemas/booking-event.schema';
+import { PtBooking } from './schemas/pt-booking.schema';
 
 export type CancelPolicy = "OWN" | "SUPPORT";
 export type CancelActorRole = "MEMBER" | "TRAINER" | "STAFF" | "ADMIN";
@@ -72,6 +62,7 @@ export class CancelBookingService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Hủy buổi PT: kiểm tra quyền và thời hạn hủy, đổi trạng thái và ghi lịch sử trong một transaction.
   async cancel(input: CancelBookingInput): Promise<CancelledPtBooking> {
     // Spec mục 2 (401 phiên không hợp lệ): actorId lấy từ JWT; sai định dạng ObjectId nghĩa là không biết ai đang gọi.
     // Kiểm trước để new Types.ObjectId() không ném lỗi BSON thành 500.

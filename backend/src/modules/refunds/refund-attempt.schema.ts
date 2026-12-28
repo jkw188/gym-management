@@ -1,5 +1,6 @@
-import { Schema, Types } from "mongoose";
-import { Refund } from "./refund.schema";
+// Tầng dữ liệu: cấu trúc collection refund_attempts, mỗi document là một lần thử chi hoàn tiền.
+import { Schema, Types } from 'mongoose';
+import { Refund } from './refund.schema';
 
 export interface RefundAttempt {
   _id: Types.ObjectId;
@@ -44,6 +45,7 @@ export const RefundAttemptSchema = new Schema<RefundAttempt>(
   },
   { collection: "refund_attempts", versionKey: false, strict: "throw" },
 );
+// Khuôn lưu bằng chứng chi tiền: ghi chú, tài khoản chi, mã ngân hàng hoặc số phiếu chi.
 function refundSchemaEvidence() {
   return {
     type: new Schema(

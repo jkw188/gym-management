@@ -1,17 +1,11 @@
-import { Injectable } from "@nestjs/common";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import {
-  MembershipMembersQueryDto,
-  MembershipReportTimeDto,
-  MembershipSummaryQueryDto,
-} from "./membership-reports.dto";
-import { MembershipReportsRepository } from "./membership-reports.repository";
-import { resolveMemberships } from "./membership-interval";
+// Tầng nghiệp vụ: đếm và liệt kê hội viên có gói hiệu lực tại thời điểm xem.
+import { Injectable } from '@nestjs/common';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { MembershipMembersQueryDto, MembershipReportTimeDto, MembershipSummaryQueryDto } from './membership-reports.dto';
+import { MembershipReportsRepository } from './membership-reports.repository';
+import { resolveMemberships } from './membership-interval';
 
 @Injectable()
 export class MembershipReportsService {
@@ -21,6 +15,7 @@ export class MembershipReportsService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Phần chung: chọn thời điểm báo cáo, đọc dữ liệu, tính rồi lấy phần cần dùng qua select.
   private snapshot<T>(
     query: MembershipReportTimeDto & { kind?: "ALL" | "GYM" | "PT" },
     select: (result: ReturnType<typeof resolveMemberships>) => T,
@@ -50,6 +45,7 @@ export class MembershipReportsService {
     return this.snapshot(query, () => ({}));
   }
 
+  // Danh sách hội viên theo tình trạng gói và từ khóa, có chia trang.
   members(query: MembershipMembersQueryDto) {
     if (!Number.isSafeInteger(query.page * query.limit))
       invalidField("page", "Trang vượt giới hạn cho phép");
@@ -81,6 +77,7 @@ export class MembershipReportsService {
       };
     });
   }
+  // Một hội viên và các gói làm căn cứ tính.
   detail(id: string, query: MembershipReportTimeDto) {
     return this.snapshot(query, (result) => {
       const member = result.rows.find(

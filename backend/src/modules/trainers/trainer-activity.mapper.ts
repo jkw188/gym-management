@@ -1,5 +1,6 @@
-import { Document, ObjectId } from "mongodb";
-import { ActivityBooking, ActivityShift } from "./trainer-activity.types";
+// Tầng kiểu dữ liệu: đổi ca dạy, buổi PT trong database thành dữ liệu trả về.
+import { Document, ObjectId } from 'mongodb';
+import { ActivityBooking, ActivityShift } from './trainer-activity.types';
 
 export const sourceId = (value: unknown): string | null =>
   value instanceof ObjectId ? value.toHexString() : null;
@@ -74,6 +75,7 @@ export function activityShift(row: Document): ActivityShift {
     },
   };
 }
+// Đổi buổi PT thành dữ liệu trả về, kèm danh sách chỗ dữ liệu bị thiếu.
 export function activityBooking(row: Document): ActivityBooking {
   const dataIssue: string[] = [];
   if (!row.trainerExists) dataIssue.push("TRAINER_MISSING");

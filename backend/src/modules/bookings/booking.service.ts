@@ -1,32 +1,23 @@
 // Tầng nghiệp vụ (US-28 bước 3–4): Member đặt một slot PT và được BOOKED ngay, trong MỘT transaction.
 // Trình tự G04: khóa lịch schedule_guards → tìm member, khóa members.service_revision → đọc lại gói/quota/PT/ca/xung đột
 // → insert booking → thông báo EN-03 → operation_requests (IdempotencyService). Toàn bộ luật F01–F04 nằm ở file này.
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import {
-  IdempotencyService,
-  OperationResult,
-  transactionRequestKey,
-  WorkResult,
-} from "../operations/idempotency.service";
-import {
-  insidePeriod,
-  TimeInterval,
-  vietnamPeriod,
-} from "../scheduling/interval.policy";
-import { checkSlot } from "../scheduling/slot.policy";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import { ShiftsRepository } from "../shifts/shifts.repository";
-import { NotificationsService } from "../notifications/notifications.service";
-import { CreatePtBookingDto } from "./booking.dto";
-import { toBookingCreatedMessage, toCreatedPtBooking } from "./booking.mapper";
-import { BookingRepository } from "./booking.repository";
-import { TrainerForBooking } from "./booking.types";
-import { PtBookingStatus } from "./schemas/pt-booking.schema";
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { IdempotencyService, OperationResult, transactionRequestKey, WorkResult } from '../operations/idempotency.service';
+import { insidePeriod, TimeInterval, vietnamPeriod } from '../scheduling/interval.policy';
+import { checkSlot } from '../scheduling/slot.policy';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { ShiftsRepository } from '../shifts/shifts.repository';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CreatePtBookingDto } from './booking.dto';
+import { toBookingCreatedMessage, toCreatedPtBooking } from './booking.mapper';
+import { BookingRepository } from './booking.repository';
+import { TrainerForBooking } from './booking.types';
+import { PtBookingStatus } from './schemas/pt-booking.schema';
 
 // US-28-F04: buổi BOOKED và COMPLETED đều chiếm giờ của PT và của Member; CANCELLED không chặn (US-28-TC05).
 const BUSY_BOOKING_STATUSES: PtBookingStatus[] = ["BOOKED", "COMPLETED"];

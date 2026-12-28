@@ -3,18 +3,8 @@ import request from "supertest";
 import sharp from "sharp";
 import { toVndDecimal } from "../src/common/utils/vnd-money";
 import { ChatbotLimits } from "../src/modules/chatbot/chatbot-limits.service";
-import {
-  Conversation,
-  GuestSession,
-} from "../src/modules/chatbot/chatbot.schema";
-import {
-  origin,
-  seedUs18World,
-  startUs18App,
-  stopUs18App,
-  Us18App,
-  Us18World,
-} from "./helpers/us18-fixture";
+import { Conversation, GuestSession } from "../src/modules/chatbot/chatbot.schema";
+import { origin, seedUs18World, startUs18App, stopUs18App, Us18App, Us18World } from "./helpers/us18-fixture";
 
 const root = "/api/chatbot";
 const knowledge = "/api/admin/chatbot/knowledge";

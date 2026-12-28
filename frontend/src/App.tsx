@@ -1,3 +1,4 @@
+// Tầng giao diện: khai báo toàn bộ đường dẫn của web và trang nào hiện ở đường dẫn nào.
 import { BroadcastsPage } from "./features/notifications/BroadcastsPage";
 import { NotificationToast } from "./features/notifications/NotificationToast";
 import { ReturnsPage } from "./features/returns/ReturnsPage";
@@ -7,12 +8,7 @@ import { StockAdjustmentsPage } from "./features/stock/StockAdjustmentsPage";
 import { FoundationStatus } from "./features/foundation/FoundationStatus";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./features/auth/AuthProvider";
-import {
-  AccountInfoPage,
-  HomeRedirect,
-  ProtectedRoute,
-  RoleShell,
-} from "./features/auth/AuthRoutes";
+import { AccountInfoPage, HomeRedirect, ProtectedRoute, RoleShell } from "./features/auth/AuthRoutes";
 import { AppLayout } from "./features/auth/RoleSidebar";
 import { AccountLayout } from "./features/auth/AccountLayout";
 import { PageFrame } from "./components/BackButton";
@@ -68,6 +64,7 @@ import { ChatbotPage, FloatingChatbot } from "./features/chatbot/ChatbotPage";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { PageEffects } from "./components/PageEffects";
 
+// Khung ngoài cùng của web: bọc đăng nhập, khung trang rồi chọn trang theo đường dẫn.
 export default function App() {
   return (
     <BrowserRouter>

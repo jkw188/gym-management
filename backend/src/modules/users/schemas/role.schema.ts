@@ -1,4 +1,5 @@
-import { Query, Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection roles (vai trò).
+import { Query, Schema, Types } from 'mongoose';
 
 export const ROLE_CODES = ["ADMIN", "STAFF", "TRAINER", "MEMBER"] as const;
 export type RoleCode = (typeof ROLE_CODES)[number];

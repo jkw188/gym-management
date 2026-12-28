@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError, apiClient } from "../../api/client";
-import {
-  usersApi,
-  type ChangeStatusResult,
-  type UserAccount,
-} from "./users.api";
-import { LAST_ADMIN_MESSAGE, useIsLastAdmin } from "./last-admin";
-import { Icon } from "../../components/Icon";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện: hộp thoại khóa/mở tài khoản.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError, apiClient } from '../../api/client';
+import { usersApi, type ChangeStatusResult, type UserAccount } from './users.api';
+import { LAST_ADMIN_MESSAGE, useIsLastAdmin } from './last-admin';
+import { Icon } from '../../components/Icon';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { localPhone } from '../../utils/phone';
 
 interface Props {
   id: string;
@@ -19,6 +16,7 @@ interface Props {
   onUnauthenticated: () => void;
 }
 
+// Hộp khóa hoặc mở tài khoản: nhập lý do và xác nhận.
 export function AccountStatusDialog({
   id,
   ownAccount,

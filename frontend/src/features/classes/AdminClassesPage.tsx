@@ -1,39 +1,20 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { ApiError } from "../../api/client";
-import { formatDay } from "../../utils/day";
-import {
-  addDays,
-  mondayOf,
-  toVietnamIso,
-  vietnamDate,
-  vietnamTime,
-} from "../shifts/shift-time";
-import {
-  adminClassesApi,
-  type AdminClass,
-  type AdminClassPage,
-  type ClassCommand,
-  type ClassQuery,
-} from "./admin-classes.api";
-import { classesApi, type Subject } from "./classes.api";
-import { invalidateClasses, subscribeClassChanges } from "./class-signals";
-import { ClassForm, classConflictLabels } from "./ClassForm";
-import { ClassTrainerPicker } from "./ClassTrainerPicker";
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
+// Tầng giao diện – trang: Admin quản lý lớp tập (tạo, sửa, công bố, hủy).
+import { useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { ApiError } from '../../api/client';
+import { formatDay } from '../../utils/day';
+import { addDays, mondayOf, toVietnamIso, vietnamDate, vietnamTime } from '../shifts/shift-time';
+import { adminClassesApi, type AdminClass, type AdminClassPage, type ClassCommand, type ClassQuery } from './admin-classes.api';
+import { classesApi, type Subject } from './classes.api';
+import { invalidateClasses, subscribeClassChanges } from './class-signals';
+import { ClassForm, classConflictLabels } from './ClassForm';
+import { ClassTrainerPicker } from './ClassTrainerPicker';
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
 
 const statuses = {
   DRAFT: "Nháp",
@@ -42,6 +23,7 @@ const statuses = {
 };
 const time = (value: string) =>
   `${formatDay(vietnamDate(new Date(value)))} ${vietnamTime(value)}`;
+// Trang quản lý lớp tập theo tuần, có tạo, sửa, công bố và hủy lớp.
 export function AdminClassesPage() {
   const [query, setQuery] = useState<ClassQuery>(() => ({
     fromDate: mondayOf(new Date()),

@@ -1,26 +1,14 @@
 // Tầng giao diện – trang (US-20 bước 3): trang /member/memberships/:id/upgrade – so sánh gói hiện tại với gói đích,
 // xem báo giá, xác nhận điều khoản, gửi đề nghị và xem kết quả. Mọi con số lấy từ server, React không tự tính (US-20-F02).
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { useAccountId } from "../notifications/inbox-signals";
-import type { PaymentInstructions } from "../service-registrations/service-registrations.api";
-import { VnpayPayButton } from "../payments/VnpayPayButton";
-import {
-  showVnpayButton,
-  toPreferredMethod,
-  useVnpayRedirect,
-  VnpayRedirectStatus,
-  type PaymentChoice,
-} from "../payments/useVnpayRedirect";
-import { membershipsApi, type MyMembership } from "./memberships.api";
-import {
-  upgradesApi,
-  type UpgradeInput,
-  type UpgradeOption,
-  type UpgradeQuote,
-  type UpgradeResult,
-} from "./upgrades.api";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { useAccountId } from '../notifications/inbox-signals';
+import type { PaymentInstructions } from '../service-registrations/service-registrations.api';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { showVnpayButton, toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
+import { membershipsApi, type MyMembership } from './memberships.api';
+import { upgradesApi, type UpgradeInput, type UpgradeOption, type UpgradeQuote, type UpgradeResult } from './upgrades.api';
 
 // "2026-11-30" → "30/11/2026" (tách chuỗi, không qua Date nên không lệch múi giờ).
 function formatDate(value: string): string {
@@ -89,6 +77,7 @@ function messageOf(error: unknown, fallback: string) {
 // Loại thông báo lỗi đang hiện, để biết kèm nút nào.
 type ErrorKind = "plain" | "stale" | "expired" | "retry";
 
+// Hội viên tự nâng cấp gói: chọn gói đích, xem số tiền, xác nhận.
 export function MembershipUpgradePage() {
   const { id: membershipId = "" } = useParams();
   const accountId = useAccountId();

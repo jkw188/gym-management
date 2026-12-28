@@ -1,13 +1,13 @@
 // Tầng API (US-64 bước 3): Admin xử lý sai xác nhận buổi PT và xem chi tiết kèm lịch sử hoàn tất.
 // POST dùng ptBookings.correct; GET nguồn dùng trainers.activity.read (US-32). Catalog cố định gán cả hai cho ADMIN.
-import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { CorrectPtBookingDto, PtBookingIdParamDto } from "./booking.dto";
-import { CorrectBookingService } from "./correct-booking.service";
-import { SupportPtBookingsService } from "./support-pt-bookings.service";
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { CorrectPtBookingDto, PtBookingIdParamDto } from './booking.dto';
+import { CorrectBookingService } from './correct-booking.service';
+import { SupportPtBookingsService } from './support-pt-bookings.service';
 
 @Controller("admin/pt-bookings")
 export class AdminPtBookingsController {

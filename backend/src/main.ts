@@ -1,16 +1,18 @@
-import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
-import { ConfigService } from "@nestjs/config";
-import { AppModule } from "./app.module";
-import { configureHttp } from "./common/http/configure-http";
-import { serveWeb } from "./common/http/serve-web";
-import { ConfigurationError } from "./config/configuration";
-import { NotificationOutboxService } from "./modules/notifications/notification-outbox.service";
-import { OrderExpiryWorker } from "./modules/orders/order-expiry.worker";
-import { RemindersWorker } from "./modules/reminders/reminders.worker";
-import { VnpayReconcileWorker } from "./modules/payments/vnpay-reconcile.worker";
-import { EnvironmentCheck } from "./infrastructure/environment/environment-check";
+// Điểm khởi chạy backend: tạo ứng dụng NestJS, gắn cấu hình HTTP, bật tiến trình nền rồi mở cổng.
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { ConfigService } from '@nestjs/config';
+import { AppModule } from './app.module';
+import { configureHttp } from './common/http/configure-http';
+import { serveWeb } from './common/http/serve-web';
+import { ConfigurationError } from './config/configuration';
+import { NotificationOutboxService } from './modules/notifications/notification-outbox.service';
+import { OrderExpiryWorker } from './modules/orders/order-expiry.worker';
+import { RemindersWorker } from './modules/reminders/reminders.worker';
+import { VnpayReconcileWorker } from './modules/payments/vnpay-reconcile.worker';
+import { EnvironmentCheck } from './infrastructure/environment/environment-check';
 
+// Tạo ứng dụng, áp cấu hình, kiểm tra điều kiện rồi mở cổng nhận request.
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: false,

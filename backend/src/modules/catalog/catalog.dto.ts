@@ -1,19 +1,10 @@
 // Tầng kiểm tra dữ liệu (US-13 bước 1): query của GET /api/catalog/plans.
 // ValidationPipe toàn cục bật forbidNonWhitelisted nên filter lạ như status gửi lên đều bị 400 (US-13-F03).
-import { ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import { PLAN_KINDS, PlanKind } from "../plans/schemas/plan.schema";
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { PLAN_KINDS, PlanKind } from '../plans/schemas/plan.schema';
 
 // Giá VND là chuỗi số nguyên 0–999999999999 (EN-02), không âm, không lẻ, không exponent.
 const VND_INTEGER = /^\d{1,12}$/;

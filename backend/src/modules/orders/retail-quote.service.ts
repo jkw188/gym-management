@@ -1,34 +1,23 @@
 // Tầng nghiệp vụ (US-41/US-53): báo giá bán lẻ – tính giá ở server, ký quoteToken (JWT HS256, secret riêng) và kiểm lại quote khi tạo đơn.
 // Preview chỉ đọc: không ghi cart/order/reserved (US-41-Q01). Dùng chung cho POS (Staff) và đơn website (Member).
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { JwtService } from "@nestjs/jwt";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import {
-  normalizeFullName,
-  normalizePhone,
-} from "../../common/utils/normalization";
-import {
-  fromVndDecimal,
-  normalizeVnd,
-  VND_MAX,
-} from "../../common/utils/vnd-money";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { CartRepository } from "../cart/cart.repository";
-import {
-  RetailCategory,
-  RetailInventory,
-  RetailProduct,
-} from "../catalog/retail-catalog.schema";
-import { validBalance } from "../inventory/inventory-writer";
-import { MemberOwnerReader } from "../members/member-owner.reader";
-import { Member } from "../members/schemas/member.schema";
-import { OrdersRepository } from "./orders.repository";
-import { PosPreviewDto, PosProductQueryDto } from "./pos.dto";
-import { WebsitePreviewDto } from "./website-order.dto";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { normalizeFullName, normalizePhone } from '../../common/utils/normalization';
+import { fromVndDecimal, normalizeVnd, VND_MAX } from '../../common/utils/vnd-money';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { CartRepository } from '../cart/cart.repository';
+import { RetailCategory, RetailInventory, RetailProduct } from '../catalog/retail-catalog.schema';
+import { validBalance } from '../inventory/inventory-writer';
+import { MemberOwnerReader } from '../members/member-owner.reader';
+import { Member } from '../members/schemas/member.schema';
+import { OrdersRepository } from './orders.repository';
+import { PosPreviewDto, PosProductQueryDto } from './pos.dto';
+import { WebsitePreviewDto } from './website-order.dto';
 
 // US-41-F01: giỏ đặt được có 1–100 dòng, mỗi dòng 1–999.
 const ORDER_LINES_MAX = 100;
@@ -38,6 +27,7 @@ const QUOTE_SECONDS = 600;
 
 export const retailConflict = (code: string, message: string) =>
   new ApplicationError(409, code, message);
+// Đưa dữ liệu đơn về một dạng thống nhất, sắp xếp dòng hàng để cùng nội dung luôn giống nhau.
 export function normalizePos(input: PosPreviewDto) {
   return {
     memberId: input.memberId?.toLowerCase(),
@@ -103,6 +93,7 @@ export class RetailQuoteService {
     private readonly carts: CartRepository,
     private readonly memberOwner: MemberOwnerReader,
   ) {}
+  // Lấy khóa ký báo giá; thiếu, quá ngắn hoặc trùng khóa JWT thì báo lỗi.
   private secret() {
     const secret = this.config.get<string>("RETAIL_QUOTE_SECRET");
     if (
@@ -118,6 +109,7 @@ export class RetailQuoteService {
     }
     return secret;
   }
+  // Lấy địa điểm nhận hàng từ cấu hình.
   pickupLocation() {
     const location = this.config.get<string>("PICKUP_LOCATION")?.trim();
     if (!location)
@@ -128,6 +120,7 @@ export class RetailQuoteService {
       );
     return location;
   }
+  // Lấy tên và số điện thoại người mua từ hội viên; khách lẻ thì dùng thông tin nhập tay.
   async buyer(intent: RetailIntent, session: ClientSession) {
     if (!intent.memberId)
       return {
@@ -141,6 +134,7 @@ export class RetailQuoteService {
       throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy hội viên");
     return { name: member.full_name, phone: member.phone };
   }
+  // Tính tiền theo giá trong database, không tin giá client gửi; kiểm tra luôn hàng còn đủ.
   async price(
     items: RetailIntent["items"],
     session: ClientSession,
@@ -231,6 +225,7 @@ export class RetailQuoteService {
     );
     return { quoteToken, quoteExpiresAt: new Date(exp * 1000).toISOString() };
   }
+  // Tính tiền trước và ký báo giá, để lúc tạo đơn biết giá có bị đổi hay sửa không.
   async preview(actorId: string, input: PosPreviewDto) {
     const intent = normalizePos(input),
       pickupLocation = this.pickupLocation();
@@ -388,6 +383,7 @@ export class RetailQuoteService {
       );
     }
   }
+  // Tìm sản phẩm đang bán kèm số còn bán được.
   async products(query: PosProductQueryDto) {
     const literal = query.q
       ? new RegExp(query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")

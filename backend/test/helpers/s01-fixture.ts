@@ -4,23 +4,14 @@ import { getConnectionToken, getModelToken } from "@nestjs/mongoose";
 import { Test } from "@nestjs/testing";
 import { Connection, Model } from "mongoose";
 import request from "supertest";
-import {
-  createTestDatabase,
-  TestDatabase,
-} from "../../scripts/test-database.cjs";
+import { createTestDatabase, TestDatabase } from "../../scripts/test-database.cjs";
 import { configureHttp } from "../../src/common/http/configure-http";
 import { PasswordService } from "../../src/common/security/password.service";
 import { LoginLimiter } from "../../src/modules/auth/login-limiter.service";
 import { AccessCatalogService } from "../../src/modules/users/access-catalog.service";
 import { Account } from "../../src/modules/users/schemas/account.schema";
-import {
-  RoleCode,
-  ROLE_CODES,
-} from "../../src/modules/users/schemas/role.schema";
-import {
-  ACCOUNT_ADMINISTRATION,
-  SecurityState,
-} from "../../src/modules/users/schemas/security-state.schema";
+import { RoleCode, ROLE_CODES } from "../../src/modules/users/schemas/role.schema";
+import { ACCOUNT_ADMINISTRATION, SecurityState } from "../../src/modules/users/schemas/security-state.schema";
 import { UsersRepository } from "../../src/modules/users/users.repository";
 
 export const origin = "http://localhost:5173";

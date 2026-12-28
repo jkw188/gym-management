@@ -1,10 +1,11 @@
 // Tầng giao diện – trang: đường dẫn không tồn tại (404), có nút về đúng trang chủ của người đang xem.
 // Khung quanh trang (menu, chân trang) do AppLayout chọn theo vai trò.
-import { useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { useAuth } from "../features/auth/AuthProvider";
-import { rolePaths } from "../features/auth/auth.routes";
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../features/auth/AuthProvider';
+import { rolePaths } from '../features/auth/auth.routes';
 
+// Trang báo không tìm thấy đường dẫn (404).
 export function NotFoundPage() {
   const { user } = useAuth();
   const { pathname } = useLocation();

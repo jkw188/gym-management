@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: kiểm tra đơn được trả không và xem phiếu trả.
+import { apiClient } from '../../api/client';
 export interface ReturnInput {
   version: number;
   reason: string;

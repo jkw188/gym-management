@@ -1,6 +1,8 @@
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { RetailCategory, RetailProduct } from "./retail-catalog.schema";
+// Tầng kiểu dữ liệu: đổi document danh mục, sản phẩm thành dữ liệu trả về.
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { RetailCategory, RetailProduct } from './retail-catalog.schema';
 
+// Đổi danh mục thành dữ liệu trả về, kèm số sản phẩm đang bán bị ảnh hưởng nếu ngừng danh mục.
 export function mapRetailCategory(
   row: RetailCategory,
   affectedActiveProductCount: number,
@@ -15,6 +17,7 @@ export function mapRetailCategory(
     updatedAt: row.updated_at.toISOString(),
   };
 }
+// Đổi sản phẩm thành dữ liệu trả về. effectiveActive: chỉ thật sự bán khi cả sản phẩm và danh mục đều đang bán.
 export function mapRetailProduct(row: RetailProduct, category: RetailCategory) {
   return {
     id: String(row._id),

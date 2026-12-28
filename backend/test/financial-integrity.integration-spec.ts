@@ -8,21 +8,11 @@ import { randomUUID } from "node:crypto";
 import { ApplicationError } from "../src/common/errors/application-error";
 import { toVndDecimal } from "../src/common/utils/vnd-money";
 import { DataGuardsService } from "../src/infrastructure/transaction/data-guards.service";
-import {
-  ensureFinancialIntegrity,
-  FINANCIAL_INDEXES,
-  hasFinancialIndex,
-} from "../src/infrastructure/transaction/financial-integrity";
+import { ensureFinancialIntegrity, FINANCIAL_INDEXES, hasFinancialIndex } from "../src/infrastructure/transaction/financial-integrity";
 import { TransactionRunner } from "../src/infrastructure/transaction/transaction-runner";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../src/modules/operations/idempotency.service";
+import { IdempotencyService, transactionRequestKey } from "../src/modules/operations/idempotency.service";
 import { OperationRequestsRepository } from "../src/modules/operations/operation-requests.repository";
-import {
-  OperationRequest,
-  OperationRequestSchema,
-} from "../src/modules/operations/schemas/operation-request.schema";
+import { OperationRequest, OperationRequestSchema } from "../src/modules/operations/schemas/operation-request.schema";
 
 // These are infrastructure contract probes, not implementations/acceptance of US-09/12/14/22.
 describe("EN-02: real indexes and ordered writes across two connections", () => {

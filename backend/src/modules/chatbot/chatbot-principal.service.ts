@@ -1,20 +1,16 @@
-import { ExecutionContext, CanActivate, Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { Request, Response, CookieOptions } from "express";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { Model } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { AuthService } from "../auth/auth.service";
-import { extractAccessToken } from "../auth/jwt.strategy";
-import { ChatbotLimits } from "./chatbot-limits.service";
-import {
-  CHAT_RETENTION,
-  Conversation,
-  GuestSession,
-  Owner,
-} from "./chatbot.schema";
+// Xác thực chatbot: xác định người chat là tài khoản hay khách (nhận ra khách bằng cookie), chặn sai Origin.
+import { ExecutionContext, CanActivate, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { Request, Response, CookieOptions } from 'express';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { Model } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { AuthService } from '../auth/auth.service';
+import { extractAccessToken } from '../auth/jwt.strategy';
+import { ChatbotLimits } from './chatbot-limits.service';
+import { CHAT_RETENTION, Conversation, GuestSession, Owner } from './chatbot.schema';
 
 export const GUEST_COOKIE = "gym_chat_guest";
 export const missing = () =>
@@ -33,6 +29,7 @@ export type ChatPrincipal = Owner & {
 @Injectable()
 export class ChatbotOriginGuard implements CanActivate {
   constructor(private readonly config: ConfigService) {}
+  // Request có thay đổi dữ liệu phải gửi từ đúng trang web của mình.
   canActivate(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest<Request>();
     if (
@@ -69,6 +66,7 @@ export class ChatbotPrincipalService {
       : undefined;
   }
 
+  // Đặt cookie nhận ra khách. httpOnly: JavaScript trên trang không đọc được.
   private setCookie(response: Response, token: string, expiresAt: Date) {
     const origin = new URL(this.config.getOrThrow<string>("frontendOrigin"));
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
@@ -92,6 +90,7 @@ export class ChatbotPrincipalService {
       : undefined;
   }
 
+  // Tạo phiên cho khách chưa đăng nhập; đã có phiên còn dùng được thì giữ nguyên.
   async openGuest(req: Request, response: Response) {
     if (req.headers.authorization !== undefined)
       throw new ApplicationError(
@@ -113,6 +112,7 @@ export class ChatbotPrincipalService {
     this.setCookie(response, token, expiresAt);
   }
 
+  // Xác định người chat là hội viên (có token) hay khách (có cookie).
   async principal(req: Request): Promise<ChatPrincipal> {
     const ip = req.ip ?? "";
     if (req.headers.authorization !== undefined) {
@@ -163,6 +163,7 @@ export class ChatbotPrincipalService {
     };
   }
 
+  // Chuyển cuộc trò chuyện của khách sang tài khoản hội viên vừa đăng nhập.
   async claim(id: string, req: Request, response: Response) {
     const principal = await this.principal(req);
     if (principal.ownerType !== "ACCOUNT")

@@ -1,16 +1,16 @@
 // Tầng API (US-41 bước 2): Member xem giá và tạo đơn website từ giỏ của chính mình.
 // Chỉ nhận dữ liệu, lấy actor từ token, gọi service và trả HTTP; luật nghiệp vụ nằm ở RetailQuoteService và RetailOrderFactory.
-import { Body, Controller, HttpCode, Post, Query, Res } from "@nestjs/common";
-import { ApiBearerAuth, ApiHeader, ApiTags } from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { EmptyOrderQueryDto } from "./orders.dto";
-import { RetailOrderFactory } from "./retail-order.factory";
-import { RetailQuoteService } from "./retail-quote.service";
-import { WebsiteCreateDto, WebsitePreviewDto } from "./website-order.dto";
+import { Body, Controller, HttpCode, Post, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { EmptyOrderQueryDto } from './orders.dto';
+import { RetailOrderFactory } from './retail-order.factory';
+import { RetailQuoteService } from './retail-quote.service';
+import { WebsiteCreateDto, WebsitePreviewDto } from './website-order.dto';
 
 @ApiTags("My orders")
 @ApiBearerAuth()

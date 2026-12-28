@@ -1,4 +1,4 @@
-import { RoleCode } from "../users/schemas/role.schema";
+import { RoleCode } from '../users/schemas/role.schema';
 
 // Server-only verified claims; symbol keys never appear in HTTP JSON responses.
 export const ACCESS_CONTEXT = Symbol("accessContext");

@@ -1,17 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import { CatalogError, catalogError } from "./PlanForm";
-import {
-  findCreatedPolicy,
-  plansApi,
-  type CatalogPage,
-  type CatalogStatus,
-  type Plan,
-  type PlanPolicy,
-} from "./plans.api";
-import { formatVnd } from "../../utils/money";
-import { usePlanNames } from "./plan-names";
-import { Icon } from "../../components/Icon";
+// Tầng giao diện: form tạo/sửa chính sách chuyển đổi và ô chọn gói.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { CatalogError, catalogError } from './PlanForm';
+import { findCreatedPolicy, plansApi, type CatalogPage, type CatalogStatus, type Plan, type PlanPolicy } from './plans.api';
+import { formatVnd } from '../../utils/money';
+import { usePlanNames } from './plan-names';
+import { Icon } from '../../components/Icon';
 
 // Search/page rather than truncating the selectable catalog to its first 100 entries.
 export function PlanPicker({
@@ -112,6 +106,7 @@ export function PlanPicker({
   );
 }
 
+// Form tạo hoặc sửa chính sách chuyển đổi. Có initial là đang sửa.
 export function PolicyForm({
   initial,
   onClose,

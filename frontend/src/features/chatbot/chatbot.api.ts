@@ -1,5 +1,6 @@
-import { ApiError, apiClient } from "../../api/client";
-import type { PublicPlan } from "../services/services.api";
+// Tầng giao diện – gọi API: cuộc trò chuyện, câu hỏi và phiếu InBody của chatbot.
+import { ApiError, apiClient } from '../../api/client';
+import type { PublicPlan } from '../services/services.api';
 
 export const CONSENT_VERSION = "us69-v1";
 // Backend không có API báo AI đang bật hay tắt, nên frontend đọc biến môi trường. Không khai báo thì coi như đang bật.
@@ -198,6 +199,7 @@ export const chatbotApi = {
     write<void>(uploadPath(id), { method: "DELETE" }),
 };
 
+// Đổi lỗi gọi API thành câu dễ hiểu cho người dùng chat.
 export function chatError(error: unknown) {
   if (error instanceof ApiError) {
     if (error.code === "CHATBOT_DISABLED") return PAUSED_TEXT;
@@ -217,6 +219,7 @@ export function chatError(error: unknown) {
     : "Yêu cầu chatbot gặp lỗi. Vui lòng thử lại.";
 }
 
+// Đổi mã lỗi của một lượt chat thành câu tiếng Việt.
 export function aiError(code?: string) {
   switch (code) {
     case "CHATBOT_DISABLED":

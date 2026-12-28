@@ -1,11 +1,11 @@
 // Tầng API (US-31 bước 1–2): /api/me/trainer-reviews – PT xem đánh giá học viên gửi cho các buổi mình dạy.
 // Chỉ TRAINER (trainers.reviews.readOwn); Member/Staff/Admin → 403. Không có route PATCH/DELETE: PT không sửa/xóa review (US-31-F04).
-import { Controller, Get, Param, Query } from "@nestjs/common";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { TrainerReviewParamDto, TrainerReviewsQueryDto } from "./review.dto";
-import { TrainerReviewQueryService } from "./trainer-review-query.service";
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { TrainerReviewParamDto, TrainerReviewsQueryDto } from './review.dto';
+import { TrainerReviewQueryService } from './trainer-review-query.service';
 
 @Controller("me/trainer-reviews")
 export class TrainerReviewQueryController {

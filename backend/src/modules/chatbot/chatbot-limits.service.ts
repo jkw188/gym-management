@@ -1,14 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { createHmac } from "node:crypto";
-import { Model } from "mongoose";
-import {
-  ApplicationError,
-  RateLimitedError,
-} from "../../common/errors/application-error";
-import { ChatbotConfig } from "./chatbot.config";
-import { ChatCounter, DAY, Owner } from "./chatbot.schema";
-import { ConfigService } from "@nestjs/config";
+// Tầng nghiệp vụ: giới hạn lượt dùng chatbot theo IP, theo người dùng và theo chi phí mỗi ngày.
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { createHmac } from 'node:crypto';
+import { Model } from 'mongoose';
+import { ApplicationError, RateLimitedError } from '../../common/errors/application-error';
+import { ChatbotConfig } from './chatbot.config';
+import { ChatCounter, DAY, Owner } from './chatbot.schema';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class ChatbotLimits {
@@ -22,6 +20,7 @@ export class ChatbotLimits {
     return Math.floor((Date.now() + 7 * 3_600_000) / DAY);
   }
 
+  // Băm IP trước khi lưu, để không giữ địa chỉ IP thật.
   private ipKey(ip: string) {
     return createHmac(
       "sha256",
@@ -31,6 +30,7 @@ export class ChatbotLimits {
       .digest("hex");
   }
 
+  // Kiểm tra và trừ lượt dùng trong ngày theo IP và theo người dùng; riêng chat còn giới hạn mỗi phút.
   async quota(
     kind: "chat" | "upload" | "session" | "conversation",
     ip: string,
@@ -78,6 +78,7 @@ export class ChatbotLimits {
     }
   }
 
+  // Giữ trước một khoản chi phí AI trước khi gọi; hết ngân sách ngày hoặc tổng thì từ chối.
   async reserveCost(micros: number) {
     const day = this.day;
     const daily = "budget:daily:" + this.config.book + ":" + day;
@@ -102,6 +103,7 @@ export class ChatbotLimits {
     };
   }
 
+  // Cộng vào bộ đếm chỉ khi chưa vượt trần. Làm trong một lệnh nên nhiều request cùng lúc vẫn không vượt.
   private async reserve(
     key: string,
     cap: number,

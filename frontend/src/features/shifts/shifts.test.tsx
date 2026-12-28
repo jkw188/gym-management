@@ -19,15 +19,7 @@
 //     - Thành công: đóng form, role="status" "Đã lưu ca nháp", tải lại danh sách từ server.
 //     - 409 VERSION_CONFLICT: role="alert" + nút "Tải lại ca"; chỉ tải lại khi bấm.
 //     - profileLinked=false: báo "chưa có hồ sơ PT", không có nút "Thêm ca nháp".
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

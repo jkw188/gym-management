@@ -1,19 +1,19 @@
 // Tầng giao diện – trang (US-13 bước 2): /services – Guest/Member xem gói GYM/PT đang bán, lọc loại/giá, tìm kiếm, xem chi tiết.
 // Trang này không gửi request ghi nào. Nút "Đăng ký" trong chi tiết chuyển sang trang đăng ký gói online của hội viên
 // (/member/service-registrations?plan=<id>); Guest chưa đăng nhập sẽ được đưa tới trang đăng nhập trước.
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { useViewportList } from "../../components/useViewportList";
-import { ApiError } from "../../api/client";
-import { FilterBar } from "../../components/FilterBar";
-import { Icon } from "../../components/Icon";
-import { PuzzlerPagination } from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { formatVnd } from "../../utils/money";
-import { comparePlans } from "./plan-order";
-import { servicesApi, type PublicPlan } from "./services.api";
-import { PlanImage } from "./PlanImage";
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useViewportList } from '../../components/useViewportList';
+import { ApiError } from '../../api/client';
+import { FilterBar } from '../../components/FilterBar';
+import { Icon } from '../../components/Icon';
+import { PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { formatVnd } from '../../utils/money';
+import { comparePlans } from './plan-order';
+import { servicesApi, type PublicPlan } from './services.api';
+import { PlanImage } from './PlanImage';
 
 // US-13-TC06: lỗi 400 để câu chung "Dữ liệu không hợp lệ" ở message, lý do cụ thể nằm trong details
 // (vd "minPrice không được lớn hơn maxPrice") – có details thì hiện details.
@@ -42,6 +42,7 @@ const sessionsText = (plan: PublicPlan) =>
 const MAX_PLANS = 100;
 const DEFAULT_PAGE_SIZE = 20;
 
+// Trang gói dịch vụ công khai: danh sách, bộ lọc và chi tiết gói.
 export function ServicesPage() {
   // Giá trị đang gõ trong các ô lọc.
   const [kind, setKind] = useState("");

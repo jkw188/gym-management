@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import { isValidCancelReason } from "../pt-bookings/pt-bookings.api";
-import {
-  trainerActivityApi,
-  type BookingCorrection,
-  type BookingCorrectionAction,
-  type BookingSource,
-} from "./trainer-activity.api";
+// Tầng giao diện: form Admin sửa lại kết quả một buổi PT.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { isValidCancelReason } from '../pt-bookings/pt-bookings.api';
+import { trainerActivityApi, type BookingCorrection, type BookingCorrectionAction, type BookingSource } from './trainer-activity.api';
 
+// Form sửa kết quả buổi PT: mở lại buổi đã hoàn tất hoặc xác nhận buổi còn thiếu, có ghi lý do.
 export function BookingCorrectionForm({
   id,
   booking,

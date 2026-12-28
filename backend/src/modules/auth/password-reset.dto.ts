@@ -1,13 +1,7 @@
 // Tầng kiểm tra dữ liệu: body của POST /api/auth/password-reset/request và /confirm (US-05).
 // Field thừa (accountId, role, email…) bị ValidationPipe từ chối với 400 VALIDATION_ERROR (US-05-TC15).
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import {
-  IsString,
-  Matches,
-  MaxLength,
-  MinLength,
-  ValidateIf,
-} from "class-validator";
+import { IsString, Matches, MaxLength, MinLength, ValidateIf } from "class-validator";
 
 export class PasswordResetRequestDto {
   // Phone hoặc email; service chuẩn hóa và báo 400 nếu không phải cả hai.

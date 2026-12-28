@@ -1,4 +1,5 @@
-import { Schema } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection security_state, dùng làm khóa chung khi thay đổi quyền quản trị.
+import { Schema } from 'mongoose';
 
 export const ACCOUNT_ADMINISTRATION = "account-administration";
 export interface SecurityState {

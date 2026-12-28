@@ -1,5 +1,6 @@
-import { Schema, Types } from "mongoose";
-import { RETAIL_STATUSES, RetailStatus } from "./retail-catalog.policy";
+// Tầng dữ liệu: cấu trúc collection categories, products, inventory và catalog_events.
+import { Schema, Types } from 'mongoose';
+import { RETAIL_STATUSES, RetailStatus } from './retail-catalog.policy';
 
 export interface RetailCategory {
   _id: Types.ObjectId;

@@ -1,14 +1,15 @@
 // Tầng nghiệp vụ dùng chung (US-22, US-18): chính sách tài khoản nhận chuyển khoản lấy từ biến môi trường.
 // Chỉ có mã và thông tin công khai (ngân hàng, số tài khoản, tên), không bao giờ có credential ngân hàng.
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { ReceivingAccountDetail } from "../../config/configuration";
-import { ApplicationError } from "../errors/application-error";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ReceivingAccountDetail } from '../../config/configuration';
+import { ApplicationError } from '../errors/application-error';
 
 @Injectable()
 export class ReceivingAccountPolicy {
   constructor(private readonly config: ConfigService) {}
 
+  // Chỉ cho chuyển khoản vào tài khoản nhận tiền đã khai trong cấu hình.
   assertTransferAllowed(receivingAccountCode: string): void {
     const codes = this.config.get<string[]>("receivingAccounts") ?? [];
     if (codes.length === 0) throw notConfigured();

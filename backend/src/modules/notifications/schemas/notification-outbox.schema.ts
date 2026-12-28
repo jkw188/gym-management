@@ -1,6 +1,6 @@
 // Tầng dữ liệu (EN-03 bước 1): cấu trúc collection notification_outbox, hàng đợi việc phát realtime sau commit.
 // Bước 1 chỉ tạo job READY; worker lấy job, lease và retry thuộc bước 2.
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export const OUTBOX_STATUSES = ["READY", "PROCESSING", "DONE", "DEAD"] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];

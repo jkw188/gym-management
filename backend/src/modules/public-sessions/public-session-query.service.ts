@@ -1,18 +1,14 @@
 // Tầng nghiệp vụ (US-26 bước 1): PublicSessionQueryService – Guest/Member xem lịch lớp miễn phí đã công bố.
 // Chỉ đọc: không đăng ký chỗ, không quota, không gửi thông báo (US-26-F04, TC10).
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import { PublicSessionQueryDto } from "./public-sessions.dto";
-import { toPublicSessionResponse } from "./public-sessions.mapper";
-import { PublicSessionsRepository } from "./public-sessions.repository";
-import { PublicSession } from "./schemas/public-session.schema";
-import {
-  PublicSessionPage,
-  PublicSessionResponse,
-  SUBJECTS,
-} from "./public-sessions.types";
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { PublicSessionQueryDto } from './public-sessions.dto';
+import { toPublicSessionResponse } from './public-sessions.mapper';
+import { PublicSessionsRepository } from './public-sessions.repository';
+import { PublicSession } from './schemas/public-session.schema';
+import { PublicSessionPage, PublicSessionResponse, SUBJECTS } from './public-sessions.types';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 

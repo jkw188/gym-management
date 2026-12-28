@@ -1,4 +1,5 @@
-import type { IconName } from "../../components/Icon";
+// Tầng giao diện: danh sách mục trên thanh menu của Admin và Nhân viên.
+import type { IconName } from '../../components/Icon';
 
 export type OperationsRole = "ADMIN" | "STAFF";
 export interface OperationsItem {
@@ -175,6 +176,7 @@ const operationsGroups: {
   },
 ];
 
+// Tạo menu cho Admin hoặc Nhân viên; mỗi vai trò chỉ thấy mục của mình.
 export function operationsNavigation(role: OperationsRole, home: string) {
   const pinned = pinnedRoutes.map((item) => ({ ...item, to: home + item.to }));
   const groups = operationsGroups

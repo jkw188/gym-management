@@ -1,17 +1,12 @@
 // Tầng kiểu dữ liệu (US-30 bước 1–2): đổi dữ liệu repository thành dữ liệu trả cho PT (danh sách, hồ sơ, lịch, gói).
 // Chỉ chép field trong hợp đồng US-30-F02, F03; không thêm thông tin liên hệ, tiền hay tên PT khác.
-import { PtBooking } from "../bookings/schemas/pt-booking.schema";
-import { Membership } from "../memberships/schemas/membership.schema";
-import { ServiceSale } from "../memberships/schemas/service-sale.schema";
-import { TransactionKind } from "../payments/schemas/transaction.schema";
-import {
-  TraineeBookingItem,
-  TraineeDetail,
-  TraineeListItem,
-  TraineeMembershipItem,
-  TraineeRow,
-} from "./trainees.types";
+import { PtBooking } from '../bookings/schemas/pt-booking.schema';
+import { Membership } from '../memberships/schemas/membership.schema';
+import { ServiceSale } from '../memberships/schemas/service-sale.schema';
+import { TransactionKind } from '../payments/schemas/transaction.schema';
+import { TraineeBookingItem, TraineeDetail, TraineeListItem, TraineeMembershipItem, TraineeRow } from './trainees.types';
 
+// Đổi học viên thành dữ liệu trả về: buổi sắp tới, buổi gần nhất và số buổi.
 export function toTraineeListItem(row: TraineeRow): TraineeListItem {
   return {
     memberId: row._id.toHexString(),

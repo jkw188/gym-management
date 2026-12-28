@@ -1,12 +1,4 @@
-import {
-  bookingIneligibility,
-  bookingWindow,
-  existedAt,
-  membershipIneligibility,
-  membershipWindow,
-  reminderDecision,
-  reminderEventKey,
-} from "../src/modules/reminders/reminder.policy";
+import { bookingIneligibility, bookingWindow, existedAt, membershipIneligibility, membershipWindow, reminderDecision, reminderEventKey } from "../src/modules/reminders/reminder.policy";
 import { readConfiguration } from "../src/config/configuration";
 import { ConfigService } from "@nestjs/config";
 import { ServerClock } from "../src/common/utils/business-date";

@@ -1,13 +1,11 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Int32, Long, ObjectId } from "mongodb";
-import { Connection, Model } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { StockMovement } from "../stock/stock.schema";
-import {
-  inspectInventoryLedger,
-  validInventoryBalance,
-} from "./inventory-reconciliation";
+// Tầng nghiệp vụ: nơi dùng chung để khóa, kiểm tra và thay đổi tồn kho, kèm ghi một dòng biến động.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Int32, Long, ObjectId } from 'mongodb';
+import { Connection, Model } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { StockMovement } from '../stock/stock.schema';
+import { inspectInventoryLedger, validInventoryBalance } from './inventory-reconciliation';
 
 export const STOCK_MAX = 2147483647;
 export const inventoryIntegrityError = () =>
@@ -107,6 +105,7 @@ export class InventoryWriter {
     return balances;
   }
 
+  // Kiểm tra thay đổi có hợp lệ không: không âm, không vượt giới hạn, tồn không thấp hơn số đang giữ.
   check(balance: LockedBalance, handDelta: number, reservedDelta: number) {
     if (
       !validBalance(balance) ||
@@ -128,6 +127,7 @@ export class InventoryWriter {
       throw inventoryIntegrityError();
   }
 
+  // Thay đổi tồn kho và ghi một dòng biến động cùng lúc. Bắt buộc ở trong transaction và đã khóa sản phẩm.
   async apply(
     balance: LockedBalance,
     input: MovementInput,

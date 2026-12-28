@@ -1,9 +1,10 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Connection, Model, Types } from "mongoose";
-import { literalSearch } from "../../common/utils/literal-search";
-import { RoleCode } from "../users/schemas/role.schema";
-import { NotificationBroadcast } from "./schemas/notification-broadcast.schema";
+// Tầng dữ liệu: lưu thông báo chung, tìm người nhận và đếm tiến độ gửi.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { literalSearch } from '../../common/utils/literal-search';
+import { RoleCode } from '../users/schemas/role.schema';
+import { NotificationBroadcast } from './schemas/notification-broadcast.schema';
 
 export interface AudienceAccount {
   _id: Types.ObjectId;
@@ -18,6 +19,7 @@ export class NotificationBroadcastRepository {
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
+  // Lấy các tài khoản đang hoạt động thuộc những vai trò được chọn.
   audience(
     roles: readonly RoleCode[],
     session: ClientSession,
@@ -54,6 +56,7 @@ export class NotificationBroadcastRepository {
   find(id: Types.ObjectId, session: ClientSession) {
     return this.broadcasts.findById(id).session(session).lean().exec();
   }
+  // Đánh dấu đã gửi, chỉ khi bản xem trước chưa ai gửi hoặc sửa.
   async markSent(
     row: NotificationBroadcast,
     notificationId: Types.ObjectId,
@@ -70,6 +73,7 @@ export class NotificationBroadcastRepository {
     );
     if (result.modifiedCount !== 1) throw new Error("BROADCAST_WRITE_CONFLICT");
   }
+  // Danh sách thông báo chung theo bộ lọc, có chia trang.
   page(
     filter: { status?: string; from: Date; to: Date; q?: string },
     page: number,
@@ -110,6 +114,7 @@ export class NotificationBroadcastRepository {
       .session(session)
       .exec();
   }
+  // Đếm số người đã được gửi, đã nhận và đã đọc.
   async progress(notificationId: Types.ObjectId, session: ClientSession) {
     const [counts] = await this.connection
       .collection("notification_recipients")

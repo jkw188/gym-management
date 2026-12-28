@@ -1,13 +1,10 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { Document, ObjectId } from "mongodb";
-import { Connection, Types } from "mongoose";
-import { Member } from "./schemas/member.schema";
-import {
-  MemberPaginationDto,
-  MembersQueryDto,
-  ServiceKind,
-} from "./members-query.dto";
+// Tầng dữ liệu (chỉ đọc): truy vấn danh sách hội viên, chi tiết, gói và giao dịch của hội viên.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Document, ObjectId } from 'mongodb';
+import { Connection, Types } from 'mongoose';
+import { Member } from './schemas/member.schema';
+import { MemberPaginationDto, MembersQueryDto, ServiceKind } from './members-query.dto';
 
 interface Facet<T> {
   items: T[];
@@ -53,6 +50,7 @@ export interface ReadTransaction {
 export class MembersQueryRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}
 
+  // Các bước ghép giao dịch vào lần bán, chỉ ghép khi cùng một hội viên.
   private transactionJoin(): Document[] {
     return [
       {
@@ -72,6 +70,7 @@ export class MembersQueryRepository {
     ];
   }
 
+  // Các bước tính gói của hội viên đang hiệu lực, sắp tới hay đã hết hạn.
   private entitlement(today: string): Document {
     return {
       $lookup: {
@@ -132,6 +131,7 @@ export class MembersQueryRepository {
     };
   }
 
+  // Tìm và lọc hội viên, có chia trang.
   async list(
     query: MembersQueryDto,
     today: string,
@@ -214,6 +214,7 @@ export class MembersQueryRepository {
     return result;
   }
 
+  // Đọc một hội viên kèm quyền sử dụng gói.
   async detail(id: ObjectId, today: string): Promise<ReadMember | null> {
     const [member] = await this.connection
       .collection("members")
@@ -243,6 +244,7 @@ export class MembersQueryRepository {
       .findOne({ _id: id }, { projection: { _id: 1 } });
   }
 
+  // Các gói GYM/PT của hội viên, có chia trang.
   async memberships(
     id: ObjectId,
     query: MemberPaginationDto,
@@ -285,6 +287,7 @@ export class MembersQueryRepository {
     return result;
   }
 
+  // Các giao dịch của hội viên, mới nhất trước.
   async transactions(
     id: ObjectId,
     query: MemberPaginationDto,
@@ -338,6 +341,7 @@ export class MembersQueryRepository {
     return result;
   }
 
+  // Lấy một trang dữ liệu và tổng số dòng trong cùng một truy vấn.
   private facet(
     query: MemberPaginationDto,
     afterPage: Document[] = [],

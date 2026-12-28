@@ -16,25 +16,12 @@
 //     - 409 VERSION_CONFLICT hoặc INVALID_SHIFT_STATE: role="alert" + nút "Tải lại ca"; chỉ tải lại khi bấm.
 //     - 409 SHIFT_HAS_BOOKINGS: role="alert" có hướng dẫn hủy từng lịch. Lỗi mạng: alert, giữ lý do, bấm lại dùng đúng key cũ.
 //     - 503 OPERATION_OUTCOME_UNKNOWN cũng giữ key như lỗi mạng (EN-02); 409/400 là kết quả rõ ràng, lần sau dùng key mới.
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
-import {
-  shiftsApi,
-  type Shift,
-  type ShiftDetail,
-  type ShiftPage,
-} from "./shifts.api";
+import { shiftsApi, type Shift, type ShiftDetail, type ShiftPage } from "./shifts.api";
 import { ShiftsPage } from "./ShiftsPage";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

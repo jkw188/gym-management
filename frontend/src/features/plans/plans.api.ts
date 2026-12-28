@@ -1,4 +1,6 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: gói tập và chính sách chuyển đổi cho Admin.
+import { comparePlans } from '../services/plan-order';
+import { apiClient } from '../../api/client';
 
 export type PlanKind = "GYM" | "PT";
 export type CatalogStatus = "ACTIVE" | "INACTIVE";
@@ -113,6 +115,24 @@ export async function findCreatedPlan(code: string) {
     if (page++ >= result.totalPages) return undefined;
   }
 }
+// Backend chia trang theo ngày tạo, nên muốn xếp theo loại và thời hạn thì phải tải hết gói rồi xếp ở giao diện.
+// Danh mục gói ít nên thường chỉ cần một lần gọi.
+export async function loadSortedPlans(
+  query: PlansQuery,
+  signal?: AbortSignal,
+): Promise<Plan[]> {
+  const plans: Plan[] = [];
+  let page = 1;
+  let totalPages = 1;
+  while (page <= totalPages) {
+    const result = await plansApi.list({ ...query, page, limit: 100 }, signal);
+    plans.push(...result.items);
+    totalPages = result.totalPages;
+    page++;
+  }
+  return plans.sort(comparePlans);
+}
+// Tìm chính sách theo cặp gói nguồn – đích, để biết lần tạo trước đã thành công chưa.
 export async function findCreatedPolicy(fromPlanId: string, toPlanId: string) {
   let page = 1;
   while (true) {

@@ -1,12 +1,12 @@
 // Tầng nghiệp vụ – US-68 bước 5: nhận IPN VNPAY – kiểm chữ ký TRƯỚC mọi xử lý, đổi query thành GatewayReceipt,
 // gọi GatewayCallbackService.apply rồi đổi kết quả sang {RspCode, Message} theo bảng của VNPAY (spec mục 5 API).
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { GatewayCallbackService } from "./gateway-callback.service";
-import { CallbackResult } from "./gateway-callback.types";
-import { VnpayConfig } from "./vnpay.config";
-import { toGatewayReceipt } from "./vnpay-receipt.mapper";
-import { verifyQuery } from "./vnpay-signer";
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { GatewayCallbackService } from './gateway-callback.service';
+import { CallbackResult } from './gateway-callback.types';
+import { VnpayConfig } from './vnpay.config';
+import { toGatewayReceipt } from './vnpay-receipt.mapper';
+import { verifyQuery } from './vnpay-signer';
 
 export interface IpnResponse {
   RspCode: string;
@@ -41,6 +41,7 @@ export class VnpayIpnService {
     private readonly callbacks: GatewayCallbackService,
   ) {}
 
+  // VNPAY gọi vào đây để báo kết quả: kiểm chữ ký trước, sai chữ ký thì từ chối.
   async handle(query: Record<string, unknown>): Promise<IpnResponse> {
     const vnpay = this.config.get<VnpayConfig | null>("vnpay");
     if (!vnpay) return RSP.unknownError;

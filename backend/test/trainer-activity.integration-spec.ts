@@ -12,10 +12,7 @@ import { ServerClock } from "../src/common/utils/business-date";
 import { UsersRepository } from "../src/modules/users/users.repository";
 import { TrainerActivityRepository } from "../src/modules/trainers/trainer-activity.repository";
 import { ensureTrainerActivityIndexes } from "../src/modules/trainers/trainer-activity-indexes";
-import {
-  ActivityDetail,
-  ActivityList,
-} from "../src/modules/trainers/trainer-activity.types";
+import { ActivityDetail, ActivityList } from "../src/modules/trainers/trainer-activity.types";
 
 describe("US-32 / UC-34: independent activity sources (real MongoDB snapshot + HTTP/JWT)", () => {
   let mongo: MongoMemoryReplSet;

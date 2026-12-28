@@ -1,8 +1,8 @@
 // Tầng kiểu dữ liệu – US-68 bước 3: một khoản thu ĐÃ XÁC MINH, dùng chung cho Staff thu tay (US-22/US-45)
 // và cổng thanh toán (US-68 bước 5), để hai đường cùng gọi một hàm settle nội bộ (spec US-68-F06).
-import { Types } from "mongoose";
-import { toVndDecimal } from "../../common/utils/vnd-money";
-import { PaymentMethod } from "./schemas/payment.schema";
+import { Types } from 'mongoose';
+import { toVndDecimal } from '../../common/utils/vnd-money';
+import { PaymentMethod } from './schemas/payment.schema';
 
 // Ai xác nhận khoản thu: nhân viên (USER, có id) hoặc cổng thanh toán (SYSTEM, không có người).
 export type SettlementActor =

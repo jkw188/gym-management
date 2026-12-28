@@ -3,33 +3,17 @@
 // Giá, ngày kết thúc, canCancel, version lấy nguyên từ server; trang không tự tính và không bao giờ gọi confirm-payment (US-18-F03).
 import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
 import { StatusChip } from "../../components/StatusChip";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { useAccountId } from "../notifications/inbox-signals";
-import { formatVnd } from "../../utils/money";
-import { Icon } from "../../components/Icon";
-import { VnpayPayButton } from "../payments/VnpayPayButton";
-import { comparePlans } from "../services/plan-order";
-import {
-  showVnpayButton,
-  toPreferredMethod,
-  useVnpayRedirect,
-  VnpayRedirectStatus,
-  type PaymentChoice,
-} from "../payments/useVnpayRedirect";
-import type { PublicPlan } from "../services/services.api";
-import {
-  isValidCancelReason,
-  serviceRegistrationsApi,
-  type CancelInput,
-  type MySale,
-  type PaymentInstructions,
-  type RegistrationInput,
-  type RegistrationQuote,
-  type RegistrationResult,
-  type SaleStatus,
-} from "./service-registrations.api";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { useAccountId } from '../notifications/inbox-signals';
+import { formatVnd } from '../../utils/money';
+import { Icon } from '../../components/Icon';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { comparePlans } from '../services/plan-order';
+import { showVnpayButton, toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
+import type { PublicPlan } from '../services/services.api';
+import { isValidCancelReason, serviceRegistrationsApi, type CancelInput, type MySale, type PaymentInstructions, type RegistrationInput, type RegistrationQuote, type RegistrationResult, type SaleStatus } from './service-registrations.api';
 
 // "2026-12-04" → "04/12/2026" (ngày đã là ngày Việt Nam do server tính).
 const formatDay = (day: string) => day.split("-").reverse().join("/");
@@ -89,6 +73,7 @@ const PLAN_GROUPS = [
   { kind: "PT", label: "Gói PT" },
 ] as const;
 
+// Hội viên tự đăng ký gói online: chọn gói, ngày bắt đầu, cách trả rồi xác nhận.
 export function ServiceRegistrationPage() {
   const accountId = useAccountId();
   const [params] = useSearchParams();

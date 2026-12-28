@@ -1,11 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,12 +8,7 @@ import { resolveReturnTo } from "../auth/auth.routes";
 import { shopApi } from "../shop/shop.api";
 import { stockReceiptsApi } from "../stock/stock-receipts.api";
 import { InventoryPage } from "./InventoryPage";
-import {
-  inventoryApi,
-  type InventoryBalance,
-  type Movement,
-  type MovementPage,
-} from "./inventory.api";
+import { inventoryApi, type InventoryBalance, type Movement, type MovementPage } from "./inventory.api";
 
 const id = "a".repeat(24),
   sourceId = "b".repeat(24);

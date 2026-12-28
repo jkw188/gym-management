@@ -1,6 +1,6 @@
 // Tầng giao diện – hàm hỗ trợ: khoảng ngày của trang "Buổi dạy" và link từ trang chủ PT tới các buổi chờ xác nhận.
 // Chỉ báo lỗi sớm cho dễ hiểu; server vẫn kiểm lại khoảng ngày (US-64-TC15).
-import { addDays, todayInVietnam } from "./pt-booking-format";
+import { addDays, todayInVietnam } from './pt-booking-format';
 
 // Server cho xem tối đa 31 ngày mỗi lần, tính cả ngày đầu và ngày cuối.
 const MAX_DAYS = 31;

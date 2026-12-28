@@ -1,25 +1,18 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import { activityShift } from "../trainers/trainer-activity.mapper";
-import { TrainerActivityService } from "../trainers/trainer-activity.service";
-import {
-  AttendanceCheckoutDto,
-  AttendanceCorrectionDto,
-  AttendanceListDto,
-  AttendanceNoteDto,
-} from "./attendance.dto";
-import { AttendanceRepository } from "./attendance.repository";
-import { AttendanceRecord } from "./attendance.schema";
+// Tầng nghiệp vụ: luật check-in, check-out và sửa chấm công theo ca dạy của PT.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { activityShift } from '../trainers/trainer-activity.mapper';
+import { TrainerActivityService } from '../trainers/trainer-activity.service';
+import { AttendanceCheckoutDto, AttendanceCorrectionDto, AttendanceListDto, AttendanceNoteDto } from './attendance.dto';
+import { AttendanceRepository } from './attendance.repository';
+import { AttendanceRecord } from './attendance.schema';
 
 type Command =
   "ATTENDANCE_CHECK_IN" | "ATTENDANCE_CHECK_OUT" | "ATTENDANCE_CORRECT";
@@ -29,6 +22,7 @@ const conflict = () =>
     "VERSION_CONFLICT",
     "Chấm công đã thay đổi. Vui lòng tải lại",
   );
+// Đổi chuỗi thời gian thành Date, sai thì báo lỗi 400.
 function instant(value: string): Date {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime()))
@@ -39,6 +33,7 @@ function instant(value: string): Date {
     );
   return date;
 }
+// Chụp lại các giá trị chấm công lúc này để lưu vào lịch sử trước/sau khi sửa.
 const snapshot = (r: AttendanceRecord) => ({
   check_in_at: r.check_in_at,
   check_out_at: r.check_out_at ?? null,
@@ -48,6 +43,7 @@ const snapshot = (r: AttendanceRecord) => ({
   checked_out_by: r.checked_out_by ?? null,
 });
 
+// Đổi bản ghi chấm công thành dữ liệu trả về. Chưa có giờ ra là OPEN, có rồi là CLOSED.
 export function attendanceResponse(r: AttendanceRecord) {
   return {
     id: String(r._id),
@@ -82,6 +78,7 @@ export class AttendanceService {
   detail(id: string, admin: boolean) {
     return this.activity.attendance(id, admin);
   }
+  // Danh sách ca trong khoảng ngày (giờ Việt Nam) kèm chấm công.
   list(query: AttendanceListDto) {
     const range = this.interval.vietnamDateRange(
       query.fromDate,
@@ -133,6 +130,7 @@ export class AttendanceService {
     return this.write("ATTENDANCE_CORRECT", actor, id, dto, key);
   }
 
+  // Phần chung của check-in, check-out và sửa: chống gửi trùng, kiểm tra luật, ghi dữ liệu và ghi lịch sử.
   private write(
     operation: Command,
     actor: string,
@@ -334,6 +332,7 @@ export class AttendanceService {
       },
     );
   }
+  // Lấy ca dạy và bảo đảm ca được phép chấm công (đã xác nhận hoặc đã hoàn tất).
   private async requireShift(id: Types.ObjectId, session: ClientSession) {
     const shift = await this.repository.shift(id, session);
     if (!shift || !(await this.repository.trainer(shift.trainer_id, session)))

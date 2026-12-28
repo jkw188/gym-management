@@ -1,37 +1,21 @@
-import { FilterBar } from "../../components/FilterBar";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { ReportMetrics } from "./ReportMetrics";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { LocalViewportList } from "../../components/LocalViewportList";
-import { ApiError, apiClient } from "../../api/client";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import { reportChoice, reportPage, useReportQuery } from "./report-query";
-import {
-  membershipReportsApi,
-  type MembershipReportDetail,
-  type MembershipReportFilter,
-  type MembershipReportPage,
-  type MembershipReportSummary,
-} from "./membership-reports.api";
+// Tầng giao diện – trang: báo cáo hội viên.
+import { shortId } from '../../utils/labels';
+import { FilterBar } from '../../components/FilterBar';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { ReportMetrics } from './ReportMetrics';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { LocalViewportList } from '../../components/LocalViewportList';
+import { ApiError, apiClient } from '../../api/client';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { reportChoice, reportPage, useReportQuery } from './report-query';
+import { membershipReportsApi, type MembershipReportDetail, type MembershipReportFilter, type MembershipReportPage, type MembershipReportSummary } from './membership-reports.api';
 
+// Đọc bộ lọc từ địa chỉ trang; giá trị sai thì dùng mặc định.
 function readFilter(search: URLSearchParams): MembershipReportFilter {
   const asOfAt = search.get("asOfAt") ?? "";
   return {
@@ -70,6 +54,7 @@ const errorText = (error: unknown) =>
   error instanceof ApiError
     ? error.message
     : "Không tải được báo cáo. Vui lòng thử lại.";
+// Cho biết mốc thời gian của báo cáo và cảnh báo nếu dữ liệu chưa đủ.
 function Quality({
   data,
   showTime = true,
@@ -113,6 +98,7 @@ function Quality({
     </>
   );
 }
+// Vỏ ngoài: chỉ hiện báo cáo khi đã đăng nhập.
 export function MembershipReportsPage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   return (
@@ -126,6 +112,7 @@ export function MembershipReportsPage() {
     </section>
   );
 }
+// Nội dung báo cáo hội viên: số tổng hợp, bộ lọc, danh sách và chi tiết.
 function ReportContent() {
   const [filter, setFilter] = useReportQuery(readFilter);
   const [form, setForm] = useState(() => ({
@@ -435,7 +422,10 @@ function ReportContent() {
                   <tbody>
                     {data?.items.map((member) => (
                       <tr key={member.memberId}>
-                        <td>{member.code}</td>
+                        <td title={member.code ?? undefined}>
+                          {member.code &&
+                            `HV-${shortId(member.code.replace("HV-", ""))}`}
+                        </td>
                         <td>{member.displayName}</td>
                         <td>
                           <StatusChip

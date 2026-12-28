@@ -1,11 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { Connection } from "mongoose";
-import { ObjectId } from "mongodb";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { ProductOptionsQueryDto } from "../stock/stock-receipts.dto";
-import { literalStockQuery } from "../stock/stock.repository";
-import { validBalance } from "./inventory-writer";
+// Tầng nghiệp vụ (chỉ đọc): tìm sản phẩm cho ô chọn khi lập phiếu kho.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Connection } from 'mongoose';
+import { ObjectId } from 'mongodb';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { ProductOptionsQueryDto } from '../stock/stock-receipts.dto';
+import { literalStockQuery } from '../stock/stock.repository';
+import { validBalance } from './inventory-writer';
 
 interface OptionRow {
   _id: ObjectId;
@@ -21,6 +22,7 @@ export class ProductOptionsService {
     @InjectConnection() private readonly connection: Connection,
     private readonly transactions: TransactionRunner,
   ) {}
+  // Tìm sản phẩm cho ô chọn của phiếu kho, có chia trang.
   list(query: ProductOptionsQueryDto) {
     return this.transactions.run(async (session) => {
       const filter: Record<string, unknown> = {};

@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: đơn hàng, chuẩn bị hàng, bàn giao và tra lại kết quả thao tác.
+import { apiClient } from '../../api/client';
 
 export interface OrderSummary {
   id: string;
@@ -146,6 +147,7 @@ export const ordersApi = {
 // Màn hình hiện mã "ORD-<id>" còn API trả hàng/hoàn tiền nhận id: bỏ "ORD-" và khoảng trắng để dán mã nào cũng được.
 export const orderIdFromCode = (value: string) =>
   value.trim().replace(/^ORD-/i, "");
+// Hiện thời gian theo giờ Việt Nam.
 export const orderDate = (value: string) =>
   new Intl.DateTimeFormat("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",

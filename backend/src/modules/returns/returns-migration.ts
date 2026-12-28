@@ -1,9 +1,10 @@
-import { Connection } from "mongoose";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { Order, OrderItem } from "../orders/order.schema";
-import { Refund } from "../refunds/refund.schema";
-import { StockMovement } from "../stock/stock.schema";
-import { RETURN_MODELS, ReturnDocument, ReturnItem } from "./return.schema";
+// Lệnh bảo trì dữ liệu (US-46): kiểm tra dữ liệu trả hàng cũ và tạo index cần thiết.
+import { Connection } from 'mongoose';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { Order, OrderItem } from '../orders/order.schema';
+import { Refund } from '../refunds/refund.schema';
+import { StockMovement } from '../stock/stock.schema';
+import { RETURN_MODELS, ReturnDocument, ReturnItem } from './return.schema';
 
 // Run with writers stopped, before enabling US46. Do not repair financial or inventory history by guessing.
 export async function ensureReturnsIntegrity(connection: Connection) {

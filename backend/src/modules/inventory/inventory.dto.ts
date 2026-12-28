@@ -1,16 +1,7 @@
-import { ApiProperty, ApiPropertyOptional, OmitType } from "@nestjs/swagger";
-import {
-  IsIn,
-  IsString,
-  Matches,
-  MaxLength,
-  ValidateIf,
-} from "class-validator";
-import {
-  ProductOptionsQueryDto,
-  StockPageQueryDto,
-  StockPageResponseDto,
-} from "../stock/stock-receipts.dto";
+// Tầng kiểm tra dữ liệu: bộ lọc tồn kho, khoảng ngày xem biến động và khuôn dữ liệu trả về.
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import { IsIn, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { ProductOptionsQueryDto, StockPageQueryDto, StockPageResponseDto } from '../stock/stock-receipts.dto';
 
 const optional = (_: unknown, value: unknown) => value !== undefined;
 export class InventoryQueryDto extends ProductOptionsQueryDto {

@@ -1,9 +1,6 @@
-import { Schema, Types } from "mongoose";
-import {
-  normalizeEmail,
-  normalizeFullName,
-  normalizePhone,
-} from "../../../common/utils/normalization";
+// Tầng dữ liệu: cấu trúc và index của collection accounts (tài khoản đăng nhập).
+import { Schema, Types } from 'mongoose';
+import { normalizeEmail, normalizeFullName, normalizePhone } from '../../../common/utils/normalization';
 
 export type AccountStatus = "ACTIVE" | "LOCKED";
 export interface Account {

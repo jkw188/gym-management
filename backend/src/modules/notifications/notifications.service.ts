@@ -1,22 +1,16 @@
 // Tầng nghiệp vụ (EN-03 bước 1, 3): lưu thông báo cùng transaction nghiệp vụ; chính sách người nhận, REST sync và ack.
 // Không phát socket ở đây; worker chỉ phát sau khi transaction đã commit (EN-03-F03).
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { ClientSession, Types } from "mongoose";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { ApplicationError } from "../../common/errors/application-error";
-import { AuthService } from "../auth/auth.service";
-import { AuthPrincipal } from "../auth/auth.types";
-import { RoleCode } from "../users/schemas/role.schema";
-import { toNotificationItem } from "./notification.mapper";
-import { NotificationsRepository } from "./notifications.repository";
-import {
-  AckResult,
-  BusinessEventSource,
-  NotificationState,
-  PersistedEvent,
-  SyncResult,
-} from "./notifications.types";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ClientSession, Types } from 'mongoose';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { ApplicationError } from '../../common/errors/application-error';
+import { AuthService } from '../auth/auth.service';
+import { AuthPrincipal } from '../auth/auth.types';
+import { RoleCode } from '../users/schemas/role.schema';
+import { toNotificationItem } from './notification.mapper';
+import { NotificationsRepository } from './notifications.repository';
+import { AckResult, BusinessEventSource, NotificationState, PersistedEvent, SyncResult } from './notifications.types';
 
 // US-48: cả bốn vai trò nhận qua socket/REST sync nếu có recipient. Inbox US-47 vẫn chỉ MEMBER.
 export const RECIPIENT_ROLES: RoleCode[] = [

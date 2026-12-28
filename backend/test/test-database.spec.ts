@@ -1,8 +1,5 @@
 import { randomBytes } from "node:crypto";
-import {
-  validateTestEnvironment,
-  testDatabaseName,
-} from "../scripts/test-database.cjs";
+import { validateTestEnvironment, testDatabaseName } from "../scripts/test-database.cjs";
 
 const valid = {
   NODE_ENV: "test",

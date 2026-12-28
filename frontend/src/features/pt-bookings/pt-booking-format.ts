@@ -1,7 +1,7 @@
 // Tầng giao diện – dùng chung (US-27, US-29): định dạng giờ Việt Nam và nhãn trạng thái buổi PT,
 // dùng cho trang Member /member/pt-bookings, trang hỗ trợ /staff/pt-bookings và trang PT /trainer/bookings (US-64).
 // Chỉ hiển thị, không có luật nghiệp vụ.
-import type { PtBookingStatus } from "./pt-bookings.api";
+import type { PtBookingStatus } from './pt-bookings.api';
 
 export const STATUS_LABELS: Record<PtBookingStatus, string> = {
   BOOKED: "Đã đặt",

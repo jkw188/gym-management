@@ -1,19 +1,14 @@
 // Tầng API – US-68 bước 10: Staff/Admin duyệt hoàn nghĩa vụ US-46 qua VNPAY Sandbox (POST /api/refunds/:id/vnpay-refund).
 // Quyền như xác minh chi hoàn US-46 (refunds.confirmPayout: STAFF/ADMIN); Member gọi → 403. Cần header Idempotency-Key.
-import { Controller, Param, Post, Res } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiHeader,
-  ApiResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { VnpayRefundService } from "./vnpay-refund.service";
+import { Controller, Param, Post, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiHeader, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { VnpayRefundService } from './vnpay-refund.service';
 
 @ApiTags("vnpay")
 @ApiBearerAuth()

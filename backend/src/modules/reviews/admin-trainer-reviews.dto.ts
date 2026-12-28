@@ -1,6 +1,7 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsMongoId, IsOptional } from "class-validator";
-import { TrainerReviewsQueryDto } from "./review.dto";
+// Tầng kiểm tra dữ liệu: bộ lọc đánh giá PT và khuôn dữ liệu trả về cho Admin.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsMongoId, IsOptional } from 'class-validator';
+import { TrainerReviewsQueryDto } from './review.dto';
 
 export class AdminTrainerReviewsQueryDto extends TrainerReviewsQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsMongoId() trainerId?: string;

@@ -1,6 +1,6 @@
 // Tầng dữ liệu (EN-03 bước 1): cấu trúc collection notification_recipients, mỗi document là một account nhận một thông báo.
 // Người nhận được chốt lúc commit, không đổi lại khi hồ sơ được liên kết account khác sau này (EN-03-F02).
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export interface NotificationRecipient {
   _id: Types.ObjectId;

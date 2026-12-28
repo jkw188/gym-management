@@ -14,14 +14,7 @@ import { RemindersRepository } from "../src/modules/reminders/reminders.reposito
 import { RemindersService } from "../src/modules/reminders/reminders.service";
 import { RemindersWorker } from "../src/modules/reminders/reminders.worker";
 import { ensureRemindersIntegrity } from "../src/modules/reminders/reminders-migration";
-import {
-  origin,
-  seedUs18World,
-  startUs18App,
-  stopUs18App,
-  Us18App,
-  Us18World,
-} from "./helpers/us18-fixture";
+import { origin, seedUs18World, startUs18App, stopUs18App, Us18App, Us18World } from "./helpers/us18-fixture";
 
 describe("US-49: occurrence, source gates, EN-03 và nhiều instance trên replica set", () => {
   let started: Us18App;

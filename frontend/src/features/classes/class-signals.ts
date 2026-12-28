@@ -1,3 +1,4 @@
+// Tầng giao diện – hàm hỗ trợ: báo các tab đang mở tải lại lịch khi lớp tập thay đổi.
 const eventName = "gym:classes-changed";
 const storageKey = "gym:classes-revision";
 
@@ -10,6 +11,7 @@ export function invalidateClasses() {
     /* Tab hiện tại vẫn nhận sự kiện. */
   }
 }
+// Đăng ký nghe tin lớp thay đổi. Trả về hàm hủy đăng ký, gọi khi rời trang.
 export function subscribeClassChanges(refresh: () => void) {
   const storage = (event: StorageEvent) => {
     if (event.key === storageKey) refresh();

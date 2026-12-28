@@ -1,13 +1,9 @@
-import { useEffect, useState } from "react";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { useViewportList } from "../../components/useViewportList";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import { trainersApi, type BlockerPage } from "./trainers.api";
+// Tầng giao diện: các lịch còn lại khiến PT chưa thể ngừng hoạt động.
+import { useEffect, useState } from 'react';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { useViewportList } from '../../components/useViewportList';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { trainersApi, type BlockerPage } from './trainers.api';
 
 export const blockerNames = {
   BOOKING: "Lịch PT",
@@ -16,6 +12,7 @@ export const blockerNames = {
 };
 const dateTime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+// Danh sách lịch còn lại phải xử lý xong thì mới ngừng được PT.
 export function TrainerBlockers({ trainerId }: { trainerId: string }) {
   const [page, setPage] = useState(1);
   const { listRef, limit, ready } = useViewportList(() => setPage(1), {

@@ -1,21 +1,21 @@
 // Tầng nghiệp vụ – US-68 bước 10: Staff/Admin hoàn tiền nghĩa vụ US-46 qua lệnh REFUND của VNPAY Sandbox (F12, F13, D18–D25).
 // Ba pha: (1) trong transaction có Idempotency-Key: kiểm điều kiện, giữ ngân sách, tạo lệnh CREATED;
 // (2) NGOÀI transaction: đúng một request gửi lệnh tới cổng; (3) trong transaction: ghi kết quả, chỉ SUCCEEDED mới ghi thực chi.
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { ClientSession, MongoServerError } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { IdempotencyService } from "../operations/idempotency.service";
-import { PaymentAttemptsRepository } from "./payment-attempts.repository";
-import { RefundGatewayAttemptsRepository } from "./refund-gateway-attempts.repository";
-import { VnpayConfig } from "./vnpay.config";
-import { newRefundRequestId, VnpayRefundClient } from "./vnpay-refund.client";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ClientSession, MongoServerError } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { PaymentAttemptsRepository } from './payment-attempts.repository';
+import { RefundGatewayAttemptsRepository } from './refund-gateway-attempts.repository';
+import { VnpayConfig } from './vnpay.config';
+import { newRefundRequestId, VnpayRefundClient } from './vnpay-refund.client';
 
 const inProgress = () =>
   new ApplicationError(
@@ -117,6 +117,7 @@ export class VnpayRefundService {
     }
   }
 
+  // Lưu lệnh hoàn trước khi gọi VNPAY, sau khi kiểm tra khoản hoàn hợp lệ và không vượt số đã thu.
   private async createAttempt(
     session: ClientSession,
     actorId: string,

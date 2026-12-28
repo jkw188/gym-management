@@ -1,15 +1,15 @@
 // Tầng giao diện – trang (US-35 bước 3): /shop/:id – xem chi tiết sản phẩm, chọn số lượng và nút "Thêm vào giỏ".
 // Guest bấm thêm thì sang đăng nhập kèm returnTo; PT/Staff/Admin không có nút mua (US-35-F05, TC11).
 // US-40 bước 3: Member bấm thêm → GET giỏ lấy version → POST /me/cart/items có Idempotency-Key.
-import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { Icon } from "../../components/Icon";
-import { useAuth } from "../auth/AuthProvider";
-import { cartApi, isOutcomeUnknown, type CartCommand } from "../cart/cart.api";
-import { formatVnd } from "../../utils/money";
-import { shopApi, type PublicProduct } from "./shop.api";
-import { AVAILABILITY_TEXT, canRetry, ShopImage } from "./ShopParts";
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { Icon } from '../../components/Icon';
+import { useAuth } from '../auth/AuthProvider';
+import { cartApi, isOutcomeUnknown, type CartCommand } from '../cart/cart.api';
+import { formatVnd } from '../../utils/money';
+import { shopApi, type PublicProduct } from './shop.api';
+import { AVAILABILITY_TEXT, canRetry, ShopImage } from './ShopParts';
 
 // Số lượng chọn trên trang: số nguyên 1–999, khớp giới hạn mỗi dòng giỏ của US-40 (US-40 kiểm lại với tồn thật).
 const MAX_QUANTITY = 999;
@@ -26,6 +26,7 @@ function formatTime(iso: string): string {
   });
 }
 
+// Trang chi tiết sản phẩm và nút thêm vào giỏ.
 export function ProductDetailPage() {
   const { id = "" } = useParams();
   const auth = useAuth();

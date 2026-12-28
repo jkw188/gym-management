@@ -1,28 +1,23 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Filter } from "mongodb";
-import { Connection, Model, Schema, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { Transaction } from "../payments/schemas/transaction.schema";
-import { Invoice, InvoiceSchema } from "../payments/schemas/invoice.schema";
-import { Payment, PaymentSchema } from "../payments/schemas/payment.schema";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { orderIntegrityError } from "./order.policy";
-import { OperationRequestSchema } from "../operations/schemas/operation-request.schema";
-import { NotificationSchema } from "../notifications/schemas/notification.schema";
-import { NotificationRecipientSchema } from "../notifications/schemas/notification-recipient.schema";
-import { NotificationOutboxSchema } from "../notifications/schemas/notification-outbox.schema";
-import { Order, OrderEvent, OrderItem, ORDER_MODELS } from "./order.schema";
-import { RetailInventorySchema } from "../catalog/retail-catalog.schema";
-import { StockMovement, StockMovementSchema } from "../stock/stock.schema";
-import {
-  inventoryIntegrityError,
-  LockedBalance,
-} from "../inventory/inventory-writer";
-import {
-  FINANCIAL_INDEXES,
-  hasFinancialIndex,
-} from "../../infrastructure/transaction/financial-integrity";
+// Tầng dữ liệu: đọc/ghi đơn hàng cùng dòng hàng, giao dịch, hóa đơn và khoản hoàn liên quan.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Filter } from 'mongodb';
+import { Connection, Model, Schema, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { Invoice, InvoiceSchema } from '../payments/schemas/invoice.schema';
+import { Payment, PaymentSchema } from '../payments/schemas/payment.schema';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { orderIntegrityError } from './order.policy';
+import { OperationRequestSchema } from '../operations/schemas/operation-request.schema';
+import { NotificationSchema } from '../notifications/schemas/notification.schema';
+import { NotificationRecipientSchema } from '../notifications/schemas/notification-recipient.schema';
+import { NotificationOutboxSchema } from '../notifications/schemas/notification-outbox.schema';
+import { Order, OrderEvent, OrderItem, ORDER_MODELS } from './order.schema';
+import { RetailInventorySchema } from '../catalog/retail-catalog.schema';
+import { StockMovement, StockMovementSchema } from '../stock/stock.schema';
+import { inventoryIntegrityError, LockedBalance } from '../inventory/inventory-writer';
+import { FINANCIAL_INDEXES, hasFinancialIndex } from '../../infrastructure/transaction/financial-integrity';
 
 @Injectable()
 export class OrdersRepository {
@@ -54,6 +49,7 @@ export class OrdersRepository {
       .sort({ _id: 1 })
       .toArray();
   }
+  // Đơn không thuộc tài khoản này thì báo 404, như thể đơn không tồn tại.
   async assertOwner(
     accountId: string,
     orderId: Types.ObjectId,
@@ -78,6 +74,7 @@ export class OrdersRepository {
     }
     return member._id;
   }
+  // Tìm tài khoản nhận thông báo của đơn; khách lẻ hoặc chưa liên kết thì danh sách rỗng.
   async recipient(
     memberId: Types.ObjectId | undefined,
     session: ClientSession,
@@ -96,6 +93,7 @@ export class OrdersRepository {
       );
     return member.account_id ? [String(member.account_id)] : [];
   }
+  // Danh sách đơn theo bộ lọc và từ khóa, có chia trang.
   async page(
     filter: Filter<Order>,
     transactionStatus: string | undefined,
@@ -229,6 +227,7 @@ export class OrdersRepository {
       .sort({ _id: 1 })
       .toArray();
   }
+  // Đọc khoản hoàn của nhiều đơn trong một truy vấn, tránh hỏi database từng đơn.
   refundsByOrderIds(orderIds: Types.ObjectId[], session: ClientSession) {
     return this.connection
       .db!.collection<{
@@ -266,6 +265,7 @@ export class OrdersRepository {
         { session, projection: { _id: 1, method: 1 } },
       );
   }
+  // Các khoản hoàn của một đơn.
   refunds(orderId: Types.ObjectId, session: ClientSession) {
     return this.connection
       .db!.collection<{
@@ -281,6 +281,7 @@ export class OrdersRepository {
       .sort({ _id: 1 })
       .toArray();
   }
+  // Kiểm tra khoản thu khớp với trạng thái giao dịch, tránh bàn giao khi dữ liệu tiền sai.
   async assertPaymentIntegrity(
     transaction: Transaction,
     session: ClientSession,
@@ -329,6 +330,7 @@ export class OrdersRepository {
       .sort({ order_item_id: 1 })
       .toArray();
   }
+  // Kiểm tra mỗi dòng hàng đã được giữ kho đúng một lần và đúng số lượng.
   async assertReservations(
     items: OrderItem[],
     balances: Map<string, LockedBalance>,
@@ -378,6 +380,7 @@ export class OrdersRepository {
         throw inventoryIntegrityError();
     }
   }
+  // Kiểm tra đủ index cho kho, khoản thu, hóa đơn trước khi ghi.
   async assertFulfillmentReady(extraSchemas: Schema[] = []) {
     await this.assertWriterReady([
       RetailInventorySchema,
@@ -398,6 +401,7 @@ export class OrdersRepository {
       }
     }
   }
+  // Kiểm tra các index cần thiết trước khi ghi; thiếu thì từ chối.
   async assertWriterReady(extraSchemas: Schema[] = []) {
     const schemas = [
       ...ORDER_MODELS.map((model) => model.schema),

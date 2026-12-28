@@ -1,7 +1,7 @@
 // Tầng kiểu dữ liệu (US-26 bước 1): đổi document public_sessions thành dữ liệu công khai theo allowlist.
 // Thời điểm trả ISO 8601 có Z; giao diện tự hiển thị theo giờ Việt Nam.
-import { PublicSession } from "./schemas/public-session.schema";
-import { PublicSessionResponse, SUBJECTS } from "./public-sessions.types";
+import { PublicSession } from './schemas/public-session.schema';
+import { PublicSessionResponse, SUBJECTS } from './public-sessions.types';
 
 // US-26-F03, TC08: chỉ 11 field công khai; không trả audit, lý do hủy hay thông tin liên hệ PT.
 // title/location trả nguyên văn dạng text, giao diện tự hiển thị text (không render HTML).

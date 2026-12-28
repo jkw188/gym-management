@@ -1,34 +1,14 @@
 // Tầng giao diện – trang (US-31 bước 3): trang /trainer/reviews – PT xem điểm và nhận xét học viên gửi cho các buổi mình dạy.
 // Chỉ đọc (US-31-F04): không có nút sửa/xóa/ẩn/trả lời. Số lượt và điểm trung bình lấy NGUYÊN từ server, không tự tính.
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { useViewportList } from "../../components/useViewportList";
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import { ApiError, apiClient } from "../../api/client";
-import { Icon } from "../../components/Icon";
-import { FilterBar } from "../../components/FilterBar";
-import { SearchField } from "../../components/SearchField";
-import {
-  formatAsOf,
-  formatDate,
-  formatRange,
-} from "../pt-bookings/pt-booking-format";
-import {
-  trainerReviewsApi,
-  type TrainerReview,
-  type TrainerReviewFilter,
-  type TrainerReviewPage,
-} from "./trainer-reviews.api";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { ApiError, apiClient } from '../../api/client';
+import { Icon } from '../../components/Icon';
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
+import { formatAsOf, formatDate, formatRange } from '../pt-bookings/pt-booking-format';
+import { trainerReviewsApi, type TrainerReview, type TrainerReviewFilter, type TrainerReviewPage } from './trainer-reviews.api';
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof ApiError && error.message ? error.message : fallback;
@@ -56,6 +36,7 @@ const INITIAL_FILTER: TrainerReviewFilter = {
   page: 1,
 };
 
+// Vỏ ngoài: dựng nội dung theo tài khoản đang đăng nhập.
 export function TrainerReviewsPage() {
   // US-31-TC11: đổi account/đăng xuất → key đổi → React bỏ toàn bộ state của account cũ (danh sách, tổng quan, chi tiết)
   // ngay lập tức rồi dựng lại và tải theo account mới.
@@ -73,6 +54,7 @@ export function TrainerReviewsPage() {
   );
 }
 
+// Nội dung trang đánh giá PT nhận được: tổng quan, bộ lọc và danh sách.
 function TrainerReviewsContent() {
   // Giá trị đang gõ trong bộ lọc; chỉ áp dụng khi bấm "Lọc".
   const [fromDate, setFromDate] = useState("");

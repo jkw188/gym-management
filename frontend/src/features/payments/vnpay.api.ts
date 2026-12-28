@@ -1,6 +1,6 @@
 // Tầng giao diện – gọi API: US-68 bước 9, thanh toán VNPAY Sandbox. Gọi backend qua apiClient (src/api/client.ts).
 // Frontend KHÔNG quyết định đã thu: chỉ tạo attempt, đọc trạng thái backend đã lưu và nhờ Staff đối soát (spec F04).
-import { apiClient } from "../../api/client";
+import { apiClient } from '../../api/client';
 
 // 201 của POST /me/transactions/:id/vnpay-attempts.
 export interface VnpayAttemptCreated {
@@ -58,6 +58,7 @@ export interface ReconciliationResult {
   reconciliationState: string;
 }
 
+// Gửi POST kèm Idempotency-Key, để gửi lại không tạo hai lần.
 function postWithKey<T>(path: string, body: unknown, idempotencyKey: string) {
   return apiClient.request<T>(path, {
     method: "POST",

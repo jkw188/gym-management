@@ -1,8 +1,8 @@
 // Tầng kiểm tra dữ liệu (US-24 bước 2, theo EN-02-D01): đọc header Idempotency-Key của lệnh ghi.
 // Thiếu header hoặc không phải UUID v4 thì 400; dùng: @IdempotencyKey() key: string trong controller.
-import { createParamDecorator, ExecutionContext } from "@nestjs/common";
-import { Request } from "express";
-import { ApplicationError } from "../errors/application-error";
+import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+import { Request } from 'express';
+import { ApplicationError } from '../errors/application-error';
 
 // UUID v4: ký tự thứ 13 là 4, ký tự thứ 17 là 8, 9, a hoặc b (giống điều kiện của operation_requests.client_key).
 const UUID_V4 =

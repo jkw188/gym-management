@@ -1,7 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { IconSvg } from "./Icon";
-import { WorkspaceDialog } from "./WorkspaceDialog";
+// Tầng giao diện – thành phần dùng chung: thanh tìm kiếm kèm hộp thoại bộ lọc.
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { IconSvg } from './Icon';
+import { WorkspaceDialog } from './WorkspaceDialog';
 
+// Thanh lọc dùng chung cho các trang danh sách: ô tìm kiếm, nút mở hộp bộ lọc, nút áp dụng và hủy.
 export function FilterBar({
   search,
   liveSearch,

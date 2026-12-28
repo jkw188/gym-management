@@ -2,15 +2,8 @@
 // US-64 bước 2: thêm id trên đường dẫn và body {version} của lệnh PT xác nhận buổi đã dạy.
 // US-64 bước 3: thêm body {version, action, reason} của lệnh Admin xử lý sai.
 // Chỉ nhận 4 field; ValidationPipe toàn cục bật forbidNonWhitelisted nên endAt, memberId, status, price, trainerName, location → 400 (US-28-F01).
-import { ApiProperty } from "@nestjs/swagger";
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Matches,
-  Min,
-} from "class-validator";
+import { ApiProperty } from '@nestjs/swagger';
+import { IsIn, IsInt, IsMongoId, IsString, Matches, Min } from 'class-validator';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 

@@ -1,9 +1,9 @@
 // Tầng hạ tầng (SMTP adapter): gửi thư chứa OTP qua SMTP bằng nodemailer – quên mật khẩu (US-05) và đăng ký (US-01).
 // Chỉ lo việc gửi thư; quyết định gửi cho ai, lúc nào nằm ở service của từng US.
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { createTransport, Transporter } from "nodemailer";
-import { SmtpConfiguration } from "../../config/auth.configuration";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createTransport, Transporter } from 'nodemailer';
+import { SmtpConfiguration } from '../../config/auth.configuration';
 
 @Injectable()
 export class PasswordResetMailer {

@@ -1,10 +1,10 @@
 // Tầng dữ liệu (US-26 bước 1): nơi duy nhất đọc public_sessions và tên PT (trainers → accounts) cho lịch công khai.
 // Chỉ đọc, không ghi gì (US-26-TC10). Chỉ lấy lớp PUBLISHED; account chỉ lấy full_name.
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { Connection, Model, Types } from "mongoose";
-import { PublicSession } from "./schemas/public-session.schema";
-import { SessionStatus, SubjectCode } from "./public-sessions.types";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
+import { PublicSession } from './schemas/public-session.schema';
+import { SessionStatus, SubjectCode } from './public-sessions.types';
 
 // Bộ lọc đã kiểm tra ở service: khoảng UTC [from, to) và các filter tùy chọn.
 export interface PublishedSessionFilter {

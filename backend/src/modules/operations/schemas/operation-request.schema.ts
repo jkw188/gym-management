@@ -1,6 +1,6 @@
 // Tầng dữ liệu (EN-02 bước 2): cấu trúc collection operation_requests, mỗi record là kết quả đã commit của một lệnh có Idempotency-Key.
 // Không lưu credential, mật khẩu thô hay secret; record chỉ được insert trong transaction thành công (EN-02-D01).
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 // EN-02-D01: các thao tác bắt buộc có Idempotency-Key. SHIFT_CREATE, SHIFT_UPDATE: PT tạo/sửa ca nháp (US-24);
 // SHIFT_CONFIRM, SHIFT_CANCEL: PT công bố/hủy ca (US-25); PT_BOOKING_CREATE: Member đặt slot PT (US-28);

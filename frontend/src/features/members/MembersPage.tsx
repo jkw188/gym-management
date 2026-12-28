@@ -1,38 +1,15 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import {
-  Link,
-  useLocation,
-  useNavigationType,
-  useSearchParams,
-} from "react-router-dom";
-import { ApiError } from "../../api/client";
-import {
-  membersApi,
-  type MemberListItem,
-  type MemberPage,
-  type MembershipState,
-} from "./members.api";
-import {
-  EntitlementChips,
-  MemberReadTime,
-  membershipStateNames,
-} from "./MemberEntitlements";
+// Tầng giao diện – trang: danh sách và tìm kiếm hội viên.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { membersApi, type MemberListItem, type MemberPage, type MembershipState } from './members.api';
+import { EntitlementChips, MemberReadTime, membershipStateNames } from './MemberEntitlements';
 import { NewMemberPage } from "./NewMemberPage";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { Icon } from "../../components/Icon";
-import { localPhone } from "../../utils/phone";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
+import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
+// Trang danh sách hội viên, có tìm kiếm, lọc và hộp tạo mới.
 export function MembersPage() {
   const { pathname, search, key, state } = useLocation();
   const dialog = useRef<HTMLDialogElement>(null);

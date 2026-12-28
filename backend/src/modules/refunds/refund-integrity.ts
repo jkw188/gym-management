@@ -1,9 +1,10 @@
-import { ClientSession } from "mongodb";
-import { Connection, Schema, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { Payment } from "../payments/schemas/payment.schema";
-import { Refund } from "./refund.schema";
+// Tầng nghiệp vụ – luật nhỏ dùng chung: kiểm tra số tiền hoàn, phần còn được hoàn và index cần có.
+import { ClientSession } from 'mongodb';
+import { Connection, Schema, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { Payment } from '../payments/schemas/payment.schema';
+import { Refund } from './refund.schema';
 
 export const refundIntegrityError = () =>
   new ApplicationError(
@@ -11,6 +12,7 @@ export const refundIntegrityError = () =>
     "REFUND_INTEGRITY_ERROR",
     "Nghĩa vụ hoàn cần được đối chiếu với khoản thu gốc",
   );
+// Đọc số tiền hoàn; phải là số nguyên lớn hơn 0, sai thì coi là lỗi dữ liệu.
 export function refundAmount(value: Types.Decimal128): bigint {
   try {
     if (value?._bsontype !== "Decimal128") throw refundIntegrityError();
@@ -58,6 +60,7 @@ export async function refundBudget(
   if (obligated > refundAmount(payment.amount)) throw refundIntegrityError();
   return { rows, obligated, refunded };
 }
+// Kiểm tra index của phần hoàn tiền trước khi ghi; thiếu thì từ chối.
 export async function assertRefundIndexes(
   connection: Connection,
   schemas: Schema[],

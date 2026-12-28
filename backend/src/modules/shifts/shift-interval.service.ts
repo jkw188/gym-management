@@ -1,13 +1,8 @@
 // Tầng nghiệp vụ (US-24 bước 1–2): luật thời gian dùng chung của ca làm việc, không đọc/ghi DB.
 // Kiểm ca nháp hợp lệ, quy tắc chồng khoảng [start, end), xem trước slot 60 phút và đổi ngày lọc Việt Nam sang UTC; US-27/US-28 dùng lại.
-import { Injectable } from "@nestjs/common";
-import { invalidField } from "../../common/errors/application-error";
-import {
-  DateRange,
-  SlotPreview,
-  TimeInterval,
-  ValidDraft,
-} from "./shifts.types";
+import { Injectable } from '@nestjs/common';
+import { invalidField } from '../../common/errors/application-error';
+import { DateRange, SlotPreview, TimeInterval, ValidDraft } from './shifts.types';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;

@@ -1,7 +1,8 @@
-import { Int32, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { TrainerSchema } from "./schemas/trainer.schema";
-import { TrainerEventSchema } from "./schemas/trainer-event.schema";
+// Lệnh bảo trì dữ liệu: kiểm tra hồ sơ PT cũ và tạo index cần thiết.
+import { Int32, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { TrainerSchema } from './schemas/trainer.schema';
+import { TrainerEventSchema } from './schemas/trainer-event.schema';
 
 // Run with schedule/profile writers stopped. Preflight every old profile before any backfill.
 // Never invent a creator or move historical schedules to a different person.

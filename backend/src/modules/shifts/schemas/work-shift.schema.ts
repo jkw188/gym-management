@@ -1,7 +1,7 @@
 // Tầng dữ liệu (US-24 bước 1, US-25 bước 1): cấu trúc collection work_shifts, mỗi document là một ca làm việc của PT.
 // Thời điểm lưu Date UTC; ca SCHEDULED là nháp, US-25 chuyển sang CONFIRMED/CANCELLED và lưu thời điểm, lý do hủy.
-import { Schema, Types } from "mongoose";
-import { SHIFT_STATUSES, ShiftStatus } from "../shifts.types";
+import { Schema, Types } from 'mongoose';
+import { SHIFT_STATUSES, ShiftStatus } from '../shifts.types';
 
 export interface WorkShift {
   _id: Types.ObjectId;

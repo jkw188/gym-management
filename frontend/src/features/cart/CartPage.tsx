@@ -1,28 +1,13 @@
 // Tầng giao diện – trang (US-40 bước 3): /member/cart – Member xem giỏ, tăng/giảm/nhập số lượng, xóa dòng và xem tạm tính.
 // Mọi số tiền, trạng thái dòng và tổng do server tính; trang chỉ hiển thị. Liên kết "Đặt hàng" theo canCheckout (US-41 S06).
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FocusEvent,
-  type KeyboardEvent,
-  type MouseEvent,
-} from "react";
-import { Link } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { Icon } from "../../components/Icon";
-import { formatVnd } from "../../utils/money";
-import { useAuth } from "../auth/AuthProvider";
-import { ShopImage } from "../shop/ShopParts";
-import {
-  cartApi,
-  isOutcomeUnknown,
-  type Cart,
-  type CartCommand,
-  type CartItem,
-  type CartLineReason,
-} from "./cart.api";
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { Icon } from '../../components/Icon';
+import { formatVnd } from '../../utils/money';
+import { useAuth } from '../auth/AuthProvider';
+import { ShopImage } from '../shop/ShopParts';
+import { cartApi, isOutcomeUnknown, type Cart, type CartCommand, type CartItem, type CartLineReason } from './cart.api';
 
 // US-40-F02: mỗi dòng 1–999.
 const MIN_QUANTITY = 1;
@@ -45,6 +30,7 @@ function subtotalText(cart: Cart): string {
   return "Chưa tính được tạm tính";
 }
 
+// Trang giỏ hàng: xem, đổi số lượng, bỏ sản phẩm rồi sang đặt hàng.
 export function CartPage() {
   const auth = useAuth();
   const userId = auth.user?.id;

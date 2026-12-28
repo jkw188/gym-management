@@ -1,24 +1,12 @@
 // Tầng nghiệp vụ (US-35 bước 1–2): Guest/Member tìm và xem sản phẩm đang bán (effectiveActive của US-34).
 // Chỉ đọc: không tạo giỏ, đơn, thanh toán, không giữ hàng hay giữ giá (US-35-F04).
 // Lỗi MongoDB không bắt ở đây: HttpErrorFilter chung đổi thành 503 DATABASE_UNAVAILABLE, lỗi code thành 500.
-import { Injectable, Logger } from "@nestjs/common";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import {
-  PublicCategoryQueryDto,
-  PublicProductQueryDto,
-} from "./public-products.dto";
-import { toPublicCategory, toPublicProduct } from "./public-products.mapper";
-import { PublicProductsRepository } from "./public-products.repository";
-import {
-  ProductRow,
-  PublicCategoryDto,
-  PublicPage,
-  PublicProductDto,
-  StockRules,
-} from "./products.types";
+import { Injectable, Logger } from '@nestjs/common';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { PublicCategoryQueryDto, PublicProductQueryDto } from './public-products.dto';
+import { toPublicCategory, toPublicProduct } from './public-products.mapper';
+import { PublicProductsRepository } from './public-products.repository';
+import { ProductRow, PublicCategoryDto, PublicPage, PublicProductDto, StockRules } from './products.types';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 

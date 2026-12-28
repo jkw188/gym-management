@@ -19,13 +19,7 @@
 //     không hiện danh sách giả hay giá 0; thử lại gửi đúng query cũ.
 //   - Response cũ về muộn (sau khi đã đổi bộ lọc) KHÔNG được ghi đè kết quả mới.
 //   - Trang chỉ gửi GET; không gọi API bán hàng/thanh toán (US-13-F04, TC10).
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

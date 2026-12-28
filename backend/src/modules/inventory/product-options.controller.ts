@@ -1,12 +1,10 @@
-import { Controller, Get, Query } from "@nestjs/common";
-import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
-import { Roles } from "../auth/auth.decorators";
-import { ACCESS_POLICY } from "../users/access.policy";
-import {
-  ProductOptionsPageResponseDto,
-  ProductOptionsQueryDto,
-} from "../stock/stock-receipts.dto";
-import { ProductOptionsService } from "./product-options.service";
+// Tầng API: danh sách sản phẩm để chọn khi lập phiếu kho.
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../auth/auth.decorators';
+import { ACCESS_POLICY } from '../users/access.policy';
+import { ProductOptionsPageResponseDto, ProductOptionsQueryDto } from '../stock/stock-receipts.dto';
+import { ProductOptionsService } from './product-options.service';
 
 @ApiTags("Internal inventory product picker")
 @ApiBearerAuth()

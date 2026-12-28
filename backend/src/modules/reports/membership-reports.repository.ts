@@ -1,7 +1,8 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { ClientSession, Document, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
+// Tầng dữ liệu (chỉ đọc): lấy hội viên, gói, lần bán và giao dịch cho báo cáo hội viên.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Document, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
 
 export interface ReportMemberSource {
   _id: ObjectId;
@@ -52,6 +53,7 @@ const REPORT_BATCH_SIZE = 10_000;
 export class MembershipReportsRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}
 
+  // Đọc các hội viên với những field cần cho báo cáo.
   members(session: ClientSession): Promise<ReportMemberSource[]> {
     return this.connection
       .db!.collection<ReportMemberSource>("members")

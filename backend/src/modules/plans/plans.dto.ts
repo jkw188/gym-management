@@ -1,29 +1,9 @@
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-  PartialType,
-  PickType,
-} from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Length,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from "class-validator";
-import {
-  CATALOG_STATUSES,
-  CatalogStatus,
-  PLAN_KINDS,
-  PlanKind,
-} from "./schemas/plan.schema";
-import { CONVERSION_RULE } from "./schemas/plan-policy.schema";
+// Tầng kiểm tra dữ liệu: dữ liệu tạo/sửa gói, chính sách chuyển đổi, bộ lọc và khuôn trả về.
+import { ApiProperty, ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsMongoId, IsString, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { CATALOG_STATUSES, CatalogStatus, PLAN_KINDS, PlanKind } from './schemas/plan.schema';
+import { CONVERSION_RULE } from './schemas/plan-policy.schema';
 
 const present = (_object: unknown, value: unknown) => value !== undefined;
 const trim = ({ value }: { value: unknown }) =>

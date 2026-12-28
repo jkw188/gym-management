@@ -1,23 +1,12 @@
 // Tầng giao diện – trang (US-19 bước 3): vùng "Gia hạn gói" mở từ nút "Gia hạn" trên trang /member/memberships.
 // Chọn cách trả, xem trước, xác nhận; số tiền và ngày dự kiến lấy từ server, React không tự tính (US-19-F02).
-import { useEffect, useRef, useState } from "react";
-import { ApiError } from "../../api/client";
-import { Icon } from "../../components/Icon";
-import type { PaymentInstructions } from "../service-registrations/service-registrations.api";
-import { VnpayPayButton } from "../payments/VnpayPayButton";
-import {
-  showVnpayButton,
-  toPreferredMethod,
-  useVnpayRedirect,
-  VnpayRedirectStatus,
-  type PaymentChoice,
-} from "../payments/useVnpayRedirect";
-import {
-  renewalsApi,
-  type RenewalInput,
-  type RenewalQuote,
-  type RenewalResult,
-} from "./renewals.api";
+import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '../../api/client';
+import { Icon } from '../../components/Icon';
+import type { PaymentInstructions } from '../service-registrations/service-registrations.api';
+import { VnpayPayButton } from '../payments/VnpayPayButton';
+import { showVnpayButton, toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
+import { renewalsApi, type RenewalInput, type RenewalQuote, type RenewalResult } from './renewals.api';
 
 // Kỳ được gia hạn: tên gói để hiển thị và dữ liệu renewal server trả trong /me/memberships.
 export interface RenewalTarget {
@@ -72,6 +61,7 @@ function messageOf(error: unknown, fallback: string) {
   return error instanceof ApiError && error.message ? error.message : fallback;
 }
 
+// Hội viên tự gia hạn: xem giá, ngày mới, chọn cách trả rồi xác nhận.
 export function RenewalPanel({
   target,
   onCreated,

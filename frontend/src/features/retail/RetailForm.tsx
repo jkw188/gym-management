@@ -1,17 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import {
-  retailApi,
-  type CatalogKind,
-  type Category,
-  type Product,
-  type ProductInput,
-  type RetailPage,
-  type RetailStatus,
-} from "./retail.api";
-import { formatVnd } from "../../utils/money";
-import { priceInputProps } from "../../utils/price-input";
-import { RetailImage } from "./RetailImage";
+// Tầng giao diện: form tạo/sửa danh mục hoặc sản phẩm.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { retailApi, type CatalogKind, type Category, type Product, type ProductInput, type RetailPage, type RetailStatus } from './retail.api';
+import { formatVnd } from '../../utils/money';
+import { priceInputProps } from '../../utils/price-input';
+import { RetailImage } from './RetailImage';
 
 const issueOf = (failure: unknown) =>
   failure instanceof ApiError
@@ -29,6 +22,7 @@ interface Command {
   key: string;
   input: ProductInput;
 }
+// Form tạo hoặc sửa danh mục/sản phẩm. Có initial là đang sửa.
 export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
   const product = kind === "products";
   const [row, setRow] = useState(initial);

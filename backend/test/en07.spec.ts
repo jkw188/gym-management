@@ -1,14 +1,5 @@
-import {
-  readConfiguration,
-  readMongoConfiguration,
-} from "../src/config/configuration";
-import {
-  assertRestoreTarget,
-  assertUat,
-  compareSnapshots,
-  indexContract,
-  UatSnapshot,
-} from "../scripts/uat.cjs";
+import { readConfiguration, readMongoConfiguration } from "../src/config/configuration";
+import { assertRestoreTarget, assertUat, compareSnapshots, indexContract, UatSnapshot } from "../scripts/uat.cjs";
 
 const env = {
   NODE_ENV: "production",

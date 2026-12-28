@@ -1,15 +1,11 @@
-import { priceInputProps } from "../../utils/price-input";
-import { useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import {
-  findCreatedPlan,
-  plansApi,
-  type CatalogStatus,
-  type Plan,
-  type PlanInput,
-} from "./plans.api";
-import { Icon } from "../../components/Icon";
+// Tầng giao diện: form tạo/sửa gói tập.
+import { priceInputProps } from '../../utils/price-input';
+import { useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { findCreatedPlan, plansApi, type CatalogStatus, type Plan, type PlanInput } from './plans.api';
+import { Icon } from '../../components/Icon';
 
+// Khung báo lỗi dùng chung cho form gói và chính sách.
 export function CatalogError({ error }: { error: ApiError | null }) {
   if (!error) return null;
   return (
@@ -31,6 +27,7 @@ export const catalogError = (error: unknown) =>
         "Không thể kết nối máy chủ. Hãy kiểm tra lại kết quả trước khi thử lại.",
       );
 
+// Form tạo hoặc sửa gói. Có initial là đang sửa.
 export function PlanForm({
   initial,
   onClose,

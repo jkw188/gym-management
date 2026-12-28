@@ -2,16 +2,10 @@
 // và các kiểu dùng chung giữa BookingService và BookingRepository. Không có request_key, created_by, tên Member hay dữ liệu liên hệ.
 // US-64 bước 2: thêm kết quả và lệnh ghi của PT xác nhận buổi đã dạy; dòng audit có thêm revision, used/version trước–sau.
 // US-64 bước 3: thêm kết quả Admin xử lý sai (COMPLETE/REOPEN) và lệnh ghi rút xác nhận.
-import { Types } from "mongoose";
-import { NotificationState } from "../notifications/notifications.types";
-import {
-  BookingEventAction,
-  BookingEventActorRole,
-} from "./schemas/booking-event.schema";
-import {
-  CompletedActorType,
-  PtBookingStatus,
-} from "./schemas/pt-booking.schema";
+import { Types } from 'mongoose';
+import { NotificationState } from '../notifications/notifications.types';
+import { BookingEventAction, BookingEventActorRole } from './schemas/booking-event.schema';
+import { CompletedActorType, PtBookingStatus } from './schemas/pt-booking.schema';
 
 // US-28 bước 4: thông báo BOOKING_CREATED đã lưu cùng commit (STORED) hay không có account nhận (NO_LINKED_ACCOUNT) theo EN-03.
 export type BookingNotificationState = NotificationState;

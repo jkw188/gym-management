@@ -7,16 +7,7 @@ import request from "supertest";
 import { toVndDecimal } from "../src/common/utils/vnd-money";
 import { NotificationsService } from "../src/modules/notifications/notifications.service";
 import { Plan } from "../src/modules/plans/schemas/plan.schema";
-import {
-  origin,
-  startUs18App,
-  stopUs18App,
-  seedUs18World,
-  us18Api,
-  Us18App,
-  Us18World,
-  TEST_RECEIVING_ACCOUNTS,
-} from "./helpers/us18-fixture";
+import { origin, startUs18App, stopUs18App, seedUs18World, us18Api, Us18App, Us18World, TEST_RECEIVING_ACCOUNTS } from "./helpers/us18-fixture";
 
 // Không có hợp đồng mới: chỉ dùng các API đã chốt ở bước 1–3. Instance thứ hai dùng chung database để kiểm khóa thật.
 

@@ -1,3 +1,4 @@
+// Tầng giao diện – kiểu dữ liệu: người dùng, vai trò và kết quả đăng nhập.
 export type RoleCode = "ADMIN" | "STAFF" | "TRAINER" | "MEMBER";
 export interface AuthUser {
   id: string;

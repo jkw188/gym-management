@@ -1,32 +1,18 @@
 // Tầng giao diện – trang (US-47 bước 3): trang /member/notifications xem thông báo của mình, lọc, phân trang, mở chi tiết.
 // Mở chi tiết thành công rồi MỚI gửi mark-read; số chưa đọc luôn lấy lại từ server, không tự trừ (US-47-F02, TC07, TC12).
 import { WorkspacePills } from "../../components/WorkspacePills";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { StatusChip } from "../../components/StatusChip";
 import { useViewportList } from "../../components/useViewportList";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import {
-  inboxApi,
-  type InboxDetail,
-  type InboxPage,
-  type ReadState,
-} from "./inbox.api";
-import {
-  announceInboxChanged,
-  useAccountId,
-  useReloadSignals,
-} from "./inbox-signals";
-import { Icon } from "../../components/Icon";
-import { NotificationSourceLink } from "./NotificationSourceLink";
-import { formatNotificationBody, relatedPage } from "./notification-text";
-import { formatNotificationTime } from "./notification-time";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { inboxApi, type InboxDetail, type InboxPage, type ReadState } from './inbox.api';
+import { announceInboxChanged, useAccountId, useReloadSignals } from './inbox-signals';
+import { Icon } from '../../components/Icon';
+import { NotificationSourceLink } from './NotificationSourceLink';
+import { formatNotificationBody, relatedPage } from './notification-text';
+import { formatNotificationTime } from './notification-time';
 
 const PAGE_SIZE = 20;
 
@@ -39,6 +25,7 @@ const FILTERS: { value: ReadState; label: string }[] = [
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof ApiError && error.message ? error.message : fallback;
 
+// Trang hộp thư thông báo, lọc theo đã đọc hoặc chưa đọc.
 export function NotificationsPage() {
   const accountId = useAccountId();
   const location = useLocation();

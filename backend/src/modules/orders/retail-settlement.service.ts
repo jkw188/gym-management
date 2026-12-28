@@ -1,40 +1,26 @@
 // Tầng nghiệp vụ – US-45 xác nhận thu tiền đơn bán lẻ (gọi từ US-22);
 // US-68 bước 3: tách hàm settle nội bộ dùng chung cho Staff và cổng thanh toán.
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { ReceivingAccountPolicy } from "../../common/utils/receiving-account";
-import {
-  assertPaymentAmount,
-  fromVndDecimal,
-} from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { NotificationsService } from "../notifications/notifications.service";
-import { PaymentReviewDto } from "../payments/payment-review.dto";
-import {
-  normalizePaymentReview,
-  paymentReviewResult,
-} from "../payments/payment-review.policy";
-import { Invoice } from "../payments/schemas/invoice.schema";
-import { Payment } from "../payments/schemas/payment.schema";
-import { Transaction } from "../payments/schemas/transaction.schema";
-import {
-  actorIdOf,
-  toAppliedPayment,
-  VerifiedPayment,
-} from "../payments/settlement.types";
-import { PaymentInProgressService } from "../payments/payment-in-progress.service";
-import {
-  assertOrderIntegrity,
-  orderConflict,
-  orderIntegrityError,
-} from "./order.policy";
-import { Order } from "./order.schema";
-import { OrdersRepository } from "./orders.repository";
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { ReceivingAccountPolicy } from '../../common/utils/receiving-account';
+import { assertPaymentAmount, fromVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PaymentReviewDto } from '../payments/payment-review.dto';
+import { normalizePaymentReview, paymentReviewResult } from '../payments/payment-review.policy';
+import { Invoice } from '../payments/schemas/invoice.schema';
+import { Payment } from '../payments/schemas/payment.schema';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { actorIdOf, toAppliedPayment, VerifiedPayment } from '../payments/settlement.types';
+import { PaymentInProgressService } from '../payments/payment-in-progress.service';
+import { assertOrderIntegrity, orderConflict, orderIntegrityError } from './order.policy';
+import { Order } from './order.schema';
+import { OrdersRepository } from './orders.repository';
 
 type RetailPaymentReview = ReturnType<typeof paymentReviewResult> & {
   kind: "RETAIL";
@@ -59,6 +45,7 @@ export class RetailSettlementService {
     private readonly transactionModel: Model<Transaction>,
     private readonly inProgress: PaymentInProgressService,
   ) {}
+  // Kiểm tra đơn hàng đã đủ điều kiện thu tiền chưa, không ghi dữ liệu.
   async review(
     id: Types.ObjectId,
     input: PaymentReviewDto,

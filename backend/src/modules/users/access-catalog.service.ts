@@ -1,22 +1,23 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import { ACCESS_POLICY, PermissionCode } from "./access.policy";
-import { Permission, RolePermission } from "./schemas/permission.schema";
-import { Role, ROLE_CODES } from "./schemas/role.schema";
+// Tầng nghiệp vụ: đọc danh mục vai trò – quyền trong database, kiểm tra khớp với access.policy.ts và nạp dữ liệu ban đầu.
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { ACCESS_POLICY, PermissionCode } from './access.policy';
+import { Permission, RolePermission } from './schemas/permission.schema';
+import { Role, ROLE_CODES } from './schemas/role.schema';
 
 @Injectable()
 export class AccessCatalogService {
   constructor(
     @InjectModel("Role") private readonly roles: Model<Role>,
     @InjectModel("Permission") private readonly permissions: Model<Permission>,
-    @InjectModel("RolePermission") private readonly mappings: Model<
-      RolePermission
-    >,
+    @InjectModel("RolePermission")
+    private readonly mappings: Model<RolePermission>,
   ) {}
 
+  // Trả vai trò và quyền trong database; khác với bảng quyền trong code thì báo chưa sẵn sàng.
   async list() {
     const notReady = () =>
       new ApplicationError(
@@ -34,8 +35,8 @@ export class AccessCatalogService {
               ([key]) =>
                 !indexes.some(
                   (index) =>
-                    index.unique === true
-                    && JSON.stringify(index.key) === JSON.stringify(key),
+                    index.unique === true &&
+                    JSON.stringify(index.key) === JSON.stringify(key),
                 ),
             )
         )
@@ -55,29 +56,27 @@ export class AccessCatalogService {
         this.mappings.find().maxTimeMS(5000).lean().exec(),
       ]);
       if (
-        roles.length !== ROLE_CODES.length
-        || permissions.length !== Object.keys(ACCESS_POLICY).length
+        roles.length !== ROLE_CODES.length ||
+        permissions.length !== Object.keys(ACCESS_POLICY).length
       )
         throw notReady();
       const items = ROLE_CODES.map((code) => {
         const role = roles.find((item) => item.code === code)!;
-        if (!role.id.equals(role._id))
-          throw notReady();
+        if (!role.id.equals(role._id)) throw notReady();
         const expected = (Object.keys(ACCESS_POLICY) as PermissionCode[])
           .filter((key) =>
-            (ACCESS_POLICY[key].roles as readonly string[]).includes(code)
+            (ACCESS_POLICY[key].roles as readonly string[]).includes(code),
           )
           .sort();
         const actual = mappings.filter((item) => item.role_id.equals(role.id));
-        if (actual.length !== expected.length)
-          throw notReady();
+        if (actual.length !== expected.length) throw notReady();
         const allowed = expected.map((key) => {
           const permission = permissions.find((item) => item.code === key);
           if (
-            !permission
-            || !permission.id.equals(permission._id)
-            || permission.name !== ACCESS_POLICY[key].name
-            || !actual.some((item) => item.permission_id.equals(permission.id))
+            !permission ||
+            !permission.id.equals(permission._id) ||
+            permission.name !== ACCESS_POLICY[key].name ||
+            !actual.some((item) => item.permission_id.equals(permission.id))
           )
             throw notReady();
           return { code: key, name: permission.name };
@@ -86,8 +85,7 @@ export class AccessCatalogService {
       });
       return { items };
     } catch (error) {
-      if (error instanceof ApplicationError)
-        throw error;
+      if (error instanceof ApplicationError) throw error;
       throw new ApplicationError(
         503,
         "SERVICE_UNAVAILABLE",
@@ -113,7 +111,7 @@ export class AccessCatalogService {
             { $setOnInsert: { _id: id, id, code, name: names[code] } },
             { upsert: true, runValidators: true },
           )
-          .exec()
+          .exec(),
       );
     }
     for (const code of Object.keys(ACCESS_POLICY) as PermissionCode[]) {
@@ -128,7 +126,7 @@ export class AccessCatalogService {
             },
             { upsert: true, runValidators: true },
           )
-          .exec()
+          .exec(),
       );
       const permission = await this.permissions
         .findOne({ code })
@@ -151,7 +149,7 @@ export class AccessCatalogService {
               },
               { upsert: true, runValidators: true },
             )
-            .exec()
+            .exec(),
         );
       }
     }
@@ -159,12 +157,12 @@ export class AccessCatalogService {
     await this.list();
   }
 
+  // Ghi một lần, nếu trùng do chạy cùng lúc thì thử lại đúng một lần.
   private async upsert(write: () => Promise<unknown>): Promise<void> {
     try {
       await write();
     } catch (error) {
-      if (!isDuplicateKey(error))
-        throw error;
+      if (!isDuplicateKey(error)) throw error;
       await write();
     }
   }

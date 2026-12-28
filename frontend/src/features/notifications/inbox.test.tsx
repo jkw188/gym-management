@@ -19,25 +19,13 @@
 //     - Link tới /member/notifications có aria-label "Thông báo: <n> chưa đọc" theo unreadCount() của server.
 //   Cả trang và chuông: notificationFeed.subscribe(listener) là tín hiệu socket → tải lại từ REST (không tự mark-read);
 //   window 'focus' → tải lại; apiClient.subscribe báo đổi account → xóa dữ liệu account cũ và tải lại.
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiClient } from "../../api/client";
 import type { AuthSnapshot, AuthUser } from "../auth/auth.types";
-import {
-  inboxApi,
-  type InboxDetail,
-  type InboxItem,
-  type InboxPage,
-} from "./inbox.api";
+import { inboxApi, type InboxDetail, type InboxItem, type InboxPage } from "./inbox.api";
 import { NotificationBell } from "./NotificationBell";
 import { notificationFeed } from "./notification-feed";
 import { NotificationsPage } from "./NotificationsPage";

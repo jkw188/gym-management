@@ -1,8 +1,6 @@
-import { invalidField } from "../../common/errors/application-error";
-import {
-  addCalendarDays,
-  assertBusinessDate,
-} from "../../common/utils/business-date";
+// Hàm dùng chung: đổi khoảng ngày người dùng chọn thành khoảng thời gian để lọc đánh giá.
+import { invalidField } from '../../common/errors/application-error';
+import { addCalendarDays, assertBusinessDate } from '../../common/utils/business-date';
 
 // US-31/33: cùng kỳ gửi theo ngày Việt Nam, tính cả hai đầu.
 export function reviewPeriod(

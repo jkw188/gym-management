@@ -1,6 +1,6 @@
 // Tầng dữ liệu (EN-03 bước 1): cấu trúc collection notifications, mỗi document là một thông báo nghiệp vụ.
 // Nội dung không đổi sau khi commit; không chứa token, mật khẩu hay thông tin ngân hàng (EN-03-F01).
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export interface Notification {
   _id: Types.ObjectId;

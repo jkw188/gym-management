@@ -1,11 +1,6 @@
 // Tầng bảo mật dùng chung: các hàm tạo và kiểm mã OTP email, dùng cho quên mật khẩu (US-05) và đăng ký (US-01).
 // Chỉ là hàm thuần (không đọc DB, không gửi thư); luật dùng mã khi nào nằm ở service của từng US.
-import {
-  createHash,
-  createHmac,
-  randomInt,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 
 // US-05-F02: OTP 6 chữ số từ bộ sinh số ngẫu nhiên an toàn, giữ số 0 ở đầu.
 export function newOtp(): string {

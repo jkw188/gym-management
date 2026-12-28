@@ -1,10 +1,10 @@
 // Tầng kiểu dữ liệu (US-42 bước 1): đổi document đơn/dòng hàng/chứng từ thành dữ liệu trả về cho Member.
 // Chỉ chép các field công khai theo bảng tên field của spec 1.0.1; tiền là chuỗi VND, thời điểm ISO UTC, không có thì null.
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { Invoice } from "../payments/schemas/invoice.schema";
-import { Payment } from "../payments/schemas/payment.schema";
-import { Transaction } from "../payments/schemas/transaction.schema";
-import { Order, OrderItem } from "./order.schema";
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { Invoice } from '../payments/schemas/invoice.schema';
+import { Payment } from '../payments/schemas/payment.schema';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { Order, OrderItem } from './order.schema';
 
 // Ngày giờ → chuỗi ISO, thiếu thì null.
 const isoOrNull = (value: Date | undefined) =>
@@ -25,6 +25,7 @@ export type OwnOrderFlags = {
 // Tóm tắt tên hàng cho danh sách đơn: 2 sản phẩm đầu kèm số lượng, còn lại gom thành "+N sản phẩm khác".
 // Ví dụ: "Găng tay tập gym ×1, Whey 1kg ×2 +1 sản phẩm khác". Dùng tên snapshot lúc đặt, không đọc catalog hiện tại.
 const SUMMARY_SHOWN = 2;
+// Tóm tắt các dòng hàng thành một câu ngắn, ví dụ "Whey ×1, Găng tay ×2 +3 sản phẩm khác".
 export function itemsSummary(
   lines: Pick<OrderItem, "name_snapshot" | "quantity">[],
 ) {

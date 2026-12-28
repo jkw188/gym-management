@@ -1,23 +1,12 @@
 import { StrictMode } from "react";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ApiError, apiClient } from "../../api/client";
 import { AuthProvider } from "../auth/AuthProvider";
 import { AccountStatusDialog } from "./AccountStatusDialog";
 import { UsersPage } from "./UsersPage";
-import {
-  usersApi,
-  type ChangeStatusResult,
-  type UserAccount,
-} from "./users.api";
+import { usersApi, type ChangeStatusResult, type UserAccount } from "./users.api";
 
 const account: UserAccount = {
   id: "a".repeat(24),

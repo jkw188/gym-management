@@ -6,24 +6,16 @@
 // US-64 bước 2: thêm tìm PT của account, ghi hoàn tất có điều kiện (CAS) và tăng sessions_used của gói.
 // US-64 bước 3: thêm rút xác nhận có điều kiện (CAS) và kiểm booking đã có đánh giá chưa.
 // US-65 bước 2: được export cho ReviewsModule (đọc booking, ghi audit REVIEW_SUBMITTED).
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { TimeInterval } from "../scheduling/interval.policy";
-import { Membership } from "../memberships/schemas/membership.schema";
-import { ServiceSale } from "../memberships/schemas/service-sale.schema";
-import {
-  CancelPtBookingChange,
-  CompletePtBookingChange,
-  NewBookingEvent,
-  ReopenPtBookingChange,
-  NewPtBooking,
-  TrainerForBooking,
-  TransactionForBooking,
-} from "./booking.types";
-import { BookingEvent } from "./schemas/booking-event.schema";
-import { PtBooking, PtBookingStatus } from "./schemas/pt-booking.schema";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { TimeInterval } from '../scheduling/interval.policy';
+import { Membership } from '../memberships/schemas/membership.schema';
+import { ServiceSale } from '../memberships/schemas/service-sale.schema';
+import { CancelPtBookingChange, CompletePtBookingChange, NewBookingEvent, ReopenPtBookingChange, NewPtBooking, TrainerForBooking, TransactionForBooking } from './booking.types';
+import { BookingEvent } from './schemas/booking-event.schema';
+import { PtBooking, PtBookingStatus } from './schemas/pt-booking.schema';
 
 // Điều kiện "giao khoảng [startAt, endAt)": start < endAt và end > startAt (tiếp giáp không tính, US-28-TC14).
 function overlapCondition(interval: TimeInterval) {
@@ -72,6 +64,7 @@ export class BookingRepository {
       .findOne({ _id: saleId, member_id: memberId }, { session });
   }
 
+  // Đọc loại và trạng thái giao dịch, đúng chủ mới trả về.
   findOwnTransaction(
     memberId: Types.ObjectId,
     transactionId: Types.ObjectId,

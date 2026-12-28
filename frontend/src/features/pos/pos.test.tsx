@@ -1,20 +1,11 @@
 import { MemoryRouter } from "react-router-dom";
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import { membersApi } from "../members/members.api";
 import { ordersApi, type OrderDetail } from "../orders/orders.api";
-import {
-  cancellationApi,
-  type CancelResult,
-} from "../orders/order-cancellation.api";
+import { cancellationApi, type CancelResult } from "../orders/order-cancellation.api";
 import { paymentsApi } from "../payments/payments.api";
 import { PosPage } from "./PosPage";
 import { posApi, type PosCreated, type PosQuote } from "./pos.api";

@@ -1,39 +1,20 @@
-import { formatDay } from "../../utils/day";
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import { useSearchParams } from "react-router-dom";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { LocalViewportList } from "../../components/LocalViewportList";
-import { ApiError, apiClient } from "../../api/client";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import { reportChoice, reportPage, useReportQuery } from "./report-query";
-import { ReportMetrics } from "./ReportMetrics";
-import {
-  cashFlowApi,
-  type CashEvent,
-  type CashFlowDetail,
-  type CashFlowFilter,
-  type CashFlowPage,
-  type CashMetrics,
-} from "./cash-flow.api";
+// Tầng giao diện – trang: báo cáo dòng tiền.
+import { formatDay } from '../../utils/day';
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { LocalViewportList } from '../../components/LocalViewportList';
+import { ApiError, apiClient } from '../../api/client';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { reportChoice, reportPage, useReportQuery } from './report-query';
+import { ReportMetrics } from './ReportMetrics';
+import { cashFlowApi, type CashEvent, type CashFlowDetail, type CashFlowFilter, type CashFlowPage, type CashMetrics } from './cash-flow.api';
 
 const methods = ["ALL", "CASH", "TRANSFER"] as const;
 const views = [
@@ -41,6 +22,7 @@ const views = [
   { id: "analysis", label: "Phân tích" },
   { id: "events", label: "Giao dịch" },
 ] as const;
+// Đọc bộ lọc từ địa chỉ trang, để tải lại hoặc gửi link vẫn giữ bộ lọc.
 function readFilter(search: URLSearchParams): CashFlowFilter {
   return {
     fromDate: search.get("fromDate") ?? "",
@@ -58,6 +40,7 @@ function readFilter(search: URLSearchParams): CashFlowFilter {
     page: reportPage(search),
   };
 }
+// Hiện thời gian theo giờ Việt Nam.
 const timestamp = (value: string | null) =>
   value
     ? `${new Intl.DateTimeFormat("vi-VN", {
@@ -93,6 +76,7 @@ const message = (error: unknown) =>
   error instanceof ApiError
     ? error.message
     : "Không tải được báo cáo. Vui lòng thử lại.";
+// Ba ô tiền của một dòng: đã thu, đã hoàn, còn lại.
 function MoneyCells({ metrics }: { metrics: CashMetrics }) {
   return (
     <>
@@ -102,6 +86,7 @@ function MoneyCells({ metrics }: { metrics: CashMetrics }) {
     </>
   );
 }
+// Biểu đồ thu và hoàn của 14 ngày cuối trong kỳ.
 function CashFlowChart({
   days,
   rangeLabel,
@@ -176,6 +161,7 @@ function CashFlowChart({
     </figure>
   );
 }
+// Vỏ ngoài: chỉ hiện báo cáo khi đã đăng nhập.
 export function CashFlowReportsPage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   return (
@@ -189,6 +175,7 @@ export function CashFlowReportsPage() {
     </section>
   );
 }
+// Nội dung báo cáo: tổng quan, phân tích và danh sách từng khoản.
 function CashFlowContent() {
   const [search, setSearch] = useSearchParams();
   const view = reportChoice(

@@ -1,13 +1,10 @@
-import { refundLabel } from "../orders/OrderCancellation";
-import { useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import { orderDate, orderMoney } from "../orders/orders.api";
-import { CommandRecovery, useReturnCommand } from "../returns/useReturnCommand";
-import {
-  refundsApi,
-  type RefundDetail,
-  type VnpayRefundResult,
-} from "./refunds.api";
+// Tầng giao diện: xác nhận đã chi tiền hoàn, báo thất bại hoặc hoàn qua VNPay.
+import { refundLabel } from '../orders/OrderCancellation';
+import { useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { orderDate, orderMoney } from '../orders/orders.api';
+import { CommandRecovery, useReturnCommand } from '../returns/useReturnCommand';
+import { refundsApi, type RefundDetail, type VnpayRefundResult } from './refunds.api';
 
 const VNPAY_RESULTS: Record<VnpayRefundResult["status"], string> = {
   CREATED: "Lệnh hoàn đang chờ gửi qua VNPay.",
@@ -18,6 +15,7 @@ const VNPAY_RESULTS: Record<VnpayRefundResult["status"], string> = {
   FAILED: "VNPay đã từ chối lệnh hoàn. Nghĩa vụ vẫn còn phải trả.",
 };
 
+// Form xử lý một khoản hoàn: xác nhận đã chi, báo thất bại hoặc hoàn qua VNPAY.
 export function RefundPayout({
   refund,
   onChanged,

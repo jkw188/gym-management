@@ -1,12 +1,12 @@
 // Tầng dữ liệu: nơi duy nhất đọc/ghi collection registration_codes (mã OTP đăng ký của US-01),
 // và mở transaction cho các thao tác với mã đăng ký.
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Connection, Model, Types } from "mongoose";
-import { supportsTransactions } from "../../infrastructure/environment/environment-check";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { RegistrationCode } from "./schemas/registration-code.schema";
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { supportsTransactions } from '../../infrastructure/environment/environment-check';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { RegistrationCode } from './schemas/registration-code.schema';
 
 export interface NewRegistrationCode {
   email: string;

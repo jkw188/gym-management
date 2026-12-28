@@ -1,26 +1,17 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession, Types } from "mongoose";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import { validateObjectId } from "../../common/utils/normalization";
-import { fromVndDecimal, toVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import {
-  CreatePlanDto,
-  CreatePolicyDto,
-  PlanListQueryDto,
-  PolicyListQueryDto,
-  UpdatePlanDto,
-  UpdatePolicyDto,
-} from "./plans.dto";
-import { mapPlan, mapPolicy } from "./plans.mapper";
-import { PlansRepository } from "./plans.repository";
-import { Plan } from "./schemas/plan.schema";
-import { CONVERSION_RULE, PlanPolicy } from "./schemas/plan-policy.schema";
+// Tầng nghiệp vụ: luật tạo, sửa gói tập và chính sách chuyển đổi.
+import { Injectable } from '@nestjs/common';
+import { ClientSession, Types } from 'mongoose';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { validateObjectId } from '../../common/utils/normalization';
+import { fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { CreatePlanDto, CreatePolicyDto, PlanListQueryDto, PolicyListQueryDto, UpdatePlanDto, UpdatePolicyDto } from './plans.dto';
+import { mapPlan, mapPolicy } from './plans.mapper';
+import { PlansRepository } from './plans.repository';
+import { Plan } from './schemas/plan.schema';
+import { CONVERSION_RULE, PlanPolicy } from './schemas/plan-policy.schema';
 
 export const planId = (id: string) => new Types.ObjectId(validateObjectId(id));
 const notFound = () =>
@@ -49,6 +40,7 @@ export class PlansService {
     if (!plan) throw notFound();
     return mapPlan(plan);
   }
+  // Tạo gói mới ở trạng thái đang bán; trùng mã gói thì báo lỗi.
   async create(actor: string, input: CreatePlanDto) {
     this.validateQuota(input.kind, input.sessionsQuota);
     try {
@@ -76,6 +68,7 @@ export class PlansService {
     }
   }
 
+  // Sửa gói: khóa các gói liên quan và kiểm tra lại chính sách chuyển đổi, để không làm chính sách thành sai.
   async update(actor: string, id: string, input: UpdatePlanDto) {
     const target = planId(id);
     return this.transactions.run(async (session) => {
@@ -146,6 +139,7 @@ export class PlansService {
     const result = await this.repository.listPolicies(query);
     return { ...result, items: result.items.map(mapPolicy) };
   }
+  // Tạo chính sách chuyển đổi giữa hai gói khác nhau và hợp lệ.
   async createPolicy(actor: string, input: CreatePolicyDto) {
     const fromId = planId(input.fromPlanId),
       toId = planId(input.toPlanId);
@@ -182,6 +176,7 @@ export class PlansService {
       );
     }
   }
+  // Sửa chính sách, chỉ khi version còn đúng.
   async updatePolicy(actor: string, id: string, input: UpdatePolicyDto) {
     const target = planId(id);
     return this.transactions.run(async (session) => {
@@ -215,6 +210,7 @@ export class PlansService {
     });
   }
 
+  // Khóa hai gói của chính sách và các gói liên quan, để không ai sửa cùng lúc.
   private async lockPolicyPlans(
     session: ClientSession,
     from: Types.ObjectId,
@@ -243,6 +239,7 @@ export class PlansService {
         "GYM có quota 0; PT cần từ 1 đến 10000 buổi",
       );
   }
+  // Luật nâng cấp: cùng loại, đang bán, gói đích đắt hơn và gói PT không được ít buổi hơn.
   private assertPolicy(
     from: Plan,
     to: Plan,

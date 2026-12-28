@@ -1,41 +1,20 @@
-import { FilterBar } from "../../components/FilterBar";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { ReportMetrics } from "../reports/ReportMetrics";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { ApiError, apiClient } from "../../api/client";
-import { useRecordId } from "../auth/OperationsRecordLink";
-import { BookingCorrectionForm } from "./BookingCorrectionForm";
-import { formatAsOf } from "../pt-bookings/pt-booking-format";
-import { formatDay } from "../../utils/day";
-import { shortId } from "../../utils/labels";
-import {
-  trainerActivityApi,
-  type ActivityDetail,
-  type ActivityFilter,
-  type ActivityList,
-  type ActivitySummary,
-  type AttendanceSource,
-  type BookingSource,
-  type Page,
-} from "./trainer-activity.api";
+// Tầng giao diện – trang: Admin xem hoạt động của PT.
+import { FilterBar } from '../../components/FilterBar';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { ReportMetrics } from '../reports/ReportMetrics';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { ApiError, apiClient } from '../../api/client';
+import { useRecordId } from '../auth/OperationsRecordLink';
+import { BookingCorrectionForm } from './BookingCorrectionForm';
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
+import { formatDay } from '../../utils/day';
+import { shortId } from '../../utils/labels';
+import { trainerActivityApi, type ActivityDetail, type ActivityFilter, type ActivityList, type ActivitySummary, type AttendanceSource, type BookingSource, type Page } from './trainer-activity.api';
 
 const time = (value: string | null | undefined) =>
   value ? formatAsOf(value) : "Chưa có dữ liệu";
@@ -51,6 +30,7 @@ const INITIAL: ActivityFilter = {
   page: 1,
 };
 
+// Vỏ ngoài: đọc mã buổi trên địa chỉ rồi dựng nội dung khi đã đăng nhập.
 export function TrainerActivityPage() {
   const bookingId = useRecordId("bookingId");
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
@@ -68,6 +48,7 @@ export function TrainerActivityPage() {
     </section>
   );
 }
+// Các con số tổng hợp về ca, chấm công và buổi PT.
 function Summary({ value }: { value: ActivitySummary }) {
   return (
     <dl>
@@ -96,6 +77,7 @@ function Summary({ value }: { value: ActivitySummary }) {
     </dl>
   );
 }
+// Nút chuyển trang; đang gửi lệnh thì khóa lại.
 function Pagination({
   data,
   change,
@@ -115,6 +97,7 @@ function Pagination({
     />
   );
 }
+// Cảnh báo dữ liệu nguồn có chỗ cần đối chiếu.
 function Issues({
   values,
   inline = false,
@@ -132,6 +115,7 @@ function Issues({
     <p role="status">{text}</p>
   );
 }
+// Nội dung trang hoạt động PT: bộ lọc, danh sách PT, ca và buổi của từng PT.
 function ActivityContent({ bookingId }: { bookingId: string }) {
   const [form, setForm] = useState(INITIAL);
   const [filter, setFilter] = useState(INITIAL);
@@ -956,6 +940,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
     );
   }
 }
+// Chi tiết dữ liệu gốc của một ca hoặc một buổi PT.
 function SourceView({ value }: { value: AttendanceSource | BookingSource }) {
   return (
     <section aria-label="Chi tiết nguồn">

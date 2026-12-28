@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { Icon } from "../../components/Icon";
-import { resolveReturnTo } from "./auth.routes";
+// Tầng giao diện: liên kết mở nhanh một bản ghi (hội viên, giao dịch, đơn…) ở trang Admin/Nhân viên và nút quay lại.
+import type { ReactNode } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Icon } from '../../components/Icon';
+import { resolveReturnTo } from './auth.routes';
 
 const recordRoutes = {
   member: ["members", ""],
@@ -26,6 +27,7 @@ export function useRecordId(parameter: string) {
   return isRecordId(id) ? id : "";
 }
 
+// Liên kết mở một bản ghi khác và nhớ trang hiện tại để quay lại. Sai vai trò hoặc sai mã thì không hiện.
 export function OperationsRecordLink({
   record,
   id,
@@ -80,6 +82,7 @@ export function OperationsRecordLink({
   );
 }
 
+// Nút quay về trang đã mở bản ghi này.
 export function OperationsBackLink() {
   const { pathname, search, state } = useLocation();
   const role = /^\/admin(\/|$)/i.test(pathname) ? "ADMIN" : "STAFF";

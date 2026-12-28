@@ -1,21 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "../../api/client";
 import { OrderCancellation } from "./OrderCancellation";
 import { cancellationApi, type CancelResult } from "./order-cancellation.api";
 import { MyOrdersPage } from "./MyOrdersPage";
-import {
-  myOrdersApi,
-  type OwnOrderDetail,
-  type OwnOrderListItem,
-} from "./my-orders.api";
+import { myOrdersApi, type OwnOrderDetail, type OwnOrderListItem } from "./my-orders.api";
 import { orderMoney } from "./orders.api";
 import { MemoryRouter } from "react-router-dom";
 import { RefundsPage } from "../refunds/RefundsPage";

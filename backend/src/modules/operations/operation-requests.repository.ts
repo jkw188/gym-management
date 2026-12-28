@@ -1,17 +1,11 @@
 // Tầng dữ liệu (EN-02 bước 3): nơi duy nhất đọc/ghi collection operation_requests.
 // Ghi luôn nhận session rõ ràng để nằm trong transaction của lệnh nghiệp vụ; repository không tự mở transaction.
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Model, Types } from "mongoose";
-import {
-  Operation,
-  OperationRequest,
-} from "./schemas/operation-request.schema";
-import {
-  FINANCIAL_INDEXES,
-  hasFinancialIndex,
-} from "../../infrastructure/transaction/financial-integrity";
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
+import { Operation, OperationRequest } from './schemas/operation-request.schema';
+import { FINANCIAL_INDEXES, hasFinancialIndex } from '../../infrastructure/transaction/financial-integrity';
 
 export interface NewOperationRequest {
   actorId: Types.ObjectId;
@@ -67,6 +61,7 @@ export class OperationRequestsRepository implements OnModuleInit {
       .exec();
   }
 
+  // Kiểm tra đơn hàng có thuộc tài khoản này không, trước khi cho xem kết quả lệnh.
   async ownsOrder(accountId: string, orderId: unknown): Promise<boolean> {
     if (
       !(orderId instanceof Types.ObjectId) &&

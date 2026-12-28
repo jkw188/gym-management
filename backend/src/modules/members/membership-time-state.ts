@@ -1,4 +1,4 @@
-import { MembershipState } from "./members-query.dto";
+import { MembershipState } from './members-query.dto';
 
 // US-11-F03: ngày lịch YYYY-MM-DD, hai biên CURRENT đều được tính. Không ghi lại status.
 export function membershipTimeState(

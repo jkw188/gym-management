@@ -1,13 +1,14 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { Member } from "../members/schemas/member.schema";
-import { Membership } from "../memberships/schemas/membership.schema";
-import { ServiceSale } from "../memberships/schemas/service-sale.schema";
-import { Invoice } from "./schemas/invoice.schema";
-import { Payment } from "./schemas/payment.schema";
-import { Transaction } from "./schemas/transaction.schema";
+// Tầng dữ liệu (chỉ đọc): truy vấn giao dịch cùng hội viên, khoản thu, hóa đơn và gói liên quan.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { Member } from '../members/schemas/member.schema';
+import { Membership } from '../memberships/schemas/membership.schema';
+import { ServiceSale } from '../memberships/schemas/service-sale.schema';
+import { Invoice } from './schemas/invoice.schema';
+import { Payment } from './schemas/payment.schema';
+import { Transaction } from './schemas/transaction.schema';
 
 // Allowlist at the database boundary as well as in response mapping.
 const transactionFields = {
@@ -75,6 +76,7 @@ export class PaymentsQueryRepository {
       );
   }
 
+  // Danh sách giao dịch kèm lần bán gói, có chia trang.
   async page(filter: Record<string, unknown>, page: number, limit: number) {
     const [result] = await this.transactions
       .aggregate<{
@@ -110,6 +112,7 @@ export class PaymentsQueryRepository {
     return { rows: result?.items ?? [], total: result?.count[0]?.total ?? 0 };
   }
 
+  // Đọc một giao dịch.
   transaction(id: Types.ObjectId, session?: ClientSession) {
     return this.transactions
       .findById(id, transactionFields)
@@ -118,6 +121,7 @@ export class PaymentsQueryRepository {
       .lean<Transaction>()
       .exec();
   }
+  // Đọc thông tin cơ bản của hội viên.
   member(id: Types.ObjectId, session?: ClientSession) {
     return this.members
       .findById(id, { _id: 1, member_code: 1, full_name: 1, phone: 1 })
@@ -126,6 +130,7 @@ export class PaymentsQueryRepository {
       .lean<Member>()
       .exec();
   }
+  // Đọc nhiều hội viên trong một truy vấn.
   memberRows(ids: Types.ObjectId[]) {
     return this.members
       .find(
@@ -148,6 +153,7 @@ export class PaymentsQueryRepository {
       .lean<Payment>()
       .exec();
   }
+  // Tìm lần bán gói của một giao dịch.
   sale(id: Types.ObjectId, session?: ClientSession) {
     return this.sales
       .findOne({ transaction_id: id }, saleFields)
@@ -156,6 +162,7 @@ export class PaymentsQueryRepository {
       .lean<ServiceSale>()
       .exec();
   }
+  // Các khoản thu của một giao dịch, mới nhất trước.
   paymentRows(id: Types.ObjectId, session?: ClientSession) {
     return this.payments
       .find(
@@ -181,6 +188,7 @@ export class PaymentsQueryRepository {
       .lean<Payment[]>()
       .exec();
   }
+  // Kiểm tra mã tham chiếu đã được dùng chưa, để một khoản tiền không ghi nhận hai lần.
   referenceUsed(reference: string, session?: ClientSession) {
     // Any payment, including historical FAILED/PENDING, owns its reference (global unique index).
     return this.payments
@@ -190,6 +198,7 @@ export class PaymentsQueryRepository {
       .maxTimeMS(5000)
       .exec();
   }
+  // Tìm hóa đơn của một giao dịch.
   invoice(id: Types.ObjectId) {
     return this.invoices
       .findOne(
@@ -206,6 +215,7 @@ export class PaymentsQueryRepository {
       .lean<Invoice>()
       .exec();
   }
+  // Tìm gói hội viên sinh ra từ một lần bán.
   membership(saleId: Types.ObjectId, session?: ClientSession) {
     return this.memberships
       .findOne({ service_sale_id: saleId }, { _id: 1 })

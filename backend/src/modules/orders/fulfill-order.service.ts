@@ -1,24 +1,17 @@
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import { ServerClock } from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import {
-  InventoryWriter,
-  inventoryIntegrityError,
-} from "../inventory/inventory-writer";
-import { NotificationsService } from "../notifications/notifications.service";
-import { IdempotencyService } from "../operations/idempotency.service";
-import {
-  assertOrderIntegrity,
-  fulfillBlockedReason,
-  orderConflict,
-  orderIntegrityError,
-} from "./order.policy";
-import { FulfillOrderDto } from "./orders.dto";
-import { OrdersRepository } from "./orders.repository";
+// Tầng nghiệp vụ: bàn giao hàng cho khách và trừ tồn kho.
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { ServerClock } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { InventoryWriter, inventoryIntegrityError } from '../inventory/inventory-writer';
+import { NotificationsService } from '../notifications/notifications.service';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { assertOrderIntegrity, fulfillBlockedReason, orderConflict, orderIntegrityError } from './order.policy';
+import { FulfillOrderDto } from './orders.dto';
+import { OrdersRepository } from './orders.repository';
 
 @Injectable()
 export class FulfillOrderService {

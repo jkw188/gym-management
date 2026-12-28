@@ -1,18 +1,20 @@
-import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { Reflector } from "@nestjs/core";
-import { AuthGuard } from "@nestjs/passport";
-import { Request } from "express";
-import { ApplicationError } from "../../common/errors/application-error";
-import { RoleCode } from "../users/schemas/role.schema";
-import { PUBLIC_ROUTE, REQUIRED_ROLES } from "./auth.decorators";
-import { AuthPrincipal } from "./auth.types";
+// Xác thực: chặn request chưa đăng nhập, sai vai trò hoặc gửi từ trang web lạ (sai Origin).
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
+import { AuthGuard } from '@nestjs/passport';
+import { Request } from 'express';
+import { ApplicationError } from '../../common/errors/application-error';
+import { RoleCode } from '../users/schemas/role.schema';
+import { PUBLIC_ROUTE, REQUIRED_ROLES } from './auth.decorators';
+import { AuthPrincipal } from './auth.types';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard("jwt") {
   constructor(private readonly reflector: Reflector) {
     super();
   }
+  // API có nhãn @Public thì cho qua, còn lại phải có access token hợp lệ.
   canActivate(context: ExecutionContext) {
     if (
       this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE, [
@@ -28,6 +30,7 @@ export class JwtAuthGuard extends AuthGuard("jwt") {
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
+  // API có nhãn @Roles thì chỉ đúng vai trò mới được gọi.
   canActivate(context: ExecutionContext): boolean {
     const roles = this.reflector.getAllAndOverride<RoleCode[]>(REQUIRED_ROLES, [
       context.getHandler(),
@@ -47,6 +50,7 @@ export class RolesGuard implements CanActivate {
 @Injectable()
 export class AuthOriginGuard implements CanActivate {
   constructor(private readonly config: ConfigService) {}
+  // Chỉ nhận request JSON gửi từ trang web của mình, chặn trang lạ gọi API đăng nhập bằng cookie của người dùng.
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
     if (

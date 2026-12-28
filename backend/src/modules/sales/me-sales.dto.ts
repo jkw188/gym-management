@@ -1,20 +1,9 @@
 // Tầng kiểm tra dữ liệu (US-18 bước 1): body Member gửi lên khi xem trước/tạo yêu cầu mua gói cho chính mình.
 // US-18-F01: KHÔNG có memberId/accountId/createdBy/role/channel; field lạ bị ValidationPipe (forbidNonWhitelisted) chặn 400.
-import { ApiProperty } from "@nestjs/swagger";
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Matches,
-  Max,
-  Min,
-} from "class-validator";
+import { ApiProperty } from '@nestjs/swagger';
+import { IsIn, IsInt, IsMongoId, IsString, Matches, Max, Min } from 'class-validator';
 // US-18-F03: danh sách cách trả dự kiến khai báo ở schema service_sales, DTO chỉ dùng lại để kiểm tra.
-import {
-  PREFERRED_PAYMENT_METHODS,
-  PreferredPaymentMethod,
-} from "../memberships/schemas/service-sale.schema";
+import { PREFERRED_PAYMENT_METHODS, PreferredPaymentMethod } from '../memberships/schemas/service-sale.schema';
 
 export class MeRegisterSaleDto {
   @ApiProperty() @IsMongoId() planId!: string;

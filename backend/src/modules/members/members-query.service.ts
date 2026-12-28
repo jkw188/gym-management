@@ -1,23 +1,14 @@
-import { Injectable } from "@nestjs/common";
-import { ObjectId } from "mongodb";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import {
-  normalizePhone,
-  todayInVietnam,
-  validateObjectId,
-} from "../../common/utils/normalization";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import {
-  MemberPaginationDto,
-  MembersQueryDto,
-  EntitlementSummaryDto,
-  MemberMembershipDto,
-  MemberTransactionDto,
-} from "./members-query.dto";
-import { MembersQueryRepository, StateGroup } from "./members-query.repository";
-import { toMemberResponse } from "./members.mapper";
-import { membershipTimeState } from "./membership-time-state";
+// Tầng nghiệp vụ (chỉ đọc): danh sách hội viên, chi tiết, quyền sử dụng gói và lịch sử giao dịch.
+import { Injectable } from '@nestjs/common';
+import { ObjectId } from 'mongodb';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { normalizePhone, todayInVietnam, validateObjectId } from '../../common/utils/normalization';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { MemberPaginationDto, MembersQueryDto, EntitlementSummaryDto, MemberMembershipDto, MemberTransactionDto } from './members-query.dto';
+import { MembersQueryRepository, StateGroup } from './members-query.repository';
+import { toMemberResponse } from './members.mapper';
+import { membershipTimeState } from './membership-time-state';
 
 @Injectable()
 export class MembersQueryService {
@@ -26,6 +17,7 @@ export class MembersQueryService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Tìm hội viên. Từ khóa là số điện thoại đủ số thì chuẩn hóa trước, để gõ 09… vẫn tìm được.
   async list(query: MembersQueryDto) {
     this.checkPage(query);
     const time = this.readTime();
@@ -62,6 +54,7 @@ export class MembersQueryService {
       linkedTotal: data.linked?.[0]?.total ?? 0,
     };
   }
+  // Chi tiết hội viên kèm tóm tắt quyền sử dụng gói.
   async detail(memberId: string) {
     const id = new ObjectId(validateObjectId(memberId));
     const time = this.readTime();
@@ -73,6 +66,7 @@ export class MembersQueryService {
       ...time,
     };
   }
+  // Các gói của hội viên, đã đổi sang dữ liệu trả về.
   async memberships(memberId: string, query: MemberPaginationDto) {
     this.checkPage(query);
     const time = this.readTime();
@@ -99,6 +93,7 @@ export class MembersQueryService {
     }));
     return this.page(items, data.count, query, time);
   }
+  // Các giao dịch của hội viên, đã đổi sang dữ liệu trả về.
   async transactions(memberId: string, query: MemberPaginationDto) {
     this.checkPage(query);
     const time = this.readTime();
@@ -124,6 +119,7 @@ export class MembersQueryService {
     const now = this.clock.now();
     return { asOf: now.toISOString(), businessDate: todayInVietnam(now) };
   }
+  // Gom trạng thái gói theo loại GYM và PT; không có gói thì ghi NONE.
   private summary(groups: StateGroup[]): EntitlementSummaryDto {
     const states = (kind: "GYM" | "PT") => {
       const group = groups.find((item) => item._id === kind);
@@ -135,6 +131,7 @@ export class MembersQueryService {
     };
     return { GYM: [...states("GYM")], PT: [...states("PT")] };
   }
+  // Dựng khuôn phân trang chung cho kết quả.
   private page<T>(
     items: T[],
     count: { total: number }[],
@@ -151,6 +148,7 @@ export class MembersQueryService {
       ...time,
     };
   }
+  // Từ chối số trang quá lớn.
   private checkPage(query: MemberPaginationDto) {
     if (!Number.isSafeInteger((query.page - 1) * query.limit)) {
       throw new ApplicationError(

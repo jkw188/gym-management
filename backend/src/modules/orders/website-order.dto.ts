@@ -1,8 +1,8 @@
 // Tầng kiểm tra dữ liệu (US-41 bước 2): body của POST /api/me/orders/preview và POST /api/me/orders.
 // Chỉ nhận đúng các field trong allowlist; memberId, giá, tổng, trạng thái... gửi lên đều bị 400 (US-41-TC02).
-import { ApiProperty } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import { IsIn, IsInt, IsString, Length, Max, Min } from "class-validator";
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsString, Length, Max, Min } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === "string" ? value.trim() : value;

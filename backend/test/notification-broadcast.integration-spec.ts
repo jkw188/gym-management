@@ -9,14 +9,7 @@ import { NotificationsRepository } from "../src/modules/notifications/notificati
 import { NotificationOutboxService } from "../src/modules/notifications/notification-outbox.service";
 import { NotificationsService } from "../src/modules/notifications/notifications.service";
 import { UsersRepository } from "../src/modules/users/users.repository";
-import {
-  origin,
-  seedUs18World,
-  startUs18App,
-  stopUs18App,
-  Us18App,
-  Us18World,
-} from "./helpers/us18-fixture";
+import { origin, seedUs18World, startUs18App, stopUs18App, Us18App, Us18World } from "./helpers/us18-fixture";
 
 const base = "/api/admin/notification-broadcasts";
 const input = {

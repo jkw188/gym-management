@@ -1,7 +1,8 @@
-import { Transform } from "class-transformer";
-import { ApiProperty } from "@nestjs/swagger";
-import { IsIn, IsISO8601, IsString, Length, Matches } from "class-validator";
-import { PrepareOrderDto } from "./orders.dto";
+// Tầng kiểm tra dữ liệu: lý do hủy đơn, khoản tiền đến muộn và khuôn dữ liệu trả về.
+import { Transform } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsIn, IsISO8601, IsString, Length, Matches } from 'class-validator';
+import { PrepareOrderDto } from './orders.dto';
 
 export class CancelOrderDto extends PrepareOrderDto {
   @ApiProperty({ minLength: 10, maxLength: 500 })

@@ -1,10 +1,10 @@
 // Tầng dữ liệu – hạ tầng transaction (EN-02, US-28 bước 1): lấy các khóa ghi (revision) trong transaction theo thứ tự cố định.
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { ClientSession, Long, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ACCOUNT_ADMINISTRATION } from "../../modules/users/schemas/security-state.schema";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Long, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ACCOUNT_ADMINISTRATION } from '../../modules/users/schemas/security-state.schema';
 
 // US-28-G01: khóa ghi lịch dùng chung có đúng một document này; tạo bởi lệnh ensure-indexes.
 export const SCHEDULE_GUARD_ID = "global";

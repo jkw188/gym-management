@@ -1,12 +1,4 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,13 +7,7 @@ import { resolveReturnTo } from "../auth/auth.routes";
 import { MemberDetailPage } from "./MemberDetailPage";
 import { MemberHistory } from "./MemberHistory";
 import { MembersPage } from "./MembersPage";
-import {
-  membersApi,
-  type MemberListItem,
-  type MemberPage,
-  type MemberMembership,
-  type MemberTransaction,
-} from "./members.api";
+import { membersApi, type MemberListItem, type MemberPage, type MemberMembership, type MemberTransaction } from "./members.api";
 
 const first: MemberListItem = {
   id: "123456789012345678901234",

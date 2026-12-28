@@ -1,6 +1,7 @@
-import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
-import { Request, Response } from "express";
-import { ApplicationError } from "../../common/errors/application-error";
+// Xác thực: giới hạn 5 yêu cầu đăng ký mỗi phút theo IP và chặn body không phải JSON.
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { Request, Response } from 'express';
+import { ApplicationError } from '../../common/errors/application-error';
 
 @Injectable()
 export class RegistrationLimiter {
@@ -9,6 +10,7 @@ export class RegistrationLimiter {
     { count: number; resetAt: number }
   >();
 
+  // Đếm một lần đăng ký theo IP. Trả 0 nếu còn được phép, ngược lại trả số giây phải chờ.
   consume(ip: string, now = Date.now()): number {
     for (const [key, window] of this.windows)
       if (window.resetAt <= now) this.windows.delete(key);
@@ -24,6 +26,7 @@ export class RegistrationLimiter {
 export class RegistrationGuard implements CanActivate {
   constructor(private readonly limiter: RegistrationLimiter) {}
 
+  // Chặn trước khi vào controller nếu gọi quá nhiều hoặc body không phải JSON.
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
     const retryAfter = this.limiter.consume(

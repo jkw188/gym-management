@@ -3,8 +3,8 @@
 // US-64 bước 1: thêm dòng COMPLETE (PT/Admin xác nhận đã dạy) với revision, used và version trước–sau (US-64-C04).
 // US-64 bước 3: thêm dòng REOPEN (Admin rút xác nhận sai, US-64-C02), cùng các field như COMPLETE và bắt buộc có lý do.
 // US-65 bước 2: thêm dòng REVIEW_SUBMITTED (Member gửi đánh giá); trạng thái trước–sau đều COMPLETED, KHÔNG lưu nội dung comment.
-import { Schema, Types } from "mongoose";
-import { PT_BOOKING_STATUSES, PtBookingStatus } from "./pt-booking.schema";
+import { Schema, Types } from 'mongoose';
+import { PT_BOOKING_STATUSES, PtBookingStatus } from './pt-booking.schema';
 
 // CANCELLED: hủy buổi (US-29). COMPLETE: xác nhận buổi đã dạy (US-64). REOPEN: Admin rút xác nhận sai (US-64-C02).
 // REVIEW_SUBMITTED: Member gửi đánh giá buổi đã hoàn tất (US-65).

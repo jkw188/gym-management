@@ -1,17 +1,14 @@
-import { useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import {
-  isMemberOutcomeUnknown,
-  MemberAccountLink,
-  memberErrorMessage,
-  recoverMemberOperation,
-} from "./MemberAccountLink";
-import { membersApi, type Member, type MemberInput } from "./members.api";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện – trang: tạo hồ sơ hội viên mới.
+import { useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { isMemberOutcomeUnknown, MemberAccountLink, memberErrorMessage, recoverMemberOperation } from './MemberAccountLink';
+import { membersApi, type Member, type MemberInput } from './members.api';
+import { localPhone } from '../../utils/phone';
 
 type Intent = { key: string; input: MemberInput };
 
+// Form tạo hội viên; trang danh sách hội viên mở form này khi bấm tạo mới.
 export function NewMemberPage({
   base,
   onCreated,

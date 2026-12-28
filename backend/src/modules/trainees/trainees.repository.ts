@@ -1,18 +1,10 @@
 // Tầng dữ liệu (US-30 bước 1–2): nơi duy nhất đọc MongoDB cho học viên của PT (danh sách, hồ sơ tối thiểu, lịch, gói liên quan).
 // Luôn bắt đầu từ pt_bookings của chính PT: gom theo member_id (distinct) rồi mới nối members, lọc, sắp và phân trang.
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { Connection, Model, PipelineStage, Types } from "mongoose";
-import {
-  PtBooking,
-  PtBookingStatus,
-} from "../bookings/schemas/pt-booking.schema";
-import {
-  TraineeBookingFilter,
-  TraineeFilter,
-  TraineeRelationFilter,
-  TraineeRow,
-} from "./trainees.types";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, PipelineStage, Types } from 'mongoose';
+import { PtBooking, PtBookingStatus } from '../bookings/schemas/pt-booking.schema';
+import { TraineeBookingFilter, TraineeFilter, TraineeRelationFilter, TraineeRow } from './trainees.types';
 
 // Kết quả $facet: một trang dòng + tổng số dòng khớp cùng điều kiện.
 interface FacetPage<T> {

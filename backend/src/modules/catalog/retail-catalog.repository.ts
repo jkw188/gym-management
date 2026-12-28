@@ -1,21 +1,13 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  RetailCategoryQueryDto,
-  RetailProductQueryDto,
-} from "./retail-catalog.dto";
-import {
-  CatalogEvent,
-  RetailCategory,
-  RetailInventory,
-  RetailProduct,
-  RETAIL_MODELS,
-} from "./retail-catalog.schema";
-import { preflightRetailCatalog } from "./retail-catalog.migration";
-import { OperationRequestSchema } from "../operations/schemas/operation-request.schema";
+// Tầng dữ liệu: đọc danh mục, sản phẩm; ghi dòng tồn kho ban đầu và lịch sử thay đổi.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { RetailCategoryQueryDto, RetailProductQueryDto } from './retail-catalog.dto';
+import { CatalogEvent, RetailCategory, RetailInventory, RetailProduct, RETAIL_MODELS } from './retail-catalog.schema';
+import { preflightRetailCatalog } from './retail-catalog.migration';
+import { OperationRequestSchema } from '../operations/schemas/operation-request.schema';
 
 export interface ProductRow extends RetailProduct {
   category: RetailCategory;
@@ -36,6 +28,7 @@ export class RetailCatalogRepository implements OnModuleInit {
     await preflightRetailCatalog(this.connection);
   }
 
+  // Trước khi ghi, kiểm tra index cần thiết đã có; thiếu thì từ chối để không sinh dữ liệu trùng.
   async assertWriterReady() {
     for (const { name, schema } of [
       ...RETAIL_MODELS,
@@ -73,6 +66,7 @@ export class RetailCatalogRepository implements OnModuleInit {
       }
     }
   }
+  // Danh sách danh mục hoặc sản phẩm theo bộ lọc, có chia trang.
   async list(
     kind: "CATEGORY" | "PRODUCT",
     query: RetailCategoryQueryDto | RetailProductQueryDto,
@@ -144,6 +138,7 @@ export class RetailCatalogRepository implements OnModuleInit {
       .session(session ?? null)
       .exec();
   }
+  // Tạo dòng tồn kho bằng 0 cho sản phẩm mới.
   async insertInventory(productId: Types.ObjectId, session: ClientSession) {
     await this.inventory.create(
       [

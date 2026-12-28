@@ -1,6 +1,6 @@
 // Tầng dữ liệu: cấu trúc collection registration_codes, mỗi record là một mã OTP đăng ký gửi về email (US-01-F03, F05).
 // Không lưu OTP hay challenge thô: chỉ lưu token_hash (HMAC) và challenge_hash (SHA-256), đều là hex64 chữ thường.
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export interface RegistrationCode {
   _id: Types.ObjectId;

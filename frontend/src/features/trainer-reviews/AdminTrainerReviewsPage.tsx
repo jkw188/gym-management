@@ -1,36 +1,17 @@
-import { shortId } from "../../utils/labels";
-import { FilterBar } from "../../components/FilterBar";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { Icon } from "../../components/Icon";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { ReportMetrics } from "../reports/ReportMetrics";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { ApiError, apiClient } from "../../api/client";
-import { formatAsOf } from "../pt-bookings/pt-booking-format";
-import {
-  adminTrainerReviewsApi as api,
-  type AdminReview,
-  type AdminReviewFilter,
-  type AdminReviewPage,
-  type AdminTrainerSummary,
-  type ReviewMetrics,
-} from "./admin-trainer-reviews.api";
+// Tầng giao diện – trang: Admin xem đánh giá PT.
+import { shortId } from '../../utils/labels';
+import { FilterBar } from '../../components/FilterBar';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { ReportMetrics } from '../reports/ReportMetrics';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { ApiError, apiClient } from '../../api/client';
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
+import { adminTrainerReviewsApi as api, type AdminReview, type AdminReviewFilter, type AdminReviewPage, type AdminTrainerSummary, type ReviewMetrics } from './admin-trainer-reviews.api';
 
 const INITIAL: AdminReviewFilter = {
   q: "",
@@ -44,6 +25,7 @@ const errorText = (error: unknown) =>
     ? error.details?.map((item) => item.message).join(" ") || error.message
     : "Không tải được dữ liệu. Vui lòng thử lại.";
 
+// Vỏ ngoài: chỉ hiện nội dung khi đã đăng nhập.
 export function AdminTrainerReviewsPage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   return (
@@ -58,6 +40,7 @@ export function AdminTrainerReviewsPage() {
   );
 }
 
+// Số lượt, điểm trung bình và phân bố số sao.
 function Metrics({ value }: { value: ReviewMetrics }) {
   return (
     <>
@@ -77,6 +60,7 @@ function Metrics({ value }: { value: ReviewMetrics }) {
     </>
   );
 }
+// Nút chuyển trang cho các bảng đánh giá.
 function Pagination({
   data,
   change,
@@ -93,6 +77,7 @@ function Pagination({
     />
   );
 }
+// Thông tin gốc của một đánh giá.
 function ReviewSource({ review }: { review: AdminReview }) {
   return (
     <dl className="gm-facts">
@@ -138,6 +123,7 @@ function ReviewSource({ review }: { review: AdminReview }) {
   );
 }
 
+// Nội dung trang: xem tổng hợp theo PT hoặc xem từng đánh giá.
 function ReviewContent() {
   const [draft, setDraft] = useState<AdminReviewFilter>(INITIAL);
   const [filter, setFilter] = useState<AdminReviewFilter>(INITIAL);

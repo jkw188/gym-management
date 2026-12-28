@@ -1,13 +1,13 @@
 // Tầng API (US-28 bước 3): POST /api/me/pt-bookings – Member đặt một slot PT bằng gói của chính mình.
 // Biết ai gọi qua JwtAuthGuard toàn cục; chỉ MEMBER (ptBookings.createOwn); member lấy từ phiên, không nhận memberId từ client.
-import { Body, Controller, Post, Res } from "@nestjs/common";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { CreatePtBookingDto } from "./booking.dto";
-import { BookingService } from "./booking.service";
+import { Body, Controller, Post, Res } from '@nestjs/common';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { CreatePtBookingDto } from './booking.dto';
+import { BookingService } from './booking.service';
 
 @Controller("me")
 export class BookingController {

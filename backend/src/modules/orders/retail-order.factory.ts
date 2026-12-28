@@ -1,38 +1,25 @@
 // Tầng nghiệp vụ (US-41/US-53): tạo đơn bán lẻ WEBSITE và POS trong một transaction (giữ tồn, snapshot, transaction RETAIL).
 // createPos (US-53) cho Staff lập đơn tại quầy; createWebsite (US-41) cho Member đặt từ giỏ.
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { createHash } from "node:crypto";
-import { Model, Types } from "mongoose";
-import { normalizePhone } from "../../common/utils/normalization";
-import { CartRepository } from "../cart/cart.repository";
-import { WebsiteCreateDto } from "./website-order.dto";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { ServerClock } from "../../common/utils/business-date";
-import { toVndDecimal } from "../../common/utils/vnd-money";
-import { InventoryWriter } from "../inventory/inventory-writer";
-import { NotificationsService } from "../notifications/notifications.service";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import {
-  Transaction,
-  TransactionSchema,
-} from "../payments/schemas/transaction.schema";
-import {
-  RetailCategorySchema,
-  RetailProductSchema,
-} from "../catalog/retail-catalog.schema";
-import { Order, OrderItem } from "./order.schema";
-import { OrdersRepository } from "./orders.repository";
-import { PosCreateDto } from "./pos.dto";
-import {
-  normalizePos,
-  retailConflict,
-  RetailQuoteService,
-} from "./retail-quote.service";
-import { RetailSettlementService } from "./retail-settlement.service";
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { createHash } from 'node:crypto';
+import { Model, Types } from 'mongoose';
+import { normalizePhone } from '../../common/utils/normalization';
+import { CartRepository } from '../cart/cart.repository';
+import { WebsiteCreateDto } from './website-order.dto';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { ServerClock } from '../../common/utils/business-date';
+import { toVndDecimal } from '../../common/utils/vnd-money';
+import { InventoryWriter } from '../inventory/inventory-writer';
+import { NotificationsService } from '../notifications/notifications.service';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { Transaction, TransactionSchema } from '../payments/schemas/transaction.schema';
+import { RetailCategorySchema, RetailProductSchema } from '../catalog/retail-catalog.schema';
+import { Order, OrderItem } from './order.schema';
+import { OrdersRepository } from './orders.repository';
+import { PosCreateDto } from './pos.dto';
+import { normalizePos, retailConflict, RetailQuoteService } from './retail-quote.service';
+import { RetailSettlementService } from './retail-settlement.service';
 
 @Injectable()
 export class RetailOrderFactory {
@@ -294,6 +281,7 @@ export class RetailOrderFactory {
     );
   }
 
+  // Tạo đơn tại quầy: kiểm tra báo giá, giữ hàng trong kho, tạo giao dịch và đơn trong một transaction.
   createPos(actorId: string, input: PosCreateDto, key: string) {
     const intent = normalizePos(input);
     return this.idempotency.execute(

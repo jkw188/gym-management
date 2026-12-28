@@ -1,6 +1,8 @@
-import type { ComponentPropsWithoutRef } from "react";
-import { IconSvg } from "./Icon";
+// Tầng giao diện – thành phần dùng chung: ô tìm kiếm.
+import type { ComponentPropsWithoutRef } from 'react';
+import { IconSvg } from './Icon';
 
+// Ô tìm kiếm có nhãn; nhãn có thể ẩn khỏi màn hình nhưng trình đọc màn hình vẫn đọc được.
 export function SearchField({
   label,
   hideLabel,

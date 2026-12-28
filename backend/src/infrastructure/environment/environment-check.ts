@@ -1,11 +1,9 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { Connection, Types } from "mongoose";
-import { randomUUID } from "node:crypto";
-import {
-  FINANCIAL_INDEXES,
-  hasFinancialIndex,
-} from "../transaction/financial-integrity";
+// Hạ tầng (EN-02): kiểm tra MongoDB có hỗ trợ transaction và đủ index quan trọng hay không.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { Connection, Types } from 'mongoose';
+import { randomUUID } from 'node:crypto';
+import { FINANCIAL_INDEXES, hasFinancialIndex } from '../transaction/financial-integrity';
 
 export async function supportsTransactions(
   connection: Connection,
@@ -35,6 +33,7 @@ export class EnvironmentCheck {
     await this.probeRollback();
   }
 
+  // Ghi thử một dòng rồi cố ý hủy, để chắc chắn transaction của database thật sự hoàn tác được.
   private async probeRollback(): Promise<void> {
     const session = await this.connection.startSession();
     const id = new Types.ObjectId();

@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
-import type { NotificationSource } from "./notifications.types";
+// Tầng giao diện: liên kết từ thông báo tới trang liên quan (gói, buổi PT, giao dịch).
+import { Link } from 'react-router-dom';
+import type { NotificationSource } from './notifications.types';
 
 // Chỉ tạo route nội bộ từ loại nguồn allowlist. API trang đích tiếp tục kiểm phiên/vai trò/chủ nguồn.
 export function NotificationSourceLink({

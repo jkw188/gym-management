@@ -1,12 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "./Puzzler";
-import { useViewportList } from "./useViewportList";
+// Tầng giao diện – thành phần dùng chung: bảng tự chia trang trên dữ liệu đã tải sẵn, vừa chiều cao màn hình.
+import { useEffect, useState, type ReactNode } from 'react';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from './Puzzler';
+import { useViewportList } from './useViewportList';
 
+// Bảng nhận đủ dữ liệu một lần rồi tự cắt trang cho vừa màn hình, không gọi lại API khi chuyển trang.
 export function LocalPuzzlerTable<Item>({
   items,
   headers,

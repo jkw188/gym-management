@@ -1,15 +1,6 @@
 import { Decimal128, Long, ObjectId } from "mongodb";
 import { io, Socket } from "socket.io-client";
-import {
-  En05Fixture,
-  AppProcess,
-  Call,
-  DAY,
-  NOW,
-  at,
-  reason,
-  Outcome,
-} from "./helpers/en05-fixture";
+import { En05Fixture, AppProcess, Call, DAY, NOW, at, reason, Outcome } from "./helpers/en05-fixture";
 
 // Stable EN-05 IDs. Missing production writers are explicit BLOCKED/PARTIAL, never acceptance passes.
 describe("EN-05: two Node processes / committed MongoDB oracle", () => {

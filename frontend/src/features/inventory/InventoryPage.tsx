@@ -1,39 +1,19 @@
-import { FilterBar } from "../../components/FilterBar";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { shopApi, type PublicCategory } from "../shop/shop.api";
-import {
-  formatDelta,
-  MOVEMENT_KINDS,
-  MovementDetailDialog,
-  movementKindLabel,
-} from "./InventoryDetail";
-import {
-  inventoryApi,
-  inventoryError,
-  inventoryNumber,
-  inventoryState,
-  type InventoryBalance,
-  type InventoryQuery,
-  type MovementPage,
-  type MovementQuery,
-} from "./inventory.api";
-import type { StockPage } from "../stock/stock-receipts.api";
-import { stockDate } from "../stock/stock-receipts.api";
+// Tầng giao diện – trang: danh sách tồn kho.
+import { FilterBar } from '../../components/FilterBar';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { shopApi, type PublicCategory } from '../shop/shop.api';
+import { formatDelta, MOVEMENT_KINDS, MovementDetailDialog, movementKindLabel } from './InventoryDetail';
+import { inventoryApi, inventoryError, inventoryNumber, inventoryState, type InventoryBalance, type InventoryQuery, type MovementPage, type MovementQuery } from './inventory.api';
+import type { StockPage } from '../stock/stock-receipts.api';
+import { stockDate } from '../stock/stock-receipts.api';
 
+// Trang tồn kho: danh sách sản phẩm và tab biến động.
 export function InventoryPage() {
   const [q, setQ] = useState(""),
     [categoryId, setCategoryId] = useState(""),
@@ -472,6 +452,7 @@ export function InventoryPage() {
   );
 }
 
+// Tab biến động: chọn sản phẩm và khoảng ngày cần xem.
 function InventoryMovementTab({
   selectedProduct,
   onSelectProduct,
@@ -726,6 +707,7 @@ function InventoryMovementTab({
   );
 }
 
+// Bảng biến động kho của sản phẩm đã chọn.
 function InventoryMovementList({
   product,
   filterQuery,

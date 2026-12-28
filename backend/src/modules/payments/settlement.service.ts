@@ -1,39 +1,25 @@
 // Tầng nghiệp vụ – US-22 xác nhận thu tiền cho gói GYM/PT (RETAIL chuyển sang US-45);
 // US-68 bước 3: tách hàm settle nội bộ dùng chung cho Staff và cổng thanh toán.
-import { Injectable } from "@nestjs/common";
-import { ClientSession, MongoServerError } from "mongodb";
-import { Types } from "mongoose";
-import {
-  ApplicationError,
-  ErrorDetail,
-} from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import {
-  assertPaymentAmount,
-  fromVndDecimal,
-  toVndDecimal,
-} from "../../common/utils/vnd-money";
-import { ServiceSale } from "../memberships/schemas/service-sale.schema";
-import { NotificationsService } from "../notifications/notifications.service";
-import { IdempotencyService } from "../operations/idempotency.service";
-import { invalidState, SaleActivation } from "../sales/sale-activation.service";
-import { PaymentReviewDto } from "./payment-review.dto";
-import {
-  normalizePaymentIntent,
-  normalizePaymentReview,
-} from "./payment-review.policy";
-import { PaymentReviewService } from "./payment-review.service";
-import { PaymentsQueryRepository } from "./payments-query.repository";
-import { parseTransactionId } from "./payments-query.service";
-import { SettlementRepository } from "./settlement.repository";
-import {
-  actorIdOf,
-  toAppliedPayment,
-  VerifiedPayment,
-} from "./settlement.types";
-import { PaymentInProgressService } from "./payment-in-progress.service";
-import { Transaction } from "./schemas/transaction.schema";
-import { RetailSettlementService } from "../orders/retail-settlement.service";
+import { Injectable } from '@nestjs/common';
+import { ClientSession, MongoServerError } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError, ErrorDetail } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { assertPaymentAmount, fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { ServiceSale } from '../memberships/schemas/service-sale.schema';
+import { NotificationsService } from '../notifications/notifications.service';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { invalidState, SaleActivation } from '../sales/sale-activation.service';
+import { PaymentReviewDto } from './payment-review.dto';
+import { normalizePaymentIntent, normalizePaymentReview } from './payment-review.policy';
+import { PaymentReviewService } from './payment-review.service';
+import { PaymentsQueryRepository } from './payments-query.repository';
+import { parseTransactionId } from './payments-query.service';
+import { SettlementRepository } from './settlement.repository';
+import { actorIdOf, toAppliedPayment, VerifiedPayment } from './settlement.types';
+import { PaymentInProgressService } from './payment-in-progress.service';
+import { Transaction } from './schemas/transaction.schema';
+import { RetailSettlementService } from '../orders/retail-settlement.service';
 @Injectable()
 export class SettlementService {
   constructor(
@@ -48,6 +34,7 @@ export class SettlementService {
     private readonly inProgress: PaymentInProgressService,
   ) {}
 
+  // Xác nhận thu tiền: chống gửi trùng, kiểm tra lại, ghi khoản thu, hóa đơn và kích hoạt gói trong một transaction.
   async confirm(
     actorId: string,
     id: string,
@@ -257,6 +244,7 @@ export class SettlementService {
     };
   }
 
+  // Giao dịch đã thu rồi: trả lỗi kèm mã khoản thu, hóa đơn, gói để người dùng tra cứu.
   private async alreadySettled(id: Types.ObjectId, session: ClientSession) {
     const sale = await this.query.sale(id, session),
       payments = await this.query.paymentRows(id, session);

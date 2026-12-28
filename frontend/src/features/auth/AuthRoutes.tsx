@@ -1,22 +1,18 @@
-import { useEffect } from "react";
-import {
-  Link,
-  Navigate,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
-import { SESSION_EXPIRED } from "../../api/client";
-import { useAuth } from "./AuthProvider";
-import { roleNames, rolePaths } from "./auth.routes";
-import type { RoleCode } from "./auth.types";
-import { Icon } from "../../components/Icon";
-import { HomePage } from "../home/HomePage";
-import { TrainerDashboard } from "../home/TrainerDashboard";
-import { OperationsHome } from "../home/OperationsHome";
-import { OperationsBackLink } from "./OperationsRecordLink";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện: chặn trang theo đăng nhập và vai trò, khung trang theo vai trò, nút đăng xuất, trang tài khoản.
+import { useEffect } from 'react';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { SESSION_EXPIRED } from '../../api/client';
+import { useAuth } from './AuthProvider';
+import { roleNames, rolePaths } from './auth.routes';
+import type { RoleCode } from './auth.types';
+import { Icon } from '../../components/Icon';
+import { HomePage } from '../home/HomePage';
+import { TrainerDashboard } from '../home/TrainerDashboard';
+import { OperationsHome } from '../home/OperationsHome';
+import { OperationsBackLink } from './OperationsRecordLink';
+import { localPhone } from '../../utils/phone';
 
+// Màn hình chờ khi đang khôi phục phiên đăng nhập, có nút thử lại nếu lỗi.
 export function AuthChecking() {
   const auth = useAuth();
   return (
@@ -38,6 +34,7 @@ export function AuthChecking() {
   );
 }
 
+// Hàm đăng xuất dùng chung cho các nút: thành công thì về trang chủ.
 function useLogoutAction() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -48,6 +45,7 @@ function useLogoutAction() {
     );
 }
 
+// Nút đăng xuất, chỉ hiện khi đã đăng nhập.
 export function LogoutButton({ className }: { className?: string }) {
   const auth = useAuth();
   const logout = useLogoutAction();
@@ -63,6 +61,7 @@ export function LogoutButton({ className }: { className?: string }) {
   );
 }
 
+// Màn hình hiện trong lúc đăng xuất, hoặc khi đăng xuất bị lỗi.
 export function LogoutPending() {
   const auth = useAuth();
   const logout = useLogoutAction();
@@ -95,6 +94,7 @@ function AccessDenied() {
   );
 }
 
+// Chặn trang theo vai trò: chưa đăng nhập hoặc sai vai trò thì không cho vào.
 export function ProtectedRoute({ role }: { role: RoleCode }) {
   const auth = useAuth();
   const location = useLocation();
@@ -124,6 +124,7 @@ export function ProtectedRoute({ role }: { role: RoleCode }) {
   );
 }
 
+// Quyết định hiện gì ở đường dẫn "/" theo trạng thái đăng nhập.
 export function HomeRedirect() {
   const auth = useAuth();
   if (auth.status === "checking") return <AuthChecking />;
@@ -133,6 +134,7 @@ export function HomeRedirect() {
   return <HomePage />;
 }
 
+// Trang đầu tiên của từng vai trò sau khi đăng nhập.
 export function RoleShell({ role }: { role: RoleCode }) {
   const { user } = useAuth();
   if (user && (role === "ADMIN" || role === "STAFF")) {

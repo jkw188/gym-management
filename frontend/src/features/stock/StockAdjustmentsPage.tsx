@@ -1,33 +1,19 @@
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { useSearchParams } from "react-router-dom";
-import { StockAdjustmentEditor } from "./StockAdjustmentEditor";
-import { stockIssue } from "./StockDocumentEditor";
-import {
-  stockDate,
-  stockMoney,
-  type ReceiptSummary,
-  type StockPage,
-} from "./stock-receipts.api";
-import {
-  stockAdjustmentsApi as api,
-  type Adjustment,
-} from "./stock-adjustments.api";
+// Tầng giao diện – trang: danh sách phiếu điều chỉnh kho.
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { useSearchParams } from 'react-router-dom';
+import { StockAdjustmentEditor } from './StockAdjustmentEditor';
+import { stockIssue } from './StockDocumentEditor';
+import { stockDate, stockMoney, type ReceiptSummary, type StockPage } from './stock-receipts.api';
+import { stockAdjustmentsApi as api, type Adjustment } from './stock-adjustments.api';
 
+// Trang phiếu điều chỉnh kho; có documentId trên địa chỉ thì mở sẵn phiếu đó.
 export function StockAdjustmentsPage() {
   const [search] = useSearchParams(),
     sourceId = search.get("documentId");

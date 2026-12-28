@@ -5,16 +5,7 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { Types } from "mongoose";
 import { toVndDecimal } from "../src/common/utils/vnd-money";
-import {
-  origin,
-  seedUs18World,
-  startUs18App,
-  stopUs18App,
-  TEST_RECEIVING_ACCOUNTS,
-  us18Api,
-  Us18App,
-  Us18World,
-} from "./helpers/us18-fixture";
+import { origin, seedUs18World, startUs18App, stopUs18App, TEST_RECEIVING_ACCOUNTS, us18Api, Us18App, Us18World } from "./helpers/us18-fixture";
 
 describe("US-68 bước 3 – hồi quy thu tay sau khi tách hàm settle dùng chung", () => {
   let started: Us18App;

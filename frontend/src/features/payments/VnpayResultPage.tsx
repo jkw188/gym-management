@@ -1,9 +1,9 @@
 // Tầng giao diện – trang: US-68 bước 9, trang kết quả /member/vnpay-result?attempt=<id> sau khi VNPAY chuyển về.
 // Chỉ đọc tham số `attempt`, KHÔNG đọc vnp_* trên URL (F04: Return không quyết định đã thu); hỏi backend mỗi 3 giây, tối đa 20 lần.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { vnpayApi, type VnpayAttemptView } from "./vnpay.api";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { vnpayApi, type VnpayAttemptView } from './vnpay.api';
 
 const POLL_MS = 3000;
 const MAX_POLLS = 20;
@@ -54,6 +54,7 @@ function describe(view: VnpayAttemptView): string {
   return "Đang xác minh kết quả thanh toán với VNPAY…";
 }
 
+// Trang kết quả sau khi từ VNPAY quay về; hỏi backend để biết kết quả.
 export function VnpayResultPage() {
   const [params] = useSearchParams();
   const attemptId = params.get("attempt") ?? "";

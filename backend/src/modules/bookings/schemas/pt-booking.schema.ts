@@ -5,7 +5,7 @@
 // US-28 bước 3: thêm created_by, updated_at cho booking do Member đặt qua API.
 // US-29 bước 1: thêm cancelled_at, cancelled_by, cancellation_reason (cùng tên với work_shifts US-25) ghi khi buổi chuyển BOOKED → CANCELLED (US-29-F03).
 // US-64 bước 1: thêm nguồn hoàn tất completed_by, completed_actor_type, completion_membership_id, completion_revision (US-64-C01, C04).
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export type PtBookingStatus = "BOOKED" | "COMPLETED" | "CANCELLED";
 

@@ -13,14 +13,7 @@
 //     role="alert" có chữ "chọn lại", đóng bảng xác nhận, tự tải lại giờ trống và gói; không tự gửi slot khác, không đổi PT đang chọn.
 //     Lần đặt sau đó là ý định mới → key mới.
 //   Không giảm "Còn đặt được" trước khi server trả thành công.
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

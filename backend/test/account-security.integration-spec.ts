@@ -15,30 +15,12 @@ import { PasswordService } from "../src/common/security/password.service";
 import { TransactionRunner } from "../src/infrastructure/transaction/transaction-runner";
 import { AuthService } from "../src/modules/auth/auth.service";
 import { LoginLimiter } from "../src/modules/auth/login-limiter.service";
-import {
-  AuthSession,
-  AuthSessionSchema,
-} from "../src/modules/auth/schemas/auth-session.schema";
+import { AuthSession, AuthSessionSchema } from "../src/modules/auth/schemas/auth-session.schema";
 import { AccountSecurityService } from "../src/modules/users/account-security.service";
-import {
-  Account,
-  AccountSchema,
-} from "../src/modules/users/schemas/account.schema";
-import {
-  Role,
-  RoleCode,
-  ROLE_CODES,
-  RoleSchema,
-} from "../src/modules/users/schemas/role.schema";
-import {
-  SecurityEvent,
-  SecurityEventSchema,
-} from "../src/modules/users/schemas/security-event.schema";
-import {
-  ACCOUNT_ADMINISTRATION,
-  SecurityState,
-  SecurityStateSchema,
-} from "../src/modules/users/schemas/security-state.schema";
+import { Account, AccountSchema } from "../src/modules/users/schemas/account.schema";
+import { Role, RoleCode, ROLE_CODES, RoleSchema } from "../src/modules/users/schemas/role.schema";
+import { SecurityEvent, SecurityEventSchema } from "../src/modules/users/schemas/security-event.schema";
+import { ACCOUNT_ADMINISTRATION, SecurityState, SecurityStateSchema } from "../src/modules/users/schemas/security-state.schema";
 import { UsersRepository } from "../src/modules/users/users.repository";
 
 const origin = "http://localhost:5173";

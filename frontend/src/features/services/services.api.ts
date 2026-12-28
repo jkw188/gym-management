@@ -1,6 +1,6 @@
 // Tầng giao diện – gọi API (US-13 bước 2): danh mục gói GYM/PT công khai, chỉ có lệnh GET.
 // Dùng apiGet (không gắn access token) vì route public; Guest và Member nhận cùng dữ liệu (US-13-TC01).
-import { apiGet } from "../../api/client";
+import { apiGet } from '../../api/client';
 
 // Đúng 9 field PublicPlanDto backend trả (US-13-F02).
 export interface PublicPlan {

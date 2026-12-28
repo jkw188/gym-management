@@ -1,10 +1,10 @@
 // Tầng tích hợp cổng thanh toán – US-68 bước 10: gửi lệnh REFUND tới VNPAY Sandbox (POST JSON tới VNPAY_API_URL)
 // và phân loại phản hồi (D19, D20). Luôn gọi NGOÀI MongoDB transaction (F12). Không log body, chữ ký hay dữ liệu ngân hàng.
-import { randomBytes } from "node:crypto";
-import { Injectable } from "@nestjs/common";
-import { apiChecksum, sameHash, toStringFields } from "./vnpay-api-hash";
-import { VnpayConfig } from "./vnpay.config";
-import { formatVnpayDate } from "./vnpay-signer";
+import { randomBytes } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { apiChecksum, sameHash, toStringFields } from './vnpay-api-hash';
+import { VnpayConfig } from './vnpay.config';
+import { formatVnpayDate } from './vnpay-signer';
 
 // D19: thứ tự field trong chuỗi ký của lệnh REFUND; D20: thứ tự field trong chuỗi ký của phản hồi.
 const REQUEST_HASH_FIELDS = [
@@ -63,6 +63,7 @@ export const newRefundRequestId = () => randomBytes(16).toString("hex");
 
 @Injectable()
 export class VnpayRefundClient {
+  // Gửi lệnh hoàn tiền tới VNPAY và đổi phản hồi thành kết quả của hệ thống.
   async refund(
     vnpay: VnpayConfig,
     command: RefundCommand,

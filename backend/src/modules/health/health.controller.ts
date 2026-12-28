@@ -1,13 +1,9 @@
-import { Controller, Get } from "@nestjs/common";
-import {
-  ApiOkResponse,
-  ApiProperty,
-  ApiResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { HealthService } from "./health.service";
-import { Public } from "../auth/auth.decorators";
+// Tầng API: cho hệ thống giám sát hỏi backend còn chạy (live) và đã sẵn sàng (ready) chưa.
+import { Controller, Get } from '@nestjs/common';
+import { ApiOkResponse, ApiProperty, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { HealthService } from './health.service';
+import { Public } from '../auth/auth.decorators';
 
 class LiveResponseDto {
   @ApiProperty({ enum: ["ok"] }) status!: "ok";
@@ -22,6 +18,7 @@ class ReadyResponseDto {
 @Public()
 export class HealthController {
   constructor(private readonly health: HealthService) {}
+  // Kiểm tra server còn chạy.
   @Get("live")
   @ApiOkResponse({
     type: LiveResponseDto,
@@ -31,6 +28,7 @@ export class HealthController {
     return this.health.live();
   }
 
+  // Kiểm tra server đã kết nối được database, sẵn sàng nhận request.
   @Get("ready")
   @ApiOkResponse({
     type: ReadyResponseDto,

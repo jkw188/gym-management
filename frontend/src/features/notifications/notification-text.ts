@@ -47,6 +47,7 @@ const ORDER_TITLES = [
   "Ghi nhận khoản thu cho đơn đã hủy",
 ];
 
+// Từ tiêu đề thông báo suy ra trang nên mở; không có trang phù hợp thì trả null.
 export function relatedPage(
   title: string,
 ): { to: string; label: string } | null {

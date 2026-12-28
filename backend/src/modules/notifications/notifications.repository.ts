@@ -1,15 +1,15 @@
 // Tầng dữ liệu (EN-03 bước 1, US-47 bước 1): nơi duy nhất đọc/ghi notifications, notification_recipients, notification_outbox, notification_counters.
 // Mọi lệnh ghi nhận session rõ ràng để nằm trong transaction của lệnh nghiệp vụ; repository không tự mở transaction.
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Model, PipelineStage, Types } from "mongoose";
-import { ReadState } from "./notifications.types";
-import { NotificationCounter } from "./schemas/notification-counter.schema";
-import { NotificationOutbox } from "./schemas/notification-outbox.schema";
-import { NotificationRecipient } from "./schemas/notification-recipient.schema";
-import { NotificationBroadcast } from "./schemas/notification-broadcast.schema";
-import { Notification } from "./schemas/notification.schema";
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Model, PipelineStage, Types } from 'mongoose';
+import { ReadState } from './notifications.types';
+import { NotificationCounter } from './schemas/notification-counter.schema';
+import { NotificationOutbox } from './schemas/notification-outbox.schema';
+import { NotificationRecipient } from './schemas/notification-recipient.schema';
+import { NotificationBroadcast } from './schemas/notification-broadcast.schema';
+import { Notification } from './schemas/notification.schema';
 
 export interface NewNotification {
   eventKey: string;
@@ -107,6 +107,7 @@ export class NotificationsRepository implements OnModuleInit {
     return counter!.value;
   }
 
+  // Lưu một thông báo mới trong transaction của nghiệp vụ gọi nó.
   async insertNotification(
     data: NewNotification,
     session: ClientSession,

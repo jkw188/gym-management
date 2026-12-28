@@ -1,5 +1,6 @@
-import { apiClient } from "../../api/client";
-import type { UpgradeQuote } from "./upgrades.api";
+// Tầng giao diện – gọi API: xem trước, tạo, xem và hủy lần bán gói tại quầy.
+import { apiClient } from '../../api/client';
+import type { UpgradeQuote } from './upgrades.api';
 
 export interface SalePlan {
   id: string;
@@ -57,6 +58,7 @@ export interface PendingSales {
   page: number;
   total: number;
 }
+// Gửi POST; có key thì kèm Idempotency-Key để gửi lại không tạo trùng.
 const post = <T>(path: string, input: unknown, key?: string) =>
   apiClient.request<T>(path, {
     method: "POST",

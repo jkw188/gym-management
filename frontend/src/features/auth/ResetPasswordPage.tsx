@@ -1,11 +1,11 @@
 // Tầng giao diện – trang: bước 2 quên mật khẩu, nhập mã OTP và mật khẩu mới, có nút gửi lại mã (US-05).
 // Chỉ kiểm tra ô trống, OTP 6 chữ số và ô xác nhận; policy mật khẩu và mã đúng/sai do backend quyết định.
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
-import { ApiError, apiClient } from "../../api/client";
-import { passwordResetApi } from "./password-reset.api";
-import { useResetFlow } from "./PasswordResetFlow";
-import { retryMessage } from "../../utils/retry-message";
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { ApiError, apiClient } from '../../api/client';
+import { passwordResetApi } from './password-reset.api';
+import { useResetFlow } from './PasswordResetFlow';
+import { retryMessage } from '../../utils/retry-message';
 
 const RESEND_SECONDS = 60; // US-05-F02: gửi lại mã sau tối thiểu 60 giây.
 

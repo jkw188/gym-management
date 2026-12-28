@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: hoạt động PT, chấm công và sửa kết quả buổi PT.
+import { apiClient } from '../../api/client';
 
 export interface ActivitySummary {
   shiftCount: number;

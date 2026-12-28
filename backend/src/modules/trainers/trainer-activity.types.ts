@@ -1,3 +1,4 @@
+// Tầng kiểu dữ liệu: các type dùng chung của phần hoạt động PT.
 export const ACTIVITY_METRICS = [
   "shiftCount",
   "attendanceClosed",

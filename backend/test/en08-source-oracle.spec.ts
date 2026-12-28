@@ -1,7 +1,4 @@
-import {
-  assertReturnSources,
-  ReturnSources,
-} from "./helpers/en08-source-oracle";
+import { assertReturnSources, ReturnSources } from "./helpers/en08-source-oracle";
 
 function fixture(): ReturnSources {
   return {

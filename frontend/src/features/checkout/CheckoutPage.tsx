@@ -1,37 +1,16 @@
 // Tầng giao diện – trang (US-41 bước 4): /member/checkout – Member xem giá và quầy nhận, nhập người nhận/cách trả, xác nhận đặt hàng một lần.
 // Giá, tổng và trạng thái do server quyết định; trang chỉ hiển thị. Không có nút "tôi đã trả" (US-41-F04).
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import { Link } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { Icon } from "../../components/Icon";
-import { formatVnd } from "../../utils/money";
-import { isValidPhone, localPhone } from "../../utils/phone";
-import { useAuth } from "../auth/AuthProvider";
-import {
-  announceCartQuantity,
-  cartApi,
-  isOutcomeUnknown,
-  type Cart,
-} from "../cart/cart.api";
-import { myOrdersApi } from "../orders/my-orders.api";
-import {
-  toPreferredMethod,
-  useVnpayRedirect,
-  VnpayRedirectStatus,
-  type PaymentChoice,
-} from "../payments/useVnpayRedirect";
-import {
-  checkoutApi,
-  type CreatedOrder,
-  type CreateOrderCommand,
-  type OrderPreview,
-} from "./checkout.api";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { Icon } from '../../components/Icon';
+import { formatVnd } from '../../utils/money';
+import { isValidPhone, localPhone } from '../../utils/phone';
+import { useAuth } from '../auth/AuthProvider';
+import { announceCartQuantity, cartApi, isOutcomeUnknown, type Cart } from '../cart/cart.api';
+import { myOrdersApi } from '../orders/my-orders.api';
+import { toPreferredMethod, useVnpayRedirect, VnpayRedirectStatus, type PaymentChoice } from '../payments/useVnpayRedirect';
+import { checkoutApi, type CreatedOrder, type CreateOrderCommand, type OrderPreview } from './checkout.api';
 
 // US-41-F01: tên người nhận sau trim từ 2 đến 120 ký tự.
 const NAME_MIN = 2;
@@ -77,6 +56,7 @@ function checkPhone(value: string): string {
     : "Số điện thoại người nhận không hợp lệ";
 }
 
+// Trang đặt hàng: xem giá do server tính, chọn cách trả rồi xác nhận.
 export function CheckoutPage() {
   const { user } = useAuth();
   const [cart, setCart] = useState<Cart | null>(null);

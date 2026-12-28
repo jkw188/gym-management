@@ -1,21 +1,9 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  ArrayNotEmpty,
-  IsArray,
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-  Min,
-  MinLength,
-  ValidateIf,
-} from "class-validator";
-import { MeListQueryDto } from "../memberships/me-memberships.dto";
-import { ROLE_CODES, RoleCode } from "../users/schemas/role.schema";
+// Tầng kiểm tra dữ liệu: nội dung thông báo chung, bộ lọc và khuôn dữ liệu trả về.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { ArrayNotEmpty, IsArray, IsIn, IsInt, IsMongoId, IsOptional, IsString, Matches, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { MeListQueryDto } from '../memberships/me-memberships.dto';
+import { ROLE_CODES, RoleCode } from '../users/schemas/role.schema';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === "string" && !/[\u0000-\u001f\u007f-\u009f]/u.test(value)

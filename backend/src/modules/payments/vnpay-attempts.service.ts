@@ -1,30 +1,25 @@
 // Tầng nghiệp vụ – US-68 bước 4: Member tạo lần thanh toán VNPAY Sandbox (payment_attempts) cho giao dịch của mình
 // (bước 4: gói REGISTER; bước 8: thêm RENEW/UPGRADE và đơn bán lẻ WEBSITE, hạn URL không vượt hạn báo giá/giữ hàng)
 // và nhận URL đã ký. Số tiền, mã giao dịch, returnUrl lấy từ server/cấu hình, không lấy từ client (spec US-68-F01–F03).
-import { randomBytes } from "node:crypto";
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { MongoServerError } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { MemberOwnerReader } from "../members/member-owner.reader";
-import { IdempotencyService } from "../operations/idempotency.service";
-import { PaymentAttemptsRepository } from "./payment-attempts.repository";
-import { paymentInProgress } from "./payment-in-progress.service";
-import { PaymentsQueryRepository } from "./payments-query.repository";
-import { parseTransactionId } from "./payments-query.service";
-import { CreateVnpayAttemptDto } from "./vnpay-attempts.dto";
-import { VnpayConfig } from "./vnpay.config";
-import { MIN_REMAINING_MS, VnpaySourceService } from "./vnpay-source.service";
-import {
-  buildOrderInfo,
-  buildPaymentUrl,
-  formatVnpayDate,
-  toVnpayAmount,
-} from "./vnpay-signer";
+import { randomBytes } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { MongoServerError } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { MemberOwnerReader } from '../members/member-owner.reader';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { PaymentAttemptsRepository } from './payment-attempts.repository';
+import { paymentInProgress } from './payment-in-progress.service';
+import { PaymentsQueryRepository } from './payments-query.repository';
+import { parseTransactionId } from './payments-query.service';
+import { CreateVnpayAttemptDto } from './vnpay-attempts.dto';
+import { VnpayConfig } from './vnpay.config';
+import { MIN_REMAINING_MS, VnpaySourceService } from './vnpay-source.service';
+import { buildOrderInfo, buildPaymentUrl, formatVnpayDate, toVnpayAmount } from './vnpay-signer';
 
 @Injectable()
 export class VnpayAttemptsService {
@@ -39,6 +34,7 @@ export class VnpayAttemptsService {
     private readonly sources: VnpaySourceService,
   ) {}
 
+  // Tạo một lần thanh toán VNPAY và đường dẫn để chuyển khách sang trang VNPAY.
   async create(
     accountId: string,
     id: string,

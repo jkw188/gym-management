@@ -1,4 +1,5 @@
-import { addCalendarDays } from "../../common/utils/business-date";
+// Tầng nghiệp vụ – luật nhỏ dùng chung: khi nào cần nhắc gói sắp hết hạn, nhắc buổi PT và khi nào bỏ qua.
+import { addCalendarDays } from '../../common/utils/business-date';
 
 export type ReminderSource = "MEMBERSHIP" | "PT_BOOKING";
 export type ReminderMilestone = "3D" | "1D" | "24H" | "2H";
@@ -15,6 +16,7 @@ export function vietnamDay(now: Date): string {
   return new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
 }
 
+// Khoảng thời gian được nhắc gói sắp hết hạn: trước 3 ngày hoặc trước 1 ngày.
 export function membershipWindow(
   endDate: string,
   milestone: "3D" | "1D",
@@ -29,6 +31,7 @@ export function membershipWindow(
   };
 }
 
+// Khoảng thời gian được nhắc buổi PT: trước 24 giờ hoặc trước 2 giờ.
 export function bookingWindow(
   startAt: Date,
   milestone: "24H" | "2H",
@@ -62,6 +65,7 @@ export function existedAt(createdAt: Date | undefined, dueAt: Date): boolean {
   return createdAt instanceof Date && createdAt <= dueAt;
 }
 
+// Trả lý do không cần nhắc gói này (đã hủy, chưa thu tiền, đã gia hạn…), hoặc undefined nếu cần nhắc.
 export function membershipIneligibility(input: {
   status: string;
   createdAt?: Date;

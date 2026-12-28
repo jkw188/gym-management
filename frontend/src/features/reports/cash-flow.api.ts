@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: báo cáo dòng tiền.
+import { apiClient } from '../../api/client';
 
 export type CashKind = "ALL" | "GYM" | "PT" | "RETAIL";
 export type CashMethod = "ALL" | "CASH" | "TRANSFER";
@@ -103,6 +104,7 @@ export interface CashFlowPage extends CashFlowSummary {
 export interface CashFlowDetail extends CashFlowSummary {
   event: CashEvent;
 }
+// Đổi bộ lọc thành chuỗi query gửi lên API.
 function params(filter: CashFlowFilter, list: boolean) {
   const query = new URLSearchParams({
     kind: filter.kind,

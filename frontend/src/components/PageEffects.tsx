@@ -1,8 +1,8 @@
 // Tầng giao diện – thành phần dùng chung: mỗi khi đổi trang thì đặt tiêu đề tab và cuộn về đầu trang.
 // Không hiện gì trên màn hình; đặt một lần trong App.tsx nên từng trang không phải tự làm.
-import { useEffect, useLayoutEffect } from "react";
-import { useLocation } from "react-router-dom";
-import { operationsNavigation } from "../features/auth/operations.routes";
+import { useEffect, useLayoutEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { operationsNavigation } from '../features/auth/operations.routes';
 
 const BRAND = "JiKang";
 
@@ -61,6 +61,7 @@ export function pageTitle(pathname: string): string {
   return path ? `${PAGE_TITLES[path]} · ${BRAND}` : BRAND;
 }
 
+// Không vẽ gì ra màn hình; chỉ đổi tiêu đề tab và vị trí cuộn mỗi khi chuyển trang.
 export function PageEffects() {
   const { pathname, hash } = useLocation();
 

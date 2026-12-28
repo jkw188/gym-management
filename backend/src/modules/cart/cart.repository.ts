@@ -1,17 +1,12 @@
 // Tầng dữ liệu (US-40 bước 2): nơi duy nhất đọc/ghi carts, cart_states và đọc products/categories/inventory cho giỏ.
 // Mọi hàm nhận session để GET đọc một snapshot và lệnh ghi đọc lại dữ liệu trong CÙNG transaction (US-40-C01).
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import {
-  CartCategoryRow,
-  CartInventoryRow,
-  CartLineRow,
-  CartProductRow,
-} from "./cart.types";
-import { CartLine } from "./schemas/cart.schema";
-import { CartState } from "./schemas/cart-state.schema";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { CartCategoryRow, CartInventoryRow, CartLineRow, CartProductRow } from './cart.types';
+import { CartLine } from './schemas/cart.schema';
+import { CartState } from './schemas/cart-state.schema';
 
 // Giỏ tối đa 100 dòng nên mỗi truy vấn chỉ vài trăm document. Lô đầu đủ lớn để server trả hết một lần:
 // trong transaction có timeoutMS, driver MongoDB báo lỗi nếu cursor phải gọi getMore lấy lô tiếp.
@@ -81,6 +76,7 @@ export class CartRepository {
       .toArray();
   }
 
+  // Đọc trạng thái các danh mục của sản phẩm trong giỏ, để biết còn bán không.
   findCategories(
     ids: Types.ObjectId[],
     session: ClientSession,

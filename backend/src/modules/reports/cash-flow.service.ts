@@ -1,14 +1,10 @@
-import { Injectable } from "@nestjs/common";
-import { invalidField } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { CashFlowEventsQueryDto, CashFlowQueryDto } from "./cash-flow.dto";
-import {
-  cashRange,
-  requireCashEvent,
-  resolveCashFlow,
-  vnDate,
-} from "./cash-flow.metrics";
-import { CashFlowRepository } from "./cash-flow.repository";
+// Tầng nghiệp vụ: ghép dữ liệu và phần tính toán thành báo cáo dòng tiền.
+import { Injectable } from '@nestjs/common';
+import { invalidField } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { CashFlowEventsQueryDto, CashFlowQueryDto } from './cash-flow.dto';
+import { cashRange, requireCashEvent, resolveCashFlow, vnDate } from './cash-flow.metrics';
+import { CashFlowRepository } from './cash-flow.repository';
 
 @Injectable()
 export class CashFlowService {
@@ -16,6 +12,7 @@ export class CashFlowService {
     private readonly repository: CashFlowRepository,
     private readonly clock: ServerClock,
   ) {}
+  // Phần chung: kiểm tra kỳ, đọc dữ liệu, tính báo cáo rồi lấy phần cần dùng qua select.
   private read<T>(
     query: CashFlowQueryDto,
     select: (result: ReturnType<typeof resolveCashFlow>) => T,
@@ -35,6 +32,7 @@ export class CashFlowService {
   summary(query: CashFlowQueryDto) {
     return this.read(query, (result) => result.summary);
   }
+  // Danh sách từng khoản theo bộ lọc và từ khóa, có chia trang.
   events(query: CashFlowEventsQueryDto) {
     if (!Number.isSafeInteger(query.page * query.limit))
       invalidField("page", "Trang vượt giới hạn cho phép");
@@ -71,6 +69,7 @@ export class CashFlowService {
       };
     });
   }
+  // Chi tiết một khoản thu hoặc hoàn trong kỳ.
   detail(eventType: string, id: string, query: CashFlowQueryDto) {
     return this.repository.snapshot(async (session) => {
       const observedAt = this.clock.now();

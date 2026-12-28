@@ -20,14 +20,7 @@
 //   Tên/HTML hiện như chữ thường, không chèn HTML.
 //   apiClient.subscribe báo đổi account hoặc đăng xuất → xóa ngay danh sách và chi tiết của account cũ rồi tải lại theo account mới.
 //   App.tsx: /trainer/trainees trong ProtectedRoute role TRAINER; trang chính PT có link "Học viên của tôi"; role khác → "Không có quyền truy cập".
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

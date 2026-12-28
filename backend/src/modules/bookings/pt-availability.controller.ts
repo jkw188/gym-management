@@ -1,14 +1,11 @@
 // Tầng API (US-27 bước 1): Member xem danh mục PT khả dụng và slot trống của một PT.
 // Biết ai gọi qua JwtAuthGuard toàn cục; chỉ MEMBER (FixedPermission); chủ thể lấy từ phiên, không nhận từ query.
-import { Controller, Get, Param, Query } from "@nestjs/common";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { AvailabilityService } from "./availability.service";
-import {
-  PtAvailabilityQueryDto,
-  PtTrainersQueryDto,
-} from "./pt-availability.dto";
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { AvailabilityService } from './availability.service';
+import { PtAvailabilityQueryDto, PtTrainersQueryDto } from './pt-availability.dto';
 
 @Controller("me")
 export class PtAvailabilityController {

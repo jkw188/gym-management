@@ -1,5 +1,6 @@
-import { Schema, Types } from "mongoose";
-import { TRAINER_STATUSES, TrainerStatus } from "./trainer.schema";
+// Tầng dữ liệu: cấu trúc collection trainer_events, lịch sử thay đổi hồ sơ PT.
+import { Schema, Types } from 'mongoose';
+import { TRAINER_STATUSES, TrainerStatus } from './trainer.schema';
 
 export interface TrainerSnapshot {
   specialty: string;

@@ -1,12 +1,12 @@
 // Tầng API (US-64 bước 2): POST /api/me/pt-bookings/:id/complete – PT xác nhận buổi mình đã dạy (ptBookings.completeOwn).
 // Người gọi lấy từ phiên đăng nhập (JwtAuthGuard toàn cục); FixedPermission chặn Member/Staff/Admin bằng 403 trước khi vào service.
-import { Body, Controller, HttpCode, Param, Post } from "@nestjs/common";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import { CompletePtBookingDto, PtBookingIdParamDto } from "./booking.dto";
-import { CompleteBookingService } from "./complete-booking.service";
+import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { CompletePtBookingDto, PtBookingIdParamDto } from './booking.dto';
+import { CompleteBookingService } from './complete-booking.service';
 
 @Controller()
 export class PtBookingCompleteController {

@@ -1,7 +1,7 @@
 // Tầng kiểu dữ liệu – US-68 bước 5, 7: đổi bộ field vnp_* (query IPN hoặc body phản hồi QUERYDR, ĐÃ kiểm chữ ký)
 // thành GatewayReceipt để IPN và QUERYDR cùng gọi GatewayCallbackService.apply (spec US-68-F05).
-import { GatewayReceipt } from "./gateway-callback.types";
-import { fromVnpayAmount, parseVnpayDate } from "./vnpay-signer";
+import { GatewayReceipt } from './gateway-callback.types';
+import { fromVnpayAmount, parseVnpayDate } from './vnpay-signer';
 
 // Thiếu field bắt buộc → null (nơi gọi không áp dụng gì).
 export function toGatewayReceipt(

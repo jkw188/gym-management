@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
-import { useAuth } from "../auth/AuthProvider";
-import { notificationFeed } from "./notification-feed";
-import type { NotificationItem } from "./notifications.types";
-import { NotificationSourceLink } from "./NotificationSourceLink";
-import { Icon } from "../../components/Icon";
+// Tầng giao diện (US-48): ô thông báo nổi cho các vai trò không phải hội viên.
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider';
+import { notificationFeed } from './notification-feed';
+import type { NotificationItem } from './notifications.types';
+import { NotificationSourceLink } from './NotificationSourceLink';
+import { Icon } from '../../components/Icon';
 
 // Giờ tạo của thông báo mới nhất đã hiện, lưu theo từng tài khoản trên máy này (không lưu nội dung thông báo).
 // Cần nhớ vì mỗi lần tải lại trang, server gửi lại cả thông báo cũ; không nhớ thì ô nổi hiện lại tin đã xem.
@@ -31,6 +32,7 @@ export function NotificationToast() {
     <AccountToast key={user.id} accountId={user.id} role={user.roleCode} />
   ) : null;
 }
+// Nghe thông báo mới của một tài khoản và hiện tin mới nhất trong ô nổi.
 function AccountToast({
   accountId,
   role,

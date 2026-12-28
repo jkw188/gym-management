@@ -1,19 +1,10 @@
 // Tầng kiểm tra dữ liệu (US-65 bước 2, US-31 bước 1–2): body/id khi Member gửi/xem đánh giá; query/id khi PT xem đánh giá của mình.
 // CHỈ nhận field có khai báo; memberId/trainerId/status/createdAt… → 400 vì ValidationPipe forbidNonWhitelisted (US-65-TC02, US-31-TC02).
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import { MeListQueryDto } from "../memberships/me-memberships.dto";
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsInt, IsMongoId, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { MeListQueryDto } from '../memberships/me-memberships.dto';
 
 // US-65-TC02: id sai định dạng → 400.
 export class ReviewBookingParamDto {

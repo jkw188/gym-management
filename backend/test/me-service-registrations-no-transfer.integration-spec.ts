@@ -1,13 +1,6 @@
 // Tầng kiểm thử backend (Jest + supertest + MongoDB replica set thật trong bộ nhớ): US-18 bước 2, TC08.
 // App khởi động KHÔNG có tài khoản nhận chuyển khoản: chặn TRANSFER từ lúc tạo, CASH vẫn dùng được, không hiện tài khoản giả.
-import {
-  startUs18App,
-  stopUs18App,
-  seedUs18World,
-  us18Api,
-  Us18App,
-  Us18World,
-} from "./helpers/us18-fixture";
+import { startUs18App, stopUs18App, seedUs18World, us18Api, Us18App, Us18World } from "./helpers/us18-fixture";
 
 // Hợp đồng test (sinh viên chốt 2026-11-15):
 //   RECEIVING_ACCOUNTS=[] và không có RECEIVING_ACCOUNT_DETAILS:

@@ -5,16 +5,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import request from "supertest";
 import { Types } from "mongoose";
 import { NotificationsService } from "../src/modules/notifications/notifications.service";
-import {
-  origin,
-  seedUs18World,
-  startUs18App,
-  stopUs18App,
-  TEST_RECEIVING_ACCOUNTS,
-  us18Api,
-  Us18App,
-  Us18World,
-} from "./helpers/us18-fixture";
+import { origin, seedUs18World, startUs18App, stopUs18App, TEST_RECEIVING_ACCOUNTS, us18Api, Us18App, Us18World } from "./helpers/us18-fixture";
 
 const SECRET = "US68STEP5TESTSECRETUS68STEP5TEST";
 const TMN_CODE = "GYMTEST1";

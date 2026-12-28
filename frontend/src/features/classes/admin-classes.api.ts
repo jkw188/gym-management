@@ -1,5 +1,6 @@
-import { apiClient } from "../../api/client";
-import type { PublicSession } from "./classes.api";
+// Tầng giao diện – gọi API: xem, tạo, sửa, công bố, hủy lớp tập và tra lại kết quả thao tác.
+import { apiClient } from '../../api/client';
+import type { PublicSession } from './classes.api';
 
 export type ClassStatus = "DRAFT" | "PUBLISHED" | "CANCELLED";
 export interface AdminClass extends Omit<PublicSession, "status"> {

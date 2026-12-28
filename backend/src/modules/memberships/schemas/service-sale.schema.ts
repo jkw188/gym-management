@@ -1,6 +1,6 @@
 // Tầng dữ liệu (US-17 bước 1): cấu trúc collection service_sales theo báo cáo mục 4.2.11 – mỗi document là một lần bán gói.
 // US-17 chỉ ĐỌC; luồng tạo/hủy sale thuộc US-14/16. Index unique transaction_id do EN-02 (financial-integrity.ts) tạo.
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export type SaleOperation = "REGISTER" | "RENEW" | "UPGRADE";
 export type SaleChannel = "COUNTER" | "SELF_SERVICE";

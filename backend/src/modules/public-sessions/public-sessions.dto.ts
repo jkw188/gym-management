@@ -1,19 +1,11 @@
 // Tầng kiểm tra dữ liệu (US-26 bước 1): query của GET /api/public-sessions.
 // ValidationPipe toàn cục bật forbidNonWhitelisted nên status, includeDrafts… gửi lên đều bị 400 (US-26-TC07).
 // Ngày có thật và khoảng tối đa 31 ngày do ShiftIntervalService.vietnamDateRange kiểm.
-import { ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  Matches,
-  Max,
-  Min,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import { SUBJECT_CODES, SubjectCode } from "./public-sessions.types";
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsMongoId, IsOptional, Matches, Max, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { SUBJECT_CODES, SubjectCode } from './public-sessions.types';
 
 // Ngày Việt Nam dạng YYYY-MM-DD.
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;

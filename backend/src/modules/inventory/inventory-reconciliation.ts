@@ -1,7 +1,8 @@
-import { ClientSession, Db, Long, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { StockMovement } from "../stock/stock.schema";
+// Tầng nghiệp vụ: đối chiếu số tồn hiện tại với sổ biến động kho để phát hiện sai lệch.
+import { ClientSession, Db, Long, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { StockMovement } from '../stock/stock.schema';
 
 interface Balance {
   product_id: ObjectId;
@@ -182,6 +183,7 @@ export async function inspectInventoryLedger(
   return [...issues];
 }
 
+// Duyệt từng sản phẩm, so tồn kho với sổ biến động và liệt kê chỗ lệch.
 export async function reconcileInventory(
   connection: Connection,
   transactions: TransactionRunner,

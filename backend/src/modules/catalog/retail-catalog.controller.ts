@@ -1,39 +1,13 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-  Res,
-} from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiHeader,
-  ApiOkResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { FixedPermission } from "../users/access.policy";
-import {
-  CreateRetailCategoryDto,
-  CreateRetailProductDto,
-  EmptyRetailQueryDto,
-  RetailCategoryQueryDto,
-  RetailProductQueryDto,
-  RetailCategoryPageDto,
-  RetailCategoryResponseDto,
-  RetailProductPageDto,
-  RetailProductResponseDto,
-  UpdateRetailCategoryDto,
-  UpdateRetailProductDto,
-} from "./retail-catalog.dto";
-import { RetailCatalogService } from "./retail-catalog.service";
+// Tầng API: Admin xem, tạo, sửa danh mục và sản phẩm bán lẻ.
+import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { FixedPermission } from '../users/access.policy';
+import { CreateRetailCategoryDto, CreateRetailProductDto, EmptyRetailQueryDto, RetailCategoryQueryDto, RetailProductQueryDto, RetailCategoryPageDto, RetailCategoryResponseDto, RetailProductPageDto, RetailProductResponseDto, UpdateRetailCategoryDto, UpdateRetailProductDto } from './retail-catalog.dto';
+import { RetailCatalogService } from './retail-catalog.service';
 
 @ApiTags("Admin retail categories")
 @ApiBearerAuth()
@@ -41,16 +15,19 @@ import { RetailCatalogService } from "./retail-catalog.service";
 @FixedPermission("categories.manage")
 export class RetailCategoriesController {
   constructor(private readonly service: RetailCatalogService) {}
+  // Danh sách danh mục, có lọc và chia trang.
   @Get()
   @ApiOkResponse({ type: RetailCategoryPageDto })
   list(@Query() query: RetailCategoryQueryDto) {
     return this.service.categories(query);
   }
+  // Chi tiết một danh mục.
   @Get(":id")
   @ApiOkResponse({ type: RetailCategoryResponseDto })
   detail(@Param("id") id: string, @Query() _query: EmptyRetailQueryDto) {
     return this.service.category(id);
   }
+  // Tạo danh mục. Idempotency-Key giúp bấm gửi hai lần vẫn chỉ tạo một.
   @Post()
   @ApiCreatedResponse({ type: RetailCategoryResponseDto })
   @ApiHeader({ name: "Idempotency-Key", required: true })
@@ -65,6 +42,7 @@ export class RetailCategoriesController {
     response.status(result.status);
     return result.body;
   }
+  // Sửa danh mục (tên, trạng thái bán).
   @Patch(":id")
   @ApiOkResponse({ type: RetailCategoryResponseDto })
   @ApiHeader({ name: "Idempotency-Key", required: true })
@@ -87,16 +65,19 @@ export class RetailCategoriesController {
 @FixedPermission("products.manage")
 export class RetailProductsController {
   constructor(private readonly service: RetailCatalogService) {}
+  // Danh sách sản phẩm, có lọc và chia trang.
   @Get()
   @ApiOkResponse({ type: RetailProductPageDto })
   list(@Query() query: RetailProductQueryDto) {
     return this.service.products(query);
   }
+  // Chi tiết một sản phẩm.
   @Get(":id")
   @ApiOkResponse({ type: RetailProductResponseDto })
   detail(@Param("id") id: string, @Query() _query: EmptyRetailQueryDto) {
     return this.service.product(id);
   }
+  // Tạo sản phẩm. Idempotency-Key giúp bấm gửi hai lần vẫn chỉ tạo một.
   @Post()
   @ApiCreatedResponse({ type: RetailProductResponseDto })
   @ApiHeader({ name: "Idempotency-Key", required: true })
@@ -111,6 +92,7 @@ export class RetailProductsController {
     response.status(result.status);
     return result.body;
   }
+  // Sửa sản phẩm (tên, giá, danh mục, trạng thái…).
   @Patch(":id")
   @ApiOkResponse({ type: RetailProductResponseDto })
   @ApiHeader({ name: "Idempotency-Key", required: true })

@@ -1,10 +1,10 @@
 // Tầng dữ liệu: nơi duy nhất đọc/ghi collection auth_rate_limits.
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Model } from "mongoose";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import { AuthRateLimit } from "./schemas/auth-rate-limit.schema";
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Model } from 'mongoose';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { AuthRateLimit } from './schemas/auth-rate-limit.schema';
 
 @Injectable()
 export class AuthRateLimitsRepository implements OnModuleInit {
@@ -13,6 +13,7 @@ export class AuthRateLimitsRepository implements OnModuleInit {
     private readonly config: ConfigService,
   ) {}
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit(): Promise<void> {
     if (this.config.get("nodeEnv") !== "production")
       await this.limits.createIndexes();

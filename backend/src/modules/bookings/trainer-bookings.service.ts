@@ -1,18 +1,15 @@
 // Tầng nghiệp vụ (US-64 bước 4): PT xem danh sách buổi dạy của chính mình theo ngày VN (chỉ đọc).
 // Server quyết định PT được làm gì với từng buổi (permittedActions) theo giờ server, UI chỉ hiển thị theo đó.
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ServerClock } from "../../common/utils/business-date";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import { canComplete } from "./complete-booking.service";
-import { PtBooking } from "./schemas/pt-booking.schema";
-import { toTrainerBookingItem } from "./trainer-bookings.mapper";
-import { TrainerBookingsQueryDto } from "./trainer-bookings.dto";
-import { TrainerBookingsRepository } from "./trainer-bookings.repository";
-import {
-  TrainerBookingAction,
-  TrainerBookingItem,
-} from "./trainer-bookings.types";
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ServerClock } from '../../common/utils/business-date';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { canComplete } from './complete-booking.service';
+import { PtBooking } from './schemas/pt-booking.schema';
+import { toTrainerBookingItem } from './trainer-bookings.mapper';
+import { TrainerBookingsQueryDto } from './trainer-bookings.dto';
+import { TrainerBookingsRepository } from './trainer-bookings.repository';
+import { TrainerBookingAction, TrainerBookingItem } from './trainer-bookings.types';
 
 @Injectable()
 export class TrainerBookingsService {

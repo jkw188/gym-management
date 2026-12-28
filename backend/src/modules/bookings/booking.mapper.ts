@@ -4,18 +4,13 @@
 // và thành tiêu đề/nội dung thông báo BOOKING_CANCELLED.
 // US-64 bước 2: đổi booking vừa hoàn tất thành kết quả trả cho PT. Bước 3: đổi booking vừa được Admin rút xác nhận.
 // Bước 4: thêm tiêu đề/nội dung thông báo PT_BOOKING_COMPLETED.
-import {
-  BookingNotificationState,
-  CancelledPtBooking,
-  CompletedPtBooking,
-  CorrectedPtBooking,
-  CreatedPtBooking,
-} from "./booking.types";
-import { Types } from "mongoose";
-import { PtBooking } from "./schemas/pt-booking.schema";
+import { BookingNotificationState, CancelledPtBooking, CompletedPtBooking, CorrectedPtBooking, CreatedPtBooking } from './booking.types';
+import { Types } from 'mongoose';
+import { PtBooking } from './schemas/pt-booking.schema';
 
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+// Đổi buổi PT vừa đặt thành dữ liệu trả về, kèm tình trạng gửi thông báo.
 export function toCreatedPtBooking(
   booking: PtBooking,
   notificationState: BookingNotificationState,

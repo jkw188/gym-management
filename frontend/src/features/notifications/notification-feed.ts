@@ -1,9 +1,9 @@
 // Tầng giao diện – dữ liệu realtime (EN-03 bước 3, EN-03-F07): mở socket /notifications sau khi đăng nhập,
 // đồng bộ REST từ cursor cuối mỗi lần kết nối, gộp thông báo theo id và ack; logout/đổi account thì xóa sạch.
-import { io, type Socket } from "socket.io-client";
-import { ApiError, apiClient, type ApiClient } from "../../api/client";
-import { fetchSync } from "./notifications.api";
-import type { NotificationItem } from "./notifications.types";
+import { io, type Socket } from 'socket.io-client';
+import { ApiError, apiClient, type ApiClient } from '../../api/client';
+import { fetchSync } from './notifications.api';
+import type { NotificationItem } from './notifications.types';
 
 // Backoff khi phải refresh rồi kết nối lại: 1s, 2s, 4s… tối đa 30s (EN-03-F07).
 const RETRY_BASE_MS = 1000;
@@ -71,6 +71,7 @@ export class NotificationFeed {
     if (accountId) this.openSocket(accountId);
   }
 
+  // Mở kết nối socket để nhận thông báo ngay khi có, không phải tải lại trang.
   private openSocket(accountId: string): void {
     const origin = new URL(this.client.getBaseUrl()).origin;
     const socket = io(`${origin}/notifications`, {
@@ -125,6 +126,7 @@ export class NotificationFeed {
     }, delay);
   }
 
+  // Token hết hạn thì làm mới token rồi nối lại socket.
   private async reconnectAfterRefresh(
     socket: Socket,
     accountId: string,
@@ -142,6 +144,7 @@ export class NotificationFeed {
     if (this.isCurrent(socket, accountId)) socket.connect();
   }
 
+  // Tải bù các thông báo bị lỡ lúc mất kết nối, lặp đến khi hết.
   private async syncMissed(accountId: string): Promise<void> {
     try {
       let hasMore = true;

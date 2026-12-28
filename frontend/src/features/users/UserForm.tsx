@@ -1,14 +1,10 @@
-import { useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import {
-  usersApi,
-  type UserAccount,
-  type UserRole,
-  type UpdateUserInput,
-} from "./users.api";
-import type { RoleCode } from "../auth/auth.types";
-import { Icon } from "../../components/Icon";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện: form tạo/sửa tài khoản.
+import { useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { usersApi, type UserAccount, type UserRole, type UpdateUserInput } from './users.api';
+import type { RoleCode } from '../auth/auth.types';
+import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
 interface Props {
   account?: UserAccount;
@@ -22,6 +18,7 @@ interface Props {
   onReload: () => void;
 }
 
+// Form tạo hoặc sửa tài khoản. Có account là đang sửa.
 export function UserForm({
   account,
   roles,
@@ -120,6 +117,14 @@ export function UserForm({
     }
   }
 
+  // Mọi lỗi đã hiện ngay dưới ô nhập thì không cần hộp báo chung (kèm mã tra cứu) ở cuối form.
+  const shownAtFields =
+    Boolean(error?.details?.length) &&
+    error!.details!.every((detail) =>
+      ["fullName", "phone", "email", "roleCode", "password"].includes(
+        detail.field,
+      ),
+    );
   const fieldError = (name: string) =>
     fields[name] && (
       <p id={`user-${name}-error`} className="field-error" role="alert">
@@ -248,12 +253,9 @@ export function UserForm({
             )}
           </div>
         </fieldset>
-        {error && (
+        {error && !shownAtFields && (
           <div className="gm-form-alert" role="alert">
-            {/* Lỗi đã hiện ngay dưới ô nhập thì không lặp lại câu đó ở đây. */}
-            {!error.details?.some(
-              (detail) => detail.message === error.message,
-            ) && <p>{error.message}</p>}
+            <p>{error.message}</p>
             {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
             {!account && error.status === undefined && (
               <p>

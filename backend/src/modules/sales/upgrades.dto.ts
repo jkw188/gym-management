@@ -1,5 +1,6 @@
-import { ApiProperty } from "@nestjs/swagger";
-import { IsInt, IsMongoId, Max, Min } from "class-validator";
+// Tầng kiểm tra dữ liệu: kỳ gói nguồn, gói đích và các số phiên bản người dùng đã xem.
+import { ApiProperty } from '@nestjs/swagger';
+import { IsInt, IsMongoId, Max, Min } from 'class-validator';
 
 export class UpgradeSourceDto {
   @ApiProperty() @IsMongoId() memberId!: string;

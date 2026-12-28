@@ -1,6 +1,6 @@
 // Tầng dữ liệu (US-17 bước 1): cấu trúc collection transactions theo báo cáo mục 4.2.10 – nghĩa vụ thanh toán của một lần bán.
 // US-17 chỉ ĐỌC; tạo/xác nhận thu thuộc US-14/22. Index unique request_key do EN-02 tạo.
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export type TransactionKind = "RETAIL" | "GYM" | "PT";
 export type TransactionStatus = "PENDING" | "SETTLED" | "CANCELLED";

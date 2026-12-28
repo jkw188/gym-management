@@ -1,12 +1,8 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactElement,
-} from "react";
-import { Link, NavLink, useLocation, useOutlet } from "react-router-dom";
+// Tầng giao diện: khung chung (ảnh và bố cục) cho các trang đăng nhập, đăng ký, quên mật khẩu.
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import { Link, NavLink, useLocation, useOutlet } from 'react-router-dom';
 
+// Khung chung của trang đăng nhập và đăng ký, có hiệu ứng khi chuyển qua lại giữa hai trang.
 export function AuthScreen() {
   const { pathname } = useLocation();
   const outlet = useOutlet();

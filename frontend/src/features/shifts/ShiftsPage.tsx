@@ -1,33 +1,13 @@
 // Tầng giao diện – trang (US-24 bước 3, US-25 bước 3): trang /trainer/shifts cho PT xem lịch tuần, tạo/sửa ca nháp, công bố và hủy ca.
 // Không tự kiểm luật ca (60 phút, nửa đêm, chồng ca, BOOKED): backend kiểm và trả lỗi, trang chỉ hiển thị dễ hiểu (US-24-F05, TC12).
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import { ApiError } from "../../api/client";
-import {
-  addDays,
-  dayLabel,
-  mondayOf,
-  previewSlots,
-  toVietnamIso,
-  vietnamDate,
-  vietnamTime,
-} from "./shift-time";
-import {
-  shiftsApi,
-  type Shift,
-  type ShiftDetail,
-  type ShiftPage,
-  type ShiftStatus,
-} from "./shifts.api";
-import { Icon } from "../../components/Icon";
-import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { addDays, dayLabel, mondayOf, previewSlots, toVietnamIso, vietnamDate, vietnamTime } from './shift-time';
+import { shiftsApi, type Shift, type ShiftDetail, type ShiftPage, type ShiftStatus } from './shifts.api';
+import { Icon } from '../../components/Icon';
+import { LocalPuzzlerTable } from '../../components/LocalPuzzlerTable';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 
 // US-24-TC12: nhãn trạng thái rõ ràng cho PT.
 const STATUS_LABELS: Record<ShiftStatus, string> = {
@@ -114,6 +94,7 @@ interface CancelState {
   loadError: string;
 }
 
+// Trang ca làm của PT theo tuần: tạo, sửa và hủy ca.
 export function ShiftsPage() {
   // Thứ Hai của tuần đang xem, dạng YYYY-MM-DD (ngày Việt Nam).
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));

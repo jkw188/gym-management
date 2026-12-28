@@ -18,14 +18,7 @@
 //   - memberLinked=false: chữ "chưa được liên kết hồ sơ hội viên" + hướng dẫn "quầy"; không phải lỗi.
 //   - Đã link, không có gói PT dùng được: chữ "Bạn chưa có gói PT nào".
 //   - Lỗi mạng/server: role="alert" + nút "Thử lại"; không hiện như chưa link/chưa có gói.
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

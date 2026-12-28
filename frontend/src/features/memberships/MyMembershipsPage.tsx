@@ -6,23 +6,15 @@ import { WorkspacePills } from "../../components/WorkspacePills";
 import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
 import { StatusChip } from "../../components/StatusChip";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { formatAsOf } from "../pt-bookings/pt-booking-format";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { useAccountId } from "../notifications/inbox-signals";
-import {
-  membershipsApi,
-  type MyInvoice,
-  type MyMembership,
-  type MyServiceSale,
-  type MyTransaction,
-  type SaleOperation,
-  type TransactionStatus,
-} from "./memberships.api";
-import { Icon } from "../../components/Icon";
-import { RenewalPanel, type RenewalTarget } from "./RenewalPanel";
-import { buyerLabel } from "../payments/payments-format";
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { useAccountId } from '../notifications/inbox-signals';
+import { membershipsApi, type MyInvoice, type MyMembership, type MyServiceSale, type MyTransaction, type SaleOperation, type TransactionStatus } from './memberships.api';
+import { Icon } from '../../components/Icon';
+import { RenewalPanel, type RenewalTarget } from './RenewalPanel';
+import { buyerLabel } from '../payments/payments-format';
 
 // membershipsTotal/salesTotal là total server trả về, để biết còn bản ghi chưa tải (US-17-TC10).
 interface PageData {
@@ -75,6 +67,7 @@ function historyLabel(item: MyMembership): string {
   return "Đã hết hạn";
 }
 
+// Thẻ thông tin một gói của hội viên.
 function MembershipCard({
   item,
   inHistory,
@@ -172,6 +165,7 @@ function MembershipCard({
   );
 }
 
+// Một nhóm thẻ gói có tiêu đề (gói đang có hoặc gói cũ).
 function MembershipGroup({
   title,
   id,
@@ -210,6 +204,7 @@ function MembershipGroup({
   );
 }
 
+// Trang gói tập của tôi: các gói, lần mua và nút gia hạn.
 export function MyMembershipsPage() {
   const accountId = useAccountId();
   const [data, setData] = useState<PageData | null>(null);

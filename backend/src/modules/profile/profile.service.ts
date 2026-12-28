@@ -1,25 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import {
-  normalizeAddress,
-  normalizeBirthDate,
-  normalizeEmail,
-  normalizeFullName,
-  normalizePhone,
-  todayInVietnam,
-} from "../../common/utils/normalization";
-import { AuthPrincipal } from "../auth/auth.types";
-import {
-  duplicateIdentifier,
-  rethrowDuplicate,
-  versionConflict,
-} from "../users/account-errors";
-import { AccountChanges, UsersRepository } from "../users/users.repository";
-import { UpdateProfileDto } from "./profile.dto";
-import { mapProfileResponse } from "./profile.mapper";
+// Tầng nghiệp vụ: luật xem và sửa hồ sơ cá nhân.
+import { Injectable } from '@nestjs/common';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { normalizeAddress, normalizeBirthDate, normalizeEmail, normalizeFullName, normalizePhone, todayInVietnam } from '../../common/utils/normalization';
+import { AuthPrincipal } from '../auth/auth.types';
+import { duplicateIdentifier, rethrowDuplicate, versionConflict } from '../users/account-errors';
+import { AccountChanges, UsersRepository } from '../users/users.repository';
+import { UpdateProfileDto } from './profile.dto';
+import { mapProfileResponse } from './profile.mapper';
 
 const EDITABLE_FIELDS = [
   "fullName",
@@ -42,6 +29,7 @@ export class ProfileService {
     return mapProfileResponse(account, user.roleCode);
   }
 
+  // Sửa hồ sơ của mình: phải có ít nhất một thay đổi, chuẩn hóa từng ô rồi lưu.
   async update(user: AuthPrincipal, input: UpdateProfileDto) {
     if (EDITABLE_FIELDS.every((field) => input[field] === undefined)) {
       invalidField(

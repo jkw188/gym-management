@@ -1,21 +1,16 @@
 // Tầng giao diện – thành phần (US-47 bước 3): chuông thông báo hiện số chưa đọc lấy từ server; bấm chuông mở dropdown 5 thông báo mới nhất.
 // Không tự cộng/trừ số: luôn tải lại từ server khi có tín hiệu socket, quay lại tab hoặc đổi account (US-47-TC07, TC09, TC12).
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-} from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { inboxApi, type InboxItem } from "./inbox.api";
-import { useAccountId, useReloadSignals } from "./inbox-signals";
-import { formatNotificationBody } from "./notification-text";
-import { formatNotificationTime } from "./notification-time";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { inboxApi, type InboxItem } from './inbox.api';
+import { useAccountId, useReloadSignals } from './inbox-signals';
+import { formatNotificationBody } from './notification-text';
+import { formatNotificationTime } from './notification-time';
 
 // Số thông báo hiện trong dropdown; muốn xem hết thì bấm "Xem tất cả thông báo".
 const DROPDOWN_SIZE = 5;
 
+// Chuông thông báo kèm số tin chưa đọc.
 export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
   const accountId = useAccountId();
   const navigate = useNavigate();

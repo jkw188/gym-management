@@ -1,12 +1,4 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,13 +6,7 @@ import { ApiError, apiClient } from "../../api/client";
 import App from "../../App";
 import type { AuthSnapshot } from "../auth/auth.types";
 import { TrainerPerformancePage } from "./TrainerPerformancePage";
-import {
-  trainerPerformanceApi,
-  type PerformanceDetail,
-  type PerformanceList,
-  type PerformanceMetrics,
-  type PerformanceSource,
-} from "./trainer-performance.api";
+import { trainerPerformanceApi, type PerformanceDetail, type PerformanceList, type PerformanceMetrics, type PerformanceSource } from "./trainer-performance.api";
 
 vi.mock("socket.io-client", () => ({
   io: vi.fn(() => ({

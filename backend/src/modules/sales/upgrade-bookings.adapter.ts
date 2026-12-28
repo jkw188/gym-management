@@ -1,10 +1,11 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { addCalendarDays } from "../../common/utils/business-date";
-import { PtBooking } from "../bookings/schemas/pt-booking.schema";
+// Tầng dữ liệu (US-16): kiểm tra các buổi PT đã đặt của gói cũ và chuyển chúng sang gói mới khi nâng cấp.
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { addCalendarDays } from '../../common/utils/business-date';
+import { PtBooking } from '../bookings/schemas/pt-booking.schema';
 
 export interface UpgradeQuota {
   used: number;
@@ -18,6 +19,7 @@ export class UpgradeBookingsAdapter {
     @InjectModel("PtBooking") private readonly bookings: Model<PtBooking>,
   ) {}
 
+  // Đếm số buổi gói mới cần có (đã dùng + đã đặt) và tìm lý do khiến không chuyển được.
   async inspect(
     input: {
       memberId: Types.ObjectId;
@@ -53,6 +55,7 @@ export class UpgradeBookingsAdapter {
       periodEnd = new Date(
         `${addCalendarDays(input.endDate, 1)}T00:00:00+07:00`,
       );
+    // Buổi đã đặt phải là của hội viên này, chưa diễn ra và nằm trọn trong thời hạn gói mới.
     const invalid = booked.some(
       (row) =>
         input.kind !== "PT" ||
@@ -70,6 +73,7 @@ export class UpgradeBookingsAdapter {
     return { quotaSummary, booked, blockingCode };
   }
 
+  // Chuyển các buổi đã đặt sang gói mới. Số buổi đổi được ít hơn số cần đổi nghĩa là lịch vừa thay đổi: báo lỗi để hủy cả transaction.
   // Member gate is already held by the caller. A CAS miss aborts the entire settlement.
   async moveWithinSession(
     ids: Types.ObjectId[],

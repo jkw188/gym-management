@@ -1,3 +1,4 @@
+// Xác thực: giới hạn đăng nhập mỗi phút – 20 lần theo IP, 5 lần theo cặp IP và số điện thoại.
 import { Injectable } from "@nestjs/common";
 
 interface Window {
@@ -8,6 +9,7 @@ interface Window {
 export class LoginLimiter {
   private readonly windows = new Map<string, Window>();
 
+  // Đếm một lần đăng nhập. Trả 0 nếu còn được phép, ngược lại trả số giây phải chờ.
   consume(ip: string, normalizedPhone: string, now = Date.now()): number {
     for (const [key, window] of this.windows)
       if (window.resetAt <= now) this.windows.delete(key);

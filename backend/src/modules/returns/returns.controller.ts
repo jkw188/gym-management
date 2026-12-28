@@ -1,32 +1,21 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiHeader,
-  ApiOkResponse,
-  ApiTags,
-} from "@nestjs/swagger";
-import { Response } from "express";
-import { IdempotencyKey } from "../../common/decorators/idempotency-key.decorator";
-import { CurrentUser } from "../auth/auth.decorators";
-import { AuthPrincipal } from "../auth/auth.types";
-import { EmptyOrderQueryDto } from "../orders/orders.dto";
-import { FixedPermission } from "../users/access.policy";
-import {
-  ReceiveReturnDto,
-  ReceiveReturnResultDto,
-  ReturnDetailDto,
-  ReturnEligibilityDto,
-  ReturnPageDto,
-  ReturnQueryDto,
-} from "./returns.dto";
-import { ReturnsService } from "./returns.service";
+// Tầng API: kiểm tra đơn có được trả không, nhận hàng trả và xem phiếu trả.
+import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
+import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
+import { CurrentUser } from '../auth/auth.decorators';
+import { AuthPrincipal } from '../auth/auth.types';
+import { EmptyOrderQueryDto } from '../orders/orders.dto';
+import { FixedPermission } from '../users/access.policy';
+import { ReceiveReturnDto, ReceiveReturnResultDto, ReturnDetailDto, ReturnEligibilityDto, ReturnPageDto, ReturnQueryDto } from './returns.dto';
+import { ReturnsService } from './returns.service';
 
 @ApiTags("Returns")
 @ApiBearerAuth()
 @Controller("orders")
 export class OrderReturnsController {
   constructor(private readonly service: ReturnsService) {}
+  // Kiểm tra đơn còn được trả hàng không và trả được bao nhiêu.
   @Get(":id/return-eligibility")
   @FixedPermission("returns.manage")
   @ApiOkResponse({
@@ -36,6 +25,7 @@ export class OrderReturnsController {
   eligibility(@Param("id") id: string, @Query() _query: EmptyOrderQueryDto) {
     return this.service.eligibility(id);
   }
+  // Nhận hàng khách trả và lập phiếu trả.
   @Post(":id/returns")
   @FixedPermission("returns.manage")
   @ApiHeader({ name: "Idempotency-Key", required: true })
@@ -61,6 +51,7 @@ export class OrderReturnsController {
 @Controller("returns")
 export class ReturnsController {
   constructor(private readonly service: ReturnsService) {}
+  // Danh sách phiếu trả hàng.
   @Get()
   @FixedPermission("returns.manage")
   @ApiOkResponse({
@@ -70,6 +61,7 @@ export class ReturnsController {
   list(@Query() query: ReturnQueryDto) {
     return this.service.list(query);
   }
+  // Chi tiết một phiếu trả hàng.
   @Get(":id")
   @FixedPermission("returns.manage")
   @ApiOkResponse({

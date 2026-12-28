@@ -1,33 +1,18 @@
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import {
-  AdminSessionQueryDto,
-  CancelPublicSessionDto,
-  CreatePublicSessionDto,
-  PreviewPublicSessionDto,
-  SessionVersionDto,
-  UpdatePublicSessionDto,
-} from "./admin-public-sessions.dto";
-import {
-  AdminPublicSessionsRepository,
-  draftFields,
-} from "./admin-public-sessions.repository";
-import { toPublicSessionResponse } from "./public-sessions.mapper";
-import { PublicSessionsRepository } from "./public-sessions.repository";
-import { sessionDraft, sessionText } from "./public-session.policy";
-import { PublicSession } from "./schemas/public-session.schema";
-import {
-  PublicSessionEvent,
-  SessionSnapshot,
-} from "./schemas/public-session-event.schema";
+// Tầng nghiệp vụ: luật tạo, sửa, công bố, hủy lớp tập và kiểm tra trùng lịch PT.
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { AdminSessionQueryDto, CancelPublicSessionDto, CreatePublicSessionDto, PreviewPublicSessionDto, SessionVersionDto, UpdatePublicSessionDto } from './admin-public-sessions.dto';
+import { AdminPublicSessionsRepository, draftFields } from './admin-public-sessions.repository';
+import { toPublicSessionResponse } from './public-sessions.mapper';
+import { PublicSessionsRepository } from './public-sessions.repository';
+import { sessionDraft, sessionText } from './public-session.policy';
+import { PublicSession } from './schemas/public-session.schema';
+import { PublicSessionEvent, SessionSnapshot } from './schemas/public-session-event.schema';
 
 @Injectable()
 export class AdminPublicSessionsService {
@@ -40,6 +25,7 @@ export class AdminPublicSessionsService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Danh sách lớp kèm tên PT.
   async list(query: AdminSessionQueryDto) {
     const result = await this.repository.list(
       query,
@@ -66,6 +52,7 @@ export class AdminPublicSessionsService {
       totalPages: Math.ceil(result.total / query.limit),
     };
   }
+  // Chi tiết một lớp kèm tên PT.
   async detail(id: string) {
     const row = await this.repository.find(parseId(id));
     if (!row) throw notFound();
@@ -78,6 +65,7 @@ export class AdminPublicSessionsService {
       this.clock.now(),
     );
   }
+  // Kiểm tra trước giờ dạy và PT, trả về các lý do bị vướng, không lưu gì.
   async preview(input: PreviewPublicSessionDto) {
     const draft = sessionDraft(input, this.interval);
     this.interval.assertFutureStart(draft.startAt, this.clock.now());
@@ -96,6 +84,7 @@ export class AdminPublicSessionsService {
       conflictCodes: conflicts,
     };
   }
+  // Tạo lớp nháp: chống gửi trùng, khóa lịch rồi kiểm tra và ghi.
   async create(
     actorId: string,
     input: CreatePublicSessionDto,
@@ -149,6 +138,7 @@ export class AdminPublicSessionsService {
       },
     );
   }
+  // Sửa thông tin lớp; phần kiểm tra và ghi nằm ở mutate.
   update(
     actorId: string,
     id: string,
@@ -166,6 +156,7 @@ export class AdminPublicSessionsService {
       draftFields(draft),
     );
   }
+  // Công bố lớp; phần kiểm tra và ghi nằm ở mutate.
   publish(actorId: string, id: string, input: SessionVersionDto, key: string) {
     return this.mutate(
       actorId,
@@ -177,6 +168,7 @@ export class AdminPublicSessionsService {
       { status: "PUBLISHED" },
     );
   }
+  // Hủy lớp với lý do 10–500 ký tự; phần kiểm tra và ghi nằm ở mutate.
   cancel(
     actorId: string,
     id: string,
@@ -194,6 +186,7 @@ export class AdminPublicSessionsService {
       { status: "CANCELLED", cancellation_reason: reason },
     );
   }
+  // Phần chung của sửa, công bố, hủy: chống gửi trùng, khóa lịch, kiểm tra trạng thái và trùng giờ, ghi kèm lịch sử.
   private mutate(
     actorId: string,
     id: string,
@@ -320,6 +313,7 @@ export class AdminPublicSessionsService {
     );
   }
 }
+// Chụp lại thông tin lớp để lưu vào lịch sử trước/sau.
 function snapshot(row: PublicSession): SessionSnapshot {
   return {
     title: row.title,
@@ -332,6 +326,7 @@ function snapshot(row: PublicSession): SessionSnapshot {
     version: row.version,
   };
 }
+// Dữ liệu lớp cho Admin: phần công khai cộng thêm người tạo, người sửa, lý do hủy.
 function adminSessionResponse(
   row: PublicSession,
   name: string | null,
@@ -356,6 +351,7 @@ function adminSessionResponse(
       : {}),
   };
 }
+// Kiểm tra mã đúng 24 ký tự hex rồi đổi thành ObjectId.
 function parseId(id: string) {
   if (!/^[a-f\d]{24}$/i.test(id))
     throw new ApplicationError(

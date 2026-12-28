@@ -1,10 +1,11 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, PipelineStage, Types } from "mongoose";
-import { literalSearch } from "../../common/utils/literal-search";
-import { TrainerReview } from "./schemas/trainer-review.schema";
-import { TrainerReviewRow } from "./review.types";
+// Tầng dữ liệu (chỉ đọc): truy vấn và gom nhóm đánh giá theo PT.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, PipelineStage, Types } from 'mongoose';
+import { literalSearch } from '../../common/utils/literal-search';
+import { TrainerReview } from './schemas/trainer-review.schema';
+import { TrainerReviewRow } from './review.types';
 
 export interface AdminReviewFilter {
   trainerId?: Types.ObjectId;
@@ -139,6 +140,7 @@ export class AdminTrainerReviewsRepository {
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
+  // Danh sách PT kèm tên hiện tại; có trainerId thì chỉ lấy PT đó.
   trainers(
     session: ClientSession,
     trainerId?: Types.ObjectId,
@@ -171,6 +173,7 @@ export class AdminTrainerReviewsRepository {
       .toArray();
   }
 
+  // Lọc đánh giá và tính tổng; includeItems = false thì chỉ lấy số tổng hợp.
   async page(
     filter: AdminReviewFilter,
     session: ClientSession,
@@ -240,6 +243,7 @@ export class AdminTrainerReviewsRepository {
     return result;
   }
 
+  // Đọc một đánh giá kèm dữ liệu nguồn.
   async detail(
     id: Types.ObjectId,
     session: ClientSession,

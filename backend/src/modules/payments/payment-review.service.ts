@@ -1,20 +1,18 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { ReceivingAccountPolicy } from "../../common/utils/receiving-account";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { SalesRepository } from "../sales/sales.repository";
-import { RenewalsRepository } from "../sales/renewals.repository";
-import { UpgradeService } from "../sales/upgrade.service";
-import { PaymentReviewDto } from "./payment-review.dto";
-import {
-  normalizePaymentReview,
-  paymentReviewResult,
-} from "./payment-review.policy";
-import { PaymentsQueryRepository } from "./payments-query.repository";
-import { parseTransactionId } from "./payments-query.service";
-import { RetailSettlementService } from "../orders/retail-settlement.service";
+// Tầng nghiệp vụ (chỉ đọc): kiểm tra một giao dịch đã đủ điều kiện thu tiền chưa, không ghi dữ liệu.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { ReceivingAccountPolicy } from '../../common/utils/receiving-account';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { SalesRepository } from '../sales/sales.repository';
+import { RenewalsRepository } from '../sales/renewals.repository';
+import { UpgradeService } from '../sales/upgrade.service';
+import { PaymentReviewDto } from './payment-review.dto';
+import { normalizePaymentReview, paymentReviewResult } from './payment-review.policy';
+import { PaymentsQueryRepository } from './payments-query.repository';
+import { parseTransactionId } from './payments-query.service';
+import { RetailSettlementService } from '../orders/retail-settlement.service';
 
 @Injectable()
 export class PaymentReviewService {

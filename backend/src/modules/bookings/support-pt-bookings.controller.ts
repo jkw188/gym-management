@@ -1,9 +1,9 @@
 // Tầng API (US-29 bước 3): GET /api/pt-bookings và GET /api/pt-bookings/:id – Staff/Admin tra cứu lịch PT để hỗ trợ.
 // Chỉ STAFF/ADMIN (ptBookings.readSupport); Member và PT → 403 (US-29-TC03, TC06).
-import { Controller, Get, Param, Query } from "@nestjs/common";
-import { FixedPermission } from "../users/access.policy";
-import { SupportPtBookingsQueryDto } from "./support-pt-bookings.dto";
-import { SupportPtBookingsService } from "./support-pt-bookings.service";
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { FixedPermission } from '../users/access.policy';
+import { SupportPtBookingsQueryDto } from './support-pt-bookings.dto';
+import { SupportPtBookingsService } from './support-pt-bookings.service';
 
 @Controller("pt-bookings")
 export class SupportPtBookingsController {

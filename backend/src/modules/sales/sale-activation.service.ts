@@ -1,22 +1,15 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  ServerClock,
-  membershipEndDate,
-} from "../../common/utils/business-date";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { SalesRepository } from "./sales.repository";
-import { RenewalService } from "./renewal.service";
-import { UpgradeService } from "./upgrade.service";
-import {
-  ActivationResult,
-  ActivationTarget,
-  invalidState,
-  SaleActivation,
-} from "./sale-activation.contract";
+// Tầng nghiệp vụ: khi đã thu đủ tiền thì kích hoạt gói theo loại đăng ký mới, gia hạn hay nâng cấp.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock, membershipEndDate } from '../../common/utils/business-date';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { SalesRepository } from './sales.repository';
+import { RenewalService } from './renewal.service';
+import { UpgradeService } from './upgrade.service';
+import { ActivationResult, ActivationTarget, invalidState, SaleActivation } from './sale-activation.contract';
 export {
   ActivationResult,
   ActivationTarget,
@@ -38,6 +31,7 @@ export class SaleActivationService extends SaleActivation {
     super();
   }
 
+  // Phần thanh toán gọi vào đây sau khi thu tiền: khóa dữ liệu, kiểm tra đã thu đủ rồi kích hoạt gói.
   async activateSaleWithinSession(
     session: ClientSession,
     target: ActivationTarget,
@@ -104,6 +98,7 @@ export class SaleActivationService extends SaleActivation {
     return this.activateLocked(session, target);
   }
 
+  // Chọn cách kích hoạt theo loại lần bán: gia hạn, nâng cấp hay đăng ký mới.
   private async activateLocked(
     session: ClientSession,
     target: ActivationTarget,

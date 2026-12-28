@@ -1,19 +1,14 @@
-import { formatDay } from "../../utils/day";
-import { useEffect, useRef, useState } from "react";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import { formatVnd } from "../../utils/money";
-import { ApiError, apiClient } from "../../api/client";
-import type { MemberMembership } from "../members/members.api";
-import { salesApi, type SaleDetail } from "./sales.api";
-import {
-  upgradesApi,
-  type UpgradeInput,
-  type UpgradePreview,
-  type UpgradeQuote,
-  type UpgradeTargets,
-} from "./upgrades.api";
+// Tầng giao diện: nhân viên nâng cấp gói cho hội viên tại quầy.
+import { formatDay } from '../../utils/day';
+import { useEffect, useRef, useState } from 'react';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { formatVnd } from '../../utils/money';
+import { ApiError, apiClient } from '../../api/client';
+import type { MemberMembership } from '../members/members.api';
+import { salesApi, type SaleDetail } from './sales.api';
+import { upgradesApi, type UpgradeInput, type UpgradePreview, type UpgradeQuote, type UpgradeTargets } from './upgrades.api';
 
 interface Command {
   key: string;
@@ -39,6 +34,7 @@ const guidance: Record<string, string> = {
   PENDING_SALE_EXISTS:
     "Đã có giao dịch chờ cùng loại. Xử lý giao dịch chờ trước khi tạo đề nghị mới.",
 };
+// Đọc lại lệnh nâng cấp chưa rõ kết quả đã lưu trong trình duyệt, đúng hội viên này mới dùng.
 function restore(storageKey: string, memberId: string): Command | null {
   try {
     const value = JSON.parse(
@@ -62,6 +58,7 @@ function restore(storageKey: string, memberId: string): Command | null {
   }
   return null;
 }
+// Bảng cách tính tiền nâng cấp để giải thích cho khách.
 function QuoteDetails({ quote }: { quote: UpgradeQuote }) {
   return (
     <dl className="gm-facts">
@@ -112,6 +109,7 @@ function QuoteDetails({ quote }: { quote: UpgradeQuote }) {
     </dl>
   );
 }
+// Khung nâng cấp gói tại quầy: chọn gói đích, xem báo giá, xác nhận rồi thu tiền.
 export function ServiceUpgradePanel({
   memberId,
   source,

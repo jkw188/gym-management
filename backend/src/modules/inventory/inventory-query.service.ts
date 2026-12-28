@@ -1,23 +1,16 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { ClientSession, Document, Filter, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  addCalendarDays,
-  assertBusinessDate,
-  ServerClock,
-} from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { literalStockQuery } from "../stock/stock.repository";
-import { StockMovement } from "../stock/stock.schema";
-import {
-  InventoryQueryDto,
-  MovementQueryDto,
-  MovementResponseDto,
-} from "./inventory.dto";
-import { validBalance } from "./inventory-writer";
+// Tầng nghiệp vụ (chỉ đọc): xem tồn kho, chi tiết và lịch sử biến động của sản phẩm.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Document, Filter, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { addCalendarDays, assertBusinessDate, ServerClock } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { literalStockQuery } from '../stock/stock.repository';
+import { StockMovement } from '../stock/stock.schema';
+import { InventoryQueryDto, MovementQueryDto, MovementResponseDto } from './inventory.dto';
+import { validBalance } from './inventory-writer';
 
 interface InventoryRow {
   _id: ObjectId;
@@ -44,6 +37,7 @@ export class InventoryQueryService {
     private readonly transactions: TransactionRunner,
     private readonly clock: ServerClock,
   ) {}
+  // Đọc sản phẩm kèm danh mục và tồn kho trong một truy vấn.
   private products<T extends Document = InventoryRow>(
     filter: Document,
     session: ClientSession,
@@ -85,6 +79,7 @@ export class InventoryQueryService {
         { session },
       );
   }
+  // Đổi tồn kho thành dữ liệu trả về, có đánh dấu nếu thiếu hoặc sai số liệu.
   private balance(row: InventoryRow, asOf: string) {
     const valid = validBalance(row.inventory);
     return {
@@ -109,6 +104,7 @@ export class InventoryQueryService {
       asOf,
     };
   }
+  // Danh sách tồn kho theo bộ lọc, có chia trang.
   list(query: InventoryQueryDto) {
     return this.transactions.run(async (session) => {
       const asOf = this.clock.now().toISOString(),
@@ -193,6 +189,7 @@ export class InventoryQueryService {
       };
     });
   }
+  // Tồn kho của một sản phẩm tại thời điểm hỏi.
   detail(id: string) {
     const productId = idOf(id);
     return this.transactions.run(async (session) => {
@@ -202,6 +199,7 @@ export class InventoryQueryService {
       return this.balance(row, asOf);
     });
   }
+  // Biến động kho của sản phẩm trong khoảng ngày, mặc định 30 ngày gần nhất.
   history(id: string, query: MovementQueryDto) {
     const productId = idOf(id),
       toDate = assertBusinessDate(query.toDate ?? this.clock.today());
@@ -258,6 +256,7 @@ export class InventoryQueryService {
       };
     });
   }
+  // Chi tiết một lần biến động kho.
   movementDetail(id: string) {
     const movementId = idOf(id);
     return this.transactions.run(async (session) => {
@@ -269,6 +268,7 @@ export class InventoryQueryService {
       return this.movement(row, session, asOf);
     });
   }
+  // Đổi biến động thành dữ liệu trả về; chỉ gắn liên kết chứng từ khi chứng từ khớp thật.
   private async movement(
     row: StockMovement,
     session: ClientSession,

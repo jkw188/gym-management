@@ -1,30 +1,21 @@
 // Tầng nghiệp vụ (US-27 bước 1, 4): AvailabilityService – Member xem danh mục PT khả dụng, slot trống 60 phút của PT
 // và slot nào đặt được theo gói Member chọn. Chỉ đọc, không giữ chỗ (US-27-TC09); slot/overlap dùng chung ShiftIntervalService.
-import { Injectable, Logger } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { MemberOwnerReader } from "../members/member-owner.reader";
-import { MeMembershipsRepository } from "../memberships/me-memberships.repository";
-import { PublicSessionsRepository } from "../public-sessions/public-sessions.repository";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import { ShiftsRepository } from "../shifts/shifts.repository";
-import { DateRange, ShiftStatus, TimeInterval } from "../shifts/shifts.types";
-import { SessionStatus } from "../public-sessions/public-sessions.types";
-import {
-  PtAvailabilityQueryDto,
-  PtTrainersQueryDto,
-} from "./pt-availability.dto";
-import { toPtSlot, toPtTrainerItem } from "./pt-availability.mapper";
-import { PtAvailabilityRepository } from "./pt-availability.repository";
-import {
-  PtAvailability,
-  PtSlot,
-  PtTrainerPage,
-  SlotReason,
-  TrainerAvailabilityRule,
-} from "./pt-availability.types";
-import { PtBookingStatus } from "./schemas/pt-booking.schema";
+import { Injectable, Logger } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { MemberOwnerReader } from '../members/member-owner.reader';
+import { MeMembershipsRepository } from '../memberships/me-memberships.repository';
+import { PublicSessionsRepository } from '../public-sessions/public-sessions.repository';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { ShiftsRepository } from '../shifts/shifts.repository';
+import { DateRange, ShiftStatus, TimeInterval } from '../shifts/shifts.types';
+import { SessionStatus } from '../public-sessions/public-sessions.types';
+import { PtAvailabilityQueryDto, PtTrainersQueryDto } from './pt-availability.dto';
+import { toPtSlot, toPtTrainerItem } from './pt-availability.mapper';
+import { PtAvailabilityRepository } from './pt-availability.repository';
+import { PtAvailability, PtSlot, PtTrainerPage, SlotReason, TrainerAvailabilityRule } from './pt-availability.types';
+import { PtBookingStatus } from './schemas/pt-booking.schema';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 

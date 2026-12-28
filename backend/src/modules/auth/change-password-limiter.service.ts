@@ -1,9 +1,9 @@
 // Tầng nghiệp vụ: giới hạn số lần đổi mật khẩu theo US-67-F05, bộ đếm lưu trong MongoDB.
 // Tối đa 20 request/IP và 5 lần sai mật khẩu hiện tại/account+IP trong mỗi khung 15 phút.
-import { Injectable } from "@nestjs/common";
-import { createHash } from "node:crypto";
-import { RateLimitedError } from "../../common/errors/application-error";
-import { AuthRateLimitsRepository } from "./auth-rate-limits.repository";
+import { Injectable } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { RateLimitedError } from '../../common/errors/application-error';
+import { AuthRateLimitsRepository } from './auth-rate-limits.repository';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_REQUESTS_PER_IP = 20;

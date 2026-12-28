@@ -10,15 +10,7 @@ import { toVndDecimal } from "../src/common/utils/vnd-money";
 import { NotificationsRepository } from "../src/modules/notifications/notifications.repository";
 import { Plan } from "../src/modules/plans/schemas/plan.schema";
 import { UpgradeBookingsAdapter } from "../src/modules/sales/upgrade-bookings.adapter";
-import {
-  origin,
-  startUs18App,
-  stopUs18App,
-  seedUs18World,
-  us18Api,
-  Us18App,
-  Us18World,
-} from "./helpers/us18-fixture";
+import { origin, startUs18App, stopUs18App, seedUs18World, us18Api, Us18App, Us18World } from "./helpers/us18-fixture";
 
 // Không có hợp đồng mới: chỉ dùng API đã chốt ở bước 1–3 và của US-16/US-18/US-22. Instance B dùng chung database để kiểm khóa thật.
 // Dữ liệu: 2026-11-01 quầy bán GYM30 300000đ (2026-11-01 → 2026-11-30), Staff thu. Ngày 2026-11-16 (10:00 giờ VN) còn 15/30 ngày:

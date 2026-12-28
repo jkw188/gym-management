@@ -1,24 +1,9 @@
-import { Transform } from "class-transformer";
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-  ValidateIf,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import {
-  categoryName,
-  RETAIL_STATUSES,
-  RetailStatus,
-  retailSku,
-} from "./retail-catalog.policy";
+// Tầng kiểm tra dữ liệu: bộ lọc, dữ liệu tạo/sửa danh mục và sản phẩm, khuôn dữ liệu trả về.
+import { Transform } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsInt, IsMongoId, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { categoryName, RETAIL_STATUSES, RetailStatus, retailSku } from './retail-catalog.policy';
 
 const optional = (_: unknown, value: unknown) => value !== undefined;
 const nullable = (_: unknown, value: unknown) =>

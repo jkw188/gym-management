@@ -1,12 +1,6 @@
-import { apiClient } from "../../api/client";
-import type {
-  Receipt,
-  ReceiptInput,
-  ReceiptSummary,
-  PostedReceipt,
-  ProductOption,
-  StockPage,
-} from "./stock-receipts.api";
+// Tầng giao diện – gọi API: phiếu xuất kho.
+import { apiClient } from '../../api/client';
+import type { Receipt, ReceiptInput, ReceiptSummary, PostedReceipt, ProductOption, StockPage } from './stock-receipts.api';
 export type IssueOperation =
   "STOCK_ISSUE_CREATE" | "STOCK_ISSUE_UPDATE" | "STOCK_ISSUE_POST";
 export interface StockIssueAudit {

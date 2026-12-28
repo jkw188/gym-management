@@ -1,16 +1,7 @@
 // Kiểm thử backend (Jest, unit) – US-68 bước 1: ký/kiểm chữ ký VNPAY, đổi tiền VND×100, ngày GMT+7, cấu hình chỉ Sandbox.
 // Test tự tính chữ ký độc lập bằng node:crypto theo quy tắc VNPAY PAY 2.1.0 (spec US-68-F03), không dùng lại code nghiệp vụ.
 import { createHmac } from "node:crypto";
-import {
-  buildOrderInfo,
-  buildPaymentUrl,
-  formatVnpayDate,
-  fromVnpayAmount,
-  parseVnpayDate,
-  signParams,
-  toVnpayAmount,
-  verifyQuery,
-} from "../src/modules/payments/vnpay-signer";
+import { buildOrderInfo, buildPaymentUrl, formatVnpayDate, fromVnpayAmount, parseVnpayDate, signParams, toVnpayAmount, verifyQuery } from "../src/modules/payments/vnpay-signer";
 import { readVnpayConfig } from "../src/modules/payments/vnpay.config";
 
 const SECRET = "TESTSECRETTESTSECRETTESTSECRET12";

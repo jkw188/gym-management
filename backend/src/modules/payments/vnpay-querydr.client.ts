@@ -1,14 +1,14 @@
 // Tầng tích hợp cổng thanh toán – US-68 bước 7: gọi QUERYDR của VNPAY Sandbox (POST JSON tới VNPAY_API_URL) để hỏi
 // kết quả một attempt khi IPN chậm/mất. Ký request và kiểm chữ ký phản hồi theo tài liệu [V4] (chuỗi nối bằng "|").
 // Luôn gọi NGOÀI MongoDB transaction (spec mục 5). Không log body, chữ ký hay dữ liệu ngân hàng.
-import { randomBytes } from "node:crypto";
-import { Injectable } from "@nestjs/common";
-import { GatewayReceipt } from "./gateway-callback.types";
-import { PaymentAttempt } from "./schemas/payment-attempt.schema";
-import { VnpayConfig } from "./vnpay.config";
-import { toGatewayReceipt } from "./vnpay-receipt.mapper";
-import { formatVnpayDate } from "./vnpay-signer";
-import { apiChecksum, sameHash, toStringFields } from "./vnpay-api-hash";
+import { randomBytes } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { GatewayReceipt } from './gateway-callback.types';
+import { PaymentAttempt } from './schemas/payment-attempt.schema';
+import { VnpayConfig } from './vnpay.config';
+import { toGatewayReceipt } from './vnpay-receipt.mapper';
+import { formatVnpayDate } from './vnpay-signer';
+import { apiChecksum, sameHash, toStringFields } from './vnpay-api-hash';
 
 // [V4]: thứ tự field trong chuỗi checksum của request và của phản hồi QUERYDR.
 const REQUEST_HASH_FIELDS = [

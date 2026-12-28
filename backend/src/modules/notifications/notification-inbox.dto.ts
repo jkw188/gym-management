@@ -1,10 +1,10 @@
 // Tầng kiểm tra dữ liệu (US-47 bước 2): query của GET /api/me/notifications và body của POST /api/me/notifications/:id/read.
 // ValidationPipe toàn cục bật forbidNonWhitelisted nên field ngoài danh sách (accountId, memberId, readAt…) đều bị 400.
-import { ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import { IsIn, IsInt, Max, Min } from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import { ReadState } from "./notifications.types";
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, Max, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { ReadState } from './notifications.types';
 
 const READ_STATES: ReadState[] = ["ALL", "UNREAD", "READ"];
 

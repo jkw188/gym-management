@@ -1,6 +1,7 @@
-import { Schema, Types } from "mongoose";
-import { AccountStatus } from "./account.schema";
-import { RoleCode, ROLE_CODES } from "./role.schema";
+// Tầng dữ liệu: cấu trúc collection security_events, lịch sử thay đổi bảo mật của tài khoản.
+import { Schema, Types } from 'mongoose';
+import { AccountStatus } from './account.schema';
+import { RoleCode, ROLE_CODES } from './role.schema';
 
 export interface SecurityEvent {
   _id: Types.ObjectId;

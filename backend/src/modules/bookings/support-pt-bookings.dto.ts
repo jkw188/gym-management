@@ -1,18 +1,9 @@
 // Tầng kiểm tra dữ liệu (US-29 bước 3): query của GET /api/pt-bookings – Staff/Admin tra cứu lịch PT để hỗ trợ.
 // ValidationPipe toàn cục bật forbidNonWhitelisted nên field lạ → 400. Ngày có thật và khoảng ≤ 31 ngày do ShiftIntervalService kiểm.
-import { ApiPropertyOptional } from "@nestjs/swagger";
-import {
-  IsIn,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-} from "class-validator";
-import { MeListQueryDto } from "../memberships/me-memberships.dto";
-import {
-  PT_BOOKING_STATUSES,
-  PtBookingStatus,
-} from "./schemas/pt-booking.schema";
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { MeListQueryDto } from '../memberships/me-memberships.dto';
+import { PT_BOOKING_STATUSES, PtBookingStatus } from './schemas/pt-booking.schema';
 
 // Ngày Việt Nam dạng YYYY-MM-DD.
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;

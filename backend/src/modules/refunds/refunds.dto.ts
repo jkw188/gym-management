@@ -1,11 +1,12 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsIn, IsMongoId, IsString, ValidateIf } from "class-validator";
-import { OrderQueryDto } from "../orders/orders.dto";
-import { PickType } from "@nestjs/swagger";
-import { REFUND_STATUSES } from "./refund.schema";
-import { Transform } from "class-transformer";
-import { IsISO8601, Length, Matches, isISO8601 } from "class-validator";
-import { PrepareOrderDto } from "../orders/orders.dto";
+// Tầng kiểm tra dữ liệu: chứng từ chi hoàn, lý do thất bại, bộ lọc và khuôn dữ liệu trả về.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsMongoId, IsString, ValidateIf } from 'class-validator';
+import { OrderQueryDto } from '../orders/orders.dto';
+import { PickType } from '@nestjs/swagger';
+import { REFUND_STATUSES } from './refund.schema';
+import { Transform } from 'class-transformer';
+import { IsISO8601, Length, Matches, isISO8601 } from 'class-validator';
+import { PrepareOrderDto } from '../orders/orders.dto';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === "string" ? value.trim() : value;

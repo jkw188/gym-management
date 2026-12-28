@@ -1,6 +1,7 @@
-import Decimal from "decimal.js";
-import { Types } from "mongoose";
-import { ApplicationError } from "../errors/application-error";
+// Hàm dùng chung: kiểm tra, cộng, trừ tiền VND. Tiền ở dạng chuỗi hoặc Decimal128 để không sai số.
+import Decimal from 'decimal.js';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../errors/application-error';
 
 // Trần mỗi giá trị tiền/tổng (US-40 dùng để kiểm tổng giỏ).
 export const VND_MAX = "999999999999";
@@ -18,6 +19,7 @@ export function toVndDecimal(value: unknown): Types.Decimal128 {
   return Types.Decimal128.fromString(normalizeVnd(value));
 }
 
+// Đổi số tiền Decimal128 trong MongoDB thành chuỗi số nguyên, ví dụ "500000"; số không hợp lệ thì báo lỗi.
 export function fromVndDecimal(value: Types.Decimal128): string {
   const amount = new VndDecimal(value.toString());
   if (

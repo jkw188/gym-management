@@ -1,8 +1,8 @@
 // Tầng giao diện – dùng chung: US-68 bước 9 + D27, tạo lần thanh toán VNPAY rồi chuyển trình duyệt sang cổng.
 // Dùng ở nút "Thanh toán qua VNPAY" và khi Member chọn "Chuyển khoản qua VNPAY" ngay lúc tạo giao dịch.
-import { useRef, useState } from "react";
-import { ApiError } from "../../api/client";
-import { vnpayApi } from "./vnpay.api";
+import { useRef, useState } from 'react';
+import { ApiError } from '../../api/client';
+import { vnpayApi } from './vnpay.api';
 
 export interface VnpayError {
   text: string;
@@ -60,6 +60,7 @@ function describeError(error: unknown): VnpayError {
   };
 }
 
+// Tạo lần thanh toán VNPAY rồi chuyển trang; giữ trạng thái đang gửi và lỗi.
 export function useVnpayRedirect() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<VnpayError | null>(null);

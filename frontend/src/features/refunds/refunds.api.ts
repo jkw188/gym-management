@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: khoản hoàn tiền và lệnh hoàn qua VNPay.
+import { apiClient } from '../../api/client';
 export interface RefundSummary {
   id: string;
   orderId: string | null;

@@ -1,4 +1,5 @@
-import { Schema } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection knowledge_documents (tài liệu) và knowledge_chunks (đoạn nhỏ để tìm).
+import { Schema } from 'mongoose';
 
 export interface KnowledgeDocument {
   _id: string;

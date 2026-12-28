@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: báo cáo hội viên.
+import { apiClient } from '../../api/client';
 
 export interface MembershipReportFilter {
   asOfAt: string;

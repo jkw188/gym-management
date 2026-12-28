@@ -1,18 +1,12 @@
 // Tầng dữ liệu (US-65 bước 2, US-31 bước 1–2): nơi duy nhất đọc/ghi trainer_reviews, kèm đọc hồ sơ hội viên và tên PT để chụp snapshot.
 // Mọi hàm ghi nhận session (tùy chọn) để lệnh gửi đọc lại dữ liệu trong CÙNG transaction sau khi giữ khóa (US-65-F05).
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, PipelineStage, Types } from "mongoose";
-import { PtBookingStatus } from "../bookings/schemas/pt-booking.schema";
-import { TrainerReview } from "./schemas/trainer-review.schema";
-import {
-  NewTrainerReview,
-  ReviewMember,
-  TrainerReviewFilter,
-  TrainerReviewPage,
-  TrainerReviewRow,
-} from "./review.types";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, PipelineStage, Types } from 'mongoose';
+import { PtBookingStatus } from '../bookings/schemas/pt-booking.schema';
+import { TrainerReview } from './schemas/trainer-review.schema';
+import { NewTrainerReview, ReviewMember, TrainerReviewFilter, TrainerReviewPage, TrainerReviewRow } from './review.types';
 
 // US-31 mục 2, F02: nối review sang buổi tập bằng booking_id, kiểm buổi đó do chính PT này dạy VÀ đang ở trạng thái service yêu cầu.
 // Chỉ lấy 3 field giờ buổi; review không có buổi khớp bị $unwind bỏ đi (bước 4 bổ sung dataIssue cho nguồn mồ côi/không hợp lệ).

@@ -1,4 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+// Phần dùng chung – HTTP: khuôn dữ liệu lỗi trả về, dùng cho tài liệu API.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 class ErrorDetailDto {
   @ApiProperty() field!: string;

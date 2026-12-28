@@ -1,15 +1,10 @@
 // Tầng giao diện – trang (US-09 bước 3): Staff/Admin tạo hồ sơ hội viên tại quầy, sau đó liên kết tài khoản ở bước riêng.
 // Tạo và liên kết là hai ý định khác nhau: liên kết lỗi thì hồ sơ đã tạo vẫn giữ; không tự chọn hay tự liên kết.
-import { useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import {
-  membersApi,
-  type LinkCandidate,
-  type Member,
-  type VerificationMethod,
-} from "./members.api";
-import { Icon } from "../../components/Icon";
-import { localPhone } from "../../utils/phone";
+import { useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { membersApi, type LinkCandidate, type Member, type VerificationMethod } from './members.api';
+import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
 // Lỗi mạng (không có status) hoặc server báo chưa rõ kết quả: chưa biết lệnh đã chạy hay chưa, phải gửi lại cùng key.
 const isOutcomeUnknown = (error: ApiError) =>
@@ -48,6 +43,7 @@ function validateForm(form: typeof EMPTY_FORM): FieldErrors {
   return errors;
 }
 
+// Trang tạo hội viên theo từng bước: tạo hồ sơ rồi liên kết tài khoản.
 export function MemberCreatePage() {
   // ---------- Bước 1: tạo hồ sơ ----------
   const [form, setForm] = useState(EMPTY_FORM);

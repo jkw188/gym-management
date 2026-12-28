@@ -1,22 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import type { RoleCode } from "../auth/auth.types";
-import {
-  usersApi,
-  type AccessRole,
-  type ChangeStatusResult,
-  type UserAccount,
-} from "./users.api";
-import { LAST_ADMIN_MESSAGE, useIsLastAdmin } from "./last-admin";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện: hộp thoại đổi vai trò tài khoản.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import type { RoleCode } from '../auth/auth.types';
+import { usersApi, type AccessRole, type ChangeStatusResult, type UserAccount } from './users.api';
+import { LAST_ADMIN_MESSAGE, useIsLastAdmin } from './last-admin';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { localPhone } from '../../utils/phone';
 
 interface Props {
   id: string;
@@ -26,6 +18,7 @@ interface Props {
   onUnauthenticated: () => void;
 }
 
+// Hộp đổi vai trò: chọn vai trò mới, nhập lý do và xác nhận.
 export function AccountRoleDialog({
   id,
   ownAccount,
@@ -136,7 +129,7 @@ export function AccountRoleDialog({
       };
       if (failure instanceof ApiError && failure.code === "ROLE_IN_USE") {
         setError(
-          `Tài khoản này đang gắn với hồ sơ hội viên hoặc hồ sơ PT nên không đổi vai trò được.${failure.requestId ? ` Mã tra cứu: ${failure.requestId}` : ""}`,
+          "Tài khoản này đang gắn với hồ sơ hội viên hoặc hồ sơ PT nên không đổi vai trò được.",
         );
         return;
       }

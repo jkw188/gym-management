@@ -1,28 +1,18 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession, Types } from "mongoose";
-import { mapAccount, mapRole, mapUserResponse } from "./account.mapper";
-import { RoleCode } from "./schemas/role.schema";
-import { UsersRepository } from "./users.repository";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { PasswordService } from "../../common/security/password.service";
-import {
-  normalizeEmail,
-  normalizeFullName,
-  normalizePhone,
-} from "../../common/utils/normalization";
-import { Account, AccountStatus } from "./schemas/account.schema";
-import { CreateUserDto, ListUsersDto, UpdateUserDto } from "./users.dto";
-import {
-  duplicateIdentifier,
-  rethrowDuplicate,
-  versionConflict,
-} from "./account-errors";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import { MemberRegistrationReader } from "../members/member-registration.reader";
-import { ACCESS_CONTEXT, AuthPrincipal } from "../auth/auth.types";
+// Tầng nghiệp vụ: luật tạo, sửa, tìm tài khoản và cung cấp tài khoản cho chức năng liên kết hội viên.
+import { Injectable } from '@nestjs/common';
+import { ClientSession, Types } from 'mongoose';
+import { mapAccount, mapRole, mapUserResponse } from './account.mapper';
+import { RoleCode } from './schemas/role.schema';
+import { UsersRepository } from './users.repository';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { PasswordService } from '../../common/security/password.service';
+import { normalizeEmail, normalizeFullName, normalizePhone } from '../../common/utils/normalization';
+import { Account, AccountStatus } from './schemas/account.schema';
+import { CreateUserDto, ListUsersDto, UpdateUserDto } from './users.dto';
+import { duplicateIdentifier, rethrowDuplicate, versionConflict } from './account-errors';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { MemberRegistrationReader } from '../members/member-registration.reader';
+import { ACCESS_CONTEXT, AuthPrincipal } from '../auth/auth.types';
 
 // US-09 bước 2: account có thể liên kết với hồ sơ hội viên (chỉ field cần cho quầy, không có email/role/hash).
 export interface MemberLinkCandidate {
@@ -64,6 +54,7 @@ export class UsersService {
     };
   }
 
+  // Kiểm tra lại ngay trong transaction: người thao tác còn phiên hợp lệ và còn quyền.
   async requireMemberOperator(
     actor: AuthPrincipal,
     session: ClientSession,
@@ -152,6 +143,7 @@ export class UsersService {
     return role;
   }
 
+  // Danh sách tài khoản kèm tên vai trò.
   async list(query: ListUsersDto) {
     if (!Number.isSafeInteger((query.page - 1) * query.limit))
       invalidField("page", "Trang không hợp lệ");
@@ -221,6 +213,7 @@ export class UsersService {
     };
   }
 
+  // Danh sách vai trò để chọn.
   async listRoles() {
     return {
       items: (await this.repository.listRoles()).map((role) => ({
@@ -237,6 +230,7 @@ export class UsersService {
     return this.response(account);
   }
 
+  // Tạo tài khoản: chuẩn hóa, kiểm tra trùng, băm mật khẩu rồi lưu.
   async create(input: CreateUserDto) {
     const fullName = normalizeFullName(input.fullName);
     const phone = normalizePhone(input.phone);
@@ -260,6 +254,7 @@ export class UsersService {
     }
   }
 
+  // Sửa thông tin tài khoản: phải có ít nhất một thay đổi và không trùng người khác.
   async update(id: string, input: UpdateUserDto) {
     this.validateId(id);
     if (
@@ -332,6 +327,7 @@ export class UsersService {
     return mapUserResponse(account, role);
   }
 
+  // Báo lỗi nếu số điện thoại hoặc email đã có người dùng.
   private async checkIdentifiers(
     phone?: string,
     email?: string,
@@ -349,6 +345,7 @@ export class UsersService {
       throw duplicateIdentifier("email");
   }
 
+  // Mã tài khoản phải đúng 24 ký tự hex.
   private validateId(id: string) {
     if (!/^[a-f\d]{24}$/i.test(id))
       throw new ApplicationError(
@@ -399,6 +396,7 @@ export class UsersService {
       ? { account: mapAccount(account), passwordHash: account.password_hash }
       : null;
   }
+  // Chỉ đổi mật khẩu khi mật khẩu cũ và phiên bản xác thực chưa bị thay đổi ở nơi khác.
   updatePasswordIfUnchanged(
     id: string,
     oldHash: string,

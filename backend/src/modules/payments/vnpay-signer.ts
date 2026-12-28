@@ -1,6 +1,6 @@
 // Tầng tích hợp cổng thanh toán – US-68 bước 1: ký và kiểm chữ ký VNPAY PAY 2.1.0 (HMAC-SHA512),
 // đổi số tiền VND ↔ đơn vị VNPAY (×100) bằng BigInt, định dạng/đọc ngày yyyyMMddHHmmss theo GMT+7.
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const HASH_FIELDS = ["vnp_SecureHash", "vnp_SecureHashType"];
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000; // Việt Nam luôn GMT+7, không có giờ mùa hè.

@@ -1,9 +1,10 @@
-import { Transform } from "class-transformer";
-import { IsIn, IsInt, IsString, Length, Max, Min } from "class-validator";
-import { ApiProperty } from "@nestjs/swagger";
-import { AccountStatus } from "./schemas/account.schema";
-import { UserResponseDto } from "./users.dto";
-import { RoleCode, ROLE_CODES } from "./schemas/role.schema";
+// Tầng kiểm tra dữ liệu: dữ liệu khóa/mở tài khoản và đổi vai trò.
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsString, Length, Max, Min } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { AccountStatus } from './schemas/account.schema';
+import { UserResponseDto } from './users.dto';
+import { RoleCode, ROLE_CODES } from './schemas/role.schema';
 
 export class ChangeStatusDto {
   @ApiProperty({ enum: ["ACTIVE", "LOCKED"] })

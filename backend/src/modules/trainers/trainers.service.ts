@@ -1,25 +1,15 @@
-import { Injectable } from "@nestjs/common";
-import { MongoServerError } from "mongodb";
-import { Types } from "mongoose";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { Trainer, TrainerStatus } from "./schemas/trainer.schema";
-import { TrainerEvent, TrainerSnapshot } from "./schemas/trainer-event.schema";
-import {
-  CreateTrainerDto,
-  TrainerBlockerQueryDto,
-  TrainerListQueryDto,
-  UpdateTrainerDto,
-} from "./trainers.dto";
-import { TrainersRepository, trainerResponse } from "./trainers.repository";
+// Tầng nghiệp vụ: luật tạo, sửa và ngừng hoạt động hồ sơ PT.
+import { Injectable } from '@nestjs/common';
+import { MongoServerError } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { Trainer, TrainerStatus } from './schemas/trainer.schema';
+import { TrainerEvent, TrainerSnapshot } from './schemas/trainer-event.schema';
+import { CreateTrainerDto, TrainerBlockerQueryDto, TrainerListQueryDto, UpdateTrainerDto } from './trainers.dto';
+import { TrainersRepository, trainerResponse } from './trainers.repository';
 
 @Injectable()
 export class TrainersService {
@@ -30,6 +20,7 @@ export class TrainersService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Danh sách PT cho Admin.
   async list(query: TrainerListQueryDto) {
     const result = await this.repository.list(query);
     return {
@@ -45,6 +36,7 @@ export class TrainersService {
     if (!row) throw notFound();
     return trainerResponse(row);
   }
+  // Các lịch còn lại khiến PT chưa ngừng được, kèm số lượng từng loại.
   async blockers(id: string, query: TrainerBlockerQueryDto) {
     const trainerId = parseId(id);
     if (!(await this.repository.detail(trainerId))) throw notFound();
@@ -73,6 +65,7 @@ export class TrainersService {
       totalPages: Math.ceil(total / query.limit),
     };
   }
+  // Tạo hồ sơ PT: tài khoản phải đang hoạt động, đúng vai trò PT và chưa có hồ sơ.
   async create(actorId: string, input: CreateTrainerDto, clientKey: string) {
     const accountId = parseId(input.accountId);
     const specialty = normalizeSpecialty(input.specialty);
@@ -155,6 +148,7 @@ export class TrainersService {
       throw error;
     }
   }
+  // Sửa chuyên môn hoặc trạng thái. Còn lịch chưa kết thúc thì không cho ngừng PT.
   async update(
     actorId: string,
     id: string,
@@ -265,6 +259,7 @@ function parseId(value: string) {
     throw new ApplicationError(400, "INVALID_ID", "ID không hợp lệ");
   return new Types.ObjectId(value);
 }
+// Kiểm tra chuyên môn dài 1–255 ký tự và bỏ khoảng trắng hai đầu.
 function normalizeSpecialty(value: string) {
   if (
     typeof value !== "string" ||

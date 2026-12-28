@@ -1,8 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
-import { CancelOrderService } from "./cancel-order.service";
-import { OrdersRepository } from "./orders.repository";
-import { ServerClock } from "../../common/utils/business-date";
-import { ApplicationError } from "../../common/errors/application-error";
+// Tiến trình nền: cứ 5 giây tìm đơn hết hạn giữ hàng rồi nhờ CancelOrderService hủy.
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { CancelOrderService } from './cancel-order.service';
+import { OrdersRepository } from './orders.repository';
+import { ServerClock } from '../../common/utils/business-date';
+import { ApplicationError } from '../../common/errors/application-error';
 
 @Injectable()
 export class OrderExpiryWorker implements OnModuleDestroy {
@@ -28,6 +29,7 @@ export class OrderExpiryWorker implements OnModuleDestroy {
     clearInterval(this.timer);
     this.timer = undefined;
   }
+  // Mỗi nhịp chạy một lượt quét; lượt trước chưa xong thì bỏ qua, lỗi thì ghi log chứ không dừng backend.
   private async tick() {
     if (this.ticking) return;
     this.ticking = true;
@@ -39,6 +41,7 @@ export class OrderExpiryWorker implements OnModuleDestroy {
       this.ticking = false;
     }
   }
+  // Quét tối đa 50 đơn quá hạn giữ hàng và hủy từng đơn; đơn lỗi sẽ được thử lại sau.
   async runOnce() {
     const now = this.clock.now(),
       orders = this.repository.connection.db!.collection("orders");

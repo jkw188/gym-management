@@ -1,7 +1,8 @@
-import { ApplicationError } from "../../common/errors/application-error";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { Transaction } from "../payments/schemas/transaction.schema";
-import { Order, OrderItem } from "./order.schema";
+// Tầng nghiệp vụ – luật nhỏ dùng chung: kiểm tra đơn hợp lệ và lý do chưa được chuẩn bị/bàn giao.
+import { ApplicationError } from '../../common/errors/application-error';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { Transaction } from '../payments/schemas/transaction.schema';
+import { Order, OrderItem } from './order.schema';
 
 export const orderIntegrityError = () =>
   new ApplicationError(
@@ -84,6 +85,7 @@ export function assertOrderIntegrity(
     throw orderIntegrityError();
   }
 }
+// Trả lý do chưa được chuẩn bị hàng, hoặc null nếu làm được.
 export function prepareBlockedReason(
   order: Order,
   transaction: Transaction,
@@ -102,6 +104,7 @@ export function prepareBlockedReason(
   return null;
 }
 
+// Trả lý do chưa được bàn giao, hoặc null nếu làm được.
 export function fulfillBlockedReason(
   order: Order,
   transaction: Transaction,

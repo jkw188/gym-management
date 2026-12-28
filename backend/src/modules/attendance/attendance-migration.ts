@@ -1,8 +1,9 @@
-import { ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { AttendanceEventSchema, AttendanceSchema } from "./attendance.schema";
+// Lệnh bảo trì dữ liệu: kiểm tra dữ liệu chấm công cũ và tạo index cho collection chấm công.
+import { ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { AttendanceEventSchema, AttendanceSchema } from './attendance.schema';
 
 // Run in a maintenance window before enabling attendance writers. No hours or historical audit are fabricated.
 export async function ensureAttendanceIntegrity(

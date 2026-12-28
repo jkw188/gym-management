@@ -7,12 +7,13 @@
 //   - Nếu đã có payment SUCCEEDED + UNAPPLIED thì DỪNG, đối soát tay trước (index cũ sẽ không tạo được).
 //   - Tạo lại index cũ { transaction_id: 1 } unique, partial { status: 'SUCCEEDED' }, tên payments_succeeded_transaction_unique.
 //   - Triển khai lại code cũ. Field mới (allocation_status, verified_actor_type…) để nguyên, code cũ bỏ qua.
-import { Connection } from "mongoose";
-import { FINANCIAL_INDEXES, hasFinancialIndex } from "./financial-integrity";
+import { Connection } from 'mongoose';
+import { FINANCIAL_INDEXES, hasFinancialIndex } from './financial-integrity';
 
 const OLD_INDEX_NAME = "payments_succeeded_transaction_unique";
 const NEW_INDEX_NAME = "payments_applied_transaction_unique";
 
+// Nâng cấp dữ liệu khoản thu cũ cho thanh toán qua cổng. Gặp dữ liệu trùng thì dừng, không tự xóa.
 export async function migrateGatewayPayments(
   connection: Connection,
 ): Promise<void> {

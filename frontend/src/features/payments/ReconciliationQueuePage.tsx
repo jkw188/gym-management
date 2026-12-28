@@ -1,18 +1,14 @@
 // Tầng giao diện – trang: US-68 bước 9, /staff/payment-attempts – hàng đợi đối soát VNPay Sandbox của Staff/Admin.
 // Hiện attempt chưa rõ quá hạn/cần xử lý tay và case OPEN; nút "Đối soát" nhờ backend hỏi QUERYDR (TC16, TC18).
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ApiError } from "../../api/client";
-import { attemptStatusLabel, shortId } from "../../utils/labels";
-import { formatVnd } from "../../utils/money";
-import {
-  vnpayApi,
-  type ReconciliationItem,
-  type ReconciliationResult,
-} from "./vnpay.api";
-import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
-import { Icon } from "../../components/Icon";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ApiError } from '../../api/client';
+import { attemptStatusLabel, shortId } from '../../utils/labels';
+import { formatVnd } from '../../utils/money';
+import { vnpayApi, type ReconciliationItem, type ReconciliationResult } from './vnpay.api';
+import { LocalPuzzlerTable } from '../../components/LocalPuzzlerTable';
+import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
 
 // Nhãn tiếng Việt cho lý do mở case (spec mục 4).
 const CASE_LABELS: Record<string, string> = {
@@ -38,6 +34,7 @@ const RESULT_LABELS: Record<ReconciliationResult["result"], string> = {
   RECORDED: "Đã ghi nhận phản hồi từ VNPay.",
 };
 
+// Trang các lần trả VNPAY chưa rõ kết quả, để nhân viên đối soát.
 export function ReconciliationQueuePage() {
   const [items, setItems] = useState<ReconciliationItem[] | null>(null);
   const [search, setSearch] = useState("");

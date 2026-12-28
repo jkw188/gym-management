@@ -1,16 +1,11 @@
-import { useRef, useState, type FormEvent } from "react";
-import { ApiError } from "../../api/client";
-import { Icon } from "../../components/Icon";
-import {
-  membersApi,
-  type LinkCandidate,
-  type LinkInput,
-  type LinkResult,
-  type Member,
-  type MemberOperation,
-} from "./members.api";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện: liên kết hồ sơ hội viên với tài khoản đăng nhập.
+import { useRef, useState, type FormEvent } from 'react';
+import { ApiError } from '../../api/client';
+import { Icon } from '../../components/Icon';
+import { membersApi, type LinkCandidate, type LinkInput, type LinkResult, type Member, type MemberOperation } from './members.api';
+import { localPhone } from '../../utils/phone';
 
+// Ghép câu lỗi chung với lỗi từng ô thành một câu để hiển thị.
 export function memberErrorMessage(cause: unknown) {
   const message =
     cause instanceof Error ? cause.message : "Không thể thực hiện thao tác";
@@ -31,6 +26,7 @@ export function isMemberOutcomeUnknown(cause: unknown) {
   );
 }
 
+// Khi mất mạng lúc gửi: hỏi server lệnh có khóa này đã làm xong chưa, tránh gửi trùng.
 export async function recoverMemberOperation(
   operation: MemberOperation,
   key: string,
@@ -49,6 +45,7 @@ export async function recoverMemberOperation(
   }
 }
 
+// Tìm tài khoản theo số điện thoại rồi liên kết với hồ sơ hội viên.
 export function MemberAccountLink({
   member,
   onLinked,

@@ -1,12 +1,13 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { literalSearch } from "../../common/utils/literal-search";
-import { AdminSessionQueryDto } from "./admin-public-sessions.dto";
-import { SessionDraft } from "./public-session.policy";
-import { PublicSession } from "./schemas/public-session.schema";
-import { PublicSessionEvent } from "./schemas/public-session-event.schema";
+// Tầng dữ liệu: đọc/ghi lớp tập, tìm lịch trùng và ghi lịch sử thay đổi lớp.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { literalSearch } from '../../common/utils/literal-search';
+import { AdminSessionQueryDto } from './admin-public-sessions.dto';
+import { SessionDraft } from './public-session.policy';
+import { PublicSession } from './schemas/public-session.schema';
+import { PublicSessionEvent } from './schemas/public-session-event.schema';
 
 @Injectable()
 export class AdminPublicSessionsRepository {
@@ -18,6 +19,7 @@ export class AdminPublicSessionsRepository {
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
+  // Danh sách lớp theo khoảng ngày và bộ lọc, có chia trang.
   async list(query: AdminSessionQueryDto, range: { from: Date; to: Date }) {
     const text = literalSearch(query.q);
     const id = query.q?.trim() ?? "";
@@ -60,6 +62,7 @@ export class AdminPublicSessionsRepository {
       .lean()
       .exec();
   }
+  // PT có được dạy không: hồ sơ, tài khoản đang hoạt động và đúng vai trò PT.
   async eligibleTrainer(id: Types.ObjectId, session?: ClientSession) {
     const trainer = await this.connection
       .db!.collection("trainers")
@@ -75,6 +78,7 @@ export class AdminPublicSessionsRepository {
         .findOne({ _id: account.role_id, code: "TRAINER" }, { session })),
     );
   }
+  // Tìm lịch PT bị trùng giờ: lớp khác hoặc buổi PT riêng.
   async conflicts(
     trainerId: Types.ObjectId,
     startAt: Date,
@@ -107,6 +111,7 @@ export class AdminPublicSessionsRepository {
       ...(booking ? ["BOOKING_CONFLICT"] : []),
     ];
   }
+  // Lưu lớp mới ở trạng thái nháp.
   async insert(
     draft: SessionDraft,
     actor: Types.ObjectId,
@@ -129,6 +134,7 @@ export class AdminPublicSessionsRepository {
     );
     return row.toObject();
   }
+  // Sửa lớp, chỉ khi version và trạng thái chưa bị người khác đổi.
   change(
     current: PublicSession,
     changes: Partial<PublicSession>,
@@ -157,6 +163,7 @@ export class AdminPublicSessionsRepository {
     await this.events.create([event], { session });
   }
 }
+// Đổi dữ liệu lớp sang tên field trong database.
 export function draftFields(draft: SessionDraft) {
   return {
     title: draft.title,

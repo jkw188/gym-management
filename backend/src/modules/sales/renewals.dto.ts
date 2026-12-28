@@ -1,5 +1,6 @@
-import { ApiProperty } from "@nestjs/swagger";
-import { IsInt, IsMongoId, Max, Min } from "class-validator";
+// Tầng kiểm tra dữ liệu: dữ liệu gia hạn gói và khuôn kết quả xem trước.
+import { ApiProperty } from '@nestjs/swagger';
+import { IsInt, IsMongoId, Max, Min } from 'class-validator';
 
 export class RenewalDto {
   @ApiProperty() @IsMongoId() memberId!: string;

@@ -1,15 +1,6 @@
-import {
-  IsDateString,
-  IsIn,
-  IsInt,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-} from "class-validator";
-import { ApiProperty } from "@nestjs/swagger";
+// Tầng kiểm tra dữ liệu: nội dung tài liệu kiến thức Admin gửi lên.
+import { IsDateString, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateKnowledgeDto {
   @ApiProperty() @Matches(/^[a-z0-9][a-z0-9-]{2,79}$/) sourceId!: string;

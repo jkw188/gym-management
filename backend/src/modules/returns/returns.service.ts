@@ -1,39 +1,25 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Filter } from "mongodb";
-import { Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  ServerClock,
-  addCalendarDays,
-  assertBusinessDate,
-} from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { fromVndDecimal, toVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { InventoryWriter } from "../inventory/inventory-writer";
-import { NotificationsService } from "../notifications/notifications.service";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { OrdersRepository } from "../orders/orders.repository";
-import {
-  assertOrderIntegrity,
-  orderConflict,
-  orderIntegrityError,
-} from "../orders/order.policy";
-import { Payment } from "../payments/schemas/payment.schema";
-import { Refund, RefundSchema } from "../refunds/refund.schema";
-import {
-  refundAmount,
-  refundBudget,
-  refundIntegrityError,
-} from "../refunds/refund-integrity";
-import { assertReturnWindow, returnDeadline } from "./return.policy";
-import { RETURN_MODELS, ReturnDocument, ReturnItem } from "./return.schema";
-import { ReceiveReturnDto, ReturnQueryDto } from "./returns.dto";
+// Tầng nghiệp vụ: luật nhận hàng trả, tạo khoản hoàn tiền và xem phiếu trả.
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Filter } from 'mongodb';
+import { Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock, addCalendarDays, assertBusinessDate } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { fromVndDecimal, toVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { InventoryWriter } from '../inventory/inventory-writer';
+import { NotificationsService } from '../notifications/notifications.service';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { OrdersRepository } from '../orders/orders.repository';
+import { assertOrderIntegrity, orderConflict, orderIntegrityError } from '../orders/order.policy';
+import { Payment } from '../payments/schemas/payment.schema';
+import { Refund, RefundSchema } from '../refunds/refund.schema';
+import { refundAmount, refundBudget, refundIntegrityError } from '../refunds/refund-integrity';
+import { assertReturnWindow, returnDeadline } from './return.policy';
+import { RETURN_MODELS, ReturnDocument, ReturnItem } from './return.schema';
+import { ReceiveReturnDto, ReturnQueryDto } from './returns.dto';
 
 @Injectable()
 export class ReturnsService {
@@ -50,6 +36,7 @@ export class ReturnsService {
     @InjectModel("Refund") private readonly refunds: Model<Refund>,
   ) {}
 
+  // Nhận hàng trả: kiểm tra đơn và số lượng, lập phiếu trả và tạo khoản phải hoàn trong một transaction.
   async receive(
     actorId: string,
     id: string,
@@ -363,6 +350,7 @@ export class ReturnsService {
     );
   }
 
+  // Cho biết đơn có trả được không, và mỗi dòng hàng còn trả được bao nhiêu.
   async eligibility(id: string) {
     const target = new Types.ObjectId(validateObjectId(id));
     return this.transactions.run(async (session) => {
@@ -407,6 +395,7 @@ export class ReturnsService {
       };
     });
   }
+  // Danh sách phiếu trả trong khoảng ngày, mặc định 30 ngày gần nhất.
   async list(query: ReturnQueryDto) {
     const to = assertBusinessDate(query.toDate ?? this.clock.today()),
       from = assertBusinessDate(query.fromDate ?? addCalendarDays(to, -29));
@@ -447,6 +436,7 @@ export class ReturnsService {
       };
     });
   }
+  // Chi tiết phiếu trả kèm các dòng hàng.
   async detail(id: string) {
     const target = new Types.ObjectId(validateObjectId(id));
     return this.transactions.run(async (session) => {
@@ -481,6 +471,7 @@ export class ReturnsService {
       };
     });
   }
+  // Đổi phiếu trả thành dữ liệu trả về, kèm số tiền phải hoàn và đã hoàn.
   private async map(row: ReturnDocument, session: ClientSession) {
     const refunds = await this.repository.connection
       .db!.collection<Refund>("refunds")

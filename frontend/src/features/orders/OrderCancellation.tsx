@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { apiClient, ApiError } from "../../api/client";
-import {
-  cancellationApi,
-  type CancelResult,
-  type LateReceiptResult,
-  type OrderCommand,
-} from "./order-cancellation.api";
-import { formatVnd } from "../../utils/money";
-import { orderMoney } from "./orders.api";
-import { Icon } from "../../components/Icon";
+// Tầng giao diện: hộp hủy đơn hàng, dùng chung cho hội viên và nhân viên.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { apiClient, ApiError } from '../../api/client';
+import { cancellationApi, type CancelResult, type LateReceiptResult, type OrderCommand } from './order-cancellation.api';
+import { formatVnd } from '../../utils/money';
+import { orderMoney } from './orders.api';
+import { Icon } from '../../components/Icon';
 
 type Target = {
   id: string;
@@ -19,6 +15,7 @@ type Target = {
   reservationState: string;
   refunds: { id: string; status: string; amount: string }[];
 };
+// Đọc lại lệnh chưa rõ kết quả đã lưu trong trình duyệt; dữ liệu sai khuôn thì bỏ qua.
 function recover(storageKey: string, own: boolean): OrderCommand | null {
   try {
     const value = JSON.parse(

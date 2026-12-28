@@ -1,6 +1,6 @@
 // Tầng dữ liệu (US-41 bước 1, dùng chung US-42–45/53): cấu trúc collection orders, order_items, order_events và index.
 // Đơn lưu snapshot sản phẩm/giá/người nhận tại lúc tạo, không có field vận chuyển trong S06.
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export const ORDER_STATUSES = [
   "PENDING",

@@ -11,11 +11,7 @@ import { PasswordService } from "../src/common/security/password.service";
 import { LoginLimiter } from "../src/modules/auth/login-limiter.service";
 import { AuthSession } from "../src/modules/auth/schemas/auth-session.schema";
 import { Account } from "../src/modules/users/schemas/account.schema";
-import {
-  Role,
-  ROLE_CODES,
-  RoleCode,
-} from "../src/modules/users/schemas/role.schema";
+import { Role, ROLE_CODES, RoleCode } from "../src/modules/users/schemas/role.schema";
 import { UsersRepository } from "../src/modules/users/users.repository";
 
 const origin = "http://localhost:5173";

@@ -1,3 +1,4 @@
+// Tầng giao diện – trang: đăng nhập.
 import { useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { ApiError, SESSION_EXPIRED } from "../../api/client";
@@ -7,6 +8,7 @@ import { resolveReturnTo } from "./auth.routes";
 import { Icon } from "../../components/Icon";
 import { retryMessage } from "../../utils/retry-message";
 
+// Form đăng nhập bằng số điện thoại và mật khẩu.
 export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
   const auth = useAuth();
   const [params] = useSearchParams();

@@ -1,37 +1,28 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useViewportList } from "../../components/useViewportList";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ApiError, apiClient } from "../../api/client";
-import { useAuth } from "../auth/AuthProvider";
-import { roleNames } from "../auth/auth.routes";
-import type { RoleCode } from "../auth/auth.types";
-import { UserForm } from "./UserForm";
-import { AccountStatusDialog } from "./AccountStatusDialog";
-import { AccountRoleDialog } from "./AccountRoleDialog";
-import {
-  usersApi,
-  type UserAccount,
-  type UserRole,
-  type UsersPage as PageData,
-  type UsersQuery,
-} from "./users.api";
-import { Icon } from "../../components/Icon";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện – trang: danh sách tài khoản.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useViewportList } from '../../components/useViewportList';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ApiError, apiClient } from '../../api/client';
+import { useAuth } from '../auth/AuthProvider';
+import { roleNames } from '../auth/auth.routes';
+import type { RoleCode } from '../auth/auth.types';
+import { UserForm } from './UserForm';
+import { AccountStatusDialog } from './AccountStatusDialog';
+import { AccountRoleDialog } from './AccountRoleDialog';
+import { usersApi, type UserAccount, type UserRole, type UsersPage as PageData, type UsersQuery } from './users.api';
+import { Icon } from '../../components/Icon';
+import { localPhone } from '../../utils/phone';
 
 type Editor =
   | { mode: "create" }
   | { mode: "edit"; id: string; account?: UserAccount; error?: string };
 
+// Trang danh sách tài khoản, có tìm kiếm, lọc và các hộp thao tác.
 export function UsersPage() {
   const { user } = useAuth();
   const navigate = useNavigate();

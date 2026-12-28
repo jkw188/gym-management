@@ -1,35 +1,21 @@
-import { useEffect, useRef, useState } from "react";
-import { useViewportList } from "../../components/useViewportList";
-import { Icon } from "../../components/Icon";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { apiClient, ApiError } from "../../api/client";
-import {
-  membersApi,
-  type MemberListItem,
-  type MemberPage,
-} from "../members/members.api";
-import { OrderCancellation } from "../orders/OrderCancellation";
-import { OrderFulfillment } from "../orders/OrderFulfillment";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import {
-  ordersApi,
-  orderDate,
-  orderMoney,
-  type OrderDetail,
-} from "../orders/orders.api";
-import { InvoiceDetails } from "../payments/InvoiceDetails";
-import { PaymentReviewForm } from "../payments/PaymentReviewForm";
-import { paymentsApi } from "../payments/payments.api";
-import {
-  posApi,
-  type PosCreated,
-  type PosInput,
-  type PosProduct,
-  type PosQuote,
-} from "./pos.api";
-import { localPhone } from "../../utils/phone";
+// Tầng giao diện – trang: bán hàng tại quầy.
+import { useEffect, useRef, useState } from 'react';
+import { useViewportList } from '../../components/useViewportList';
+import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { apiClient, ApiError } from '../../api/client';
+import { membersApi, type MemberListItem, type MemberPage } from '../members/members.api';
+import { OrderCancellation } from '../orders/OrderCancellation';
+import { OrderFulfillment } from '../orders/OrderFulfillment';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { ordersApi, orderDate, orderMoney, type OrderDetail } from '../orders/orders.api';
+import { InvoiceDetails } from '../payments/InvoiceDetails';
+import { PaymentReviewForm } from '../payments/PaymentReviewForm';
+import { paymentsApi } from '../payments/payments.api';
+import { posApi, type PosCreated, type PosInput, type PosProduct, type PosQuote } from './pos.api';
+import { localPhone } from '../../utils/phone';
 
 type Recovery = { key: string } | { orderId: string };
 const message = (cause: unknown) =>
@@ -39,6 +25,7 @@ const methodLabels: Record<"CASH" | "TRANSFER", string> = {
   TRANSFER: "Chuyển khoản",
 };
 
+// Đọc lại đơn đang làm dở hoặc chưa rõ kết quả đã lưu trong trình duyệt.
 function recover(storageKey: string): Recovery | null {
   try {
     const value = JSON.parse(
@@ -104,6 +91,7 @@ function QuantityInput({
   );
 }
 
+// Trang bán tại quầy: chọn hàng, chọn khách, tính tiền, tạo đơn, thu tiền và bàn giao.
 export function PosPage() {
   const storageKey = `pos:${apiClient.getSnapshot().user?.id ?? "session"}`;
   const [recovery, setRecovery] = useState(() => recover(storageKey));

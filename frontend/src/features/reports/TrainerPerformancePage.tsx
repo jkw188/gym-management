@@ -1,46 +1,21 @@
-import { formatDay } from "../../utils/day";
-import { shortId } from "../../utils/labels";
-import { FilterBar } from "../../components/FilterBar";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { ReportMetrics } from "./ReportMetrics";
-import { Link } from "react-router-dom";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { ApiError, apiClient } from "../../api/client";
-import { formatAsOf } from "../pt-bookings/pt-booking-format";
-import type {
-  AttendanceSource,
-  BookingSource,
-} from "../trainer-activity/trainer-activity.api";
-import type { AdminReview } from "../trainer-reviews/admin-trainer-reviews.api";
-import {
-  trainerPerformanceApi,
-  type PerformanceDetail,
-  type PerformanceFilter,
-  type PerformanceList,
-  type PerformanceMetrics,
-  type PerformancePage,
-  type PerformanceSource,
-  type SourceKind,
-  type SourcePages,
-} from "./trainer-performance.api";
+// Tầng giao diện – trang: báo cáo hiệu suất PT.
+import { formatDay } from '../../utils/day';
+import { shortId } from '../../utils/labels';
+import { FilterBar } from '../../components/FilterBar';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { ReportMetrics } from './ReportMetrics';
+import { Link } from 'react-router-dom';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { ApiError, apiClient } from '../../api/client';
+import { formatAsOf } from '../pt-bookings/pt-booking-format';
+import type { AttendanceSource, BookingSource } from '../trainer-activity/trainer-activity.api';
+import type { AdminReview } from '../trainer-reviews/admin-trainer-reviews.api';
+import { trainerPerformanceApi, type PerformanceDetail, type PerformanceFilter, type PerformanceList, type PerformanceMetrics, type PerformancePage, type PerformanceSource, type SourceKind, type SourcePages } from './trainer-performance.api';
 
 const INITIAL: PerformanceFilter = {
   trainerId: "",
@@ -70,6 +45,7 @@ const errorText = (e: unknown) =>
   e instanceof ApiError
     ? e.message
     : "Không tải được dữ liệu. Vui lòng thử lại.";
+// Hiện tỉ lệ giờ dạy trên giờ ca; rê chuột vào để xem cách tính.
 function Rate({ value }: { value: PerformanceMetrics }) {
   return (
     <span
@@ -83,6 +59,7 @@ function Rate({ value }: { value: PerformanceMetrics }) {
     </span>
   );
 }
+// Cảnh báo khi dữ liệu nguồn chưa đủ hoặc có bản ghi sai.
 function QualityBanner({
   value,
 }: {
@@ -168,6 +145,7 @@ const trainerStatusLabel = (status: string | null) =>
       : "Mồ côi";
 const trainerStatusTone = (status: string | null) =>
   status === "ACTIVE" ? "good" : status === "INACTIVE" ? "neutral" : "warn";
+// Nút chuyển trang cho các bảng của trang này.
 function Pagination({
   value,
   change,
@@ -184,6 +162,7 @@ function Pagination({
     />
   );
 }
+// Vỏ ngoài: chỉ hiện báo cáo khi đã đăng nhập.
 export function TrainerPerformancePage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   return (
@@ -197,6 +176,7 @@ export function TrainerPerformancePage() {
     </section>
   );
 }
+// Nội dung báo cáo hiệu suất: bộ lọc, bảng PT và chi tiết từng PT.
 function PerformanceContent() {
   const [form, setForm] = useState(INITIAL),
     [filter, setFilter] = useState(INITIAL);
@@ -870,6 +850,7 @@ function PerformanceContent() {
     </>
   );
 }
+// Hiện dữ liệu gốc (chấm công, buổi PT hoặc đánh giá) để đối chiếu với con số báo cáo.
 function SourceAudit({
   value,
 }: {

@@ -1,9 +1,10 @@
-import { Connection } from "mongoose";
-import { overlaps } from "../scheduling/interval.policy";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import { sessionDraft } from "./public-session.policy";
-import { PublicSessionSchema } from "./schemas/public-session.schema";
-import { PublicSessionEventSchema } from "./schemas/public-session-event.schema";
+// Lệnh bảo trì dữ liệu: kiểm tra lớp tập cũ và tạo index cần thiết.
+import { Connection } from 'mongoose';
+import { overlaps } from '../scheduling/interval.policy';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { sessionDraft } from './public-session.policy';
+import { PublicSessionSchema } from './schemas/public-session.schema';
+import { PublicSessionEventSchema } from './schemas/public-session-event.schema';
 
 // Chạy khi dừng writers. Kiểm toàn bộ trước khi backfill, không đoán actor/timestamp hoặc sửa lịch xung đột.
 export async function ensurePublicSessionsIntegrity(connection: Connection) {

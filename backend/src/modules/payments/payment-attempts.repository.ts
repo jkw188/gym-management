@@ -1,15 +1,10 @@
 // Tầng dữ liệu – US-68 bước 4–5, 7: nơi duy nhất đọc/ghi collection payment_attempts (lần mở cổng VNPAY).
 // Bước 7: tìm attempt tới hạn QUERYDR (worker), giữ lượt hỏi giữa nhiều instance, hàng đợi đối soát của Staff.
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Model, Types } from "mongoose";
-import {
-  AttemptStatus,
-  OPEN_ATTEMPT_STATUSES,
-  PaymentAttempt,
-  ReconciliationState,
-} from "./schemas/payment-attempt.schema";
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Model, Types } from 'mongoose';
+import { AttemptStatus, OPEN_ATTEMPT_STATUSES, PaymentAttempt, ReconciliationState } from './schemas/payment-attempt.schema';
 
 // Kết quả cổng ghi lên attempt (bước 5).
 export interface AttemptOutcomeUpdate {

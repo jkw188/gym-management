@@ -2,27 +2,17 @@
 // Nút "Xác nhận đã dạy" chỉ hiện theo permittedActions của server; giờ, quyền và quota do server kiểm, trang không tự tính.
 import { WorkspacePills } from "../../components/WorkspacePills";
 import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
-import { FilterBar } from "../../components/FilterBar";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import {
-  addDays,
-  formatAsOf,
-  formatDate,
-  formatRange,
-  todayInVietnam,
-} from "./pt-booking-format";
-import {
-  ptBookingsApi,
-  type PtBookingStatus,
-  type TrainerBooking,
-} from "./pt-bookings.api";
-import { dateRangeError, recentRange, showDay } from "./trainer-range";
-import { Icon } from "../../components/Icon";
+import { FilterBar } from '../../components/FilterBar';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { addDays, formatAsOf, formatDate, formatRange, todayInVietnam } from './pt-booking-format';
+import { ptBookingsApi, type PtBookingStatus, type TrainerBooking } from './pt-bookings.api';
+import { dateRangeError, recentRange, showDay } from './trainer-range';
+import { Icon } from '../../components/Icon';
 
 // US-64-TC15: nhãn trạng thái của trang PT (spec dùng "hoàn tất" cho buổi PT đã xác nhận).
 const TRAINER_STATUS_LABELS: Record<PtBookingStatus, string> = {
@@ -48,6 +38,7 @@ const errorMessage = (error: unknown, fallback: string) =>
 // Chỉ một thông báo kết quả tại một thời điểm: thành công (role="status") hoặc lỗi (role="alert").
 type Notice = { kind: "success" | "error"; text: string } | null;
 
+// Trang buổi dạy của PT: xem lịch và xác nhận buổi đã dạy.
 export function TrainerBookingsPage() {
   // Mở từ dòng nhắc ở trang chủ PT (?view=to-confirm) thì lọc sẵn buổi chờ xác nhận trong 31 ngày gần nhất.
   const [searchParams] = useSearchParams();

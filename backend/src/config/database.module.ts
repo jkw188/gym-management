@@ -1,7 +1,8 @@
-import { Module } from "@nestjs/common";
-import { ConfigModule, ConfigService } from "@nestjs/config";
-import { MongooseModule } from "@nestjs/mongoose";
-import * as os from "node:os";
+// Cấu hình NestJS: kết nối MongoDB qua Mongoose.
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { MongooseModule } from '@nestjs/mongoose';
+import * as os from 'node:os';
 
 @Module({
   imports: [

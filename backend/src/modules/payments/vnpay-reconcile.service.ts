@@ -1,23 +1,20 @@
 // Tầng nghiệp vụ – US-68 bước 7: đối soát một attempt VNPAY bằng QUERYDR rồi đưa kết quả vào CHUNG hàm
 // GatewayCallbackService (spec F05). Ba nơi dùng: Staff bấm reconcile, Return URL, worker đối soát định kỳ.
 // Gọi cổng NGOÀI MongoDB transaction; chỉ phần ghi kết quả chạy trong transaction (spec mục 5).
-import { Injectable, Logger } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { IdempotencyService } from "../operations/idempotency.service";
-import {
-  GatewayCallbackService,
-  isDuplicateReference,
-} from "./gateway-callback.service";
-import { CallbackResult, GatewayReceipt } from "./gateway-callback.types";
-import { PaymentAttemptsRepository } from "./payment-attempts.repository";
-import { PaymentAttempt } from "./schemas/payment-attempt.schema";
-import { VnpayConfig } from "./vnpay.config";
-import { VnpayQuerydrClient } from "./vnpay-querydr.client";
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { GatewayCallbackService, isDuplicateReference } from './gateway-callback.service';
+import { CallbackResult, GatewayReceipt } from './gateway-callback.types';
+import { PaymentAttemptsRepository } from './payment-attempts.repository';
+import { PaymentAttempt } from './schemas/payment-attempt.schema';
+import { VnpayConfig } from './vnpay.config';
+import { VnpayQuerydrClient } from './vnpay-querydr.client';
 
 // NO_ANSWER: cổng không cho kết quả dùng được (lỗi mạng, timeout, sai chữ ký, 91/99…) → attempt vẫn chờ đối soát.
 export type ReconcileResult = CallbackResult | "NO_ANSWER";
@@ -150,6 +147,7 @@ export class VnpayReconcileService {
   }
 }
 
+// Kiểm tra mã đúng 24 ký tự hex rồi đổi thành ObjectId.
 export function parseAttemptId(id: string) {
   if (!/^[a-f0-9]{24}$/i.test(id))
     throw new ApplicationError(

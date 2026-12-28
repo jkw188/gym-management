@@ -1,11 +1,8 @@
 // Tầng nghiệp vụ (US-25 bước 1–2): luật chuyển trạng thái ca làm việc, không đọc/ghi DB.
 // Công bố SCHEDULED→CONFIRMED, hủy ca trước giờ bắt đầu, và ca nào mới mở slot nhận booking.
-import { Injectable } from "@nestjs/common";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { ShiftStatus } from "./shifts.types";
+import { Injectable } from '@nestjs/common';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { ShiftStatus } from './shifts.types';
 
 // Lý do hủy sau khi trim phải dài 10–500 ký tự (US-25-F02).
 const MIN_REASON_LENGTH = 10;

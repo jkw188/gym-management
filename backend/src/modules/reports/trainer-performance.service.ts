@@ -1,18 +1,13 @@
-import { Injectable } from "@nestjs/common";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { reportRange } from "./report-interval";
-import {
-  TrainerPerformanceDetailDto,
-  TrainerPerformanceListDto,
-  TrainerPerformanceRangeDto,
-} from "./trainer-performance.dto";
-import { resolveTrainerPerformance } from "./trainer-performance.metrics";
-import { TrainerPerformanceRepository } from "./trainer-performance.repository";
+// Tầng nghiệp vụ: ghép dữ liệu và phần tính toán thành báo cáo hiệu suất PT.
+import { Injectable } from '@nestjs/common';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { reportRange } from './report-interval';
+import { TrainerPerformanceDetailDto, TrainerPerformanceListDto, TrainerPerformanceRangeDto } from './trainer-performance.dto';
+import { resolveTrainerPerformance } from './trainer-performance.metrics';
+import { TrainerPerformanceRepository } from './trainer-performance.repository';
 
+// Cắt một trang từ danh sách đã có đủ.
 function page<T>(rows: T[], current: number, limit: number) {
   return {
     items: rows.slice((current - 1) * limit, current * limit),
@@ -28,6 +23,7 @@ export class TrainerPerformanceService {
     private readonly repository: TrainerPerformanceRepository,
     private readonly clock: ServerClock,
   ) {}
+  // Phần chung: tính kỳ, đọc dữ liệu, tính chỉ số rồi lấy phần cần dùng qua select.
   private read<T>(
     query: TrainerPerformanceRangeDto,
     trainerId: string | undefined,
@@ -52,6 +48,7 @@ export class TrainerPerformanceService {
       };
     });
   }
+  // Bảng hiệu suất PT. Tìm kiếm chỉ lọc dòng trong bảng, không đổi số tổng.
   list(query: TrainerPerformanceListDto) {
     this.checkPage(query.page, query.limit);
     return this.read(query, query.trainerId, (result) => {
@@ -79,6 +76,7 @@ export class TrainerPerformanceService {
       };
     });
   }
+  // Chi tiết một PT kèm từng trang dữ liệu nguồn.
   detail(id: string, query: TrainerPerformanceDetailDto) {
     for (const current of [
       query.shiftPage,

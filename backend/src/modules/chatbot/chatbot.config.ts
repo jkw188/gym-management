@@ -1,10 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { ApplicationError } from "../../common/errors/application-error";
+// Cấu hình chatbot: đọc biến môi trường (bật/tắt, khóa API, giới hạn chi phí).
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ApplicationError } from '../../common/errors/application-error';
 
 @Injectable()
 export class ChatbotConfig {
   constructor(private readonly config: ConfigService) {}
+  // Đọc một biến cấu hình dạng số và kiểm tra nằm trong khoảng cho phép.
   private number(
     key: string,
     fallback: number,
@@ -80,6 +82,7 @@ export class ChatbotConfig {
     return this.vectorIndex ? "mongodb" : "exact";
   }
 
+  // Báo lỗi nếu AI đang tắt hoặc thiếu khóa, thiếu ngân sách.
   requireProvider() {
     if (
       !this.enabled ||

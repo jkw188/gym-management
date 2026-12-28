@@ -1,15 +1,9 @@
 // Tầng kiểm tra dữ liệu (US-27 bước 1): query của GET /api/me/pt-trainers và /api/me/pt-trainers/:id/availability.
 // ValidationPipe toàn cục bật forbidNonWhitelisted nên memberId, accountId hay field lạ đều bị 400.
 // Ngày có thật và khoảng tối đa 31 ngày do ShiftIntervalService.vietnamDateRange kiểm.
-import { ApiPropertyOptional } from "@nestjs/swagger";
-import {
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-} from "class-validator";
-import { MeListQueryDto } from "../memberships/me-memberships.dto";
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsMongoId, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { MeListQueryDto } from '../memberships/me-memberships.dto';
 
 // Ngày Việt Nam dạng YYYY-MM-DD.
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;

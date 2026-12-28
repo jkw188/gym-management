@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: sản phẩm, tính tiền trước và tạo đơn tại quầy.
+import { apiClient } from '../../api/client';
 export interface PosProduct {
   id: string;
   sku: string;
@@ -39,6 +40,7 @@ export interface PosCreated {
   transactionStatus: string;
   version: number;
 }
+// Gửi POST; có key thì kèm Idempotency-Key để gửi lại không tạo trùng.
 const post = <T>(path: string, input: unknown, key?: string) =>
   apiClient.request<T>(path, {
     method: "POST",

@@ -34,6 +34,7 @@ export class PasswordResetsRepository implements OnModuleInit {
     private readonly transactions: TransactionRunner,
   ) {}
 
+  // Chạy khi backend khởi động: kiểm tra database có hỗ trợ transaction, vì đặt lại mật khẩu cần transaction.
   async onModuleInit(): Promise<void> {
     // MongoDB chỉ có transaction khi chạy replica set (có setName) hoặc qua mongos (msg = 'isdbgrid').
     const hello = await this.connection.db!.admin().command({ hello: 1 });
@@ -130,6 +131,7 @@ export class PasswordResetsRepository implements OnModuleInit {
       .exec();
   }
 
+  // Lưu một yêu cầu đặt lại mật khẩu, chỉ lưu bản băm của mã.
   async create(input: NewPasswordReset, session: ClientSession): Promise<void> {
     await this.resets.create(
       [

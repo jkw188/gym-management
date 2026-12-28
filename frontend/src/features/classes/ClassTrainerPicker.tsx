@@ -1,10 +1,8 @@
-import { useEffect, useId, useState } from "react";
-import {
-  trainersApi,
-  type TrainerPage,
-  type TrainerSummary,
-} from "../trainers/trainers.api";
+// Tầng giao diện: ô chọn PT phụ trách lớp tập.
+import { useEffect, useId, useState } from 'react';
+import { trainersApi, type TrainerPage, type TrainerSummary } from '../trainers/trainers.api';
 
+// Ô tìm và chọn PT; trả mã PT đã chọn ra ngoài qua onChange.
 export function ClassTrainerPicker({
   value,
   name,

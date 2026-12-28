@@ -1,9 +1,7 @@
-import { apiClient } from "../../api/client";
-import type { ShiftStatus } from "../shifts/shifts.api";
-import type {
-  ActivityShift,
-  AttendanceSource,
-} from "../trainer-activity/trainer-activity.api";
+// Tầng giao diện – gọi API: chấm công ca dạy và tra lại kết quả thao tác.
+import { apiClient } from '../../api/client';
+import type { ShiftStatus } from '../shifts/shifts.api';
+import type { ActivityShift, AttendanceSource } from '../trainer-activity/trainer-activity.api';
 
 export type AttendanceCommand =
   "ATTENDANCE_CHECK_IN" | "ATTENDANCE_CHECK_OUT" | "ATTENDANCE_CORRECT";

@@ -1,6 +1,6 @@
 // Tầng dữ liệu (US-40 bước 1): cấu trúc collection cart_states – version chung của toàn giỏ, một document mỗi Member.
 // _id chính là member_id; chỉ tạo khi mutation đầu tiên thành công, GET khi chưa có state coi như version 0 (US-40-C01).
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export interface CartState {
   _id: Types.ObjectId;

@@ -1,12 +1,7 @@
-import { apiClient } from "../../api/client";
-import {
-  stockReceiptsApi,
-  type Receipt,
-  type ReceiptSummary,
-  type PostedReceipt,
-  type StockPage,
-} from "./stock-receipts.api";
-import type { StockIssueAudit } from "./stock-issues.api";
+// Tầng giao diện – gọi API: phiếu điều chỉnh kho.
+import { apiClient } from '../../api/client';
+import { stockReceiptsApi, type Receipt, type ReceiptSummary, type PostedReceipt, type StockPage } from './stock-receipts.api';
+import type { StockIssueAudit } from './stock-issues.api';
 export type AdjustmentOperation =
   "STOCK_ADJUST_CREATE" | "STOCK_ADJUST_UPDATE" | "STOCK_ADJUST_POST";
 export interface AdjustmentItem extends Omit<

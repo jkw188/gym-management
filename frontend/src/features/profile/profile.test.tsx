@@ -5,11 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ApiError, apiClient } from "../../api/client";
 import { resolveReturnTo } from "../auth/auth.routes";
 import { ProfilePage } from "./ProfilePage";
-import {
-  profileApi,
-  type Profile,
-  type UpdateProfileResult,
-} from "./profile.api";
+import { profileApi, type Profile, type UpdateProfileResult } from "./profile.api";
 
 const profile: Profile = {
   id: "b".repeat(24),

@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef } from "react";
+// Tầng giao diện – thành phần dùng chung: hàng nút chọn một, có nền trượt tới nút đang chọn.
+import { useLayoutEffect, useRef } from 'react';
 
+// Hàng nút để chọn một trong nhiều lựa chọn, ví dụ các tab của trang.
 export function WorkspacePills<Value extends string>({
   label,
   options,

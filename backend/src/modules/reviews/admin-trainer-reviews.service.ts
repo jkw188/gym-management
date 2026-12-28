@@ -1,26 +1,15 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { Types } from "mongoose";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import {
-  AdminTrainerReviewDto,
-  AdminTrainerReviewPageDto,
-  AdminTrainerReviewsQueryDto,
-  AdminTrainerSummaryPageDto,
-  ReviewMetricsDto,
-} from "./admin-trainer-reviews.dto";
-import {
-  AdminReviewRow,
-  AdminTrainerReviewsRepository,
-  ReviewGroup,
-} from "./admin-trainer-reviews.repository";
-import { toTrainerReviewView } from "./review.mapper";
-import { reviewPeriod } from "./review-period";
+// Tầng nghiệp vụ (chỉ đọc): tổng hợp điểm và danh sách đánh giá PT cho Admin.
+import { Injectable, Logger } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { AdminTrainerReviewDto, AdminTrainerReviewPageDto, AdminTrainerReviewsQueryDto, AdminTrainerSummaryPageDto, ReviewMetricsDto } from './admin-trainer-reviews.dto';
+import { AdminReviewRow, AdminTrainerReviewsRepository, ReviewGroup } from './admin-trainer-reviews.repository';
+import { toTrainerReviewView } from './review.mapper';
+import { reviewPeriod } from './review-period';
 
+// Tính điểm trung bình và số lượt từng mức sao; chưa có đánh giá thì trung bình là null.
 const metrics = (row?: ReviewGroup): ReviewMetricsDto => ({
   reviewCount: row?.reviewCount ?? 0,
   ratingSum: row?.ratingSum ?? 0,
@@ -65,6 +54,7 @@ export class AdminTrainerReviewsService {
     query: AdminTrainerReviewsQueryDto,
     summary: false,
   ): Promise<AdminTrainerReviewPageDto>;
+  // Phần chung của tổng hợp và danh sách: kiểm tra kỳ, đọc dữ liệu; đánh giá sai nguồn thì chỉ đếm và ghi log cảnh báo.
   private async read(query: AdminTrainerReviewsQueryDto, summary: boolean) {
     const range = reviewPeriod(
       this.clock.today(),
@@ -172,6 +162,7 @@ export class AdminTrainerReviewsService {
     return response;
   }
 
+  // Chi tiết một đánh giá.
   detail(id: string): Promise<AdminTrainerReviewDto & { asOf: string }> {
     return this.transactions.run(async (session) => {
       const asOf = this.clock.now().toISOString();

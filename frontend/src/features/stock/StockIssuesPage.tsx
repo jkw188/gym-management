@@ -1,30 +1,18 @@
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
-import { useEffect, useState, type FormEvent } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { useSearchParams } from "react-router-dom";
-import { StockDocumentEditor, stockIssue } from "./StockDocumentEditor";
-import {
-  stockDate,
-  stockMoney,
-  type Receipt,
-  type ReceiptSummary,
-  type StockPage,
-} from "./stock-receipts.api";
-import { stockIssuesApi } from "./stock-issues.api";
+// Tầng giao diện – trang: danh sách phiếu xuất kho.
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { useSearchParams } from 'react-router-dom';
+import { StockDocumentEditor, stockIssue } from './StockDocumentEditor';
+import { stockDate, stockMoney, type Receipt, type ReceiptSummary, type StockPage } from './stock-receipts.api';
+import { stockIssuesApi } from './stock-issues.api';
 
+// Trang phiếu xuất kho; có documentId trên địa chỉ thì mở sẵn phiếu đó.
 export function StockIssuesPage() {
   const [search] = useSearchParams(),
     sourceId = search.get("documentId");

@@ -3,25 +3,18 @@
 // Chạy qua IdempotencyService (EN-02): gửi lại cùng Idempotency-Key trả kết quả gốc, operation_requests cùng commit.
 // US-64 bước 3: tách phần ghi trong transaction thành completeInSession để Admin xác nhận hỗ trợ (C01) dùng CÙNG điều kiện.
 // US-64 bước 4: lưu thông báo PT_BOOKING_COMPLETED:<id>:<revision> cho Member và PT cùng transaction (F05, EN-03).
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { NotificationsService } from "../notifications/notifications.service";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-  WorkResult,
-} from "../operations/idempotency.service";
-import {
-  toBookingCompletedMessage,
-  toCompletedPtBooking,
-} from "./booking.mapper";
-import { BookingRepository } from "./booking.repository";
-import { CompletedPtBooking } from "./booking.types";
-import { CompletedActorType, PtBooking } from "./schemas/pt-booking.schema";
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { IdempotencyService, transactionRequestKey, WorkResult } from '../operations/idempotency.service';
+import { toBookingCompletedMessage, toCompletedPtBooking } from './booking.mapper';
+import { BookingRepository } from './booking.repository';
+import { CompletedPtBooking } from './booking.types';
+import { CompletedActorType, PtBooking } from './schemas/pt-booking.schema';
 
 export interface CompleteBookingInput {
   // Account id (chuỗi hex, lấy từ JWT) của PT bấm xác nhận.

@@ -1,19 +1,11 @@
 // Tầng API realtime (EN-03 bước 3): namespace Socket.IO /notifications, giống controller nhưng cho kết nối socket.
 // Kiểm Origin + access token lúc handshake, kiểm lại phiên trước mỗi emit và mỗi ack; luật nằm ở NotificationsService.
-import { ConfigService } from "@nestjs/config";
-import {
-  ConnectedSocket,
-  MessageBody,
-  OnGatewayConnection,
-  OnGatewayDisconnect,
-  OnGatewayInit,
-  SubscribeMessage,
-  WebSocketGateway,
-} from "@nestjs/websockets";
-import { Namespace, Socket } from "socket.io";
-import { AuthPrincipal } from "../auth/auth.types";
-import { NotificationsService } from "./notifications.service";
-import { AckResult, DispatchMessage } from "./notifications.types";
+import { ConfigService } from '@nestjs/config';
+import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
+import { Namespace, Socket } from 'socket.io';
+import { AuthPrincipal } from '../auth/auth.types';
+import { NotificationsService } from './notifications.service';
+import { AckResult, DispatchMessage } from './notifications.types';
 
 // Dữ liệu server tự gắn vào socket sau handshake; client không sửa được.
 interface SocketData {
@@ -44,6 +36,7 @@ export class NotificationsGateway
     });
   }
 
+  // Kiểm tra người mở socket: đúng trang web và có access token hợp lệ.
   private async authenticateHandshake(socket: Socket): Promise<void> {
     // Origin phải đúng FRONTEND_ORIGIN như HTTP.
     if (

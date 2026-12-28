@@ -1,19 +1,12 @@
-import { formatDay } from "../../utils/day";
-import { useEffect, useState } from "react";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import {
-  paymentsApi,
-  type InvoiceDetail,
-  type PaymentSettlementResult,
-} from "./payments.api";
-import { OperationsRecordLink } from "../auth/OperationsRecordLink";
-import { refundLabel } from "../orders/OrderCancellation";
-import { kindLabel, orderStatusLabel } from "../../utils/labels";
-import { buyerLabel, money, paymentError, timestamp } from "./payments-format";
+// Tầng giao diện: hiển thị chứng từ (hóa đơn) và tóm tắt khoản đã thu.
+import { formatDay } from '../../utils/day';
+import { useEffect, useState } from 'react';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
+import { paymentsApi, type InvoiceDetail, type PaymentSettlementResult } from './payments.api';
+import { OperationsRecordLink } from '../auth/OperationsRecordLink';
+import { refundLabel } from '../orders/OrderCancellation';
+import { kindLabel, orderStatusLabel } from '../../utils/labels';
+import { buyerLabel, money, paymentError, timestamp } from './payments-format';
 
 const methodLabels: Record<string, string> = {
   CASH: "Tiền mặt",
@@ -21,6 +14,7 @@ const methodLabels: Record<string, string> = {
   VNPAY: "VNPay",
 };
 
+// Tải và hiện nội dung một hóa đơn.
 export function InvoiceDetails({
   id,
   initiallyOpen = false,
@@ -288,6 +282,7 @@ export function InvoiceDetails({
   );
 }
 
+// Tóm tắt kết quả sau khi xác nhận thu tiền.
 export function SettlementSummary({
   result,
 }: {

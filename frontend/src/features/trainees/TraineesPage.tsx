@@ -1,38 +1,15 @@
 // Tầng giao diện – trang (US-30 bước 3): trang /trainer/trainees – PT tìm học viên của mình, xem lịch với mình và gói liên quan.
 // Chỉ hiển thị số liệu server trả (quota, đã dùng, giữ chỗ, còn lại); không có nút hoàn tất buổi hay nhận xét (thuộc S07).
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { SearchField } from "../../components/SearchField";
 import { useViewportList } from "../../components/useViewportList";
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { ApiError, apiClient } from "../../api/client";
-import {
-  formatAsOf,
-  formatDate,
-  formatRange,
-  STATUS_LABELS,
-} from "../pt-bookings/pt-booking-format";
-import {
-  traineesApi,
-  type MembershipStoredStatus,
-  type TraineeBooking,
-  type TraineeDetail,
-  type TraineeListPage,
-  type TraineeMembershipPage,
-} from "./trainees.api";
-import { addDays, mondayOf } from "../shifts/shift-time";
-import { Icon } from "../../components/Icon";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { ApiError, apiClient } from '../../api/client';
+import { formatAsOf, formatDate, formatRange, STATUS_LABELS } from '../pt-bookings/pt-booking-format';
+import { traineesApi, type MembershipStoredStatus, type TraineeBooking, type TraineeDetail, type TraineeListPage, type TraineeMembershipPage } from './trainees.api';
+import { addDays, mondayOf } from '../shifts/shift-time';
+import { Icon } from '../../components/Icon';
 
 // US-30 mục 2 (UI): gói cũ và gói hiện tại có nhãn trạng thái riêng.
 const MEMBERSHIP_STATUS_LABELS: Record<MembershipStoredStatus, string> = {
@@ -63,6 +40,7 @@ type DetailData = {
 // Lỗi tải chi tiết: retryMemberId có khi lỗi tạm thời (mạng/503) để "Thử lại" đúng học viên đó; 404 thì không có.
 type DetailError = { text: string; retryMemberId?: string } | null;
 
+// Vỏ ngoài: dựng nội dung theo tài khoản đang đăng nhập.
 export function TraineesPage() {
   // US-30-TC12: đổi account/đăng xuất → key đổi → React bỏ toàn bộ state của account cũ (danh sách, chi tiết) và dựng lại từ đầu.
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
@@ -79,6 +57,7 @@ export function TraineesPage() {
   );
 }
 
+// Nội dung trang học viên của PT: tìm kiếm, danh sách và chi tiết.
 function TraineesContent() {
   const [searchText, setSearchText] = useState("");
   const [params, setParams] = useState<ListParams>({ q: "", page: 1 });

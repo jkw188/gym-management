@@ -1,39 +1,15 @@
-import {
-  Body,
-  Controller,
-  DefaultValuePipe,
-  Delete,
-  Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  ParseUUIDPipe,
-  Post,
-  Query,
-  Req,
-  Res,
-  UploadedFile,
-  UseGuards,
-  UseInterceptors,
-} from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
-import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { Request, Response } from "express";
-import { ApplicationError } from "../../common/errors/application-error";
-import { Public } from "../auth/auth.decorators";
-import {
-  ChatMessageDto,
-  ConfirmInBodyDto,
-  StartConversationDto,
-  UploadInBodyDto,
-} from "./chatbot.dto";
-import {
-  ChatbotOriginGuard,
-  ChatbotPrincipalService,
-} from "./chatbot-principal.service";
-import { ChatbotService } from "./chatbot.service";
-import { MAX_FILE_BYTES } from "./inbody-file";
-import { InBodyService } from "./inbody.service";
+// Tầng API: tạo, xem, xóa cuộc trò chuyện, gửi câu hỏi, tải phiếu InBody và rút lại đồng ý.
+import { Body, Controller, DefaultValuePipe, Delete, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Request, Response } from 'express';
+import { ApplicationError } from '../../common/errors/application-error';
+import { Public } from '../auth/auth.decorators';
+import { ChatMessageDto, ConfirmInBodyDto, StartConversationDto, UploadInBodyDto } from './chatbot.dto';
+import { ChatbotOriginGuard, ChatbotPrincipalService } from './chatbot-principal.service';
+import { ChatbotService } from './chatbot.service';
+import { MAX_FILE_BYTES } from './inbody-file';
+import { InBodyService } from './inbody.service';
 
 const uuid = new ParseUUIDPipe({ version: "4" });
 
@@ -48,17 +24,20 @@ export class ChatbotController {
     private readonly inbody: InBodyService,
   ) {}
 
+  // Mở phiên chat cho khách chưa đăng nhập, nhận ra khách bằng cookie.
   @Post("guest-session")
   @HttpCode(204)
   guest(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.principals.openGuest(req, res);
   }
 
+  // Danh sách cuộc trò chuyện của người gọi.
   @Get("conversations")
   async list(@Req() req: Request) {
     return this.chat.list(await this.principals.principal(req));
   }
 
+  // Tạo cuộc trò chuyện mới sau khi người dùng đồng ý điều khoản.
   @Post("conversations")
   async create(@Req() req: Request, @Body() input: StartConversationDto) {
     return this.chat.create(
@@ -67,6 +46,7 @@ export class ChatbotController {
     );
   }
 
+  // Xem nội dung một cuộc trò chuyện, tải dần tin nhắn cũ bằng offset.
   @Get("conversations/:id")
   async get(
     @Req() req: Request,
@@ -82,24 +62,28 @@ export class ChatbotController {
     return this.chat.get(await this.principals.principal(req), id, offset);
   }
 
+  // Xóa một cuộc trò chuyện của mình.
   @Delete("conversations/:id")
   @HttpCode(204)
   async delete(@Req() req: Request, @Param("id", uuid) id: string) {
     await this.chat.delete(await this.principals.principal(req), id);
   }
 
+  // Rút lại sự đồng ý: xóa dữ liệu cá nhân và nội dung đã lưu.
   @Post("conversations/:id/revoke-consent")
   @HttpCode(204)
   async revoke(@Req() req: Request, @Param("id", uuid) id: string) {
     await this.chat.revoke(await this.principals.principal(req), id);
   }
 
+  // Xóa chỉ số cơ thể đã lưu trong cuộc trò chuyện.
   @Delete("conversations/:id/profile")
   @HttpCode(204)
   async deleteProfile(@Req() req: Request, @Param("id", uuid) id: string) {
     await this.chat.deleteProfile(await this.principals.principal(req), id);
   }
 
+  // Chuyển cuộc trò chuyện lúc còn là khách sang tài khoản vừa đăng nhập.
   @Post("conversations/:id/claim")
   @HttpCode(200)
   claim(
@@ -110,6 +94,7 @@ export class ChatbotController {
     return this.principals.claim(id, req, res);
   }
 
+  // Gửi một câu hỏi. Trả 202 ngay, câu trả lời được xử lý sau.
   @Post("conversations/:id/messages")
   @HttpCode(202)
   async message(
@@ -120,6 +105,7 @@ export class ChatbotController {
     return this.chat.post(await this.principals.principal(req), id, input);
   }
 
+  // Tải phiếu InBody lên. Trả 202 ngay, việc đọc chỉ số xử lý sau.
   @Post("inbody-uploads")
   @HttpCode(202)
   @ApiOperation({ summary: "Trích xuất InBody có sự đồng ý của chủ tệp" })
@@ -166,11 +152,13 @@ export class ChatbotController {
     );
   }
 
+  // Xem tiến độ và chỉ số đọc được của phiếu InBody.
   @Get("inbody-uploads/:id")
   async getUpload(@Req() req: Request, @Param("id", uuid) id: string) {
     return this.inbody.get(await this.principals.principal(req), id);
   }
 
+  // Người dùng xác nhận (hoặc sửa) chỉ số InBody trước khi dùng để tư vấn.
   @Post("inbody-uploads/:id/confirm")
   @HttpCode(200)
   async confirm(
@@ -181,6 +169,7 @@ export class ChatbotController {
     return this.inbody.confirm(await this.principals.principal(req), id, input);
   }
 
+  // Xóa một phiếu InBody đã tải lên.
   @Delete("inbody-uploads/:id")
   @HttpCode(204)
   async deleteUpload(@Req() req: Request, @Param("id", uuid) id: string) {

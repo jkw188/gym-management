@@ -1,16 +1,11 @@
-import { ObjectId } from "mongodb";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import {
-  addCalendarDays,
-  assertBusinessDate,
-} from "../../common/utils/business-date";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { Types } from "mongoose";
-import { CashFlowQueryDto } from "./cash-flow.dto";
-import { CashFlowSources, CashSource } from "./cash-flow.repository";
+// Tầng nghiệp vụ – phần tính toán: đổi khoản thu, khoản hoàn thành các con số của báo cáo dòng tiền.
+import { ObjectId } from 'mongodb';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { addCalendarDays, assertBusinessDate } from '../../common/utils/business-date';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { Types } from 'mongoose';
+import { CashFlowQueryDto } from './cash-flow.dto';
+import { CashFlowSources, CashSource } from './cash-flow.repository';
 
 export const CASH_KINDS = ["GYM", "PT", "RETAIL", "UNKNOWN"] as const;
 // US-68-TC19 (bước 9): VNPAY là phương thức thu riêng (receipt cổng Sandbox).
@@ -45,6 +40,7 @@ const id = (value: unknown) =>
   value instanceof ObjectId ? value.toHexString() : null;
 export const vnDate = (date: Date) =>
   new Date(date.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+// Tính kỳ báo cáo, mặc định từ đầu tháng tới hôm nay, tối đa 366 ngày.
 export function cashRange(query: CashFlowQueryDto, observedAt: Date) {
   const today = vnDate(observedAt);
   const fromDate = assertBusinessDate(
@@ -68,6 +64,7 @@ export function cashRange(query: CashFlowQueryDto, observedAt: Date) {
     isOngoing: toDate === today,
   };
 }
+// Đọc số tiền; dữ liệu sai thì trả null để báo cáo đánh dấu thiếu, không tự coi là 0.
 function amount(value: unknown): bigint | null {
   if (!(value instanceof Types.Decimal128)) return null;
   try {
@@ -86,6 +83,7 @@ function bucket() {
   return { receipt: 0n, refund: 0n, badReceipt: false, badRefund: false };
 }
 type Bucket = ReturnType<typeof bucket>;
+// Đổi số cộng dồn thành kết quả; có khoản sai thì tổng là null và chỉ ghi phần đã biết.
 function view(b: Bucket) {
   const knownTotals = {
     grossReceipts: String(b.receipt),
@@ -108,6 +106,7 @@ function view(b: Bucket) {
   };
 }
 
+// Ghép khoản thu, khoản hoàn với giao dịch, đơn hàng rồi cộng tổng theo kỳ và theo nhóm.
 export function resolveCashFlow(
   sources: CashFlowSources,
   query: CashFlowQueryDto,
@@ -367,6 +366,7 @@ export function resolveCashFlow(
   return { summary, events };
 }
 
+// Tìm một khoản trong báo cáo, không thấy thì báo 404.
 export function requireCashEvent(
   events: CashEvent[],
   eventType: string,

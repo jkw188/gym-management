@@ -1,15 +1,11 @@
 // Tầng dữ liệu (US-27 bước 1): nơi duy nhất đọc hồ sơ PT (trainers → accounts → roles) và giờ bận trong pt_bookings.
 // Chỉ đọc, không ghi gì: xem slot không giữ chỗ (US-27-TC09). trainers thuộc US-23 nên đọc thẳng collection.
 // Trạng thái nào là "khả dụng", "bận" do AvailabilityService quyết định và truyền vào; repository chỉ chạy truy vấn.
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { Connection, Model, Types } from "mongoose";
-import {
-  AvailableTrainerRow,
-  BusyTime,
-  TrainerAvailabilityRule,
-} from "./pt-availability.types";
-import { PtBooking, PtBookingStatus } from "./schemas/pt-booking.schema";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
+import { AvailableTrainerRow, BusyTime, TrainerAvailabilityRule } from './pt-availability.types';
+import { PtBooking, PtBookingStatus } from './schemas/pt-booking.schema';
 
 // Thoát mọi ký tự đặc biệt để chuỗi người dùng gõ chỉ được so khớp như chữ thường (spec: không dùng regex trực tiếp từ người dùng).
 function escapeRegex(text: string): string {

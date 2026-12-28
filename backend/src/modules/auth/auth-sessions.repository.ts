@@ -1,8 +1,9 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { Model, Types } from "mongoose";
-import { AuthSession } from "./schemas/auth-session.schema";
+// Tầng dữ liệu: tạo, tìm, xoay vòng refresh token và thu hồi phiên đăng nhập.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { AuthSession } from './schemas/auth-session.schema';
 
 @Injectable()
 export class AuthSessionsRepository implements OnModuleInit {
@@ -11,6 +12,7 @@ export class AuthSessionsRepository implements OnModuleInit {
     private readonly config: ConfigService,
   ) {}
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ, thiếu thì dừng.
   async onModuleInit(): Promise<void> {
     if (this.config.get("nodeEnv") !== "production")
       await this.sessions.createIndexes();
@@ -31,6 +33,7 @@ export class AuthSessionsRepository implements OnModuleInit {
     }
   }
 
+  // Lưu phiên đăng nhập mới. Chỉ lưu bản băm của refresh token, không lưu token thật.
   create(
     accountId: string,
     authVersion: number,
@@ -50,6 +53,7 @@ export class AuthSessionsRepository implements OnModuleInit {
   findByHash(hash: string) {
     return this.sessions.findOne({ refresh_hash: hash }).exec();
   }
+  // Thay refresh token cũ bằng token mới. Token cũ dùng xong là hết giá trị, tránh bị dùng lại.
   rotate(session: AuthSession, previousHash: string, nextHash: string) {
     // The old verifier and validity predicates are part of the write: only one concurrent request wins.
     return this.sessions

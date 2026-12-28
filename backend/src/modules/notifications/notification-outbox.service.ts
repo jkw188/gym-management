@@ -1,13 +1,13 @@
 // Tầng nghiệp vụ (EN-03 bước 2): outbox worker lấy job đã commit, gọi dispatcher, rồi DONE hoặc hẹn retry/DEAD.
 // Luật: lease 30 giây, tick tối đa mỗi 5 giây, batch 50, retry sau 10/30/60/120/300 giây, lần thử thứ 6 vẫn lỗi thì DEAD.
-import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { NotificationDispatcher } from "./notification-dispatcher";
-import { toCreatedPayload } from "./notification.mapper";
-import { NotificationsRepository } from "./notifications.repository";
-import { NotificationOutbox } from "./schemas/notification-outbox.schema";
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { NotificationDispatcher } from './notification-dispatcher';
+import { toCreatedPayload } from './notification.mapper';
+import { NotificationsRepository } from './notifications.repository';
+import { NotificationOutbox } from './schemas/notification-outbox.schema';
 
 const LEASE_SECONDS = 30;
 const TICK_INTERVAL_MS = 5000;
@@ -43,6 +43,7 @@ export class NotificationOutboxService implements OnModuleDestroy {
     this.timer = undefined;
   }
 
+  // Mỗi nhịp hẹn giờ chạy một lượt gửi; lượt trước chưa xong thì bỏ qua nhịp này.
   private async autoTick(): Promise<void> {
     if (this.ticking) return;
     this.ticking = true;
@@ -80,6 +81,7 @@ export class NotificationOutboxService implements OnModuleDestroy {
     return handled.length;
   }
 
+  // Gửi một thông báo tới những người nhận của nó.
   private async processJob(
     job: NotificationOutbox,
     leaseOwner: string,

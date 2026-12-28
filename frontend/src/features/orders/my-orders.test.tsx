@@ -18,13 +18,7 @@
 //     Lỗi mạng → role="alert", không báo "Đã hủy đơn"; nút "Gửi lại…" dùng CÙNG key và cùng body. 401 → không báo thành công.
 //   - Đăng xuất rồi tài khoản khác đăng nhập: không còn thấy đơn của tài khoản cũ; storage không còn id đơn của tài khoản cũ.
 // Thủ công (không tự động): socket báo đơn đổi/kết nối lại → trang tải lại REST và không hiện trùng (xem báo cáo).
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

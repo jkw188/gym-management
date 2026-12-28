@@ -1,10 +1,11 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Model, Types } from "mongoose";
-import { Member } from "./schemas/member.schema";
-import { MemberLinkEvent } from "./schemas/member-link-event.schema";
+// Tầng dữ liệu: đọc/ghi hồ sơ hội viên và lịch sử liên kết tài khoản.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Model, Types } from 'mongoose';
+import { Member } from './schemas/member.schema';
+import { MemberLinkEvent } from './schemas/member-link-event.schema';
 
 @Injectable()
 export class MembersRepository implements OnModuleInit {
@@ -15,6 +16,7 @@ export class MembersRepository implements OnModuleInit {
     private readonly config: ConfigService,
   ) {}
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit(): Promise<void> {
     for (const model of [this.members, this.events]) {
       if (this.config.get("nodeEnv") !== "production")
@@ -41,6 +43,7 @@ export class MembersRepository implements OnModuleInit {
     }
   }
 
+  // Đọc một hội viên theo mã.
   findById(id: Types.ObjectId, session?: ClientSession) {
     return this.members
       .findById(id)
@@ -68,6 +71,7 @@ export class MembersRepository implements OnModuleInit {
       .exec();
     return member ? member._id : null;
   }
+  // Chỉ sửa khi version còn đúng, để không ghi đè thay đổi của người khác.
   updateProfile(
     id: Types.ObjectId,
     version: number,
@@ -146,6 +150,7 @@ export class MembersRepository implements OnModuleInit {
     );
     return member.toObject();
   }
+  // Gắn tài khoản vào hồ sơ, chỉ khi hồ sơ chưa có tài khoản và version còn đúng.
   link(
     id: Types.ObjectId,
     version: number,

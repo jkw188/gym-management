@@ -1,19 +1,13 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession, Types } from "mongoose";
-import { ServerClock, addCalendarDays } from "../../common/utils/business-date";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { NotificationsService } from "../notifications/notifications.service";
-import { ReminderOccurrence } from "./reminder-occurrence.schema";
-import { ReminderCandidate, RemindersRepository } from "./reminders.repository";
-import {
-  bookingIneligibility,
-  bookingWindow,
-  membershipIneligibility,
-  membershipWindow,
-  reminderDecision,
-  reminderEventKey,
-} from "./reminder.policy";
+// Tầng nghiệp vụ: kiểm tra lại điều kiện từng gói tập, buổi PT rồi mới tạo thông báo nhắc.
+import { Injectable } from '@nestjs/common';
+import { ClientSession, Types } from 'mongoose';
+import { ServerClock, addCalendarDays } from '../../common/utils/business-date';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { NotificationsService } from '../notifications/notifications.service';
+import { ReminderOccurrence } from './reminder-occurrence.schema';
+import { ReminderCandidate, RemindersRepository } from './reminders.repository';
+import { bookingIneligibility, bookingWindow, membershipIneligibility, membershipWindow, reminderDecision, reminderEventKey } from './reminder.policy';
 
 type Snapshot = ReminderOccurrence["source_snapshot"];
 interface SourceDecision {
@@ -111,6 +105,7 @@ export class RemindersService {
     });
   }
 
+  // Tìm hội viên sở hữu gói hoặc buổi PT cần nhắc.
   private async owner(candidate: ReminderCandidate, session: ClientSession) {
     if (candidate.sourceType === "PT_BOOKING")
       return (await this.repository.booking(candidate.sourceId, session))
@@ -126,6 +121,7 @@ export class RemindersService {
     );
   }
 
+  // Quyết định có nhắc gói này không và soạn nội dung nhắc.
   private async membershipDecision(
     candidate: ReminderCandidate,
     now: Date,
@@ -183,6 +179,7 @@ export class RemindersService {
     };
   }
 
+  // Quyết định có nhắc buổi PT này không và soạn nội dung nhắc.
   private async bookingDecision(
     candidate: ReminderCandidate,
     session: ClientSession,

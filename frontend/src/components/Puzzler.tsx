@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+// Tầng giao diện – thành phần dùng chung: các mảnh của bảng (nút chuyển trang, dòng trống, độ rộng cột, ô báo rỗng).
+import type { ReactNode } from 'react';
 
+// Hàng nút chuyển trang dưới bảng.
 export function PuzzlerPagination({
   page,
   totalPages,
@@ -66,6 +68,7 @@ export function PuzzlerPagination({
   );
 }
 
+// Vẽ thêm dòng trống cho đủ một trang, để bảng không co giãn khi ít dữ liệu hoặc đang tải.
 export function PuzzlerBlanks({
   count,
   columns,
@@ -98,6 +101,7 @@ export function PuzzlerBlanks({
   ));
 }
 
+// Đặt độ rộng cố định cho từng cột của bảng.
 export function PuzzlerColGroup({ widths }: { widths: readonly string[] }) {
   return (
     <colgroup>

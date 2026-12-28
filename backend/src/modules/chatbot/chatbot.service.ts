@@ -1,35 +1,23 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { randomUUID } from "node:crypto";
-import { Model, QueryFilter } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  BODY_FIELDS,
-  ChatConsent,
-  ChatMessageDto,
-  CONSENT_VERSION,
-  ProfileInput,
-} from "./chatbot.dto";
-import { ChatbotConfig } from "./chatbot.config";
-import { ChatbotLimits } from "./chatbot-limits.service";
-import { ChatPrincipal, digest, missing } from "./chatbot-principal.service";
-import {
-  CHAT_RETENTION,
-  Conversation,
-  LEASE_MS,
-  MAX_TURNS,
-  Owner,
-  Turn,
-  Usage,
-} from "./chatbot.schema";
-import { ConsultationService, PROMPT_VERSION } from "./consultation.service";
-import { validateBody } from "./nutrition-calculator";
+// Tầng nghiệp vụ: quản lý cuộc trò chuyện – nhận câu hỏi, gọi phần tư vấn, lưu câu trả lời, xóa dữ liệu.
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { randomUUID } from 'node:crypto';
+import { Model, QueryFilter } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { BODY_FIELDS, ChatConsent, ChatMessageDto, CONSENT_VERSION, ProfileInput } from './chatbot.dto';
+import { ChatbotConfig } from './chatbot.config';
+import { ChatbotLimits } from './chatbot-limits.service';
+import { ChatPrincipal, digest, missing } from './chatbot-principal.service';
+import { CHAT_RETENTION, Conversation, LEASE_MS, MAX_TURNS, Owner, Turn, Usage } from './chatbot.schema';
+import { ConsultationService, PROMPT_VERSION } from './consultation.service';
+import { validateBody } from './nutrition-calculator';
 
 export const liveOwner = (owner: Owner): QueryFilter<Conversation> => ({
   ownerId: owner.ownerId,
   ownerType: owner.ownerType,
   expiresAt: { $gt: new Date() },
 });
+// Bắt buộc người dùng đồng ý lưu lịch sử; muốn lưu hồ sơ thì phải đồng ý thêm về dữ liệu cá nhân.
 export const requireHistory = (consent: ChatConsent) => {
   if (!consent.history || (consent.saveProfile && !consent.personalData)) {
     throw new ApplicationError(
@@ -58,6 +46,7 @@ const unavailable = () =>
     "Dữ liệu tư vấn đã bị thu hồi hoặc hết hạn",
   );
 
+// Chọn các field được phép trả ra của một lượt chat. Xử lý quá hạn thì báo UNKNOWN.
 function publicTurn(turn: Turn) {
   return {
     id: turn.id,
@@ -73,6 +62,7 @@ function publicTurn(turn: Turn) {
   };
 }
 
+// Băm nội dung câu hỏi, để biết gửi lại cùng mã lượt có đúng cùng nội dung không.
 function requestDigest(input: ChatMessageDto) {
   return digest(
     JSON.stringify(
@@ -106,6 +96,7 @@ export class ChatbotService {
     private readonly limits: ChatbotLimits,
   ) {}
 
+  // Tạo cuộc trò chuyện mới có thời hạn lưu.
   async create(owner: ChatPrincipal, consent: ChatConsent) {
     requireHistory(consent);
     await this.limits.quota("conversation", owner.ip, owner);
@@ -123,6 +114,7 @@ export class ChatbotService {
     return { id: item._id, version: item.version, expiresAt: item.expiresAt };
   }
 
+  // Các cuộc trò chuyện còn hạn của người gọi, mới nhất trước.
   async list(owner: Owner) {
     const items = await this.conversations
       .find(liveOwner(owner))
@@ -139,6 +131,7 @@ export class ChatbotService {
     };
   }
 
+  // Đọc một cuộc trò chuyện, mỗi lần tối đa 20 lượt chat.
   async get(owner: Owner, id: string, offset: number) {
     const item = await this.owned(owner, id);
     const end = Math.max(0, item.turns.length - offset);
@@ -174,6 +167,7 @@ export class ChatbotService {
     if (!result.deletedCount) throw missing();
   }
 
+  // Rút đồng ý: xóa lượt chat, phiếu InBody, hồ sơ và hủy câu hỏi đang xử lý trong cùng một lệnh.
   async revoke(owner: Owner, id: string) {
     const now = new Date();
     // Remove retained personal input, all historical turns, and in-flight fences together.
@@ -200,6 +194,7 @@ export class ChatbotService {
     if (!result.modifiedCount) throw missing();
   }
 
+  // Xóa hồ sơ cơ thể và các lượt chat có dùng dữ liệu cá nhân.
   async deleteProfile(owner: Owner, id: string) {
     const item = await this.owned(owner, id);
     const pendingPersonal = item.turns.some(
@@ -218,6 +213,7 @@ export class ChatbotService {
     if (!result.modifiedCount) throw changed();
   }
 
+  // Nhận câu hỏi: gửi lại cùng mã lượt thì trả kết quả cũ, câu mới thì lưu lại rồi bắt đầu xử lý.
   async post(owner: ChatPrincipal, id: string, input: ChatMessageDto) {
     requireHistory(input.consent);
     const requestHash = requestDigest(input);
@@ -381,6 +377,7 @@ export class ChatbotService {
     return item;
   }
 
+  // Điều kiện "lượt chat này vẫn còn hiệu lực"; dùng khi ghi, để kết quả về muộn không ghi đè.
   private fence(
     owner: Owner,
     id: string,
@@ -409,6 +406,7 @@ export class ChatbotService {
     };
   }
 
+  // Xử lý câu hỏi ở phía sau: gọi phần tư vấn rồi lưu câu trả lời hoặc lỗi.
   private async process(
     owner: ChatPrincipal,
     id: string,
@@ -461,6 +459,7 @@ export class ChatbotService {
     }
   }
 
+  // Lưu kết quả của một lượt chat, chỉ khi lượt đó vẫn còn hiệu lực.
   private async finish(
     owner: Owner,
     id: string,

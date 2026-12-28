@@ -1,4 +1,5 @@
-import { Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc và index của collection plans (gói GYM và gói PT).
+import { Schema, Types } from 'mongoose';
 
 export const PLAN_KINDS = ["GYM", "PT"] as const;
 export const CATALOG_STATUSES = ["ACTIVE", "INACTIVE"] as const;

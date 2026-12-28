@@ -1,13 +1,10 @@
 // Tầng dữ liệu (US-64 bước 4): nơi duy nhất đọc pt_bookings cho danh sách buổi dạy của PT.
 // Nối members để lấy tên hội viên; chỉ lấy field cần hiển thị, không đọc số điện thoại hay tiền.
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { Connection, Model, Types } from "mongoose";
-import { PtBooking } from "./schemas/pt-booking.schema";
-import {
-  TrainerBookingFilter,
-  TrainerBookingRow,
-} from "./trainer-bookings.types";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
+import { PtBooking } from './schemas/pt-booking.schema';
+import { TrainerBookingFilter, TrainerBookingRow } from './trainer-bookings.types';
 
 @Injectable()
 export class TrainerBookingsRepository {

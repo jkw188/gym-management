@@ -1,10 +1,12 @@
-import { ArgumentsHost, Catch } from "@nestjs/common";
-import { ApplicationError } from "../../common/errors/application-error";
-import { HttpErrorFilter, mapError } from "../../common/http/http-error.filter";
+// Tầng API – xử lý lỗi: thống nhất lỗi 401 và 503 của các API tài khoản.
+import { ArgumentsHost, Catch } from '@nestjs/common';
+import { ApplicationError } from '../../common/errors/application-error';
+import { HttpErrorFilter, mapError } from '../../common/http/http-error.filter';
 
 // US-06 error codes are scoped to Users; the existing Auth/Health contracts stay intact.
 @Catch()
 export class UsersHttpErrorFilter extends HttpErrorFilter {
+  // Đổi lỗi 401 và 503 của API tài khoản về câu báo thống nhất.
   override catch(exception: unknown, host: ArgumentsHost): void {
     const error = mapError(exception);
     if (error.status === 401)

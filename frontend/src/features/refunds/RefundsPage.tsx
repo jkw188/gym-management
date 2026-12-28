@@ -1,35 +1,20 @@
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { Icon } from "../../components/Icon";
-import { apiClient } from "../../api/client";
-import {
-  OperationsRecordLink,
-  useRecordId,
-} from "../auth/OperationsRecordLink";
-import { RefundPayout } from "./RefundPayout";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { refundsApi, type RefundDetail, type RefundQuery } from "./refunds.api";
-import { orderDate, orderIdFromCode, orderMoney } from "../orders/orders.api";
-import { formatDay } from "../../utils/day";
-import { refundSourceLabel, shortId } from "../../utils/labels";
-import { refundLabel } from "../orders/OrderCancellation";
+// Tầng giao diện – trang: danh sách và chi tiết khoản hoàn tiền.
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { Icon } from '../../components/Icon';
+import { apiClient } from '../../api/client';
+import { OperationsRecordLink, useRecordId } from '../auth/OperationsRecordLink';
+import { RefundPayout } from './RefundPayout';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { refundsApi, type RefundDetail, type RefundQuery } from './refunds.api';
+import { orderDate, orderIdFromCode, orderMoney } from '../orders/orders.api';
+import { formatDay } from '../../utils/day';
+import { refundSourceLabel, shortId } from '../../utils/labels';
+import { refundLabel } from '../orders/OrderCancellation';
 
 const initial: RefundQuery = {
   status: "PENDING",
@@ -39,6 +24,7 @@ const initial: RefundQuery = {
   page: 1,
   limit: 20,
 };
+// Vỏ ngoài: đọc mã khoản hoàn trên địa chỉ rồi dựng nội dung theo tài khoản.
 export function RefundsPage() {
   const refundId = useRecordId("refundId");
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
@@ -49,6 +35,7 @@ export function RefundsPage() {
     />
   );
 }
+// Nội dung trang hoàn tiền: danh sách, bộ lọc và chi tiết.
 function RefundsWorkspace({ refundId }: { refundId: string }) {
   const [filter, setFilter] = useState(initial),
     [query, setQuery] = useState(initial),

@@ -1,17 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { apiClient, ApiError } from "../../api/client";
-import {
-  ordersApi,
-  orderDate,
-  orderStatus,
-  type FulfilledOrder,
-  type OrderDetail,
-} from "./orders.api";
+// Tầng giao diện: xác nhận bàn giao hàng cho khách.
+import { useEffect, useRef, useState } from 'react';
+import { apiClient, ApiError } from '../../api/client';
+import { ordersApi, orderDate, orderStatus, type FulfilledOrder, type OrderDetail } from './orders.api';
 
 interface Command {
   key: string;
   version: number;
 }
+// Đọc lại lệnh bàn giao chưa rõ kết quả đã lưu trong trình duyệt, để không gửi trùng.
 function recover(storageKey: string): Command | null {
   try {
     const value = JSON.parse(
@@ -34,6 +30,7 @@ function recover(storageKey: string): Command | null {
 const messageOf = (cause: unknown) =>
   cause instanceof Error ? cause.message : "Không thực hiện được bàn giao";
 
+// Nút bàn giao hàng và phần xử lý khi gửi xong, bị từ chối hoặc mất mạng.
 export function OrderFulfillment({
   order,
   expired,

@@ -1,30 +1,21 @@
-import { Injectable } from "@nestjs/common";
-import { Filter, ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import {
-  addCalendarDays,
-  assertBusinessDate,
-  ServerClock,
-} from "../../common/utils/business-date";
-import { validateObjectId } from "../../common/utils/normalization";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { IdempotencyService } from "../operations/idempotency.service";
-import { NotificationsService } from "../notifications/notifications.service";
-import { Order } from "./order.schema";
-import {
-  assertOrderIntegrity,
-  fulfillBlockedReason,
-  orderConflict,
-  orderIntegrityError,
-  prepareBlockedReason,
-} from "./order.policy";
-import { OrderQueryDto, PrepareOrderDto } from "./orders.dto";
-import { OrdersRepository } from "./orders.repository";
-import { itemsSummary } from "./me-orders.mapper";
+// Tầng nghiệp vụ: xem danh sách, chi tiết đơn và luật chuyển đơn sang chuẩn bị hàng.
+import { Injectable } from '@nestjs/common';
+import { Filter, ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { addCalendarDays, assertBusinessDate, ServerClock } from '../../common/utils/business-date';
+import { validateObjectId } from '../../common/utils/normalization';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { IdempotencyService } from '../operations/idempotency.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { Order } from './order.schema';
+import { assertOrderIntegrity, fulfillBlockedReason, orderConflict, orderIntegrityError, prepareBlockedReason } from './order.policy';
+import { OrderQueryDto, PrepareOrderDto } from './orders.dto';
+import { OrdersRepository } from './orders.repository';
+import { itemsSummary } from './me-orders.mapper';
 
 const idOf = (id: string) => new Types.ObjectId(validateObjectId(id));
 const missing = () =>
@@ -39,6 +30,7 @@ export class OrdersService {
     private readonly notifications: NotificationsService,
     private readonly clock: ServerClock,
   ) {}
+  // Danh sách đơn trong khoảng ngày, mặc định 30 ngày gần nhất.
   async list(query: OrderQueryDto) {
     const to = assertBusinessDate(query.toDate ?? this.clock.today()),
       from = assertBusinessDate(query.fromDate ?? addCalendarDays(to, -29));
@@ -81,6 +73,7 @@ export class OrdersService {
       return { ...page, items, asOf: asOf.toISOString() };
     });
   }
+  // Chi tiết đơn kèm hóa đơn, khoản hoàn và cách khách đã trả.
   async detail(id: string) {
     const target = idOf(id);
     return this.transactions.run(async (session) => {
@@ -139,6 +132,7 @@ export class OrdersService {
       };
     });
   }
+  // Tóm tắt đơn, kèm cho biết có chuẩn bị/bàn giao được không và vì sao.
   private async summary(row: Order, session: ClientSession, asOf: Date) {
     const transaction = await this.repository.transaction(
         row.transaction_id,
@@ -181,6 +175,7 @@ export class OrdersService {
       },
     };
   }
+  // Xác nhận đã chuẩn bị hàng: khóa đơn, kiểm tra lại điều kiện rồi đổi trạng thái và lưu thông báo.
   async prepare(
     actorId: string,
     id: string,

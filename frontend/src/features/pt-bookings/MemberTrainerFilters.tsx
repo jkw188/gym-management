@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
-import { membersApi, type MemberListItem } from "../members/members.api";
-import {
-  attendanceApi,
-  type AttendancePage,
-} from "../trainer-attendance/attendance.api";
+// Tầng giao diện: bộ lọc chọn hội viên và PT cho trang hỗ trợ buổi PT.
+import { useEffect, useState } from 'react';
+import { membersApi, type MemberListItem } from '../members/members.api';
+import { attendanceApi, type AttendancePage } from '../trainer-attendance/attendance.api';
 
+// Hai ô chọn hội viên và PT; chỉ tải danh sách khi người dùng mở ra.
 export function MemberTrainerFilters({
   memberId,
   trainerId,

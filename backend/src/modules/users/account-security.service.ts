@@ -1,28 +1,19 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Model } from "mongoose";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { ACCESS_CONTEXT, AuthPrincipal } from "../auth/auth.types";
-import { AuthSession } from "../auth/schemas/auth-session.schema";
-import { mapUserResponse } from "./account.mapper";
-import { versionConflict } from "./account-errors";
-import {
-  ChangeRoleDto,
-  ChangeSecurityResponseDto,
-  ChangeStatusDto,
-} from "./account-security.dto";
-import { Account } from "./schemas/account.schema";
-import { Role, RoleCode, ROLE_CODES } from "./schemas/role.schema";
-import {
-  ACCOUNT_ADMINISTRATION,
-  SecurityState,
-} from "./schemas/security-state.schema";
-import { SecurityEvent } from "./schemas/security-event.schema";
+// Tầng nghiệp vụ: luật khóa/mở tài khoản và đổi vai trò.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Model } from 'mongoose';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { ACCESS_CONTEXT, AuthPrincipal } from '../auth/auth.types';
+import { AuthSession } from '../auth/schemas/auth-session.schema';
+import { mapUserResponse } from './account.mapper';
+import { versionConflict } from './account-errors';
+import { ChangeRoleDto, ChangeSecurityResponseDto, ChangeStatusDto } from './account-security.dto';
+import { Account } from './schemas/account.schema';
+import { Role, RoleCode, ROLE_CODES } from './schemas/role.schema';
+import { ACCOUNT_ADMINISTRATION, SecurityState } from './schemas/security-state.schema';
+import { SecurityEvent } from './schemas/security-event.schema';
 
 type Change = { status: ChangeStatusDto["status"] } | { roleCode: RoleCode };
 
@@ -38,6 +29,7 @@ export class AccountSecurityService implements OnModuleInit {
     private readonly config: ConfigService,
   ) {}
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit(): Promise<void> {
     if (this.config.get("nodeEnv") !== "production")
       await this.events.createIndexes();
@@ -55,6 +47,7 @@ export class AccountSecurityService implements OnModuleInit {
     }
   }
 
+  // Khóa hoặc mở tài khoản; phần kiểm tra và ghi nằm ở change.
   changeStatus(
     actor: AuthPrincipal,
     id: string,
@@ -122,14 +115,14 @@ export class AccountSecurityService implements OnModuleInit {
       .session(session)
       .exec();
     if (
-      !currentActor
-      || currentActor.status !== "ACTIVE"
-      || Number(currentActor.auth_version) !== context.authVersion
-      || !currentSession
-      || !currentSession.account_id.equals(currentActor._id)
-      || currentSession.revoked_at
-      || currentSession.expires_at.getTime() <= Date.now()
-      || Number(currentSession.auth_version) !== context.authVersion
+      !currentActor ||
+      currentActor.status !== "ACTIVE" ||
+      Number(currentActor.auth_version) !== context.authVersion ||
+      !currentSession ||
+      !currentSession.account_id.equals(currentActor._id) ||
+      currentSession.revoked_at ||
+      currentSession.expires_at.getTime() <= Date.now() ||
+      Number(currentSession.auth_version) !== context.authVersion
     ) {
       throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
     }
@@ -142,6 +135,7 @@ export class AccountSecurityService implements OnModuleInit {
     return currentActor;
   }
 
+  // Phần chung của khóa tài khoản và đổi vai trò: kiểm tra người làm, không cho mất Admin cuối cùng, ghi kèm lịch sử.
   private async change(
     actor: AuthPrincipal,
     id: string,
@@ -159,9 +153,9 @@ export class AccountSecurityService implements OnModuleInit {
     if (!Number.isInteger(version) || version < 0 || version > 2147483647)
       invalidField("version", "Version không hợp lệ");
     if (
-      typeof reason !== "string"
-      || reason.trim().length < 10
-      || reason.trim().length > 500
+      typeof reason !== "string" ||
+      reason.trim().length < 10 ||
+      reason.trim().length > 500
     )
       invalidField("reason", "Lý do phải có 10–500 ký tự");
     if (
@@ -184,18 +178,18 @@ export class AccountSecurityService implements OnModuleInit {
             "USER_NOT_FOUND",
             "Không tìm thấy tài khoản",
           );
-        if (Number(target.version) !== version)
-          throw versionConflict();
+        if (Number(target.version) !== version) throw versionConflict();
         const oldRole = await this.roles
           .findById(target.role_id)
           .session(session)
           .exec();
-        const nextRole = "roleCode" in change
-          ? await this.roles
-            .findOne({ code: change.roleCode })
-            .session(session)
-            .exec()
-          : oldRole;
+        const nextRole =
+          "roleCode" in change
+            ? await this.roles
+                .findOne({ code: change.roleCode })
+                .session(session)
+                .exec()
+            : oldRole;
         if (!oldRole)
           throw new ApplicationError(
             503,
@@ -208,9 +202,10 @@ export class AccountSecurityService implements OnModuleInit {
             "ROLE_NOT_CONFIGURED",
             "Vai trò đích chưa được cấu hình, cần kiểm tra seed",
           );
-        const changed = "status" in change
-          ? target.status !== change.status
-          : oldRole.code !== nextRole.code;
+        const changed =
+          "status" in change
+            ? target.status !== change.status
+            : oldRole.code !== nextRole.code;
         if (!changed)
           return {
             user: mapUserResponse(target, oldRole),
@@ -235,14 +230,15 @@ export class AccountSecurityService implements OnModuleInit {
               );
           }
         }
-        const losesActiveAdmin = oldRole.code === "ADMIN"
-          && target.status === "ACTIVE"
-          && ("status" in change
+        const losesActiveAdmin =
+          oldRole.code === "ADMIN" &&
+          target.status === "ACTIVE" &&
+          ("status" in change
             ? change.status === "LOCKED"
             : nextRole.code !== "ADMIN");
         if (
-          losesActiveAdmin
-          && (await this.accounts
+          losesActiveAdmin &&
+          (await this.accounts
             .countDocuments({ role_id: oldRole._id, status: "ACTIVE" })
             .session(session)
             .exec()) <= 1
@@ -257,32 +253,35 @@ export class AccountSecurityService implements OnModuleInit {
           .findOneAndUpdate(
             { _id: target._id, version },
             {
-              $set: "status" in change
-                ? { status: change.status }
-                : { role_id: nextRole._id },
+              $set:
+                "status" in change
+                  ? { status: change.status }
+                  : { role_id: nextRole._id },
               $inc: { version: 1, auth_version: 1 },
             },
             { session, returnDocument: "after", runValidators: true },
           )
           .exec();
-        if (!updated)
-          throw versionConflict();
+        if (!updated) throw versionConflict();
         await this.events.create(
           [
             {
               actor_id: currentActor._id,
               target_id: target._id,
-              action: "status" in change
-                ? change.status === "LOCKED"
-                  ? "LOCK"
-                  : "UNLOCK"
-                : "CHANGE_ROLE",
-              before: "status" in change
-                ? { status: target.status }
-                : { roleCode: oldRole.code },
-              after: "status" in change
-                ? { status: change.status }
-                : { roleCode: nextRole.code },
+              action:
+                "status" in change
+                  ? change.status === "LOCKED"
+                    ? "LOCK"
+                    : "UNLOCK"
+                  : "CHANGE_ROLE",
+              before:
+                "status" in change
+                  ? { status: target.status }
+                  : { roleCode: oldRole.code },
+              after:
+                "status" in change
+                  ? { status: change.status }
+                  : { roleCode: nextRole.code },
               reason: reason.trim(),
               request_id: requestId,
             },
@@ -297,8 +296,8 @@ export class AccountSecurityService implements OnModuleInit {
       });
     } catch (error) {
       if (
-        error instanceof ApplicationError
-        && error.code !== "OPERATION_OUTCOME_UNKNOWN"
+        error instanceof ApplicationError &&
+        error.code !== "OPERATION_OUTCOME_UNKNOWN"
       )
         throw error;
       // A deadline/unknown commit can have committed: the UI must GET before deciding to repeat.

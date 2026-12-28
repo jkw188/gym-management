@@ -1,10 +1,11 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { ClientSession, Document, Filter } from "mongodb";
-import { Connection, Types } from "mongoose";
-import { literalSearch } from "../../common/utils/literal-search";
-import { WorkShift } from "../shifts/schemas/work-shift.schema";
-import { AttendanceRecord } from "./attendance.schema";
+// Tầng dữ liệu: đọc/ghi bản ghi chấm công, lịch sử chấm công và đọc ca dạy liên quan.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Document, Filter } from 'mongodb';
+import { Connection, Types } from 'mongoose';
+import { literalSearch } from '../../common/utils/literal-search';
+import { WorkShift } from '../shifts/schemas/work-shift.schema';
+import { AttendanceRecord } from './attendance.schema';
 
 @Injectable()
 export class AttendanceRepository {
@@ -31,6 +32,7 @@ export class AttendanceRepository {
     await this.records.insertOne(record, { session });
     return record;
   }
+  // Chỉ sửa khi version chưa đổi; có người sửa trước thì trả null. clearCheckout: xóa giờ ra để mở lại ca.
   update(
     current: AttendanceRecord,
     change: Partial<AttendanceRecord>,
@@ -54,6 +56,7 @@ export class AttendanceRepository {
       .db!.collection("attendance_events")
       .insertOne(event, { session });
   }
+  // Lấy ca dạy theo điều kiện kèm chấm công, và danh sách PT cho ô chọn.
   async list(
     filter: Filter<WorkShift>,
     page: number,

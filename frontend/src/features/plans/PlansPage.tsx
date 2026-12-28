@@ -1,33 +1,21 @@
-import { FilterBar } from "../../components/FilterBar";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import { useEffect, useState } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { ApiError } from "../../api/client";
-import { CatalogError, catalogError, PlanForm } from "./PlanForm";
-import { PlanPicker, PolicyForm } from "./PolicyForm";
-import {
-  plansApi,
-  type CatalogPage,
-  type Plan,
-  type PlanPolicy,
-  type PlansQuery,
-} from "./plans.api";
-import { formatVnd } from "../../utils/money";
-import { shortId } from "../../utils/labels";
-import { ruleLabel, usePlanNames } from "./plan-names";
-import { Icon } from "../../components/Icon";
+// Tầng giao diện – trang: Admin quản lý gói tập và chính sách chuyển đổi gói.
+import { FilterBar } from '../../components/FilterBar';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { useEffect, useState } from 'react';
+import { useViewportList } from '../../components/useViewportList';
+import { ApiError } from '../../api/client';
+import { CatalogError, catalogError, PlanForm } from './PlanForm';
+import { PlanPicker, PolicyForm } from './PolicyForm';
+import { loadSortedPlans, plansApi, type CatalogPage, type Plan, type PlanPolicy, type PlansQuery } from './plans.api';
+import { formatVnd } from '../../utils/money';
+import { shortId } from '../../utils/labels';
+import { ruleLabel, usePlanNames } from './plan-names';
+import { Icon } from '../../components/Icon';
 
+// Trang danh mục gói, gồm hai tab: gói tập và chính sách chuyển đổi.
 export function PlansPage() {
   const [tab, setTab] = useState<"plans" | "policies">("plans");
   const [query, setQuery] = useState<PlansQuery>({ page: 1, limit: 20 });
@@ -44,7 +32,7 @@ export function PlansPage() {
     },
     { rowHeight: 56, headerHeight: 39 },
   );
-  const [plans, setPlans] = useState<CatalogPage<Plan>>();
+  const [allPlans, setAllPlans] = useState<Plan[]>();
   const [policies, setPolicies] = useState<CatalogPage<PlanPolicy>>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
@@ -52,6 +40,14 @@ export function PlansPage() {
   const [editingPlan, setEditingPlan] = useState<Plan | "new">();
   const [editingPolicy, setEditingPolicy] = useState<PlanPolicy | "new">();
   const [notice, setNotice] = useState("");
+  // Danh sách đã xếp sẵn; mỗi trang chỉ cắt ra đúng số dòng vừa màn hình.
+  const pageSize = limit ?? query.limit;
+  const planPages = Math.max(1, Math.ceil((allPlans?.length ?? 0) / pageSize));
+  const planPage = Math.min(query.page, planPages);
+  const visiblePlans = allPlans?.slice(
+    (planPage - 1) * pageSize,
+    planPage * pageSize,
+  );
   const planName = usePlanNames(tab === "policies");
   useEffect(() => {
     if (!ready) return;
@@ -60,11 +56,9 @@ export function PlansPage() {
     setError(null);
     const task =
       tab === "plans"
-        ? plansApi
-            .list(withListLimit(query, limit), controller.signal)
-            .then((data) => {
-              if (!controller.signal.aborted) setPlans(data);
-            })
+        ? loadSortedPlans(query, controller.signal).then((data) => {
+            if (!controller.signal.aborted) setAllPlans(data);
+          })
         : plansApi
             .policies(
               {
@@ -93,8 +87,8 @@ export function PlansPage() {
     setRevision((value) => value + 1);
   }
   const formOpen = Boolean(editingPlan || editingPolicy);
-  const result = tab === "plans" ? plans : policies;
-  const page = tab === "plans" ? query.page : policyPage;
+  const totalPages = tab === "plans" ? planPages : (policies?.totalPages ?? 1);
+  const page = tab === "plans" ? planPage : policyPage;
   function go(next: number) {
     if (tab === "plans") setQuery({ ...query, page: next });
     else setPolicyPage(next);
@@ -317,7 +311,7 @@ export function PlansPage() {
             <>
               {tab === "plans" && (
                 <div className="puzzler-scroll">
-                  {!loading && plans?.items.length === 0 && (
+                  {!loading && allPlans?.length === 0 && (
                     <PuzzlerEmpty>
                       <p>Chưa có dữ liệu phù hợp.</p>
                     </PuzzlerEmpty>
@@ -339,7 +333,7 @@ export function PlansPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {plans?.items.map((plan) => (
+                      {visiblePlans?.map((plan) => (
                         <tr key={plan.id}>
                           <td>
                             <strong>{plan.code}</strong>
@@ -384,8 +378,8 @@ export function PlansPage() {
                       ))}
                       <PuzzlerBlanks
                         columns={7}
-                        count={(limit ?? 5) - (plans?.items.length ?? 0)}
-                        loading={loading && !plans}
+                        count={(limit ?? 5) - (visiblePlans?.length ?? 0)}
+                        loading={loading && !allPlans}
                       />
                     </tbody>
                   </table>
@@ -400,15 +394,12 @@ export function PlansPage() {
                   )}
                   <table className="puzzler-table puzzler-rows-56">
                     <caption className="sr-only">Chính sách chuyển đổi</caption>
-                    <PuzzlerColGroup
-                      widths={["32%", "28%", "18%", "10%", "12%"]}
-                    />
+                    <PuzzlerColGroup widths={["36%", "32%", "18%", "14%"]} />
                     <thead>
                       <tr>
                         <th>Gói nguồn → đích</th>
                         <th>Công thức / ghi chú</th>
                         <th>Trạng thái</th>
-                        <th>Phiên bản</th>
                         <th>Thao tác</th>
                       </tr>
                     </thead>
@@ -443,7 +434,6 @@ export function PlansPage() {
                                 : "Ngừng áp dụng"}
                             </StatusChip>
                           </td>
-                          <td>{policy.version}</td>
                           <td>
                             <button
                               type="button"
@@ -457,7 +447,7 @@ export function PlansPage() {
                         </tr>
                       ))}
                       <PuzzlerBlanks
-                        columns={5}
+                        columns={4}
                         count={(limit ?? 5) - (policies?.items.length ?? 0)}
                         loading={loading && !policies}
                       />
@@ -467,7 +457,7 @@ export function PlansPage() {
               )}
               <PuzzlerPagination
                 page={page}
-                totalPages={result?.totalPages ?? 1}
+                totalPages={totalPages}
                 busy={loading}
                 label={
                   tab === "plans"

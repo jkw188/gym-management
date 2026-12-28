@@ -1,28 +1,17 @@
-import { Injectable } from "@nestjs/common";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { CatalogService } from "../catalog/catalog.service";
-import { PublicPlanDto } from "../catalog/catalog.types";
-import { MeSalesService } from "../sales/me-sales.service";
-import { ProfileInput } from "./chatbot.dto";
-import { Owner, Usage } from "./chatbot.schema";
-import {
-  KnowledgeService,
-  RetrievedChunk,
-  Source,
-} from "./knowledge/knowledge.service";
-import { LlmProvider, ProviderError } from "./model-provider";
-import {
-  GENERAL_NUTRITION_ONLY,
-  MISSING_NUTRITION_POLICY,
-  NutritionCalculator,
-} from "./nutrition-calculator";
-import { buildTrainingPlan, trainingPreferences } from "./training-plan";
-import {
-  buildFoodReferences,
-  findFoodReferences,
-  foodReferenceSources,
-} from "./food-reference";
+// Tầng nghiệp vụ: phân loại câu hỏi, gom dữ liệu cần thiết, gọi AI rồi kiểm tra câu trả lời trước khi gửi.
+import { Injectable } from '@nestjs/common';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { CatalogService } from '../catalog/catalog.service';
+import { PublicPlanDto } from '../catalog/catalog.types';
+import { MeSalesService } from '../sales/me-sales.service';
+import { ProfileInput } from './chatbot.dto';
+import { Owner, Usage } from './chatbot.schema';
+import { KnowledgeService, RetrievedChunk, Source } from './knowledge/knowledge.service';
+import { LlmProvider, ProviderError } from './model-provider';
+import { GENERAL_NUTRITION_ONLY, MISSING_NUTRITION_POLICY, NutritionCalculator } from './nutrition-calculator';
+import { buildTrainingPlan, trainingPreferences } from './training-plan';
+import { buildFoodReferences, findFoodReferences, foodReferenceSources } from './food-reference';
 
 export const PROMPT_VERSION = "gym-consultation-v3";
 const WORKOUT_SOURCE = "us69-acsm-workout-programming";
@@ -137,6 +126,7 @@ const TRAINING =
 const EXPLICIT_PLAN = /\b(goi|dang ky|membership)\b/;
 export type RecentTrainingTurn = { message: string; hasTrainingPlan: boolean };
 
+// Đoán câu hỏi thuộc chủ đề nào (gói tập, dinh dưỡng, lịch tập…) dựa trên từ khóa.
 export function classifyQuestion(
   message: string,
   profile?: ProfileInput,
@@ -279,6 +269,7 @@ const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const distinct = (items: string[]) => items.length === new Set(items).size;
 
+// Kiểm tra câu trả lời của AI đúng khuôn và chỉ nhắc tới nguồn, gói có thật.
 export function validateAnswer(
   value: unknown,
   chunks: RetrievedChunk[],
@@ -343,6 +334,7 @@ export class ConsultationService {
     private readonly clock: ServerClock,
   ) {}
 
+  // Trả lời một câu hỏi: phân loại, tìm tài liệu, tính toán, gọi AI khi cần rồi ghép kết quả.
   async answer(
     owner: Owner,
     message: string,
@@ -610,6 +602,7 @@ export class ConsultationService {
     return metadata;
   }
 
+  // Bỏ các gói mà hội viên này chưa đăng ký được, để không gợi ý nhầm.
   private async filterEligible(
     owner: Owner,
     consented: boolean,

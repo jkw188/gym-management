@@ -2,34 +2,21 @@
 // Bước 2 – gửi mã (F03): kiểm dữ liệu và điều kiện đăng ký (F01–F02), giới hạn gửi theo email, lưu mã dạng hash, rồi trả việc
 // gửi thư cho controller để controller chỉ gửi SAU khi phản hồi 202 đã ghi xong.
 // Bước 3 – xác nhận (F04–F05): kiểm mã, rồi trong một transaction đánh dấu mã đã dùng, tạo account MEMBER và hồ sơ hội viên.
-import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { randomBytes } from "node:crypto";
-import {
-  ApplicationError,
-  invalidField,
-  RateLimitedError,
-} from "../../common/errors/application-error";
-import {
-  hashChallenge,
-  hashesMatch,
-  hmacHex,
-  newOtp,
-} from "../../common/security/otp";
-import { PasswordService } from "../../common/security/password.service";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import {
-  normalizeEmail,
-  normalizeFullName,
-  normalizePhone,
-} from "../../common/utils/normalization";
-import { MemberRegistrationWriter } from "../members/member-registration.writer";
-import { registrationNeedsHelp, UsersService } from "../users/users.service";
-import { AuthRateLimitsRepository } from "./auth-rate-limits.repository";
-import { PasswordResetMailer } from "./password-reset-mailer.service";
-import { RegisterDto, RequestRegistrationCodeDto } from "./register.dto";
-import { RegistrationCodesRepository } from "./registration-codes.repository";
-import { RegistrationCode } from "./schemas/registration-code.schema";
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomBytes } from 'node:crypto';
+import { ApplicationError, invalidField, RateLimitedError } from '../../common/errors/application-error';
+import { hashChallenge, hashesMatch, hmacHex, newOtp } from '../../common/security/otp';
+import { PasswordService } from '../../common/security/password.service';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { normalizeEmail, normalizeFullName, normalizePhone } from '../../common/utils/normalization';
+import { MemberRegistrationWriter } from '../members/member-registration.writer';
+import { registrationNeedsHelp, UsersService } from '../users/users.service';
+import { AuthRateLimitsRepository } from './auth-rate-limits.repository';
+import { PasswordResetMailer } from './password-reset-mailer.service';
+import { RegisterDto, RequestRegistrationCodeDto } from './register.dto';
+import { RegistrationCodesRepository } from './registration-codes.repository';
+import { RegistrationCode } from './schemas/registration-code.schema';
 
 const CODE_LIFETIME_SECONDS = 10 * 60;
 const COOLDOWN_MS = 60 * 1000;
@@ -60,6 +47,7 @@ export class RegistrationCodeService {
     private readonly config: ConfigService,
   ) {}
 
+  // Bước xin mã đăng ký: kiểm tra thông tin và chuẩn bị mã gửi qua email, chưa tạo tài khoản.
   async requestCode(
     input: RequestRegistrationCodeDto,
   ): Promise<PreparedRegistrationCode> {

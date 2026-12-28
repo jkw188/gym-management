@@ -1,6 +1,6 @@
 // Tầng tích hợp cổng thanh toán – US-68 bước 7, 10: tiện ích ký/kiểm chữ ký cho API merchant VNPAY (QUERYDR, REFUND).
 // Theo tài liệu [V4]: nối giá trị các field theo đúng thứ tự bằng "|" rồi HMAC-SHA512 hex.
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // Thiếu field → chuỗi rỗng.
 export function apiChecksum(

@@ -1,10 +1,10 @@
 // Tầng kiểm tra dữ liệu (US-40 bước 1): body/query của lệnh thêm, sửa số lượng và xóa dòng giỏ.
 // CHỈ nhận field có khai báo; memberId/accountId/role/price… → 400 vì ValidationPipe forbidNonWhitelisted (US-40-TC02).
 // Idempotency-Key đọc từ header bằng @IdempotencyKey() (EN-02), không nằm trong DTO.
-import { ApiProperty } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import { IsInt, IsMongoId, Max, Min } from "class-validator";
-import { CART_QUANTITY_MAX, CART_QUANTITY_MIN } from "./schemas/cart.schema";
+import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsInt, IsMongoId, Max, Min } from 'class-validator';
+import { CART_QUANTITY_MAX, CART_QUANTITY_MIN } from './schemas/cart.schema';
 
 // Version là Int32 trong cart_states.
 const VERSION_MAX = 2147483647;

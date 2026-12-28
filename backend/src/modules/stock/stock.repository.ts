@@ -1,21 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { InjectConnection, InjectModel } from "@nestjs/mongoose";
-import { ClientSession, Filter, ObjectId } from "mongodb";
-import { Connection, Model, Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import {
-  RetailCategory,
-  RetailProduct,
-  RetailInventorySchema,
-} from "../catalog/retail-catalog.schema";
-import { OperationRequestSchema } from "../operations/schemas/operation-request.schema";
-import {
-  StockDocument,
-  StockDocumentEvent,
-  StockDocumentItem,
-  StockMovement,
-  STOCK_MODELS,
-} from "./stock.schema";
+// Tầng dữ liệu: đọc/ghi phiếu kho, dòng hàng, biến động kho và lịch sử phiếu.
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Filter, ObjectId } from 'mongodb';
+import { Connection, Model, Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { RetailCategory, RetailProduct, RetailInventorySchema } from '../catalog/retail-catalog.schema';
+import { OperationRequestSchema } from '../operations/schemas/operation-request.schema';
+import { StockDocument, StockDocumentEvent, StockDocumentItem, StockMovement, STOCK_MODELS } from './stock.schema';
 
 export const literalStockQuery = (q: string) =>
   new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
@@ -30,6 +21,7 @@ export class StockRepository {
     readonly events: Model<StockDocumentEvent>,
   ) {}
 
+  // Kiểm tra index cần thiết trước khi ghi; thiếu thì từ chối.
   async assertWriterReady() {
     for (const { schema } of [
       ...STOCK_MODELS,
@@ -92,6 +84,7 @@ export class StockRepository {
       .db!.collection<RetailCategory>("categories")
       .findOne({ _id: id }, { session });
   }
+  // Mã các dòng biến động kho do một phiếu tạo ra.
   async movementIds(
     id: Types.ObjectId,
     session: ClientSession,
@@ -107,6 +100,7 @@ export class StockRepository {
         .exec()
     ).map((row) => String(row._id));
   }
+  // Các dòng biến động kho do một phiếu tạo ra.
   documentMovements(
     id: Types.ObjectId,
     session: ClientSession,
@@ -119,6 +113,7 @@ export class StockRepository {
       .lean()
       .exec();
   }
+  // Danh sách phiếu theo bộ lọc, có chia trang.
   async page(
     filter: Filter<StockDocument>,
     page: number,

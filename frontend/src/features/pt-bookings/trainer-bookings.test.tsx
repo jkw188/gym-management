@@ -17,14 +17,7 @@
 //   409 (BOOKING_NOT_ENDED, BOOKING_ALREADY_COMPLETED, VERSION_CONFLICT, INVALID_BOOKING_STATE): role="alert" có "tải lại",
 //     tự tải lại danh sách; lần xác nhận sau là ý định mới → key mới.
 //   App.tsx: /trainer/bookings trong ProtectedRoute role TRAINER; trang chính PT có link "Buổi dạy của tôi"; role khác → "Không có quyền truy cập".
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

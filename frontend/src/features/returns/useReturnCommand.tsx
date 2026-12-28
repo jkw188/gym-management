@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { ApiError, apiClient } from "../../api/client";
+// Tầng giao diện – hook dùng chung: gửi lệnh trả hàng/hoàn tiền, nhớ lệnh chưa rõ kết quả để không gửi trùng.
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, apiClient } from '../../api/client';
 
 export interface ReturnCommand {
   key: string;
@@ -137,6 +138,7 @@ export function useReturnCommand<T extends object>(
     replay: () => command && void execute(command),
   };
 }
+// Khung báo lệnh chưa rõ kết quả, có nút kiểm tra lại và gửi lại.
 export function CommandRecovery({
   state,
 }: {

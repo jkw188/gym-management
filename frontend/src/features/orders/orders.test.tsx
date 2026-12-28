@@ -1,24 +1,12 @@
 import { MemoryRouter } from "react-router-dom";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
 import { apiClient, ApiError } from "../../api/client";
 import { resolveReturnTo } from "../auth/auth.routes";
 import { OrdersPage } from "./OrdersPage";
-import {
-  ordersApi,
-  orderDate,
-  type OrderDetail,
-  type PreparedOrder,
-} from "./orders.api";
+import { ordersApi, orderDate, type OrderDetail, type PreparedOrder } from "./orders.api";
 import { cancellationApi, type CancelResult } from "./order-cancellation.api";
 
 const row: OrderDetail = {

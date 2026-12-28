@@ -1,8 +1,6 @@
-import { Schema, Types } from "mongoose";
-import {
-  normalizeFullName,
-  normalizePhone,
-} from "../../../common/utils/normalization";
+// Tầng dữ liệu: cấu trúc và index của collection members (hồ sơ hội viên).
+import { Schema, Types } from 'mongoose';
+import { normalizeFullName, normalizePhone } from '../../../common/utils/normalization';
 
 export interface Member {
   _id: Types.ObjectId;

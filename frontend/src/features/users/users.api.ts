@@ -1,5 +1,6 @@
-import { apiClient } from "../../api/client";
-import type { RoleCode } from "../auth/auth.types";
+// Tầng giao diện – gọi API: tài khoản, trạng thái và vai trò.
+import { apiClient } from '../../api/client';
+import type { RoleCode } from '../auth/auth.types';
 
 export interface UserAccount {
   id: string;

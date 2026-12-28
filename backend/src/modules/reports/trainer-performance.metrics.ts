@@ -1,18 +1,7 @@
-import { ObjectId } from "mongodb";
-import {
-  clipInterval,
-  decimalRatio,
-  durationFields,
-  interval,
-  Interval,
-  reportRange,
-  timestamp,
-  unionIntervals,
-} from "./report-interval";
-import {
-  PerformanceSource,
-  PerformanceSources,
-} from "./trainer-performance.repository";
+// Tầng nghiệp vụ – phần tính toán: tính các chỉ số hiệu suất PT từ ca dạy, buổi tập và đánh giá.
+import { ObjectId } from 'mongodb';
+import { clipInterval, decimalRatio, durationFields, interval, Interval, reportRange, timestamp, unionIntervals } from './report-interval';
+import { PerformanceSource, PerformanceSources } from './trainer-performance.repository';
 
 const sourceId = (v: unknown) =>
   v instanceof ObjectId ? v.toHexString() : null;
@@ -44,6 +33,7 @@ export interface PerformanceDetailSource {
   sourceLink: string | null;
   dataIssue: string[];
 }
+// Tạo bộ đếm trống để cộng dồn số liệu của một PT.
 function accumulator() {
   return {
     planned: 0n,
@@ -76,6 +66,7 @@ function accumulator() {
   };
 }
 type Metrics = ReturnType<typeof accumulator>;
+// Đổi số cộng dồn thành kết quả, kèm mức độ đầy đủ của dữ liệu.
 function view(m: Metrics) {
   const warnings = [...m.warnings].sort();
   const dataQuality =
@@ -144,6 +135,7 @@ function view(m: Metrics) {
   };
 }
 
+// Ghép ca, chấm công, buổi PT, đánh giá theo từng PT rồi tính các chỉ số.
 export function resolveTrainerPerformance(
   sources: PerformanceSources,
   range: ReturnType<typeof reportRange>,

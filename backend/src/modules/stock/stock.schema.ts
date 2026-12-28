@@ -1,4 +1,5 @@
-import { Schema, Types } from "mongoose";
+// Tầng dữ liệu: cấu trúc collection phiếu kho, dòng hàng, biến động kho và lịch sử phiếu.
+import { Schema, Types } from 'mongoose';
 
 export interface StockDocument {
   _id: Types.ObjectId;

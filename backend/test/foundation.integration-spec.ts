@@ -1,13 +1,5 @@
 import "reflect-metadata";
-import {
-  Body,
-  Controller,
-  Get,
-  INestApplication,
-  Module,
-  Post,
-  Type,
-} from "@nestjs/common";
+import { Body, Controller, Get, INestApplication, Module, Post, Type } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";
 import { Test } from "@nestjs/testing";

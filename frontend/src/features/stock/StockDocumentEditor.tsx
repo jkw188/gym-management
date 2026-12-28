@@ -1,32 +1,12 @@
-import {
-  stockIssuesApi,
-  type IssueOperation,
-  type StockIssue,
-} from "./stock-issues.api";
-import {
-  inventoryApi,
-  inventoryNumber,
-  type InventoryBalance,
-} from "../inventory/inventory.api";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { StatusChip } from "../../components/StatusChip";
-import { ApiError } from "../../api/client";
-import {
-  stockReceiptsApi,
-  stockMoney,
-  stockDate,
-  type Receipt,
-  type ReceiptInput,
-  type ReceiptOperation,
-  type ProductOption,
-  type StockPage,
-} from "./stock-receipts.api";
+// Tầng giao diện: form chung cho phiếu nhập và phiếu xuất kho.
+import { stockIssuesApi, type IssueOperation, type StockIssue } from './stock-issues.api';
+import { inventoryApi, inventoryNumber, type InventoryBalance } from '../inventory/inventory.api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerPagination } from '../../components/Puzzler';
+import { StatusChip } from '../../components/StatusChip';
+import { ApiError } from '../../api/client';
+import { stockReceiptsApi, stockMoney, stockDate, type Receipt, type ReceiptInput, type ReceiptOperation, type ProductOption, type StockPage } from './stock-receipts.api';
 
 export const stockIssue = (failure: unknown) =>
   failure instanceof ApiError
@@ -50,6 +30,7 @@ interface Command {
   input: ReceiptInput | { version: number };
   id?: string;
 }
+// Đổi các dòng của phiếu đã lưu thành dữ liệu cho ô nhập.
 const formLines = (receipt?: Receipt): Line[] =>
   receipt?.items.map((item) => ({
     productId: item.productId,
@@ -62,6 +43,7 @@ const formLines = (receipt?: Receipt): Line[] =>
 const content = (reason: string, sourceReference: string, lines: Line[]) =>
   JSON.stringify({ reason, sourceReference, lines });
 
+// Form phiếu kho: issue = true là phiếu xuất, ngược lại là phiếu nhập.
 export function StockDocumentEditor({
   initial,
   onClose,

@@ -1,12 +1,6 @@
-import {
-  addCalendarDays,
-  assertBusinessDate,
-} from "../../common/utils/business-date";
-import {
-  MembershipReportSources,
-  ReportMembershipSource,
-  ReportSaleSource,
-} from "./membership-reports.repository";
+// Tầng nghiệp vụ – phần tính toán: xác định khoảng thời gian có hiệu lực của từng gói hội viên.
+import { addCalendarDays, assertBusinessDate } from '../../common/utils/business-date';
+import { MembershipReportSources, ReportMembershipSource, ReportSaleSource } from './membership-reports.repository';
 
 export type ReportKind = "ALL" | "GYM" | "PT";
 export const sourceId = (value: unknown): string | null =>
@@ -22,6 +16,7 @@ const instant = (value: unknown): number | null =>
     : null;
 const iso = (value: number | null) =>
   value === null ? null : new Date(value).toISOString();
+// Đổi ngày thành mốc 0 giờ Việt Nam (tính bằng mili giây). next = true thì lấy ngày kế tiếp.
 const day = (value: unknown, next = false): number | null => {
   try {
     const date = assertBusinessDate(value);
@@ -50,6 +45,7 @@ export interface MembershipSourceView {
   reasonCodes: string[];
 }
 
+// Ghép hội viên, lần bán, giao dịch và gói để biết ai có gói hiệu lực tại thời điểm at, kèm cảnh báo dữ liệu thiếu.
 export function resolveMemberships(
   source: MembershipReportSources,
   at: number,

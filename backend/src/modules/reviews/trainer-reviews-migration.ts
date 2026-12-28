@@ -1,8 +1,8 @@
 // Tầng dữ liệu – migration vận hành (US-65 bước 1): chạy trong lệnh ensure-indexes, TRƯỚC khi mở API gửi đánh giá.
 // Tạo index trainer_reviews và bổ sung owner/snapshot cho đánh giá cũ từ booking. Kiểm HẾT trước, có vi phạm thì dừng, không ghi gì.
-import { ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import { TrainerReviewSchema } from "./schemas/trainer-review.schema";
+import { ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { TrainerReviewSchema } from './schemas/trainer-review.schema';
 
 // Một đánh giá kèm dữ liệu tra được qua $lookup (xem loadReviews).
 interface ReviewRow {
@@ -21,6 +21,7 @@ interface ReviewRow {
   trainer_name?: string; // accounts.full_name của PT → trainer_name_snapshot
 }
 
+// Nâng cấp dữ liệu đánh giá cũ: kiểm tra trước, tạo index rồi bổ sung field còn thiếu.
 export async function ensureTrainerReviewsIntegrity(
   connection: Connection,
 ): Promise<void> {

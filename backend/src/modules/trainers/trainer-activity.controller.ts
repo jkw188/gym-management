@@ -1,21 +1,11 @@
-import { Controller, Get, Param, Query } from "@nestjs/common";
-import {
-  ApiBearerAuth,
-  ApiOkResponse,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-  SchemaObject,
-} from "@nestjs/swagger";
-import { ErrorResponseDto } from "../../common/http/error.dto";
-import { FixedPermission } from "../users/access.policy";
-import {
-  ActivityDetailQueryDto,
-  ActivityIdDto,
-  ActivityListQueryDto,
-} from "./trainer-activity.dto";
-import { TrainerActivityService } from "./trainer-activity.service";
-import { ACTIVITY_METRICS } from "./trainer-activity.types";
+// Tầng API: Admin xem hoạt động của PT – danh sách và chi tiết từng PT.
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiResponse, ApiTags, SchemaObject } from '@nestjs/swagger';
+import { ErrorResponseDto } from '../../common/http/error.dto';
+import { FixedPermission } from '../users/access.policy';
+import { ActivityDetailQueryDto, ActivityIdDto, ActivityListQueryDto } from './trainer-activity.dto';
+import { TrainerActivityService } from './trainer-activity.service';
+import { ACTIVITY_METRICS } from './trainer-activity.types';
 
 const summarySchema = {
   type: "object" as const,
@@ -39,6 +29,7 @@ const stringValue: SchemaObject = { type: "string", nullable: true };
 const timestamp: SchemaObject = { ...stringValue, format: "date-time" };
 const revision: SchemaObject = { type: "integer", nullable: true, minimum: 0 };
 const dataIssue: SchemaObject = { type: "array", items: { type: "string" } };
+// Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
 const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
   type: "object",
   required: Object.keys(properties),
@@ -93,6 +84,7 @@ const bookingSchema = object({
   completionRevision: revision,
   dataIssue,
 });
+// Viết gọn phần mô tả một trang dữ liệu cho tài liệu API.
 const pageSchema = (items: SchemaObject): SchemaObject =>
   object({ ...pageProperties, items: { type: "array", items } });
 @ApiTags("trainer-activity")
@@ -106,6 +98,7 @@ const pageSchema = (items: SchemaObject): SchemaObject =>
 @FixedPermission("trainers.activity.read")
 export class TrainerActivityController {
   constructor(private readonly activity: TrainerActivityService) {}
+  // Tổng hợp hoạt động của các PT trong kỳ.
   @Get("activity")
   @ApiOperation({
     summary: "US-32: đối chiếu PT, tổng toàn tập lọc; chỉ đọc snapshot",
@@ -123,6 +116,7 @@ export class TrainerActivityController {
     return this.activity.list(query);
   }
 
+  // Ca dạy và buổi PT của một huấn luyện viên.
   @Get(":id/activity")
   @ApiOperation({
     summary: "US-32: hai trang nguồn độc lập và summary cùng snapshot",

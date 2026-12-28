@@ -1,5 +1,6 @@
-import { apiClient } from "../../api/client";
-import type { RoleCode } from "../auth/auth.types";
+// Tầng giao diện – gọi API: thông báo chung; nhớ lệnh gửi chưa rõ kết quả để tra lại.
+import { apiClient } from '../../api/client';
+import type { RoleCode } from '../auth/auth.types';
 
 export interface BroadcastInput {
   audience: "ALL_ACTIVE" | "ROLES";

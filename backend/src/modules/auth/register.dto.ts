@@ -1,6 +1,6 @@
 // Tầng kiểm tra dữ liệu: body của hai endpoint đăng ký US-01 (gửi mã và xác nhận mã).
-import { ApiProperty } from "@nestjs/swagger";
-import { IsString, Length, MaxLength } from "class-validator";
+import { ApiProperty } from '@nestjs/swagger';
+import { IsString, Length, MaxLength } from 'class-validator';
 
 // US-01 bước 3 (F04): body của POST /api/auth/register – thông tin như lúc gửi mã + password + challenge + otp.
 // Field lạ (roleCode, status, confirmPassword...) bị ValidationPipe từ chối (US-01-TC04).

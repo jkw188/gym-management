@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: giao dịch, đối chiếu, xác nhận thu tiền và hóa đơn.
+import { apiClient } from '../../api/client';
 
 export type TransactionStatus = "PENDING" | "SETTLED" | "CANCELLED";
 export interface TransactionItem {

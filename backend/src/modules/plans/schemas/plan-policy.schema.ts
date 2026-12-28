@@ -1,5 +1,6 @@
-import { Schema, Types } from "mongoose";
-import { CATALOG_STATUSES, CatalogStatus } from "./plan.schema";
+// Tầng dữ liệu: cấu trúc collection plan_conversion_policies (gói nào được đổi sang gói nào).
+import { Schema, Types } from 'mongoose';
+import { CATALOG_STATUSES, CatalogStatus } from './plan.schema';
 
 export const CONVERSION_RULE = "PRORATED_REMAINING_DAYS_V1" as const;
 export interface PlanPolicy {

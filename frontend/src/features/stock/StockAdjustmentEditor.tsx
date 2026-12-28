@@ -1,22 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { InventoryDetail } from "../inventory/InventoryDetail";
-import { inventoryApi } from "../inventory/inventory.api";
-import { stockIssue } from "./StockDocumentEditor";
-import {
-  stockDate,
-  stockMoney,
-  type ProductOption,
-  type StockPage,
-  type PostedReceipt,
-} from "./stock-receipts.api";
-import {
-  stockAdjustmentsApi as api,
-  type Adjustment,
-  type AdjustmentInput,
-  type AdjustmentOperation,
-} from "./stock-adjustments.api";
+// Tầng giao diện: form lập và ghi sổ phiếu điều chỉnh kho.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { InventoryDetail } from '../inventory/InventoryDetail';
+import { inventoryApi } from '../inventory/inventory.api';
+import { stockIssue } from './StockDocumentEditor';
+import { stockDate, stockMoney, type ProductOption, type StockPage, type PostedReceipt } from './stock-receipts.api';
+import { stockAdjustmentsApi as api, type Adjustment, type AdjustmentInput, type AdjustmentOperation } from './stock-adjustments.api';
 
 interface Line {
   productId: string;
@@ -38,6 +28,7 @@ interface Command {
   id?: string;
   input: AdjustmentInput | { version: number };
 }
+// Đổi các dòng của phiếu đã lưu thành dữ liệu cho ô nhập.
 const formLines = (row: Adjustment): Line[] =>
   row.items.map((item) => ({
     productId: item.productId,
@@ -53,6 +44,7 @@ const formLines = (row: Adjustment): Line[] =>
     stale: item.stale,
     countedAt: item.countedAt,
   }));
+// Gộp nội dung form thành một chuỗi, để so xem người dùng đã sửa gì chưa.
 const content = (reason: string, source: string, lines: Line[]) =>
   JSON.stringify([
     reason.trim(),
@@ -64,6 +56,7 @@ const content = (reason: string, source: string, lines: Line[]) =>
       line.version,
     ]),
   ]);
+// Form phiếu điều chỉnh: nhập số đếm thực tế, lưu nháp rồi ghi sổ.
 export function StockAdjustmentEditor({
   initial,
   onClose,

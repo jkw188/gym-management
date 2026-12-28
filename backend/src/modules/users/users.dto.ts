@@ -1,17 +1,9 @@
-import { Transform } from "class-transformer";
-import {
-  IsIn,
-  IsInt,
-  IsString,
-  Length,
-  Max,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from "class-validator";
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { ROLE_CODES, RoleCode } from "./schemas/role.schema";
-import { AccountStatus } from "./schemas/account.schema";
+// Tầng kiểm tra dữ liệu: dữ liệu tạo/sửa tài khoản, bộ lọc và khuôn dữ liệu trả về.
+import { Transform } from 'class-transformer';
+import { IsIn, IsInt, IsString, Length, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ROLE_CODES, RoleCode } from './schemas/role.schema';
+import { AccountStatus } from './schemas/account.schema';
 
 export class CreateUserDto {
   @ApiProperty({ minLength: 2, maxLength: 120 })

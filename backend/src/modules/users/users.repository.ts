@@ -1,25 +1,15 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { InjectModel } from "@nestjs/mongoose";
-import {
-  ClientSession,
-  Model,
-  QueryFilter,
-  Types,
-  UpdateQuery,
-} from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import {
-  normalizeEmail,
-  normalizeFullName,
-  normalizePhone,
-  validateObjectId,
-} from "../../common/utils/normalization";
-import { Account } from "./schemas/account.schema";
-import { Role, ROLE_CODES, RoleCode } from "./schemas/role.schema";
-import { ListUsersDto } from "./users.dto";
-import { AuthSession } from "../auth/schemas/auth-session.schema";
+// Tầng dữ liệu: đọc/ghi tài khoản và đọc vai trò.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Model, QueryFilter, Types, UpdateQuery } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { normalizeEmail, normalizeFullName, normalizePhone, validateObjectId } from '../../common/utils/normalization';
+import { Account } from './schemas/account.schema';
+import { Role, ROLE_CODES, RoleCode } from './schemas/role.schema';
+import { ListUsersDto } from './users.dto';
+import { AuthSession } from '../auth/schemas/auth-session.schema';
 
 export interface CreateAccountInput {
   roleId: string;
@@ -47,6 +37,7 @@ export class UsersRepository implements OnModuleInit {
     private readonly config: ConfigService,
   ) {}
 
+  // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit(): Promise<void> {
     if (this.config.get("nodeEnv") !== "production") {
       await Promise.all([
@@ -137,6 +128,7 @@ export class UsersRepository implements OnModuleInit {
       .findOne({ account_id: accountId }, { session, projection: { _id: 1 } }));
   }
 
+  // Đọc các vai trò theo đúng thứ tự khai báo.
   async listRoles() {
     const roles = await this.roles
       .find({ code: { $in: ROLE_CODES } })
@@ -148,6 +140,7 @@ export class UsersRepository implements OnModuleInit {
     );
   }
 
+  // Tìm tài khoản theo vai trò, trạng thái, từ khóa, có chia trang.
   async listAccounts(query: ListUsersDto, roleId?: string) {
     const filter: QueryFilter<Account> = {};
     if (query.roleCode)
@@ -189,6 +182,7 @@ export class UsersRepository implements OnModuleInit {
     return { items, total };
   }
 
+  // Số điện thoại hoặc email này đã có người dùng chưa; excludeId là chính tài khoản đang sửa.
   findIdentifier(field: "phone" | "email", value: string, excludeId?: string) {
     return this.accounts
       .exists({
@@ -206,6 +200,7 @@ export class UsersRepository implements OnModuleInit {
       .exec();
   }
 
+  // Sửa tài khoản khi version còn đúng. Giá trị null nghĩa là xóa ô đó.
   updateAccount(id: string, version: number, changes: AccountChanges) {
     const fields = {
       full_name: changes.fullName,
@@ -338,6 +333,7 @@ export class UsersRepository implements OnModuleInit {
     return account;
   }
 
+  // Lấy vai trò, chưa có thì tạo; chạy cùng lúc nhiều nơi vẫn chỉ có một.
   async ensureRole(code: RoleCode, name: string) {
     const id = new Types.ObjectId();
     const now = new Date();

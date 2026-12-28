@@ -1,20 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import {
-  IsEmpty,
-  IsIn,
-  IsInt,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  ValidateIf,
-} from "class-validator";
-import {
-  VERIFICATION_METHODS,
-  VerificationMethod,
-} from "./schemas/member-link-event.schema";
-import { EntitlementSummaryDto, MemberReadTimeDto } from "./members-query.dto";
+// Tầng kiểm tra dữ liệu: dữ liệu tạo, sửa, liên kết hồ sơ hội viên và khuôn dữ liệu trả về.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEmpty, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { VERIFICATION_METHODS, VerificationMethod } from './schemas/member-link-event.schema';
+import { EntitlementSummaryDto, MemberReadTimeDto } from './members-query.dto';
 
 // Thông báo khi client gửi field do server quản lý.
 const SERVER_OWNED = {

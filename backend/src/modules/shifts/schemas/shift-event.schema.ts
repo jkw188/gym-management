@@ -1,12 +1,7 @@
 // Tầng dữ liệu (US-24 bước 1): cấu trúc collection shift_events, mỗi document là một dòng audit của ca làm việc.
 // Ghi cùng transaction với thay đổi ca (US-24-F05); request_key unique để gửi lại cùng key không thêm audit.
-import { Schema, Types } from "mongoose";
-import {
-  SHIFT_ACTIONS,
-  SHIFT_STATUSES,
-  ShiftAction,
-  ShiftStatus,
-} from "../shifts.types";
+import { Schema, Types } from 'mongoose';
+import { SHIFT_ACTIONS, SHIFT_STATUSES, ShiftAction, ShiftStatus } from '../shifts.types';
 
 // Ảnh chụp thời gian, địa điểm, trạng thái, version của ca trước hoặc sau thay đổi.
 export interface ShiftSnapshot {

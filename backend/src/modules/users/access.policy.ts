@@ -1,6 +1,7 @@
-import { applyDecorators, SetMetadata } from "@nestjs/common";
-import { Roles } from "../auth/auth.decorators";
-import { RoleCode } from "./schemas/role.schema";
+// Xác thực: bảng quyền cố định (vai trò nào được làm gì) và nhãn @FixedPermission gắn lên API.
+import { applyDecorators, SetMetadata } from '@nestjs/common';
+import { Roles } from '../auth/auth.decorators';
+import { RoleCode } from './schemas/role.schema';
 
 // Fixed module policy: decorators and the explanatory DB catalog use this same source.
 // Other modules add their permissions only with their own requirements and tests.

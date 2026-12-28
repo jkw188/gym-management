@@ -1,29 +1,18 @@
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ClientSession } from "mongodb";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import {
-  normalizeAddress,
-  normalizeBirthDate,
-  normalizeFullName,
-  normalizePhone,
-  validateObjectId,
-} from "../../common/utils/normalization";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import { AuthPrincipal } from "../auth/auth.types";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import { UsersService } from "../users/users.service";
-import { CreateMemberDto, LinkMemberDto, UpdateMemberDto } from "./members.dto";
-import { Member } from "./schemas/member.schema";
-import { toMemberResponse } from "./members.mapper";
-import { MembersRepository } from "./members.repository";
+// Tầng nghiệp vụ: luật tạo, sửa hồ sơ hội viên và liên kết hồ sơ với tài khoản.
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ClientSession } from 'mongodb';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { normalizeAddress, normalizeBirthDate, normalizeFullName, normalizePhone, validateObjectId } from '../../common/utils/normalization';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { AuthPrincipal } from '../auth/auth.types';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { UsersService } from '../users/users.service';
+import { CreateMemberDto, LinkMemberDto, UpdateMemberDto } from './members.dto';
+import { Member } from './schemas/member.schema';
+import { toMemberResponse } from './members.mapper';
+import { MembersRepository } from './members.repository';
 
 @Injectable()
 export class MembersService {
@@ -125,6 +114,7 @@ export class MembersService {
     }
   }
 
+  // Tạo hồ sơ hội viên: chuẩn hóa dữ liệu, chống gửi trùng và báo lỗi nếu trùng số điện thoại.
   async create(
     actor: AuthPrincipal,
     input: CreateMemberDto,
@@ -168,6 +158,7 @@ export class MembersService {
     }
   }
 
+  // Tìm tài khoản theo số điện thoại và cho biết có liên kết được không.
   async linkCandidates(phoneInput: string) {
     const account = await this.users.findMemberLinkAccount({
       phone: normalizePhone(phoneInput),
@@ -188,6 +179,7 @@ export class MembersService {
     };
   }
 
+  // Liên kết hồ sơ với tài khoản: kiểm tra hai bên còn trống, ghi liên kết và lịch sử trong một transaction.
   async link(
     actor: AuthPrincipal,
     memberId: string,
@@ -329,6 +321,7 @@ export class MembersService {
 function conflict(code: string, message: string) {
   return new ApplicationError(409, code, message);
 }
+// Lỗi lạ khi sửa hồ sơ thì đổi thành 503 kèm hướng dẫn kiểm tra lại.
 function profileError(error: unknown) {
   return error instanceof ApplicationError
     ? error
@@ -338,6 +331,7 @@ function profileError(error: unknown) {
         "Chưa xác định được kết quả. Hãy tải lại hồ sơ để đối chiếu trước khi sửa tiếp",
       );
 }
+// Kiểm tra lỗi trùng khóa có đúng là do field này không.
 function duplicateField(error: unknown, field: string): boolean {
   return (
     isDuplicateKey(error) &&
@@ -347,6 +341,7 @@ function duplicateField(error: unknown, field: string): boolean {
     !!(error.keyPattern as Record<string, unknown>)?.[field]
   );
 }
+// Lỗi hạ tầng thì báo chưa rõ kết quả, để người dùng giữ khóa yêu cầu và tra lại.
 function infrastructureError(error: unknown) {
   return error instanceof ApplicationError &&
     error.code !== "DATA_GUARD_NOT_READY"

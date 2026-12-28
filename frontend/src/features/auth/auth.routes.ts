@@ -1,5 +1,6 @@
-import type { RoleCode } from "./auth.types";
-import { operationsNavigation } from "./operations.routes";
+// Tầng giao diện: trang chính của từng vai trò và kiểm tra đường dẫn quay lại sau khi đăng nhập.
+import type { RoleCode } from './auth.types';
+import { operationsNavigation } from './operations.routes';
 
 export const rolePaths: Record<RoleCode, string> = {
   ADMIN: "/admin",
@@ -14,6 +15,7 @@ export const roleNames: Record<RoleCode, string> = {
   MEMBER: "Hội viên",
 };
 
+// Chọn trang để quay lại sau khi đăng nhập. Chỉ nhận đường dẫn hợp lệ trong web, để không bị dẫn sang trang lạ.
 export function resolveReturnTo(value: unknown, role: RoleCode): string {
   const home = rolePaths[role];
   // Only currently implemented role routes are accepted. Never pass untrusted URLs to navigation.

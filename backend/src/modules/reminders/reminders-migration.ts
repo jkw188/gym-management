@@ -1,6 +1,7 @@
-import { IndexDescription, MongoServerError } from "mongodb";
-import { Connection } from "mongoose";
-import { ReminderOccurrenceSchema } from "./reminder-occurrence.schema";
+// Lệnh bảo trì dữ liệu: tạo index phục vụ việc quét nhắc lịch.
+import { IndexDescription, MongoServerError } from 'mongodb';
+import { Connection } from 'mongoose';
+import { ReminderOccurrenceSchema } from './reminder-occurrence.schema';
 
 // Membership dates/owner được chuẩn hóa ở service_sales, không nhân bản lịch nghiệp vụ vào membership.
 export const REMINDER_SOURCE_INDEXES: {
@@ -23,6 +24,7 @@ export const REMINDER_SOURCE_INDEXES: {
   },
 ];
 
+// Tạo index cho phần nhắc lịch, trong đó có index chặn nhắc trùng.
 export async function ensureRemindersIntegrity(
   connection: Connection,
 ): Promise<void> {

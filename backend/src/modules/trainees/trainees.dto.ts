@@ -1,24 +1,11 @@
 // Tầng kiểm tra dữ liệu (US-30 bước 1–2): query của GET /api/me/trainees và các API con /:memberId/bookings, /:memberId/memberships.
 // Chỉ nhận field trong allowlist; field lạ như trainerId, memberId → 400 (forbidNonWhitelisted, US-30-TC03).
-import { ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import {
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from "class-validator";
-import { queryInteger } from "../../common/utils/query-integer";
-import {
-  PT_BOOKING_STATUSES,
-  PtBookingStatus,
-} from "../bookings/schemas/pt-booking.schema";
-import { MeListQueryDto } from "../memberships/me-memberships.dto";
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { queryInteger } from '../../common/utils/query-integer';
+import { PT_BOOKING_STATUSES, PtBookingStatus } from '../bookings/schemas/pt-booking.schema';
+import { MeListQueryDto } from '../memberships/me-memberships.dto';
 
 // Ngày Việt Nam dạng YYYY-MM-DD.
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;

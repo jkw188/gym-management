@@ -1,13 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  paymentsApi,
-  type PaymentReview,
-  type PaymentReviewInput,
-  type PaymentSettlementResult,
-  type TransactionItem,
-} from "./payments.api";
-import { money, paymentError } from "./payments-format";
-import { PaymentConfirmation } from "./PaymentConfirmation";
+// Tầng giao diện: form nhập khoản thu (tiền mặt/chuyển khoản) và xem kết quả đối chiếu.
+import { useEffect, useRef, useState } from 'react';
+import { paymentsApi, type PaymentReview, type PaymentReviewInput, type PaymentSettlementResult, type TransactionItem } from './payments.api';
+import { money, paymentError } from './payments-format';
+import { PaymentConfirmation } from './PaymentConfirmation';
 
 const reasons: Record<string, string> = {
   AMOUNT_MISMATCH: "Số tiền đối chiếu phải bằng số tiền phải thu.",
@@ -24,6 +19,7 @@ const reasons: Record<string, string> = {
   PENDING_SALE_EXISTS: "Hội viên có giao dịch chờ khác cùng loại.",
 };
 
+// Form nhập khoản thu; đối chiếu đạt thì mới cho bấm xác nhận.
 export function PaymentReviewForm({
   transaction,
   onSettled,

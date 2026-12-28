@@ -1,20 +1,9 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import { NewMemberPage } from "./NewMemberPage";
-import {
-  membersApi,
-  type LinkInput,
-  type LinkResult,
-  type Member,
-} from "./members.api";
+import { membersApi, type LinkInput, type LinkResult, type Member } from "./members.api";
 
 const member: Member = {
   id: "123456789012345678901234",

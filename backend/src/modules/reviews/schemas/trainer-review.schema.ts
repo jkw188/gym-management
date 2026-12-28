@@ -1,6 +1,6 @@
 // Tầng dữ liệu (US-65 bước 1): cấu trúc collection trainer_reviews, mỗi document là đánh giá của Member cho một buổi PT.
 // Một buổi chỉ có một đánh giá (unique booking_id) và đánh giá không sửa sau khi gửi (US-65-F03).
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 // US-65-F04: độ dài tối đa của tên chụp lại lúc gửi.
 export const REVIEW_NAME_SNAPSHOT_MAX = 120;

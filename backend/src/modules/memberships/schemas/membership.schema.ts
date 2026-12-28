@@ -1,6 +1,6 @@
 // Tầng dữ liệu (US-17 bước 1): cấu trúc collection memberships theo báo cáo mục 4.2.12 – kỳ gói được cấp từ một sale.
 // Chủ sở hữu suy ra qua service_sale_id → service_sales.member_id. Index unique service_sale_id do EN-02 tạo.
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export type MembershipStatus = "ACTIVE" | "SUPERSEDED" | "CANCELLED";
 

@@ -1,9 +1,10 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { ClientSession } from "mongodb";
-import { Model } from "mongoose";
-import { Plan } from "./schemas/plan.schema";
-import { PlanPolicy } from "./schemas/plan-policy.schema";
+// Tầng dữ liệu (chỉ đọc): cho module khác đọc gói và chính sách chuyển đổi mà không được sửa.
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession } from 'mongodb';
+import { Model } from 'mongoose';
+import { Plan } from './schemas/plan.schema';
+import { PlanPolicy } from './schemas/plan-policy.schema';
 
 // Shared internal projection for US-14. Administration/policies remain a separate US-12 implementation.
 @Injectable()

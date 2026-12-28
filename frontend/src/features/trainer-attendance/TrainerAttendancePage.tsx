@@ -1,38 +1,15 @@
-import {
-  formatAsOf,
-  formatDate,
-  formatRange,
-} from "../pt-bookings/pt-booking-format";
-import { FilterBar } from "../../components/FilterBar";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { StatusChip } from "../../components/StatusChip";
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { ApiError, apiClient } from "../../api/client";
-import {
-  attendanceApi,
-  type AttendanceDetail,
-  type AttendanceFilter,
-  type AttendancePage,
-  type PendingAttendance,
-} from "./attendance.api";
+// Tầng giao diện – trang: xem và ghi chấm công ca dạy của PT.
+import { formatAsOf, formatDate, formatRange } from '../pt-bookings/pt-booking-format';
+import { FilterBar } from '../../components/FilterBar';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { StatusChip } from '../../components/StatusChip';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { ApiError, apiClient } from '../../api/client';
+import { attendanceApi, type AttendanceDetail, type AttendanceFilter, type AttendancePage, type PendingAttendance } from './attendance.api';
 
 const time = (value?: string | null) =>
   value ? formatAsOf(value) : "Chưa có dữ liệu";
@@ -69,6 +46,7 @@ const attendanceLabels: Record<string, string> = {
   CLOSED: "Đã ghi ra",
 };
 
+// Vỏ ngoài: chỉ hiện nội dung khi đã đăng nhập.
 export function TrainerAttendancePage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   return (
@@ -87,6 +65,7 @@ export function TrainerAttendancePage() {
     </section>
   );
 }
+// Nội dung trang chấm công. admin = true thì có thêm quyền sửa chấm công.
 function AttendanceContent({ admin }: { admin: boolean }) {
   const [form, setForm] = useState(initialFilter),
     [filter, setFilter] = useState(initialFilter);

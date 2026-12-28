@@ -1,33 +1,14 @@
 // Tầng API: quên mật khẩu US-05. Route công khai (không cần đăng nhập), nhận dữ liệu và gọi PasswordResetService.
-import {
-  Body,
-  Controller,
-  HttpCode,
-  Post,
-  Req,
-  Res,
-  UseFilters,
-  UseGuards,
-} from "@nestjs/common";
+import { Body, Controller, HttpCode, Post, Req, Res, UseFilters, UseGuards } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import {
-  ApiAcceptedResponse,
-  ApiOkResponse,
-  ApiResponse,
-  ApiTags,
-} from "@nestjs/swagger";
+import { ApiAcceptedResponse, ApiOkResponse, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Request, Response } from "express";
 import { ErrorResponseDto } from "../../common/http/error.dto";
 import { refreshCookieOptions } from "./auth.controller";
 import { Public } from "./auth.decorators";
 import { AuthOriginGuard } from "./auth.guards";
 import { PasswordErrorFilter } from "./password-error.filter";
-import {
-  PasswordResetConfirmDto,
-  PasswordResetConfirmResponseDto,
-  PasswordResetRequestDto,
-  PasswordResetRequestResponseDto,
-} from "./password-reset.dto";
+import { PasswordResetConfirmDto, PasswordResetConfirmResponseDto, PasswordResetRequestDto, PasswordResetRequestResponseDto } from "./password-reset.dto";
 import { PasswordResetService } from "./password-reset.service";
 
 @ApiTags("auth")
@@ -102,6 +83,7 @@ export class PasswordResetController {
   }
 }
 
+// Lấy địa chỉ IP của người gọi, dùng để giới hạn số lần yêu cầu.
 function clientIp(req: Request): string {
   return req.ip ?? req.socket.remoteAddress ?? "unknown";
 }

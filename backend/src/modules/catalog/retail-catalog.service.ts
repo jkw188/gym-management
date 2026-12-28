@@ -1,35 +1,17 @@
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
-import { validateObjectId } from "../../common/utils/normalization";
-import { normalizeVnd, toVndDecimal } from "../../common/utils/vnd-money";
-import { DataGuardsService } from "../../infrastructure/transaction/data-guards.service";
-import {
-  IdempotencyService,
-  transactionRequestKey,
-} from "../operations/idempotency.service";
-import {
-  CreateRetailCategoryDto,
-  CreateRetailProductDto,
-  RetailCategoryQueryDto,
-  RetailProductQueryDto,
-  UpdateRetailCategoryDto,
-  UpdateRetailProductDto,
-} from "./retail-catalog.dto";
-import { mapRetailCategory, mapRetailProduct } from "./retail-catalog.mapper";
-import {
-  assertCategoryActive,
-  assertRetailImage,
-  categoryKey,
-  categoryName,
-  retailSku,
-} from "./retail-catalog.policy";
-import {
-  ProductRow,
-  RetailCatalogRepository,
-} from "./retail-catalog.repository";
-import { RetailCategory, RetailProduct } from "./retail-catalog.schema";
+// Tầng nghiệp vụ: luật tạo, sửa danh mục và sản phẩm bán lẻ.
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
+import { validateObjectId } from '../../common/utils/normalization';
+import { normalizeVnd, toVndDecimal } from '../../common/utils/vnd-money';
+import { DataGuardsService } from '../../infrastructure/transaction/data-guards.service';
+import { IdempotencyService, transactionRequestKey } from '../operations/idempotency.service';
+import { CreateRetailCategoryDto, CreateRetailProductDto, RetailCategoryQueryDto, RetailProductQueryDto, UpdateRetailCategoryDto, UpdateRetailProductDto } from './retail-catalog.dto';
+import { mapRetailCategory, mapRetailProduct } from './retail-catalog.mapper';
+import { assertCategoryActive, assertRetailImage, categoryKey, categoryName, retailSku } from './retail-catalog.policy';
+import { ProductRow, RetailCatalogRepository } from './retail-catalog.repository';
+import { RetailCategory, RetailProduct } from './retail-catalog.schema';
 
 const idOf = (id: string) => new Types.ObjectId(validateObjectId(id));
 const missing = () =>
@@ -52,6 +34,7 @@ export class RetailCatalogService {
     private readonly idempotency: IdempotencyService,
   ) {}
 
+  // Danh sách danh mục, mỗi dòng kèm số sản phẩm đang bán.
   async categories(query: RetailCategoryQueryDto) {
     const result = await this.repository.list("CATEGORY", query);
     const items = [];
@@ -67,6 +50,7 @@ export class RetailCatalogService {
       totalPages: Math.ceil(result.total / query.limit),
     };
   }
+  // Danh sách sản phẩm kèm danh mục.
   async products(query: RetailProductQueryDto) {
     const result = await this.repository.list("PRODUCT", query);
     return {
@@ -91,6 +75,7 @@ export class RetailCatalogService {
     if (!category) throw missing();
     return mapRetailProduct(row, category);
   }
+  // Tạo hoặc sửa danh mục: có id là sửa, không có là tạo.
   async saveCategory(
     actorId: string,
     input: CreateRetailCategoryDto | UpdateRetailCategoryDto,
@@ -182,6 +167,7 @@ export class RetailCatalogService {
       );
     }
   }
+  // Tạo hoặc sửa sản phẩm: có id là sửa, không có là tạo.
   async saveProduct(
     actorId: string,
     input: CreateRetailProductDto | UpdateRetailProductDto,
@@ -330,6 +316,7 @@ export class RetailCatalogService {
       return duplicate(error, "SKU_EXISTS", "SKU đã tồn tại");
     }
   }
+  // Khi sửa phải có ít nhất một thay đổi, không nhận yêu cầu rỗng.
   private assertChanges(input: object) {
     if (
       "version" in input &&
@@ -345,6 +332,7 @@ export class RetailCatalogService {
     }
   }
 }
+// Xác định tên hành động để ghi lịch sử: tạo, sửa, mở bán hay ngừng bán.
 function action(
   old: RetailCategory | RetailProduct | null,
   row: RetailCategory | RetailProduct,
@@ -357,6 +345,7 @@ function action(
         ? "ACTIVATED"
         : "DEACTIVATED";
 }
+// Đổi lỗi trùng khóa của MongoDB thành lỗi trùng tên/SKU dễ hiểu.
 function duplicate(error: unknown, code: string, message: string): never {
   if (isDuplicateKey(error)) {
     const pattern =

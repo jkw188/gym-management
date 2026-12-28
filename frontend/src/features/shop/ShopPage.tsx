@@ -1,24 +1,16 @@
 // Tầng giao diện – trang (US-35 bước 3): /shop – Guest/Member tìm, lọc sản phẩm đang bán và mở trang chi tiết.
 // Chỉ xem: không gửi request ghi, không giữ hàng hay giữ giá (US-35-F04, TC09).
-import { useEffect, useState } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { Link } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { FilterBar } from "../../components/FilterBar";
-import { Icon } from "../../components/Icon";
-import { PuzzlerPagination } from "../../components/Puzzler";
-import { SearchField } from "../../components/SearchField";
-import { formatVnd } from "../../utils/money";
-import {
-  shopApi,
-  type PublicCategory,
-  type PublicPage,
-  type PublicProduct,
-} from "./shop.api";
-import { AVAILABILITY_TEXT, canRetry, ShopImage } from "./ShopParts";
+import { useEffect, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { FilterBar } from '../../components/FilterBar';
+import { Icon } from '../../components/Icon';
+import { PuzzlerPagination } from '../../components/Puzzler';
+import { SearchField } from '../../components/SearchField';
+import { formatVnd } from '../../utils/money';
+import { shopApi, type PublicCategory, type PublicPage, type PublicProduct } from './shop.api';
+import { AVAILABILITY_TEXT, canRetry, ShopImage } from './ShopParts';
 
 // Lỗi 400 có details thì hiện lý do cụ thể; lỗi khác hiện message của server hoặc câu chung.
 function errorText(error: unknown): string {
@@ -29,6 +21,7 @@ function errorText(error: unknown): string {
   return error.message;
 }
 
+// Trang cửa hàng: tìm, lọc và xem sản phẩm.
 export function ShopPage() {
   // Chữ đang gõ trong ô tìm kiếm; q là giá trị đã chốt sau 300ms ngừng gõ.
   const [searchText, setSearchText] = useState("");

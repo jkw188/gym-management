@@ -1,6 +1,6 @@
 // Tầng dữ liệu (US-17 bước 1): cấu trúc collection invoices theo báo cáo mục 4.2.24 – chứng từ của một transaction.
 // Chủ sở hữu suy ra qua transaction_id → transactions.member_id. Index unique transaction_id, invoice_no do EN-02 tạo.
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export interface Invoice {
   _id: Types.ObjectId;

@@ -1,3 +1,4 @@
+// Xác thực: lấy access token từ request, kiểm chữ ký JWT rồi nhờ AuthService kiểm tra phiên.
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PassportStrategy } from "@nestjs/passport";

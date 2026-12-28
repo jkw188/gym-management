@@ -21,14 +21,7 @@
 //   - Mỗi lần mua có nút "Xem giao dịch" → hiện mã giao dịch, số tiền dạng 1.500.000; có chứng từ thì nút "Xem chứng từ"
 //     → hiện số chứng từ và người mua theo snapshot của chứng từ. Chỉ hiện field cho phép (không reference/ghi chú nội bộ).
 //   - apiClient.subscribe báo đổi account → xóa ngay dữ liệu account cũ rồi tải lại.
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

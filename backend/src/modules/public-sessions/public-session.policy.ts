@@ -1,8 +1,10 @@
-import { invalidField } from "../../common/errors/application-error";
-import { ShiftIntervalService } from "../shifts/shift-interval.service";
-import { CreatePublicSessionDto } from "./admin-public-sessions.dto";
-import { SUBJECT_CODES } from "./public-sessions.types";
+// Tầng nghiệp vụ – luật nhỏ dùng chung: chuẩn hóa và kiểm tra nội dung lớp tập.
+import { invalidField } from '../../common/errors/application-error';
+import { ShiftIntervalService } from '../shifts/shift-interval.service';
+import { CreatePublicSessionDto } from './admin-public-sessions.dto';
+import { SUBJECT_CODES } from './public-sessions.types';
 
+// Kiểm tra bộ môn, giờ bắt đầu, giờ kết thúc và trả về dữ liệu lớp đã chuẩn hóa.
 export function sessionDraft(
   input: CreatePublicSessionDto,
   interval: ShiftIntervalService,
@@ -29,6 +31,7 @@ export function sessionDraft(
   };
 }
 
+// Kiểm tra độ dài một ô chữ và bỏ khoảng trắng hai đầu.
 export function sessionText(
   value: string,
   field: string,

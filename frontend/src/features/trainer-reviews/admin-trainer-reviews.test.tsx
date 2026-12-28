@@ -1,24 +1,11 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiClient } from "../../api/client";
 import App from "../../App";
 import type { AuthSnapshot } from "../auth/auth.types";
 import { AdminTrainerReviewsPage } from "./AdminTrainerReviewsPage";
-import type {
-  AdminReview,
-  AdminReviewPage,
-  AdminTrainerSummary,
-  ReviewMetrics,
-} from "./admin-trainer-reviews.api";
+import type { AdminReview, AdminReviewPage, AdminTrainerSummary, ReviewMetrics } from "./admin-trainer-reviews.api";
 
 vi.mock("socket.io-client", () => ({
   io: vi.fn(() => ({

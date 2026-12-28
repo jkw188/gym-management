@@ -1,11 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -184,9 +177,9 @@ describe("US-06 create/edit form", () => {
         "value",
         "New Member",
       );
-      expect(
-        screen.getByText(`Mã tra cứu: ${failure.requestId}`),
-      ).toBeDefined();
+      // Lỗi hiện đúng một lần ngay dưới ô nhập, không lặp lại hộp báo chung kèm mã tra cứu ở cuối form.
+      expect(screen.getByText(failure.details![0].message)).toBeDefined();
+      expect(screen.queryByText(/Mã tra cứu/)).toBeNull();
     },
   );
 

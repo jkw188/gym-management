@@ -1,23 +1,16 @@
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { JwtService } from "@nestjs/jwt";
-import { createHash, randomBytes } from "node:crypto";
-import {
-  ApplicationError,
-  invalidField,
-} from "../../common/errors/application-error";
-import { PasswordService } from "../../common/security/password.service";
-import { ROLE_CODES } from "../users/schemas/role.schema";
-import { UsersService } from "../users/users.service";
-import { AuthSessionsRepository } from "./auth-sessions.repository";
-import {
-  ACCESS_CONTEXT,
-  AccessClaims,
-  AuthPrincipal,
-  AuthResponse,
-} from "./auth.types";
-import { ChangePasswordLimiter } from "./change-password-limiter.service";
-import { AuthSession } from "./schemas/auth-session.schema";
+// Tầng nghiệp vụ: đăng nhập, cấp và làm mới token, đăng xuất, đổi mật khẩu, kiểm tra phiên còn hiệu lực.
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { createHash, randomBytes } from 'node:crypto';
+import { ApplicationError, invalidField } from '../../common/errors/application-error';
+import { PasswordService } from '../../common/security/password.service';
+import { ROLE_CODES } from '../users/schemas/role.schema';
+import { UsersService } from '../users/users.service';
+import { AuthSessionsRepository } from './auth-sessions.repository';
+import { ACCESS_CONTEXT, AccessClaims, AuthPrincipal, AuthResponse } from './auth.types';
+import { ChangePasswordLimiter } from './change-password-limiter.service';
+import { AuthSession } from './schemas/auth-session.schema';
 
 const unauthorized = () =>
   new ApplicationError(
@@ -38,6 +31,7 @@ const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const REFRESH_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const BEARER = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
 
+// Kiểm tra nội dung bên trong JWT (mã tài khoản, mã phiên, thời hạn) có đúng khuôn không.
 function parseAccessClaims(claims: unknown): AccessClaims {
   if (!claims || typeof claims !== "object") throw unauthorized();
   const { sub, sid, av, iat, exp } = claims as Partial<AccessClaims>;
@@ -89,6 +83,7 @@ export class AuthService implements OnModuleInit {
     return createHash("sha256").update(token).digest("hex");
   }
 
+  // Dựng thông tin người gọi từ tài khoản; tài khoản bị khóa hoặc sai vai trò thì trả null.
   private async principal(
     account: CurrentAccount | null,
   ): Promise<AuthPrincipal | null> {
@@ -104,6 +99,7 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  // Kiểm tra số điện thoại và mật khẩu rồi tạo phiên. Số không tồn tại vẫn băm thử, để kẻ dò không phân biệt được qua thời gian.
   async login(phone: string, password: string) {
     const credentials = await this.users.findCredentialsByPhone(phone);
     const valid = await this.passwords.verify(
@@ -131,6 +127,7 @@ export class AuthService implements OnModuleInit {
     return this.issue(session, user, refreshToken);
   }
 
+  // Kiểm tra phiên còn dùng được: chưa thu hồi, chưa hết hạn, đúng tài khoản và phiên bản xác thực chưa đổi.
   private async current(
     session: AuthSession | null,
     accountId?: string,
@@ -154,6 +151,7 @@ export class AuthService implements OnModuleInit {
     return user;
   }
 
+  // Xác nhận access token rồi đính kèm mã phiên vào người gọi, để các bước sau kiểm tra lại được.
   async validateAccess(claims: unknown): Promise<AuthPrincipal> {
     const { sub, sid, av, exp } = parseAccessClaims(claims);
     const user = await this.current(await this.sessions.findById(sid), sub, av);
@@ -182,6 +180,7 @@ export class AuthService implements OnModuleInit {
     return this.validateAccess(claims);
   }
 
+  // Đổi refresh token cũ lấy cặp token mới. Hai request cùng dùng một token cũ thì chỉ một request thành công.
   async refresh(token: unknown) {
     if (typeof token !== "string" || !REFRESH_TOKEN.test(token))
       throw unauthorized();
@@ -203,6 +202,7 @@ export class AuthService implements OnModuleInit {
     );
   }
 
+  // Thu hồi phiên theo access token; không có thì theo refresh token trong cookie.
   async logout(
     authorization: string | undefined,
     refreshToken: unknown,
@@ -323,6 +323,7 @@ export class AuthService implements OnModuleInit {
     return parseAccessClaims(this.jwt.decode(accessToken)).av;
   }
 
+  // Tìm phiên từ header Authorization. Token hết hạn vẫn nhận, vì hết hạn vẫn phải đăng xuất được.
   private async findSessionByBearer(
     authorization: string,
   ): Promise<AuthSession> {
@@ -352,6 +353,7 @@ export class AuthService implements OnModuleInit {
     return session;
   }
 
+  // Tìm phiên bằng bản băm của refresh token.
   private async findSessionByRefreshToken(
     token: unknown,
   ): Promise<AuthSession> {
@@ -367,6 +369,7 @@ export class AuthService implements OnModuleInit {
     return session;
   }
 
+  // Ký access token mới. Hạn của token không bao giờ dài hơn hạn của phiên.
   private async issue(
     session: AuthSession,
     user: AuthPrincipal,

@@ -1,19 +1,19 @@
 // Cấu hình NestJS (US-17 bước 1): module gói tập – khai báo API cá nhân /api/me/*, service và repository chỉ đọc.
 // Đăng ký model service_sales, memberships, transactions, payments, invoices; tra chủ thể qua MembersDataModule.
-import { Module } from "@nestjs/common";
-import { MongooseModule } from "@nestjs/mongoose";
-import { TransactionModule } from "../../infrastructure/transaction/transaction.module";
-import { PtBookingSchema } from "../bookings/schemas/pt-booking.schema";
-import { MembersDataModule } from "../members/members-data.module";
-import { InvoiceSchema } from "../payments/schemas/invoice.schema";
-import { PaymentSchema } from "../payments/schemas/payment.schema";
-import { TransactionSchema } from "../payments/schemas/transaction.schema";
-import { MeMembershipsController } from "./me-memberships.controller";
-import { MeMembershipsRepository } from "./me-memberships.repository";
-import { MeMembershipsService } from "./me-memberships.service";
-import { SalesModule } from "../sales/sales.module";
-import { MembershipSchema } from "./schemas/membership.schema";
-import { ServiceSaleSchema } from "./schemas/service-sale.schema";
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { TransactionModule } from '../../infrastructure/transaction/transaction.module';
+import { PtBookingSchema } from '../bookings/schemas/pt-booking.schema';
+import { MembersDataModule } from '../members/members-data.module';
+import { InvoiceSchema } from '../payments/schemas/invoice.schema';
+import { PaymentSchema } from '../payments/schemas/payment.schema';
+import { TransactionSchema } from '../payments/schemas/transaction.schema';
+import { MeMembershipsController } from './me-memberships.controller';
+import { MeMembershipsRepository } from './me-memberships.repository';
+import { MeMembershipsService } from './me-memberships.service';
+import { SalesModule } from '../sales/sales.module';
+import { MembershipSchema } from './schemas/membership.schema';
+import { ServiceSaleSchema } from './schemas/service-sale.schema';
 
 @Module({
   imports: [

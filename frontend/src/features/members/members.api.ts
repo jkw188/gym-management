@@ -1,5 +1,6 @@
-import { apiClient } from "../../api/client";
-import { memberSearchTerm } from "../../utils/phone";
+// Tầng giao diện – gọi API: xem, tạo, sửa hội viên và liên kết tài khoản.
+import { apiClient } from '../../api/client';
+import { memberSearchTerm } from '../../utils/phone';
 
 export interface Member {
   id: string;

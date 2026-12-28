@@ -1,3 +1,4 @@
+// Tầng kiểm tra dữ liệu: dữ liệu đăng nhập gửi lên và khuôn kết quả đăng nhập trả về.
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsString, MaxLength, MinLength } from "class-validator";
 import { ROLE_CODES, RoleCode } from "../users/schemas/role.schema";

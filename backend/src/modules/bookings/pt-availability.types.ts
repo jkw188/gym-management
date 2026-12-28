@@ -1,6 +1,6 @@
 // Tầng kiểu dữ liệu (US-27 bước 1): dữ liệu API Member xem danh mục PT và slot trống (camelCase, thời điểm ISO UTC).
 // Chỉ gồm field Member được xem; không có accountId, phone, email của PT (US-27-F01).
-import { Types } from "mongoose";
+import { Types } from 'mongoose';
 
 // Một PT trong danh mục cho Member chọn.
 export interface PtTrainerItem {

@@ -1,36 +1,18 @@
 // Tầng giao diện – trang (US-26 bước 3): /classes – Guest/Member xem lịch lớp miễn phí đã công bố theo tuần, lọc bộ môn.
 // Mặc định xem theo tuần (đúng spec); có thêm chế độ "Tháng" dạng cuốn lịch (ClassesMonthView).
 // Chỉ xem: không có nút đăng ký/đặt chỗ, không gửi request ghi nào (US-26-F04, TC10).
-import { useEffect, useRef, useState } from "react";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
-import { ApiError } from "../../api/client";
-import {
-  addDays,
-  mondayOf,
-  vietnamDate,
-  vietnamTime,
-} from "../shifts/shift-time";
-import {
-  classesApi,
-  type PublicSession,
-  type PublicSessionPage,
-  type Subject,
-} from "./classes.api";
-import { Icon } from "../../components/Icon";
-import {
-  PuzzlerBlanks,
-  PuzzlerColGroup,
-  PuzzlerEmpty,
-  PuzzlerPagination,
-} from "../../components/Puzzler";
-import { StatusChip } from "../../components/StatusChip";
-import { subscribeClassChanges } from "./class-signals";
-import { ClassesMonthView } from "./ClassesMonthView";
-import { ClassImage } from "./ClassImage";
-import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+import { useEffect, useRef, useState } from 'react';
+import { useViewportList, withListLimit } from '../../components/useViewportList';
+import { ApiError } from '../../api/client';
+import { addDays, mondayOf, vietnamDate, vietnamTime } from '../shifts/shift-time';
+import { classesApi, type PublicSession, type PublicSessionPage, type Subject } from './classes.api';
+import { Icon } from '../../components/Icon';
+import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from '../../components/Puzzler';
+import { StatusChip } from '../../components/StatusChip';
+import { subscribeClassChanges } from './class-signals';
+import { ClassesMonthView } from './ClassesMonthView';
+import { ClassImage } from './ClassImage';
+import { WorkspaceDialog } from '../../components/WorkspaceDialog';
 
 // "2026-11-05" → "05/11".
 const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
@@ -60,6 +42,7 @@ function SessionInfo({ session }: { session: PublicSession }) {
   );
 }
 
+// Trang lịch lớp tập công khai, xem theo tuần hoặc tháng.
 export function ClassesPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   // Chế độ xem: 'week' (mặc định theo US-26) hoặc 'month' (cuốn lịch cả tháng).

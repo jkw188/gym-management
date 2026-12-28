@@ -1,6 +1,6 @@
 // Tầng dữ liệu – US-68 bước 2: collection gateway_reconciliation_cases, hồ sơ cần Staff đối soát
 // khi tiền cổng đến muộn/thừa, sai số tiền, thiếu giờ thanh toán, chưa rõ kết quả hoặc mâu thuẫn.
-import { Schema, Types } from "mongoose";
+import { Schema, Types } from 'mongoose';
 
 export const RECONCILIATION_CAUSES = [
   "LATE_PAYMENT",

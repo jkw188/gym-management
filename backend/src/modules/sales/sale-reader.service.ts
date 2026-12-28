@@ -1,11 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { ClientSession } from "mongodb";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
-import { SalesRepository } from "./sales.repository";
-import { readUpgradeQuote } from "./upgrade-valuation";
+// Tầng nghiệp vụ (chỉ đọc): ghép chi tiết một lần bán gói để trả về.
+import { Injectable } from '@nestjs/common';
+import { ClientSession } from 'mongodb';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { TransactionRunner } from '../../infrastructure/transaction/transaction-runner';
+import { SalesRepository } from './sales.repository';
+import { readUpgradeQuote } from './upgrade-valuation';
 
 // Shared response contract for REGISTER/RENEW/UPGRADE and idempotency results, read from one snapshot.
 @Injectable()
@@ -15,6 +16,7 @@ export class SaleReader {
     private readonly transactions: TransactionRunner,
   ) {}
 
+  // Đọc lần bán và ghép giao dịch, gói, khoản thu, hóa đơn thành một kết quả.
   async detail(
     id: string,
     session?: ClientSession,

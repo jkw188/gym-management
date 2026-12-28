@@ -1,17 +1,11 @@
 // Tầng nghiệp vụ (US-47 bước 1): inbox thông báo của chính member – xem danh sách, đếm chưa đọc, xem chi tiết, đánh dấu đã đọc.
 // Luôn lấy accountId của người đang đăng nhập và chỉ đọc qua notification_recipients của account đó (US-47-F01).
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { toInboxDetail, toInboxItem } from "./notification.mapper";
-import { NotificationsRepository } from "./notifications.repository";
-import {
-  InboxDetail,
-  InboxPage,
-  InboxQuery,
-  MarkReadResult,
-  UnreadCountResult,
-} from "./notifications.types";
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { toInboxDetail, toInboxItem } from './notification.mapper';
+import { NotificationsRepository } from './notifications.repository';
+import { InboxDetail, InboxPage, InboxQuery, MarkReadResult, UnreadCountResult } from './notifications.types';
 
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 

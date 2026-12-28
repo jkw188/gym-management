@@ -1,15 +1,15 @@
 // Tầng nghiệp vụ – US-68 bước 7: đọc trạng thái lần thanh toán VNPAY cho Member (chỉ attempt của mình)
 // và hàng đợi đối soát cho Staff/Admin. Chỉ trả field của hợp đồng, không trả dữ liệu cổng/ngân hàng (spec mục 5, TC18).
-import { Injectable } from "@nestjs/common";
-import { Types } from "mongoose";
-import { ApplicationError } from "../../common/errors/application-error";
-import { ServerClock } from "../../common/utils/business-date";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { RefundsService } from "../refunds/refunds.service";
-import { PaymentAttemptsRepository } from "./payment-attempts.repository";
-import { PaymentsQueryRepository } from "./payments-query.repository";
-import { ReconciliationCasesRepository } from "./reconciliation-cases.repository";
-import { parseAttemptId } from "./vnpay-reconcile.service";
+import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { ApplicationError } from '../../common/errors/application-error';
+import { ServerClock } from '../../common/utils/business-date';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { RefundsService } from '../refunds/refunds.service';
+import { PaymentAttemptsRepository } from './payment-attempts.repository';
+import { PaymentsQueryRepository } from './payments-query.repository';
+import { ReconciliationCasesRepository } from './reconciliation-cases.repository';
+import { parseAttemptId } from './vnpay-reconcile.service';
 
 // Hàng đợi hiện tối đa 200 dòng (đồ án: đủ cho Sandbox).
 const QUEUE_LIMIT = 200;

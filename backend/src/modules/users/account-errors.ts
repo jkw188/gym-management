@@ -1,6 +1,8 @@
-import { ApplicationError } from "../../common/errors/application-error";
-import { isDuplicateKey } from "../../common/http/http-error.filter";
+// Hàm dùng chung: tạo lỗi trùng số điện thoại/email và lỗi dữ liệu đã bị người khác sửa.
+import { ApplicationError } from '../../common/errors/application-error';
+import { isDuplicateKey } from '../../common/http/http-error.filter';
 
+// Tạo lỗi trùng số điện thoại hoặc email, chỉ rõ ô bị trùng.
 export function duplicateIdentifier(field: "phone" | "email") {
   const message =
     field === "phone" ? "Số điện thoại đã tồn tại" : "Email đã tồn tại";
@@ -12,6 +14,7 @@ export function duplicateIdentifier(field: "phone" | "email") {
   );
 }
 
+// Lỗi trùng khóa của MongoDB thì đổi thành lỗi dễ hiểu, lỗi khác thì ném lại như cũ.
 export function rethrowDuplicate(error: unknown): never {
   if (
     isDuplicateKey(error) &&

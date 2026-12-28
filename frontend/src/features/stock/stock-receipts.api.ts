@@ -1,4 +1,5 @@
-import { apiClient } from "../../api/client";
+// Tầng giao diện – gọi API: phiếu nhập kho.
+import { apiClient } from '../../api/client';
 
 export interface StockPage<T> {
   items: T[];
@@ -146,6 +147,7 @@ export const stockReceiptsApi = {
 };
 export const stockMoney = (value: string) =>
   `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} ₫`;
+// Hiện thời gian theo giờ Việt Nam.
 export const stockDate = (value: string) =>
   new Intl.DateTimeFormat("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",

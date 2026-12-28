@@ -1,16 +1,10 @@
 // Tầng dữ liệu (US-35 bước 1–2): nơi duy nhất module products đọc categories/products/inventory cho shop công khai. Chỉ đọc.
 // Mỗi lần list/detail dùng một phiên snapshot nên catalog và tồn kho thấy cùng một ảnh chụp dữ liệu (US-35-F04).
-import { Injectable } from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { ClientSession, Decimal128, Document, ObjectId } from "mongodb";
-import { Connection } from "mongoose";
-import {
-  CategoryRow,
-  ProductRow,
-  ProductSort,
-  PublicProductFilter,
-  StockRules,
-} from "./products.types";
+import { Injectable } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { ClientSession, Decimal128, Document, ObjectId } from 'mongodb';
+import { Connection } from 'mongoose';
+import { CategoryRow, ProductRow, ProductSort, PublicProductFilter, StockRules } from './products.types';
 
 // Sắp tên theo thứ tự chữ cái tiếng Việt (giống US-13).
 const NAME_COLLATION = { locale: "vi" };

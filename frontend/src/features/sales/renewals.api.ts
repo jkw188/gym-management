@@ -1,5 +1,6 @@
-import { apiClient } from "../../api/client";
-import type { SaleDetail } from "./sales.api";
+// Tầng giao diện – gọi API: xem trước, tạo giao dịch gia hạn và tra lại kết quả.
+import { apiClient } from '../../api/client';
+import type { SaleDetail } from './sales.api';
 
 export interface RenewalInput {
   memberId: string;

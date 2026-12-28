@@ -1,11 +1,12 @@
-import { Connection, Types } from "mongoose";
-import { fromVndDecimal } from "../../common/utils/vnd-money";
-import { Payment } from "../payments/schemas/payment.schema";
-import { Refund, RefundSchema } from "./refund.schema";
-import { Int32 } from "mongodb";
-import { RefundAttemptSchema } from "./refund-attempt.schema";
-import { payoutReference } from "./refund-payout.service";
-import { ConfirmRefundDto } from "./refunds.dto";
+// Lệnh bảo trì dữ liệu: kiểm tra khoản hoàn cũ và tạo index cần thiết.
+import { Connection, Types } from 'mongoose';
+import { fromVndDecimal } from '../../common/utils/vnd-money';
+import { Payment } from '../payments/schemas/payment.schema';
+import { Refund, RefundSchema } from './refund.schema';
+import { Int32 } from 'mongodb';
+import { RefundAttemptSchema } from './refund-attempt.schema';
+import { payoutReference } from './refund-payout.service';
+import { ConfirmRefundDto } from './refunds.dto';
 
 // Never infer a payout or overwrite a legacy obligation. Invalid historical rows require reconciliation.
 export async function ensureRefundsIntegrity(connection: Connection) {
