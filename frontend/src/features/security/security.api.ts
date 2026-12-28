@@ -14,6 +14,7 @@ export interface ChangePasswordResult {
 export class PasswordNotSentError extends Error {}
 
 export const securityApi = {
+  // Đổi mật khẩu: gia hạn phiên trước, rồi mới gửi mật khẩu đúng một lần.
   async changePassword(input: ChangePasswordInput) {
     // US-67-TC13: access token chỉ sống 15 phút, nên gia hạn phiên TRƯỚC khi gửi mật khẩu.
     try {

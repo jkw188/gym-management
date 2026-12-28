@@ -4,6 +4,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsInt, IsString, Length, Max, Min } from 'class-validator';
 
+// Cắt khoảng trắng hai đầu trước khi kiểm tra.
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
 export class WebsitePreviewDto {

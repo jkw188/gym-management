@@ -81,12 +81,14 @@ export function VnpayResultPage() {
         alive.current = false;
       };
     pollCount.current = 0;
+    // Hỏi một lần; chưa có kết quả cuối và chưa hết lượt thì hẹn 3 giây sau hỏi tiếp.
     const tick = async () => {
       const again = await load();
       if (again && alive.current && pollCount.current < MAX_POLLS) timer.current = setTimeout(() => void tick(), POLL_MS);
     };
     void tick();
     return () => {
+      // Rời trang thì hủy lần hẹn đang chờ.
       alive.current = false;
       if (timer.current) clearTimeout(timer.current);
     };

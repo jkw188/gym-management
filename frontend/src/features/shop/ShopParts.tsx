@@ -14,8 +14,10 @@ export const AVAILABILITY_TEXT: Record<Availability, string> = { IN_STOCK: "Còn
 
 // Chỉ hiện ảnh HTTPS hợp lệ (theo luật ảnh của US-34); URL lạ coi như không có ảnh.
 function isSafeImage(url: string | undefined): url is string {
+  // Có khoảng trắng, dấu \ hoặc ký tự điều khiển thì không phải địa chỉ ảnh bình thường.
   if (!url || /[\s\\\u0000-\u001f\u007f]/.test(url)) return false;
   try {
+    // Phải là https và không kèm tài khoản/mật khẩu trong địa chỉ.
     const parsed = new URL(url);
     return parsed.protocol === "https:" && !parsed.username && !parsed.password;
   } catch {
@@ -27,6 +29,7 @@ export const DEFAULT_PRODUCT_IMAGE = "/images/jikang-product-default.jpg";
 
 // US-35-TC12: không có ảnh hoặc ảnh tải lỗi thì hiện ảnh mặc định thay cho ảnh vỡ.
 export function ShopImage({ url, name, size }: { url?: string; name: string; size: number }) {
+  // Nhớ địa chỉ ảnh tải lỗi; sang sản phẩm có ảnh khác thì tự thử lại.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (!isSafeImage(url) || failedUrl === url)
     return (

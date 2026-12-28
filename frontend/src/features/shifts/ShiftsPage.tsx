@@ -36,6 +36,7 @@ const EMPTY_MESSAGES: Record<ShiftField, string> = {
   to: "Hãy chọn giờ kết thúc.",
   location: "Hãy nhập địa điểm.",
 };
+// Tìm các ô còn trống, trả về câu báo cho từng ô.
 function findEmptyFields(form: ShiftForm): Partial<Record<ShiftField, string>> {
   const errors: Partial<Record<ShiftField, string>> = {};
   for (const field of ["date", "from", "to", "location"] as const) {
@@ -67,6 +68,7 @@ const needsReload = (error: ApiError) => error.code === "VERSION_CONFLICT" || er
 // lỗi mạng (không có mã HTTP) hoặc server trả 503 OPERATION_OUTCOME_UNKNOWN. 409/400 là kết quả rõ ràng, bỏ key.
 const isOutcomeUnknown = (error: ApiError) => error.status === undefined || error.code === "OPERATION_OUTCOME_UNKNOWN";
 
+// Lỗi không phải từ API thì bọc lại, để phần hiển thị chỉ xử lý một kiểu lỗi.
 const asApiError = (error: unknown, fallback: string) => (error instanceof ApiError ? error : new ApiError(fallback));
 
 // Dữ liệu dialog hủy ca: detail = null khi đang tải chi tiết ca (bookedCount).
@@ -111,6 +113,7 @@ export function ShiftsPage() {
 
   const weekEnd = addDays(weekStart, 6);
 
+  // Tải các ca của tuần đang xem.
   const loadList = useCallback(async () => {
     const loadNumber = ++latestLoad.current;
     setLoading(true);
@@ -126,10 +129,12 @@ export function ShiftsPage() {
     }
   }, [weekStart, weekEnd]);
 
+  // Mở trang hoặc đổi tuần thì tải lại.
   useEffect(() => {
     void loadList();
   }, [loadList]);
 
+  // Mở form tạo hoặc sửa ca, xóa lỗi và thông báo của lần trước.
   function openForm(next: ShiftForm) {
     idempotencyKey.current = null;
     setFormError(null);
@@ -138,6 +143,7 @@ export function ShiftsPage() {
     setForm(next);
   }
 
+  // Mở form trống để tạo ca mới.
   const openCreate = () => openForm({ shift: null, date: "", from: "", to: "", location: "" });
 
   // Điền sẵn ngày/giờ theo giờ Việt Nam của ca đang sửa.
@@ -160,6 +166,7 @@ export function ShiftsPage() {
     setForm((current) => (current ? { ...current, [field]: value } : current));
   }
 
+  // Lưu ca nháp: có form.shift thì sửa ca đó, không có thì tạo mới.
   async function submit(event: FormEvent) {
     event.preventDefault();
     // US-24-TC12: đang gửi thì bỏ qua các lần bấm thêm.
@@ -206,6 +213,7 @@ export function ShiftsPage() {
   }
 
   // ---------- US-25: công bố ca ----------
+  // Bấm "Công bố": ca mở cho hội viên đặt lịch.
   async function confirmShift(shift: Shift) {
     // US-25-TC10: đang gửi thì bỏ qua các lần bấm thêm.
     if (sending.current) return;
@@ -271,6 +279,7 @@ export function ShiftsPage() {
     setReason(value);
   }
 
+  // Gửi lệnh hủy ca kèm lý do.
   async function submitCancel(event: FormEvent) {
     event.preventDefault();
     if (!cancelState || sending.current) return;
@@ -283,6 +292,7 @@ export function ShiftsPage() {
     sending.current = true;
     setCancelling(true);
     setCancelError(null);
+    // Gửi lại sau lỗi mạng thì giữ key cũ; chưa có thì tạo mới.
     cancelKey.current ??= crypto.randomUUID();
     try {
       await shiftsApi.cancel(cancelState.shift.id, { version: cancelState.shift.version, reason: trimmed }, cancelKey.current);
@@ -292,6 +302,7 @@ export function ShiftsPage() {
       void loadList();
     } catch (error) {
       const apiError = asApiError(error, "Không hủy được ca.");
+      // Server đã trả lời rõ thì bỏ key; chưa rõ kết quả thì giữ để gửi lại.
       if (!isOutcomeUnknown(apiError)) cancelKey.current = null;
       // Giữ dialog và lý do để PT đọc hướng dẫn hoặc gửi lại.
       setCancelError(apiError);
@@ -310,6 +321,7 @@ export function ShiftsPage() {
   // Ngày hôm nay (giờ Việt Nam) để tô đậm cột của hôm nay trên lịch tuần.
   // Thẻ thống kê đầu trang: đếm ca trong tuần đang xem theo trạng thái (chỉ đếm, không đổi dữ liệu).
   const bookedCount = cancelState?.detail?.bookedCount ?? 0;
+  // Nhập đủ ngày giờ thì hiện trước các slot 60 phút sẽ có.
   const preview = form && form.date && form.from && form.to ? previewSlots(form.from, form.to) : null;
   // Gợi ý địa điểm = danh sách có sẵn + địa điểm PT đã dùng trong tuần đang xem; Set bỏ trùng.
   const locationOptions = [...new Set([...LOCATION_SUGGESTIONS, ...(data?.items ?? []).map((shift) => shift.location)])];

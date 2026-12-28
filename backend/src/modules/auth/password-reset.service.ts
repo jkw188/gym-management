@@ -235,6 +235,7 @@ export class PasswordResetService {
         return { field: "phone", value: normalizePhone(value) };
       }
     } catch (error) {
+      // Sai định dạng thì xuống dưới báo lỗi chung; lỗi khác (lỗi hệ thống) thì ném ra.
       if (!(error instanceof ApplicationError)) throw error;
     }
     return invalidField("identifier", "Vui lòng nhập số điện thoại hoặc email hợp lệ");

@@ -3,6 +3,7 @@
 import { fromVndDecimal } from '../../common/utils/vnd-money';
 import { CategoryRow, ProductRow, PublicCategoryDto, PublicProductDto } from './products.types';
 
+// Danh mục trả cho khách: chỉ mã và tên.
 export function toPublicCategory(row: CategoryRow): PublicCategoryDto {
   return { id: row._id.toHexString(), name: row.name };
 }

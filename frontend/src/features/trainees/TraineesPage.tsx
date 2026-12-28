@@ -21,6 +21,7 @@ const BOOKING_LABELS = { ...STATUS_LABELS, COMPLETED: "Đã hoàn tất" };
 const formatDay = (day: string) => day.split("-").reverse().join("/");
 // Mã thật có dạng "HV-" + 24 ký tự, quá dài cho bảng: chỉ hiện 6 ký tự cuối (gõ 6 ký tự này vào ô tìm vẫn ra). Mã ngắn thì giữ nguyên.
 const shortCode = (code: string) => (code.length > 12 ? `HV-…${code.slice(-6)}` : code);
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // Điều kiện tải danh sách: đổi object này (kể cả cùng giá trị) là tải lại.
@@ -53,6 +54,7 @@ function TraineesContent() {
   });
   const [list, setList] = useState<TraineeListPage | null>(null);
   const [listError, setListError] = useState("");
+  // Ngừng gõ 280ms mới tìm, để không gọi server theo từng chữ.
   useEffect(() => {
     const timer = setTimeout(() => setParams((current) => (current.q === searchText ? current : { q: searchText, page: 1 })), 280);
     return () => clearTimeout(timer);
@@ -99,6 +101,7 @@ function TraineesContent() {
     setDetailError(null);
     setDetailLoading(true);
     try {
+      // Tải hồ sơ, lịch và gói cùng lúc; một phần lỗi thì coi như lỗi cả.
       const [profile, bookings, memberships] = await Promise.all([
         traineesApi.detail(memberId),
         traineesApi.bookings(memberId),
@@ -262,6 +265,7 @@ function TraineeDetailView({ data }: { data: DetailData }) {
 
   // Mỗi lần bấm lùi thêm 31 ngày, vì server chỉ cho xem tối đa 31 ngày một lần. Lỗi thì giữ nguyên khoảng đang xem.
   async function showOlder() {
+    // Kết thúc ngay trước khoảng đang xem, rồi lùi 30 ngày để đủ 31 ngày.
     const toDate = addDays(range ? range.fromDate : mondayOf(new Date()), -1);
     const older = { fromDate: addDays(toDate, -30), toDate };
     setLoadingOld(true);

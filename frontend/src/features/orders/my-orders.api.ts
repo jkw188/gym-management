@@ -85,9 +85,11 @@ export const myOrdersApi = {
     if (q) params.set("q", q);
     return apiClient.request<OwnOrderPage>(`/me/orders?${params}`, { signal });
   },
+  // Chi tiết một đơn của mình.
   detail(id: string, signal?: AbortSignal) {
     return apiClient.request<OwnOrderDetail>(`/me/orders/${encodeURIComponent(id)}`, { signal });
   },
+  // Hướng dẫn thanh toán của đơn.
   paymentInstructions(id: string, signal?: AbortSignal) {
     return apiClient.request<OwnPaymentInstructions>(`/me/orders/${encodeURIComponent(id)}/payment-instructions`, { signal });
   },

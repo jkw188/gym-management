@@ -48,6 +48,7 @@ async function findPendingPtSale(): Promise<boolean> {
 // Nhóm slot theo ngày hiển thị (giữ thứ tự server trả), để xem nhiều ngày không bị lẫn.
 function groupSlotsByDay(slots: PtSlot[]): { day: string; slots: PtSlot[] }[] {
   const groups: { day: string; slots: PtSlot[] }[] = [];
+  // Slot cùng ngày với nhóm cuối thì thêm vào nhóm đó, khác ngày thì mở nhóm mới.
   for (const slot of slots) {
     const day = formatDate(slot.startAt);
     const last = groups[groups.length - 1];
@@ -57,6 +58,7 @@ function groupSlotsByDay(slots: PtSlot[]): { day: string; slots: PtSlot[] }[] {
   return groups;
 }
 
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // US-28-TC05–TC07: lý do server từ chối (409); không nêu ai đang chiếm lịch.
@@ -83,6 +85,7 @@ const CANCEL_CONFLICT_LABELS: Record<string, string> = {
 
 // ---------- Vùng "Lịch của tôi" ----------
 
+// Một dòng trong bảng lịch: buổi tập, trạng thái và các nút được phép bấm.
 function BookingRow({
   booking,
   onCancel,
@@ -146,6 +149,7 @@ function BookingRow({
 
 // ---------- Trang ----------
 
+// Trang lịch PT của hội viên: đặt lịch mới, xem lịch cũ, hủy và đánh giá.
 export function PtBookingsPage() {
   const accountId = useAccountId();
 
@@ -205,6 +209,7 @@ export function PtBookingsPage() {
   const latestBase = useRef(0);
   const latestAvailability = useRef(0);
 
+  // Tải lịch của tôi theo bộ lọc.
   const loadBookings = useCallback(async () => {
     if (!accountId) return;
     const loadNumber = ++latestBookings.current;
@@ -221,6 +226,7 @@ export function PtBookingsPage() {
     }
   }, [accountId, filter]);
 
+  // Tải danh sách PT và các gói PT còn dùng được.
   const loadBase = useCallback(async () => {
     if (!accountId) return;
     const loadNumber = ++latestBase.current;
@@ -239,6 +245,7 @@ export function PtBookingsPage() {
     }
   }, [accountId]);
 
+  // Tải giờ trống của PT đã chọn.
   const loadAvailability = useCallback(async () => {
     const loadNumber = ++latestAvailability.current;
     setAvailability(null);
@@ -263,6 +270,7 @@ export function PtBookingsPage() {
     setMembershipId("");
   }, [accountId]);
 
+  // Bộ lọc hoặc lựa chọn đổi thì tự tải lại phần tương ứng.
   useEffect(() => {
     void loadBookings();
   }, [loadBookings]);
@@ -272,6 +280,7 @@ export function PtBookingsPage() {
   useEffect(() => {
     void loadAvailability();
   }, [loadAvailability]);
+  // Lịch lớp vừa đổi thì giờ trống của PT cũng đổi: đóng bảng xác nhận và tải lại.
   useEffect(
     () =>
       subscribeClassChanges(() => {
@@ -316,6 +325,7 @@ export function PtBookingsPage() {
     // startAt lấy nguyên từ slot server trả; không gửi endAt/memberId/location.
     const input: CreateBookingInput = { membershipId, trainerId, shiftId: confirmSlot.shiftId, startAt: confirmSlot.startAt };
     const payload = JSON.stringify(input);
+    // Bấm lại đúng slot đó thì dùng key cũ, để không đặt hai lần.
     if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
 
     try {
@@ -398,6 +408,7 @@ export function PtBookingsPage() {
 
   // US-27-TC07: chưa liên kết hồ sơ là trạng thái bình thường, không phải lỗi.
   const notLinked = bookings?.memberLinked === false || plans?.memberLinked === false;
+  // Gói và PT đang chọn, để hiện tên trên màn hình.
   const selectedPlan = plans?.items.find((item) => item.id === membershipId);
   const selectedTrainer = trainers.find((trainer) => trainer.id === trainerId);
 

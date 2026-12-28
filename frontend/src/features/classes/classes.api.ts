@@ -41,9 +41,11 @@ export interface PublicSessionQuery {
 }
 
 export const classesApi = {
+  // Danh sách bộ môn để lọc.
   subjects() {
     return apiGet<Subject[]>("/public-session-subjects");
   },
+  // Danh sách lớp trong khoảng ngày; chỉ gửi các điều kiện có chọn.
   list(query: PublicSessionQuery) {
     const params = new URLSearchParams({ fromDate: query.fromDate, toDate: query.toDate });
     if (query.subjectCode) params.set("subjectCode", query.subjectCode);
@@ -51,6 +53,7 @@ export const classesApi = {
     if (query.limit) params.set("limit", String(query.limit));
     return apiGet<PublicSessionPage>(`/public-sessions?${params.toString()}`);
   },
+  // Chi tiết một lớp.
   detail(id: string) {
     return apiGet<PublicSession>(`/public-sessions/${encodeURIComponent(id)}`);
   },

@@ -25,6 +25,7 @@ interface PageData {
   salesTotal: number;
 }
 
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // "2026-12-01" → "01/12/2026". Tách chuỗi, không qua Date, nên không bị lệch ngày do múi giờ (US-17-TC12).
@@ -173,6 +174,7 @@ export function MyMembershipsPage() {
   const currentAccount = useRef(accountId);
   currentAccount.current = accountId;
 
+  // Tải gói tập và lịch sử mua cùng lúc.
   const load = useCallback(async () => {
     if (!accountId) return;
     const loadNumber = ++latestLoad.current;
@@ -180,6 +182,7 @@ export function MyMembershipsPage() {
     setLoadError("");
     try {
       const [memberships, sales] = await Promise.all([membershipsApi.listMemberships(), membershipsApi.listServiceSales()]);
+      // Đã có lần tải mới hơn thì bỏ kết quả này.
       if (loadNumber !== latestLoad.current) return;
       setData({
         memberLinked: memberships.memberLinked,
@@ -206,6 +209,7 @@ export function MyMembershipsPage() {
     setRenewTarget(null);
   }, [accountId]);
 
+  // Mở trang hoặc đổi tài khoản thì tải dữ liệu.
   useEffect(() => {
     void load();
   }, [load]);
@@ -227,6 +231,7 @@ export function MyMembershipsPage() {
     setInvoice(null);
     try {
       const result = await membershipsApi.transaction(id);
+      // Chỉ hiện nếu vẫn là tài khoản lúc bấm.
       if (currentAccount.current === account) setTransaction(result);
     } catch (error) {
       if (currentAccount.current === account) setDetailError(errorMessage(error, "Không xem được giao dịch."));
@@ -282,6 +287,7 @@ export function MyMembershipsPage() {
   const pendingSales = sales.filter((sale) => sale.status === "PENDING");
   // Chưa có gói và chưa mua lần nào: chỉ hiện một câu kèm nút đăng ký, không hiện các nhóm gói trống.
   const isEmpty = memberships.length === 0 && sales.length === 0;
+  // Tab đang mở: quản lý gói hay lịch sử mua; và nhóm gói đang xem.
   const [screen, setScreen] = useState<"manage" | "history">("manage");
   const [group, setGroup] = useState<"current" | "scheduled" | "past">("current");
 

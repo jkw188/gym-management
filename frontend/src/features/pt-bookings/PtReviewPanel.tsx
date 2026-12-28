@@ -19,6 +19,7 @@ const Stars = ({ rating }: { rating: number }) => (
   </span>
 );
 
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // create: mở từ nút "Đánh giá" (buổi ELIGIBLE). view: mở từ nút "Xem đánh giá" (buổi SUBMITTED).
@@ -85,6 +86,7 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
     setLoading(true);
     setError("");
     try {
+      // Hỏi server bản đánh giá đã gửi của buổi này.
       const result = await ptBookingsApi.getOwnReview(booking.id);
       if (result.review) {
         setReview(result.review);

@@ -38,6 +38,7 @@ export const toVietnamIso = (day: string, time: string) => `${day}T${time}:00+07
 
 // "HH:mm" → số phút tính từ 00:00.
 const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+// Số phút → "HH:mm".
 const fromMinutes = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 // Giờ kết thúc 00:00 nghĩa là 00:00 ngày kế tiếp (biên kết thúc hợp lệ của ca, US-24-F02).
@@ -47,9 +48,11 @@ export const endMinutes = (to: string) => (to === "00:00" ? 24 * 60 : toMinutes(
 export function previewSlots(from: string, to: string): { slots: { from: string; to: string }[]; remainderMinutes: number } {
   const start = toMinutes(from);
   const end = endMinutes(to);
+  // Giờ kết thúc không sau giờ bắt đầu thì chưa có slot nào.
   if (end <= start) return { slots: [], remainderMinutes: 0 };
   const slots: { from: string; to: string }[] = [];
   let slotStart = start;
+  // Còn đủ 60 phút thì cắt thêm một slot.
   while (slotStart + 60 <= end) {
     slots.push({ from: fromMinutes(slotStart), to: fromMinutes((slotStart + 60) % (24 * 60)) });
     slotStart += 60;

@@ -29,9 +29,11 @@ export interface UpdateProfileResult {
 }
 
 export const profileApi = {
+  // Đọc hồ sơ của người đang đăng nhập.
   get(signal?: AbortSignal) {
     return apiClient.request<Profile>("/profile/me", { signal });
   },
+  // Sửa hồ sơ; chỉ gửi các field cho phép sửa.
   update(input: UpdateProfileInput) {
     return apiClient.request<UpdateProfileResult>("/profile/me", {
       method: "PATCH",

@@ -38,6 +38,7 @@ export function ReconciliationQueuePage() {
   const [result, setResult] = useState<ReconciliationResult | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  // Lọc hàng đợi theo chữ đang gõ: mã, trạng thái hoặc lý do. useMemo để chỉ lọc lại khi dữ liệu hay từ khóa đổi.
   const visibleItems = useMemo(() => {
     const list = items ?? [];
     const term = search.trim().toLowerCase();
@@ -49,6 +50,7 @@ export function ReconciliationQueuePage() {
     );
   }, [items, search]);
 
+  // Tải hàng đợi đối soát.
   const load = useCallback(async () => {
     try {
       setItems((await vnpayApi.reconciliationQueue()).items);

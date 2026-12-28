@@ -21,6 +21,7 @@ const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const sessionTime = (session: PublicSession) =>
   `${shortDate(vietnamDate(new Date(session.startAt)))} ${vietnamTime(session.startAt)}–${vietnamTime(session.endAt)}`;
 
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorText = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
 
 // US-26-TC08: mọi dữ liệu Admin nhập (title, location...) hiển thị bằng {} của React → luôn là chữ, không thành thẻ HTML.
@@ -65,6 +66,7 @@ export function ClassesPage() {
   const slotCount = limit ?? publicSlotRef.current;
   // Số lượt bộ lọc: tăng mỗi lần đổi tuần/bộ môn/trang để nhận ra kết quả chi tiết về muộn (US-26-TC12).
   const filterRound = useRef(0);
+  // Admin vừa đổi lịch lớp thì đóng chi tiết đang mở và tải lại danh sách.
   useEffect(
     () =>
       subscribeClassChanges(() => {
@@ -124,17 +126,20 @@ export function ClassesPage() {
     setWeekStart(addDays(weekStart, days));
   }
 
+  // Đổi bộ môn cần xem.
   function changeSubject(code: string) {
     startNewFilterRound();
     setPage(1);
     setSubjectCode(code);
   }
 
+  // Chuyển giữa xem theo tuần và theo tháng.
   function changeView(next: "week" | "month") {
     startNewFilterRound();
     setView(next);
   }
 
+  // Sang trang khác.
   function changePage(nextPage: number) {
     startNewFilterRound();
     setPage(nextPage);

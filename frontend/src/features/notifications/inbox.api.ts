@@ -41,13 +41,16 @@ export interface InboxDetail {
 }
 
 export const inboxApi = {
+  // Một trang thông báo theo bộ lọc đã đọc/chưa đọc.
   list(query: InboxQuery) {
     const params = new URLSearchParams({ readState: query.readState, page: String(query.page), limit: String(query.limit) });
     return apiClient.request<InboxPage>(`/me/notifications?${params.toString()}`);
   },
+  // Số thông báo chưa đọc.
   unreadCount() {
     return apiClient.request<{ unreadCount: number; asOf: string }>("/me/notifications/unread-count");
   },
+  // Nội dung đầy đủ của một thông báo.
   detail(id: string) {
     return apiClient.request<InboxDetail>(`/me/notifications/${encodeURIComponent(id)}`);
   },

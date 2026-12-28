@@ -57,6 +57,7 @@ export interface CreatedOrder {
 }
 
 export const checkoutApi = {
+  // Xem giá theo đúng version giỏ đang có; chưa tạo đơn.
   preview(cartVersion: number) {
     return apiClient.request<OrderPreview>("/me/orders/preview", {
       method: "POST",
@@ -65,6 +66,7 @@ export const checkoutApi = {
     });
   },
 
+  // Tạo đơn hàng.
   create(command: CreateOrderCommand) {
     return apiClient.request<CreatedOrder>("/me/orders", {
       method: "POST",

@@ -15,20 +15,25 @@ export function ForgotPasswordPage() {
   const [pending, setPending] = useState(false);
   const submitting = useRef(false); // US-05-TC16: chặn bấm kép khi state pending chưa kịp cập nhật.
 
+  // Gửi yêu cầu nhận mã. Thành công thì sang bước nhập mã.
   async function submit(event: FormEvent) {
+    // Chặn trình duyệt tự tải lại trang khi gửi form.
     event.preventDefault();
     if (submitting.current) return;
     setError("");
+    // Ô trống thì báo ngay, không gọi server.
     if (!identifier.trim()) {
       setError("Vui lòng nhập số điện thoại hoặc email.");
       return;
     }
 
+    // Khóa nút trong lúc chờ server trả lời.
     submitting.current = true;
     setPending(true);
     try {
       // Flow mới: không gửi challenge, server tạo challenge mới.
       const result = await passwordResetApi.requestCode({ identifier });
+      // Giữ challenge cho bước sau, vì trang nhập mã cần gửi lại nó.
       setFlow({ identifier, challenge: result.challenge, message: result.message });
       navigate("/reset-password");
     } catch (failure) {
@@ -36,6 +41,7 @@ export function ForgotPasswordPage() {
       if (failure instanceof ApiError && failure.retryAfter) setError(retryMessage(failure.message, failure.retryAfter));
       else setError(failure instanceof Error ? failure.message : "Không gửi được yêu cầu, hãy thử lại.");
     } finally {
+      // Dù thành công hay lỗi cũng mở khóa nút.
       submitting.current = false;
       setPending(false);
     }

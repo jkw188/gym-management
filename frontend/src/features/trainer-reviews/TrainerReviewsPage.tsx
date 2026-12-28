@@ -10,6 +10,7 @@ import { SearchField } from '../../components/SearchField';
 import { formatAsOf, formatDate, formatRange } from '../pt-bookings/pt-booking-format';
 import { trainerReviewsApi, type TrainerReview, type TrainerReviewFilter, type TrainerReviewPage } from './trainer-reviews.api';
 
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // Giờ buổi tập theo giờ Việt Nam: "09:00–10:00 18/11/2026".
@@ -56,6 +57,7 @@ function TrainerReviewsContent() {
     rowHeight: 42,
     headerHeight: 39,
   });
+  // Ngừng gõ 250ms mới tìm, để không gọi server theo từng chữ.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const q = search.trim();
@@ -153,6 +155,7 @@ function TrainerReviewsContent() {
     }
   }
 
+  // Bấm "Thử lại" ở phần chi tiết: tải lại đúng đánh giá vừa lỗi.
   function retryDetail() {
     if (detailError?.retryReviewId) void openDetail(detailError.retryReviewId);
   }

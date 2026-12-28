@@ -38,11 +38,13 @@ export interface CompletionActor {
 
 const OPERATION = "PT_BOOKING_COMPLETE";
 
+// Tạo lỗi 409: yêu cầu đúng nhưng dữ liệu hiện tại không cho phép.
 const conflict = (code: string, message: string) => new ApplicationError(409, code, message);
 // US-64-TC02: booking không tồn tại và booking của PT khác trả CÙNG một lỗi, không lộ booking có tồn tại hay không.
 export const bookingNotFound = () => new ApplicationError(404, "NOT_FOUND", "Không tìm thấy lịch tập");
 // US-64-TC05: dữ liệu gói/quota sai thì dừng, không tự chữa; người vận hành đối chiếu và sửa.
 export const dataIntegrityError = () => new ApplicationError(409, "DATA_INTEGRITY_ERROR", "Dữ liệu gói tập không nhất quán. Vui lòng liên hệ quản trị");
+// Buổi tập đã bị người khác đổi sau khi mở trang.
 export const versionConflict = () => conflict("VERSION_CONFLICT", "Lịch tập đã thay đổi. Vui lòng tải lại");
 
 // US-64-F01: luật DUY NHẤT "buổi được xác nhận đã dạy": đang BOOKED và giờ server ≥ giờ kết thúc (đúng bằng endAt vẫn được).

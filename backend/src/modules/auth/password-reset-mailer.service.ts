@@ -40,6 +40,7 @@ export class PasswordResetMailer {
     } catch (error) {
       // code (ví dụ ECONNECTION) và responseCode (ví dụ 550) chỉ nói loại lỗi, không chứa dữ liệu người dùng.
       const details = error as { code?: unknown; responseCode?: unknown };
+      // Gửi thư lỗi thì chỉ ghi log, không ném lỗi ra cho người dùng.
       console.error(
         JSON.stringify({
           timestamp: new Date().toISOString(),

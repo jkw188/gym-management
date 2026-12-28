@@ -133,11 +133,13 @@ export function ServicesPage() {
     setNotice("");
   }
 
+  // Đổi loại gói (Gym/PT).
   function changeKind(value: string) {
     startNewFilter();
     setKind(value);
   }
 
+  // Sang trang khác thì đóng chi tiết đang mở.
   function changePage(nextPage: number) {
     stopDetail();
     setPage(nextPage);

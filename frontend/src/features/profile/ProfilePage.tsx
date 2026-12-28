@@ -8,6 +8,7 @@ import { profileApi, type Profile } from './profile.api';
 import { Icon } from '../../components/Icon';
 import { localPhone } from '../../utils/phone';
 
+// Dữ liệu đang gõ trong form, luôn là chuỗi (ô trống là chuỗi rỗng).
 interface Draft {
   fullName: string;
   phone: string;
@@ -16,6 +17,7 @@ interface Draft {
   address: string;
 }
 
+// Đổi hồ sơ server trả thành dữ liệu cho form.
 const toDraft = (profile: Profile): Draft => ({
   fullName: profile.fullName,
   phone: localPhone(profile.phone),
@@ -23,15 +25,18 @@ const toDraft = (profile: Profile): Draft => ({
   birthDate: profile.birthDate ?? "",
   address: profile.address ?? "",
 });
+// Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD.
 const todayInVietnam = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
 // Kiểm tra các ô nhập trước khi gửi, để báo lỗi ngay dưới ô.
 function validate(draft: Draft): Record<string, string> {
   const errors: Record<string, string> = {};
+  // Bỏ khoảng trắng thừa rồi mới đếm độ dài tên.
   const name = draft.fullName.trim().replace(/\s+/g, " ");
   if (Array.from(name).length < 2 || Array.from(name).length > 120) errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
   if (!draft.phone.trim() || draft.phone.length > 32) errors.phone = "Nhập số điện thoại hợp lệ, tối đa 32 ký tự.";
   if (draft.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())) errors.email = "Email không hợp lệ.";
+  // Cả hai đều dạng YYYY-MM-DD nên so chuỗi cũng đúng thứ tự ngày.
   if (draft.birthDate && draft.birthDate > todayInVietnam()) errors.birthDate = "Ngày sinh không được sau ngày hiện tại.";
   if (draft.address.trim().length > 255) errors.address = "Địa chỉ tối đa 255 ký tự.";
   return errors;
@@ -61,7 +66,9 @@ export function ProfilePage({ role }: { role: RoleCode }) {
   const sending = useRef(false);
   const request = useRef<AbortController | null>(null);
 
+  // Tải hồ sơ và đưa vào form.
   const load = useCallback(async () => {
+    // Hủy lần tải trước nếu còn đang chạy, để kết quả cũ không ghi đè.
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -80,6 +87,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     }
   }, []);
 
+  // Mở trang thì tải hồ sơ; rời trang thì hủy lần tải đang chạy.
   useEffect(() => {
     void load();
     return () => request.current?.abort();
@@ -91,11 +99,13 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     if (first) document.getElementById(`profile-${first}`)?.focus();
   }, [errorRound]);
 
+  // Hiện lỗi dưới từng ô và báo là vừa có lượt kiểm tra mới.
   function showFieldErrors(errors: Record<string, string>) {
     setFields(errors);
     setErrorRound((round) => round + 1);
   }
 
+  // Người dùng gõ vào một ô.
   function change(field: keyof Draft, value: string) {
     setDraft((current) => current && { ...current, [field]: value });
     setNotice("");
@@ -107,14 +117,17 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     }
   }
 
+  // Bấm "Lưu": kiểm tra xong mới hiện bước xác nhận, chưa gửi gì.
   function review(event: FormEvent) {
     event.preventDefault();
+    // Hồ sơ vừa bị sửa ở nơi khác thì phải tải lại trước.
     if (!draft || error?.code === "VERSION_CONFLICT") return;
     const errors = validate(draft);
     showFieldErrors(errors);
     if (!Object.keys(errors).length) setConfirming(true);
   }
 
+  // Bấm xác nhận: gửi hồ sơ mới lên server.
   async function save() {
     if (!profile || !draft || sending.current) return;
     sending.current = true;
@@ -123,14 +136,17 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     setNotice("");
     try {
       const result = await profileApi.update({
+        // version cho server biết mình đang sửa trên bản nào; bản đã cũ thì server từ chối.
         version: profile.version,
         fullName: draft.fullName,
         // Không sửa số thì gửi lại đúng số server đang lưu.
         phone: draft.phone === localPhone(profile.phone) ? profile.phone : draft.phone,
+        // Ô để trống thì gửi null, nghĩa là xóa giá trị.
         email: draft.email.trim() ? draft.email : null,
         birthDate: draft.birthDate || null,
         address: draft.address.trim() ? draft.address : null,
       });
+      // Đổi số điện thoại hoặc email là đổi thông tin đăng nhập, nên phải đăng nhập lại.
       if (result.reauthenticationRequired) {
         // Kèm lý do để trang đăng nhập vẫn hiện thông báo khi ProtectedRoute chuyển trang trước.
         apiClient.requireLogin("identity-changed");
@@ -140,6 +156,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       setProfile(result.profile);
       setDraft(toDraft(result.profile));
       setFields({});
+      // Cập nhật người đang đăng nhập để tên trên đầu trang đổi theo.
       apiClient.updateCurrentUser({
         id: result.profile.id,
         fullName: result.profile.fullName,
@@ -151,6 +168,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     } catch (failure) {
       const problem = failure instanceof ApiError ? failure : new ApiError("Không thể lưu thông tin tài khoản.");
       setError(problem);
+      // Lỗi trùng số/email dùng câu báo trung tính ở trên; lỗi khác dùng chi tiết của server.
       const taken = IDENTIFIER_TAKEN[problem.code ?? ""];
       const details = taken ? [taken] : (problem.details ?? []);
       showFieldErrors(Object.fromEntries(details.map((detail) => [detail.field, detail.message])));
@@ -161,12 +179,14 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     }
   }
 
+  // Dòng lỗi màu đỏ dưới một ô, không có lỗi thì không vẽ gì.
   const fieldError = (name: string) =>
     fields[name] && (
       <p id={`profile-${name}-error`} className="field-error" role="alert">
         {fields[name]}
       </p>
     );
+  // Các thuộc tính giống nhau của mọi ô nhập, gom lại để khỏi viết lặp.
   const attributes = (name: keyof Draft) => ({
     id: `profile-${name}`,
     value: draft?.[name] ?? "",

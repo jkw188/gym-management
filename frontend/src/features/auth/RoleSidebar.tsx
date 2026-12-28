@@ -52,6 +52,7 @@ function AccountMenu({ home }: { home: string }) {
     setOpen(false);
   }, [pathname]);
   useEffect(() => {
+    // Menu đang đóng thì không cần nghe chuột và phím.
     if (!open) return;
     function onMouseDown(event: MouseEvent) {
       if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
@@ -61,6 +62,7 @@ function AccountMenu({ home }: { home: string }) {
     }
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown);
+    // Đóng menu thì gỡ bộ nghe, để không bị nghe chồng nhiều lần.
     return () => {
       document.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("keydown", onKeyDown);
@@ -99,21 +101,25 @@ function MemberLandingActions({ accountId, loadCartCount = true }: { accountId: 
   const { pathname } = useLocation();
   const [quantity, setQuantity] = useState(0);
   useEffect(() => {
+    // Nơi khác vừa đổi giỏ thì phát sự kiện kèm số lượng; ở đây chỉ nhận số đó.
     function updateCart(event: Event) {
       const detail = (event as CustomEvent<number>).detail;
       if (typeof detail === "number") setQuantity(detail);
     }
     window.addEventListener(CART_UPDATED, updateCart);
+    // Trang giỏ và trang đặt hàng đã tự tải giỏ, nên ở đây không tải lần nữa.
     if (!loadCartCount || pathname === "/member/cart" || pathname === "/member/checkout") {
       return () => window.removeEventListener(CART_UPDATED, updateCart);
     }
     let request: AbortController | undefined;
+    // Tải giỏ để lấy số lượng. Lỗi thì bỏ qua, vì đây chỉ là con số trên biểu tượng.
     function loadCart() {
       request?.abort();
       request = new AbortController();
       void cartApi.get(request.signal).catch(() => undefined);
     }
     loadCart();
+    // Quay lại tab thì tải lại, phòng khi giỏ đã đổi ở tab khác.
     window.addEventListener("focus", loadCart);
     return () => {
       request?.abort();
@@ -152,6 +158,7 @@ function PublicLayout({ children, member }: { children: ReactNode; member?: Auth
   const toolbar = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
 
+  // Đo chiều cao thanh đầu trang và đưa cho CSS, để phần nội dung không bị che.
   useLayoutEffect(() => {
     const header = toolbar.current;
     if (!header || !onHome) return;
@@ -162,6 +169,7 @@ function PublicLayout({ children, member }: { children: ReactNode; member?: Auth
     return () => observer?.disconnect();
   }, [onHome]);
 
+  // Cuộn xuống quá 24px thì đổi kiểu thanh đầu trang.
   useEffect(() => {
     if (!onHome) return;
     const update = () => setScrolled(window.scrollY > 24);
@@ -170,6 +178,7 @@ function PublicLayout({ children, member }: { children: ReactNode; member?: Auth
     return () => window.removeEventListener("scroll", update);
   }, [onHome]);
 
+  // Địa chỉ có #tên-mục thì cuộn tới mục đó sau khi trang đã vẽ xong.
   useEffect(() => {
     if (!onHome || !hash) return;
     const frame = window.requestAnimationFrame(() => {
@@ -250,6 +259,7 @@ function PublicLayout({ children, member }: { children: ReactNode; member?: Auth
   );
 }
 
+// Bỏ dấu và viết thường, để gõ "bao cao" vẫn tìm ra "Báo cáo".
 const normalizePageName = (value: string) =>
   value
     .toLowerCase()
@@ -258,13 +268,16 @@ const normalizePageName = (value: string) =>
     .replace(/đ/g, "d")
     .trim();
 
+// Bỏ dấu / ở cuối và viết thường, để so sánh đường dẫn cho đúng.
 const normalizePath = (pathname: string) => pathname.toLowerCase().replace(/\/+$/, "") || "/";
+// Đường dẫn là chính trang đó hoặc là trang con của nó.
 const matchesPage = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
 
 // Chọn khung trang phù hợp: đăng nhập, công khai, hội viên, PT hay Admin/Nhân viên.
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  // Chưa đăng nhập: trang đăng nhập/đăng ký có khung riêng, còn lại dùng khung công khai.
   if (!user && (pathname === "/login" || pathname === "/register")) return <main className="jk-auth-page">{children}</main>;
   if (!user) return <PublicLayout>{children}</PublicLayout>;
 
@@ -294,6 +307,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   return <PublicLayout member={user}>{children}</PublicLayout>;
 }
 
+// Tên ngắn của các tab, vì thanh tab hẹp.
 const workspaceLabels: Partial<Record<string, string>> = {
   "/member/memberships": "Gói tập",
   "/member/service-registrations": "Đăng ký gói",
@@ -314,15 +328,18 @@ function RoleWorkspace({ children, user, role }: { children: ReactNode; user: Au
   const profile = home + "/profile";
   const onProfile = pathname === profile || pathname === home + "/security";
 
+  // Đặt vạch đánh dấu ngay dưới tab đang mở.
   useLayoutEffect(() => {
     const nav = toolbar.current;
     const marker = indicator.current;
     if (!nav || !marker) return;
     const active = nav.querySelector<HTMLAnchorElement>('[aria-current="page"]');
+    // Trang hiện tại không có trên thanh tab thì ẩn vạch.
     if (!active) {
       marker.hidden = true;
       return;
     }
+    // Đo vị trí và độ rộng của tab rồi dời vạch tới đó.
     function place() {
       if (!active || !nav || !marker) return;
       const rect = active.getBoundingClientRect();
@@ -332,10 +349,12 @@ function RoleWorkspace({ children, user, role }: { children: ReactNode; user: Au
       marker.style.width = rect.width + "px";
     }
     place();
+    // Tab đang mở bị khuất thì cuộn thanh tab cho thấy.
     const tabBounds = active.getBoundingClientRect();
     const trackBounds = nav.getBoundingClientRect();
     if (tabBounds.left < trackBounds.left) nav.scrollLeft += tabBounds.left - trackBounds.left;
     else if (tabBounds.right > trackBounds.right) nav.scrollLeft += tabBounds.right - trackBounds.right;
+    // Màn hình đổi kích thước thì đo lại.
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(place) : undefined;
     observer?.observe(nav);
     observer?.observe(active);
@@ -385,10 +404,12 @@ function OperationsLayout({ children, user, role }: { children: ReactNode; user:
   const { pinned, groups, account } = operationsNavigation(role, home);
   const pages = [...pinned, ...groups.flatMap((group) => group.items), account];
   const currentPath = normalizePath(location.pathname);
+  // Mục menu đang mở: ưu tiên đúng đường dẫn, không có thì lấy mục cha khớp dài nhất.
   const active =
     pages.find((item) => item.to === currentPath) ??
     pages.filter((item) => item.to !== home && matchesPage(currentPath, item.to)).sort((first, second) => second.to.length - first.to.length)[0];
   const nameParts = user.fullName.trim().split(/\s+/);
+  // Chữ cái đầu của họ và tên, dùng làm ảnh đại diện.
   const initials =
     (nameParts.length > 1 ? [nameParts[0], nameParts[nameParts.length - 1]] : nameParts)
       .map((part) => part.charAt(0))
@@ -403,6 +424,7 @@ function OperationsLayout({ children, user, role }: { children: ReactNode; user:
   const [drawerOpen, setDrawerOpen] = useState(false);
   const keyword = normalizePageName(query);
   const terms = keyword.split(/\s+/);
+  // Tìm trang theo tên: phải chứa mọi từ đã gõ, lấy tối đa 3 kết quả.
   const matches = keyword
     ? pages
         .filter((item) => {
@@ -412,6 +434,7 @@ function OperationsLayout({ children, user, role }: { children: ReactNode; user:
         .slice(0, 3)
     : [];
 
+  // Sang trang khác thì đóng ô tìm, menu và cuộn về đầu trang.
   useLayoutEffect(() => {
     setSearchOpen(false);
     setQuery("");
@@ -420,6 +443,7 @@ function OperationsLayout({ children, user, role }: { children: ReactNode; user:
     main.current?.scrollTo?.(0, 0);
   }, [location.pathname]);
 
+  // Mở rộng màn hình lên cỡ máy tính thì đóng menu trượt của điện thoại.
   useEffect(() => {
     const mobile = window.matchMedia?.("(max-width: 900px)");
     const closeOnDesktop = (event: MediaQueryListEvent) => {
@@ -429,6 +453,7 @@ function OperationsLayout({ children, user, role }: { children: ReactNode; user:
     return () => mobile?.removeEventListener("change", closeOnDesktop);
   }, []);
 
+  // Ctrl+F (hoặc Cmd+F) đưa con trỏ vào ô tìm trang, trừ khi đang mở hộp thoại.
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
       if ((!event.ctrlKey && !event.metaKey) || event.key.toLowerCase() !== "f" || document.querySelector("dialog[open]")) return;
@@ -440,12 +465,14 @@ function OperationsLayout({ children, user, role }: { children: ReactNode; user:
     return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
+  // Mở menu trượt trên điện thoại.
   function openNavigation() {
     drawer.current?.showModal();
     drawer.current?.querySelector("button")?.focus();
     setDrawerOpen(true);
   }
 
+  // Vẽ một mục menu.
   function navItem(item: OperationsItem) {
     return (
       <Link
@@ -464,6 +491,7 @@ function OperationsLayout({ children, user, role }: { children: ReactNode; user:
       </Link>
     );
   }
+  // Vẽ toàn bộ menu theo nhóm; dùng chung cho cột trái và menu trượt.
   function navigation() {
     return (
       <nav key={currentPath} aria-label="Menu chức năng">
@@ -480,6 +508,7 @@ function OperationsLayout({ children, user, role }: { children: ReactNode; user:
       </nav>
     );
   }
+  // Vẽ logo ở đầu menu.
   function brand() {
     return (
       <Link

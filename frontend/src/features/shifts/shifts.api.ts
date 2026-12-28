@@ -46,6 +46,7 @@ export interface ShiftInput {
 }
 
 export const shiftsApi = {
+  // Ca của mình trong khoảng ngày; chỉ gửi điều kiện có chọn.
   list(query: ShiftListQuery) {
     const params = new URLSearchParams({ fromDate: query.fromDate, toDate: query.toDate });
     if (query.status) params.set("status", query.status);
@@ -53,6 +54,7 @@ export const shiftsApi = {
     if (query.limit) params.set("limit", String(query.limit));
     return apiClient.request<ShiftPage>(`/me/work-shifts?${params.toString()}`);
   },
+  // Tạo ca nháp.
   create(input: ShiftInput, idempotencyKey: string) {
     return apiClient.request<Shift>("/me/work-shifts", {
       method: "POST",

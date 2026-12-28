@@ -41,6 +41,7 @@ export interface ShopQuery {
 }
 
 export const shopApi = {
+  // Danh sách sản phẩm đang bán theo bộ lọc.
   listProducts(query: ShopQuery) {
     // US-35-TC12: chỉ gửi tham số có giá trị, vì backend trả 400 cho "q=" hay "availability=" rỗng.
     const params = new URLSearchParams();
@@ -57,6 +58,7 @@ export const shopApi = {
     const pagination = page === 1 ? "" : `&page=${page}`;
     return apiGet<PublicPage<PublicCategory>>(`/categories?limit=100${pagination}`, signal);
   },
+  // Chi tiết một sản phẩm.
   detail(id: string) {
     return apiGet<PublicProduct>(`/products/${encodeURIComponent(id)}`);
   },

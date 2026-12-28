@@ -39,9 +39,9 @@ export class RefundGatewayAttemptsRepository {
   }
   // Đọc giao dịch của khoản thu.
   findTransaction(id: Types.ObjectId, session: ClientSession) {
-    // Đọc một lệnh hoàn tiền đã gửi cổng.
     return this.transactions.findById(id).session(session).lean<Transaction>().exec();
   }
+  // Đọc một lệnh hoàn tiền đã gửi cổng.
   findById(id: Types.ObjectId, session?: ClientSession) {
     return this.attempts
       .findById(id)

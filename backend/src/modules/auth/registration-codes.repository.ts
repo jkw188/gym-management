@@ -47,6 +47,7 @@ export class RegistrationCodesRepository implements OnModuleInit {
     }
   }
 
+  // Database có dùng được transaction không (đã hỏi lúc khởi động).
   supportsTransactions(): boolean {
     return this.transactionsSupported;
   }

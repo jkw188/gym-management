@@ -33,14 +33,17 @@ function BackButton({ home }: { home: string }) {
 export function PageFrame({ scope, children }: { scope: "main" | "account"; children: ReactNode }) {
   const { pathname, search } = useLocation();
   const { user } = useAuth();
+  // Trang chính theo vai trò; chưa đăng nhập thì là trang chủ.
   const home = user ? rolePaths[user.roleCode] : "/";
   const role = user?.roleCode;
   const operations = role === "ADMIN" || role === "STAFF" ? operationsNavigation(role, home) : null;
+  // Trang nằm sẵn trên menu của Admin/Nhân viên thì không cần nút Trở về.
   const isOperationsList =
     operations &&
     (!search || pathname === "/admin/reports/cash-flow") &&
     pathname.startsWith(home + "/") &&
     [...operations.pinned, ...operations.groups.flatMap((group) => group.items)].some((item) => item.to === pathname);
+  // Những trang không có nút Trở về.
   const noFrame =
     pathname === "/" ||
     pathname === home ||

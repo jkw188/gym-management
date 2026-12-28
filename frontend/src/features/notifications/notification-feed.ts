@@ -29,16 +29,19 @@ export class NotificationFeed {
     this.onAuthChange();
   }
 
+  // Ngừng theo dõi và đóng kết nối.
   stop(): void {
     this.unsubscribeAuth?.();
     this.unsubscribeAuth = null;
     this.switchAccount(null);
   }
 
+  // Các thông báo đang giữ trong bộ nhớ.
   getItems(): NotificationItem[] {
     return [...this.items.values()];
   }
 
+  // Đăng ký nghe khi có thông báo mới; hàm trả về dùng để ngừng nghe.
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => {
@@ -144,6 +147,7 @@ export class NotificationFeed {
         // Bỏ kết quả về muộn của account cũ.
         if (this.accountId !== accountId) return;
         this.merge(page.items);
+        // Nhớ vị trí đã đọc tới, lần sau tải tiếp từ đây.
         if (page.nextCursor) this.cursor = page.nextCursor;
         hasMore = page.hasMore && page.items.length > 0;
       }
@@ -164,6 +168,7 @@ export class NotificationFeed {
     if (incoming.length > 0) this.publish();
   }
 
+  // Báo cho chuông và hộp thư biết danh sách vừa đổi.
   private publish(): void {
     for (const listener of this.listeners) listener();
   }

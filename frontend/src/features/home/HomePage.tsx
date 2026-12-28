@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { MemberLandingCards } from './MemberLandingCards';
 import './landing.css';
 
+// Ảnh của các bộ môn trên băng chuyền.
 const slides = [
   { name: "Yoga", image: "jikang-yoga.webp" },
   { name: "Zumba", image: "jikang-zumba.webp" },
@@ -30,12 +31,14 @@ export const landingSections = [
 function ClassCarousel({ sessions }: { sessions?: PublicSession[] }) {
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
+  // Cứ 5,2 giây chuyển một ảnh, hết ảnh cuối thì quay về ảnh đầu.
   useEffect(() => {
     if (paused || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => setCurrent((index) => (index + 1) % slides.length), 5200);
     return () => window.clearInterval(timer);
   }, [paused]);
   const slide = slides[current];
+  // Buổi sắp tới của bộ môn đang hiện ảnh.
   const upcoming = sessions?.find((session) => session.subjectLabel === slide.name && !session.ended);
   return (
     <div className="jk-class-carousel" aria-label="Ảnh các lớp tập" role="region">
@@ -82,6 +85,7 @@ function useLandingReveal() {
   useEffect(() => {
     if (!("IntersectionObserver" in window) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const sections = document.querySelectorAll<HTMLElement>(".jk-landing [data-reveal]");
+    // Phần nào lọt vào màn hình thì thêm class để CSS cho hiện dần.
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) entry.target.classList.toggle("jk-revealed", entry.isIntersecting);
@@ -119,6 +123,7 @@ export function HomePage() {
   const [showTop, setShowTop] = useState(false);
   useLandingReveal();
 
+  // Tải 3 gói theo loại đang chọn. cancelled = true khi đã đổi loại, để bỏ kết quả về muộn.
   useEffect(() => {
     let cancelled = false;
     servicesApi
@@ -134,6 +139,7 @@ export function HomePage() {
     };
   }, [planKind]);
 
+  // Tải hết lớp của tuần này; server chia trang nên phải tải lần lượt từng trang.
   useEffect(() => {
     let cancelled = false;
     const query = { fromDate: weekStart, toDate: addDays(weekStart, 6), limit: 100 };
@@ -154,6 +160,7 @@ export function HomePage() {
     };
   }, [weekStart]);
 
+  // Tải sản phẩm. Đang gõ tìm thì chờ 240ms rồi mới gọi, để không gọi theo từng chữ.
   useEffect(() => {
     let cancelled = false;
     setShopPending(true);
@@ -180,6 +187,7 @@ export function HomePage() {
     };
   }, [page, query, shopAttempt]);
 
+  // Cuộn xuống quá 350px thì hiện nút lên đầu trang.
   useEffect(() => {
     const update = () => setShowTop(window.scrollY > 350);
     update();
@@ -187,11 +195,14 @@ export function HomePage() {
     return () => window.removeEventListener("scroll", update);
   }, []);
 
+  // Danh sách bộ môn để lọc, bỏ tên trùng.
   const subjects = [...new Set([...slides.map((slide) => slide.name), ...(sessions?.map((session) => session.subjectLabel) ?? [])])];
   const schedule = sessions?.filter((session) => !subject || session.subjectLabel === subject);
+  // Số trang lớp; không cho đứng ở trang không còn tồn tại.
   const classPages = Math.max(1, Math.ceil((schedule?.length ?? 0) / classesPerPage));
   const currentClassPage = Math.min(classPage, classPages);
   const classOffset = (currentClassPage - 1) * classesPerPage;
+  // Các thứ trong tuần có lớp.
   const classDays = [
     ...new Set(
       sessions?.map((session) => new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(session.startAt))),

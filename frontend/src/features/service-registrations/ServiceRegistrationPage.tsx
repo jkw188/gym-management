@@ -32,6 +32,7 @@ const NOT_LINKED = "Tài khoản của bạn chưa được liên kết hồ sơ
 const TRANSFER_UNAVAILABLE = "Chuyển khoản hiện không khả dụng. Vui lòng chọn Tiền mặt.";
 const PLAN_CHANGED = "Gói đã thay đổi hoặc ngừng bán. Danh mục đã được tải lại, hãy chọn lại gói và xem trước.";
 
+// Lấy mã lỗi server trả.
 const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
 
 // 400 hiện message trong error.details (US-18-TC03); lỗi khác hiện message của server.
@@ -61,6 +62,7 @@ const PLAN_GROUPS = [
 export function ServiceRegistrationPage() {
   const accountId = useAccountId();
   const [params] = useSearchParams();
+  // Đi từ trang gói dịch vụ sang thì địa chỉ có ?plan=...; mã sai dạng thì bỏ qua.
   const suggestedPlan = params.get("plan");
   const initialPlan = suggestedPlan && /^[a-f0-9]{24}$/i.test(suggestedPlan) ? suggestedPlan : "";
 
@@ -112,6 +114,7 @@ export function ServiceRegistrationPage() {
   const historyLoad = useRef(0);
   const guideLoad = useRef(0);
 
+  // Tải các gói đang bán để chọn.
   const loadPlans = useCallback(async () => {
     const loadNumber = ++plansLoad.current;
     setPlansError("");
@@ -142,6 +145,7 @@ export function ServiceRegistrationPage() {
     }
   }, [accountId]);
 
+  // Tải hướng dẫn thanh toán của một giao dịch và mở vùng hướng dẫn.
   async function loadGuide(transactionId: string) {
     const loadNumber = ++guideLoad.current;
     setGuide(null);
@@ -178,6 +182,7 @@ export function ServiceRegistrationPage() {
     guideLoad.current += 1;
   }, [accountId, initialPlan]);
 
+  // Mở trang thì tải danh mục gói và lịch sử mua.
   useEffect(() => {
     void loadPlans();
   }, [loadPlans]);
@@ -217,6 +222,7 @@ export function ServiceRegistrationPage() {
   // US-18-TC01: Xem trước gửi ĐÚNG 4 field; planVersion lấy từ danh mục để server phát hiện gói đã đổi.
   async function handlePreview() {
     clearQuote();
+    // Chưa chọn gói hoặc ngày thì báo ngay, không gọi server.
     const plan = plans?.find((item) => item.id === planId);
     if (!plan) {
       setFormError("Hãy chọn gói tập.");
@@ -243,6 +249,7 @@ export function ServiceRegistrationPage() {
     setSubmitting(true);
     setFormError("");
     setCanRetry(false);
+    // Cùng nội dung thì dùng lại key cũ, để gửi lại không tạo hai yêu cầu.
     const payload = JSON.stringify(quotedInput);
     if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
 
@@ -272,6 +279,7 @@ export function ServiceRegistrationPage() {
         setFormError(`${describeError(error, "Không gửi được yêu cầu.")} Chưa rõ yêu cầu đã được ghi nhận chưa, bấm "Thử lại".`);
         setCanRetry(true);
       } else {
+        // Server đã từ chối rõ ràng: bỏ key và bản xem trước, báo lý do rồi tải lại lịch sử.
         pendingKey.current = null;
         setQuote(null);
         setQuotedInput(null);
@@ -644,6 +652,7 @@ function SaleCard({ sale, onShowGuide, onOpenCancel }: { sale: MySale; onShowGui
   );
 }
 
+// Dữ liệu trang cha đưa vào cửa sổ hủy.
 interface CancelDialogProps {
   sale: MySale;
   reason: string;

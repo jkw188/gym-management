@@ -9,6 +9,7 @@ import { retryMessage } from '../../utils/retry-message';
 
 const RESEND_SECONDS = 60; // US-05-F02: gửi lại mã sau tối thiểu 60 giây.
 
+// Trang nhập mã xác thực và mật khẩu mới.
 export function ResetPasswordPage() {
   const navigate = useNavigate();
   const { flow, setFlow } = useResetFlow();
@@ -26,8 +27,10 @@ export function ResetPasswordPage() {
   // US-05-TC16: mỗi giây chỉ cập nhật giờ để vẽ lại số giây; không tự gửi request nào.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
+    // Rời trang thì dừng đồng hồ.
     return () => clearInterval(timer);
   }, []);
+  // Số giây còn phải chờ; hết giờ thì là 0, không ra số âm.
   const secondsLeft = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
   // Khóa nút "Gửi lại mã" thêm một số giây, tính từ bây giờ.
@@ -46,6 +49,7 @@ export function ResetPasswordPage() {
     navigate("/forgot-password", { replace: true });
   }
 
+  // Bấm "Gửi lại mã": xin server gửi mã mới cho cùng lần đặt lại này.
   async function resend() {
     if (busy.current) return;
     busy.current = true;
@@ -70,10 +74,12 @@ export function ResetPasswordPage() {
     }
   }
 
+  // Bấm "Đặt lại mật khẩu": kiểm tra các ô rồi gửi mã và mật khẩu mới.
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy.current) return;
     setError("");
+    // Kiểm tra lần lượt, chỉ báo lỗi đầu tiên gặp phải.
     let invalid = "";
     if (!/^\d{6}$/.test(otp)) invalid = "Mã xác thực gồm 6 chữ số.";
     else if (!newPassword) invalid = "Vui lòng nhập mật khẩu mới.";
@@ -100,12 +106,14 @@ export function ResetPasswordPage() {
     }
   }
 
+  // Đổi lỗi của server thành câu báo dễ hiểu.
   function showConfirmError(failure: unknown) {
     // US-05-TC16: mất phản hồi hoặc máy chủ lỗi thì có thể mật khẩu ĐÃ đổi, nên hướng dẫn thử đăng nhập, không tự gửi lại.
     if (!(failure instanceof ApiError) || failure.status === undefined || failure.status >= 500) {
       setError("Không nhận được phản hồi từ máy chủ. Mật khẩu có thể đã được đặt lại, hãy thử đăng nhập bằng mật khẩu mới trước.");
       return;
     }
+    // Thử sai quá nhiều lần thì báo phải chờ bao lâu.
     if (failure.retryAfter) {
       setError(retryMessage(failure.message, failure.retryAfter));
       return;

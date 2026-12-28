@@ -24,6 +24,7 @@ function formatDate(value: string): string {
 // "300000" → "300.000 đ" (xử lý chuỗi, không đổi sang Number).
 const formatVnd = (value: string) => `${value.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ`;
 
+// Lấy mã lỗi server trả.
 const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
 
 // US-19-TC12: kỳ nguồn/gói đổi sau lúc tải trang → phải tải lại, không tự chọn nguồn mới.
@@ -43,6 +44,7 @@ function isUnknownOutcome(error: unknown) {
   return error.status >= 500 && error.code !== "RECEIVING_ACCOUNTS_NOT_CONFIGURED";
 }
 
+// Có câu giải thích sẵn cho mã lỗi thì dùng, không thì dùng câu của server.
 function messageOf(error: unknown, fallback: string) {
   const code = codeOf(error);
   if (code && REASON_LABELS[code]) return REASON_LABELS[code];
@@ -130,6 +132,7 @@ export function RenewalPanel({
     setSubmitting(true);
     setError("");
     setCanRetry(false);
+    // Cùng nội dung thì dùng lại key cũ, để bấm lại không tạo hai kỳ gia hạn.
     const payload = JSON.stringify(quotedInput);
     if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
     try {
@@ -147,6 +150,7 @@ export function RenewalPanel({
       } else if (needsPayment) {
         void loadGuide(created.transactionId);
       }
+      // Báo trang cha tải lại danh sách gói và lần mua.
       onCreated();
     } catch (rejection) {
       if (!alive.current) return;
@@ -155,6 +159,7 @@ export function RenewalPanel({
         setError(`${messageOf(rejection, "Không gửi được yêu cầu gia hạn.")} Chưa rõ yêu cầu đã được ghi nhận chưa, bấm "Thử lại".`);
         setCanRetry(true);
       } else {
+        // Server đã từ chối rõ ràng: bỏ key và báo giá, hiện lý do.
         pendingKey.current = null;
         setQuote(null);
         setQuotedInput(null);
@@ -165,6 +170,7 @@ export function RenewalPanel({
     }
   }
 
+  // Tải hướng dẫn thanh toán của giao dịch vừa tạo.
   async function loadGuide(transactionId: string) {
     try {
       const instructions = await renewalsApi.paymentInstructions(transactionId);

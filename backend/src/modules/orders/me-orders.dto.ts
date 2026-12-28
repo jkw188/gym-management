@@ -6,7 +6,9 @@ import { IsIn, IsInt, IsString, Length, Matches, Max, Min, ValidateIf } from 'cl
 import { queryInteger } from '../../common/utils/query-integer';
 import { ORDER_STATUSES, OrderStatus } from './order.schema';
 
+// Có gửi thì mới kiểm tra.
 const optional = (_: unknown, value: unknown) => value !== undefined;
+// Cắt khoảng trắng hai đầu trước khi kiểm tra.
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
 export class OwnOrderQueryDto {

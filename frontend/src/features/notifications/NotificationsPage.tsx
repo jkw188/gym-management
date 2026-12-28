@@ -22,6 +22,7 @@ const FILTERS: { value: ReadState; label: string }[] = [
   { value: "READ", label: "Đã đọc" },
 ];
 
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // Trang hộp thư thông báo, lọc theo đã đọc hoặc chưa đọc.
@@ -44,6 +45,7 @@ export function NotificationsPage() {
   const currentAccount = useRef(accountId);
   currentAccount.current = accountId;
 
+  // Tải một trang thông báo theo bộ lọc.
   const loadList = useCallback(async () => {
     if (!accountId || !ready) return;
     const loadNumber = ++latestLoad.current;
@@ -70,6 +72,7 @@ export function NotificationsPage() {
     setActionError("");
   }, [accountId]);
 
+  // Bộ lọc hoặc trang đổi thì tải lại.
   useEffect(() => {
     void loadList();
   }, [loadList]);

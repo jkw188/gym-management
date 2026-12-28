@@ -62,6 +62,7 @@ export function CartPage() {
     setLoadError("");
     try {
       const result = await cartApi.get();
+      // Đã có lần tải mới hơn thì bỏ kết quả này.
       if (myNo !== loadNo.current) return;
       // US-40-TC16: dòng vẫn còn trong giỏ nhưng đơn giá khác lần trước → đánh dấu để báo "Giá đã thay đổi".
       // Lần tải đầu (chưa có giỏ cũ) thì không báo.
@@ -136,11 +137,13 @@ export function CartPage() {
   }
 
   // Mỗi thao tác mới của người dùng có Idempotency-Key mới; chỉ "Thử lại" mới dùng lại key cũ.
+  // Đổi số lượng một dòng thành số mới.
   function setQuantity(item: CartItem, quantity: number) {
     if (!cart) return;
     void run({ kind: "SET", key: crypto.randomUUID(), productId: item.productId, body: { version: cart.version, quantity } });
   }
 
+  // Bỏ một sản phẩm khỏi giỏ.
   function remove(item: CartItem) {
     if (!cart) return;
     void run({ kind: "REMOVE", key: crypto.randomUUID(), productId: item.productId, version: cart.version });
@@ -155,6 +158,7 @@ export function CartPage() {
       return;
     }
     setLineError(null);
+    // Số không đổi thì không cần gửi.
     if (value !== item.quantity) setQuantity(item, value);
   }
 
@@ -164,6 +168,7 @@ export function CartPage() {
     return draft !== undefined && item.availableQuantity !== null && Number(draft) > item.availableQuantity;
   }
 
+  // Bấm Enter trong ô số lượng thì gửi luôn.
   function onQuantityKey(event: KeyboardEvent<HTMLInputElement>, item: CartItem) {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -179,12 +184,14 @@ export function CartPage() {
 
   // Không sang trang đặt hàng khi số lượng đang gõ chưa được server nhận, hoặc vừa bị từ chối mà người mua chưa xem lại.
   function onCheckoutClick(event: MouseEvent<HTMLAnchorElement>) {
+    // Dòng nào có số đang gõ khác số server đang giữ?
     const unsent = cart?.items.find((item) => {
       const draft = drafts[item.productId];
       return draft !== undefined && draft.trim() !== String(item.quantity);
     });
     const mustCheck = busyRef.current || unsent !== undefined || (lineError !== null && !checkQuantity);
     if (!mustCheck) return;
+    // Chặn chuyển trang, gửi số đang gõ rồi nhắc người mua xem lại.
     event.preventDefault();
     if (unsent && !busyRef.current) submitQuantity(unsent);
     setCheckQuantity(true);

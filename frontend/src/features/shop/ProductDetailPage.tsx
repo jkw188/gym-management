@@ -81,6 +81,7 @@ export function ProductDetailPage() {
     };
   }, [id, reloadCount]);
 
+  // Bấm "Thêm vào giỏ".
   function addToCart() {
     // US-35-TC11: Guest sang đăng nhập, chỉ mang theo đường dẫn nội bộ của trang này; không tạo giỏ Guest.
     if (!auth.user) {
@@ -134,6 +135,7 @@ export function ProductDetailPage() {
     }
   }
 
+  // Bấm "Thử lại": gửi đúng lệnh cũ (cùng key), nên không bị thêm hai lần.
   async function retryAdd() {
     if (!pendingAdd || addingRef.current) return;
     addingRef.current = true;

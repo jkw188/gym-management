@@ -38,6 +38,7 @@ function orderStatusText(status: string): string {
   if (status === "CONFIRMED") return "Đã xác nhận";
   return status;
 }
+// Trạng thái tiền.
 function paymentStatusText(status: string): string {
   return status === "SETTLED" ? "Đã thanh toán" : "Chưa thanh toán";
 }
@@ -47,6 +48,7 @@ function checkName(value: string): string {
   const length = value.trim().length;
   return length < NAME_MIN || length > NAME_MAX ? `Tên người nhận từ ${NAME_MIN} đến ${NAME_MAX} ký tự` : "";
 }
+// Số điện thoại người nhận.
 function checkPhone(value: string): string {
   if (!value.trim()) return "Vui lòng nhập số điện thoại người nhận";
   return isValidPhone(value.trim()) ? "" : "Số điện thoại người nhận không hợp lệ";
@@ -94,6 +96,7 @@ export function CheckoutPage() {
     try {
       const currentCart = await cartApi.get();
       setCart(currentCart);
+      // Chưa liên kết hồ sơ hoặc giỏ trống thì không có gì để xem giá.
       if (!currentCart.memberLinked || currentCart.items.length === 0) {
         setEmpty(currentCart.items.length === 0);
         return;
@@ -114,6 +117,7 @@ export function CheckoutPage() {
     }
   }, []);
 
+  // Mở trang thì tải giỏ và giá.
   useEffect(() => {
     void load();
   }, [load]);

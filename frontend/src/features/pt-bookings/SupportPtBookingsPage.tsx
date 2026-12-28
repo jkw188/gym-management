@@ -16,6 +16,7 @@ import { OperationsRecordLink, useRecordId } from '../auth/OperationsRecordLink'
 import { MemberTrainerFilters } from './MemberTrainerFilters';
 import { Icon } from '../../components/Icon';
 
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // US-64-F03: buổi vẫn "Đã đặt" mà đã hết giờ học → PT chưa xác nhận, Staff/Admin cần xử lý (hủy hỗ trợ hoặc xác nhận thay).
@@ -65,6 +66,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
 
   // US-29-TC05: GET /pt-bookings theo bộ lọc đã áp dụng; để trống ngày thì server lấy tuần hiện tại.
   const loadResults = useCallback(async () => {
+    // Chưa đo được khung nhìn vừa bao nhiêu dòng thì chưa tải.
     if (!ready) return;
     const loadNumber = ++latestResults.current;
     setResultsLoading(true);
@@ -84,6 +86,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
   const loadDetail = useCallback(async () => {
     const loadNumber = ++latestDetail.current;
     setDetailError("");
+    // Chưa chọn buổi nào thì không có chi tiết để tải.
     if (!detailId) {
       setDetail(null);
       return;
@@ -111,6 +114,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
     setApplied({ ...form, q: form.q?.trim() ?? "", page: 1 });
   }
 
+  // Bấm một dòng: mở chi tiết; bấm lại đúng buổi đó thì tải lại cho mới.
   function openDetail(id: string) {
     setCancelOpen(false);
     setCancelSuccess("");
@@ -121,6 +125,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
     } else void loadDetail();
   }
 
+  // Mở form hủy, xóa lý do và thông báo cũ.
   function openCancel() {
     setReason("");
     setCancelSuccess("");
@@ -138,6 +143,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
 
     // Body CHỈ {version, reason}: version của chi tiết đang xem, lý do đã bỏ khoảng trắng hai đầu.
     const input: CancelBookingInput = { version: detail.version, reason: reason.trim() };
+    // Cùng buổi, cùng lý do thì dùng lại key cũ khi bấm lại.
     const payload = JSON.stringify({ id: detail.id, ...input });
     if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
 
@@ -330,6 +336,7 @@ function SupportBookingsContent({ bookingId, memberId, trainerId }: { bookingId:
     </section>
   );
 
+  // Phần chi tiết một buổi, dùng chung cho cả trang riêng lẫn hộp thoại.
   function bookingDetail() {
     if (!detailId) return null;
     return (

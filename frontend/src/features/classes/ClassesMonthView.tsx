@@ -39,6 +39,7 @@ export function ClassesMonthView({ subjectCode, reloadCount, onOpen }: { subject
   const firstDay = `${month}-01`;
   const lastDay = lastDayOf(month);
 
+  // Đổi tháng hoặc bộ môn thì tải lại lớp của cả tháng.
   useEffect(() => {
     let ignore = false;
     setLoading(true);

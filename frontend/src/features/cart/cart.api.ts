@@ -54,6 +54,7 @@ export function announceCartQuantity(quantity: number) {
 }
 
 export const cartApi = {
+  // Đọc giỏ, rồi báo tổng số lượng cho biểu tượng giỏ trên thanh đầu trang.
   async get(signal?: AbortSignal) {
     const cart = await apiClient.request<Cart>("/me/cart", { signal });
     if (typeof window !== "undefined" && !signal?.aborted) {
@@ -64,6 +65,7 @@ export const cartApi = {
 
   // Gửi một lệnh ghi; thành công thì trang tự GET lại giỏ để thấy tổng và trạng thái dòng mới.
   send(command: CartCommand) {
+    // Mỗi loại lệnh dùng một phương thức HTTP: thêm = POST, đặt số lượng = PUT, xóa = DELETE.
     const headers = { "Content-Type": "application/json", "Idempotency-Key": command.key };
     if (command.kind === "ADD") {
       return apiClient.request<unknown>("/me/cart/items", { method: "POST", headers, body: JSON.stringify(command.body) });

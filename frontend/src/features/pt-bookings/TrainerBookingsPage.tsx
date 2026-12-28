@@ -19,12 +19,15 @@ const TRAINER_STATUS_LABELS: Record<PtBookingStatus, string> = { BOOKED: "Đã �
 
 // "Chờ xác nhận" không phải trạng thái của server: đó là buổi đã dạy xong mà server cho phép PT xác nhận (có COMPLETE).
 type StatusFilter = PtBookingStatus | "TO_CONFIRM" | "";
+// Server cho phép COMPLETE nghĩa là buổi đang chờ PT xác nhận.
 const needsConfirm = (booking: TrainerBooking) => booking.permittedActions.includes("COMPLETE");
+// Buổi này có khớp trạng thái đang lọc không; không lọc thì buổi nào cũng khớp.
 const matchesStatus = (booking: TrainerBooking, filter: StatusFilter) =>
   filter === "" || (filter === "TO_CONFIRM" ? needsConfirm(booking) : booking.status === filter);
 
 // Giờ buổi đầy đủ theo giờ VN: "09:00–10:00 25/11/2026".
 const sessionTime = (booking: TrainerBooking) => `${formatRange(booking.startAt, booking.endAt)} ${formatDate(booking.startAt)}`;
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // Chỉ một thông báo kết quả tại một thời điểm: thành công (role="status") hoặc lỗi (role="alert").
@@ -75,17 +78,20 @@ export function TrainerBookingsPage() {
     void load();
   }, [load]);
 
+  // Xem nhanh các ngày gần đây.
   function showRecentDays() {
     const range = recentRange();
     setFromDate(range.fromDate);
     setToDate(range.toDate);
   }
 
+  // Đổi ngày trong bộ lọc, chưa tải lại cho đến khi bấm áp dụng.
   function changeDraftDates(next: { fromDate: string; toDate: string }) {
     setDateError("");
     setDraftDates(next);
   }
 
+  // Mở bảng xác nhận đã dạy, chưa gửi gì.
   function openConfirm(booking: TrainerBooking) {
     setNotice(null);
     setConfirming(booking);
@@ -98,6 +104,7 @@ export function TrainerBookingsPage() {
     setSubmitting(true);
     setNotice(null);
 
+    // Cùng buổi, cùng version thì dùng lại key cũ khi bấm lại.
     const payload = JSON.stringify({ id: confirming.id, version: confirming.version });
     if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
 

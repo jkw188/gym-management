@@ -47,7 +47,6 @@ export async function ensureSchedulingIntegrity(connection: Connection): Promise
   await backfillBookings(connection, bookings);
 
   // 4. Booking tạo trước US-28 chưa có version → đặt 0; booking đã có version giữ nguyên.
-  // Nối lần lượt: buổi tập -> gói -> lần mua (để biết hội viên), PT -> tài khoản (để biết tên), ca (để biết địa điểm).
   await connection.collection("pt_bookings").updateMany({ version: { $exists: false } }, { $set: { version: 0 } });
 
   // 5. US-64-C04/F02: backfill nguồn hoàn tất cho booking cũ. Chạy SAU bước 1 (đã đối chiếu used + BOOKED ≤ quota).
@@ -63,6 +62,7 @@ export async function ensureSchedulingIntegrity(connection: Connection): Promise
 async function loadBookings(connection: Connection): Promise<BookingRow[]> {
   return connection
     .collection("pt_bookings")
+    // Nối lần lượt: buổi tập -> gói -> lần mua (để biết hội viên), PT -> tài khoản (để biết tên), ca (để biết địa điểm).
     .aggregate<BookingRow>([
       { $lookup: { from: "memberships", localField: "membership_id", foreignField: "_id", as: "membership" } },
       { $lookup: { from: "service_sales", localField: "membership.service_sale_id", foreignField: "_id", as: "sale" } },

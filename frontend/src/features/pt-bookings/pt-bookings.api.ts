@@ -109,6 +109,7 @@ export interface CancelledBooking {
 // US-29-TC06: lý do hủy sau khi bỏ khoảng trắng hai đầu phải dài 10–500 ký tự (server kiểm lại).
 export const CANCEL_REASON_MIN = 10;
 export const CANCEL_REASON_MAX = 500;
+// Lý do hủy, sau khi bỏ khoảng trắng hai đầu, phải dài 10–500 ký tự.
 export function isValidCancelReason(reason: string) {
   const length = reason.trim().length;
   return length >= CANCEL_REASON_MIN && length <= CANCEL_REASON_MAX;

@@ -69,6 +69,7 @@ export interface TraineeMembershipPage extends TraineePage<TraineeMembership> {
   asOf: string;
 }
 
+// Đường dẫn chung cho mọi API của một học viên.
 const memberPath = (memberId: string) => `/me/trainees/${encodeURIComponent(memberId)}`;
 
 export const traineesApi = {
@@ -81,6 +82,7 @@ export const traineesApi = {
     return apiClient.request<TraineeListPage>(`/me/trainees?${params.toString()}`);
   },
 
+  // Hồ sơ tối thiểu của học viên.
   detail(memberId: string) {
     return apiClient.request<TraineeDetail>(memberPath(memberId));
   },
@@ -91,6 +93,7 @@ export const traineesApi = {
     return apiClient.request<TraineePage<TraineeBooking>>(`${memberPath(memberId)}/bookings${query}`);
   },
 
+  // Các gói liên quan tới buổi tập với mình.
   memberships(memberId: string) {
     return apiClient.request<TraineeMembershipPage>(`${memberPath(memberId)}/memberships`);
   },

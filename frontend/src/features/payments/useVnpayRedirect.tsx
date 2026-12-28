@@ -24,6 +24,7 @@ export function showVnpayButton(guide: VnpayInstructions): boolean {
 
 // D27: ba lựa chọn trên giao diện. Server chỉ biết CASH/TRANSFER, nên VNPAY gửi lên là TRANSFER (không đổi field/enum của spec).
 export type PaymentChoice = "CASH" | "TRANSFER" | "VNPAY";
+// Đổi lựa chọn trên giao diện thành giá trị server hiểu.
 export function toPreferredMethod(choice: PaymentChoice): "CASH" | "TRANSFER" {
   return choice === "VNPAY" ? "TRANSFER" : choice;
 }
@@ -32,6 +33,7 @@ export const VNPAY_UNAVAILABLE = "VNPAY hiện không khả dụng. Hãy chọn 
 
 // Đổi lỗi server thành câu cho Member (US-68-TC03, TC04).
 function describeError(error: unknown): VnpayError {
+  // Server có trả lời: biết chắc lý do, nên không cho thử lại với key cũ.
   if (error instanceof ApiError && error.status !== undefined) {
     if (error.code === "VNPAY_NOT_CONFIGURED") return { text: VNPAY_UNAVAILABLE, canRetry: false };
     if (error.code === "PAYMENT_IN_PROGRESS")
@@ -56,6 +58,7 @@ export function useVnpayRedirect() {
 
   // Tạo attempt cho một giao dịch rồi chuyển sang URL đã ký do server trả; không tự tính số tiền.
   async function pay(transactionId: string, version: number) {
+    // Đang gửi thì bỏ qua lần bấm thêm.
     if (sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
@@ -64,6 +67,7 @@ export function useVnpayRedirect() {
     keyRef.current ??= crypto.randomUUID();
     try {
       const created = await vnpayApi.createAttempt(transactionId, version, keyRef.current);
+      // Rời trang web, sang trang thanh toán của VNPAY.
       window.location.assign(created.paymentUrl);
     } catch (caught) {
       const described = describeError(caught);
@@ -80,6 +84,7 @@ export function useVnpayRedirect() {
     setError(null);
     let guide: VnpayInstructions;
     try {
+      // Giao dịch đã tạo rồi, nên lỗi ở đây chỉ báo chứ không tạo lại.
       guide = await loadInstructions();
     } catch {
       setError({ text: "Chưa mở được VNPAY. Giao dịch đã được tạo, bạn có thể thanh toán từ hướng dẫn thanh toán.", canRetry: false });

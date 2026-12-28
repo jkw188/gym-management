@@ -8,6 +8,7 @@ import { retryMessage } from '../../utils/retry-message';
 
 type FieldName = "currentPassword" | "newPassword" | "confirmPassword";
 
+// Ba ô nhập của form; khai báo thành danh sách để vẽ bằng một vòng lặp.
 const FIELDS: { name: FieldName; label: string; autoComplete: string; hint?: string }[] = [
   { name: "currentPassword", label: "Mật khẩu hiện tại", autoComplete: "current-password" },
   { name: "newPassword", label: "Mật khẩu mới", autoComplete: "new-password", hint: "Tối thiểu 12 ký tự." },
@@ -30,6 +31,7 @@ export function ChangePasswordPage({ embedded = false }: { embedded?: boolean })
     if (first) document.getElementById(`security-${first.name}`)?.focus();
   }, [fieldErrors]);
 
+  // Kiểm tra các ô, trả về lỗi theo từng ô; không lỗi thì trả object rỗng.
   function validate() {
     const errors: Partial<Record<FieldName, string>> = {};
     if (!values.currentPassword) errors.currentPassword = "Vui lòng nhập mật khẩu hiện tại.";
@@ -44,6 +46,7 @@ export function ChangePasswordPage({ embedded = false }: { embedded?: boolean })
     navigate(`/login?reason=${reason}`, { replace: true });
   }
 
+  // Mỗi loại lỗi xử lý khác nhau: ở lại form, hoặc đưa về đăng nhập.
   function showError(failure: unknown) {
     // Lỗi trước khi gửi: mật khẩu chắc chắn chưa đổi, nên ở lại form, giữ phiên để thử lại.
     if (failure instanceof PasswordNotSentError) {
@@ -55,6 +58,7 @@ export function ChangePasswordPage({ embedded = false }: { embedded?: boolean })
       leaveToLogin("password-unconfirmed");
       return;
     }
+    // 401: phiên không còn hợp lệ nên phải đăng nhập lại.
     if (failure.status === 401) {
       leaveToLogin("credentials-changed");
       return;
@@ -73,6 +77,7 @@ export function ChangePasswordPage({ embedded = false }: { embedded?: boolean })
       setFieldErrors({ newPassword: failure.message });
       return;
     }
+    // Còn lại: server chỉ ra ô nào sai thì hiện dưới ô đó, không chỉ ra thì hiện ở cuối form.
     const errors: Partial<Record<FieldName, string>> = {};
     for (const detail of failure.details ?? []) {
       if (detail.field === "currentPassword" || detail.field === "newPassword") errors[detail.field] = detail.message;
@@ -81,12 +86,14 @@ export function ChangePasswordPage({ embedded = false }: { embedded?: boolean })
     else setFormError(failure.message);
   }
 
+  // Gửi mật khẩu mới. Thành công thì phải đăng nhập lại.
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (submitting.current) return;
     const errors = validate();
     setFieldErrors(errors);
     setFormError("");
+    // Còn ô sai thì dừng, không gửi lên server.
     if (Object.keys(errors).length > 0) return;
 
     submitting.current = true;

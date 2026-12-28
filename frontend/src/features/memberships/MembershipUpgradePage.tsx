@@ -29,6 +29,7 @@ function formatVietnamTime(iso: string): string {
 // "600000" → "600.000 đ" (xử lý chuỗi, không đổi sang Number).
 const formatVnd = (value: string) => `${value.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ`;
 
+// Lấy mã lỗi server trả.
 const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
 
 // US-20-TC04: nguồn/gói đích/chính sách đổi sau lúc đọc options → phải tải lại, không tự gửi đề nghị mới.
@@ -51,6 +52,7 @@ function isUnknownOutcome(error: unknown) {
   return error.status >= 500 && error.code !== "RECEIVING_ACCOUNTS_NOT_CONFIGURED";
 }
 
+// Có câu giải thích sẵn cho mã lỗi thì dùng, không thì dùng câu của server.
 function messageOf(error: unknown, fallback: string) {
   const code = codeOf(error);
   if (code && REASON_LABELS[code]) return REASON_LABELS[code];
@@ -95,6 +97,7 @@ export function MembershipUpgradePage() {
   const currentAccount = useRef(accountId);
   currentAccount.current = accountId;
 
+  // Bỏ báo giá đang hiện cùng lỗi và dấu tích đồng ý.
   function clearQuote() {
     setQuote(null);
     setQuotedInput(null);
@@ -103,6 +106,7 @@ export function MembershipUpgradePage() {
     setErrorKind("plain");
   }
 
+  // Hiện lỗi kèm loại lỗi, để biết phải hiện nút nào.
   function showError(message: string, kind: ErrorKind) {
     setError(message);
     setErrorKind(kind);
@@ -111,6 +115,7 @@ export function MembershipUpgradePage() {
   // Tải gói hiện tại (để hiện quyền lợi) và gói đích của đúng membership trên URL.
   const load = useCallback(async () => {
     if (!accountId || !membershipId) return;
+    // Đánh số lần tải; kết quả của lần cũ về muộn sẽ bị bỏ.
     const loadNumber = ++latestLoad.current;
     setLoadError("");
     try {
@@ -145,6 +150,7 @@ export function MembershipUpgradePage() {
     pendingKey.current = null;
   }, [accountId]);
 
+  // Mở trang thì tải gói hiện tại và các gói nâng cấp được.
   useEffect(() => {
     void load();
   }, [load]);
@@ -154,6 +160,7 @@ export function MembershipUpgradePage() {
     setSelected(option);
     clearQuote();
   }
+  // Đổi cách trả tiền.
   function changeMethod(value: PaymentChoice) {
     setMethod(value);
     clearQuote();
@@ -201,6 +208,7 @@ export function MembershipUpgradePage() {
     const account = accountId;
     setSubmitting(true);
     setError("");
+    // Cùng nội dung thì dùng lại key cũ, để bấm lại không tạo hai đề nghị.
     const payload = JSON.stringify(quotedInput);
     if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
     try {
@@ -229,6 +237,7 @@ export function MembershipUpgradePage() {
     }
   }
 
+  // Xử lý lỗi khi gửi đề nghị: giữ lại để thử tiếp, hoặc bỏ để làm lại từ đầu.
   function handleCreateError(rejection: unknown) {
     // US-20-TC13: chưa rõ server đã ghi nhận chưa → giữ báo giá và key; "Thử lại" gửi lại CÙNG key.
     if (isUnknownOutcome(rejection)) {
@@ -251,6 +260,7 @@ export function MembershipUpgradePage() {
     }
   }
 
+  // Tải hướng dẫn thanh toán của giao dịch vừa tạo.
   async function loadGuide(transactionId: string, account: string | null) {
     try {
       const instructions = await upgradesApi.paymentInstructions(transactionId);

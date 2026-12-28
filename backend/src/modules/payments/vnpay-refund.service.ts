@@ -17,6 +17,7 @@ import { RefundGatewayAttemptsRepository } from './refund-gateway-attempts.repos
 import { VnpayConfig } from './vnpay.config';
 import { newRefundRequestId, VnpayRefundClient } from './vnpay-refund.client';
 
+// Các lỗi 409 dùng chung khi hoàn tiền qua VNPAY.
 const inProgress = () => new ApplicationError(409, "REFUND_IN_PROGRESS", "Đang có lệnh hoàn qua VNPAY chờ kết quả cho nghĩa vụ này");
 const invalidState = (message: string) => new ApplicationError(409, "INVALID_REFUND_STATE", message);
 

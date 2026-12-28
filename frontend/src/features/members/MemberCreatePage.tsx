@@ -65,12 +65,14 @@ export function MemberCreatePage() {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  // Bấm "Tạo hồ sơ" hoặc "Gửi lại": kiểm tra các ô rồi gửi.
   async function createMember(event?: FormEvent) {
     event?.preventDefault();
     if (sending.current) return;
     setCreateError(null);
     const errors = validateForm(form);
     setFieldErrors(errors);
+    // Còn ô sai thì đưa con trỏ tới ô đó và dừng, không gửi.
     if (Object.keys(errors).length > 0) {
       focusFirstError(errors);
       return;
@@ -121,6 +123,7 @@ export function MemberCreatePage() {
     "aria-invalid": !!fieldErrors[field],
     "aria-describedby": fieldErrors[field] ? `member-${field}-error` : undefined,
   });
+  // Dòng lỗi dưới một ô, không có lỗi thì không vẽ gì.
   const fieldError = (field: FormField) =>
     fieldErrors[field] && (
       <p id={`member-${field}-error`} className="field-error">
@@ -128,6 +131,7 @@ export function MemberCreatePage() {
       </p>
     );
 
+  // Tìm tài khoản theo số điện thoại để liên kết với hồ sơ vừa tạo.
   async function searchAccounts(event: FormEvent) {
     event.preventDefault();
     setSearchError(null);
@@ -149,6 +153,7 @@ export function MemberCreatePage() {
     setMethod(null);
     setNote("");
   }
+  // Đổi cách đối chiếu: cũng là ý định mới nên bỏ key cũ.
   function changeMethod(value: VerificationMethod) {
     linkKey.current = null;
     setMethod(value);
@@ -162,6 +167,7 @@ export function MemberCreatePage() {
   // US-09-TC15: chỉ bật khi đã chọn cách đối chiếu và ghi nhận 10–500 ký tự (server vẫn kiểm lại).
   const canConfirm = !!member && !!selected && !!method && noteLength >= 10 && noteLength <= 500 && !linking;
 
+  // Bấm "Xác nhận liên kết": gắn tài khoản đã chọn vào hồ sơ.
   async function confirmLink() {
     if (!member || !selected || !method || sending.current) return;
     sending.current = true;
@@ -188,6 +194,7 @@ export function MemberCreatePage() {
     }
   }
 
+  // Hồ sơ đã có tài khoản thì ẩn phần liên kết.
   const linked = !!member?.accountId;
 
   return (

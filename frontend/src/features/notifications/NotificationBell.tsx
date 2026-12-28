@@ -25,6 +25,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
   // Khối bao chuông + dropdown, để biết người dùng bấm ra ngoài thì đóng dropdown.
   const wrapper = useRef<HTMLDivElement>(null);
 
+  // Hỏi server số thông báo chưa đọc.
   const load = useCallback(async () => {
     if (!accountId) return;
     const loadNumber = ++latestLoad.current;
@@ -83,6 +84,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
+  // Chuyển trang thì đóng danh sách.
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -99,6 +101,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
     navigate("/member/notifications", { state: { openId: id } });
   }
 
+  // Câu đọc cho trình đọc màn hình, theo từng trạng thái.
   let label = "Thông báo: đang tải";
   if (failed) label = "Thông báo: chưa tải được số chưa đọc";
   else if (count !== null) label = `Thông báo: ${count} chưa đọc`;

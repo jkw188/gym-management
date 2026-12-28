@@ -90,9 +90,11 @@ ServiceSaleSchema.index({ transaction_id: 1 }, { unique: true, name: "service_sa
 ServiceSaleSchema.index({ member_id: 1, kind_snapshot: 1 }, { name: "service_sales_member_kind" });
 ServiceSaleSchema.index({ source_membership_id: 1, created_at: -1 }, { name: "service_sales_upgrade_source" });
 
+// Field này chỉ bắt buộc khi lần mua là nâng cấp gói.
 function upgradeRequired(this: ServiceSale) {
   return this.operation === "UPGRADE";
 }
+// Số tiền trừ khi nâng cấp phải là số nguyên không âm, tối đa 999.999.999.999 đồng.
 function validCredit(value: Types.Decimal128 | undefined) {
   return value === undefined || (/^\d+$/.test(value.toString()) && BigInt(value.toString()) <= 999999999999n);
 }
