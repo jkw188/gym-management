@@ -53,6 +53,7 @@ export class PasswordResetService {
   // Bước xin mã đặt lại mật khẩu. Tài khoản có tồn tại hay không cũng trả lời giống nhau, để không lộ thông tin.
   async request(identifier: string, challenge: string | undefined, ip: string): Promise<PreparedPasswordResetRequest> {
     const startedAt = Date.now();
+    // Bước 1: chức năng phải sẵn sàng, định danh đúng dạng và IP chưa vượt giới hạn.
     const pepper = this.availablePepper();
     const lookup = this.normalizeIdentifier(identifier);
     await this.limiter.consumeRequestIp(ip);
@@ -64,7 +65,9 @@ export class PasswordResetService {
     // US-05-TC03: quá 3 lần/định danh/10 phút thì vẫn 202 chung nhưng không tạo mã.
     let delivery: CodeDelivery | undefined;
     if (await this.limiter.consumeIdentifier(`${lookup.field}:${lookup.value}`)) {
+      // Tìm tài khoản theo số điện thoại hoặc email, tùy người dùng nhập gì.
       const account = lookup.field === "phone" ? await this.users.findAccountByPhone(lookup.value) : await this.users.findAccountByEmail(lookup.value);
+      // Chỉ tạo mã khi tài khoản đủ điều kiện: có challenge là gửi lại mã, không có là bắt đầu lần mới.
       if (account && isEligible(account)) {
         delivery = challenge ? await this.resend(account._id, challenge, pepper) : await this.startFlow(account._id, response.challenge, pepper);
       }
@@ -90,8 +93,10 @@ export class PasswordResetService {
       const account = await this.users.findAccountInSession(accountId, session);
       if (!account || !isEligible(account) || inCooldown(account, now)) return undefined;
 
+      // Tăng số thứ tự lần khôi phục thêm 1, nhờ đó mã của lần trước không dùng được nữa.
       const revision = (account.recovery_revision ?? 0n) + 1n;
       await this.users.startRecovery(accountId, revision, now, session);
+      // Lưu bản băm của mã kèm ảnh chụp tài khoản lúc này, để lúc xác nhận biết tài khoản có bị đổi không.
       await this.resets.create(
         {
           accountId,
@@ -132,6 +137,7 @@ export class PasswordResetService {
       )
         return undefined;
 
+      // Hợp lệ: tăng số thứ tự rồi thay mã cũ bằng mã mới, hạn dùng tính lại từ đầu.
       const revision = (account.recovery_revision ?? 0n) + 1n;
       await this.users.startRecovery(accountId, revision, now, session);
       await this.resets.replaceCode(
@@ -158,6 +164,7 @@ export class PasswordResetService {
 
     // Bước 1 – kiểm mã sơ bộ ngoài transaction.
     const reset = await this.resets.findByChallengeHash(hashChallenge(challenge));
+    // Không có mã, hoặc mã đã dùng, bị hủy, hết hạn hay hết lượt thử thì từ chối.
     if (!reset || !isUsable(reset, new Date())) throw resetInvalid();
     // Bước 2 – hash mật khẩu mới NGOÀI transaction, vì argon2 chậm mà transaction cần ngắn.
     let passwordHash: string | undefined;
@@ -176,6 +183,7 @@ export class PasswordResetService {
     const done = await this.resets.inTransaction(async (session) => {
       const now = new Date();
       const current = await this.resets.findByChallengeHash(hashChallenge(challenge), session);
+      // Đọc lại mã trong transaction: có thể vừa bị request khác dùng mất.
       if (!current || !isUsable(current, now)) return false;
       const account = await this.users.findAccountInSession(current.account_id, session);
       // US-05-TC09: account bị khóa, đổi email, đổi password/phone/role (auth_version) hay đã có flow mới thì từ chối.
@@ -194,7 +202,9 @@ export class PasswordResetService {
         await this.resets.recordWrongAttempt(current, MAX_ATTEMPTS, now, session);
         return false; // Trả lỗi SAU commit để không rollback lượt thử.
       }
+      // Mã đúng ở đây nhưng sai ở bước 1 (mã vừa đổi) thì chưa có bản băm mật khẩu, nên từ chối.
       if (!passwordHash) return false;
+      // Mọi thứ đều đúng: đánh dấu mã đã dùng và lưu mật khẩu mới.
       await this.resets.markUsed(current._id, now, session);
       await this.users.resetPassword(account._id, passwordHash, now, session);
       return true;
@@ -257,6 +267,7 @@ function resetInvalid(): ApplicationError {
   return new ApplicationError(400, "RESET_INVALID", "Mã xác thực không hợp lệ hoặc đã hết hạn");
 }
 
+// Chờ tới mốc thời gian đã cho; đã qua mốc thì đi tiếp ngay.
 function waitUntil(time: number): Promise<void> {
   const remaining = time - Date.now();
   return remaining > 0 ? new Promise((resolve) => setTimeout(resolve, remaining)) : Promise.resolve();

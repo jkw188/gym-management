@@ -37,6 +37,7 @@ export class PasswordResetLimiter {
   // Đếm một lần dùng; vượt giới hạn thì báo lỗi kèm số giây phải chờ.
   private async consumeOrThrow(text: string, max: number): Promise<void> {
     const { count, expiresAt } = await this.limits.increment(this.key(text), WINDOW_MS);
+    // Vượt giới hạn thì tính số giây còn lại của khung 10 phút rồi báo 429.
     if (count > max) {
       const retryAfter = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
       throw new RateLimitedError(retryAfter);

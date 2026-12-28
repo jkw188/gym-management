@@ -45,7 +45,7 @@ export class AccountSecurityService implements OnModuleInit {
     return this.change(actor, id, input.version, input.reason, { status: input.status }, requestId);
   }
 
-  // Every role/status writer and future profile-link writer must reuse this shared lock.
+  // Đổi vai trò. Chức năng nào sau này đổi vai trò, trạng thái hay liên kết hồ sơ cũng phải dùng chung khóa này.
   changeRole(actor: AuthPrincipal, id: string, input: ChangeRoleDto, requestId: string) {
     return this.change(actor, id, input.version, input.reason, { roleCode: input.roleCode }, requestId);
   }
@@ -54,13 +54,17 @@ export class AccountSecurityService implements OnModuleInit {
   // Phải gọi ĐẦU TIÊN trong transaction: ghi tăng security_state để mọi lệnh quản trị trên mọi instance chạy lần lượt,
   // rồi kiểm lại người thực hiện (account ACTIVE, phiên chưa thu hồi/hết hạn, auth_version khớp token, role cho phép).
   async lockAndVerifyActor(actor: AuthPrincipal, allowedRoles: RoleCode[], session: ClientSession) {
-    // A real common write serializes all status/role reductions across every application instance.
+    // Mọi thao tác quản trị đều ghi vào cùng một document, nên MongoDB buộc chúng chạy lần lượt.
     const lock = await this.state.updateOne({ _id: ACCOUNT_ADMINISTRATION }, { $inc: { revision: 1n } }, { session }).exec();
+    // Không có document khóa nghĩa là chưa chạy lệnh khởi tạo dữ liệu.
     if (lock.matchedCount !== 1) throw new ApplicationError(503, "SECURITY_STATE_NOT_READY", "Chưa khởi tạo bảo vệ tài khoản. Cần chạy ensure-indexes");
+    // Lấy thông tin phiên; thiếu hoặc token đã hết hạn thì phải đăng nhập lại.
     const context = actor[ACCESS_CONTEXT];
     if (!context || context.expiresAt * 1000 <= Date.now()) throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
     const currentActor = await this.accounts.findById(actor.id).session(session).exec();
     const currentSession = await this.sessions.findById(context.sessionId).session(session).exec();
+    // Bắt đăng nhập lại nếu: tài khoản không còn hoặc bị khóa; phiên bản xác thực đã đổi;
+    // phiên không còn, thuộc người khác, đã thu hồi, đã hết hạn hoặc khác phiên bản với token.
     if (
       !currentActor ||
       currentActor.status !== "ACTIVE" ||
@@ -73,6 +77,7 @@ export class AccountSecurityService implements OnModuleInit {
     ) {
       throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
     }
+    // Vai trò hiện tại trong database phải nằm trong danh sách được phép.
     const actorRole = await this.roles.findById(currentActor.role_id).session(session).exec();
     if (!actorRole || !allowedRoles.includes(actorRole.code)) throw new ApplicationError(403, "FORBIDDEN", "Không có quyền truy cập");
     return currentActor;
@@ -87,6 +92,7 @@ export class AccountSecurityService implements OnModuleInit {
     change: Change,
     requestId: string,
   ): Promise<ChangeSecurityResponseDto> {
+    // Kiểm tra dữ liệu gửi lên: mã tài khoản, version, lý do 10–500 ký tự, trạng thái hoặc vai trò hợp lệ.
     if (!/^[a-f\d]{24}$/i.test(id)) throw new ApplicationError(400, "INVALID_ID", "ID tài khoản không hợp lệ");
     if (!Number.isInteger(version) || version < 0 || version > 2147483647) invalidField("version", "Version không hợp lệ");
     if (typeof reason !== "string" || reason.trim().length < 10 || reason.trim().length > 500) invalidField("reason", "Lý do phải có 10–500 ký tự");
@@ -94,19 +100,24 @@ export class AccountSecurityService implements OnModuleInit {
       invalidField("fields", "Trạng thái hoặc vai trò không hợp lệ");
     try {
       return await this.transactions.run(async (session) => {
+        // Bước 1: giữ khóa quản trị và kiểm tra người thao tác đúng là Admin.
         const currentActor = await this.lockAndVerifyActor(actor, ["ADMIN"], session);
+        // Bước 2: đọc tài khoản cần đổi; version khác nghĩa là đã bị người khác sửa.
         const target = await this.accounts.findById(id).session(session).exec();
         if (!target) throw new ApplicationError(404, "USER_NOT_FOUND", "Không tìm thấy tài khoản");
         if (Number(target.version) !== version) throw versionConflict();
+        // Bước 3: xác định vai trò cũ và mới. Nếu chỉ khóa/mở tài khoản thì vai trò giữ nguyên.
         const oldRole = await this.roles.findById(target.role_id).session(session).exec();
         const nextRole = "roleCode" in change ? await this.roles.findOne({ code: change.roleCode }).session(session).exec() : oldRole;
         if (!oldRole) throw new ApplicationError(503, "SERVICE_UNAVAILABLE", "Vai trò hiện tại chưa được cấu hình");
         if (!nextRole) throw new ApplicationError(409, "ROLE_NOT_CONFIGURED", "Vai trò đích chưa được cấu hình, cần kiểm tra seed");
+        // Bước 4: giá trị mới giống giá trị cũ thì trả về luôn, không ghi gì.
         const changed = "status" in change ? target.status !== change.status : oldRole.code !== nextRole.code;
         if (!changed) return { user: mapUserResponse(target, oldRole), changed: false, reauthenticationRequired: false };
+        // Bước 5: đổi vai trò thì tài khoản không được đang gắn với hồ sơ hội viên hoặc PT.
         if ("roleCode" in change) {
-          // S01 has no profile-link API. Future US-09/23 writers must take this same lock
-          // and transaction, otherwise checking a profile alone cannot prevent a race.
+          // Kiểm tra này nằm trong cùng khóa và transaction với việc liên kết hồ sơ,
+          // nên không thể có hồ sơ được liên kết chen vào giữa lúc kiểm tra và lúc ghi.
           for (const collection of ["members", "trainers"]) {
             const profile = await this.accounts.db.collection(collection).findOne({ account_id: target._id }, { session, projection: { _id: 1 } });
             if (profile)
@@ -117,11 +128,14 @@ export class AccountSecurityService implements OnModuleInit {
               );
           }
         }
+        // Bước 6: thao tác này có làm mất một Admin đang hoạt động không (bị khóa hoặc bị hạ vai trò)?
         const losesActiveAdmin =
           oldRole.code === "ADMIN" && target.status === "ACTIVE" && ("status" in change ? change.status === "LOCKED" : nextRole.code !== "ADMIN");
+        // Có, mà chỉ còn đúng một Admin thì chặn, vì sau đó không ai quản trị được hệ thống.
         if (losesActiveAdmin && (await this.accounts.countDocuments({ role_id: oldRole._id, status: "ACTIVE" }).session(session).exec()) <= 1) {
           throw new ApplicationError(409, "LAST_ACTIVE_ADMIN", "Không thể khóa hoặc hạ vai trò Admin hoạt động cuối cùng");
         }
+        // Bước 7: ghi thay đổi. auth_version tăng 1 nên mọi phiên đang đăng nhập của tài khoản này hết hiệu lực.
         const updated = await this.accounts
           .findOneAndUpdate(
             { _id: target._id, version },
@@ -130,6 +144,7 @@ export class AccountSecurityService implements OnModuleInit {
           )
           .exec();
         if (!updated) throw versionConflict();
+        // Bước 8: ghi lịch sử ai đổi, đổi gì, trước và sau thế nào, lý do.
         await this.events.create(
           [
             {
@@ -144,11 +159,13 @@ export class AccountSecurityService implements OnModuleInit {
           ],
           { session },
         );
+        // Tự đổi chính tài khoản của mình thì phải đăng nhập lại.
         return { user: mapUserResponse(updated, nextRole), changed: true, reauthenticationRequired: target._id.equals(currentActor._id) };
       });
     } catch (error) {
+      // Lỗi nghiệp vụ thì giữ nguyên, trừ lỗi "chưa rõ kết quả".
       if (error instanceof ApplicationError && error.code !== "OPERATION_OUTCOME_UNKNOWN") throw error;
-      // A deadline/unknown commit can have committed: the UI must GET before deciding to repeat.
+      // Mất kết nối lúc commit thì có thể đã ghi xong, nên giao diện phải tải lại để xem trước khi thử lại.
       throw new ApplicationError(503, "SERVICE_UNAVAILABLE", "Chưa xác định được kết quả thao tác. Hãy tải lại trạng thái trước khi thử lại");
     }
   }

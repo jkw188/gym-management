@@ -34,6 +34,7 @@ export class AuthRateLimitsRepository implements OnModuleInit {
     const now = new Date();
     // Reset khung hết hạn và tăng count trong cùng một lệnh; không xóa khung giữa hai request.
     // Không phụ thuộc TTL đã dọn hay chưa. Unique key bảo vệ upsert từ nhiều instance.
+    // Biểu thức MongoDB: khung đã hết hạn, hoặc bộ đếm chưa có (khi đó coi như hết hạn).
     const expired = { $lte: [{ $ifNull: ["$expires_at", now] }, now] };
     const increment = () =>
       this.limits
@@ -42,6 +43,7 @@ export class AuthRateLimitsRepository implements OnModuleInit {
           [
             {
               $set: {
+                // Hết hạn thì đếm lại từ 1 và mở khung mới; còn hạn thì cộng thêm 1 và giữ nguyên khung.
                 count: { $cond: [expired, 1, { $add: ["$count", 1] }] },
                 window_start: { $cond: [expired, now, "$window_start"] },
                 expires_at: { $cond: [expired, new Date(now.getTime() + windowMs), "$expires_at"] },
@@ -75,6 +77,7 @@ export class AuthRateLimitsRepository implements OnModuleInit {
       .exec();
   }
 
+  // Giảm bộ đếm đi 1, dùng để trả lại lượt đã giữ.
   async decrement(key: string): Promise<void> {
     await this.limits
       .updateOne({ key }, { $inc: { count: -1 } })

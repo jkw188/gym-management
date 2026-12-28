@@ -22,11 +22,13 @@ export class AccessCatalogService {
     const notReady = () =>
       new ApplicationError(503, "PERMISSION_CATALOG_NOT_READY", "Danh mục quyền chưa sẵn sàng. Cần chạy seed:access và kiểm tra mapping cố định");
     try {
+      // Bước 1: hai collection phải có đủ index unique.
       for (const model of [this.permissions, this.mappings]) {
         const indexes = await model.collection.listIndexes().toArray();
         if (model.schema.indexes().some(([key]) => !indexes.some((index) => index.unique === true && JSON.stringify(index.key) === JSON.stringify(key))))
           throw notReady();
       }
+      // Bước 2: đọc vai trò, quyền và bảng nối vai trò – quyền.
       const [roles, permissions, mappings] = await Promise.all([
         this.roles
           .find({ code: { $in: ROLE_CODES } })
@@ -40,7 +42,9 @@ export class AccessCatalogService {
           .exec(),
         this.mappings.find().maxTimeMS(5000).lean().exec(),
       ]);
+      // Thiếu vai trò hoặc thiếu quyền thì chưa sẵn sàng.
       if (roles.length !== ROLE_CODES.length || permissions.length !== Object.keys(ACCESS_POLICY).length) throw notReady();
+      // Bước 3: với từng vai trò, so quyền trong database với quyền khai báo trong code.
       const items = ROLE_CODES.map((code) => {
         const role = roles.find((item) => item.code === code)!;
         if (!role.id.equals(role._id)) throw notReady();
@@ -48,9 +52,11 @@ export class AccessCatalogService {
           .filter((key) => (ACCESS_POLICY[key].roles as readonly string[]).includes(code))
           .sort();
         const actual = mappings.filter((item) => item.role_id.equals(role.id));
+        // Số quyền phải bằng nhau.
         if (actual.length !== expected.length) throw notReady();
         const allowed = expected.map((key) => {
           const permission = permissions.find((item) => item.code === key);
+          // Từng quyền phải có thật, đúng tên và đã được gán cho vai trò này.
           if (
             !permission ||
             !permission.id.equals(permission._id) ||
@@ -69,15 +75,17 @@ export class AccessCatalogService {
     }
   }
 
-  // Operational command only. HTTP requests never call seed or repair configuration.
+  // Lệnh chạy tay để nạp dữ liệu ban đầu; không API nào gọi hàm này.
   async seed(): Promise<void> {
     const names = { ADMIN: "Quản trị viên", STAFF: "Nhân viên", TRAINER: "PT", MEMBER: "Hội viên" };
+    // Tạo các vai trò còn thiếu.
     for (const code of ROLE_CODES) {
       const id = new Types.ObjectId();
       await this.upsert(() =>
         this.roles.updateOne({ code }, { $setOnInsert: { _id: id, id, code, name: names[code] } }, { upsert: true, runValidators: true }).exec(),
       );
     }
+    // Tạo hoặc cập nhật tên từng quyền, rồi gán quyền cho các vai trò được phép.
     for (const code of Object.keys(ACCESS_POLICY) as PermissionCode[]) {
       const id = new Types.ObjectId();
       await this.upsert(() =>
@@ -99,7 +107,7 @@ export class AccessCatalogService {
         );
       }
     }
-    // Unexpected mappings fail verification; do not silently delete existing configuration.
+    // Kiểm tra lại toàn bộ. Có quyền thừa thì báo lỗi, không tự xóa dữ liệu đang có.
     await this.list();
   }
 

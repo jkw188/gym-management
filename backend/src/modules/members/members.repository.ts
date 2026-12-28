@@ -73,8 +73,9 @@ export class MembersRepository implements OnModuleInit {
     actorId: Types.ObjectId,
     session?: ClientSession,
   ) {
+    // Có thay đổi thật thì mới tăng version và ghi người sửa.
     const changed = Object.keys(set).length > 0 || Object.keys(unset).length > 0;
-    // Even a no-op must atomically match the supplied version. Never save a stale document snapshot.
+    // Không có gì thay đổi thì vẫn phải khớp version, để không trả về dữ liệu đã cũ.
     return this.members
       .findOneAndUpdate(
         { _id: id, version },
@@ -87,6 +88,7 @@ export class MembersRepository implements OnModuleInit {
       .lean()
       .exec();
   }
+  // Tài khoản này đã gắn với hội viên nào chưa.
   async isAccountLinked(accountId: Types.ObjectId, session?: ClientSession): Promise<boolean> {
     return !!(await this.members
       .exists({ account_id: accountId })
@@ -100,6 +102,7 @@ export class MembersRepository implements OnModuleInit {
     actorId: Types.ObjectId,
     session: ClientSession,
   ) {
+    // Tạo mã trước để dùng luôn trong mã hội viên HV-….
     const id = new Types.ObjectId();
     const [member] = await this.members.create(
       [
@@ -133,6 +136,7 @@ export class MembersRepository implements OnModuleInit {
       .lean()
       .exec();
   }
+  // Ghi một dòng lịch sử liên kết.
   async insertLinkEvent(input: Omit<MemberLinkEvent, "_id">, session: ClientSession): Promise<void> {
     await this.events.create([input], { session });
   }

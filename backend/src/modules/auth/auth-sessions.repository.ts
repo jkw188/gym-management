@@ -34,10 +34,14 @@ export class AuthSessionsRepository implements OnModuleInit {
   create(accountId: string, authVersion: number, refreshHash: string, expiresAt: Date) {
     return this.sessions.create({ account_id: new Types.ObjectId(accountId), auth_version: authVersion, refresh_hash: refreshHash, expires_at: expiresAt });
   }
+  // Tìm phiên theo mã phiên (sid trong access token).
   findById(id: string) {
     return this.sessions.findOne({ id: new Types.ObjectId(id) }).exec();
   }
+  // Tìm phiên theo bản băm của refresh token.
   findByHash(hash: string) {
+    // Chỉ ghi khi phiên vẫn giữ token cũ, chưa thu hồi, chưa hết hạn và phiên bản xác thực chưa đổi.
+    // Không khớp thì trả null và không đổi gì.
     return this.sessions.findOne({ refresh_hash: hash }).exec();
   }
   // Thay refresh token cũ bằng token mới. Token cũ dùng xong là hết giá trị, tránh bị dùng lại.
@@ -52,6 +56,7 @@ export class AuthSessionsRepository implements OnModuleInit {
       .exec();
   }
 
+  // Thu hồi phiên: ghi thời điểm thu hồi. Phiên đã thu hồi rồi thì giữ nguyên thời điểm cũ.
   async revoke(sessionId: Types.ObjectId): Promise<void> {
     const filter = { _id: sessionId, revoked_at: null };
     const update = { $currentDate: { revoked_at: true as const } };

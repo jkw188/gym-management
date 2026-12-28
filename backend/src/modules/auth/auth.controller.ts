@@ -24,9 +24,13 @@ import { FixedPermission } from '../users/access.policy';
 
 // Cài đặt cho cookie giữ refresh token (hạn dùng, phạm vi, bảo mật). Tạo và xóa cookie phải dùng chung cài đặt này.
 export function refreshCookieOptions(nodeEnv: string, frontendOrigin: string, expiresAt?: Date): CookieOptions {
+  // Xem frontend có đang chạy trên máy cá nhân không.
   const hostname = new URL(frontendOrigin).hostname;
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+  // httpOnly: JavaScript trên trang không đọc được cookie. sameSite lax: hạn chế trang khác gửi kèm cookie.
+  // path: cookie chỉ gửi tới các API /api/auth. secure: chỉ gửi qua HTTPS, trừ khi chạy thử trên máy cá nhân.
   const options: CookieOptions = { httpOnly: true, sameSite: "lax", path: "/api/auth", secure: nodeEnv === "production" || !local };
+  // Lúc tạo cookie thì có ngày hết hạn; lúc xóa cookie thì không cần.
   if (expiresAt) {
     options.expires = expiresAt;
   }
@@ -36,6 +40,7 @@ export function refreshCookieOptions(nodeEnv: string, frontendOrigin: string, ex
 // Lấy refresh token từ cookie của request.
 function refreshCookie(req: Request): unknown {
   const cookies: unknown = req.cookies;
+  // Có cookie tên gym_refresh thì trả giá trị của nó, không có thì trả undefined.
   if (cookies && typeof cookies === "object" && "gym_refresh" in cookies) {
     return cookies.gym_refresh;
   }
@@ -120,8 +125,11 @@ export class AuthController {
   @ApiOkResponse({ type: AuthResponseDto })
   @ApiResponse({ status: 429, type: ErrorResponseDto, headers: { "Retry-After": { schema: { type: "integer" } } } })
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // Đưa số điện thoại về một dạng chung, để 09… và +849… được tính là cùng một số.
     const phone = normalizePhone(dto.phone);
+    // Đếm lần đăng nhập theo IP và số điện thoại. Kết quả khác 0 là số giây phải chờ.
     const retryAfter = this.limiter.consume(req.ip ?? req.socket.remoteAddress ?? "unknown", phone);
+    // Vượt giới hạn: báo 429 và cho trình duyệt biết phải chờ bao lâu qua header Retry-After.
     if (retryAfter) {
       res.setHeader("Retry-After", retryAfter);
       throw new ApplicationError(429, "TOO_MANY_REQUESTS", "Quá nhiều lần đăng nhập. Vui lòng thử lại sau");
@@ -137,6 +145,7 @@ export class AuthController {
   @ApiBody({ schema: { type: "object", additionalProperties: false, maxProperties: 0 } })
   @ApiOkResponse({ type: AuthResponseDto })
   async refresh(@Body() body: Record<string, unknown>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // Token lấy từ cookie nên body phải rỗng.
     requireEmptyBody(body, "Refresh");
     return this.respond(await this.auth.refresh(refreshCookie(req)), res);
   }
@@ -153,10 +162,12 @@ export class AuthController {
   async logout(@Body() body: Record<string, unknown>, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
     requireEmptyBody(body, "Logout");
 
+    // Lấy cả hai loại token; service sẽ ưu tiên access token nếu có.
     const authorization = req.headers.authorization;
     const refreshToken = refreshCookie(req);
     await this.auth.logout(authorization, refreshToken);
 
+    // Xóa cookie với đúng các cài đặt lúc tạo, nếu khác thì trình duyệt không xóa.
     const nodeEnv = this.config.getOrThrow<string>("nodeEnv");
     const frontendOrigin = this.config.getOrThrow<string>("frontendOrigin");
     res.clearCookie("gym_refresh", refreshCookieOptions(nodeEnv, frontendOrigin));
@@ -178,6 +189,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     // _query không dùng trong thân hàm, chỉ khai báo để ValidationPipe từ chối mọi query.
+    // Địa chỉ IP dùng để giới hạn số lần đổi mật khẩu.
     const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
     const result = await this.auth.changePassword(user, extractAccessToken(req), ip, dto.currentPassword, dto.newPassword);
 

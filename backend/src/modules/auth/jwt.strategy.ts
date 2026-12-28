@@ -14,6 +14,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     config: ConfigService,
     private readonly auth: AuthService,
   ) {
+    // Cài đặt để Passport tự kiểm tra token: lấy từ header Authorization, đúng chữ ký, đúng thuật toán HS256,
+    // đúng nơi phát hành (issuer), đúng nơi sử dụng (audience) và còn hạn.
     super({
       jwtFromRequest: extractAccessToken,
       secretOrKey: config.getOrThrow<string>("jwtAccessSecret"),
@@ -24,6 +26,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       jsonWebTokenOptions: { clockTolerance: 0 },
     });
   }
+  // Token đã đúng chữ ký thì kiểm tra tiếp phiên và tài khoản trong database. Kết quả trở thành req.user.
   validate(payload: unknown) {
     return this.auth.validateAccess(payload);
   }

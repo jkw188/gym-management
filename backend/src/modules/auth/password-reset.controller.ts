@@ -30,8 +30,10 @@ export class PasswordResetController {
   @HttpCode(202)
   @ApiAcceptedResponse({ type: PasswordResetRequestResponseDto })
   async request(@Body() dto: PasswordResetRequestDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // deliver chỉ có khi cần gửi thư; phản hồi trả về thì luôn giống nhau.
     const { response, deliver } = await this.passwordReset.request(dto.identifier, dto.challenge, clientIp(req));
     if (deliver) {
+      // Chỉ gửi thư khi đã trả lời 202 thành công.
       const send = () => {
         if (res.statusCode === 202) void deliver();
       };

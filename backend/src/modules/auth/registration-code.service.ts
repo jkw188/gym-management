@@ -63,6 +63,7 @@ export class RegistrationCodeService {
       // US-01-F02 (TC06, TC08, TC10): role MEMBER, trùng định danh, hồ sơ ngoại tuyến chưa liên kết.
       await this.users.checkRegistrationAllowed(phone, email);
 
+      // challenge là mã của lần đăng ký này (trình duyệt giữ); otp là 6 số gửi qua email. Phải có cả hai mới xác nhận được.
       const challenge = randomBytes(32).toString("base64url");
       const otp = newOtp();
       await this.codes.inTransaction(async (session) => {
@@ -108,6 +109,7 @@ export class RegistrationCodeService {
       return { response: { challenge, expiresInSeconds: CODE_LIFETIME_SECONDS }, deliver: () => this.mailer.sendRegistrationCode(email, otp) };
     } catch (error) {
       // Lỗi nghiệp vụ (409, 429, 400) giữ nguyên; lỗi DB/hạ tầng không trả lỗi thô mà trả 503.
+      // Lỗi nghiệp vụ đã có câu báo rõ ràng thì giữ nguyên.
       if (error instanceof ApplicationError) throw error;
       throw unavailable();
     }
@@ -199,6 +201,7 @@ function secondsUntil(time: number, now: Date): number {
   return Math.max(1, Math.ceil((time - now.getTime()) / 1000));
 }
 
+// Lỗi 503 dùng chung khi hệ thống chưa sẵn sàng.
 function unavailable(): ApplicationError {
   return new ApplicationError(503, "SERVICE_UNAVAILABLE", "Dịch vụ chưa sẵn sàng, vui lòng thử lại");
 }
