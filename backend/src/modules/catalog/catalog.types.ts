@@ -1,5 +1,5 @@
 // Tầng kiểu dữ liệu (US-13 bước 1): kiểu trả về của API public danh mục gói.
-import { PlanKind } from '../plans/schemas/plan.schema';
+import { PlanKind } from "../plans/schemas/plan.schema";
 
 // US-13-F02: PublicPlanDto chỉ có đúng 9 field này, không có status, người tạo, guard_revision.
 export interface PublicPlanDto {
@@ -24,7 +24,7 @@ export interface PublicPlanPage {
 
 // Điều kiện lọc service gửi xuống repository (đã trim, đã chọn status).
 export interface CatalogPlanFilter {
-  status: 'ACTIVE';
+  status: "ACTIVE";
   kind?: PlanKind;
   minPrice?: string;
   maxPrice?: string;

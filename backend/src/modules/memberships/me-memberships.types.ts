@@ -1,9 +1,12 @@
 // Tầng kiểu dữ liệu (US-17 bước 1): dữ liệu API cá nhân /api/me/* trả cho Member (camelCase, tiền là chuỗi VND).
 // Chỉ gồm field Member được xem; không có request_key, created_by, reference, verified_by (US-17-F04).
-import { SaleChannel, SaleOperation } from './schemas/service-sale.schema';
-import { MembershipStatus } from './schemas/membership.schema';
-import { PaymentMethod } from '../payments/schemas/payment.schema';
-import { TransactionKind, TransactionStatus } from '../payments/schemas/transaction.schema';
+import { SaleChannel, SaleOperation } from "./schemas/service-sale.schema";
+import { MembershipStatus } from "./schemas/membership.schema";
+import { PaymentMethod } from "../payments/schemas/payment.schema";
+import {
+  TransactionKind,
+  TransactionStatus,
+} from "../payments/schemas/transaction.schema";
 
 // Một kỳ gói của Member, hiển thị theo snapshot của sale (US-17-F02).
 export interface MeMembershipDto {
@@ -36,7 +39,7 @@ export interface MeRenewalOption {
 
 // Phần service tính cho một kỳ gói; mapper chỉ chép sang MeMembershipDto, không tự tính.
 export interface MeMembershipState {
-  kind?: TransactionKind;          // GYM/PT lấy từ transaction của sale; thiếu nếu dữ liệu lệch chủ
+  kind?: TransactionKind; // GYM/PT lấy từ transaction của sale; thiếu nếu dữ liệu lệch chủ
   timeState: TimeState;
   sessionsReserved: number;
   sessionsAvailable: number;
@@ -112,11 +115,11 @@ export interface MeListQuery {
 }
 
 // Gói tập chỉ có loại GYM hoặc PT (RETAIL là bán lẻ, không cấp gói).
-export const MEMBERSHIP_KINDS = ['GYM', 'PT'] as const;
+export const MEMBERSHIP_KINDS = ["GYM", "PT"] as const;
 export type MembershipKind = (typeof MEMBERSHIP_KINDS)[number];
 
 // US-17-F02: CURRENT đang trong kỳ, SCHEDULED chưa tới ngày bắt đầu, EXPIRED đã qua ngày cuối (theo ngày VN).
-export const TIME_STATES = ['CURRENT', 'SCHEDULED', 'EXPIRED'] as const;
+export const TIME_STATES = ["CURRENT", "SCHEDULED", "EXPIRED"] as const;
 export type TimeState = (typeof TIME_STATES)[number];
 
 export interface MeMembershipsQuery extends MeListQuery {

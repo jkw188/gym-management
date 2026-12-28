@@ -3,20 +3,21 @@
 Tài liệu vận hành cho bước 11 của US-68. Chỉ dùng **VNPAY Sandbox** (`sandbox.vnpayment.vn`); backend từ chối mọi URL khác (TC24).
 
 **Trạng thái: chưa nghiệm thu.**
+
 - Phần tự động đã có test bằng mock: `us68-*.integration-spec.ts`, kể cả hai instance chung replica set (`us68-vnpay-multi-instance`).
 - TC20 (callback Sandbox thật) và TC23 (REFUND thật) chỉ được ghi Done khi có bằng chứng theo mục 6.
 
 ## 1. Chuẩn bị (làm một lần)
 
-| Việc | Cách làm | Ghi chú |
-|---|---|---|
-| Merchant test | Đăng ký tại sandbox.vnpayment.vn, nhận email có `vnp_TmnCode` và `vnp_HashSecret`. | **Không** commit, không dán vào chat/issue/ảnh chụp. |
-| `.env` cá nhân | Chép `backend/.env.example` → `backend/.env`, điền `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`. Các URL cổng giữ nguyên Sandbox. | `.env` đã bị git ignore. |
-| MongoDB replica set | Backend cần transaction nên Mongo phải chạy replica set (một node cũng được). | Thiếu replica set thì app dừng khi khởi động. |
-| Index + migration | Sao lưu (`mongodump`) rồi chạy `cd backend; npm run ensure-indexes`. | Tạo index `payment_attempts`, `gateway_reconciliation_cases`, `refund_gateway_attempts`, đổi index payments sang bản APPLIED. |
-| Tunnel HTTPS | `cloudflared tunnel --url http://localhost:3000` hoặc `ngrok http 3000`. Ghi lại URL https được cấp. | VNPAY chỉ gọi IPN tới URL công khai HTTPS. |
-| Đăng ký IPN URL | Trên trang quản trị merchant Sandbox, khai báo IPN URL = `https://<tunnel>/api/payments/vnpay/ipn`. | URL tunnel đổi mỗi lần chạy lại → phải khai báo lại. |
-| Return URL | `VNPAY_RETURN_URL=https://<tunnel>/api/payments/vnpay/return`; `VNPAY_FRONTEND_RESULT_URL=http://localhost:5173/member/vnpay-result`. | Return chỉ chuyển trang + hỏi QUERYDR, không quyết định đã thu (F04). |
+| Việc                | Cách làm                                                                                                                              | Ghi chú                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Merchant test       | Đăng ký tại sandbox.vnpayment.vn, nhận email có `vnp_TmnCode` và `vnp_HashSecret`.                                                    | **Không** commit, không dán vào chat/issue/ảnh chụp.                                                                          |
+| `.env` cá nhân      | Chép `backend/.env.example` → `backend/.env`, điền `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`. Các URL cổng giữ nguyên Sandbox.            | `.env` đã bị git ignore.                                                                                                      |
+| MongoDB replica set | Backend cần transaction nên Mongo phải chạy replica set (một node cũng được).                                                         | Thiếu replica set thì app dừng khi khởi động.                                                                                 |
+| Index + migration   | Sao lưu (`mongodump`) rồi chạy `cd backend; npm run ensure-indexes`.                                                                  | Tạo index `payment_attempts`, `gateway_reconciliation_cases`, `refund_gateway_attempts`, đổi index payments sang bản APPLIED. |
+| Tunnel HTTPS        | `cloudflared tunnel --url http://localhost:3000` hoặc `ngrok http 3000`. Ghi lại URL https được cấp.                                  | VNPAY chỉ gọi IPN tới URL công khai HTTPS.                                                                                    |
+| Đăng ký IPN URL     | Trên trang quản trị merchant Sandbox, khai báo IPN URL = `https://<tunnel>/api/payments/vnpay/ipn`.                                   | URL tunnel đổi mỗi lần chạy lại → phải khai báo lại.                                                                          |
+| Return URL          | `VNPAY_RETURN_URL=https://<tunnel>/api/payments/vnpay/return`; `VNPAY_FRONTEND_RESULT_URL=http://localhost:5173/member/vnpay-result`. | Return chỉ chuyển trang + hỏi QUERYDR, không quyết định đã thu (F04).                                                         |
 
 ## 2. Chạy hai instance trên cùng replica set
 
@@ -56,34 +57,54 @@ cd ../frontend; npm run dev
 
 ## 4. Đối soát khi có sự cố
 
-| Tình huống | Thấy ở đâu | Làm gì |
-|---|---|---|
-| 4.1 IPN không đến (tunnel tắt, URL chưa khai báo) | Attempt `UNKNOWN`/`PENDING`, `reconciliation_state: SCHEDULED` | Worker tự hỏi QUERYDR sau 1, 5, 15 phút. Staff có thể bấm **Đối soát** ở `/staff/payment-attempts` (hoặc `/admin/payment-attempts`). |
-| 4.2 Hết 3 lần hỏi | `reconciliation_state: MANUAL`, nhãn "Cần xử lý tay" | Tra giao dịch theo `merchant_ref` (= `vnp_TxnRef`) trên trang quản trị Sandbox. Bấm Đối soát lại khi cổng đã có kết quả. Không sửa tay payment/transaction trong DB. |
-| 4.3 IPN gửi lặp | Log `RspCode 02` | Bình thường: receipt đã ghi, không tạo payment thứ hai (TC09). |
-| 4.4 Lệnh REFUND `PENDING`/`UNKNOWN` | `refund_gateway_attempts.status` | Không gửi lệnh mới (sẽ 409 `REFUND_IN_PROGRESS`), không chi tay. Tra kết quả hoàn trên trang quản trị Sandbox, ghi kết luận vào bằng chứng; cập nhật trạng thái lệnh chỉ khi đã xác minh. |
-| 4.5 Case OPEN | `gateway_reconciliation_cases` (AMOUNT_MISMATCH, LATE_PAYMENT, MISSING_PAY_DATE…) | Hiện trong hàng đợi đối soát. Tiền muộn/thừa đã có refund PENDING → hoàn qua cổng (mục 3.2). |
+| Tình huống                                        | Thấy ở đâu                                                                        | Làm gì                                                                                                                                                                                    |
+| ------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4.1 IPN không đến (tunnel tắt, URL chưa khai báo) | Attempt `UNKNOWN`/`PENDING`, `reconciliation_state: SCHEDULED`                    | Worker tự hỏi QUERYDR sau 1, 5, 15 phút. Staff có thể bấm **Đối soát** ở `/staff/payment-attempts` (hoặc `/admin/payment-attempts`).                                                      |
+| 4.2 Hết 3 lần hỏi                                 | `reconciliation_state: MANUAL`, nhãn "Cần xử lý tay"                              | Tra giao dịch theo `merchant_ref` (= `vnp_TxnRef`) trên trang quản trị Sandbox. Bấm Đối soát lại khi cổng đã có kết quả. Không sửa tay payment/transaction trong DB.                      |
+| 4.3 IPN gửi lặp                                   | Log `RspCode 02`                                                                  | Bình thường: receipt đã ghi, không tạo payment thứ hai (TC09).                                                                                                                            |
+| 4.4 Lệnh REFUND `PENDING`/`UNKNOWN`               | `refund_gateway_attempts.status`                                                  | Không gửi lệnh mới (sẽ 409 `REFUND_IN_PROGRESS`), không chi tay. Tra kết quả hoàn trên trang quản trị Sandbox, ghi kết luận vào bằng chứng; cập nhật trạng thái lệnh chỉ khi đã xác minh. |
+| 4.5 Case OPEN                                     | `gateway_reconciliation_cases` (AMOUNT_MISMATCH, LATE_PAYMENT, MISSING_PAY_DATE…) | Hiện trong hàng đợi đối soát. Tiền muộn/thừa đã có refund PENDING → hoàn qua cổng (mục 3.2).                                                                                              |
 
 ## 5. Lệnh kiểm DB (mongosh)
 
 ```js
 // Lần thanh toán và payment của một transaction
-db.payment_attempts.find({ transaction_id: ObjectId('<transactionId>') }, { merchant_ref: 1, status: 1, reconciliation_state: 1, reconcile_count: 1 })
-db.payments.find({ transaction_id: ObjectId('<transactionId>') }, { method: 1, amount: 1, allocation_status: 1, verified_actor_type: 1, provider_transaction_no: 1, reference: 1 })
+db.payment_attempts.find(
+  { transaction_id: ObjectId("<transactionId>") },
+  { merchant_ref: 1, status: 1, reconciliation_state: 1, reconcile_count: 1 },
+);
+db.payments.find(
+  { transaction_id: ObjectId("<transactionId>") },
+  {
+    method: 1,
+    amount: 1,
+    allocation_status: 1,
+    verified_actor_type: 1,
+    provider_transaction_no: 1,
+    reference: 1,
+  },
+);
 // Không được có transaction nào có 2 payment APPLIED
-db.payments.aggregate([{ $match: { status: 'SUCCEEDED', allocation_status: 'APPLIED' } }, { $group: { _id: '$transaction_id', n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }])
+db.payments.aggregate([
+  { $match: { status: "SUCCEEDED", allocation_status: "APPLIED" } },
+  { $group: { _id: "$transaction_id", n: { $sum: 1 } } },
+  { $match: { n: { $gt: 1 } } },
+]);
 // Lệnh hoàn qua cổng của một refund
-db.refund_gateway_attempts.find({ refund_id: ObjectId('<refundId>') }, { status: 1, amount: 1, provider_response_code: 1, created_at: 1 })
+db.refund_gateway_attempts.find(
+  { refund_id: ObjectId("<refundId>") },
+  { status: 1, amount: 1, provider_response_code: 1, created_at: 1 },
+);
 ```
 
 ## 6. Ghi bằng chứng
 
 Lưu trong thư mục bằng chứng của nhóm (không commit ảnh có thông tin merchant). Mỗi lần chạy một dòng:
 
-| Ngày giờ | TC | Instance nhận IPN | attemptId | Mã GD VNPAY | Kết quả UI | Kết quả DB (mục 5) | Ảnh/log | Ghi chú (mock hay cổng thật) |
-|---|---|---|---|---|---|---|---|---|
-| | TC20 | | | | | | | Cổng thật |
-| | TC23 | | | | | | | Cổng thật / bị chặn quyền REFUND |
+| Ngày giờ | TC   | Instance nhận IPN | attemptId | Mã GD VNPAY | Kết quả UI | Kết quả DB (mục 5) | Ảnh/log | Ghi chú (mock hay cổng thật)     |
+| -------- | ---- | ----------------- | --------- | ----------- | ---------- | ------------------ | ------- | -------------------------------- |
+|          | TC20 |                   |           |             |            |                    |         | Cổng thật                        |
+|          | TC23 |                   |           |             |            |                    |         | Cổng thật / bị chặn quyền REFUND |
 
 Quy tắc: che `vnp_SecureHash`, `HashSecret`, token đăng nhập trong ảnh/log; ghi rõ "mock" hay "cổng thật" (TC23).
 

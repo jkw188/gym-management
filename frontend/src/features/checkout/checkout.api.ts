@@ -1,6 +1,6 @@
 // Tầng giao diện – gọi API (US-41 bước 4): Member xem giá đơn website và tạo đơn từ giỏ của mình.
 // Tất cả qua apiClient (có access token). Không gửi memberId, giá hay tổng: server tự xác định Member và tính tiền (US-41 mục 5).
-import { apiClient } from '../../api/client';
+import { apiClient } from "../../api/client";
 
 // Một dòng trong kết quả xem giá (POST /api/me/orders/preview).
 export interface PreviewItem {
@@ -23,7 +23,7 @@ export interface OrderPreview {
   asOf: string;
 }
 
-export type PaymentMethod = 'CASH' | 'TRANSFER';
+export type PaymentMethod = "CASH" | "TRANSFER";
 
 // Body của POST /api/me/orders – đúng các field spec cho phép.
 export interface CreateOrderBody {
@@ -47,7 +47,7 @@ export interface CreatedOrder {
   code: string;
   status: string;
   transactionId: string;
-  transactionStatus: 'PENDING' | 'SETTLED';
+  transactionStatus: "PENDING" | "SETTLED";
   total: string;
   reservationExpiresAt: string;
   reservationState: string;
@@ -58,15 +58,20 @@ export interface CreatedOrder {
 
 export const checkoutApi = {
   preview(cartVersion: number) {
-    return apiClient.request<OrderPreview>('/me/orders/preview', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cartVersion }),
+    return apiClient.request<OrderPreview>("/me/orders/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cartVersion }),
     });
   },
 
   create(command: CreateOrderCommand) {
-    return apiClient.request<CreatedOrder>('/me/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': command.key },
+    return apiClient.request<CreatedOrder>("/me/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": command.key,
+      },
       body: JSON.stringify(command.body),
     });
   },

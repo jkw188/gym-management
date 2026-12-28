@@ -26,11 +26,11 @@ empty/error/retry, online tải lại; đổi account/logout hủy request và b
 session và auth_version ở mỗi request. Không dùng public API hoặc mở cho Staff.
 `npm run seed:access` đồng bộ danh mục quyền; policy không phụ thuộc cache ở UI.
 
-| GET `/api` | Kết quả |
-| --- | --- |
-| `/admin/trainer-reviews/summary` | `{items,page,limit,total,totalPages,asOf,range,totals,invalidReviewCount}`; phân trang theo PT |
-| `/admin/trainer-reviews` | Cùng envelope, phân trang theo review gốc; createdAt DESC, id DESC |
-| `/admin/trainer-reviews/:id` | Review nguồn với booking, memberDisplayName, trainerId, trainerNameSnapshot, rating, comment, createdAt, asOf |
+| GET `/api`                       | Kết quả                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `/admin/trainer-reviews/summary` | `{items,page,limit,total,totalPages,asOf,range,totals,invalidReviewCount}`; phân trang theo PT                |
+| `/admin/trainer-reviews`         | Cùng envelope, phân trang theo review gốc; createdAt DESC, id DESC                                            |
+| `/admin/trainer-reviews/:id`     | Review nguồn với booking, memberDisplayName, trainerId, trainerNameSnapshot, rating, comment, createdAt, asOf |
 
 Hai list nhận đúng allowlist `trainerId?,fromDate?,toDate?,rating?,page?,limit?`.
 Detail không nhận query. ID là ObjectId; query ngoài allowlist trả 400.

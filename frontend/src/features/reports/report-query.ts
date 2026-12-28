@@ -1,13 +1,17 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
-export function useReportQuery<T extends { page: number }>(read: (search: URLSearchParams) => T, preservedKey?: string) {
+export function useReportQuery<T extends { page: number }>(
+  read: (search: URLSearchParams) => T,
+  preservedKey?: string,
+) {
   const [search, setSearch] = useSearchParams();
   const [filter, setFilter] = useState(() => read(search));
 
   function apply(next: T) {
     const query = new URLSearchParams();
-    if (preservedKey && search.has(preservedKey)) query.set(preservedKey, search.get(preservedKey) ?? '');
+    if (preservedKey && search.has(preservedKey))
+      query.set(preservedKey, search.get(preservedKey) ?? "");
     for (const [key, value] of Object.entries(next)) {
       const text = String(value);
       if (text) query.set(key, text);
@@ -20,10 +24,15 @@ export function useReportQuery<T extends { page: number }>(read: (search: URLSea
 }
 
 export function reportPage(search: URLSearchParams) {
-  const page = Number(search.get('page'));
+  const page = Number(search.get("page"));
   return Number.isSafeInteger(page) && page > 0 ? page : 1;
 }
 
-export function reportChoice<T extends string>(search: URLSearchParams, key: string, choices: readonly T[], fallback: T) {
-  return choices.find(choice => choice === search.get(key)) ?? fallback;
+export function reportChoice<T extends string>(
+  search: URLSearchParams,
+  key: string,
+  choices: readonly T[],
+  fallback: T,
+) {
+  return choices.find((choice) => choice === search.get(key)) ?? fallback;
 }

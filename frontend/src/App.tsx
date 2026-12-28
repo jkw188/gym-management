@@ -273,10 +273,28 @@ export default function App() {
                 <Route path="/staff/members" element={<MembersPage />} />
               </Route>
               <Route element={<ProtectedRoute role="ADMIN" />}>
-                <Route path="/admin/members/new" element={<Navigate to="/admin/members" replace state={{ createMember: true }} />} />
+                <Route
+                  path="/admin/members/new"
+                  element={
+                    <Navigate
+                      to="/admin/members"
+                      replace
+                      state={{ createMember: true }}
+                    />
+                  }
+                />
               </Route>
               <Route element={<ProtectedRoute role="STAFF" />}>
-                <Route path="/staff/members/new" element={<Navigate to="/staff/members" replace state={{ createMember: true }} />} />
+                <Route
+                  path="/staff/members/new"
+                  element={
+                    <Navigate
+                      to="/staff/members"
+                      replace
+                      state={{ createMember: true }}
+                    />
+                  }
+                />
               </Route>
               <Route element={<ProtectedRoute role="ADMIN" />}>
                 <Route

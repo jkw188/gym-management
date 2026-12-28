@@ -6,11 +6,11 @@ Hợp đồng S08-M01, `metricVersion=S08-V1`. Nguồn: `docs/PM/SPRINT8/[GM]Req
 
 JWT/session/account ACTIVE/auth_version/vai trò được kiểm mỗi request bằng cơ chế US-02 hiện có. `reports.memberships.read` chỉ ADMIN trong `ACCESS_POLICY`; chạy `npm run seed:access` để cập nhật danh mục quyền trên môi trường đã có dữ liệu. Quyền báo cáo không cấp quyền mutation hoặc quyền nguồn khác.
 
-| GET dưới `/api/reports/memberships` | Query allowlist | Nội dung |
-| --- | --- | --- |
-| `/summary` | `asOfAt?`, `kind?=ALL` | KPI toàn phòng, byKind, metadata chất lượng |
-| `/members` | Như summary; `activity?=ALL`, `q?`, `page?=1`, `limit?=20` | KPI và trang hội viên distinct **cùng snapshot** |
-| `/members/:id` | `asOfAt?` | Hội viên và tất cả quyền nguồn, trạng thái hiện tại có nhãn riêng |
+| GET dưới `/api/reports/memberships` | Query allowlist                                            | Nội dung                                                          |
+| ----------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/summary`                          | `asOfAt?`, `kind?=ALL`                                     | KPI toàn phòng, byKind, metadata chất lượng                       |
+| `/members`                          | Như summary; `activity?=ALL`, `q?`, `page?=1`, `limit?=20` | KPI và trang hội viên distinct **cùng snapshot**                  |
+| `/members/:id`                      | `asOfAt?`                                                  | Hội viên và tất cả quyền nguồn, trạng thái hiện tại có nhãn riêng |
 
 `kind=ALL/GYM/PT`. `activity=ALL/ACTIVE/INACTIVE`; dữ liệu chưa biết xuất hiện trong ALL với `activity=UNKNOWN`, không tự coi là INACTIVE. `q` trim, tối đa 120 ký tự, tìm literal không regex trên mã/tên. `limit<=100`; kiểm số nguyên, overflow phân trang. Query ngoài allowlist, ID sai, timestamp sai/không timezone/tương lai trả 400. Hội viên không có tại mốc trả 404. Lỗi hạ tầng trả 503 theo EN01-D03, không thành báo cáo rỗng. GET trả `Cache-Control: no-store`.
 

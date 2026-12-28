@@ -1,13 +1,13 @@
 // Tầng kiểu dữ liệu (US-35 bước 1–2): kiểu trả về và kiểu lọc dùng chung của API sản phẩm công khai.
-import { Decimal128, Document, ObjectId } from 'mongodb';
+import { Decimal128, Document, ObjectId } from "mongodb";
 
-export const PRODUCT_SORTS = ['NAME_ASC', 'PRICE_ASC', 'PRICE_DESC'] as const;
-export type ProductSort = typeof PRODUCT_SORTS[number];
+export const PRODUCT_SORTS = ["NAME_ASC", "PRICE_ASC", "PRICE_DESC"] as const;
+export type ProductSort = (typeof PRODUCT_SORTS)[number];
 
 // US-35-F03: tình trạng kho công khai. UNAVAILABLE = thiếu hoặc lỗi inventory, client không lọc được theo giá trị này.
-export const AVAILABILITY_FILTERS = ['IN_STOCK', 'OUT_OF_STOCK'] as const;
-export type AvailabilityFilter = typeof AVAILABILITY_FILTERS[number];
-export type Availability = AvailabilityFilter | 'UNAVAILABLE';
+export const AVAILABILITY_FILTERS = ["IN_STOCK", "OUT_OF_STOCK"] as const;
+export type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number];
+export type Availability = AvailabilityFilter | "UNAVAILABLE";
 
 // US-35-F03: danh mục công khai chỉ có {id,name}.
 export interface PublicCategoryDto {

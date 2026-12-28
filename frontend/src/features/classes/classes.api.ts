@@ -1,6 +1,6 @@
 // Tầng giao diện – gọi API (US-26 bước 3): lịch lớp miễn phí công khai, chỉ có lệnh GET.
 // Dùng apiGet (không gắn access token) vì route public; Guest và Member nhận cùng dữ liệu (US-26-TC03, TC10).
-import { apiGet } from '../../api/client';
+import { apiGet } from "../../api/client";
 
 export interface Subject {
   code: string;
@@ -18,7 +18,7 @@ export interface PublicSession {
   startAt: string;
   endAt: string;
   location: string;
-  status: 'PUBLISHED';
+  status: "PUBLISHED";
   ended: boolean;
 }
 
@@ -42,13 +42,16 @@ export interface PublicSessionQuery {
 
 export const classesApi = {
   subjects() {
-    return apiGet<Subject[]>('/public-session-subjects');
+    return apiGet<Subject[]>("/public-session-subjects");
   },
   list(query: PublicSessionQuery) {
-    const params = new URLSearchParams({ fromDate: query.fromDate, toDate: query.toDate });
-    if (query.subjectCode) params.set('subjectCode', query.subjectCode);
-    if (query.page && query.page > 1) params.set('page', String(query.page));
-    if (query.limit) params.set('limit', String(query.limit));
+    const params = new URLSearchParams({
+      fromDate: query.fromDate,
+      toDate: query.toDate,
+    });
+    if (query.subjectCode) params.set("subjectCode", query.subjectCode);
+    if (query.page && query.page > 1) params.set("page", String(query.page));
+    if (query.limit) params.set("limit", String(query.limit));
     return apiGet<PublicSessionPage>(`/public-sessions?${params.toString()}`);
   },
   detail(id: string) {

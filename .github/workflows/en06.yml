@@ -3,7 +3,7 @@ name: EN-06 retail concurrency evidence
 on:
   pull_request:
   push:
-    branches: [main, develop, 'feature/jikang/sprint1']
+    branches: [main, develop, "feature/jikang/sprint1"]
   workflow_dispatch:
     inputs:
       full_acceptance:

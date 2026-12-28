@@ -1,10 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsMongoId, Max, Min } from 'class-validator';
+import { ApiProperty } from "@nestjs/swagger";
+import { IsInt, IsMongoId, Max, Min } from "class-validator";
 
 export class RenewalDto {
   @ApiProperty() @IsMongoId() memberId!: string;
   @ApiProperty() @IsMongoId() previousSaleId!: string;
-  @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) planVersion!: number;
+  @ApiProperty({ minimum: 0 })
+  @IsInt()
+  @Min(0)
+  @Max(Number.MAX_SAFE_INTEGER)
+  planVersion!: number;
 }
 
 export class RenewalPreviewResponseDto {

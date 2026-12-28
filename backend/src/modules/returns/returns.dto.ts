@@ -1,25 +1,57 @@
-import { Transform, Type } from 'class-transformer';
-import { ApiProperty, PickType } from '@nestjs/swagger';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsMongoId, IsString, Length, Max, Min, ValidateNested } from 'class-validator';
-import { CancelOrderDto } from '../orders/order-cancellation.dto';
-import { RefundQueryDto } from '../refunds/refunds.dto';
+import { Transform, Type } from "class-transformer";
+import { ApiProperty, PickType } from "@nestjs/swagger";
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsMongoId,
+  IsString,
+  Length,
+  Max,
+  Min,
+  ValidateNested,
+} from "class-validator";
+import { CancelOrderDto } from "../orders/order-cancellation.dto";
+import { RefundQueryDto } from "../refunds/refunds.dto";
 
 export class ReturnItemInputDto {
   @ApiProperty() @IsMongoId() orderItemId!: string;
-  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(2147483647) quantity!: number;
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  quantity!: number;
   @ApiProperty() @IsBoolean() restockable!: boolean;
-  @ApiProperty({ minLength: 10, maxLength: 500 }) @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
-  @IsString() @Length(10, 500) conditionNote!: string;
+  @ApiProperty({ minLength: 10, maxLength: 500 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === "string" ? value.trim() : value,
+  )
+  @IsString()
+  @Length(10, 500)
+  conditionNote!: string;
 }
 export class ReceiveReturnDto extends CancelOrderDto {
-  @ApiProperty({ type: [ReturnItemInputDto], minItems: 1, maxItems: 100 }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100)
-  @ValidateNested({ each: true }) @Type(() => ReturnItemInputDto) items!: ReturnItemInputDto[];
+  @ApiProperty({ type: [ReturnItemInputDto], minItems: 1, maxItems: 100 })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => ReturnItemInputDto)
+  items!: ReturnItemInputDto[];
 }
-export class ReturnQueryDto extends PickType(RefundQueryDto, ['orderId', 'fromDate', 'toDate', 'page', 'limit'] as const) {}
+export class ReturnQueryDto extends PickType(RefundQueryDto, [
+  "orderId",
+  "fromDate",
+  "toDate",
+  "page",
+  "limit",
+] as const) {}
 export class ReceiveReturnResultDto {
   @ApiProperty() returnId!: string;
   @ApiProperty({ required: false }) refundId?: string;
-  @ApiProperty({ enum: ['PENDING', 'NONE'] }) refundState!: string;
+  @ApiProperty({ enum: ["PENDING", "NONE"] }) refundState!: string;
   @ApiProperty() amount!: string;
   @ApiProperty({ type: [String] }) movementIds!: string[];
   @ApiProperty() orderVersion!: number;
@@ -27,7 +59,7 @@ export class ReceiveReturnResultDto {
 export class ReturnSummaryDto {
   @ApiProperty() id!: string;
   @ApiProperty() orderId!: string;
-  @ApiProperty({ enum: ['WEBSITE', 'POS'] }) channel!: string;
+  @ApiProperty({ enum: ["WEBSITE", "POS"] }) channel!: string;
   @ApiProperty() reason!: string;
   @ApiProperty() receivedAt!: string;
   @ApiProperty() createdBy!: string;
@@ -35,7 +67,8 @@ export class ReturnSummaryDto {
   @ApiProperty() refundAmount!: string;
   @ApiProperty() refundedAmount!: string;
   @ApiProperty() outstandingRefundAmount!: string;
-  @ApiProperty({ type: [Object], description: 'id, status, amount' }) refunds!: Record<string, unknown>[];
+  @ApiProperty({ type: [Object], description: "id, status, amount" })
+  refunds!: Record<string, unknown>[];
 }
 export class ReturnItemResultDto extends ReturnItemInputDto {
   @ApiProperty() id!: string;
@@ -73,6 +106,7 @@ export class ReturnEligibilityDto {
   @ApiProperty({ nullable: true, type: String }) fulfilledAt!: string | null;
   @ApiProperty({ nullable: true, type: String }) returnDeadline!: string | null;
   @ApiProperty() eligible!: boolean;
-  @ApiProperty({ type: [ReturnEligibilityItemDto] }) items!: ReturnEligibilityItemDto[];
+  @ApiProperty({ type: [ReturnEligibilityItemDto] })
+  items!: ReturnEligibilityItemDto[];
   @ApiProperty() asOf!: string;
 }

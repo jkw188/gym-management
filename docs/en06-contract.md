@@ -106,28 +106,28 @@ Workflow chỉ được thêm vào source, không có nghĩa đã chạy CI từ
 
 ## Ma trận còn thiếu
 
-| TC | Kiểm tra đang thực thi | Phần ngăn nghiệm thu / owner |
-| --- | --- | --- |
-| TC01 | BLOCKED | Checkout 20 Member tranh SKU1 — US41 |
-| TC02 | BLOCKED | WEBSITE/POS shared reservation — US41/53 |
-| TC03 | BLOCKED | CartVersion dùng một lần — US40/41 |
-| TC04 | PARTIAL: 20 receipt replay + mất response | Order/reserve/cart clear replay — US41/53 |
-| TC05 | PARTIAL: key khác target/version | Quote/channel/checkout fingerprint — US41/53 |
-| TC06 | BLOCKED | Quote/create cạnh tranh sửa catalog — US41 |
-| TC07 | PARTIAL: POSTED hai phiếu + reader + ledger | Reservation S06 cạnh tranh nhập — US41/53 |
-| TC08 | PARTIAL: 20 confirm GYM/PT tranh reference | RETAIL dispatch — US41 |
-| TC09 | PARTIAL: 20 key confirm một transaction | RETAIL SETTLED giữ HELD/chưa giao — US41 |
-| TC10 | BLOCKED | Cancel/refund US45 có; thiếu normal RETAIL settlement US41 để race |
-| TC11 | BLOCKED toàn harness; suite US45 kiểm race thật cancel/fulfill | Thiếu US41 tạo order/reserve end-to-end |
-| TC12 | BLOCKED toàn harness; suite US45 chạy hai expiry worker thật | Paid/unpaid snapshot chưa thay factory US41 |
-| TC13 | BLOCKED: prepare/fulfill kiểm riêng ở suite US43/44 | Create/normal payment deadline ±1 ms còn thiếu — US41 |
-| TC14 | BLOCKED toàn harness; suite US45 kiểm batch50/catch-up/restart/cô lập lỗi | Thiếu US41 factory |
-| TC15 | BLOCKED toàn harness; suite US45 kiểm late receipt/refund thật | Chưa có fixture qua factory US41 |
-| TC16 | BLOCKED toàn harness; suite US45 kiểm amount/second payment/duplicate | Thiếu setup qua US41 factory |
-| TC17 | PARTIAL: GYM/PT invoice0 không payment0 | WEBSITE/POS miễn phí HELD — US41/53 |
-| TC18 | PARTIAL: fault writer kho/thu + transport loss; cancel/refund có suite US45 riêng | Factory/order-item/cart fault — US41/53 |
-| TC19 | PARTIAL: Guard/IDOR/own invoice/REST offline/hai outbox worker | Retail own/link/auth/socket duplicates — US42/45 |
-| TC20 | PARTIAL: GYM/PT terms/invoice buyer snapshot | Retail snapshot/POS không đổi cart — US40/41/53 |
+| TC   | Kiểm tra đang thực thi                                                            | Phần ngăn nghiệm thu / owner                                       |
+| ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| TC01 | BLOCKED                                                                           | Checkout 20 Member tranh SKU1 — US41                               |
+| TC02 | BLOCKED                                                                           | WEBSITE/POS shared reservation — US41/53                           |
+| TC03 | BLOCKED                                                                           | CartVersion dùng một lần — US40/41                                 |
+| TC04 | PARTIAL: 20 receipt replay + mất response                                         | Order/reserve/cart clear replay — US41/53                          |
+| TC05 | PARTIAL: key khác target/version                                                  | Quote/channel/checkout fingerprint — US41/53                       |
+| TC06 | BLOCKED                                                                           | Quote/create cạnh tranh sửa catalog — US41                         |
+| TC07 | PARTIAL: POSTED hai phiếu + reader + ledger                                       | Reservation S06 cạnh tranh nhập — US41/53                          |
+| TC08 | PARTIAL: 20 confirm GYM/PT tranh reference                                        | RETAIL dispatch — US41                                             |
+| TC09 | PARTIAL: 20 key confirm một transaction                                           | RETAIL SETTLED giữ HELD/chưa giao — US41                           |
+| TC10 | BLOCKED                                                                           | Cancel/refund US45 có; thiếu normal RETAIL settlement US41 để race |
+| TC11 | BLOCKED toàn harness; suite US45 kiểm race thật cancel/fulfill                    | Thiếu US41 tạo order/reserve end-to-end                            |
+| TC12 | BLOCKED toàn harness; suite US45 chạy hai expiry worker thật                      | Paid/unpaid snapshot chưa thay factory US41                        |
+| TC13 | BLOCKED: prepare/fulfill kiểm riêng ở suite US43/44                               | Create/normal payment deadline ±1 ms còn thiếu — US41              |
+| TC14 | BLOCKED toàn harness; suite US45 kiểm batch50/catch-up/restart/cô lập lỗi         | Thiếu US41 factory                                                 |
+| TC15 | BLOCKED toàn harness; suite US45 kiểm late receipt/refund thật                    | Chưa có fixture qua factory US41                                   |
+| TC16 | BLOCKED toàn harness; suite US45 kiểm amount/second payment/duplicate             | Thiếu setup qua US41 factory                                       |
+| TC17 | PARTIAL: GYM/PT invoice0 không payment0                                           | WEBSITE/POS miễn phí HELD — US41/53                                |
+| TC18 | PARTIAL: fault writer kho/thu + transport loss; cancel/refund có suite US45 riêng | Factory/order-item/cart fault — US41/53                            |
+| TC19 | PARTIAL: Guard/IDOR/own invoice/REST offline/hai outbox worker                    | Retail own/link/auth/socket duplicates — US42/45                   |
+| TC20 | PARTIAL: GYM/PT terms/invoice buyer snapshot                                      | Retail snapshot/POS không đổi cart — US40/41/53                    |
 
 Outbox worker hiện có không thay cho expiry worker. Không fixture trạng thái
 refund SUCCEEDED để giả đã thực chi, không thêm API hoàn tiền. Khi owner story

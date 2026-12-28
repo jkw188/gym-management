@@ -6,12 +6,12 @@ Nguồn: `PM/SPRINT7/[GM]Requirement_US-49.docx` v1.0 (06/11/2026), Q09/Q13. Ph�
 
 Actor SYSTEM là worker DI nội bộ, không có HTTP endpoint kích hoạt/nhận actor hoặc clock. HTTP server chạy worker ngay sau listen, tick mặc định 60 giây, tối đa 50 candidate/lượt, đóng app thì tắt timer. CLI/application context không tự chạy timer.
 
-| Nguồn/mốc | dueAt giờ Việt Nam | Cửa sổ hữu ích `[dueAt, until)` |
-|---|---|---|
-| Membership 3D | 00:00 endDate−3 | Trước 00:00 endDate−1 |
-| Membership 1D | 00:00 endDate−1 | Trước 00:00 endDate+1 |
-| Booking 24H | startAt−24 giờ | Trước startAt−2 giờ |
-| Booking 2H | startAt−2 giờ | Trước startAt |
+| Nguồn/mốc     | dueAt giờ Việt Nam | Cửa sổ hữu ích `[dueAt, until)` |
+| ------------- | ------------------ | ------------------------------- |
+| Membership 3D | 00:00 endDate−3    | Trước 00:00 endDate−1           |
+| Membership 1D | 00:00 endDate−1    | Trước 00:00 endDate+1           |
+| Booking 24H   | startAt−24 giờ     | Trước startAt−2 giờ             |
+| Booking 2H    | startAt−2 giờ      | Trước startAt                   |
 
 endDate bao gồm ngày sử dụng. Calendar date theo Asia/Ho_Chi_Minh, không theo host. Membership ACTIVE, transaction SETTLED GYM/PT, startDate≤ngày xử lý≤endDate; membership.created_at và transaction.settled_at phải có và ≤dueAt. Thiếu timestamp không suy đoán đã tồn tại tại mốc. Booking BOOKED và created_at≤dueAt; cửa sổ đảm bảo startAt>now. Chỉ ghi quyết định terminal khi đến dueAt. Quá cửa sổ ghi SKIPPED_STALE, không dồn hai nhắc cũ.
 
@@ -43,7 +43,13 @@ Notifications thêm field tùy chọn `source_type`, `source_id`, `due_at`. `per
 `notification.created`, item của `GET /api/notifications/sync` và `GET /api/me/notifications/:id` thêm tùy chọn:
 
 ```json
-{"source":{"type":"MEMBERSHIP","id":"0123456789abcdef01234567","dueAt":"2026-11-06T17:00:00.000Z"}}
+{
+  "source": {
+    "type": "MEMBERSHIP",
+    "id": "0123456789abcdef01234567",
+    "dueAt": "2026-11-06T17:00:00.000Z"
+  }
+}
 ```
 
 Chỉ hai loại nguồn allowlist, mã ObjectId và timestamp, không URL. Swagger response nằm ở NotificationsController/NotificationInboxController. Inbox list/count/read và quyền endpoint giữ nguyên; không thêm endpoint SYSTEM.
@@ -58,11 +64,11 @@ EN-03 tiếp tục sở hữu sequence, lease/retry/DEAD, delivered/read và rec
 
 Log sau commit gồm requestId, eventKey, sourceId, dueAt, outcome, reason, lagMs; log mỗi batch có stored/skipped/failed/existing và max lagMs. Không raw error/token/contact. Đây là counter mỗi batch, không ghi SENT trước khi notification tồn tại.
 
-| AC/TC | Bằng chứng tự động |
-|---|---|
-| AC01 / TC01–05,16 | reminder-policy.spec.ts và reminders.integration-spec.ts: due/window, ngày VN, GYM/PT, created/settled, trạng thái, recipient thiếu link/PT/dedupe |
-| AC02 / TC06–10,15 | Integration: catch-up/stale, nối kỳ SETTLED/PENDING, cancel thật/cạnh tranh gate, COMPLETED, upgrade giữ ID/snapshot, không hồi tố link |
-| AC03 / TC11–14 | Hai instance 20 callback, rollback notification/outbox và nguồn khác tiếp tục, crash lease/DEAD retry, REST isolation, socket lock/logout trước emit/ack |
-| UI và hồi quy | reminders.test.tsx: route allowlist; inbox/notifications/broadcasts; backend notifications-realtime/outbox/inbox-api, cancel-race/renewals/upgrades |
+| AC/TC             | Bằng chứng tự động                                                                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC01 / TC01–05,16 | reminder-policy.spec.ts và reminders.integration-spec.ts: due/window, ngày VN, GYM/PT, created/settled, trạng thái, recipient thiếu link/PT/dedupe       |
+| AC02 / TC06–10,15 | Integration: catch-up/stale, nối kỳ SETTLED/PENDING, cancel thật/cạnh tranh gate, COMPLETED, upgrade giữ ID/snapshot, không hồi tố link                  |
+| AC03 / TC11–14    | Hai instance 20 callback, rollback notification/outbox và nguồn khác tiếp tục, crash lease/DEAD retry, REST isolation, socket lock/logout trước emit/ack |
+| UI và hồi quy     | reminders.test.tsx: route allowlist; inbox/notifications/broadcasts; backend notifications-realtime/outbox/inbox-api, cancel-race/renewals/upgrades      |
 
 Sequence: [reminders-sequence.mmd](reminders-sequence.mmd). Kết quả lệnh thực tế được báo trong phản hồi triển khai; không coi build là bằng chứng mọi AC đã đạt.

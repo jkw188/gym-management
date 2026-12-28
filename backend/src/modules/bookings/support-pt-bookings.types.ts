@@ -1,9 +1,16 @@
 // Tầng kiểu dữ liệu (US-29 bước 3): dữ liệu tra cứu lịch PT trả cho Staff/Admin để hỗ trợ (camelCase, thời điểm ISO UTC).
 // Có mã/tên Member và tên PT; KHÔNG có mật khẩu, số điện thoại, request_key, số tiền hay giao dịch (spec mục 2).
 // US-64 bước 3: thêm chi tiết Admin kèm thông tin hoàn tất, nguồn quota và lịch sử booking_events.
-import { Types } from 'mongoose';
-import { BookingEventAction, BookingEventActorRole } from './schemas/booking-event.schema';
-import { CompletedActorType, PtBooking, PtBookingStatus } from './schemas/pt-booking.schema';
+import { Types } from "mongoose";
+import {
+  BookingEventAction,
+  BookingEventActorRole,
+} from "./schemas/booking-event.schema";
+import {
+  CompletedActorType,
+  PtBooking,
+  PtBookingStatus,
+} from "./schemas/pt-booking.schema";
 
 // Một buổi PT trong danh sách và trong chi tiết GET /api/pt-bookings/:id (cùng field).
 export interface SupportPtBookingItem {

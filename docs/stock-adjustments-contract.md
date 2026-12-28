@@ -30,16 +30,16 @@ Mọi endpoint yêu cầu JWT/account ACTIVE/session/auth_version/role hiện h�
 fixed policy `stockAdjustments.manage` chỉ ADMIN, kể cả replay và operation lookup.
 Không có khái niệm chủ phiếu riêng: Admin quản lý chứng từ toàn phòng; ID sai kind hoặc không tồn tại trả 404.
 
-| Endpoint | Hợp đồng |
-| --- | --- |
-| POST `/api/stock-adjustments` | UUID v4 key STOCK_ADJUST_CREATE; `{reason,sourceReference?,items:[{productId,countedQuantity,expectedInventoryVersion,unitCost}]}` → 201 DRAFT, version 0 |
-| PATCH `/api/stock-adjustments/:id` | Key STOCK_ADJUST_UPDATE; input tạo + `version`; thay toàn bộ nháp, kiểm và chụp mốc mới từ server → 200, version +1 |
-| POST `/api/stock-adjustments/:id/post` | Key STOCK_ADJUST_POST; chỉ `{version}` → 200 POSTED, postedAt/By, totalCost, movementIds (có thể rỗng) |
-| GET `/api/stock-adjustments` | `status?,q?,fromDate?,toDate?,page?,limit?`; summary chỉ ADJUSTMENT |
-| GET `/api/stock-adjustments/:id` | Header, items, stale, movements, movementIds, audit before/after |
-| GET `/api/inventory/product-options` | Hợp quyền stockAdjustments.manage; gồm SKU INACTIVE; không trả cost/price/balance |
-| GET `/api/inventory/:productId` | Nguồn expectedInventoryVersion khi kiểm đếm lại; không giữ chỗ |
-| GET `/api/operations/:operation/:key` | Chỉ actor sở hữu còn quyền; trả HTTP/body đã commit |
+| Endpoint                               | Hợp đồng                                                                                                                                                  |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST `/api/stock-adjustments`          | UUID v4 key STOCK_ADJUST_CREATE; `{reason,sourceReference?,items:[{productId,countedQuantity,expectedInventoryVersion,unitCost}]}` → 201 DRAFT, version 0 |
+| PATCH `/api/stock-adjustments/:id`     | Key STOCK_ADJUST_UPDATE; input tạo + `version`; thay toàn bộ nháp, kiểm và chụp mốc mới từ server → 200, version +1                                       |
+| POST `/api/stock-adjustments/:id/post` | Key STOCK_ADJUST_POST; chỉ `{version}` → 200 POSTED, postedAt/By, totalCost, movementIds (có thể rỗng)                                                    |
+| GET `/api/stock-adjustments`           | `status?,q?,fromDate?,toDate?,page?,limit?`; summary chỉ ADJUSTMENT                                                                                       |
+| GET `/api/stock-adjustments/:id`       | Header, items, stale, movements, movementIds, audit before/after                                                                                          |
+| GET `/api/inventory/product-options`   | Hợp quyền stockAdjustments.manage; gồm SKU INACTIVE; không trả cost/price/balance                                                                         |
+| GET `/api/inventory/:productId`        | Nguồn expectedInventoryVersion khi kiểm đếm lại; không giữ chỗ                                                                                            |
+| GET `/api/operations/:operation/:key`  | Chỉ actor sở hữu còn quyền; trả HTTP/body đã commit                                                                                                       |
 
 `reason` trim 10–500, sourceReference trim ≤100 (bỏ trống chuẩn hóa `''`), 1–100 SKU không trùng.
 Count và inventory/document version là JSON integer Int32 0–2147483647; không ép chuỗi thành số.
@@ -61,13 +61,13 @@ Không trả stack hay lỗi MongoDB thô.
 
 ## Schema/index và transaction
 
-| Collection | Bổ sung/tái dùng |
-| --- | --- |
-| stock_documents | kind ADJUSTMENT, code ADJ-ObjectId unique; reason/source_reference, version, total_cost là giá trị biến động, actor/time |
-| stock_document_items | counted_quantity/base_on_hand/base_inventory_version Int32 không âm, counted_at Date server; validator snapshot đủ trường/delta=count−base; quantity_delta có dấu; Decimal128 cost; unique(document_id,product_id) |
-| stock_movements | ADJUSTMENT_POST:itemId khi delta≠0; source_type STOCK_ADJUST/source_id/code/document_item_id, delta(delta,0), before/after; event_key và (product_id,sequence) unique |
-| stock_document_events | CREATED/UPDATED/POSTED, before/after, actor/time/request_key; unique POSTED mỗi phiếu |
-| operation_requests | STOCK_ADJUST_CREATE/UPDATE/POST, actor/operation/client_key unique, hash chuẩn hóa gồm target/version, HTTP/body gốc |
+| Collection            | Bổ sung/tái dùng                                                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| stock_documents       | kind ADJUSTMENT, code ADJ-ObjectId unique; reason/source_reference, version, total_cost là giá trị biến động, actor/time                                                                                           |
+| stock_document_items  | counted_quantity/base_on_hand/base_inventory_version Int32 không âm, counted_at Date server; validator snapshot đủ trường/delta=count−base; quantity_delta có dấu; Decimal128 cost; unique(document_id,product_id) |
+| stock_movements       | ADJUSTMENT_POST:itemId khi delta≠0; source_type STOCK_ADJUST/source_id/code/document_item_id, delta(delta,0), before/after; event_key và (product_id,sequence) unique                                              |
+| stock_document_events | CREATED/UPDATED/POSTED, before/after, actor/time/request_key; unique POSTED mỗi phiếu                                                                                                                              |
+| operation_requests    | STOCK_ADJUST_CREATE/UPDATE/POST, actor/operation/client_key unique, hash chuẩn hóa gồm target/version, HTTP/body gốc                                                                                               |
 
 Không thay index/collection/env/dependency. Các trường snapshot là tùy chọn cho RECEIPT/ISSUE cũ;
 service ADJUSTMENT bắt buộc và kiểm lại đủ dữ liệu ở post. Không backfill count cho phiếu nhập/xuất.
@@ -98,12 +98,12 @@ không lộ cost. UI chỉ Admin mở liên kết nguồn; xem phiếu kiểm l�
 
 ## Truy vết kiểm thử và vận hành
 
-| AC / TC | Bằng chứng source |
-| --- | --- |
-| AC01, TC01–04 | stock-adjustments.integration-spec: snapshot server, signed delta, DTO/RBAC, reserved-only/receipt/fulfill stale, recount PATCH |
-| AC02, TC05–08 | count≥reserved, giảm về 0, delta0, Int32/cost/BSON, rollback dòng cuối/movement/audit/key, ledger oracle |
-| AC03, TC09–11 | Hai Node process: hai phiếu, POS reserve/post, same-key fanout, edit/post; replay create/update/post, lookup và POSTED bất biến |
-| AC03, TC12 | Source history, audit/snapshot; stock-adjustments.test.tsx: stale/recount, confirmation, double submit, unknown/replay/lookup404, routing/list |
+| AC / TC       | Bằng chứng source                                                                                                                              |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC01, TC01–04 | stock-adjustments.integration-spec: snapshot server, signed delta, DTO/RBAC, reserved-only/receipt/fulfill stale, recount PATCH                |
+| AC02, TC05–08 | count≥reserved, giảm về 0, delta0, Int32/cost/BSON, rollback dòng cuối/movement/audit/key, ledger oracle                                       |
+| AC03, TC09–11 | Hai Node process: hai phiếu, POS reserve/post, same-key fanout, edit/post; replay create/update/post, lookup và POSTED bất biến                |
+| AC03, TC12    | Source history, audit/snapshot; stock-adjustments.test.tsx: stale/recount, confirmation, double submit, unknown/replay/lookup404, routing/list |
 
 Integration dùng MongoMemoryReplSet 8.0.17, DB tạm gym_test_us39, Supertest và harness en05-app.cjs;
 build backend trước vì process dùng dist. POS/receipt/fulfill là endpoint thật, không mock tích hợp;

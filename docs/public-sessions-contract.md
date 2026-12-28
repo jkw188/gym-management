@@ -24,16 +24,16 @@ không enrollment/quota/payment/attendance.
 
 Prefix `/api`; route admin yêu cầu JWT và `publicSessions.manage`.
 
-| Route | Input / kết quả |
-| --- | --- |
-| GET `/admin/public-sessions` | fromDate, toDate, trainerId?, subjectCode?, status?, page=1, limit=20≤100; items/total/totalPages |
-| GET `/admin/public-sessions/:id` | Detail có version, createdAt/By, updatedAt/By, publishedAt?, cancelledAt/By?, cancellationReason? |
-| POST `/admin/public-sessions` | title, trainerId, subjectCode, location, startAt, endAt → 201 DRAFT/version0 |
-| PATCH `/admin/public-sessions/:id` | Đầy đủ field tạo + version → 200, version+1 |
-| POST `/admin/public-sessions/:id/publish` | version → 200 PUBLISHED, publishedAt, version+1 |
-| POST `/admin/public-sessions/:id/cancel` | version, reason → 200 CANCELLED, version+1 |
-| POST `/admin/public-sessions/preview` | Field tạo + sessionId? loại chính lớp → 200 startAt/endAt/conflictCodes; chỉ đọc, không giữ giờ |
-| GET `/public-session-subjects` | Public, taxonomy chung Admin/Guest |
+| Route                                     | Input / kết quả                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| GET `/admin/public-sessions`              | fromDate, toDate, trainerId?, subjectCode?, status?, page=1, limit=20≤100; items/total/totalPages |
+| GET `/admin/public-sessions/:id`          | Detail có version, createdAt/By, updatedAt/By, publishedAt?, cancelledAt/By?, cancellationReason? |
+| POST `/admin/public-sessions`             | title, trainerId, subjectCode, location, startAt, endAt → 201 DRAFT/version0                      |
+| PATCH `/admin/public-sessions/:id`        | Đầy đủ field tạo + version → 200, version+1                                                       |
+| POST `/admin/public-sessions/:id/publish` | version → 200 PUBLISHED, publishedAt, version+1                                                   |
+| POST `/admin/public-sessions/:id/cancel`  | version, reason → 200 CANCELLED, version+1                                                        |
+| POST `/admin/public-sessions/preview`     | Field tạo + sessionId? loại chính lớp → 200 startAt/endAt/conflictCodes; chỉ đọc, không giữ giờ   |
+| GET `/public-session-subjects`            | Public, taxonomy chung Admin/Guest                                                                |
 
 Writer dùng Idempotency-Key UUID v4; operation PUBLIC_SESSION_CREATE/UPDATE/
 PUBLISH/CANCEL. Scope actor+operation+key, hash payload trim/Date UTC/ObjectId
@@ -93,12 +93,12 @@ Chạy lại không đổi dữ liệu đã đủ. Admin kiểm lại OTHER trư
 
 ## Truy vết
 
-| AC / TC gốc | Kiểm thử |
-| --- | --- |
-| US-66-AC01 / TC01–04 | admin-public-sessions.integration-spec.ts: lifecycle, taxonomy, quyền/PT/account, input/minute/midnight, 45 phút trong/ngoài ca |
-| US-66-AC02 / TC05–08 | Integration BOOKED/COMPLETED/adjacency/update atomic/availability; EN-05 TC07/08: batch20/hai process/10 vòng, cancel giải phóng giờ |
-| US-66-AC03 / TC09–12 | Integration version/terminal/started/replay/privacy/audit rollback; EN-05 TC10 deactivate/publish/account lock |
-| US-66-AC03 / TC13 | admin-classes.test.tsx + classes.test.tsx: pending/empty/error, confirm, key recovery, filter/VN time/invalidation; mobile browser cần kiểm thủ công |
+| AC / TC gốc          | Kiểm thử                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| US-66-AC01 / TC01–04 | admin-public-sessions.integration-spec.ts: lifecycle, taxonomy, quyền/PT/account, input/minute/midnight, 45 phút trong/ngoài ca                      |
+| US-66-AC02 / TC05–08 | Integration BOOKED/COMPLETED/adjacency/update atomic/availability; EN-05 TC07/08: batch20/hai process/10 vòng, cancel giải phóng giờ                 |
+| US-66-AC03 / TC09–12 | Integration version/terminal/started/replay/privacy/audit rollback; EN-05 TC10 deactivate/publish/account lock                                       |
+| US-66-AC03 / TC13    | admin-classes.test.tsx + classes.test.tsx: pending/empty/error, confirm, key recovery, filter/VN time/invalidation; mobile browser cần kiểm thủ công |
 
 Không suy Done toàn bộ EN-05 từ US-66: EN-05 TC13 vẫn PARTIAL vì US20 self-service
 adapter chưa có. Metadata/hash/commit và DB evidence tại artifacts/en05-<runId>;

@@ -9,7 +9,7 @@ on:
         default: false
   pull_request:
   push:
-    branches: [main, develop, 'feature/jikang/sprint1']
+    branches: [main, develop, "feature/jikang/sprint1"]
 
 permissions:
   contents: read

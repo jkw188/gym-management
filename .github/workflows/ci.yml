@@ -3,7 +3,7 @@ name: EN-04 quality gate
 on:
   pull_request:
   push:
-    branches: [main, develop, 'feature/jikang/sprint1']
+    branches: [main, develop, "feature/jikang/sprint1"]
 
 permissions:
   contents: read

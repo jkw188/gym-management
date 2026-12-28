@@ -1,7 +1,7 @@
 // Tầng giao diện – gọi API (US-30 bước 3): PT tra cứu học viên của mình qua /api/me/trainees (chỉ GET).
 // Không gửi trainerId/accountId: server lấy PT từ phiên đăng nhập. Gọi backend qua apiClient (api/client.ts).
-import { apiClient } from '../../api/client';
-import type { PtBookingStatus } from '../pt-bookings/pt-bookings.api';
+import { apiClient } from "../../api/client";
+import type { PtBookingStatus } from "../pt-bookings/pt-bookings.api";
 
 // GET /api/me/trainees: một dòng học viên (US-30-F02).
 export interface TraineeListItem {
@@ -47,12 +47,12 @@ export interface TraineeBooking {
   completedAt?: string;
 }
 
-export type MembershipStoredStatus = 'ACTIVE' | 'SUPERSEDED' | 'CANCELLED';
+export type MembershipStoredStatus = "ACTIVE" | "SUPERSEDED" | "CANCELLED";
 
 // GET /api/me/trainees/:memberId/memberships: một gói liên quan, số liệu quota do server tính (US-30-F03).
 export interface TraineeMembership {
   id: string;
-  kind?: 'GYM' | 'PT';
+  kind?: "GYM" | "PT";
   storedStatus: MembershipStoredStatus;
   startDate: string;
   endDate: string;
@@ -69,16 +69,19 @@ export interface TraineeMembershipPage extends TraineePage<TraineeMembership> {
   asOf: string;
 }
 
-const memberPath = (memberId: string) => `/me/trainees/${encodeURIComponent(memberId)}`;
+const memberPath = (memberId: string) =>
+  `/me/trainees/${encodeURIComponent(memberId)}`;
 
 export const traineesApi = {
   // US-30-TC12: danh sách học viên; q gửi nguyên văn (server tìm literal), page bắt đầu từ 1.
   list(q: string, page: number, limit?: number) {
     const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    params.set('page', String(page));
-    if (limit !== undefined) params.set('limit', String(limit));
-    return apiClient.request<TraineeListPage>(`/me/trainees?${params.toString()}`);
+    if (q) params.set("q", q);
+    params.set("page", String(page));
+    if (limit !== undefined) params.set("limit", String(limit));
+    return apiClient.request<TraineeListPage>(
+      `/me/trainees?${params.toString()}`,
+    );
   },
 
   detail(memberId: string) {
@@ -87,10 +90,14 @@ export const traineesApi = {
 
   // Không gửi ngày → server mặc định tuần hiện tại từ thứ Hai (spec mục 2).
   bookings(memberId: string) {
-    return apiClient.request<TraineePage<TraineeBooking>>(`${memberPath(memberId)}/bookings`);
+    return apiClient.request<TraineePage<TraineeBooking>>(
+      `${memberPath(memberId)}/bookings`,
+    );
   },
 
   memberships(memberId: string) {
-    return apiClient.request<TraineeMembershipPage>(`${memberPath(memberId)}/memberships`);
+    return apiClient.request<TraineeMembershipPage>(
+      `${memberPath(memberId)}/memberships`,
+    );
   },
 };
