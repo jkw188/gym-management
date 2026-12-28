@@ -40,12 +40,7 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
     // enableTestCommands=1 để dùng failpoint giả lập DB lỗi (US-47-TC12).
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -63,34 +58,23 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
     notifications = app.get(NotificationsService);
     transactions = app.get(TransactionRunner);
-    control = await mongoose
-      .createConnection(mongo.getUri(), { runtimeAdapters: { os } })
-      .asPromise();
+    control = await mongoose.createConnection(mongo.getUri(), { runtimeAdapters: { os } }).asPromise();
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
       // Giữ roles và counter sequence (EN-03 cần counter global có sẵn).
-      if (
-        !["roles", "notification_counters"].includes(collection.collectionName)
-      )
-        await collection.deleteMany({});
+      if (!["roles", "notification_counters"].includes(collection.collectionName)) await collection.deleteMany({});
     }
   });
 
@@ -102,9 +86,7 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
   // Tắt failpoint rồi chờ kết nối của app dùng lại được (ping thành công) trước khi sang test sau.
   // Lưới an toàn: failOn dùng mã 1 nên driver không coi server mất, thường ping thành công ngay lần đầu.
   async function recoverDatabase() {
-    await control
-      .db!.admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await control.db!.admin().command({ configureFailPoint: "failCommand", mode: "off" });
     const deadline = Date.now() + 30000;
     for (;;) {
       try {
@@ -134,37 +116,20 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `09148000${String(phoneSeq).padStart(2, "0")}`;
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `US47 E2E ${phoneSeq}`,
-      passwordHash,
-    });
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
-    return {
-      accountId: account.id.toHexString(),
-      accessToken: response.body.accessToken as string,
-    };
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `US47 E2E ${phoneSeq}`, passwordHash });
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
+    return { accountId: account.id.toHexString(), accessToken: response.body.accessToken as string };
   }
 
   // Thông báo đi đúng đường thật của EN-03: lưu trong transaction của lệnh nghiệp vụ, KHÔNG có socket, KHÔNG chạy worker.
-  async function notifyReal(
-    recipients: string[],
-    content: { title?: string; body?: string } = {},
-  ) {
+  async function notifyReal(recipients: string[], content: { title?: string; body?: string } = {}) {
     const result = await transactions.run((session) =>
       notifications.persistBusinessEvent(
         session,
         {
           eventKey: `SERVICE_SALE_SETTLED:${new ObjectId().toHexString()}`,
           title: content.title ?? "Gói tập đã được kích hoạt",
-          body:
-            content.body ??
-            "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001",
+          body: content.body ?? "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001",
         },
         recipients,
       ),
@@ -172,82 +137,50 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
     return result.notificationId.toString();
   }
 
-  const get = (path: string, token: string) =>
-    http()
-      .get(`${base}${path}`)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${token}`);
-  const read = (id: string, token: string) =>
-    http()
-      .post(`${base}/${id}/read`)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${token}`)
-      .send({});
+  const get = (path: string, token: string) => http().get(`${base}${path}`).set("Origin", origin).set("Authorization", `Bearer ${token}`);
+  const read = (id: string, token: string) => http().post(`${base}/${id}/read`).set("Origin", origin).set("Authorization", `Bearer ${token}`).send({});
   const recipientOf = (notificationId: string, accountId: string) =>
     db()
       .collection("notification_recipients")
-      .findOne({
-        notification_id: new ObjectId(notificationId),
-        account_id: new ObjectId(accountId),
-      });
+      .findOne({ notification_id: new ObjectId(notificationId), account_id: new ObjectId(accountId) });
 
   // Đếm document của mọi collection để chắc không có ghi phát sinh (sale, payment, outbox, notification mới…).
   async function documentCounts() {
     const counts: Record<string, number> = {};
-    for (const collection of await db().collections())
-      counts[collection.collectionName] = await collection.countDocuments({});
+    for (const collection of await db().collections()) counts[collection.collectionName] = await collection.countDocuments({});
     return counts;
   }
 
   function expectServiceUnavailable(response: request.Response) {
     expect(response.status).toBe(503);
     // Spec US-47 chỉ quy định 503, chưa chốt mã lỗi (dự án đang có DATABASE_UNAVAILABLE và SERVICE_UNAVAILABLE).
-    expect(response.body).toMatchObject({
-      error: { code: expect.any(String), message: expect.any(String) },
-      requestId: expect.any(String),
-    });
+    expect(response.body).toMatchObject({ error: { code: expect.any(String), message: expect.any(String) }, requestId: expect.any(String) });
     expect(JSON.stringify(response.body)).not.toContain(dbErrorText);
-    expect(JSON.stringify(response.body)).not.toMatch(
-      /Mongo|failCommand|stack/i,
-    );
+    expect(JSON.stringify(response.body)).not.toMatch(/Mongo|failCommand|stack/i);
   }
 
   // Mã 1 (InternalError) là lỗi DB thường. Không dùng mã 91 (ShutdownInProgress): driver sẽ coi server đang tắt,
   // đánh dấu Unknown, tự retry lệnh đọc và transaction, chờ heartbeat tới 10 giây (giống EN-03-TC12 trước khi sửa).
-  async function failOn(
-    command: "update" | "aggregate" | "find",
-    collection: string,
-  ) {
-    await control.db!.admin().command({
-      configureFailPoint: "failCommand",
-      mode: "alwaysOn",
-      data: {
-        failCommands: [command],
-        namespace: `${databaseName}.${collection}`,
-        errorCode: 1,
-        errmsg: dbErrorText,
-      },
-    });
+  async function failOn(command: "update" | "aggregate" | "find", collection: string) {
+    await control
+      .db!.admin()
+      .command({
+        configureFailPoint: "failCommand",
+        mode: "alwaysOn",
+        data: { failCommands: [command], namespace: `${databaseName}.${collection}`, errorCode: 1, errmsg: dbErrorText },
+      });
   }
 
   // ---------- US-47-AC03: offline ----------
   it("US-47-TC09: thông báo phát sinh từ giao dịch thật, không socket/không worker, vẫn đọc được qua REST", async () => {
     const a = await member();
-    const id = await notifyReal([a.accountId], {
-      title: "Thanh toán thành công",
-    });
+    const id = await notifyReal([a.accountId], { title: "Thanh toán thành công" });
 
     const list = await get("", a.accessToken).expect(200);
-    expect(list.body.items.map((item: { id: string }) => item.id)).toEqual([
-      id,
-    ]);
+    expect(list.body.items.map((item: { id: string }) => item.id)).toEqual([id]);
     expect(list.body.unreadCount).toBe(1);
-    expect((await get(`/${id}`, a.accessToken).expect(200)).body).toMatchObject(
-      { id, title: "Thanh toán thành công" },
-    );
-    expect(
-      (await get("/unread-count", a.accessToken).expect(200)).body.unreadCount,
-    ).toBe(1);
+    expect((await get(`/${id}`, a.accessToken).expect(200)).body).toMatchObject({ id, title: "Thanh toán thành công" });
+    expect((await get("/unread-count", a.accessToken).expect(200)).body.unreadCount).toBe(1);
   });
 
   // ---------- US-47-AC02: delivered và read độc lập ----------
@@ -256,22 +189,15 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
     const id = await notifyReal([a.accountId]);
 
     await notifications.acknowledge(a.accountId, id);
-    const deliveredAt = (await recipientOf(id, a.accountId))!
-      .delivered_at as Date;
+    const deliveredAt = (await recipientOf(id, a.accountId))!.delivered_at as Date;
 
     const detail = (await get(`/${id}`, a.accessToken).expect(200)).body;
     expect(detail.deliveredAt).toBe(deliveredAt.toISOString());
     expect(detail.readAt ?? null).toBeNull();
-    expect(
-      (await get("/unread-count", a.accessToken).expect(200)).body.unreadCount,
-    ).toBe(1);
+    expect((await get("/unread-count", a.accessToken).expect(200)).body.unreadCount).toBe(1);
 
     await read(id, a.accessToken).expect(200);
-    expect(
-      (
-        (await recipientOf(id, a.accountId))!.delivered_at as Date
-      ).toISOString(),
-    ).toBe(deliveredAt.toISOString());
+    expect(((await recipientOf(id, a.accountId))!.delivered_at as Date).toISOString()).toBe(deliveredAt.toISOString());
   });
 
   // ---------- US-47-AC01/AC02: cách ly recipient ----------
@@ -282,17 +208,11 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
 
     const readA = await read(shared, a.accessToken).expect(200);
 
-    expect(
-      (await get(`/${shared}`, a.accessToken).expect(200)).body.readAt,
-    ).toBe(readA.body.readAt);
+    expect((await get(`/${shared}`, a.accessToken).expect(200)).body.readAt).toBe(readA.body.readAt);
     const detailB = (await get(`/${shared}`, b.accessToken).expect(200)).body;
     expect(detailB.readAt ?? null).toBeNull();
-    expect(
-      (await get("/unread-count", a.accessToken).expect(200)).body.unreadCount,
-    ).toBe(0);
-    expect(
-      (await get("/unread-count", b.accessToken).expect(200)).body.unreadCount,
-    ).toBe(1);
+    expect((await get("/unread-count", a.accessToken).expect(200)).body.unreadCount).toBe(0);
+    expect((await get("/unread-count", b.accessToken).expect(200)).body.unreadCount).toBe(1);
   });
 
   it("US-47-TC02: member A không xem/đánh dấu được thông báo chỉ gửi cho B, kể cả qua giao dịch thật", async () => {
@@ -332,12 +252,8 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
   // ---------- US-47-TC11: nội dung an toàn, nguồn đã mất ----------
   it("US-47-TC11: body chứa HTML/URL ngoài được trả nguyên văn dạng chữ (server không dựng HTML, không đổi nội dung)", async () => {
     const a = await member();
-    const body =
-      'Bấm <a href="https://evil.example/login">đây</a> <img src=x onerror=alert(1)> https://evil.example/pay';
-    const id = await notifyReal([a.accountId], {
-      title: "<b>Khuyến mãi</b>",
-      body,
-    });
+    const body = 'Bấm <a href="https://evil.example/login">đây</a> <img src=x onerror=alert(1)> https://evil.example/pay';
+    const id = await notifyReal([a.accountId], { title: "<b>Khuyến mãi</b>", body });
 
     const detail = (await get(`/${id}`, a.accessToken).expect(200)).body;
     expect(detail).toMatchObject({ title: "<b>Khuyến mãi</b>", body });
@@ -363,14 +279,9 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
       });
     await db()
       .collection("notification_recipients")
-      .insertOne({
-        notification_id: _id,
-        account_id: new ObjectId(a.accountId),
-      });
+      .insertOne({ notification_id: _id, account_id: new ObjectId(a.accountId) });
 
-    expect(
-      (await get(`/${_id.toHexString()}`, a.accessToken).expect(200)).body,
-    ).toMatchObject({ title: "Giao dịch cũ" });
+    expect((await get(`/${_id.toHexString()}`, a.accessToken).expect(200)).body).toMatchObject({ title: "Giao dịch cũ" });
     await read(_id.toHexString(), a.accessToken).expect(200);
   });
 
@@ -384,13 +295,9 @@ describe("US-47 bước 4: inbox đầu–cuối, cách ly recipient và lỗi D
 
     await recoverDatabase();
     expect((await recipientOf(id, a.accountId))!.read_at).toBeUndefined();
-    expect(
-      (await get("/unread-count", a.accessToken).expect(200)).body.unreadCount,
-    ).toBe(1);
+    expect((await get("/unread-count", a.accessToken).expect(200)).body.unreadCount).toBe(1);
     await read(id, a.accessToken).expect(200);
-    expect(
-      (await get("/unread-count", a.accessToken).expect(200)).body.unreadCount,
-    ).toBe(0);
+    expect((await get("/unread-count", a.accessToken).expect(200)).body.unreadCount).toBe(0);
   });
 
   it("US-47-TC12: DB lỗi khi đọc danh sách/đếm trả 503 an toàn, không trả số liệu giả", async () => {

@@ -29,10 +29,7 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -50,23 +47,16 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
     });
     // Khởi động app trước như test US-28 bước 1: app tạo collection/index của các module đã có, rồi mới chạy lệnh CLI.
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     // Chỉ xóa dữ liệu; xóa index booking_events để kiểm lệnh tự tạo lại (app đã tạo sẵn lúc khởi động).
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     await db()
       .collection("booking_events")
@@ -90,15 +80,8 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
       execFile(
         process.execPath,
         ["scripts/admin.cjs", "ensure-indexes"],
-        {
-          cwd: path.resolve(__dirname, ".."),
-          env: process.env,
-          encoding: "utf8",
-          timeout: 60000,
-          windowsHide: true,
-        },
-        (error, stdout, stderr) =>
-          resolve({ ok: !error, output: `${stdout}${stderr}` }),
+        { cwd: path.resolve(__dirname, ".."), env: process.env, encoding: "utf8", timeout: 60000, windowsHide: true },
+        (error, stdout, stderr) => resolve({ ok: !error, output: `${stdout}${stderr}` }),
       );
     });
   }
@@ -132,14 +115,7 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
     // US-14 đã khởi tạo version; suite này chỉ kiểm migration hoàn tất booking của US-64.
     await db()
       .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: used,
-        version: 0,
-      });
+      .insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: used, version: 0 });
     return { memberId, membershipId };
   }
 
@@ -194,11 +170,7 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
     it("US-64-C04: ensure-indexes tạo index unique booking_events (booking_id, completion_revision, action)", async () => {
       expect((await ensureIndexes()).ok).toBe(true);
       const indexes = await events().listIndexes().toArray();
-      const found = indexes.find(
-        (index) =>
-          JSON.stringify(index.key) ===
-          JSON.stringify({ booking_id: 1, completion_revision: 1, action: 1 }),
-      );
+      const found = indexes.find((index) => JSON.stringify(index.key) === JSON.stringify({ booking_id: 1, completion_revision: 1, action: 1 }));
       expect(found).toBeDefined();
       expect(found?.unique).toBe(true);
     });
@@ -207,31 +179,16 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
       expect((await ensureIndexes()).ok).toBe(true);
       const bookingId = new ObjectId();
       await events().insertOne(completeEventDoc(bookingId, 1));
-      await expect(
-        events().insertOne(completeEventDoc(bookingId, 1)),
-      ).rejects.toMatchObject({ code: 11000 });
-      await expect(
-        events().insertOne(completeEventDoc(bookingId, 2)),
-      ).resolves.toBeDefined();
+      await expect(events().insertOne(completeEventDoc(bookingId, 1))).rejects.toMatchObject({ code: 11000 });
+      await expect(events().insertOne(completeEventDoc(bookingId, 2))).resolves.toBeDefined();
     });
   });
 
   describe("US-64-C04/F02: backfill nguồn hoàn tất cho booking cũ", () => {
     it("US-64-C04: booking cũ BOOKED/CANCELLED thiếu completion_revision → 0, không thêm completion_membership_id", async () => {
       const { memberId, membershipId } = await insertPtMembership(10, 0);
-      const booked = await insertBooking(
-        memberId,
-        membershipId,
-        "08:00",
-        "09:00",
-      );
-      const cancelled = await insertBooking(
-        memberId,
-        membershipId,
-        "10:00",
-        "11:00",
-        { status: "CANCELLED" },
-      );
+      const booked = await insertBooking(memberId, membershipId, "08:00", "09:00");
+      const cancelled = await insertBooking(memberId, membershipId, "10:00", "11:00", { status: "CANCELLED" });
 
       expect((await ensureIndexes()).ok).toBe(true);
 
@@ -244,13 +201,7 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
 
     it("US-64-C04: booking cũ COMPLETED thiếu completion_revision → 1 và completion_membership_id = membership_id", async () => {
       const { memberId, membershipId } = await insertPtMembership(10, 1);
-      const completed = await insertBooking(
-        memberId,
-        membershipId,
-        "08:00",
-        "09:00",
-        { status: "COMPLETED", extra: { completed_at: at("09:10") } },
-      );
+      const completed = await insertBooking(memberId, membershipId, "08:00", "09:00", { status: "COMPLETED", extra: { completed_at: at("09:10") } });
 
       expect((await ensureIndexes()).ok).toBe(true);
 
@@ -262,42 +213,24 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
     it("US-64-C04: booking đã có completion_revision/completion_membership_id giữ nguyên", async () => {
       const { memberId, membershipId } = await insertPtMembership(10, 1);
       const otherMembership = new ObjectId();
-      const completed = await insertBooking(
-        memberId,
-        membershipId,
-        "08:00",
-        "09:00",
-        {
-          status: "COMPLETED",
-          extra: {
-            completed_at: at("09:10"),
-            completion_revision: 3,
-            completion_membership_id: otherMembership,
-          },
-        },
-      );
+      const completed = await insertBooking(memberId, membershipId, "08:00", "09:00", {
+        status: "COMPLETED",
+        extra: { completed_at: at("09:10"), completion_revision: 3, completion_membership_id: otherMembership },
+      });
 
       expect((await ensureIndexes()).ok).toBe(true);
 
       const doc = await bookings().findOne({ _id: completed });
       expect(Number(doc?.completion_revision)).toBe(3);
-      expect(String(doc?.completion_membership_id)).toBe(
-        String(otherMembership),
-      );
+      expect(String(doc?.completion_membership_id)).toBe(String(otherMembership));
     });
 
     it("US-64-C04: booking COMPLETED đã có completion_revision = 2 nhưng thiếu completion_membership_id → điền membership_id, revision vẫn 2", async () => {
       const { memberId, membershipId } = await insertPtMembership(10, 1);
-      const completed = await insertBooking(
-        memberId,
-        membershipId,
-        "08:00",
-        "09:00",
-        {
-          status: "COMPLETED",
-          extra: { completed_at: at("09:10"), completion_revision: 2 },
-        },
-      );
+      const completed = await insertBooking(memberId, membershipId, "08:00", "09:00", {
+        status: "COMPLETED",
+        extra: { completed_at: at("09:10"), completion_revision: 2 },
+      });
 
       expect((await ensureIndexes()).ok).toBe(true);
 
@@ -308,79 +241,39 @@ describe("US-64 bước 1: migration nguồn hoàn tất qua ensure-indexes", ()
 
     it("US-64-F02: migration không đổi sessions_used, status, membership_id, version; chạy lại lần hai không đổi thêm", async () => {
       const { memberId, membershipId } = await insertPtMembership(10, 2);
-      await insertBooking(memberId, membershipId, "08:00", "09:00", {
-        status: "COMPLETED",
-        extra: { completed_at: at("09:10") },
-      });
+      await insertBooking(memberId, membershipId, "08:00", "09:00", { status: "COMPLETED", extra: { completed_at: at("09:10") } });
       await insertBooking(memberId, membershipId, "10:00", "11:00");
-      const membershipBefore = await db()
-        .collection("memberships")
-        .findOne({ _id: membershipId });
-      const pick = (docs: Record<string, unknown>[]) =>
-        docs.map(({ _id, status, membership_id, version }) => ({
-          _id,
-          status,
-          membership_id,
-          version,
-        }));
-      const bookingsBefore = pick(
-        await bookings().find({}).sort({ _id: 1 }).toArray(),
-      );
+      const membershipBefore = await db().collection("memberships").findOne({ _id: membershipId });
+      const pick = (docs: Record<string, unknown>[]) => docs.map(({ _id, status, membership_id, version }) => ({ _id, status, membership_id, version }));
+      const bookingsBefore = pick(await bookings().find({}).sort({ _id: 1 }).toArray());
 
       expect((await ensureIndexes()).ok).toBe(true);
       const afterFirst = await bookings().find({}).sort({ _id: 1 }).toArray();
-      expect(
-        await db().collection("memberships").findOne({ _id: membershipId }),
-      ).toEqual(membershipBefore);
+      expect(await db().collection("memberships").findOne({ _id: membershipId })).toEqual(membershipBefore);
       expect(pick(afterFirst)).toEqual(bookingsBefore);
 
       expect((await ensureIndexes()).ok).toBe(true);
-      expect(await bookings().find({}).sort({ _id: 1 }).toArray()).toEqual(
-        afterFirst,
-      );
+      expect(await bookings().find({}).sort({ _id: 1 }).toArray()).toEqual(afterFirst);
     });
 
     it("US-64-F02: used + BOOKED > quota → SCHEDULE_DATA_INVALID, KHÔNG backfill booking nào, used giữ nguyên", async () => {
       const { memberId, membershipId } = await insertPtMembership(2, 2);
-      const booked = await insertBooking(
-        memberId,
-        membershipId,
-        "08:00",
-        "09:00",
-      );
-      const completed = await insertBooking(
-        memberId,
-        membershipId,
-        "10:00",
-        "11:00",
-        { status: "COMPLETED", extra: { completed_at: at("11:10") } },
-      );
+      const booked = await insertBooking(memberId, membershipId, "08:00", "09:00");
+      const completed = await insertBooking(memberId, membershipId, "10:00", "11:00", { status: "COMPLETED", extra: { completed_at: at("11:10") } });
       const before = {
         bookings: await bookings().find({}).sort({ _id: 1 }).toArray(),
-        memberships: await db()
-          .collection("memberships")
-          .find({})
-          .sort({ _id: 1 })
-          .toArray(),
+        memberships: await db().collection("memberships").find({}).sort({ _id: 1 }).toArray(),
       };
 
       const result = await ensureIndexes();
 
       expect(result.ok).toBe(false);
       expect(result.output).toContain("SCHEDULE_DATA_INVALID");
-      expect(
-        (await bookings().findOne({ _id: booked }))?.completion_revision,
-      ).toBeUndefined();
-      expect(
-        (await bookings().findOne({ _id: completed }))?.completion_revision,
-      ).toBeUndefined();
+      expect((await bookings().findOne({ _id: booked }))?.completion_revision).toBeUndefined();
+      expect((await bookings().findOne({ _id: completed }))?.completion_revision).toBeUndefined();
       expect({
         bookings: await bookings().find({}).sort({ _id: 1 }).toArray(),
-        memberships: await db()
-          .collection("memberships")
-          .find({})
-          .sort({ _id: 1 })
-          .toArray(),
+        memberships: await db().collection("memberships").find({}).sort({ _id: 1 }).toArray(),
       }).toEqual(before);
     });
   });

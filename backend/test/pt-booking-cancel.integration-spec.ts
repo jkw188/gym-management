@@ -38,15 +38,7 @@ const REASON = "Bận việc gia đình đột xuất";
 const MINUTE = 60 * 1000;
 
 type Role = "MEMBER" | "TRAINER" | "STAFF" | "ADMIN";
-type CancelInput = {
-  policy: "OWN" | "SUPPORT";
-  actorId: string;
-  actorRole: Role;
-  bookingId: string;
-  version: number;
-  reason?: string;
-  idempotencyKey: string;
-};
+type CancelInput = { policy: "OWN" | "SUPPORT"; actorId: string; actorRole: Role; bookingId: string; version: number; reason?: string; idempotencyKey: string };
 
 describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
   let mongo: MongoMemoryReplSet;
@@ -55,10 +47,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -76,33 +65,22 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // Khóa lịch global (lệnh ensure-indexes tạo trong môi trường thật) – để Builder dùng được nếu lấy khóa lịch.
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -115,16 +93,13 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
 
   const db = () => connection.db!;
   const http = () => request(app.getHttpServer());
-  const cancel = (input: CancelInput) =>
-    app.get(CancelBookingService).cancel(input);
+  const cancel = (input: CancelInput) => app.get(CancelBookingService).cancel(input);
 
   // ---------- Thời gian tính theo giờ thật lúc chạy test ----------
   // Mốc tròn phút cách hiện tại ÍT NHẤT `minutes` phút (dùng cho các ca còn dư hạn rõ ràng).
-  const minutesAhead = (minutes: number) =>
-    new Date(Math.ceil((Date.now() + minutes * MINUTE) / MINUTE) * MINUTE);
+  const minutesAhead = (minutes: number) => new Date(Math.ceil((Date.now() + minutes * MINUTE) / MINUTE) * MINUTE);
   // Mốc tròn phút đã qua ÍT NHẤT `minutes` phút.
-  const minutesAgo = (minutes: number) =>
-    new Date(Math.floor((Date.now() - minutes * MINUTE) / MINUTE) * MINUTE);
+  const minutesAgo = (minutes: number) => new Date(Math.floor((Date.now() - minutes * MINUTE) / MINUTE) * MINUTE);
 
   // ---------- Tài khoản ----------
   let phoneSeq = 0;
@@ -134,21 +109,12 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0913900${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     // accountId dạng chuỗi hex (giống id trong JWT) để truyền vào actorId.
     return { accountId: String(created.id), phone };
   }
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -191,19 +157,12 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
         created_by: staffId,
         updated_by: staffId,
       });
-    return {
-      accessToken: await loginAs(owner.phone),
-      memberId,
-      accountId: owner.accountId,
-    };
+    return { accessToken: await loginAs(owner.phone), memberId, accountId: owner.accountId };
   }
 
   // Một gói PT (thay US-14/22): plan → transaction → sale → membership. used mặc định 2 để thấy rõ "used không đổi".
   let saleSeq = 0;
-  async function insertPlan(
-    memberId: ObjectId,
-    options: { membershipStatus?: string; used?: number } = {},
-  ) {
+  async function insertPlan(memberId: ObjectId, options: { membershipStatus?: string; used?: number } = {}) {
     saleSeq += 1;
     const planId = new ObjectId();
     const transactionId = new ObjectId();
@@ -213,10 +172,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     const now = new Date();
     const money = Decimal128.fromString("3000000");
     const today = new Date(Date.now() + 7 * 60 * MINUTE);
-    const vnDay = (days: number) =>
-      new Date(today.getTime() + days * 24 * 60 * MINUTE)
-        .toISOString()
-        .slice(0, 10);
+    const vnDay = (days: number) => new Date(today.getTime() + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
     await db()
       .collection("plans")
       .insertOne({
@@ -278,13 +234,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
   }
 
   // Buổi PT có sẵn (đặt qua US-28 trước đó).
-  async function insertBooking(
-    memberId: ObjectId,
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    start: Date,
-    extra: Record<string, unknown> = {},
-  ) {
+  async function insertBooking(memberId: ObjectId, membershipId: ObjectId, trainerId: ObjectId, start: Date, extra: Record<string, unknown> = {}) {
     const id = new ObjectId();
     await db()
       .collection("pt_bookings")
@@ -314,22 +264,11 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     const me = await linkedMember();
     const membershipId = await insertPlan(me.memberId);
     const pt = await trainer();
-    const bookingId = await insertBooking(
-      me.memberId,
-      membershipId,
-      pt.trainerId,
-      start,
-      extra,
-    );
+    const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, start, extra);
     return { me, membershipId, pt, bookingId };
   }
 
-  const ownInput = (
-    me: { accountId: string },
-    bookingId: ObjectId,
-    version = 0,
-    reason: string | undefined = REASON,
-  ): CancelInput => ({
+  const ownInput = (me: { accountId: string }, bookingId: ObjectId, version = 0, reason: string | undefined = REASON): CancelInput => ({
     policy: "OWN",
     actorId: me.accountId,
     actorRole: "MEMBER",
@@ -338,13 +277,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     reason,
     idempotencyKey: randomUUID(),
   });
-  const supportInput = (
-    actor: { accountId: string },
-    role: Role,
-    bookingId: ObjectId,
-    version = 0,
-    reason: string | undefined = REASON,
-  ): CancelInput => ({
+  const supportInput = (actor: { accountId: string }, role: Role, bookingId: ObjectId, version = 0, reason: string | undefined = REASON): CancelInput => ({
     policy: "SUPPORT",
     actorId: actor.accountId,
     actorRole: role,
@@ -354,15 +287,10 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     idempotencyKey: randomUUID(),
   });
 
-  const bookingDoc = (id: ObjectId) =>
-    db().collection("pt_bookings").findOne({ _id: id });
+  const bookingDoc = (id: ObjectId) => db().collection("pt_bookings").findOne({ _id: id });
 
   // Chờ service ném lỗi và kiểm status/code của ApplicationError.
-  async function expectFail(
-    work: Promise<unknown>,
-    status: number,
-    code?: string,
-  ) {
+  async function expectFail(work: Promise<unknown>, status: number, code?: string) {
     const error = await work.then(
       () => null,
       (caught: unknown) => caught,
@@ -374,36 +302,24 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
   }
 
   // Lỗi thì booking phải giữ nguyên từng field như trước khi gọi.
-  async function expectUnchanged(
-    bookingId: ObjectId,
-    work: () => Promise<unknown>,
-  ) {
+  async function expectUnchanged(bookingId: ObjectId, work: () => Promise<unknown>) {
     const before = await bookingDoc(bookingId);
     await work();
     expect(await bookingDoc(bookingId)).toEqual(before);
   }
 
-  async function quotaOf(
-    user: { accessToken: string },
-    membershipId: ObjectId,
-  ) {
+  async function quotaOf(user: { accessToken: string }, membershipId: ObjectId) {
     const response = await http()
       .get(`/api/me/memberships/${membershipId.toHexString()}`)
       .set("Origin", origin)
       .set("Authorization", `Bearer ${user.accessToken}`)
       .expect(200);
-    const { sessionsUsed, sessionsReserved, sessionsAvailable } =
-      response.body as Record<string, number>;
+    const { sessionsUsed, sessionsReserved, sessionsAvailable } = response.body as Record<string, number>;
     return { sessionsUsed, sessionsReserved, sessionsAvailable };
   }
 
   // Booking đã CANCELLED đúng hợp đồng bước 1.
-  async function expectCancelled(
-    bookingId: ObjectId,
-    actorId: string,
-    reason: string,
-    version: number,
-  ) {
+  async function expectCancelled(bookingId: ObjectId, actorId: string, reason: string, version: number) {
     const saved = await bookingDoc(bookingId);
     expect(saved).not.toBeNull();
     expect(saved?.status).toBe("CANCELLED");
@@ -425,11 +341,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
 
       const result = await cancel(ownInput(me, bookingId));
 
-      expect(result).toMatchObject({
-        id: bookingId.toHexString(),
-        status: "CANCELLED",
-        version: 1,
-      });
+      expect(result).toMatchObject({ id: bookingId.toHexString(), status: "CANCELLED", version: 1 });
       const cancelledAt = new Date(result.cancelledAt).getTime();
       expect(cancelledAt).toBeGreaterThanOrEqual(startedAt - 1000);
       expect(cancelledAt).toBeLessThanOrEqual(Date.now() + 1000);
@@ -442,9 +354,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
       await cancel(ownInput(me, bookingId, 0, `   ${REASON}   `));
 
       const saved = await expectCancelled(bookingId, me.accountId, REASON, 1);
-      expect(saved.updated_at.getTime()).toBeGreaterThan(
-        before!.updated_at.getTime(),
-      );
+      expect(saved.updated_at.getTime()).toBeGreaterThan(before!.updated_at.getTime());
       expect(String(saved.member_id)).toBe(me.memberId.toHexString());
       expect(String(saved.membership_id)).toBe(membershipId.toHexString());
       expect(await db().collection("pt_bookings").countDocuments()).toBe(1);
@@ -453,70 +363,38 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     it("US-29-TC01: reserved giảm đúng 1, used không đổi; không sửa membership/sale/transaction, không tạo refund hay payment", async () => {
       const { me, membershipId, bookingId } = await ready(minutesAhead(180));
       const snapshot = async () =>
-        Promise.all(
-          [
-            "memberships",
-            "service_sales",
-            "transactions",
-            "payments",
-            "refunds",
-          ].map((name) => db().collection(name).find().toArray()),
-        );
+        Promise.all(["memberships", "service_sales", "transactions", "payments", "refunds"].map((name) => db().collection(name).find().toArray()));
       const quotaBefore = await quotaOf(me, membershipId);
       const dataBefore = await snapshot();
 
       await cancel(ownInput(me, bookingId));
 
       const quotaAfter = await quotaOf(me, membershipId);
-      expect(quotaAfter.sessionsReserved).toBe(
-        quotaBefore.sessionsReserved - 1,
-      );
+      expect(quotaAfter.sessionsReserved).toBe(quotaBefore.sessionsReserved - 1);
       expect(quotaAfter.sessionsUsed).toBe(quotaBefore.sessionsUsed);
-      expect(quotaAfter.sessionsAvailable).toBe(
-        quotaBefore.sessionsAvailable + 1,
-      );
+      expect(quotaAfter.sessionsAvailable).toBe(quotaBefore.sessionsAvailable + 1);
       expect(await snapshot()).toEqual(dataBefore);
     });
   });
 
   describe("US-29-TC02: còn dưới 2 giờ hoặc đã qua giờ → 409 theo giờ server", () => {
     it("US-29-TC02: còn 1 giờ 59 phút 59 giây → 409 CANCELLATION_WINDOW_CLOSED, booking giữ nguyên", async () => {
-      const { me, bookingId } = await ready(
-        new Date(Date.now() + 119 * MINUTE + 59 * 1000),
-      );
+      const { me, bookingId } = await ready(new Date(Date.now() + 119 * MINUTE + 59 * 1000));
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(
-          cancel(ownInput(me, bookingId)),
-          409,
-          "CANCELLATION_WINDOW_CLOSED",
-        ),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(ownInput(me, bookingId)), 409, "CANCELLATION_WINDOW_CLOSED"));
     });
 
     it("US-29-TC02: buổi đang diễn ra (bắt đầu 15 phút trước) → 409 CANCELLATION_WINDOW_CLOSED", async () => {
       const { me, bookingId } = await ready(minutesAgo(15));
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(
-          cancel(ownInput(me, bookingId)),
-          409,
-          "CANCELLATION_WINDOW_CLOSED",
-        ),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(ownInput(me, bookingId)), 409, "CANCELLATION_WINDOW_CLOSED"));
     });
 
     it("US-29-TC02: start đã qua (hôm qua) → 409 CANCELLATION_WINDOW_CLOSED, reserved và used không đổi", async () => {
       const { me, membershipId, bookingId } = await ready(minutesAgo(24 * 60));
       const quotaBefore = await quotaOf(me, membershipId);
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(
-          cancel(ownInput(me, bookingId)),
-          409,
-          "CANCELLATION_WINDOW_CLOSED",
-        ),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(ownInput(me, bookingId)), 409, "CANCELLATION_WINDOW_CLOSED"));
 
       expect(await quotaOf(me, membershipId)).toEqual(quotaBefore);
     });
@@ -527,16 +405,9 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
       const { me, bookingId } = await ready(minutesAhead(180));
       const other = await linkedMember("Hội viên Khác");
 
-      const error = await expectFail(
-        cancel(ownInput(other, bookingId)),
-        404,
-        "NOT_FOUND",
-      );
+      const error = await expectFail(cancel(ownInput(other, bookingId)), 404, "NOT_FOUND");
 
-      const text = JSON.stringify({
-        message: error.message,
-        details: error.details,
-      });
+      const text = JSON.stringify({ message: error.message, details: error.details });
       expect(text).not.toContain(me.memberId.toHexString());
       expect(text).not.toContain("Hội viên US29");
       expect(text).not.toContain("PT Lê Văn Cường");
@@ -551,10 +422,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
 
     it("US-29-TC03: PT của buổi đó gọi policy OWN → bị chặn 404/403, booking giữ nguyên", async () => {
       const { pt, bookingId } = await ready(minutesAhead(180));
-      const input: CancelInput = {
-        ...ownInput(pt, bookingId),
-        actorRole: "TRAINER",
-      };
+      const input: CancelInput = { ...ownInput(pt, bookingId), actorRole: "TRAINER" };
 
       await expectUnchanged(bookingId, async () => {
         const error = await cancel(input).then(
@@ -569,9 +437,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     it("US-29-TC03: PT gọi policy SUPPORT có lý do → 403, PT không được hủy thay học viên", async () => {
       const { pt, bookingId } = await ready(minutesAhead(180));
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(cancel(supportInput(pt, "TRAINER", bookingId)), 403),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(supportInput(pt, "TRAINER", bookingId)), 403));
     });
   });
 
@@ -582,16 +448,10 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
       const newMembershipId = await insertPlan(data.me.memberId);
       await db()
         .collection("memberships")
-        .updateOne(
-          { _id: data.membershipId },
-          { $set: { status: "SUPERSEDED" } },
-        );
+        .updateOne({ _id: data.membershipId }, { $set: { status: "SUPERSEDED" } });
       await db()
         .collection("pt_bookings")
-        .updateOne(
-          { _id: data.bookingId },
-          { $set: { membership_id: newMembershipId, version: 1 } },
-        );
+        .updateOne({ _id: data.bookingId }, { $set: { membership_id: newMembershipId, version: 1 } });
       return { ...data, newMembershipId };
     }
 
@@ -609,9 +469,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     it("US-29-TC04: client giữ version cũ (0) → 409 VERSION_CONFLICT, booking giữ nguyên để tải lại", async () => {
       const { me, bookingId } = await upgraded();
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(cancel(ownInput(me, bookingId, 0)), 409, "VERSION_CONFLICT"),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(ownInput(me, bookingId, 0)), 409, "VERSION_CONFLICT"));
     });
 
     it("US-29-TC04: gói của booking không còn ACTIVE (SUPERSEDED) → vẫn được hủy lịch của mình", async () => {
@@ -637,11 +495,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
 
       const result = await cancel(supportInput(staff, "STAFF", bookingId));
 
-      expect(result).toMatchObject({
-        id: bookingId.toHexString(),
-        status: "CANCELLED",
-        version: 1,
-      });
+      expect(result).toMatchObject({ id: bookingId.toHexString(), status: "CANCELLED", version: 1 });
       await expectCancelled(bookingId, staff.accountId, REASON, 1);
     });
 
@@ -664,9 +518,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
       await expectCancelled(bookingId, staff.accountId, REASON, 1);
       const quotaAfter = await quotaOf(me, membershipId);
       expect(quotaAfter.sessionsUsed).toBe(quotaBefore.sessionsUsed);
-      expect(quotaAfter.sessionsReserved).toBe(
-        quotaBefore.sessionsReserved - 1,
-      );
+      expect(quotaAfter.sessionsReserved).toBe(quotaBefore.sessionsReserved - 1);
     });
   });
 
@@ -678,30 +530,20 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
       ["reason 9 ký tự sau trim", "   123456789   "],
       ["reason 501 ký tự", "a".repeat(501)],
     ];
-    it.each(cases)(
-      "US-29-TC06: %s → 400 VALIDATION_ERROR, booking giữ nguyên",
-      async (_name, reason) => {
-        const { bookingId } = await ready(minutesAhead(30));
-        const staff = await account("STAFF", "Nhân viên Quầy");
-        // Ghi đè reason sau khi tạo input: truyền undefined vào tham số mặc định của supportInput sẽ bị thay bằng REASON hợp lệ.
-        const input: CancelInput = {
-          ...supportInput(staff, "STAFF", bookingId),
-          reason,
-        };
+    it.each(cases)("US-29-TC06: %s → 400 VALIDATION_ERROR, booking giữ nguyên", async (_name, reason) => {
+      const { bookingId } = await ready(minutesAhead(30));
+      const staff = await account("STAFF", "Nhân viên Quầy");
+      // Ghi đè reason sau khi tạo input: truyền undefined vào tham số mặc định của supportInput sẽ bị thay bằng REASON hợp lệ.
+      const input: CancelInput = { ...supportInput(staff, "STAFF", bookingId), reason };
 
-        await expectUnchanged(bookingId, () =>
-          expectFail(cancel(input), 400, "VALIDATION_ERROR"),
-        );
-      },
-    );
+      await expectUnchanged(bookingId, () => expectFail(cancel(input), 400, "VALIDATION_ERROR"));
+    });
 
     it("US-29-TC06: biên hợp lệ – reason đúng 10 ký tự sau trim được nhận và lưu bản đã trim", async () => {
       const { bookingId } = await ready(minutesAhead(30));
       const staff = await account("STAFF", "Nhân viên Quầy");
 
-      await cancel(
-        supportInput(staff, "STAFF", bookingId, 0, "  1234567890  "),
-      );
+      await cancel(supportInput(staff, "STAFF", bookingId, 0, "  1234567890  "));
 
       await expectCancelled(bookingId, staff.accountId, "1234567890", 1);
     });
@@ -718,9 +560,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
     it("US-29-TC06: MEMBER (kể cả chủ booking) gọi policy SUPPORT để vượt hạn 2 giờ → 403", async () => {
       const { me, bookingId } = await ready(minutesAhead(30));
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(cancel(supportInput(me, "MEMBER", bookingId)), 403),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(supportInput(me, "MEMBER", bookingId)), 403));
     });
 
     it("US-29-TC06: support gửi version cũ → 409 VERSION_CONFLICT, support không bỏ qua CAS", async () => {
@@ -730,13 +570,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
         .updateOne({ _id: bookingId }, { $set: { version: 3 } });
       const staff = await account("STAFF", "Nhân viên Quầy");
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(
-          cancel(supportInput(staff, "STAFF", bookingId, 2)),
-          409,
-          "VERSION_CONFLICT",
-        ),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(supportInput(staff, "STAFF", bookingId, 2)), 409, "VERSION_CONFLICT"));
     });
   });
 
@@ -745,42 +579,20 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
       const { me, bookingId } = await ready(minutesAhead(180));
       await cancel(ownInput(me, bookingId));
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(
-          cancel(ownInput(me, bookingId, 1, "Hủy thêm lần nữa cho chắc")),
-          409,
-          "INVALID_BOOKING_STATE",
-        ),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(ownInput(me, bookingId, 1, "Hủy thêm lần nữa cho chắc")), 409, "INVALID_BOOKING_STATE"));
     });
 
     it("US-29-TC07: booking COMPLETED, Staff hủy hỗ trợ → 409 INVALID_BOOKING_STATE, used và membership giữ nguyên", async () => {
       const me = await linkedMember();
       const membershipId = await insertPlan(me.memberId, { used: 3 });
       const pt = await trainer();
-      const bookingId = await insertBooking(
-        me.memberId,
-        membershipId,
-        pt.trainerId,
-        minutesAgo(24 * 60),
-        { status: "COMPLETED", version: 2 },
-      );
+      const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, minutesAgo(24 * 60), { status: "COMPLETED", version: 2 });
       const staff = await account("STAFF", "Nhân viên Quầy");
-      const membershipBefore = await db()
-        .collection("memberships")
-        .findOne({ _id: membershipId });
+      const membershipBefore = await db().collection("memberships").findOne({ _id: membershipId });
 
-      await expectUnchanged(bookingId, () =>
-        expectFail(
-          cancel(supportInput(staff, "STAFF", bookingId, 2)),
-          409,
-          "INVALID_BOOKING_STATE",
-        ),
-      );
+      await expectUnchanged(bookingId, () => expectFail(cancel(supportInput(staff, "STAFF", bookingId, 2)), 409, "INVALID_BOOKING_STATE"));
 
-      expect(
-        await db().collection("memberships").findOne({ _id: membershipId }),
-      ).toEqual(membershipBefore);
+      expect(await db().collection("memberships").findOne({ _id: membershipId })).toEqual(membershipBefore);
       expect(await db().collection("refunds").countDocuments()).toBe(0);
     });
   });
@@ -790,14 +602,7 @@ describe("US-29 bước 1: CancelBookingService hai policy own/support", () => {
       const { me, pt, bookingId } = await ready(minutesAhead(30));
       await db()
         .collection("accounts")
-        .updateMany(
-          {
-            _id: {
-              $in: [new ObjectId(me.accountId), new ObjectId(pt.accountId)],
-            },
-          },
-          { $set: { status: "LOCKED" } },
-        );
+        .updateMany({ _id: { $in: [new ObjectId(me.accountId), new ObjectId(pt.accountId)] } }, { $set: { status: "LOCKED" } });
       await db()
         .collection("trainers")
         .updateOne({ _id: pt.trainerId }, { $set: { status: "INACTIVE" } });

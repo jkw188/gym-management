@@ -22,17 +22,10 @@ export const PermissionSchema = new Schema<Permission>(
       default: function () {
         return this._id;
       },
-      validate: function (
-        this: Permission | Query<unknown, Permission>,
-        value: Types.ObjectId,
-      ) {
+      validate: function (this: Permission | Query<unknown, Permission>, value: Types.ObjectId) {
         if (this instanceof Query) {
           const update = this.getUpdate();
-          return (
-            !!update &&
-            !Array.isArray(update) &&
-            value.equals(update.$setOnInsert?._id ?? update.$set?._id)
-          );
+          return !!update && !Array.isArray(update) && value.equals(update.$setOnInsert?._id ?? update.$set?._id);
         }
         return value.equals(this._id);
       },
@@ -42,23 +35,11 @@ export const PermissionSchema = new Schema<Permission>(
   },
   { collection: "permissions", id: false, versionKey: false, strict: "throw" },
 );
-PermissionSchema.index(
-  { id: 1 },
-  { unique: true, name: "permissions_id_unique" },
-);
-PermissionSchema.index(
-  { code: 1 },
-  { unique: true, name: "permissions_code_unique" },
-);
+PermissionSchema.index({ id: 1 }, { unique: true, name: "permissions_id_unique" });
+PermissionSchema.index({ code: 1 }, { unique: true, name: "permissions_code_unique" });
 
 export const RolePermissionSchema = new Schema<RolePermission>(
-  {
-    role_id: { type: Schema.Types.ObjectId, required: true },
-    permission_id: { type: Schema.Types.ObjectId, required: true },
-  },
+  { role_id: { type: Schema.Types.ObjectId, required: true }, permission_id: { type: Schema.Types.ObjectId, required: true } },
   { collection: "role_permissions", versionKey: false, strict: "throw" },
 );
-RolePermissionSchema.index(
-  { role_id: 1, permission_id: 1 },
-  { unique: true, name: "role_permissions_pair_unique" },
-);
+RolePermissionSchema.index({ role_id: 1, permission_id: 1 }, { unique: true, name: "role_permissions_pair_unique" });

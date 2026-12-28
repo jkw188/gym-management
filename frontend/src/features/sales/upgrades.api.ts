@@ -27,12 +27,7 @@ export interface UpgradeQuote {
   targetPlanVersion: number;
   policyVersion: number;
   targetListPrice: string;
-  quotaSummary: {
-    used: number;
-    reserved: number;
-    requiredSessions: number;
-    targetSessions: number;
-  };
+  quotaSummary: { used: number; reserved: number; requiredSessions: number; targetSessions: number };
 }
 export interface UpgradePreview extends UpgradeQuote {
   canProceed: boolean;
@@ -65,9 +60,7 @@ export interface UpgradeTargets {
 }
 export const upgradesApi = {
   targets: (memberId: string, sourceMembershipId: string) =>
-    apiClient.request<UpgradeTargets>(
-      `/service-upgrades/targets?${new URLSearchParams({ memberId, sourceMembershipId })}`,
-    ),
+    apiClient.request<UpgradeTargets>(`/service-upgrades/targets?${new URLSearchParams({ memberId, sourceMembershipId })}`),
   preview: (input: UpgradeInput) =>
     apiClient.request<UpgradePreview>("/service-upgrades/preview", {
       method: "POST",
@@ -80,10 +73,5 @@ export const upgradesApi = {
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
       body: JSON.stringify(input),
     }),
-  operation: (key: string) =>
-    apiClient.request<{
-      status: "COMMITTED";
-      responseStatus: number;
-      responseBody: SaleDetail;
-    }>(`/operations/SALE_UPGRADE/${key}`),
+  operation: (key: string) => apiClient.request<{ status: "COMMITTED"; responseStatus: number; responseBody: SaleDetail }>(`/operations/SALE_UPGRADE/${key}`),
 };

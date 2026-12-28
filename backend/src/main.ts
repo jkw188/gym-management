@@ -14,11 +14,7 @@ import { EnvironmentCheck } from './infrastructure/environment/environment-check
 
 // Tạo ứng dụng, áp cấu hình, kiểm tra điều kiện rồi mở cổng nhận request.
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    logger: false,
-    abortOnError: false,
-    bodyParser: false,
-  });
+  const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
   const config = app.get(ConfigService);
   configureHttp(app);
   app.enableShutdownHooks();
@@ -43,24 +39,14 @@ async function bootstrap() {
   app.get(RemindersWorker).start();
   // US-68 bước 7: worker đối soát QUERYDR (không làm gì khi VNPAY chưa cấu hình).
   app.get(VnpayReconcileWorker).start();
-  console.info(
-    JSON.stringify({
-      timestamp: new Date().toISOString(),
-      code: "APPLICATION_STARTED",
-      host,
-      port,
-    }),
-  );
+  console.info(JSON.stringify({ timestamp: new Date().toISOString(), code: "APPLICATION_STARTED", host, port }));
 }
 void bootstrap().catch((error: unknown) => {
   console.error(
     JSON.stringify({
       timestamp: new Date().toISOString(),
       code: "STARTUP_FAILED",
-      message:
-        error instanceof ConfigurationError
-          ? error.message
-          : "Startup failed; check database availability and run npm run ensure-indexes",
+      message: error instanceof ConfigurationError ? error.message : "Startup failed; check database availability and run npm run ensure-indexes",
     }),
   );
   process.exitCode = 1;

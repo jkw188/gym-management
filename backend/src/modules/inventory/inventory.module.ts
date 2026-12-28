@@ -10,17 +10,8 @@ import { InventoryController, StockMovementsController } from './inventory.contr
 import { InventoryQueryService } from './inventory-query.service';
 
 @Module({
-  imports: [
-    TransactionModule,
-    MongooseModule.forFeature([
-      { name: "StockMovement", schema: StockMovementSchema },
-    ]),
-  ],
-  controllers: [
-    ProductOptionsController,
-    InventoryController,
-    StockMovementsController,
-  ],
+  imports: [TransactionModule, MongooseModule.forFeature([{ name: "StockMovement", schema: StockMovementSchema }])],
+  controllers: [ProductOptionsController, InventoryController, StockMovementsController],
   providers: [InventoryWriter, ProductOptionsService, InventoryQueryService],
   exports: [InventoryWriter],
 })

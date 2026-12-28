@@ -49,11 +49,7 @@ const SERVER_IP = "127.0.0.1";
 export class VnpayQuerydrClient {
   // Trả GatewayReceipt khi cổng tra cứu được giao dịch và phản hồi đúng chữ ký, đúng merchant, đúng attempt.
   // Mọi trường hợp khác (lỗi mạng, timeout, sai chữ ký, mã 91 không tìm thấy, 99…) → null = CHƯA BIẾT, không phải thất bại.
-  async query(
-    vnpay: VnpayConfig,
-    attempt: PaymentAttempt,
-    now: Date,
-  ): Promise<GatewayReceipt | null> {
+  async query(vnpay: VnpayConfig, attempt: PaymentAttempt, now: Date): Promise<GatewayReceipt | null> {
     // US-68-TC16: TxnRef = merchant_ref; TransactionDate = vnp_CreateDate đã gửi lúc tạo URL; CreateDate = giờ server GMT+7.
     const request: Record<string, string> = {
       vnp_RequestId: randomBytes(16).toString("hex"), // 32 ký tự chữ số hex, mỗi lần một mã
@@ -66,14 +62,12 @@ export class VnpayQuerydrClient {
       vnp_CreateDate: formatVnpayDate(now),
       vnp_IpAddr: SERVER_IP,
     };
-    request.vnp_SecureHash = apiChecksum(
-      REQUEST_HASH_FIELDS,
-      request,
-      vnpay.hashSecret,
-    );
+    // Ký yêu cầu bằng khóa bí mật để VNPAY biết đúng là mình gửi.
+    request.vnp_SecureHash = apiChecksum(REQUEST_HASH_FIELDS, request, vnpay.hashSecret);
 
     let body: unknown;
     try {
+      // Gửi đi và chờ tối đa 10 giây; mã HTTP không phải 2xx thì coi như chưa biết kết quả.
       const response = await fetch(vnpay.apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -89,19 +83,9 @@ export class VnpayQuerydrClient {
     const fields = toStringFields(body);
     if (!fields) return null;
     // US-68-TC17: phản hồi sai chữ ký thì không tin, kể cả khi báo thành công.
-    if (
-      !sameHash(
-        apiChecksum(RESPONSE_HASH_FIELDS, fields, vnpay.hashSecret),
-        fields.vnp_SecureHash ?? "",
-      )
-    )
-      return null;
+    if (!sameHash(apiChecksum(RESPONSE_HASH_FIELDS, fields, vnpay.hashSecret), fields.vnp_SecureHash ?? "")) return null;
     // Phải đúng merchant và đúng attempt đã hỏi.
-    if (
-      fields.vnp_TmnCode !== vnpay.tmnCode ||
-      fields.vnp_TxnRef !== attempt.merchant_ref
-    )
-      return null;
+    if (fields.vnp_TmnCode !== vnpay.tmnCode || fields.vnp_TxnRef !== attempt.merchant_ref) return null;
     // vnp_ResponseCode của QUERYDR là kết quả TRA CỨU: chỉ 00 mới có thông tin giao dịch (91 không tìm thấy, 99 lỗi…).
     if (fields.vnp_ResponseCode !== "00") return null;
     return toGatewayReceipt(fields, "QUERYDR");

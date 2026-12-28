@@ -9,13 +9,7 @@ import { RemindersService } from './reminders.service';
 import { RemindersWorker } from './reminders.worker';
 
 @Module({
-  imports: [
-    TransactionModule,
-    NotificationsModule,
-    MongooseModule.forFeature([
-      { name: "ReminderOccurrence", schema: ReminderOccurrenceSchema },
-    ]),
-  ],
+  imports: [TransactionModule, NotificationsModule, MongooseModule.forFeature([{ name: "ReminderOccurrence", schema: ReminderOccurrenceSchema }])],
   providers: [RemindersRepository, RemindersService, RemindersWorker],
 })
 export class RemindersModule {}

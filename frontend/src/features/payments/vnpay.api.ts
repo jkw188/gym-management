@@ -12,8 +12,7 @@ export interface VnpayAttemptCreated {
 // 200 của GET /me/payment-attempts/:id – chỉ field hợp đồng, không có dữ liệu cổng/ngân hàng.
 export interface VnpayAttemptView {
   attemptId: string;
-  status:
-    "CREATED" | "PENDING" | "UNKNOWN" | "SUCCEEDED" | "FAILED" | "EXPIRED";
+  status: "CREATED" | "PENDING" | "UNKNOWN" | "SUCCEEDED" | "FAILED" | "EXPIRED";
   transactionStatus: string;
   applicationState: "APPLIED" | "UNAPPLIED" | "NONE";
   refundState?: string;
@@ -34,12 +33,7 @@ export interface ReconciliationItem {
   nextReconcileAt: string | null;
   expiresAt: string;
   expectedAmount: string;
-  openCases: {
-    caseId: string;
-    cause: string;
-    paymentId: string | null;
-    createdAt: string;
-  }[];
+  openCases: { caseId: string; cause: string; paymentId: string | null; createdAt: string }[];
 }
 export interface ReconciliationQueue {
   items: ReconciliationItem[];
@@ -47,13 +41,7 @@ export interface ReconciliationQueue {
 }
 export interface ReconciliationResult {
   attemptId: string;
-  result:
-    | "CONFIRMED"
-    | "ALREADY_CONFIRMED"
-    | "NOT_FOUND"
-    | "INVALID_AMOUNT"
-    | "RECORDED"
-    | "NO_ANSWER";
+  result: "CONFIRMED" | "ALREADY_CONFIRMED" | "NOT_FOUND" | "INVALID_AMOUNT" | "RECORDED" | "NO_ANSWER";
   status: VnpayAttemptView["status"];
   reconciliationState: string;
 }
@@ -62,45 +50,26 @@ export interface ReconciliationResult {
 function postWithKey<T>(path: string, body: unknown, idempotencyKey: string) {
   return apiClient.request<T>(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Idempotency-Key": idempotencyKey,
-    },
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
     body: JSON.stringify(body),
   });
 }
 
 export const vnpayApi = {
   // US-68-TC01: body CHỈ {version}; số tiền, returnUrl do server quyết định.
-  createAttempt(
-    transactionId: string,
-    version: number,
-    idempotencyKey: string,
-  ) {
-    return postWithKey<VnpayAttemptCreated>(
-      `/me/transactions/${encodeURIComponent(transactionId)}/vnpay-attempts`,
-      { version },
-      idempotencyKey,
-    );
+  createAttempt(transactionId: string, version: number, idempotencyKey: string) {
+    return postWithKey<VnpayAttemptCreated>(`/me/transactions/${encodeURIComponent(transactionId)}/vnpay-attempts`, { version }, idempotencyKey);
   },
   // US-68-TC05: trạng thái lần thanh toán của chính mình.
   attempt(attemptId: string) {
-    return apiClient.request<VnpayAttemptView>(
-      `/me/payment-attempts/${encodeURIComponent(attemptId)}`,
-    );
+    return apiClient.request<VnpayAttemptView>(`/me/payment-attempts/${encodeURIComponent(attemptId)}`);
   },
   // US-68-TC18: hàng đợi đối soát của Staff/Admin.
   reconciliationQueue() {
-    return apiClient.request<ReconciliationQueue>(
-      "/payment-attempts?reconciliation=open",
-    );
+    return apiClient.request<ReconciliationQueue>("/payment-attempts?reconciliation=open");
   },
   // US-68-TC16: Staff đối soát QUERYDR một attempt; body rỗng + Idempotency-Key.
   reconcile(attemptId: string, idempotencyKey: string) {
-    return postWithKey<ReconciliationResult>(
-      `/payment-attempts/${encodeURIComponent(attemptId)}/reconcile`,
-      {},
-      idempotencyKey,
-    );
+    return postWithKey<ReconciliationResult>(`/payment-attempts/${encodeURIComponent(attemptId)}/reconcile`, {}, idempotencyKey);
   },
 };

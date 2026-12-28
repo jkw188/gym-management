@@ -32,17 +32,12 @@ export function BookingCorrectionForm({
     };
   }, []);
 
-  const quotaKnown =
-    booking?.quotaSource.sessionsUsed != null &&
-    booking.quotaSource.sessionsQuota != null;
-  const eligible =
-    quotaKnown && Number.isSafeInteger(booking.version) && booking.version >= 0;
+  const quotaKnown = booking?.quotaSource.sessionsUsed != null && booking.quotaSource.sessionsQuota != null;
+  const eligible = quotaKnown && Number.isSafeInteger(booking.version) && booking.version >= 0;
   const availableAction: BookingCorrectionAction | undefined =
     eligible && booking.status === "COMPLETED"
       ? "REOPEN"
-      : eligible &&
-          booking.status === "BOOKED" &&
-          Date.parse(booking.endAt) <= Date.now()
+      : eligible && booking.status === "BOOKED" && Date.parse(booking.endAt) <= Date.now()
         ? "COMPLETE"
         : undefined;
 
@@ -62,23 +57,12 @@ export function BookingCorrectionForm({
       onLock(false);
       setAction(undefined);
       setReason("");
-      setSuccess(
-        next.body.action === "COMPLETE"
-          ? "Đã xác nhận hỗ trợ buổi PT."
-          : "Đã rút xác nhận buổi PT.",
-      );
+      setSuccess(next.body.action === "COMPLETE" ? "Đã xác nhận hỗ trợ buổi PT." : "Đã rút xác nhận buổi PT.");
       onRefresh();
     } catch (cause) {
       if (!active.current) return;
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Chưa thể xử lý xác nhận buổi PT.";
-      const uncertain =
-        lookup ||
-        !(cause instanceof ApiError) ||
-        !cause.status ||
-        cause.status >= 500;
+      const message = cause instanceof Error ? cause.message : "Chưa thể xử lý xác nhận buổi PT.";
+      const uncertain = lookup || !(cause instanceof ApiError) || !cause.status || cause.status >= 500;
       setError(message);
       if (!uncertain) {
         setCommand(undefined);
@@ -94,18 +78,8 @@ export function BookingCorrectionForm({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (
-      !booking ||
-      !action ||
-      action !== availableAction ||
-      command ||
-      !isValidCancelReason(reason)
-    )
-      return;
-    void execute({
-      key: crypto.randomUUID(),
-      body: { action, version: booking.version, reason: reason.trim() },
-    });
+    if (!booking || !action || action !== availableAction || command || !isValidCancelReason(reason)) return;
+    void execute({ key: crypto.randomUUID(), body: { action, version: booking.version, reason: reason.trim() } });
   }
 
   return (
@@ -121,11 +95,7 @@ export function BookingCorrectionForm({
       )}
       {command ? (
         <div>
-          <p role="status">
-            {busy
-              ? "Đang xử lý yêu cầu…"
-              : "Chưa xác định kết quả. Tra cứu hoặc gửi lại cùng yêu cầu và khóa."}
-          </p>
+          <p role="status">{busy ? "Đang xử lý yêu cầu…" : "Chưa xác định kết quả. Tra cứu hoặc gửi lại cùng yêu cầu và khóa."}</p>
           {!busy && (
             <>
               <button type="button" onClick={() => void execute(command, true)}>
@@ -148,18 +118,10 @@ export function BookingCorrectionForm({
             </p>
             <label>
               Lý do hiệu chỉnh
-              <textarea
-                required
-                minLength={10}
-                maxLength={500}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-              />
+              <textarea required minLength={10} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
             </label>
             <button type="submit" disabled={!isValidCancelReason(reason)}>
-              {action === "COMPLETE"
-                ? "Lưu xác nhận hỗ trợ"
-                : "Lưu rút xác nhận"}
+              {action === "COMPLETE" ? "Lưu xác nhận hỗ trợ" : "Lưu rút xác nhận"}
             </button>
             <button type="button" onClick={() => setAction(undefined)}>
               Đóng hiệu chỉnh
@@ -175,9 +137,7 @@ export function BookingCorrectionForm({
               setSuccess("");
             }}
           >
-            {availableAction === "COMPLETE"
-              ? "Xác nhận hỗ trợ buổi PT"
-              : "Rút xác nhận buổi PT"}
+            {availableAction === "COMPLETE" ? "Xác nhận hỗ trợ buổi PT" : "Rút xác nhận buổi PT"}
           </button>
         ))
       )}

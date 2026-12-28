@@ -19,17 +19,7 @@ const databaseName = "gym_management_test_us13_catalog";
 const password = "MậtKhẩuUS-13-123";
 
 // Đúng 9 field của PublicPlanDto theo US-13-F02.
-const PUBLIC_FIELDS = [
-  "benefits",
-  "code",
-  "durationDays",
-  "id",
-  "kind",
-  "name",
-  "price",
-  "sessionsQuota",
-  "version",
-];
+const PUBLIC_FIELDS = ["benefits", "code", "durationDays", "id", "kind", "name", "price", "sessionsQuota", "version"];
 
 type PlanInput = {
   code: string;
@@ -51,10 +41,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -72,11 +59,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
@@ -86,8 +69,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Chỉ xóa dữ liệu, giữ index.
-    for (const collection of await connection.db!.collections())
-      await collection.deleteMany({});
+    for (const collection of await connection.db!.collections()) await collection.deleteMany({});
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -105,55 +87,40 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     const kind = input.kind ?? "GYM";
     const adminId = new ObjectId();
     const planId = new ObjectId();
-    const result = await connection.db!.collection("plans").insertOne({
-      _id: planId,
-      id: planId,
-      code: input.code,
-      name: input.name,
-      kind,
-      duration_days: input.durationDays ?? 30,
-      session_quota: input.sessionsQuota ?? (kind === "PT" ? 10 : 0),
-      price: Decimal128.fromString(input.price ?? "500000"),
-      benefits: input.benefits ?? "Tập không giới hạn giờ hành chính",
-      status: input.status ?? "ACTIVE",
-      version: new Int32(input.version ?? 0),
-      guard_revision: Long.fromNumber(7),
-      created_at: now,
-      updated_at: now,
-      created_by: adminId,
-      updated_by: adminId,
-    });
+    const result = await connection
+      .db!.collection("plans")
+      .insertOne({
+        _id: planId,
+        id: planId,
+        code: input.code,
+        name: input.name,
+        kind,
+        duration_days: input.durationDays ?? 30,
+        session_quota: input.sessionsQuota ?? (kind === "PT" ? 10 : 0),
+        price: Decimal128.fromString(input.price ?? "500000"),
+        benefits: input.benefits ?? "Tập không giới hạn giờ hành chính",
+        status: input.status ?? "ACTIVE",
+        version: new Int32(input.version ?? 0),
+        guard_revision: Long.fromNumber(7),
+        created_at: now,
+        updated_at: now,
+        created_by: adminId,
+        updated_by: adminId,
+      });
     return result.insertedId.toHexString();
   }
 
-  const listPlans = (query: Record<string, string> = {}) =>
-    request(app.getHttpServer())
-      .get("/api/catalog/plans")
-      .query(query)
-      .set("Origin", origin);
-  const getPlan = (id: string) =>
-    request(app.getHttpServer())
-      .get(`/api/catalog/plans/${id}`)
-      .set("Origin", origin);
-  const codesOf = (body: { items: Array<{ code: string }> }) =>
-    body.items.map((item) => item.code);
+  const listPlans = (query: Record<string, string> = {}) => request(app.getHttpServer()).get("/api/catalog/plans").query(query).set("Origin", origin);
+  const getPlan = (id: string) => request(app.getHttpServer()).get(`/api/catalog/plans/${id}`).set("Origin", origin);
+  const codesOf = (body: { items: Array<{ code: string }> }) => body.items.map((item) => item.code);
 
   // Tạo tài khoản và đăng nhập thật để lấy access token (dùng cho ca Member).
   async function loginAs(code: RoleCode, phone: string): Promise<string> {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(code, code);
     const passwordHash = await app.get(PasswordService).hash(password);
-    await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `US13 ${code}`,
-      passwordHash,
-    });
-    const login = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `US13 ${code}`, passwordHash });
+    const login = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return login.body.accessToken as string;
   }
 
@@ -179,12 +146,8 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     const id = await insertPlan({ code: "GYM1M", name: "Gym 1 tháng" });
     const token = await loginAs("MEMBER", "0913000001");
 
-    const list = await listPlans()
-      .set("Authorization", `Bearer ${token}`)
-      .expect(200);
-    const detail = await getPlan(id)
-      .set("Authorization", `Bearer ${token}`)
-      .expect(200);
+    const list = await listPlans().set("Authorization", `Bearer ${token}`).expect(200);
+    const detail = await getPlan(id).set("Authorization", `Bearer ${token}`).expect(200);
 
     expect(codesOf(list.body)).toEqual(["GYM1M"]);
     expect(detail.body.id).toBe(id);
@@ -192,11 +155,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
 
   // ---------- US-13-TC02: ID gói INACTIVE và ID không tồn tại cùng 404 ----------
   it("US-13-TC02: chi tiết gói INACTIVE trả 404 PLAN_NOT_FOUND", async () => {
-    const id = await insertPlan({
-      code: "OLD1M",
-      name: "Gói cũ",
-      status: "INACTIVE",
-    });
+    const id = await insertPlan({ code: "OLD1M", name: "Gói cũ", status: "INACTIVE" });
 
     const res = await getPlan(id).expect(404);
 
@@ -205,11 +164,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   });
 
   it("US-13-TC02: ID hợp lệ nhưng không tồn tại trả 404 PLAN_NOT_FOUND giống hệt gói INACTIVE", async () => {
-    const inactiveId = await insertPlan({
-      code: "OLD1M",
-      name: "Gói cũ",
-      status: "INACTIVE",
-    });
+    const inactiveId = await insertPlan({ code: "OLD1M", name: "Gói cũ", status: "INACTIVE" });
 
     const inactive = await getPlan(inactiveId).expect(404);
     const missing = await getPlan(new ObjectId().toHexString()).expect(404);
@@ -273,67 +228,27 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     expect(res.body.items[0].price).toBe("500000");
     expect(res.body.items[0].id).toMatch(/^[0-9a-f]{24}$/);
     const text = JSON.stringify(res.body);
-    for (const internal of [
-      "status",
-      "guard_revision",
-      "guardRevision",
-      "created_by",
-      "createdBy",
-      "updated_by",
-      "updatedBy",
-      "_id",
-    ]) {
+    for (const internal of ["status", "guard_revision", "guardRevision", "created_by", "createdBy", "updated_by", "updatedBy", "_id"]) {
       expect(text).not.toContain(`"${internal}"`);
     }
   });
 
   it("US-13-TC04: gói GYM có sessionsQuota 0, gói PT có số buổi", async () => {
     await insertPlan({ code: "GYM1M", name: "Gym 1 tháng", kind: "GYM" });
-    await insertPlan({
-      code: "PT10",
-      name: "PT 10 buổi",
-      kind: "PT",
-      sessionsQuota: 10,
-    });
+    await insertPlan({ code: "PT10", name: "PT 10 buổi", kind: "PT", sessionsQuota: 10 });
 
     const res = await listPlans().expect(200);
-    const byCode = Object.fromEntries(
-      res.body.items.map((item: { code: string; sessionsQuota: number }) => [
-        item.code,
-        item.sessionsQuota,
-      ]),
-    );
+    const byCode = Object.fromEntries(res.body.items.map((item: { code: string; sessionsQuota: number }) => [item.code, item.sessionsQuota]));
 
     expect(byCode).toEqual({ GYM1M: 0, PT10: 10 });
   });
 
   // ---------- US-13-TC05: lọc GYM/PT, min/max giá và từ khóa ----------
   async function seedFilterPlans() {
-    await insertPlan({
-      code: "GYM1M",
-      name: "Gym Basic",
-      kind: "GYM",
-      price: "500000",
-    });
-    await insertPlan({
-      code: "GYM12M",
-      name: "Gym Premium",
-      kind: "GYM",
-      price: "5000000",
-    });
-    await insertPlan({
-      code: "PT10",
-      name: "PT Starter",
-      kind: "PT",
-      price: "3000000",
-    });
-    await insertPlan({
-      code: "GYMOLD",
-      name: "Gym Basic Cu",
-      kind: "GYM",
-      price: "400000",
-      status: "INACTIVE",
-    });
+    await insertPlan({ code: "GYM1M", name: "Gym Basic", kind: "GYM", price: "500000" });
+    await insertPlan({ code: "GYM12M", name: "Gym Premium", kind: "GYM", price: "5000000" });
+    await insertPlan({ code: "PT10", name: "PT Starter", kind: "PT", price: "3000000" });
+    await insertPlan({ code: "GYMOLD", name: "Gym Basic Cu", kind: "GYM", price: "400000", status: "INACTIVE" });
   }
 
   it("US-13-TC05: kind=GYM chỉ trả gói GYM đang ACTIVE", async () => {
@@ -355,10 +270,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   it("US-13-TC05: minPrice và maxPrice lọc theo khoảng giá (tính cả hai đầu)", async () => {
     await seedFilterPlans();
 
-    const res = await listPlans({
-      minPrice: "500000",
-      maxPrice: "3000000",
-    }).expect(200);
+    const res = await listPlans({ minPrice: "500000", maxPrice: "3000000" }).expect(200);
 
     expect(codesOf(res.body).sort()).toEqual(["GYM1M", "PT10"]);
   });
@@ -400,11 +312,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   it("US-13-TC05: kết hợp kind, khoảng giá và từ khóa", async () => {
     await seedFilterPlans();
 
-    const res = await listPlans({
-      kind: "GYM",
-      minPrice: "1000000",
-      q: "Gym",
-    }).expect(200);
+    const res = await listPlans({ kind: "GYM", minPrice: "1000000", q: "Gym" }).expect(200);
 
     expect(codesOf(res.body)).toEqual(["GYM12M"]);
   });
@@ -415,21 +323,11 @@ describe("US-13 bước 1: API public danh mục gói", () => {
 
     const res = await listPlans({ q: "KhongCoGoiNay" }).expect(200);
 
-    expect(res.body).toEqual({
-      items: [],
-      page: 1,
-      limit: 20,
-      total: 0,
-      totalPages: 0,
-    });
+    expect(res.body).toEqual({ items: [], page: 1, limit: 20, total: 0, totalPages: 0 });
   });
 
   it("US-13-TC07: mặc định page 1, limit 20 và trả đủ total, totalPages", async () => {
-    for (let i = 0; i < 21; i++)
-      await insertPlan({
-        code: `GYM${String(i).padStart(2, "0")}`,
-        name: `Gym ${String(i).padStart(2, "0")}`,
-      });
+    for (let i = 0; i < 21; i++) await insertPlan({ code: `GYM${String(i).padStart(2, "0")}`, name: `Gym ${String(i).padStart(2, "0")}` });
 
     const res = await listPlans().expect(200);
 
@@ -441,21 +339,9 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   });
 
   it("US-13-TC07: sắp theo name tăng dần (không theo ngày tạo)", async () => {
-    await insertPlan({
-      code: "C1",
-      name: "Charlie",
-      createdAt: new Date("2026-10-01"),
-    });
-    await insertPlan({
-      code: "A1",
-      name: "Alpha",
-      createdAt: new Date("2026-10-03"),
-    });
-    await insertPlan({
-      code: "B1",
-      name: "Bravo",
-      createdAt: new Date("2026-10-02"),
-    });
+    await insertPlan({ code: "C1", name: "Charlie", createdAt: new Date("2026-10-01") });
+    await insertPlan({ code: "A1", name: "Alpha", createdAt: new Date("2026-10-03") });
+    await insertPlan({ code: "B1", name: "Bravo", createdAt: new Date("2026-10-02") });
 
     const res = await listPlans().expect(200);
 
@@ -470,23 +356,16 @@ describe("US-13 bước 1: API public danh mục gói", () => {
 
     const res = await listPlans().expect(200);
 
-    expect(res.body.items.map((item: { id: string }) => item.id)).toEqual([
-      first,
-      second,
-      third,
-    ]);
+    expect(res.body.items.map((item: { id: string }) => item.id)).toEqual([first, second, third]);
   });
 
   it("US-13-TC07: phân trang các gói trùng tên ổn định, không lặp và không sót giữa các trang", async () => {
     const ids: string[] = [];
-    for (let i = 0; i < 5; i++)
-      ids.push(await insertPlan({ code: `SAME${i}`, name: "Gym Standard" }));
+    for (let i = 0; i < 5; i++) ids.push(await insertPlan({ code: `SAME${i}`, name: "Gym Standard" }));
 
     const pages: string[] = [];
     for (let page = 1; page <= 3; page++) {
-      const res = await listPlans({ page: String(page), limit: "2" }).expect(
-        200,
-      );
+      const res = await listPlans({ page: String(page), limit: "2" }).expect(200);
       expect(res.body.totalPages).toBe(3);
       pages.push(...res.body.items.map((item: { id: string }) => item.id));
     }
@@ -515,11 +394,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   });
 
   it("US-13-TC08: benefits có HTML được API trả nguyên dạng chuỗi (UI tự render text)", async () => {
-    const id = await insertPlan({
-      code: "GYM1M",
-      name: "Gym Basic",
-      benefits: "<b>Tập</b><script>alert(1)</script>",
-    });
+    const id = await insertPlan({ code: "GYM1M", name: "Gym Basic", benefits: "<b>Tập</b><script>alert(1)</script>" });
 
     const res = await getPlan(id).expect(200);
 
@@ -528,26 +403,12 @@ describe("US-13 bước 1: API public danh mục gói", () => {
 
   // ---------- US-13-TC09 (phần backend): đổi giá / ngừng bán sau khi người dùng đã xem ----------
   it("US-13-TC09: đổi giá sau khi đã xem thì chi tiết lần sau trả giá và version mới", async () => {
-    const id = await insertPlan({
-      code: "GYM1M",
-      name: "Gym Basic",
-      price: "500000",
-      version: 0,
-    });
+    const id = await insertPlan({ code: "GYM1M", name: "Gym Basic", price: "500000", version: 0 });
     const before = await getPlan(id).expect(200);
 
     await connection
       .db!.collection("plans")
-      .updateOne(
-        { _id: new ObjectId(id) },
-        {
-          $set: {
-            price: Decimal128.fromString("600000"),
-            version: new Int32(1),
-            updated_at: new Date(),
-          },
-        },
-      );
+      .updateOne({ _id: new ObjectId(id) }, { $set: { price: Decimal128.fromString("600000"), version: new Int32(1), updated_at: new Date() } });
     const after = await getPlan(id).expect(200);
 
     expect(before.body.price).toBe("500000");
@@ -559,12 +420,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     const id = await insertPlan({ code: "GYM1M", name: "Gym Basic" });
     await getPlan(id).expect(200);
 
-    await connection
-      .db!.collection("plans")
-      .updateOne(
-        { _id: new ObjectId(id) },
-        { $set: { status: "INACTIVE", version: new Int32(1) } },
-      );
+    await connection.db!.collection("plans").updateOne({ _id: new ObjectId(id) }, { $set: { status: "INACTIVE", version: new Int32(1) } });
     const detail = await getPlan(id).expect(404);
     const list = await listPlans().expect(200);
 
@@ -578,14 +434,12 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   // =====================================================================
 
   // Đọc lại một gói thô trong DB để so trước/sau (không qua API).
-  const rawPlan = (id: string) =>
-    connection.db!.collection("plans").findOne({ _id: new ObjectId(id) });
+  const rawPlan = (id: string) => connection.db!.collection("plans").findOne({ _id: new ObjectId(id) });
   const expectValidation400 = (res: request.Response) => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("VALIDATION_ERROR");
   };
-  const sameKey = (a: Record<string, unknown>, b: Record<string, number>) =>
-    JSON.stringify(a) === JSON.stringify(b);
+  const sameKey = (a: Record<string, unknown>, b: Record<string, number>) => JSON.stringify(a) === JSON.stringify(b);
   const PUBLIC_INDEX_KEY = { status: 1, kind: 1, name: 1, _id: 1 };
 
   // ---------- US-13-TC03: public route không có lệnh ghi; API quản trị vẫn đòi ADMIN ----------
@@ -596,31 +450,16 @@ describe("US-13 bước 1: API public danh mục gói", () => {
       const res = await request(app.getHttpServer())
         .post("/api/catalog/plans")
         .set("Origin", origin)
-        .send({
-          code: "HACK1",
-          name: "Gói giả",
-          kind: "GYM",
-          durationDays: 30,
-          sessionsQuota: 0,
-          price: "1",
-          benefits: "x",
-        });
+        .send({ code: "HACK1", name: "Gói giả", kind: "GYM", durationDays: 30, sessionsQuota: 0, price: "1", benefits: "x" });
 
       expect(res.status).toBe(404);
       expect(await connection.db!.collection("plans").countDocuments()).toBe(0);
     });
 
     it("US-13-TC03: PATCH /api/catalog/plans/:id không tồn tại (404), giá/trạng thái gói không đổi", async () => {
-      const id = await insertPlan({
-        code: "GYM1M",
-        name: "Gym 1 tháng",
-        price: "500000",
-      });
+      const id = await insertPlan({ code: "GYM1M", name: "Gym 1 tháng", price: "500000" });
 
-      const res = await request(app.getHttpServer())
-        .patch(`/api/catalog/plans/${id}`)
-        .set("Origin", origin)
-        .send(editBody);
+      const res = await request(app.getHttpServer()).patch(`/api/catalog/plans/${id}`).set("Origin", origin).send(editBody);
 
       expect(res.status).toBe(404);
       const plan = await rawPlan(id);
@@ -631,13 +470,8 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     it("US-13-TC03: PUT và DELETE /api/catalog/plans/:id không tồn tại (404), gói vẫn còn", async () => {
       const id = await insertPlan({ code: "GYM1M", name: "Gym 1 tháng" });
 
-      const put = await request(app.getHttpServer())
-        .put(`/api/catalog/plans/${id}`)
-        .set("Origin", origin)
-        .send(editBody);
-      const del = await request(app.getHttpServer())
-        .delete(`/api/catalog/plans/${id}`)
-        .set("Origin", origin);
+      const put = await request(app.getHttpServer()).put(`/api/catalog/plans/${id}`).set("Origin", origin).send(editBody);
+      const del = await request(app.getHttpServer()).delete(`/api/catalog/plans/${id}`).set("Origin", origin);
 
       expect(put.status).toBe(404);
       expect(del.status).toBe(404);
@@ -647,9 +481,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     it("US-13-TC03: Guest (không token) gọi GET /api/admin/plans bị 401, không xem được gói INACTIVE qua đường quản trị", async () => {
       await insertPlan({ code: "OLD1", name: "Gói cũ", status: "INACTIVE" });
 
-      const res = await request(app.getHttpServer())
-        .get("/api/admin/plans")
-        .set("Origin", origin);
+      const res = await request(app.getHttpServer()).get("/api/admin/plans").set("Origin", origin);
 
       expect(res.status).toBe(401);
       expect(JSON.stringify(res.body)).not.toContain("OLD1");
@@ -659,31 +491,16 @@ describe("US-13 bước 1: API public danh mục gói", () => {
       const res = await request(app.getHttpServer())
         .post("/api/admin/plans")
         .set("Origin", origin)
-        .send({
-          code: "HACK2",
-          name: "Gói giả",
-          kind: "GYM",
-          durationDays: 30,
-          sessionsQuota: 0,
-          price: "1",
-          benefits: "x",
-        });
+        .send({ code: "HACK2", name: "Gói giả", kind: "GYM", durationDays: 30, sessionsQuota: 0, price: "1", benefits: "x" });
 
       expect(res.status).toBe(401);
       expect(await connection.db!.collection("plans").countDocuments()).toBe(0);
     });
 
     it("US-13-TC03: Guest gọi PATCH /api/admin/plans/:id bị 401, gói không đổi", async () => {
-      const id = await insertPlan({
-        code: "GYM1M",
-        name: "Gym 1 tháng",
-        price: "500000",
-      });
+      const id = await insertPlan({ code: "GYM1M", name: "Gym 1 tháng", price: "500000" });
 
-      const res = await request(app.getHttpServer())
-        .patch(`/api/admin/plans/${id}`)
-        .set("Origin", origin)
-        .send(editBody);
+      const res = await request(app.getHttpServer()).patch(`/api/admin/plans/${id}`).set("Origin", origin).send(editBody);
 
       expect(res.status).toBe(401);
       const plan = await rawPlan(id);
@@ -693,25 +510,13 @@ describe("US-13 bước 1: API public danh mục gói", () => {
 
     it("US-13-TC03: Member có token gọi POST/PATCH /api/admin/plans bị 403, không tạo/sửa gói", async () => {
       const token = await loginAs("MEMBER", "0900000301");
-      const id = await insertPlan({
-        code: "GYM1M",
-        name: "Gym 1 tháng",
-        price: "500000",
-      });
+      const id = await insertPlan({ code: "GYM1M", name: "Gym 1 tháng", price: "500000" });
 
       const create = await request(app.getHttpServer())
         .post("/api/admin/plans")
         .set("Origin", origin)
         .set("Authorization", `Bearer ${token}`)
-        .send({
-          code: "HACK3",
-          name: "Gói giả",
-          kind: "GYM",
-          durationDays: 30,
-          sessionsQuota: 0,
-          price: "1",
-          benefits: "x",
-        });
+        .send({ code: "HACK3", name: "Gói giả", kind: "GYM", durationDays: 30, sessionsQuota: 0, price: "1", benefits: "x" });
       const edit = await request(app.getHttpServer())
         .patch(`/api/admin/plans/${id}`)
         .set("Origin", origin)
@@ -729,10 +534,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     it("US-13-TC03: Member gọi GET /api/admin/plans bị 403 (public chỉ mở /api/catalog, không mở đường quản trị)", async () => {
       const token = await loginAs("MEMBER", "0900000302");
 
-      const res = await request(app.getHttpServer())
-        .get("/api/admin/plans")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${token}`);
+      const res = await request(app.getHttpServer()).get("/api/admin/plans").set("Origin", origin).set("Authorization", `Bearer ${token}`);
 
       expect(res.status).toBe(403);
     });
@@ -774,9 +576,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     });
 
     it("US-13-TC06: minPrice > maxPrice trả 400 VALIDATION_ERROR", async () => {
-      expectValidation400(
-        await listPlans({ minPrice: "3000000", maxPrice: "500000" }),
-      );
+      expectValidation400(await listPlans({ minPrice: "3000000", maxPrice: "500000" }));
     });
 
     it('US-13-TC06: min > max phải so theo số, không so chuỗi ("9" < "10" về giá trị) → minPrice=9, maxPrice=10 được 200', async () => {
@@ -785,10 +585,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
     });
 
     it("US-13-TC06: minPrice = maxPrice (ca biên) được 200 và trả gói đúng giá đó", async () => {
-      const res = await listPlans({
-        minPrice: "500000",
-        maxPrice: "500000",
-      }).expect(200);
+      const res = await listPlans({ minPrice: "500000", maxPrice: "500000" }).expect(200);
       expect(codesOf(res.body)).toEqual(["GYM1M"]);
     });
 
@@ -833,16 +630,12 @@ describe("US-13 bước 1: API public danh mục gói", () => {
 
     it("US-13-TC06: filter lạ (sort, createdBy, $where) trả 400, không chạy query tùy ý", async () => {
       expectValidation400(await listPlans({ sort: "-price" }));
-      expectValidation400(
-        await listPlans({ createdBy: new ObjectId().toHexString() }),
-      );
+      expectValidation400(await listPlans({ createdBy: new ObjectId().toHexString() }));
       expectValidation400(await listPlans({ $where: "1" }));
     });
 
     it("US-13-TC06: gửi nhiều giá trị cho cùng một tham số (kind=GYM&kind=PT) trả 400", async () => {
-      const res = await request(app.getHttpServer())
-        .get("/api/catalog/plans?kind=GYM&kind=PT")
-        .set("Origin", origin);
+      const res = await request(app.getHttpServer()).get("/api/catalog/plans?kind=GYM&kind=PT").set("Origin", origin);
       expectValidation400(res);
     });
   });
@@ -851,32 +644,25 @@ describe("US-13 bước 1: API public danh mục gói", () => {
   describe("US-13 bước 3: index plans(status,kind,name,_id) và sắp tên theo collation", () => {
     // autoIndex chạy nền: đợi mọi model tạo xong index trước khi kiểm.
     const plansIndexes = async () => {
-      await Promise.all(
-        Object.values(connection.models).map((model) => model.init()),
-      );
+      await Promise.all(Object.values(connection.models).map((model) => model.init()));
       return connection.db!.collection("plans").indexes();
     };
 
     it("US-13-TC07: collection plans có index (status, kind, name, _id) để lọc/sắp danh mục public", async () => {
-      const index = (await plansIndexes()).find((item) =>
-        sameKey(item.key, PUBLIC_INDEX_KEY),
-      );
+      const index = (await plansIndexes()).find((item) => sameKey(item.key, PUBLIC_INDEX_KEY));
 
       expect(index).toBeDefined();
     });
 
     it("US-13-TC07: index (status, kind, name, _id) dùng cùng collation tiếng Việt với câu sắp danh mục", async () => {
-      const index = (await plansIndexes()).find((item) =>
-        sameKey(item.key, PUBLIC_INDEX_KEY),
-      );
+      const index = (await plansIndexes()).find((item) => sameKey(item.key, PUBLIC_INDEX_KEY));
 
       expect(index?.collation?.locale).toBe("vi");
     });
 
     it("US-13-TC07: câu lọc status+kind, sắp name rồi _id với collation vi dùng index (IXSCAN), không quét toàn bộ", async () => {
       await plansIndexes();
-      for (let i = 0; i < 5; i += 1)
-        await insertPlan({ code: `GYM${i}X`, name: `Gym ${i}` });
+      for (let i = 0; i < 5; i += 1) await insertPlan({ code: `GYM${i}X`, name: `Gym ${i}` });
 
       const explain = await connection
         .db!.collection("plans")
@@ -900,13 +686,7 @@ describe("US-13 bước 1: API public danh mục gói", () => {
 
       const res = await listPlans().expect(200);
 
-      expect(codesOf(res.body)).toEqual([
-        "ANKIENG",
-        "BOI1",
-        "DAPXE",
-        "GYMLOW",
-        "YOGA1",
-      ]);
+      expect(codesOf(res.body)).toEqual(["ANKIENG", "BOI1", "DAPXE", "GYMLOW", "YOGA1"]);
     });
 
     it("US-13-TC07: sắp theo collation vẫn đúng khi lọc kind và phân trang (trang 2 nối tiếp trang 1)", async () => {
@@ -920,27 +700,11 @@ describe("US-13 bước 1: API public danh mục gói", () => {
         await insertPlan({ code, name });
       }
 
-      const first = await listPlans({
-        kind: "GYM",
-        limit: "2",
-        page: "1",
-      }).expect(200);
-      const second = await listPlans({
-        kind: "GYM",
-        limit: "2",
-        page: "2",
-      }).expect(200);
-      const third = await listPlans({
-        kind: "GYM",
-        limit: "2",
-        page: "3",
-      }).expect(200);
+      const first = await listPlans({ kind: "GYM", limit: "2", page: "1" }).expect(200);
+      const second = await listPlans({ kind: "GYM", limit: "2", page: "2" }).expect(200);
+      const third = await listPlans({ kind: "GYM", limit: "2", page: "3" }).expect(200);
 
-      expect([
-        ...codesOf(first.body),
-        ...codesOf(second.body),
-        ...codesOf(third.body),
-      ]).toEqual(["ANK", "BOI1", "DAP", "GYMLOW", "YOGA1"]);
+      expect([...codesOf(first.body), ...codesOf(second.body), ...codesOf(third.body)]).toEqual(["ANK", "BOI1", "DAP", "GYMLOW", "YOGA1"]);
       expect(first.body.total).toBe(5);
       expect(first.body.totalPages).toBe(3);
     });

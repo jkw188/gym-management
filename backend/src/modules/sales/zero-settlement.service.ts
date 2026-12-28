@@ -17,12 +17,7 @@ export abstract class ZeroSettlement {
     target: ActivationTarget,
     actorId: string,
     activate: () => Promise<ActivationResult>,
-  ): Promise<
-    ActivationResult & {
-      invoiceId: string;
-      notificationState: NotificationState;
-    }
-  >;
+  ): Promise<ActivationResult & { invoiceId: string; notificationState: NotificationState }>;
 }
 
 @Injectable()
@@ -37,34 +32,17 @@ export class ZeroSettlementService extends ZeroSettlement {
   }
 
   // Hoàn tất giao dịch 0 đồng ngay trong transaction đang mở của nơi gọi.
-  async completeZeroWithinSession(
-    session: ClientSession,
-    target: ActivationTarget,
-    actorId: string,
-    activate: () => Promise<ActivationResult>,
-  ) {
-    const sale = await this.repository.sales
-      .findById(target.saleId)
-      .session(session)
-      .lean()
-      .exec();
-    const transaction = await this.repository.transactions
-      .findById(target.transactionId)
-      .session(session)
-      .lean()
-      .exec();
+  async completeZeroWithinSession(session: ClientSession, target: ActivationTarget, actorId: string, activate: () => Promise<ActivationResult>) {
+    const sale = await this.repository.sales.findById(target.saleId).session(session).lean().exec();
+    const transaction = await this.repository.transactions.findById(target.transactionId).session(session).lean().exec();
     // Chỉ xử lý giao dịch đúng 0 đồng, còn chờ và khớp số tiền; ngoài ra báo trạng thái không hợp lệ.
     if (
       !session.inTransaction() ||
       !sale ||
       !transaction ||
       !["REGISTER", "RENEW", "UPGRADE"].includes(sale.operation) ||
-      addVnd(
-        fromVndDecimal(transaction.amount_due),
-        fromVndDecimal(sale.credit_amount),
-      ) !== fromVndDecimal(sale.list_price_snapshot) ||
-      (sale.operation !== "UPGRADE" &&
-        fromVndDecimal(sale.credit_amount) !== "0") ||
+      addVnd(fromVndDecimal(transaction.amount_due), fromVndDecimal(sale.credit_amount)) !== fromVndDecimal(sale.list_price_snapshot) ||
+      (sale.operation !== "UPGRADE" && fromVndDecimal(sale.credit_amount) !== "0") ||
       fromVndDecimal(transaction.amount_due) !== "0" ||
       transaction.status !== "PENDING"
     )
@@ -83,11 +61,7 @@ export class ZeroSettlementService extends ZeroSettlement {
           invoice_no: `INV-${id.toHexString()}`,
           issued_at: this.clock.now(),
           total_amount: toVndDecimal("0"),
-          buyer_snapshot: JSON.stringify({
-            fullName: member.full_name,
-            memberCode: member.member_code,
-            phone: member.phone,
-          }),
+          buyer_snapshot: JSON.stringify({ fullName: member.full_name, memberCode: member.member_code, phone: member.phone }),
         },
       ],
       { session },
@@ -95,10 +69,7 @@ export class ZeroSettlementService extends ZeroSettlement {
     // Chuyển giao dịch sang SETTLED (đã hoàn tất), chỉ khi nó còn PENDING và chưa ai sửa.
     const changed = await this.repository.transactions.updateOne(
       { _id: transaction._id, status: "PENDING", version: transaction.version },
-      {
-        $set: { status: "SETTLED", settled_at: this.clock.now() },
-        $inc: { version: 1 },
-      },
+      { $set: { status: "SETTLED", settled_at: this.clock.now() }, $inc: { version: 1 } },
       { session },
     );
     if (changed.modifiedCount !== 1) throw invalidState();
@@ -107,12 +78,7 @@ export class ZeroSettlementService extends ZeroSettlement {
       session,
       {
         eventKey: `SERVICE_SALE_SETTLED:${target.saleId.toHexString()}`,
-        title:
-          sale.operation === "UPGRADE"
-            ? "Nâng cấp gói thành công"
-            : sale.operation === "RENEW"
-              ? "Gia hạn gói thành công"
-              : "Đăng ký gói thành công",
+        title: sale.operation === "UPGRADE" ? "Nâng cấp gói thành công" : sale.operation === "RENEW" ? "Gia hạn gói thành công" : "Đăng ký gói thành công",
         body: `${sale.operation !== "REGISTER" ? sale.operation + " · " : ""}Gói ${sale.plan_name_snapshot}: ${activated.startDate} – ${activated.endDate}. Giao dịch ${transaction.code}.`,
         memberId: target.memberId.toHexString(),
         transactionId: target.transactionId.toHexString(),
@@ -120,10 +86,6 @@ export class ZeroSettlementService extends ZeroSettlement {
       },
       member.account_id ? [member.account_id.toHexString()] : [],
     );
-    return {
-      ...activated,
-      invoiceId: id.toHexString(),
-      notificationState: event.notificationState,
-    };
+    return { ...activated, invoiceId: id.toHexString(), notificationState: event.notificationState };
   }
 }

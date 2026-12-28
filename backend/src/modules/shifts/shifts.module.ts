@@ -25,12 +25,7 @@ import { WorkShiftSchema } from './schemas/work-shift.schema';
     ]),
   ],
   controllers: [ShiftsController],
-  providers: [
-    ShiftIntervalService,
-    ShiftTransitionService,
-    ShiftsService,
-    ShiftsRepository,
-  ],
+  providers: [ShiftIntervalService, ShiftTransitionService, ShiftsService, ShiftsRepository],
   exports: [ShiftIntervalService, ShiftsRepository],
 })
 export class ShiftsModule {}

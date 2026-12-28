@@ -21,39 +21,18 @@ export class TrainerBookingsService {
   ) {}
 
   // GET /api/me/trainer-bookings: US-64-TC15.
-  async listOwn(
-    accountId: string,
-    query: TrainerBookingsQueryDto,
-  ): Promise<{ items: TrainerBookingItem[] }> {
+  async listOwn(accountId: string, query: TrainerBookingsQueryDto): Promise<{ items: TrainerBookingItem[] }> {
     const now = this.clock.now();
-    const range = this.interval.vietnamDateRange(
-      query.fromDate,
-      query.toDate,
-      now,
-    );
+    const range = this.interval.vietnamDateRange(query.fromDate, query.toDate, now);
     // Không nhận trainerId từ client: PT lấy từ account đang đăng nhập. Account chưa có hồ sơ PT thì không có buổi nào.
-    const trainerId = await this.repository.findTrainerIdOfAccount(
-      new Types.ObjectId(accountId),
-    );
+    const trainerId = await this.repository.findTrainerIdOfAccount(new Types.ObjectId(accountId));
     if (!trainerId) return { items: [] };
-    const rows = await this.repository.findForTrainer({
-      trainerId,
-      from: range.from,
-      to: range.to,
-      status: query.status,
-    });
-    return {
-      items: rows.map((row) =>
-        toTrainerBookingItem(row, this.permittedActions(row, now)),
-      ),
-    };
+    const rows = await this.repository.findForTrainer({ trainerId, from: range.from, to: range.to, status: query.status });
+    return { items: rows.map((row) => toTrainerBookingItem(row, this.permittedActions(row, now))) };
   }
 
   // US-64-F01, US-64-TC15: dùng CHUNG luật canComplete với lệnh ghi, không tự viết lại điều kiện.
-  private permittedActions(
-    booking: PtBooking,
-    now: Date,
-  ): TrainerBookingAction[] {
+  private permittedActions(booking: PtBooking, now: Date): TrainerBookingAction[] {
     return canComplete(booking, now) ? ["COMPLETE"] : [];
   }
 }

@@ -64,11 +64,7 @@ export const newRefundRequestId = () => randomBytes(16).toString("hex");
 @Injectable()
 export class VnpayRefundClient {
   // Gửi lệnh hoàn tiền tới VNPAY và đổi phản hồi thành kết quả của hệ thống.
-  async refund(
-    vnpay: VnpayConfig,
-    command: RefundCommand,
-    now: Date,
-  ): Promise<RefundOutcome> {
+  async refund(vnpay: VnpayConfig, command: RefundCommand, now: Date): Promise<RefundOutcome> {
     // D19: amount ×100; CreateDate = giờ server GMT+7.
     const request: Record<string, string> = {
       vnp_RequestId: command.requestId,
@@ -85,11 +81,7 @@ export class VnpayRefundClient {
       vnp_IpAddr: SERVER_IP,
       vnp_OrderInfo: "Hoan tien giao dich",
     };
-    request.vnp_SecureHash = apiChecksum(
-      REQUEST_HASH_FIELDS,
-      request,
-      vnpay.hashSecret,
-    );
+    request.vnp_SecureHash = apiChecksum(REQUEST_HASH_FIELDS, request, vnpay.hashSecret);
 
     let body: unknown;
     try {
@@ -108,30 +100,15 @@ export class VnpayRefundClient {
     const fields = toStringFields(body);
     if (!fields) return { status: "UNKNOWN" };
     // D20: sai chữ ký, sai merchant hoặc sai giao dịch thì không tin phản hồi.
-    if (
-      !sameHash(
-        apiChecksum(RESPONSE_HASH_FIELDS, fields, vnpay.hashSecret),
-        fields.vnp_SecureHash ?? "",
-      )
-    )
-      return { status: "UNKNOWN" };
-    if (
-      fields.vnp_TmnCode !== vnpay.tmnCode ||
-      fields.vnp_TxnRef !== command.merchantRef
-    )
-      return { status: "UNKNOWN" };
+    if (!sameHash(apiChecksum(RESPONSE_HASH_FIELDS, fields, vnpay.hashSecret), fields.vnp_SecureHash ?? "")) return { status: "UNKNOWN" };
+    if (fields.vnp_TmnCode !== vnpay.tmnCode || fields.vnp_TxnRef !== command.merchantRef) return { status: "UNKNOWN" };
 
     const responseCode = fields.vnp_ResponseCode;
     // D20: ResponseCode khác 00 → cổng từ chối lệnh (94 trùng, 91 không tìm thấy…) → FAILED, được gửi lại bằng key mới (D21).
     if (responseCode !== "00") return { status: "FAILED", responseCode };
-    if (fields.vnp_TransactionStatus === "00")
-      return { status: "SUCCEEDED", responseCode };
+    if (fields.vnp_TransactionStatus === "00") return { status: "SUCCEEDED", responseCode };
     // 05 VNPAY đang xử lý, 06 đã gửi sang ngân hàng → đang chờ.
-    if (
-      fields.vnp_TransactionStatus === "05" ||
-      fields.vnp_TransactionStatus === "06"
-    )
-      return { status: "PENDING", responseCode };
+    if (fields.vnp_TransactionStatus === "05" || fields.vnp_TransactionStatus === "06") return { status: "PENDING", responseCode };
     return { status: "UNKNOWN", responseCode };
   }
 }

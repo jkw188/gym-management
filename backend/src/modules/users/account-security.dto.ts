@@ -18,9 +18,7 @@ export class ChangeStatusDto {
   version!: number;
 
   @ApiProperty({ minLength: 10, maxLength: 500 })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.trim() : value,
-  )
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
   @Length(10, 500)
   reason!: string;
@@ -44,9 +42,7 @@ export class ChangeRoleDto {
   version!: number;
 
   @ApiProperty({ minLength: 10, maxLength: 500 })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.trim() : value,
-  )
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
   @Length(10, 500)
   reason!: string;

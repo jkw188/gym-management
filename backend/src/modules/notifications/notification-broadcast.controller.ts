@@ -18,11 +18,7 @@ export class NotificationBroadcastController {
   // Xem trước thông báo và số người sẽ nhận, chưa gửi.
   @Post("preview")
   @ApiCreatedResponse({ type: BroadcastPreviewResponseDto })
-  preview(
-    @CurrentUser() actor: AuthPrincipal,
-    @Body() input: PreviewBroadcastDto,
-    @Query() _query: EmptyBroadcastQueryDto,
-  ) {
+  preview(@CurrentUser() actor: AuthPrincipal, @Body() input: PreviewBroadcastDto, @Query() _query: EmptyBroadcastQueryDto) {
     return this.service.preview(actor.id, input);
   }
   // Gửi thông báo đã xem trước.
@@ -37,12 +33,7 @@ export class NotificationBroadcastController {
     @Query() _query: EmptyBroadcastQueryDto,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.service.send(
-      actor.id,
-      params.id,
-      input.version,
-      key,
-    );
+    const result = await this.service.send(actor.id, params.id, input.version, key);
     response.status(result.status);
     return result.body;
   }
@@ -55,10 +46,7 @@ export class NotificationBroadcastController {
   // Chi tiết một thông báo chung và tiến độ gửi.
   @Get(":id")
   @ApiOkResponse({ type: BroadcastDetailResponseDto })
-  detail(
-    @Param() params: BroadcastParamDto,
-    @Query() _query: EmptyBroadcastQueryDto,
-  ) {
+  detail(@Param() params: BroadcastParamDto, @Query() _query: EmptyBroadcastQueryDto) {
     return this.service.detail(params.id);
   }
 }

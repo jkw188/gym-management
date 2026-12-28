@@ -9,20 +9,11 @@ export function ReportMetrics({
   loading = false,
 }: {
   label: string;
-  metrics: {
-    label: string;
-    value: ReactNode;
-    icon: IconName;
-    note?: ReactNode;
-  }[];
+  metrics: { label: string; value: ReactNode; icon: IconName; note?: ReactNode }[];
   loading?: boolean;
 }) {
   return (
-    <dl
-      className="gm-report-metrics"
-      aria-label={label}
-      aria-busy={loading || undefined}
-    >
+    <dl className="gm-report-metrics" aria-label={label} aria-busy={loading || undefined}>
       {metrics.map((metric) => (
         <div className="gm-panel gm-report-metric" key={metric.label}>
           <dt>
@@ -33,10 +24,7 @@ export function ReportMetrics({
           </dt>
           <dd>
             {loading ? (
-              <span
-                className="puzzler-skeleton-bar gm-metric-skeleton"
-                aria-hidden="true"
-              />
+              <span className="puzzler-skeleton-bar gm-metric-skeleton" aria-hidden="true" />
             ) : (
               <>
                 {metric.value}

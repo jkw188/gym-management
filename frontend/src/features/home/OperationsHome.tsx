@@ -11,36 +11,13 @@ import { canRetry } from '../shop/ShopParts';
 
 // Xếp gói ngắn trước, gói dài sau (1 → 3 → 12 tháng) cho dễ so sánh.
 const loadPlans = async () =>
-  (
-    await servicesApi.list({
-      kind: "",
-      q: "",
-      minPrice: "",
-      maxPrice: "",
-      page: 1,
-      limit: 3,
-    })
-  ).items
+  (await servicesApi.list({ kind: "", q: "", minPrice: "", maxPrice: "", page: 1, limit: 3 })).items
     .slice(0, 3)
     .sort((a, b) => a.durationDays - b.durationDays);
 // Lấy 4 sản phẩm đầu để giới thiệu ở trang chủ.
-const loadProducts = async () =>
-  (
-    await shopApi.listProducts({
-      q: "",
-      categoryId: "",
-      availability: "",
-      limit: 4,
-    })
-  ).items.slice(0, 4);
-const planPeriod = (plan: PublicPlan) =>
-  `${plan.kind === "PT" ? `${plan.sessionsQuota} buổi · ` : ""}${plan.durationDays} ngày`;
-const greetingDate = new Intl.DateTimeFormat("vi-VN", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
+const loadProducts = async () => (await shopApi.listProducts({ q: "", categoryId: "", availability: "", limit: 4 })).items.slice(0, 4);
+const planPeriod = (plan: PublicPlan) => `${plan.kind === "PT" ? `${plan.sessionsQuota} buổi · ` : ""}${plan.durationDays} ngày`;
+const greetingDate = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Ho_Chi_Minh" });
 
 // Khối dùng chung cho mục nổi bật: tự tải dữ liệu, tự hiện lúc đang tải, lỗi hoặc rỗng.
 function FeaturedSection<T>({
@@ -62,9 +39,7 @@ function FeaturedSection<T>({
   load: () => Promise<T[]>;
   children: (items: T[]) => ReactNode;
 }) {
-  const [result, setResult] = useState<
-    { items: T[] } | { error: unknown } | null
-  >(null);
+  const [result, setResult] = useState<{ items: T[] } | { error: unknown } | null>(null);
   const [revision, setRevision] = useState(0);
   const loading = result === null;
   useEffect(() => {
@@ -82,11 +57,7 @@ function FeaturedSection<T>({
     };
   }, [load, revision]);
   return (
-    <section
-      className="gm-panel gm-featured"
-      aria-labelledby={id}
-      aria-busy={loading}
-    >
+    <section className="gm-panel gm-featured" aria-labelledby={id} aria-busy={loading}>
       <div className="gm-section-head">
         <div>
           <h2 id={id}>{title}</h2>
@@ -104,9 +75,7 @@ function FeaturedSection<T>({
             {result.error instanceof ApiError && (
               <>
                 <p>{result.error.message}</p>
-                {result.error.requestId && (
-                  <small>Mã tra cứu {result.error.requestId}</small>
-                )}
+                {result.error.requestId && <small>Mã tra cứu {result.error.requestId}</small>}
               </>
             )}
           </div>
@@ -124,54 +93,21 @@ function FeaturedSection<T>({
           )}
         </div>
       )}
-      {result &&
-        "items" in result &&
-        (result.items.length ? (
-          children(result.items)
-        ) : (
-          <p className="gm-featured-message">{empty}</p>
-        ))}
+      {result && "items" in result && (result.items.length ? children(result.items) : <p className="gm-featured-message">{empty}</p>)}
     </section>
   );
 }
 
 // Trang chủ của Admin và Nhân viên.
-export function OperationsHome({
-  role,
-  name,
-}: {
-  role: "ADMIN" | "STAFF";
-  name: string;
-}) {
+export function OperationsHome({ role, name }: { role: "ADMIN" | "STAFF"; name: string }) {
   const [selected, setSelected] = useState<PublicPlan | null>(null);
   const planDialog = useRef<HTMLDialogElement>(null);
   const home = rolePaths[role];
-  const shortcuts: {
-    to: string;
-    title: string;
-    text: string;
-    icon: IconName;
-  }[] = [
-    {
-      to: `${home}/members`,
-      title: "Tra cứu hội viên",
-      text: "Tìm hồ sơ và quyền lợi",
-      icon: "users",
-    },
-    {
-      to: `${home}/pos`,
-      title: "Bán tại quầy",
-      text: "Lập đơn và bàn giao hàng",
-      icon: "cart",
-    },
+  const shortcuts: { to: string; title: string; text: string; icon: IconName }[] = [
+    { to: `${home}/members`, title: "Tra cứu hội viên", text: "Tìm hồ sơ và quyền lợi", icon: "users" },
+    { to: `${home}/pos`, title: "Bán tại quầy", text: "Lập đơn và bàn giao hàng", icon: "cart" },
   ];
-  if (role === "ADMIN")
-    shortcuts.push({
-      to: "/admin/reports/cash-flow",
-      title: "Báo cáo thu & hoàn",
-      text: "Đối chiếu dòng tiền",
-      icon: "chart",
-    });
+  if (role === "ADMIN") shortcuts.push({ to: "/admin/reports/cash-flow", title: "Báo cáo thu & hoàn", text: "Đối chiếu dòng tiền", icon: "chart" });
 
   return (
     <div className="gm-dashboard">
@@ -184,9 +120,7 @@ export function OperationsHome({
                 <Icon name="calendar" />
                 {greetingDate.format(new Date())}
               </p>
-              <span className="gm-hero-role-badge">
-                {role === "ADMIN" ? "Quản trị viên" : "Nhân viên vận hành"}
-              </span>
+              <span className="gm-hero-role-badge">{role === "ADMIN" ? "Quản trị viên" : "Nhân viên vận hành"}</span>
             </div>
             <h1 id="gm-home-title">
               Xin chào, <span>{name}!</span>
@@ -310,22 +244,15 @@ export function OperationsHome({
       >
         <div className="gm-dialog-body">
           <div className="gm-dialog-head">
-            <h2 id="gm-plan-details">
-              {selected?.name ?? "Thông tin gói tập"}
-            </h2>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => planDialog.current?.close()}
-            >
+            <h2 id="gm-plan-details">{selected?.name ?? "Thông tin gói tập"}</h2>
+            <button type="button" className="secondary" onClick={() => planDialog.current?.close()}>
               <Icon name="close" label="Đóng thông tin gói" />
             </button>
           </div>
           {selected && (
             <>
               <p>
-                {selected.kind} · {planPeriod(selected)} ·{" "}
-                {formatVnd(selected.price)}
+                {selected.kind} · {planPeriod(selected)} · {formatVnd(selected.price)}
               </p>
               <p>{selected.benefits}</p>
             </>

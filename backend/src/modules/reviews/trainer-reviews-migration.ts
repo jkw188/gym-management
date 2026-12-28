@@ -22,9 +22,7 @@ interface ReviewRow {
 }
 
 // Nâng cấp dữ liệu đánh giá cũ: kiểm tra trước, tạo index rồi bổ sung field còn thiếu.
-export async function ensureTrainerReviewsIntegrity(
-  connection: Connection,
-): Promise<void> {
+export async function ensureTrainerReviewsIntegrity(connection: Connection): Promise<void> {
   const reviews = await loadReviews(connection);
 
   // 1. Kiểm trước, chưa sửa gì: "không đoán khi mồ côi" (spec mục 2) → dừng, dữ liệu giữ nguyên.
@@ -40,40 +38,13 @@ export async function ensureTrainerReviewsIntegrity(
 // Đọc mọi đánh giá một lần, kèm booking → member và booking → trainer → account của PT.
 async function loadReviews(connection: Connection): Promise<ReviewRow[]> {
   return connection
+    // Nối lần lượt: đánh giá -> buổi tập -> hội viên, PT -> tài khoản PT, rồi chỉ giữ các field cần dùng.
     .collection("trainer_reviews")
     .aggregate<ReviewRow>([
-      {
-        $lookup: {
-          from: "pt_bookings",
-          localField: "booking_id",
-          foreignField: "_id",
-          as: "booking",
-        },
-      },
-      {
-        $lookup: {
-          from: "members",
-          localField: "booking.member_id",
-          foreignField: "_id",
-          as: "member",
-        },
-      },
-      {
-        $lookup: {
-          from: "trainers",
-          localField: "booking.trainer_id",
-          foreignField: "_id",
-          as: "trainer",
-        },
-      },
-      {
-        $lookup: {
-          from: "accounts",
-          localField: "trainer.account_id",
-          foreignField: "_id",
-          as: "trainer_account",
-        },
-      },
+      { $lookup: { from: "pt_bookings", localField: "booking_id", foreignField: "_id", as: "booking" } },
+      { $lookup: { from: "members", localField: "booking.member_id", foreignField: "_id", as: "member" } },
+      { $lookup: { from: "trainers", localField: "booking.trainer_id", foreignField: "_id", as: "trainer" } },
+      { $lookup: { from: "accounts", localField: "trainer.account_id", foreignField: "_id", as: "trainer_account" } },
       {
         $project: {
           trainer_id: 1,
@@ -101,50 +72,29 @@ function assertReviewsResolvable(reviews: ReviewRow[]): void {
     const id = String(review._id);
     if (!review.booking_found) throw reviewDataInvalid("orphan_review", id);
     // US-65-TC04: BOOKED/CANCELLED chưa thể có đánh giá.
-    if (review.booking_status !== "COMPLETED")
-      throw reviewDataInvalid("booking_not_completed", id);
-    if (!review.booking_member_id || !review.booking_trainer_id)
-      throw reviewDataInvalid("booking_owner_missing", id);
-    if (!review.member_account_id)
-      throw reviewDataInvalid("member_account_missing", id);
-    if (
-      review.trainer_id &&
-      !review.trainer_id.equals(review.booking_trainer_id)
-    )
-      throw reviewDataInvalid("trainer_mismatch", id);
-    if (review.member_id && !review.member_id.equals(review.booking_member_id))
-      throw reviewDataInvalid("member_mismatch", id);
-    if (
-      review.created_by &&
-      !review.created_by.equals(review.member_account_id)
-    )
-      throw reviewDataInvalid("author_mismatch", id);
+    if (review.booking_status !== "COMPLETED") throw reviewDataInvalid("booking_not_completed", id);
+    if (!review.booking_member_id || !review.booking_trainer_id) throw reviewDataInvalid("booking_owner_missing", id);
+    if (!review.member_account_id) throw reviewDataInvalid("member_account_missing", id);
+    if (review.trainer_id && !review.trainer_id.equals(review.booking_trainer_id)) throw reviewDataInvalid("trainer_mismatch", id);
+    if (review.member_id && !review.member_id.equals(review.booking_member_id)) throw reviewDataInvalid("member_mismatch", id);
+    if (review.created_by && !review.created_by.equals(review.member_account_id)) throw reviewDataInvalid("author_mismatch", id);
   }
 }
 
 // US-65-F04: chỉ ghi field CÒN THIẾU. Snapshot đã có giữ nguyên (là tên lúc gửi); không tìm thấy tên thì để trống.
 // Không đụng rating, comment, created_at; không copy phone/email/address (US-65-TC08).
-async function backfillReviews(
-  connection: Connection,
-  reviews: ReviewRow[],
-): Promise<void> {
+async function backfillReviews(connection: Connection, reviews: ReviewRow[]): Promise<void> {
   for (const review of reviews) {
     const missing: Record<string, unknown> = {};
     if (!review.trainer_id) missing.trainer_id = review.booking_trainer_id;
     if (!review.member_id) missing.member_id = review.booking_member_id;
     if (!review.created_by) missing.created_by = review.member_account_id;
-    if (review.trainer_name_snapshot === undefined && review.trainer_name)
-      missing.trainer_name_snapshot = review.trainer_name;
-    if (
-      review.member_display_name_snapshot === undefined &&
-      review.member_name
-    ) {
+    if (review.trainer_name_snapshot === undefined && review.trainer_name) missing.trainer_name_snapshot = review.trainer_name;
+    if (review.member_display_name_snapshot === undefined && review.member_name) {
       missing.member_display_name_snapshot = review.member_name;
     }
     if (Object.keys(missing).length === 0) continue; // đã đủ → chạy lại lệnh không đổi gì
-    await connection
-      .collection("trainer_reviews")
-      .updateOne({ _id: review._id }, { $set: missing });
+    await connection.collection("trainer_reviews").updateOne({ _id: review._id }, { $set: missing });
   }
 }
 

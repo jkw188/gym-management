@@ -27,10 +27,7 @@ export class PaymentAttemptsRepository {
   // Attempt còn "chưa rõ kết quả" (CREATED/PENDING/UNKNOWN) của transaction, nếu có.
   findOpen(transactionId: Types.ObjectId, session: ClientSession) {
     return this.attempts
-      .findOne({
-        transaction_id: transactionId,
-        status: { $in: [...OPEN_ATTEMPT_STATUSES] },
-      })
+      .findOne({ transaction_id: transactionId, status: { $in: [...OPEN_ATTEMPT_STATUSES] } })
       .session(session)
       .lean<PaymentAttempt>()
       .exec();
@@ -38,18 +35,9 @@ export class PaymentAttemptsRepository {
 
   // US-68-F03: vnp_TxnRef cổng gửi về = merchant_ref; tìm theo đúng unique index (environment, merchant_code, merchant_ref).
   // session bỏ trống khi đọc ngoài transaction (Return URL, bước 7).
-  findByMerchantRef(
-    environment: PaymentAttempt["environment"],
-    merchantCode: string,
-    merchantRef: string,
-    session?: ClientSession,
-  ) {
+  findByMerchantRef(environment: PaymentAttempt["environment"], merchantCode: string, merchantRef: string, session?: ClientSession) {
     return this.attempts
-      .findOne({
-        environment,
-        merchant_code: merchantCode,
-        merchant_ref: merchantRef,
-      })
+      .findOne({ environment, merchant_code: merchantCode, merchant_ref: merchantRef })
       .session(session ?? null)
       .lean<PaymentAttempt>()
       .exec();
@@ -72,10 +60,7 @@ export class PaymentAttemptsRepository {
       .find({
         status: { $in: [...OPEN_ATTEMPT_STATUSES] },
         $or: [
-          {
-            reconciliation_state: "SCHEDULED",
-            next_reconcile_at: { $lte: now },
-          },
+          { reconciliation_state: "SCHEDULED", next_reconcile_at: { $lte: now } },
           { reconciliation_state: "NONE", expires_at: { $lte: now } },
         ],
       })
@@ -88,10 +73,7 @@ export class PaymentAttemptsRepository {
   // Giữ lượt hỏi: chỉ instance nào còn thấy ĐÚNG lịch cũ mới đổi được (cập nhật một document là nguyên tử);
   // dời lịch ra sau để instance khác bỏ qua. Không tăng version để không làm hỏng IPN đang ghi cùng attempt.
   // Nếu instance giữ lượt bị tắt giữa chừng, tới giờ mới thì attempt lại được hỏi.
-  async claimForReconcile(
-    attempt: PaymentAttempt,
-    now: Date,
-  ): Promise<boolean> {
+  async claimForReconcile(attempt: PaymentAttempt, now: Date): Promise<boolean> {
     const result = await this.attempts.updateOne(
       {
         _id: attempt._id,
@@ -99,36 +81,20 @@ export class PaymentAttemptsRepository {
         reconciliation_state: attempt.reconciliation_state,
         next_reconcile_at: attempt.next_reconcile_at ?? null,
       },
-      {
-        $set: {
-          reconciliation_state: "SCHEDULED",
-          next_reconcile_at: new Date(now.getTime() + RECONCILE_CLAIM_MS),
-        },
-      },
+      { $set: { reconciliation_state: "SCHEDULED", next_reconcile_at: new Date(now.getTime() + RECONCILE_CLAIM_MS) } },
     );
     return result.modifiedCount === 1;
   }
 
   // US-68-TC18: hàng đợi Staff – attempt chưa rõ đã chuyển MANUAL, quá lịch đối soát hoặc URL đã hết hạn,
   // cộng các attempt có case OPEN (truyền vào withCaseIds), mới tạo trước.
-  findReconciliationQueue(
-    now: Date,
-    withCaseIds: Types.ObjectId[],
-    limit: number,
-  ) {
+  findReconciliationQueue(now: Date, withCaseIds: Types.ObjectId[], limit: number) {
     return this.attempts
       .find({
         $or: [
           {
             status: { $in: [...OPEN_ATTEMPT_STATUSES] },
-            $or: [
-              { reconciliation_state: "MANUAL" },
-              {
-                reconciliation_state: "SCHEDULED",
-                next_reconcile_at: { $lte: now },
-              },
-              { expires_at: { $lte: now } },
-            ],
+            $or: [{ reconciliation_state: "MANUAL" }, { reconciliation_state: "SCHEDULED", next_reconcile_at: { $lte: now } }, { expires_at: { $lte: now } }],
           },
           { _id: { $in: withCaseIds } },
         ],
@@ -139,25 +105,14 @@ export class PaymentAttemptsRepository {
       .exec();
   }
 
-  async create(
-    attempt: Omit<PaymentAttempt, "reconcile_count" | "created_at">,
-    session: ClientSession,
-  ) {
+  // Lưu một lần thanh toán mới.
+  async create(attempt: Omit<PaymentAttempt, "reconcile_count" | "created_at">, session: ClientSession) {
     await this.attempts.create([attempt], { session });
   }
 
   // Ghi kết quả cổng; chỉ ghi khi version còn đúng (đã khóa transaction nên bình thường luôn đúng), tăng version.
-  async updateOutcome(
-    id: Types.ObjectId,
-    version: number,
-    update: AttemptOutcomeUpdate,
-    session: ClientSession,
-  ): Promise<boolean> {
-    const result = await this.attempts.updateOne(
-      { _id: id, version },
-      { $set: update, $inc: { version: 1 } },
-      { session },
-    );
+  async updateOutcome(id: Types.ObjectId, version: number, update: AttemptOutcomeUpdate, session: ClientSession): Promise<boolean> {
+    const result = await this.attempts.updateOne({ _id: id, version }, { $set: update, $inc: { version: 1 } }, { session });
     return result.modifiedCount === 1;
   }
 }

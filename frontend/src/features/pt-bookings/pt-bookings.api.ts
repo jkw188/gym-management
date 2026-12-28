@@ -7,8 +7,7 @@ import { apiClient } from '../../api/client';
 import type { MyListPage, MyMembership } from '../memberships/memberships.api';
 
 export type PtBookingStatus = "BOOKED" | "COMPLETED" | "CANCELLED";
-export type SlotReason =
-  "MEMBERSHIP_REQUIRED" | "MEMBERSHIP_NOT_ELIGIBLE" | "QUOTA_EXHAUSTED";
+export type SlotReason = "MEMBERSHIP_REQUIRED" | "MEMBERSHIP_NOT_ELIGIBLE" | "QUOTA_EXHAUSTED";
 // US-65 bước 3: server gợi ý buổi có đánh giá được không (POST vẫn kiểm lại).
 export type ReviewState = "NOT_ELIGIBLE" | "ELIGIBLE" | "SUBMITTED";
 
@@ -110,6 +109,7 @@ export interface CancelledBooking {
 // US-29-TC06: lý do hủy sau khi bỏ khoảng trắng hai đầu phải dài 10–500 ký tự (server kiểm lại).
 export const CANCEL_REASON_MIN = 10;
 export const CANCEL_REASON_MAX = 500;
+// Lý do hủy, sau khi bỏ khoảng trắng hai đầu, phải dài 10–500 ký tự.
 export function isValidCancelReason(reason: string) {
   const length = reason.trim().length;
   return length >= CANCEL_REASON_MIN && length <= CANCEL_REASON_MAX;
@@ -151,17 +151,10 @@ export interface SupportFilter {
 }
 
 // Gửi một lệnh hủy (Member hoặc Staff) với header Idempotency-Key.
-function postCancel(
-  path: string,
-  input: CancelBookingInput,
-  idempotencyKey: string,
-) {
+function postCancel(path: string, input: CancelBookingInput, idempotencyKey: string) {
   return apiClient.request<CancelledBooking>(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Idempotency-Key": idempotencyKey,
-    },
+    headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
     body: JSON.stringify(input),
   });
 }
@@ -223,16 +216,11 @@ export const BOOKINGS_PAGE_SIZE = 20;
 export const ptBookingsApi = {
   // GET /api/me/pt-bookings: chỉ gửi những bộ lọc người dùng đã chọn.
   listBookings(filter: BookingFilter) {
-    const params = new URLSearchParams({
-      page: String(filter.page),
-      limit: String(filter.limit ?? BOOKINGS_PAGE_SIZE),
-    });
+    const params = new URLSearchParams({ page: String(filter.page), limit: String(filter.limit ?? BOOKINGS_PAGE_SIZE) });
     if (filter.fromDate) params.set("fromDate", filter.fromDate);
     if (filter.toDate) params.set("toDate", filter.toDate);
     if (filter.status) params.set("status", filter.status);
-    return apiClient.request<MyListPage<MyPtBooking>>(
-      `/me/pt-bookings?${params.toString()}`,
-    );
+    return apiClient.request<MyListPage<MyPtBooking>>(`/me/pt-bookings?${params.toString()}`);
   },
 
   // GET /api/me/pt-trainers: tải tối đa 100 PT (limit lớn nhất server cho phép).
@@ -242,35 +230,19 @@ export const ptBookingsApi = {
 
   // GET /api/me/pt-trainers/:id/availability từ fromDay đến toDay (một ngày thì hai ngày bằng nhau; server giới hạn 31 ngày).
   // membershipId chỉ gửi khi Member đã chọn gói.
-  availability(
-    trainerId: string,
-    fromDay: string,
-    toDay: string,
-    membershipId: string,
-  ) {
+  availability(trainerId: string, fromDay: string, toDay: string, membershipId: string) {
     const params = new URLSearchParams({ fromDate: fromDay, toDate: toDay });
     if (membershipId) params.set("membershipId", membershipId);
-    return apiClient.request<PtAvailability>(
-      `/me/pt-trainers/${encodeURIComponent(trainerId)}/availability?${params.toString()}`,
-    );
+    return apiClient.request<PtAvailability>(`/me/pt-trainers/${encodeURIComponent(trainerId)}/availability?${params.toString()}`);
   },
 
   // US-27-TC08: gói PT ACTIVE đang hiệu lực hoặc chờ hiệu lực, server lọc và tính sẵn số buổi.
   // Server chỉ nhận một timeState mỗi lần nên gọi hai lần (CURRENT, SCHEDULED) rồi ghép lại.
   async listUsablePtMemberships() {
-    const query = (timeState: string) =>
-      `/me/memberships?page=1&limit=100&kind=PT&storedStatus=ACTIVE&timeState=${timeState}`;
-    const current = await apiClient.request<MyListPage<MyMembership>>(
-      query("CURRENT"),
-    );
-    const scheduled = await apiClient.request<MyListPage<MyMembership>>(
-      query("SCHEDULED"),
-    );
-    return {
-      memberLinked: current.memberLinked,
-      asOf: current.asOf,
-      items: [...current.items, ...scheduled.items],
-    };
+    const query = (timeState: string) => `/me/memberships?page=1&limit=100&kind=PT&storedStatus=ACTIVE&timeState=${timeState}`;
+    const current = await apiClient.request<MyListPage<MyMembership>>(query("CURRENT"));
+    const scheduled = await apiClient.request<MyListPage<MyMembership>>(query("SCHEDULED"));
+    return { memberLinked: current.memberLinked, asOf: current.asOf, items: [...current.items, ...scheduled.items] };
   },
 
   // POST /api/me/pt-bookings (US-28): body CHỈ 4 field; không gửi endAt/memberId/location vì server tự tính và lấy từ ca.
@@ -278,111 +250,65 @@ export const ptBookingsApi = {
   createBooking(input: CreateBookingInput, idempotencyKey: string) {
     return apiClient.request<CreatedBooking>("/me/pt-bookings", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": idempotencyKey,
-      },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify(input),
     });
   },
 
   // POST /api/me/pt-bookings/:id/cancel (US-29): Member tự hủy. idempotencyKey do trang giữ, mất phản hồi thì gửi lại ĐÚNG key cũ.
-  cancelOwnBooking(
-    bookingId: string,
-    input: CancelBookingInput,
-    idempotencyKey: string,
-  ) {
-    return postCancel(
-      `/me/pt-bookings/${encodeURIComponent(bookingId)}/cancel`,
-      input,
-      idempotencyKey,
-    );
+  cancelOwnBooking(bookingId: string, input: CancelBookingInput, idempotencyKey: string) {
+    return postCancel(`/me/pt-bookings/${encodeURIComponent(bookingId)}/cancel`, input, idempotencyKey);
   },
 
   // GET /api/pt-bookings (US-29, Staff/Admin): chỉ gửi bộ lọc đã chọn.
   listSupportBookings(filter: SupportFilter) {
-    const params = new URLSearchParams({
-      page: String(filter.page),
-      limit: String(filter.limit ?? BOOKINGS_PAGE_SIZE),
-    });
+    const params = new URLSearchParams({ page: String(filter.page), limit: String(filter.limit ?? BOOKINGS_PAGE_SIZE) });
     if (filter.q) params.set("q", filter.q);
     if (filter.fromDate) params.set("fromDate", filter.fromDate);
     if (filter.toDate) params.set("toDate", filter.toDate);
     if (filter.status) params.set("status", filter.status);
     if (filter.memberId) params.set("memberId", filter.memberId);
     if (filter.trainerId) params.set("trainerId", filter.trainerId);
-    return apiClient.request<SupportPtBookingPage>(
-      `/pt-bookings?${params.toString()}`,
-    );
+    return apiClient.request<SupportPtBookingPage>(`/pt-bookings?${params.toString()}`);
   },
 
   // GET /api/pt-bookings/:id (US-29, Staff/Admin): chi tiết có version hiện tại để hủy hỗ trợ.
   supportBooking(bookingId: string) {
-    return apiClient.request<SupportPtBooking>(
-      `/pt-bookings/${encodeURIComponent(bookingId)}`,
-    );
+    return apiClient.request<SupportPtBooking>(`/pt-bookings/${encodeURIComponent(bookingId)}`);
   },
 
   // POST /api/pt-bookings/:id/cancel (US-29, Staff/Admin): hủy hỗ trợ, cùng body và cùng cách giữ key như Member.
-  cancelSupportBooking(
-    bookingId: string,
-    input: CancelBookingInput,
-    idempotencyKey: string,
-  ) {
-    return postCancel(
-      `/pt-bookings/${encodeURIComponent(bookingId)}/cancel`,
-      input,
-      idempotencyKey,
-    );
+  cancelSupportBooking(bookingId: string, input: CancelBookingInput, idempotencyKey: string) {
+    return postCancel(`/pt-bookings/${encodeURIComponent(bookingId)}/cancel`, input, idempotencyKey);
   },
 
   // GET /api/me/trainer-bookings (US-64 bước 4): buổi dạy của PT đang đăng nhập trong các ngày VN đã chọn.
   listTrainerBookings(fromDate: string, toDate: string) {
     const params = new URLSearchParams({ fromDate, toDate });
-    return apiClient.request<{ items: TrainerBooking[] }>(
-      `/me/trainer-bookings?${params.toString()}`,
-    );
+    return apiClient.request<{ items: TrainerBooking[] }>(`/me/trainer-bookings?${params.toString()}`);
   },
 
   // POST /api/me/pt-bookings/:id/complete (US-64): body CHỈ {version}. idempotencyKey do trang giữ, mất phản hồi thì gửi lại ĐÚNG key cũ.
   completeBooking(bookingId: string, version: number, idempotencyKey: string) {
-    return apiClient.request<CompletedBooking>(
-      `/me/pt-bookings/${encodeURIComponent(bookingId)}/complete`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
-        },
-        body: JSON.stringify({ version }),
-      },
-    );
+    return apiClient.request<CompletedBooking>(`/me/pt-bookings/${encodeURIComponent(bookingId)}/complete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ version }),
+    });
   },
 
   // POST /api/me/pt-bookings/:id/review (US-65): body CHỈ {rating, comment}. idempotencyKey do trang giữ,
   // mất phản hồi thì gửi lại ĐÚNG key cũ để server trả kết quả gốc, không tạo review thứ hai (US-65-TC11).
-  createReview(
-    bookingId: string,
-    input: CreateReviewInput,
-    idempotencyKey: string,
-  ) {
-    return apiClient.request<PtReview>(
-      `/me/pt-bookings/${encodeURIComponent(bookingId)}/review`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
-        },
-        body: JSON.stringify(input),
-      },
-    );
+  createReview(bookingId: string, input: CreateReviewInput, idempotencyKey: string) {
+    return apiClient.request<PtReview>(`/me/pt-bookings/${encodeURIComponent(bookingId)}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(input),
+    });
   },
 
   // GET /api/me/pt-bookings/:id/review (US-65): xem lại đánh giá đã gửi; chỉ đọc.
   getOwnReview(bookingId: string) {
-    return apiClient.request<OwnPtReview>(
-      `/me/pt-bookings/${encodeURIComponent(bookingId)}/review`,
-    );
+    return apiClient.request<OwnPtReview>(`/me/pt-bookings/${encodeURIComponent(bookingId)}/review`);
   },
 };

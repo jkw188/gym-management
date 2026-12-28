@@ -25,6 +25,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
   // Khối bao chuông + dropdown, để biết người dùng bấm ra ngoài thì đóng dropdown.
   const wrapper = useRef<HTMLDivElement>(null);
 
+  // Hỏi server số thông báo chưa đọc.
   const load = useCallback(async () => {
     if (!accountId) return;
     const loadNumber = ++latestLoad.current;
@@ -71,8 +72,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
   useEffect(() => {
     if (!open) return;
     function onMouseDown(event: globalThis.MouseEvent) {
-      if (wrapper.current && !wrapper.current.contains(event.target as Node))
-        setOpen(false);
+      if (wrapper.current && !wrapper.current.contains(event.target as Node)) setOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") setOpen(false);
@@ -84,6 +84,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
+  // Chuyển trang thì đóng danh sách.
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -100,6 +101,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
     navigate("/member/notifications", { state: { openId: id } });
   }
 
+  // Câu đọc cho trình đọc màn hình, theo từng trạng thái.
   let label = "Thông báo: đang tải";
   if (failed) label = "Thông báo: chưa tải được số chưa đọc";
   else if (count !== null) label = `Thông báo: ${count} chưa đọc`;
@@ -142,56 +144,32 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
         )}
       </Link>
       {open && (
-        <div
-          className="bell-dropdown"
-          role="region"
-          aria-label="Thông báo mới nhất"
-        >
+        <div className="bell-dropdown" role="region" aria-label="Thông báo mới nhất">
           <div className="bell-dropdown-head">
             <strong>Thông báo</strong>
             {count !== null && <span>{count} chưa đọc</span>}
           </div>
-          {items === null && !listFailed && (
-            <p className="bell-dropdown-note">Đang tải…</p>
-          )}
+          {items === null && !listFailed && <p className="bell-dropdown-note">Đang tải…</p>}
           {listFailed && (
             <p className="bell-dropdown-note" role="alert">
               Không tải được thông báo.
             </p>
           )}
-          {items && items.length === 0 && (
-            <p className="bell-dropdown-note">Chưa có thông báo nào.</p>
-          )}
+          {items && items.length === 0 && <p className="bell-dropdown-note">Chưa có thông báo nào.</p>}
           {items && items.length > 0 && (
             <ul>
               {/* Dropdown chỉ hiện nội dung xem trước và thời gian; chưa đọc thì có chấm xanh. React hiện chữ thuần (US-47-TC11). */}
               {items.map((item) => (
                 <li key={item.id}>
-                  <button
-                    type="button"
-                    className={
-                      item.readAt
-                        ? "bell-item"
-                        : "bell-item notification-unread"
-                    }
-                    onClick={() => openItem(item.id)}
-                  >
-                    <span className="notification-text">
-                      {formatNotificationBody(item.bodyPreview)}
-                    </span>
-                    <time dateTime={item.createdAt}>
-                      {formatNotificationTime(item.createdAt)}
-                    </time>
+                  <button type="button" className={item.readAt ? "bell-item" : "bell-item notification-unread"} onClick={() => openItem(item.id)}>
+                    <span className="notification-text">{formatNotificationBody(item.bodyPreview)}</span>
+                    <time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <Link
-            to="/member/notifications"
-            className="bell-dropdown-all"
-            onClick={() => setOpen(false)}
-          >
+          <Link to="/member/notifications" className="bell-dropdown-all" onClick={() => setOpen(false)}>
             Xem tất cả thông báo
           </Link>
         </div>

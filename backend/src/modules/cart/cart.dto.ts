@@ -12,9 +12,7 @@ const VERSION_MAX = 2147483647;
 // Query trên URL luôn là chuỗi. Chỉ đổi "0", "7"… (số nguyên ≥ 0 viết đúng dạng) sang số;
 // "-1", "1.5", "1e2", "" giữ nguyên để @IsInt báo 400 (không tự sửa giá trị sai).
 function queryVersion({ value }: { value: unknown }): unknown {
-  return typeof value === "string" && /^(0|[1-9]\d*)$/.test(value)
-    ? Number(value)
-    : value;
+  return typeof value === "string" && /^(0|[1-9]\d*)$/.test(value) ? Number(value) : value;
 }
 
 // POST /api/me/cart/items – quantity là lượng THÊM vào dòng hiện có (US-40-F02).
@@ -32,11 +30,7 @@ export class AddCartItemDto {
   productId!: string;
 
   // US-40-TC04: JSON integer 1–999; 0, âm, số lẻ, chuỗi "2" → 400.
-  @ApiProperty({
-    example: 1,
-    minimum: CART_QUANTITY_MIN,
-    maximum: CART_QUANTITY_MAX,
-  })
+  @ApiProperty({ example: 1, minimum: CART_QUANTITY_MIN, maximum: CART_QUANTITY_MAX })
   @IsInt()
   @Min(CART_QUANTITY_MIN)
   @Max(CART_QUANTITY_MAX)
@@ -52,11 +46,7 @@ export class SetCartItemDto {
   version!: number;
 
   // US-40-TC04: quantity 0 → 400, muốn xóa dòng phải dùng DELETE.
-  @ApiProperty({
-    example: 3,
-    minimum: CART_QUANTITY_MIN,
-    maximum: CART_QUANTITY_MAX,
-  })
+  @ApiProperty({ example: 3, minimum: CART_QUANTITY_MIN, maximum: CART_QUANTITY_MAX })
   @IsInt()
   @Min(CART_QUANTITY_MIN)
   @Max(CART_QUANTITY_MAX)

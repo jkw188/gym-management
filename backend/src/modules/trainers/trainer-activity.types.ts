@@ -11,10 +11,7 @@ export const ACTIVITY_METRICS = [
   "pendingCompletionCount",
 ] as const;
 export type ActivitySummary = Record<(typeof ACTIVITY_METRICS)[number], number>;
-export const emptyActivitySummary = (): ActivitySummary =>
-  Object.fromEntries(
-    ACTIVITY_METRICS.map((key) => [key, 0]),
-  ) as ActivitySummary;
+export const emptyActivitySummary = (): ActivitySummary => Object.fromEntries(ACTIVITY_METRICS.map((key) => [key, 0])) as ActivitySummary;
 
 export interface ActivityTrainer {
   id: string;

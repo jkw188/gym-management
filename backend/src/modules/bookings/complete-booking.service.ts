@@ -38,31 +38,20 @@ export interface CompletionActor {
 
 const OPERATION = "PT_BOOKING_COMPLETE";
 
-const conflict = (code: string, message: string) =>
-  new ApplicationError(409, code, message);
+// Tạo lỗi 409: yêu cầu đúng nhưng dữ liệu hiện tại không cho phép.
+const conflict = (code: string, message: string) => new ApplicationError(409, code, message);
 // US-64-TC02: booking không tồn tại và booking của PT khác trả CÙNG một lỗi, không lộ booking có tồn tại hay không.
-export const bookingNotFound = () =>
-  new ApplicationError(404, "NOT_FOUND", "Không tìm thấy lịch tập");
+export const bookingNotFound = () => new ApplicationError(404, "NOT_FOUND", "Không tìm thấy lịch tập");
 // US-64-TC05: dữ liệu gói/quota sai thì dừng, không tự chữa; người vận hành đối chiếu và sửa.
-export const dataIntegrityError = () =>
-  new ApplicationError(
-    409,
-    "DATA_INTEGRITY_ERROR",
-    "Dữ liệu gói tập không nhất quán. Vui lòng liên hệ quản trị",
-  );
-export const versionConflict = () =>
-  conflict("VERSION_CONFLICT", "Lịch tập đã thay đổi. Vui lòng tải lại");
+export const dataIntegrityError = () => new ApplicationError(409, "DATA_INTEGRITY_ERROR", "Dữ liệu gói tập không nhất quán. Vui lòng liên hệ quản trị");
+// Buổi tập đã bị người khác đổi sau khi mở trang.
+export const versionConflict = () => conflict("VERSION_CONFLICT", "Lịch tập đã thay đổi. Vui lòng tải lại");
 
 // US-64-F01: luật DUY NHẤT "buổi được xác nhận đã dạy": đang BOOKED và giờ server ≥ giờ kết thúc (đúng bằng endAt vẫn được).
 // Lệnh ghi (completeInSession) và danh sách của PT (TrainerBookingsService.permittedActions) cùng gọi hàm này,
 // để nút "Xác nhận đã dạy" hiện ra đúng khi lệnh ghi chấp nhận.
-export function canComplete(
-  booking: Pick<PtBooking, "status" | "end_at">,
-  now: Date,
-): boolean {
-  return (
-    booking.status === "BOOKED" && now.getTime() >= booking.end_at.getTime()
-  );
+export function canComplete(booking: Pick<PtBooking, "status" | "end_at">, now: Date): boolean {
+  return booking.status === "BOOKED" && now.getTime() >= booking.end_at.getTime();
 }
 
 @Injectable()
@@ -80,40 +69,22 @@ export class CompleteBookingService {
   // POST /api/me/pt-bookings/:id/complete: PT xác nhận buổi mình đã dạy.
   async complete(input: CompleteBookingInput): Promise<CompletedPtBooking> {
     // actorId lấy từ JWT; sai định dạng nghĩa là không biết ai đang gọi → 401 (giống lệnh hủy US-29).
-    if (!Types.ObjectId.isValid(input.actorId))
-      throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
+    if (!Types.ObjectId.isValid(input.actorId)) throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
     const bookingId = new Types.ObjectId(input.bookingId);
     const actor: CompletionActor = {
       accountId: new Types.ObjectId(input.actorId),
       type: "TRAINER",
-      requestKey: transactionRequestKey(
-        input.actorId,
-        OPERATION,
-        input.idempotencyKey,
-      ),
+      requestKey: transactionRequestKey(input.actorId, OPERATION, input.idempotencyKey),
     };
 
     // US-64-TC06 (EN-02): payload chuẩn hóa gồm id booking và version. Cùng key + cùng payload → trả lại 200/body gốc,
     // không trừ buổi lần hai; khác payload → 409 IDEMPOTENCY_CONFLICT.
-    const payload = {
-      bookingId: bookingId.toHexString(),
-      version: input.version,
-    };
+    const payload = { bookingId: bookingId.toHexString(), version: input.version };
 
     const result = await this.idempotency.execute(
-      {
-        actorId: input.actorId,
-        operation: OPERATION,
-        clientKey: input.idempotencyKey,
-        payload,
-      },
+      { actorId: input.actorId, operation: OPERATION, clientKey: input.idempotencyKey, payload },
       async (session): Promise<WorkResult> => {
-        const body = await this.completeInSession(
-          session,
-          bookingId,
-          input.version,
-          actor,
-        );
+        const body = await this.completeInSession(session, bookingId, input.version, actor);
         // { ...body }: chép sang object thường để TypeScript chấp nhận kiểu Record<string, unknown> của WorkResult.
         return { status: 200, body: { ...body }, resultIds: { bookingId } };
       },
@@ -124,12 +95,7 @@ export class CompleteBookingService {
 
   // Toàn bộ luật hoàn tất, chạy trong session của transaction người gọi đã mở (PT: complete; Admin: CorrectBookingService).
   // US-64-C01: Admin xác nhận hỗ trợ dùng CÙNG điều kiện trạng thái, giờ, gói/quota và thứ tự khóa với PT.
-  async completeInSession(
-    session: ClientSession,
-    bookingId: Types.ObjectId,
-    version: number,
-    actor: CompletionActor,
-  ): Promise<CompletedPtBooking> {
+  async completeInSession(session: ClientSession, bookingId: Types.ObjectId, version: number, actor: CompletionActor): Promise<CompletedPtBooking> {
     // US-64-F01: giờ server lấy ở MỖI lần driver chạy lại callback, không tin giờ client.
     const now = this.clock.now();
 
@@ -141,38 +107,22 @@ export class CompleteBookingService {
     if (!booking) throw bookingNotFound();
     // US-64-F01, US-64-TC02: PT chỉ xác nhận buổi của chính mình; PT khác → 404. Admin hỗ trợ không cần là PT của buổi.
     if (actor.type === "TRAINER") {
-      const trainerId = await this.repository.findTrainerIdOfAccount(
-        actor.accountId,
-        session,
-      );
-      if (!trainerId || !trainerId.equals(booking.trainer_id))
-        throw bookingNotFound();
+      const trainerId = await this.repository.findTrainerIdOfAccount(actor.accountId, session);
+      if (!trainerId || !trainerId.equals(booking.trainer_id)) throw bookingNotFound();
     }
 
     // Kiểm trạng thái trước version: buổi đã hoàn tất thì báo rõ BOOKING_ALREADY_COMPLETED dù version đúng.
     // US-64-F05, US-64-TC06, US-64-TC10: key mới trên buổi COMPLETED → 409, không trừ buổi lần hai.
-    if (booking.status === "COMPLETED")
-      throw conflict(
-        "BOOKING_ALREADY_COMPLETED",
-        "Buổi tập đã được xác nhận hoàn tất",
-      );
+    if (booking.status === "COMPLETED") throw conflict("BOOKING_ALREADY_COMPLETED", "Buổi tập đã được xác nhận hoàn tất");
     // US-64-F05, US-64-TC03: buổi CANCELLED không hoàn tất được.
-    if (booking.status !== "BOOKED")
-      throw conflict(
-        "INVALID_BOOKING_STATE",
-        "Lịch tập không còn ở trạng thái có thể xác nhận",
-      );
+    if (booking.status !== "BOOKED") throw conflict("INVALID_BOOKING_STATE", "Lịch tập không còn ở trạng thái có thể xác nhận");
 
     // US-64-F04, US-64-TC03: client giữ version cũ → 409 để tải lại.
     if (booking.version !== version) throw versionConflict();
 
     // US-64-F01, US-64-TC01, US-64-TC03, US-64-TC10: dùng chung luật canComplete. Trạng thái đã được kiểm ở trên
     // (để trả mã lỗi riêng), nên tới đây canComplete chỉ còn sai khi giờ server chưa tới giờ kết thúc buổi.
-    if (!canComplete(booking, now))
-      throw conflict(
-        "BOOKING_NOT_ENDED",
-        "Buổi tập chưa kết thúc, chưa thể xác nhận",
-      );
+    if (!canComplete(booking, now)) throw conflict("BOOKING_NOT_ENDED", "Buổi tập chưa kết thúc, chưa thể xác nhận");
 
     // US-64-F04: khóa member chủ booking (members.service_revision +1) SAU khóa lịch, TRƯỚC khi đọc gói/quota.
     // Nâng cấp gói (US-16/20) cũng lấy khóa này nên hai lệnh xếp hàng, không cùng đọc một số liệu cũ.
@@ -187,14 +137,7 @@ export class CompleteBookingService {
     // US-64-F02, US-64-TC01, US-64-TC10: BOOKED → COMPLETED, version+1, completion_revision+1; ghi người, loại người và gói bị trừ.
     // completed_at là giờ xác nhận (không giả là endAt).
     const completed = await this.repository.completeBooking(
-      {
-        bookingId,
-        version: booking.version,
-        completedBy: actor.accountId,
-        completedActorType: actor.type,
-        membershipId: booking.membership_id,
-        now,
-      },
+      { bookingId, version: booking.version, completedBy: actor.accountId, completedActorType: actor.type, membershipId: booking.membership_id, now },
       session,
     );
     // CAS không khớp: booking vừa bị đổi giữa lúc đọc và lúc ghi.
@@ -202,11 +145,7 @@ export class CompleteBookingService {
 
     // US-64-F02: sessions_used +1 cùng transaction. Số BOOKED tự giảm 1 vì booking vừa thành COMPLETED,
     // nên used + BOOKED (và số buổi còn có thể đặt) không đổi.
-    const usedAfter = await this.repository.addSessionsUsed(
-      booking.membership_id,
-      1,
-      session,
-    );
+    const usedAfter = await this.repository.addSessionsUsed(booking.membership_id, 1, session);
     if (usedAfter === null) throw dataIntegrityError();
 
     // US-64-C04, US-64-TC01, US-64-TC10: một dòng audit COMPLETE cùng transaction với revision, used và version trước–sau.
@@ -253,18 +192,10 @@ export class CompleteBookingService {
   }
 
   // US-64-F05: người nhận chụp lúc commit = account đang liên kết của Member + account của PT (dạng chuỗi hex cho EN-03).
-  private async findRecipients(
-    booking: PtBooking,
-    session: ClientSession,
-  ): Promise<string[]> {
-    const memberAccount = await this.repository.findAccountIdOfMember(
-      booking.member_id,
-      session,
-    );
-    const trainerAccount = await this.repository.findAccountIdOfTrainer(
-      booking.trainer_id,
-      session,
-    );
+  private async findRecipients(booking: PtBooking, session: ClientSession): Promise<string[]> {
+    const memberAccount = await this.repository.findAccountIdOfMember(booking.member_id, session);
+    const trainerAccount = await this.repository.findAccountIdOfTrainer(booking.trainer_id, session);
+    // Hội viên chưa liên kết tài khoản thì không có ai để gửi, nên chỉ thêm người có tài khoản.
     const recipients: string[] = [];
     if (memberAccount) recipients.push(memberAccount.toHexString());
     if (trainerAccount) recipients.push(trainerAccount.toHexString());
@@ -276,28 +207,13 @@ export class CompleteBookingService {
   // US-64-TC04: KHÔNG kiểm gói còn hạn hay còn ACTIVE, vì buổi có thể được xác nhận muộn sau hạn gói.
   // US-64-C02: Admin rút xác nhận cũng gọi hàm này để kiểm "dữ liệu nguồn nhất quán".
   // Trả sessions_used hiện tại (trước khi đổi).
-  async checkMembership(
-    booking: PtBooking,
-    session: ClientSession,
-  ): Promise<number> {
-    const membership = await this.repository.findMembership(
-      booking.membership_id,
-      session,
-    );
+  async checkMembership(booking: PtBooking, session: ClientSession): Promise<number> {
+    const membership = await this.repository.findMembership(booking.membership_id, session);
     if (!membership) throw dataIntegrityError();
-    const sale = await this.repository.findOwnSale(
-      booking.member_id,
-      membership.service_sale_id,
-      session,
-    );
+    const sale = await this.repository.findOwnSale(booking.member_id, membership.service_sale_id, session);
     if (!sale) throw dataIntegrityError();
-    const transaction = await this.repository.findOwnTransaction(
-      booking.member_id,
-      sale.transaction_id,
-      session,
-    );
-    if (transaction?.kind !== "PT" || transaction.status !== "SETTLED")
-      throw dataIntegrityError();
+    const transaction = await this.repository.findOwnTransaction(booking.member_id, sale.transaction_id, session);
+    if (transaction?.kind !== "PT" || transaction.status !== "SETTLED") throw dataIntegrityError();
 
     // sessions_used phải là số nguyên ≥ 0 (thiếu field thì Number(undefined) = NaN, không phải số nguyên).
     const used = Number(membership.sessions_used);
@@ -305,11 +221,7 @@ export class CompleteBookingService {
 
     // Số BOOKED đã gồm chính buổi đang xác nhận.
     const quota = Number(sale.sessions_snapshot);
-    const booked = await this.repository.countBookingsOfMembership(
-      booking.membership_id,
-      "BOOKED",
-      session,
-    );
+    const booked = await this.repository.countBookingsOfMembership(booking.membership_id, "BOOKED", session);
     if (used + booked > quota) throw dataIntegrityError();
     return used;
   }

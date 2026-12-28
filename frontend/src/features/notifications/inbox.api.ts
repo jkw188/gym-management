@@ -41,35 +41,25 @@ export interface InboxDetail {
 }
 
 export const inboxApi = {
+  // Một trang thông báo theo bộ lọc đã đọc/chưa đọc.
   list(query: InboxQuery) {
-    const params = new URLSearchParams({
-      readState: query.readState,
-      page: String(query.page),
-      limit: String(query.limit),
-    });
-    return apiClient.request<InboxPage>(
-      `/me/notifications?${params.toString()}`,
-    );
+    const params = new URLSearchParams({ readState: query.readState, page: String(query.page), limit: String(query.limit) });
+    return apiClient.request<InboxPage>(`/me/notifications?${params.toString()}`);
   },
+  // Số thông báo chưa đọc.
   unreadCount() {
-    return apiClient.request<{ unreadCount: number; asOf: string }>(
-      "/me/notifications/unread-count",
-    );
+    return apiClient.request<{ unreadCount: number; asOf: string }>("/me/notifications/unread-count");
   },
+  // Nội dung đầy đủ của một thông báo.
   detail(id: string) {
-    return apiClient.request<InboxDetail>(
-      `/me/notifications/${encodeURIComponent(id)}`,
-    );
+    return apiClient.request<InboxDetail>(`/me/notifications/${encodeURIComponent(id)}`);
   },
   // US-47-F03: body luôn là {}; gọi lại nhiều lần server vẫn trả readAt của lần đầu.
   markRead(id: string) {
-    return apiClient.request<{ id: string; readAt: string }>(
-      `/me/notifications/${encodeURIComponent(id)}/read`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      },
-    );
+    return apiClient.request<{ id: string; readAt: string }>(`/me/notifications/${encodeURIComponent(id)}/read`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
   },
 };

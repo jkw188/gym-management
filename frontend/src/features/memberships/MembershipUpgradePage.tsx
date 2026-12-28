@@ -27,47 +27,32 @@ function formatVietnamTime(iso: string): string {
 }
 
 // "600000" → "600.000 đ" (xử lý chuỗi, không đổi sang Number).
-const formatVnd = (value: string) =>
-  `${value.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ`;
+const formatVnd = (value: string) => `${value.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ`;
 
-const codeOf = (error: unknown) =>
-  error instanceof ApiError ? error.code : undefined;
+// Lấy mã lỗi server trả.
+const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
 
 // US-20-TC04: nguồn/gói đích/chính sách đổi sau lúc đọc options → phải tải lại, không tự gửi đề nghị mới.
-const STALE_CODES = [
-  "SOURCE_CHANGED",
-  "SOURCE_NOT_CURRENT",
-  "PLAN_CHANGED",
-  "PLAN_NOT_AVAILABLE",
-  "POLICY_CHANGED",
-  "POLICY_NOT_ALLOWED",
-];
+const STALE_CODES = ["SOURCE_CHANGED", "SOURCE_NOT_CURRENT", "PLAN_CHANGED", "PLAN_NOT_AVAILABLE", "POLICY_CHANGED", "POLICY_NOT_ALLOWED"];
 
 // Lý do không nâng cấp được, theo mã server trả (blockingCode của báo giá hoặc mã lỗi 409).
 const REASON_LABELS: Record<string, string> = {
   // US-20-TC08: lịch/quota PT không phù hợp – chỉ báo, không tự hủy buổi.
-  QUOTA_INSUFFICIENT:
-    "Gói đích không đủ buổi cho số buổi PT đã dùng và đang giữ chỗ. Hãy chọn gói khác hoặc liên hệ quầy.",
-  BOOKING_CONFLICT:
-    "Bạn có lịch PT nằm ngoài kỳ gói mới hoặc đang diễn ra. Hãy xử lý lịch đó trước, hệ thống không tự hủy buổi.",
-  PENDING_SALE_EXISTS:
-    "Bạn đang có một yêu cầu cùng loại chờ xác nhận thu. Hãy chờ quầy xác nhận hoặc hủy yêu cầu đó trước.",
-  FUTURE_PERIOD_EXISTS:
-    "Bạn đã có kỳ gói tương lai cùng loại nên chưa nâng cấp được. Vui lòng liên hệ quầy.",
-  MEMBER_PROFILE_REQUIRED:
-    "Tài khoản chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân.",
-  RECEIVING_ACCOUNTS_NOT_CONFIGURED:
-    'Phòng tập chưa nhận chuyển khoản. Hãy chọn "Tiền mặt tại quầy".',
+  QUOTA_INSUFFICIENT: "Gói đích không đủ buổi cho số buổi PT đã dùng và đang giữ chỗ. Hãy chọn gói khác hoặc liên hệ quầy.",
+  BOOKING_CONFLICT: "Bạn có lịch PT nằm ngoài kỳ gói mới hoặc đang diễn ra. Hãy xử lý lịch đó trước, hệ thống không tự hủy buổi.",
+  PENDING_SALE_EXISTS: "Bạn đang có một yêu cầu cùng loại chờ xác nhận thu. Hãy chờ quầy xác nhận hoặc hủy yêu cầu đó trước.",
+  FUTURE_PERIOD_EXISTS: "Bạn đã có kỳ gói tương lai cùng loại nên chưa nâng cấp được. Vui lòng liên hệ quầy.",
+  MEMBER_PROFILE_REQUIRED: "Tài khoản chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân.",
+  RECEIVING_ACCOUNTS_NOT_CONFIGURED: 'Phòng tập chưa nhận chuyển khoản. Hãy chọn "Tiền mặt tại quầy".',
 };
 
 // Lỗi mạng hoặc 5xx: chưa biết server đã ghi nhận chưa, nên giữ key để "Thử lại" (US-20-TC13).
 function isUnknownOutcome(error: unknown) {
   if (!(error instanceof ApiError) || error.status === undefined) return true;
-  return (
-    error.status >= 500 && error.code !== "RECEIVING_ACCOUNTS_NOT_CONFIGURED"
-  );
+  return error.status >= 500 && error.code !== "RECEIVING_ACCOUNTS_NOT_CONFIGURED";
 }
 
+// Có câu giải thích sẵn cho mã lỗi thì dùng, không thì dùng câu của server.
 function messageOf(error: unknown, fallback: string) {
   const code = codeOf(error);
   if (code && REASON_LABELS[code]) return REASON_LABELS[code];
@@ -112,6 +97,7 @@ export function MembershipUpgradePage() {
   const currentAccount = useRef(accountId);
   currentAccount.current = accountId;
 
+  // Bỏ báo giá đang hiện cùng lỗi và dấu tích đồng ý.
   function clearQuote() {
     setQuote(null);
     setQuotedInput(null);
@@ -120,6 +106,7 @@ export function MembershipUpgradePage() {
     setErrorKind("plain");
   }
 
+  // Hiện lỗi kèm loại lỗi, để biết phải hiện nút nào.
   function showError(message: string, kind: ErrorKind) {
     setError(message);
     setErrorKind(kind);
@@ -128,25 +115,20 @@ export function MembershipUpgradePage() {
   // Tải gói hiện tại (để hiện quyền lợi) và gói đích của đúng membership trên URL.
   const load = useCallback(async () => {
     if (!accountId || !membershipId) return;
+    // Đánh số lần tải; kết quả của lần cũ về muộn sẽ bị bỏ.
     const loadNumber = ++latestLoad.current;
     setLoadError("");
     try {
-      const [memberships, upgradeOptions] = await Promise.all([
-        membershipsApi.listMemberships(),
-        upgradesApi.options(membershipId),
-      ]);
+      const [memberships, upgradeOptions] = await Promise.all([membershipsApi.listMemberships(), upgradesApi.options(membershipId)]);
       if (loadNumber !== latestLoad.current) return;
-      setCurrent(
-        memberships.items.find((item) => item.id === membershipId) ?? null,
-      );
+      setCurrent(memberships.items.find((item) => item.id === membershipId) ?? null);
       setOptions(upgradeOptions.items);
       setSourceVersion(upgradeOptions.sourceVersion);
     } catch (rejection) {
       if (loadNumber !== latestLoad.current) return;
       // US-20-TC02: gói không phải của mình → server trả 404, chỉ báo không tìm thấy.
       setLoadError(
-        codeOf(rejection) === "NOT_FOUND" ||
-          (rejection instanceof ApiError && rejection.status === 404)
+        codeOf(rejection) === "NOT_FOUND" || (rejection instanceof ApiError && rejection.status === 404)
           ? "Không tìm thấy gói tập này trong tài khoản của bạn."
           : messageOf(rejection, "Không tải được danh sách gói nâng cấp."),
       );
@@ -168,6 +150,7 @@ export function MembershipUpgradePage() {
     pendingKey.current = null;
   }, [accountId]);
 
+  // Mở trang thì tải gói hiện tại và các gói nâng cấp được.
   useEffect(() => {
     void load();
   }, [load]);
@@ -177,6 +160,7 @@ export function MembershipUpgradePage() {
     setSelected(option);
     clearQuote();
   }
+  // Đổi cách trả tiền.
   function changeMethod(value: PaymentChoice) {
     setMethod(value);
     clearQuote();
@@ -211,18 +195,9 @@ export function MembershipUpgradePage() {
       if (currentAccount.current !== account) return;
       // US-20-TC13: lỗi mạng khi xem báo giá chỉ báo lỗi, không hiện 0 đ hay "miễn phí".
       if (STALE_CODES.includes(codeOf(rejection) ?? "")) {
-        showError(
-          'Thông tin gói đã thay đổi. Bấm "Tải lại" để xem dữ liệu mới.',
-          "stale",
-        );
+        showError('Thông tin gói đã thay đổi. Bấm "Tải lại" để xem dữ liệu mới.', "stale");
       } else {
-        showError(
-          messageOf(
-            rejection,
-            "Không xem được báo giá. Kiểm tra kết nối rồi thử lại.",
-          ),
-          "plain",
-        );
+        showError(messageOf(rejection, "Không xem được báo giá. Kiểm tra kết nối rồi thử lại."), "plain");
       }
     }
   }
@@ -233,14 +208,11 @@ export function MembershipUpgradePage() {
     const account = accountId;
     setSubmitting(true);
     setError("");
+    // Cùng nội dung thì dùng lại key cũ, để bấm lại không tạo hai đề nghị.
     const payload = JSON.stringify(quotedInput);
-    if (pendingKey.current?.payload !== payload)
-      pendingKey.current = { payload, key: crypto.randomUUID() };
+    if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
     try {
-      const created = await upgradesApi.create(
-        quotedInput,
-        pendingKey.current.key,
-      );
+      const created = await upgradesApi.create(quotedInput, pendingKey.current.key);
       if (currentAccount.current !== account) return;
       pendingKey.current = null;
       clearQuote();
@@ -248,10 +220,7 @@ export function MembershipUpgradePage() {
       if (created.transactionStatus === "PENDING") {
         // US-68 D27: chọn VNPAY → mở cổng VNPAY thay cho hướng dẫn số tài khoản ngân hàng.
         if (method === "VNPAY") {
-          void vnpay.payFromInstructions(
-            () => upgradesApi.paymentInstructions(created.transactionId),
-            created.transactionId,
-          );
+          void vnpay.payFromInstructions(() => upgradesApi.paymentInstructions(created.transactionId), created.transactionId);
         } else {
           // US-20-TC09: phải thu > 0 → chờ Staff/Admin xác nhận thu, hiện hướng dẫn thanh toán.
           void loadGuide(created.transactionId, account);
@@ -268,13 +237,11 @@ export function MembershipUpgradePage() {
     }
   }
 
+  // Xử lý lỗi khi gửi đề nghị: giữ lại để thử tiếp, hoặc bỏ để làm lại từ đầu.
   function handleCreateError(rejection: unknown) {
     // US-20-TC13: chưa rõ server đã ghi nhận chưa → giữ báo giá và key; "Thử lại" gửi lại CÙNG key.
     if (isUnknownOutcome(rejection)) {
-      showError(
-        `${messageOf(rejection, "Không gửi được đề nghị nâng cấp.")} Chưa rõ đề nghị đã được ghi nhận chưa, bấm "Thử lại".`,
-        "retry",
-      );
+      showError(`${messageOf(rejection, "Không gửi được đề nghị nâng cấp.")} Chưa rõ đề nghị đã được ghi nhận chưa, bấm "Thử lại".`, "retry");
       return;
     }
     // Server đã từ chối chắc chắn → bỏ key và báo giá cũ; lần sau là một đề nghị mới với key mới.
@@ -285,23 +252,15 @@ export function MembershipUpgradePage() {
     const code = codeOf(rejection) ?? "";
     if (code === "QUOTE_EXPIRED") {
       // US-20-TC07: không sửa tiền ngầm, không tự gửi lại; Member phải xem báo giá mới và xác nhận lại.
-      showError(
-        'Báo giá đã hết hạn. Bấm "Xem báo giá mới" để xem lại số tiền rồi xác nhận lại.',
-        "expired",
-      );
+      showError('Báo giá đã hết hạn. Bấm "Xem báo giá mới" để xem lại số tiền rồi xác nhận lại.', "expired");
     } else if (STALE_CODES.includes(code)) {
-      showError(
-        'Thông tin gói đã thay đổi. Bấm "Tải lại" để xem dữ liệu mới rồi xác nhận lại.',
-        "stale",
-      );
+      showError('Thông tin gói đã thay đổi. Bấm "Tải lại" để xem dữ liệu mới rồi xác nhận lại.', "stale");
     } else {
-      showError(
-        messageOf(rejection, "Không gửi được đề nghị nâng cấp."),
-        "plain",
-      );
+      showError(messageOf(rejection, "Không gửi được đề nghị nâng cấp."), "plain");
     }
   }
 
+  // Tải hướng dẫn thanh toán của giao dịch vừa tạo.
   async function loadGuide(transactionId: string, account: string | null) {
     try {
       const instructions = await upgradesApi.paymentInstructions(transactionId);
@@ -345,12 +304,9 @@ export function MembershipUpgradePage() {
             <section className="jk-glass-panel" aria-label="Báo giá nâng cấp">
               <h3>Báo giá nâng cấp</h3>
               <p>
-                Số ngày còn lại của gói hiện tại: {quote.remainingDays}/
-                {quote.totalDays} ngày (tính cả hôm nay)
+                Số ngày còn lại của gói hiện tại: {quote.remainingDays}/{quote.totalDays} ngày (tính cả hôm nay)
               </p>
-              <p>
-                Giá trị còn lại của gói hiện tại: {formatVnd(quote.rawCredit)}
-              </p>
+              <p>Giá trị còn lại của gói hiện tại: {formatVnd(quote.rawCredit)}</p>
               <p>Được trừ vào gói mới: {formatVnd(quote.appliedCredit)}</p>
               <p>Phần dư không dùng được: {formatVnd(quote.excessCredit)}</p>
               <p>Phần dư không được hoàn tiền và không chuyển thành ví.</p>
@@ -360,43 +316,27 @@ export function MembershipUpgradePage() {
               {/* US-20-TC13: gói PT mang sang số buổi đã dùng, không reset về 0. */}
               {quote.targetSessions > 0 && (
                 <ul>
-                  <li>
-                    Buổi PT đã dùng: {quote.quotaSummary.used} (mang sang gói
-                    mới)
-                  </li>
+                  <li>Buổi PT đã dùng: {quote.quotaSummary.used} (mang sang gói mới)</li>
                   <li>Buổi PT đang giữ chỗ: {quote.quotaSummary.reserved}</li>
                 </ul>
               )}
               <p>
-                Ngày báo giá: {formatDate(quote.asOfDate)}. Báo giá có hiệu lực
-                đến {formatVietnamTime(quote.quoteExpiresAt)} (giờ Việt Nam).
+                Ngày báo giá: {formatDate(quote.asOfDate)}. Báo giá có hiệu lực đến {formatVietnamTime(quote.quoteExpiresAt)} (giờ Việt Nam).
               </p>
 
               {quote.canProceed ? (
                 <div className="jk-upgrade-confirm">
                   <label>
-                    <input
-                      type="checkbox"
-                      checked={agreed}
-                      onChange={(event) => setAgreed(event.target.checked)}
-                    />
+                    <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
                     Tôi đồng ý điều khoản nâng cấp
                   </label>
-                  <button
-                    type="button"
-                    className="jk-work-primary"
-                    disabled={!agreed || submitting}
-                    onClick={() => void handleSubmit()}
-                  >
+                  <button type="button" className="jk-work-primary" disabled={!agreed || submitting} onClick={() => void handleSubmit()}>
                     Gửi đề nghị nâng cấp
                   </button>
                 </div>
               ) : (
                 // US-20-TC08: không đủ điều kiện thì nói lý do, không có nút gửi.
-                <p>
-                  {(quote.blockingCode && REASON_LABELS[quote.blockingCode]) ||
-                    "Hiện chưa thể nâng cấp sang gói này."}
-                </p>
+                <p>{(quote.blockingCode && REASON_LABELS[quote.blockingCode]) || "Hiện chưa thể nâng cấp sang gói này."}</p>
               )}
             </section>
           )}
@@ -418,11 +358,7 @@ export function MembershipUpgradePage() {
                   {options.map((option) => (
                     <article
                       key={option.targetPlanId}
-                      className={
-                        selected?.targetPlanId === option.targetPlanId
-                          ? "jk-upgrade-option is-selected"
-                          : "jk-upgrade-option"
-                      }
+                      className={selected?.targetPlanId === option.targetPlanId ? "jk-upgrade-option is-selected" : "jk-upgrade-option"}
                       aria-label={option.name}
                     >
                       <h4>{option.name}</h4>
@@ -430,21 +366,13 @@ export function MembershipUpgradePage() {
                         Giá: <strong>{formatVnd(option.price)}</strong>
                       </p>
                       <p>Thời hạn: {option.durationDays} ngày</p>
-                      {option.sessionsQuota > 0 && (
-                        <p>Số buổi PT: {option.sessionsQuota}</p>
-                      )}
+                      {option.sessionsQuota > 0 && <p>Số buổi PT: {option.sessionsQuota}</p>}
                       {/* US-20 spec bản 1.1: quyền lợi gói đích để so sánh với gói hiện tại. */}
                       <p>{option.benefits}</p>
                       <button
                         type="button"
-                        className={
-                          selected?.targetPlanId === option.targetPlanId
-                            ? "jk-work-primary"
-                            : "secondary"
-                        }
-                        aria-pressed={
-                          selected?.targetPlanId === option.targetPlanId
-                        }
+                        className={selected?.targetPlanId === option.targetPlanId ? "jk-work-primary" : "secondary"}
+                        aria-pressed={selected?.targetPlanId === option.targetPlanId}
                         onClick={() => choose(option)}
                       >
                         Chọn gói này
@@ -457,40 +385,20 @@ export function MembershipUpgradePage() {
               <fieldset className="jk-payment-methods">
                 <legend>Cách thanh toán dự kiến</legend>
                 <label>
-                  <input
-                    type="radio"
-                    name="upgrade-method"
-                    checked={method === "CASH"}
-                    onChange={() => changeMethod("CASH")}
-                  />
+                  <input type="radio" name="upgrade-method" checked={method === "CASH"} onChange={() => changeMethod("CASH")} />
                   Tiền mặt tại quầy
                 </label>
                 <label>
-                  <input
-                    type="radio"
-                    name="upgrade-method"
-                    checked={method === "TRANSFER"}
-                    onChange={() => changeMethod("TRANSFER")}
-                  />
+                  <input type="radio" name="upgrade-method" checked={method === "TRANSFER"} onChange={() => changeMethod("TRANSFER")} />
                   Chuyển khoản ngân hàng
                 </label>
                 {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo đề nghị. */}
                 <label>
-                  <input
-                    type="radio"
-                    name="upgrade-method"
-                    checked={method === "VNPAY"}
-                    onChange={() => changeMethod("VNPAY")}
-                  />
+                  <input type="radio" name="upgrade-method" checked={method === "VNPAY"} onChange={() => changeMethod("VNPAY")} />
                   Chuyển khoản qua VNPAY
                 </label>
               </fieldset>
-              <button
-                type="button"
-                className="jk-work-primary"
-                disabled={!selected}
-                onClick={() => void handlePreview()}
-              >
+              <button type="button" className="jk-work-primary" disabled={!selected} onClick={() => void handlePreview()}>
                 Xem báo giá
               </button>
             </div>
@@ -510,11 +418,7 @@ export function MembershipUpgradePage() {
                 </button>
               )}
               {errorKind === "retry" && (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleSubmit()}
-                >
+                <button type="button" disabled={submitting} onClick={() => void handleSubmit()}>
                   Thử lại
                 </button>
               )}
@@ -539,10 +443,7 @@ export function MembershipUpgradePage() {
                   </p>
                 </>
               ) : (
-                <p>
-                  Nâng cấp đã hoàn tất. Gói mới đã có trong danh sách gói của
-                  bạn.
-                </p>
+                <p>Nâng cấp đã hoàn tất. Gói mới đã có trong danh sách gói của bạn.</p>
               )}
               {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
               <VnpayRedirectStatus vnpay={vnpay} />
@@ -551,18 +452,11 @@ export function MembershipUpgradePage() {
                   <p>{guide.cashInstruction}</p>
                   {guide.transferOptions?.map((option) => (
                     <p key={option.receivingAccountCode}>
-                      {option.bankName} – {option.accountNumber} –{" "}
-                      {option.accountName}. Nội dung chuyển khoản:{" "}
-                      {option.transferContent}
+                      {option.bankName} – {option.accountNumber} – {option.accountName}. Nội dung chuyển khoản: {option.transferContent}
                     </p>
                   ))}
                   {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
-                  {showVnpayButton(guide) && (
-                    <VnpayPayButton
-                      transactionId={result.transactionId}
-                      transactionVersion={guide.transactionVersion ?? 0}
-                    />
-                  )}
+                  {showVnpayButton(guide) && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
                 </div>
               )}
               <div className="jk-checkout-actions">

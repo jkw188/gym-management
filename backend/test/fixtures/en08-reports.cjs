@@ -1,10 +1,7 @@
 // DEMO ONLY, declarative source records. Not seeded business data or report acceptance evidence.
 const observedAt = "2026-11-06T05:00:00.000Z";
 const members = {
-  members: ["a", "b", "c", "d"].map((id) => ({
-    _id: `test_member_${id}`,
-    created_at: "2026-10-01T00:00:00+07:00",
-  })),
+  members: ["a", "b", "c", "d"].map((id) => ({ _id: `test_member_${id}`, created_at: "2026-10-01T00:00:00+07:00" })),
   transactions: ["gym_a", "pt_a", "gym_b", "pending_c"].map((id) => ({
     _id: `test_tx_${id}`,
     kind: id === "pt_a" ? "PT" : "GYM",
@@ -58,18 +55,8 @@ const cash = {
       method: "CASH",
       refunded_at: "2026-11-04T10:00:00+07:00",
     },
-    {
-      _id: "test_refund_pending",
-      payment_id: "test_payment_old",
-      amount: "50000",
-      status: "PENDING",
-    },
-    {
-      _id: "test_refund_failed",
-      payment_id: "test_payment_old",
-      amount: "20000",
-      status: "FAILED",
-    },
+    { _id: "test_refund_pending", payment_id: "test_payment_old", amount: "50000", status: "PENDING" },
+    { _id: "test_refund_failed", payment_id: "test_payment_old", amount: "20000", status: "FAILED" },
   ],
   invoices: [{ _id: "test_invoice_zero", total_amount: "0" }],
   credits: [{ amount: "400000" }],
@@ -92,17 +79,8 @@ const trainers = {
     end_at: `2026-11-02T${String(hour + 1).padStart(2, "0")}:00:00+07:00`,
   })),
   trainer_attendance: [
-    {
-      _id: "test_attendance_closed",
-      shift_id: "test_shift_8",
-      check_in_at: "2026-11-02T07:50:00+07:00",
-      check_out_at: "2026-11-02T10:10:00+07:00",
-    },
-    {
-      _id: "test_attendance_open",
-      shift_id: "test_shift_10",
-      check_in_at: "2026-11-02T10:00:00+07:00",
-    },
+    { _id: "test_attendance_closed", shift_id: "test_shift_8", check_in_at: "2026-11-02T07:50:00+07:00", check_out_at: "2026-11-02T10:10:00+07:00" },
+    { _id: "test_attendance_open", shift_id: "test_shift_10", check_in_at: "2026-11-02T10:00:00+07:00" },
   ],
   trainer_reviews: [
     {
@@ -116,24 +94,13 @@ const trainers = {
 };
 // Literal, hand-calculated expectations from EN-08 O02/O03/O04, never derived from actual responses.
 const expected = {
-  memberships: {
-    totalMembers: 4,
-    activeMembers: 2,
-    inactiveMembers: 2,
-    activeRate: 50,
-    activeMemberships: 3,
-    dataQuality: "COMPLETE",
-  },
+  memberships: { totalMembers: 4, activeMembers: 2, inactiveMembers: 2, activeRate: 50, activeMemberships: 3, dataQuality: "COMPLETE" },
   cash: {
     grossReceipts: "2000000",
     refundPaid: "100000",
     netCash: "1900000",
     outstandingRefundAmount: "70000",
-    byKind: {
-      GYM: { net: "1000000" },
-      PT: { net: "500000" },
-      RETAIL: { net: "400000" },
-    },
+    byKind: { GYM: { net: "1000000" }, PT: { net: "500000" }, RETAIL: { net: "400000" } },
   },
   trainer: {
     plannedMilliseconds: "14400000",

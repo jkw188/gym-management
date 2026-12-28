@@ -11,11 +11,9 @@ import { MeListQueryDto } from '../memberships/me-memberships.dto';
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 // 'true' → true, 'false' → false; giá trị khác giữ nguyên để @IsBoolean báo 400.
-const toBoolean = ({ value }: { value: unknown }) =>
-  value === "true" ? true : value === "false" ? false : value;
+const toBoolean = ({ value }: { value: unknown }) => (value === "true" ? true : value === "false" ? false : value);
 // US-30-TC08: bỏ khoảng trắng hai đầu trước khi kiểm độ dài.
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
 export class TraineesQueryDto {
   // US-30-TC08: tìm theo tên hoặc mã hội viên, tối đa 120 ký tự sau khi trim.

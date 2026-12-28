@@ -37,17 +37,9 @@ const snapshotSchema = new Schema<SessionSnapshot>(
 );
 export const PublicSessionEventSchema = new Schema<PublicSessionEvent>(
   {
-    session_id: {
-      type: Schema.Types.ObjectId,
-      required: true,
-      ref: "PublicSession",
-    },
+    session_id: { type: Schema.Types.ObjectId, required: true, ref: "PublicSession" },
     actor_id: { type: Schema.Types.ObjectId, required: true, ref: "Account" },
-    action: {
-      type: String,
-      enum: ["CREATED", "UPDATED", "PUBLISHED", "CANCELLED"],
-      required: true,
-    },
+    action: { type: String, enum: ["CREATED", "UPDATED", "PUBLISHED", "CANCELLED"], required: true },
     before: snapshotSchema,
     after: { type: snapshotSchema, required: true },
     reason: { type: String, maxlength: 500 },
@@ -56,11 +48,5 @@ export const PublicSessionEventSchema = new Schema<PublicSessionEvent>(
   },
   { collection: "public_session_events", versionKey: false, strict: "throw" },
 );
-PublicSessionEventSchema.index(
-  { request_key: 1 },
-  { unique: true, name: "public_session_events_request_unique" },
-);
-PublicSessionEventSchema.index(
-  { session_id: 1, occurred_at: 1 },
-  { name: "public_session_events_session_time" },
-);
+PublicSessionEventSchema.index({ request_key: 1 }, { unique: true, name: "public_session_events_request_unique" });
+PublicSessionEventSchema.index({ session_id: 1, occurred_at: 1 }, { name: "public_session_events_session_time" });

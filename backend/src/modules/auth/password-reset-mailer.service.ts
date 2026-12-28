@@ -18,11 +18,7 @@ export class PasswordResetMailer {
     await this.send(
       email,
       "Mã đặt lại mật khẩu Gym Management",
-      [
-        `Mã xác thực đặt lại mật khẩu của bạn là: ${otp}`,
-        "Mã có hiệu lực trong 10 phút.",
-        "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua thư này.",
-      ],
+      [`Mã xác thực đặt lại mật khẩu của bạn là: ${otp}`, "Mã có hiệu lực trong 10 phút.", "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua thư này."],
       "PASSWORD_RESET_EMAIL_FAILED",
     );
   }
@@ -32,42 +28,25 @@ export class PasswordResetMailer {
     await this.send(
       email,
       "Mã xác thực đăng ký Gym Management",
-      [
-        `Mã xác thực đăng ký tài khoản của bạn là: ${otp}`,
-        "Mã có hiệu lực trong 10 phút.",
-        "Nếu bạn không đăng ký tài khoản, hãy bỏ qua thư này.",
-      ],
+      [`Mã xác thực đăng ký tài khoản của bạn là: ${otp}`, "Mã có hiệu lực trong 10 phút.", "Nếu bạn không đăng ký tài khoản, hãy bỏ qua thư này."],
       "REGISTRATION_EMAIL_FAILED",
     );
   }
 
   // Gửi một thư văn bản. failureCode là mã ghi log khi gửi lỗi, để biết thư của chức năng nào bị lỗi.
-  private async send(
-    email: string,
-    subject: string,
-    lines: string[],
-    failureCode: string,
-  ): Promise<void> {
+  private async send(email: string, subject: string, lines: string[], failureCode: string): Promise<void> {
     try {
-      await this.getTransporter().sendMail({
-        from: this.config.getOrThrow<SmtpConfiguration>("smtp").from,
-        to: email,
-        subject,
-        text: lines.join("\n"),
-      });
+      await this.getTransporter().sendMail({ from: this.config.getOrThrow<SmtpConfiguration>("smtp").from, to: email, subject, text: lines.join("\n") });
     } catch (error) {
       // code (ví dụ ECONNECTION) và responseCode (ví dụ 550) chỉ nói loại lỗi, không chứa dữ liệu người dùng.
       const details = error as { code?: unknown; responseCode?: unknown };
+      // Gửi thư lỗi thì chỉ ghi log, không ném lỗi ra cho người dùng.
       console.error(
         JSON.stringify({
           timestamp: new Date().toISOString(),
           code: failureCode,
-          smtpError:
-            typeof details.code === "string" ? details.code : undefined,
-          smtpResponseCode:
-            typeof details.responseCode === "number"
-              ? details.responseCode
-              : undefined,
+          smtpError: typeof details.code === "string" ? details.code : undefined,
+          smtpResponseCode: typeof details.responseCode === "number" ? details.responseCode : undefined,
         }),
       );
     }

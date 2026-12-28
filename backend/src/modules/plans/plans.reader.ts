@@ -21,11 +21,7 @@ export class PlansReader {
       .exec();
   }
   activeCatalog() {
-    return this.plans
-      .find({ status: "ACTIVE" })
-      .sort({ name: 1, _id: 1 })
-      .lean()
-      .exec();
+    return this.plans.find({ status: "ACTIVE" }).sort({ name: 1, _id: 1 }).lean().exec();
   }
   conversionPolicy(from: string, to: string, session?: ClientSession) {
     return this.policies
@@ -35,10 +31,6 @@ export class PlansReader {
       .exec();
   }
   activeConversions(from: string, session: ClientSession) {
-    return this.policies
-      .find({ from_plan_id: from, status: "ACTIVE" })
-      .session(session)
-      .lean()
-      .exec();
+    return this.policies.find({ from_plan_id: from, status: "ACTIVE" }).session(session).lean().exec();
   }
 }

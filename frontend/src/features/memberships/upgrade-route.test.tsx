@@ -10,30 +10,13 @@ import App from "../../App";
 import type { AuthSnapshot, AuthUser, RoleCode } from "../auth/auth.types";
 
 // Không mở socket thật (chuông thông báo của Member dùng socket).
-vi.mock("socket.io-client", () => ({
-  io: vi.fn(() => ({
-    on: vi.fn(),
-    off: vi.fn(),
-    disconnect: vi.fn(),
-    connect: vi.fn(),
-  })),
-  default: vi.fn(),
-}));
+vi.mock("socket.io-client", () => ({ io: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), disconnect: vi.fn(), connect: vi.fn() })), default: vi.fn() }));
 
 const asOf = "2026-11-16T03:00:00.000Z";
 const currentId = "6".repeat(24);
 const expiredId = "1".repeat(24);
-const userOf = (roleCode: RoleCode): AuthUser => ({
-  id: "c".repeat(24),
-  fullName: `Người dùng ${roleCode}`,
-  phone: "+84901234567",
-  roleCode,
-});
-const membership = (
-  id: string,
-  planName: string,
-  extra: Record<string, unknown> = {},
-) => ({
+const userOf = (roleCode: RoleCode): AuthUser => ({ id: "c".repeat(24), fullName: `Người dùng ${roleCode}`, phone: "+84901234567", roleCode });
+const membership = (id: string, planName: string, extra: Record<string, unknown> = {}) => ({
   id,
   planName,
   serviceSaleId: "5".repeat(24),
@@ -62,39 +45,16 @@ function signIn(snapshot: AuthSnapshot) {
 
 beforeEach(() => {
   requestSpy = vi.fn(async (path: string) => {
-    if (path.includes("/upgrade-options"))
-      return { items: [], sourceVersion: 0, asOf };
+    if (path.includes("/upgrade-options")) return { items: [], sourceVersion: 0, asOf };
     if (path.startsWith("/me/memberships")) {
       const items = [
         membership(currentId, "Gym 30 ngày"),
-        membership(expiredId, "Gym tháng trước", {
-          timeState: "EXPIRED",
-          startDate: "2026-10-01",
-          endDate: "2026-10-31",
-        }),
+        membership(expiredId, "Gym tháng trước", { timeState: "EXPIRED", startDate: "2026-10-01", endDate: "2026-10-31" }),
       ];
-      return {
-        memberLinked: true,
-        items,
-        page: 1,
-        limit: 20,
-        total: items.length,
-        totalPages: 1,
-        asOf,
-      };
+      return { memberLinked: true, items, page: 1, limit: 20, total: items.length, totalPages: 1, asOf };
     }
-    if (path.startsWith("/me/notifications/unread-count"))
-      return { unreadCount: 0, asOf };
-    return {
-      memberLinked: true,
-      items: [],
-      page: 1,
-      limit: 20,
-      total: 0,
-      totalPages: 0,
-      unreadCount: 0,
-      asOf,
-    };
+    if (path.startsWith("/me/notifications/unread-count")) return { unreadCount: 0, asOf };
+    return { memberLinked: true, items: [], page: 1, limit: 20, total: 0, totalPages: 0, unreadCount: 0, asOf };
   });
   vi.spyOn(apiClient, "request").mockImplementation(requestSpy as never);
   vi.spyOn(apiClient, "requestOnce").mockImplementation(requestSpy as never);
@@ -106,49 +66,25 @@ afterEach(() => {
   window.history.pushState({}, "", "/");
 });
 
-const upgradeCalls = () =>
-  requestSpy.mock.calls
-    .map((call) => String(call[0]))
-    .filter((path) => path.includes("upgrade"));
+const upgradeCalls = () => requestSpy.mock.calls.map((call) => String(call[0])).filter((path) => path.includes("upgrade"));
 
 describe("US-20 bước 3: route /member/memberships/:id/upgrade", () => {
   it('US-20-TC01: MEMBER mở thẳng /member/memberships/:id/upgrade → thấy trang "Nâng cấp gói", gọi options của đúng id', async () => {
-    window.history.pushState(
-      {},
-      "",
-      `/member/memberships/${currentId}/upgrade`,
-    );
+    window.history.pushState({}, "", `/member/memberships/${currentId}/upgrade`);
     signIn({ status: "authenticated", user: userOf("MEMBER") });
     render(<App />);
-    expect(
-      await screen.findByRole("heading", { name: "Nâng cấp gói" }),
-    ).toBeDefined();
-    await waitFor(() =>
-      expect(upgradeCalls()).toContain(
-        `/me/memberships/${currentId}/upgrade-options`,
-      ),
-    );
+    expect(await screen.findByRole("heading", { name: "Nâng cấp gói" })).toBeDefined();
+    await waitFor(() => expect(upgradeCalls()).toContain(`/me/memberships/${currentId}/upgrade-options`));
   });
 
-  it.each(["TRAINER", "STAFF", "ADMIN"] as const)(
-    "US-20-TC02: %s gõ thẳng đường dẫn nâng cấp → không mở trang, không gọi API nâng cấp",
-    async (role) => {
-      window.history.pushState(
-        {},
-        "",
-        `/member/memberships/${currentId}/upgrade`,
-      );
-      signIn({ status: "authenticated", user: userOf(role) });
-      render(<App />);
-      expect(
-        await screen.findByRole("heading", { name: "Không có quyền truy cập" }),
-      ).toBeDefined();
-      expect(
-        screen.queryByRole("heading", { name: "Nâng cấp gói" }),
-      ).toBeNull();
-      expect(upgradeCalls()).toEqual([]);
-    },
-  );
+  it.each(["TRAINER", "STAFF", "ADMIN"] as const)("US-20-TC02: %s gõ thẳng đường dẫn nâng cấp → không mở trang, không gọi API nâng cấp", async (role) => {
+    window.history.pushState({}, "", `/member/memberships/${currentId}/upgrade`);
+    signIn({ status: "authenticated", user: userOf(role) });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Không có quyền truy cập" })).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Nâng cấp gói" })).toBeNull();
+    expect(upgradeCalls()).toEqual([]);
+  });
 
   it('US-20-TC01: trên "Gói tập của tôi", chỉ gói đang hiệu lực có link "Nâng cấp"; bấm thì mở trang nâng cấp', async () => {
     window.history.pushState({}, "", "/member/memberships");
@@ -159,25 +95,11 @@ describe("US-20 bước 3: route /member/memberships/:id/upgrade", () => {
     // Giao diện mới: gói đã kết thúc nằm ở nhóm "Đã kết thúc"; quay lại "Đang hiệu lực" để bấm link.
     await userEvent.click(screen.getByRole("button", { name: "Đã kết thúc" }));
     const expired = screen.getByRole("article", { name: "Gym tháng trước" });
-    expect(
-      within(expired).queryByRole("link", { name: "Nâng cấp" }),
-    ).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Đang hiệu lực" }),
-    );
-    expect(link.getAttribute("href")).toBe(
-      `/member/memberships/${currentId}/upgrade`,
-    );
+    expect(within(expired).queryByRole("link", { name: "Nâng cấp" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Đang hiệu lực" }));
+    expect(link.getAttribute("href")).toBe(`/member/memberships/${currentId}/upgrade`);
 
-    await userEvent
-      .setup()
-      .click(
-        within(
-          await screen.findByRole("article", { name: "Gym 30 ngày" }),
-        ).getByRole("link", { name: "Nâng cấp" }),
-      );
-    expect(
-      await screen.findByRole("heading", { name: "Nâng cấp gói" }),
-    ).toBeDefined();
+    await userEvent.setup().click(within(await screen.findByRole("article", { name: "Gym 30 ngày" })).getByRole("link", { name: "Nâng cấp" }));
+    expect(await screen.findByRole("heading", { name: "Nâng cấp gói" })).toBeDefined();
   });
 });

@@ -9,11 +9,7 @@ export interface SecurityState {
 export const SecurityStateSchema = new Schema<SecurityState>(
   {
     _id: { type: String, required: true, enum: [ACCOUNT_ADMINISTRATION] },
-    revision: {
-      type: Schema.Types.BigInt,
-      required: true,
-      validate: (value: bigint) => value >= 0n,
-    },
+    revision: { type: Schema.Types.BigInt, required: true, validate: (value: bigint) => value >= 0n },
   },
   { collection: "security_state", versionKey: false, strict: "throw" },
 );

@@ -15,8 +15,7 @@ import { TrainerReviewListResponse, TrainerReviewSummary, TrainerReviewView } fr
 const VALID_BOOKING_STATUS: PtBookingStatus = "COMPLETED";
 
 // US-31-TC02, TC04: review không có, của PT khác, hoặc PT chưa có hồ sơ đều trả CÙNG một lỗi để không lộ review nào tồn tại.
-const notFound = () =>
-  new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đánh giá");
+const notFound = () => new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đánh giá");
 
 @Injectable()
 export class TrainerReviewQueryService {
@@ -26,21 +25,12 @@ export class TrainerReviewQueryService {
   ) {}
 
   // GET /api/me/trainer-reviews: US-31-TC01, TC02, TC04 đến TC08.
-  async listOwn(
-    accountId: string,
-    query: TrainerReviewsQueryDto,
-  ): Promise<TrainerReviewListResponse> {
+  async listOwn(accountId: string, query: TrainerReviewsQueryDto): Promise<TrainerReviewListResponse> {
     // Kiểm kỳ TRƯỚC khi đọc DB: kỳ sai luôn 400, kể cả với PT chưa có hồ sơ.
-    const period = reviewPeriod(
-      this.clock.today(),
-      query.fromDate,
-      query.toDate,
-    );
+    const period = reviewPeriod(this.clock.today(), query.fromDate, query.toDate);
     const asOf = this.clock.now().toISOString();
 
-    const trainerId = await this.reviews.findTrainerIdOfAccount(
-      new Types.ObjectId(accountId),
-    );
+    const trainerId = await this.reviews.findTrainerIdOfAccount(new Types.ObjectId(accountId));
     // US-31-TC04, TC07: account TRAINER chưa có hồ sơ PT → danh sách rỗng kèm profileLinked=false, summary null, không lỗi.
     if (!trainerId) {
       return {
@@ -84,32 +74,20 @@ export class TrainerReviewQueryService {
   }
 
   // GET /api/me/trainer-reviews/:id: US-31-TC01, TC02, TC04.
-  async getOwn(
-    accountId: string,
-    reviewId: string,
-  ): Promise<TrainerReviewView> {
-    const trainerId = await this.reviews.findTrainerIdOfAccount(
-      new Types.ObjectId(accountId),
-    );
+  async getOwn(accountId: string, reviewId: string): Promise<TrainerReviewView> {
+    const trainerId = await this.reviews.findTrainerIdOfAccount(new Types.ObjectId(accountId));
     // US-31 mục 2: hồ sơ PT chưa liên kết → chi tiết 404.
     if (!trainerId) throw notFound();
     // US-31-TC02: điều kiện trainer_id nằm trong truy vấn → review của PT khác trả null → 404.
     // US-31-F02: buổi không COMPLETED cũng trả null → 404, giống danh sách không hiện review đó.
-    const row = await this.reviews.findTrainerReviewById(
-      trainerId,
-      new Types.ObjectId(reviewId),
-      VALID_BOOKING_STATUS,
-    );
+    const row = await this.reviews.findTrainerReviewById(trainerId, new Types.ObjectId(reviewId), VALID_BOOKING_STATUS);
     if (!row) throw notFound();
     return toTrainerReviewView(row);
   }
 
   // US-31-F05, TC07: averageRating = tổng điểm / số review; không có review → null (không giả điểm 0).
   // Trả số đầy đủ (4.333…); giao diện làm tròn 2 số lẻ khi hiển thị.
-  private summary(
-    reviewCount: number,
-    ratingSum: number,
-  ): TrainerReviewSummary {
+  private summary(reviewCount: number, ratingSum: number): TrainerReviewSummary {
     if (reviewCount === 0) return { reviewCount: 0, averageRating: null };
     return { reviewCount, averageRating: ratingSum / reviewCount };
   }

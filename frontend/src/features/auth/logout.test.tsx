@@ -7,23 +7,9 @@ import { AuthProvider } from "./AuthProvider";
 import { ProtectedRoute, RoleShell } from "./AuthRoutes";
 import type { AuthResponse, AuthSnapshot, AuthUser } from "./auth.types";
 
-const user: AuthUser = {
-  id: "a".repeat(24),
-  fullName: "Test User",
-  phone: "+84901234567",
-  roleCode: "MEMBER",
-};
-const authResponse: AuthResponse = {
-  accessToken: "access-1",
-  tokenType: "Bearer",
-  expiresIn: 900,
-  user,
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+const user: AuthUser = { id: "a".repeat(24), fullName: "Test User", phone: "+84901234567", roleCode: "MEMBER" };
+const authResponse: AuthResponse = { accessToken: "access-1", tokenType: "Bearer", expiresIn: 900, user };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const noContent = () => new Response(null, { status: 204 });
 const url = "http://localhost:3000/api";
 afterEach(() => {
@@ -35,20 +21,14 @@ function fakeChannel() {
   const listeners: ((event: MessageEvent) => void)[] = [];
   return {
     postMessage: vi.fn(),
-    addEventListener: vi.fn(
-      (_type: string, listener: (event: MessageEvent) => void) => {
-        listeners.push(listener);
-      },
-    ),
-    receive: (data: unknown) =>
-      listeners.forEach((listener) => listener({ data } as MessageEvent)),
+    addEventListener: vi.fn((_type: string, listener: (event: MessageEvent) => void) => {
+      listeners.push(listener);
+    }),
+    receive: (data: unknown) => listeners.forEach((listener) => listener({ data } as MessageEvent)),
   };
 }
 
-async function loggedIn(
-  fetcher: ReturnType<typeof vi.fn<typeof fetch>>,
-  channel = fakeChannel(),
-) {
+async function loggedIn(fetcher: ReturnType<typeof vi.fn<typeof fetch>>, channel = fakeChannel()) {
   fetcher.mockResolvedValueOnce(json(authResponse));
   const client = new ApiClient(url, fetcher, channel);
   await client.login(user.phone, "password");
@@ -68,10 +48,7 @@ describe("US-03 frontend logout", () => {
       method: "POST",
       credentials: "include",
       body: "{}",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer access-1",
-      },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer access-1" },
     });
     expect(client.getSnapshot()).toEqual({ status: "anonymous", user: null });
     expect(channel.postMessage).toHaveBeenCalledWith("logout");
@@ -82,24 +59,16 @@ describe("US-03 frontend logout", () => {
     const client = await loggedIn(fetcher);
     fetcher.mockRejectedValueOnce(new TypeError("offline"));
     await expect(client.logout()).rejects.toThrow();
-    expect(client.getSnapshot()).toMatchObject({
-      status: "loggingOut",
-      user: null,
-      error: "Chưa xác nhận đăng xuất, hãy thử lại.",
-    });
+    expect(client.getSnapshot()).toMatchObject({ status: "loggingOut", user: null, error: "Chưa xác nhận đăng xuất, hãy thử lại." });
     fetcher.mockResolvedValueOnce(noContent());
     await expect(client.logout()).resolves.toBe("revoked");
-    expect(
-      new Headers(fetcher.mock.calls[2][1]?.headers).get("Authorization"),
-    ).toBe("Bearer access-1");
+    expect(new Headers(fetcher.mock.calls[2][1]?.headers).get("Authorization")).toBe("Bearer access-1");
   });
 
   it("F03: a 401 clears local state but is not reported as a server revocation", async () => {
     const fetcher = vi.fn<typeof fetch>();
     const client = await loggedIn(fetcher);
-    fetcher.mockResolvedValueOnce(
-      json({ error: { message: "Cần xác thực" } }, 401),
-    );
+    fetcher.mockResolvedValueOnce(json({ error: { message: "Cần xác thực" } }, 401));
     await expect(client.logout()).resolves.toBe("unverified");
     expect(client.getSnapshot()).toEqual({ status: "anonymous", user: null });
   });
@@ -112,8 +81,7 @@ describe("US-03 frontend logout", () => {
       .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
-            finishRefresh = () =>
-              resolve(json({ ...authResponse, accessToken: "access-2" }));
+            finishRefresh = () => resolve(json({ ...authResponse, accessToken: "access-2" }));
           }),
       )
       .mockResolvedValueOnce(json(user))
@@ -125,9 +93,7 @@ describe("US-03 frontend logout", () => {
     finishRefresh();
     await refresh;
     await expect(logout).resolves.toBe("revoked");
-    expect(
-      new Headers(fetcher.mock.calls[3][1]?.headers).get("Authorization"),
-    ).toBe("Bearer access-2");
+    expect(new Headers(fetcher.mock.calls[3][1]?.headers).get("Authorization")).toBe("Bearer access-2");
     expect(client.getSnapshot().status).toBe("anonymous");
   });
 
@@ -181,17 +147,11 @@ describe("US-03 logout UI", () => {
   }
 
   it("hides private data while logging out and offers retry after an unconfirmed logout", async () => {
-    mockAuth({
-      status: "loggingOut",
-      user: null,
-      error: "Chưa xác nhận đăng xuất, hãy thử lại.",
-    });
+    mockAuth({ status: "loggingOut", user: null, error: "Chưa xác nhận đăng xuất, hãy thử lại." });
     const logout = vi.spyOn(apiClient, "logout").mockResolvedValue("revoked");
     renderMember();
     expect(screen.queryByText("Test User")).toBeNull();
-    expect(screen.getByRole("alert").textContent).toBe(
-      "Chưa xác nhận đăng xuất, hãy thử lại.",
-    );
+    expect(screen.getByRole("alert").textContent).toBe("Chưa xác nhận đăng xuất, hãy thử lại.");
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(logout).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("Trang Guest")).toBeDefined();

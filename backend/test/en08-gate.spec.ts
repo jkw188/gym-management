@@ -1,12 +1,6 @@
 import path from "node:path";
 import { readFileSync, existsSync } from "node:fs";
-const {
-  IDS,
-  assessTests,
-  assessRelease,
-  assessS07,
-  assessEn04,
-} = require("../../scripts/en08-evidence.cjs");
+const { IDS, assessTests, assessRelease, assessS07, assessEn04 } = require("../../scripts/en08-evidence.cjs");
 const root = path.resolve(__dirname, "../..");
 const file = "backend/test/en08-oracle.spec.ts";
 function tests() {
@@ -17,13 +11,7 @@ function tests() {
     numFailedTestSuites: 0,
     numPendingTests: 0,
     numTodoTests: 0,
-    testResults: [
-      {
-        name: path.join(root, file),
-        status: "passed",
-        assertionResults: [{ fullName: "required oracle", status: "passed" }],
-      },
-    ],
+    testResults: [{ name: path.join(root, file), status: "passed", assertionResults: [{ fullName: "required oracle", status: "passed" }] }],
   };
 }
 function release() {
@@ -38,15 +26,8 @@ function release() {
     lockfiles: { backend: "d".repeat(64), frontend: "e".repeat(64) },
     traceabilityReviewed: true,
     openCriticalDefects: 0,
-    cases: Array.from({ length: 20 }, (_, i) => ({
-      id: `TC${String(i + 1).padStart(2, "0")}`,
-      status: "PASS",
-      evidence: ["verified.json"],
-    })),
-    steps: ["EN04", "EN05", "EN06", "S07", "GATE_PROBE"].map((id) => ({
-      id,
-      status: "PASS",
-    })),
+    cases: Array.from({ length: 20 }, (_, i) => ({ id: `TC${String(i + 1).padStart(2, "0")}`, status: "PASS", evidence: ["verified.json"] })),
+    steps: ["EN04", "EN05", "EN06", "S07", "GATE_PROBE"].map((id) => ({ id, status: "PASS" })),
   };
 }
 describe("EN-08 strict evidence interpretation", () => {
@@ -88,20 +69,14 @@ describe("EN-08 strict evidence interpretation", () => {
     duplicate.steps[0].id = "EN05";
     expect(assessRelease(duplicate).exitCode).toBe(1);
   });
-  it.each(["BLOCKED", "NOT_RUN", "FAIL", "PARTIAL", "UNKNOWN", "SKIP"])(
-    "never accepts %s or missing evidence as PASS",
-    (status) => {
-      const run = release();
-      run.cases[0].status = status;
-      expect(assessRelease(run)).toMatchObject({
-        acceptance: "NOT_ACCEPTED",
-        exitCode: 1,
-      });
-      const noEvidence = release();
-      noEvidence.cases[0].evidence = [];
-      expect(assessRelease(noEvidence).exitCode).toBe(1);
-    },
-  );
+  it.each(["BLOCKED", "NOT_RUN", "FAIL", "PARTIAL", "UNKNOWN", "SKIP"])("never accepts %s or missing evidence as PASS", (status) => {
+    const run = release();
+    run.cases[0].status = status;
+    expect(assessRelease(run)).toMatchObject({ acceptance: "NOT_ACCEPTED", exitCode: 1 });
+    const noEvidence = release();
+    noEvidence.cases[0].evidence = [];
+    expect(assessRelease(noEvidence).exitCode).toBe(1);
+  });
   it("rejects missing/duplicate TC and foundation-only evidence", () => {
     const missing = release();
     missing.cases.pop();
@@ -115,42 +90,16 @@ describe("EN-08 strict evidence interpretation", () => {
     expect(IDS).toHaveLength(20);
   });
   it("rejects removed mandatory suites and masked skip in inherited EN04 evidence", () => {
-    const required = Object.fromEntries(
-      ["unit", "frontend", "integration", "e2e"].map((name) => [name, [file]]),
-    );
+    const required = Object.fromEntries(["unit", "frontend", "integration", "e2e"].map((name) => [name, [file]]));
     const reports = Object.fromEntries(
       Object.keys(required).map((name) => [
         name,
-        {
-          success: true,
-          failed: 0,
-          skipped: 0,
-          todo: 0,
-          passed: 1,
-          suites: [
-            {
-              file,
-              status: "passed",
-              tests: [{ name: "mandatory", status: "passed" }],
-            },
-          ],
-        },
+        { success: true, failed: 0, skipped: 0, todo: 0, passed: 1, suites: [{ file, status: "passed", tests: [{ name: "mandatory", status: "passed" }] }] },
       ]),
     );
-    const quality = {
-      status: "passed",
-      commit: "candidate",
-      steps: [{ exitCode: 0 }],
-    };
+    const quality = { status: "passed", commit: "candidate", steps: [{ exitCode: 0 }] };
     expect(assessEn04(quality, reports, required, "candidate")).toBe(true);
-    expect(
-      assessEn04(
-        quality,
-        reports,
-        { ...required, integration: ["missing.ts"] },
-        "candidate",
-      ),
-    ).toBe(false);
+    expect(assessEn04(quality, reports, { ...required, integration: ["missing.ts"] }, "candidate")).toBe(false);
     reports.integration.suites[0].tests[0].status = "pending";
     expect(assessEn04(quality, reports, required, "candidate")).toBe(false);
     expect(assessEn04(quality, reports, required, "other-commit")).toBe(false);
@@ -166,11 +115,7 @@ describe("EN-08 strict evidence interpretation", () => {
           status: "PASS",
           before: { invariants: "PASSED", returns: { invariants: "PASS" } },
           after: { invariants: "PASSED", returns: { invariants: "PASS" } },
-          requests: Array.from({ length: 20 }, (_, i) => ({
-            pid: i % 2 ? 101 : 102,
-            resolved: true,
-            status: 200,
-          })),
+          requests: Array.from({ length: 20 }, (_, i) => ({ pid: i % 2 ? 101 : 102, resolved: true, status: 200 })),
         })),
       })),
     };
@@ -187,9 +132,7 @@ describe("EN-08 strict evidence interpretation", () => {
     expect(assessS07(broken, processes)).toBe(false);
   });
   it("records all S01-S08 requirement IDs and ACs without treating discovered files as coverage", () => {
-    const matrix = JSON.parse(
-      readFileSync(path.join(root, "scripts/en08-matrix.json"), "utf8"),
-    ) as {
+    const matrix = JSON.parse(readFileSync(path.join(root, "scripts/en08-matrix.json"), "utf8")) as {
       requirements: {
         id: string;
         criteria: { id: string; condition: string }[];
@@ -199,9 +142,7 @@ describe("EN-08 strict evidence interpretation", () => {
         testCandidates: string[];
       }[];
     };
-    expect(new Set(matrix.requirements.map((row) => row.id)).size).toBe(
-      matrix.requirements.length,
-    );
+    expect(new Set(matrix.requirements.map((row) => row.id)).size).toBe(matrix.requirements.length);
     for (const row of matrix.requirements) {
       expect(row.criteria.length).toBeGreaterThan(0);
       expect(row.status).toBe("NOT_RUN");
@@ -210,10 +151,8 @@ describe("EN-08 strict evidence interpretation", () => {
         expect(ac.id).toMatch(/^[A-Z0-9-]+-AC\d+$/);
         expect(ac.condition.length).toBeGreaterThan(0);
       }
-      for (const candidate of [...row.sourceCandidates, ...row.testCandidates])
-        expect(existsSync(path.join(root, candidate))).toBe(true);
+      for (const candidate of [...row.sourceCandidates, ...row.testCandidates]) expect(existsSync(path.join(root, candidate))).toBe(true);
     }
-    for (const id of ["EN-01", "EN-08", "US-50", "US-51", "US-52"])
-      expect(matrix.requirements.some((row) => row.id === id)).toBe(true);
+    for (const id of ["EN-01", "EN-08", "US-50", "US-51", "US-52"]) expect(matrix.requirements.some((row) => row.id === id)).toBe(true);
   });
 });

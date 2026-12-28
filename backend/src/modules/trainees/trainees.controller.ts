@@ -21,32 +21,21 @@ export class TraineesController {
   // US-30-TC02 đến TC04, TC08, TC11: hồ sơ tối thiểu.
   @Get(":memberId")
   @FixedPermission("trainees.readRelated")
-  detail(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("memberId") memberId: string,
-  ) {
+  detail(@CurrentUser() user: AuthPrincipal, @Param("memberId") memberId: string) {
     return this.service.getOwnTrainee(user.id, memberId);
   }
 
   // US-30-TC05, TC10, TC11: lịch của học viên với chính PT.
   @Get(":memberId/bookings")
   @FixedPermission("trainees.readRelated")
-  bookings(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("memberId") memberId: string,
-    @Query() query: TraineeBookingsQueryDto,
-  ) {
+  bookings(@CurrentUser() user: AuthPrincipal, @Param("memberId") memberId: string, @Query() query: TraineeBookingsQueryDto) {
     return this.service.listTraineeBookings(user.id, memberId, query);
   }
 
   // US-30-TC06, TC07, TC10, TC11: gói liên quan kèm quota.
   @Get(":memberId/memberships")
   @FixedPermission("trainees.readRelated")
-  memberships(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("memberId") memberId: string,
-    @Query() query: TraineeMembershipsQueryDto,
-  ) {
+  memberships(@CurrentUser() user: AuthPrincipal, @Param("memberId") memberId: string, @Query() query: TraineeMembershipsQueryDto) {
     return this.service.listTraineeMemberships(user.id, memberId, query);
   }
 }

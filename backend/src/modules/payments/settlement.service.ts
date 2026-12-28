@@ -35,110 +35,50 @@ export class SettlementService {
   ) {}
 
   // Xác nhận thu tiền: chống gửi trùng, kiểm tra lại, ghi khoản thu, hóa đơn và kích hoạt gói trong một transaction.
-  async confirm(
-    actorId: string,
-    id: string,
-    input: PaymentReviewDto,
-    key: string,
-  ) {
+  async confirm(actorId: string, id: string, input: PaymentReviewDto, key: string) {
     const transactionId = parseTransactionId(id);
     const intent = normalizePaymentIntent(input);
     try {
       return await this.commands.execute(
-        {
-          actorId,
-          operation: "PAYMENT_CONFIRM",
-          clientKey: key,
-          targetId: transactionId.toHexString(),
-          payload: { ...intent },
-        },
+        { actorId, operation: "PAYMENT_CONFIRM", clientKey: key, targetId: transactionId.toHexString(), payload: { ...intent } },
         async (session) => {
-          const transaction = await this.query.transaction(
-            transactionId,
-            session,
-          );
-          if (!transaction)
-            throw new ApplicationError(
-              404,
-              "NOT_FOUND",
-              "Không tìm thấy giao dịch",
-            );
-          if (transaction.kind === "RETAIL")
-            return this.retail.confirmWithinSession(
-              session,
-              actorId,
-              transactionId,
-              input,
-            );
-          if (transaction.status === "SETTLED")
-            throw await this.alreadySettled(transactionId, session);
-          if (
-            transaction.status !== "PENDING" ||
-            fromVndDecimal(transaction.amount_due) === "0"
-          )
-            throw invalidState();
+          const transaction = await this.query.transaction(transactionId, session);
+          if (!transaction) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy giao dịch");
+          if (transaction.kind === "RETAIL") return this.retail.confirmWithinSession(session, actorId, transactionId, input);
+          if (transaction.status === "SETTLED") throw await this.alreadySettled(transactionId, session);
+          if (transaction.status !== "PENDING" || fromVndDecimal(transaction.amount_due) === "0") throw invalidState();
           const sale = await this.query.sale(transactionId, session);
           if (!sale || !transaction.member_id) throw invalidState();
-          if (!(await this.repository.member(transaction.member_id, session)))
-            throw new ApplicationError(
-              404,
-              "NOT_FOUND",
-              "Không tìm thấy hội viên",
-            );
+          if (!(await this.repository.member(transaction.member_id, session))) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy hội viên");
           // Phần riêng của Staff: kiểm căn cứ và số tiền, chạy SAU khi đã khóa member → transaction.
-          return this.settleServiceSaleWithinSession(
-            session,
-            transaction,
-            sale,
-            async (verifiedAt) => {
-              // US-68-TC12: còn lần thanh toán VNPAY chưa rõ kết quả thì Staff không thu tay chen vào.
-              await this.inProgress.assertNone(transactionId, session);
-              const review = await this.review.review(id, input, session);
-              if (!review.canConfirm) {
-                const code =
-                  review.blockingCodes[0] ?? "INVALID_TRANSACTION_STATE";
-                throw new ApplicationError(
-                  409,
-                  code,
-                  "Không thể xác nhận khoản thu. Hãy kiểm tra lại giao dịch và căn cứ",
-                );
-              }
-              const normalized = normalizePaymentReview(
-                input,
-                transaction.created_at,
-                verifiedAt,
-              );
-              const amount = assertPaymentAmount(
-                normalized.amount,
-                review.amountDue,
-              );
-              return {
-                method: normalized.method,
-                reference: normalized.reference,
-                amount,
-                paidAt: normalized.receivedAt ?? verifiedAt,
-                verifiedAt,
-                actor: { type: "USER", id: new Types.ObjectId(actorId) },
-                evidenceNote: normalized.evidenceNote,
-                receivingAccountCode: normalized.receivingAccountCode,
-                bankReference: normalized.bankReference,
-              };
-            },
-          );
+          return this.settleServiceSaleWithinSession(session, transaction, sale, async (verifiedAt) => {
+            // US-68-TC12: còn lần thanh toán VNPAY chưa rõ kết quả thì Staff không thu tay chen vào.
+            await this.inProgress.assertNone(transactionId, session);
+            const review = await this.review.review(id, input, session);
+            if (!review.canConfirm) {
+              const code = review.blockingCodes[0] ?? "INVALID_TRANSACTION_STATE";
+              throw new ApplicationError(409, code, "Không thể xác nhận khoản thu. Hãy kiểm tra lại giao dịch và căn cứ");
+            }
+            const normalized = normalizePaymentReview(input, transaction.created_at, verifiedAt);
+            const amount = assertPaymentAmount(normalized.amount, review.amountDue);
+            return {
+              method: normalized.method,
+              reference: normalized.reference,
+              amount,
+              paidAt: normalized.receivedAt ?? verifiedAt,
+              verifiedAt,
+              actor: { type: "USER", id: new Types.ObjectId(actorId) },
+              evidenceNote: normalized.evidenceNote,
+              receivingAccountCode: normalized.receivingAccountCode,
+              bankReference: normalized.bankReference,
+            };
+          });
         },
       );
     } catch (error) {
       // Convert only the business reference constraint. Preserve driver transient/unknown-commit labels.
-      if (
-        error instanceof MongoServerError &&
-        error.code === 11000 &&
-        error.keyPattern?.reference === 1
-      ) {
-        throw new ApplicationError(
-          409,
-          "PAYMENT_REFERENCE_USED",
-          "Tham chiếu đã dùng. Đối chiếu khoản thu gốc, không đổi mã để vượt xung đột",
-        );
+      if (error instanceof MongoServerError && error.code === 11000 && error.keyPattern?.reference === 1) {
+        throw new ApplicationError(409, "PAYMENT_REFERENCE_USED", "Tham chiếu đã dùng. Đối chiếu khoản thu gốc, không đổi mã để vượt xung đột");
       }
       throw error;
     }
@@ -163,56 +103,35 @@ export class SettlementService {
     let createdBy: string | undefined;
     // US-14 owns member -> transaction locks. Its hook runs AFTER acquiring both locks,
     // in the caller's session. Errors from any following step abort payment/invoice too.
-    const activated = await this.activation.activateSaleWithinSession(
-      session,
-      { saleId: sale._id, memberId, transactionId },
-      async () => {
-        verifiedAt = this.clock.now();
-        const payment = await preparePayment(verifiedAt);
-        createdBy = actorIdOf(payment.actor);
-        const buyer = await this.repository.member(memberId, session);
-        if (!buyer) throw invalidState();
-        recipientId = buyer.account_id?.toHexString();
-        await this.repository.insertPayment(
-          toAppliedPayment(paymentId, transactionId, payment),
-          session,
-        );
-        // Số tiền payment đã được kiểm bằng amount_due (activation kiểm lại ngay sau hook này).
-        await this.repository.insertInvoice(
-          {
-            _id: invoiceId,
-            id: invoiceId,
-            transaction_id: transactionId,
-            invoice_no: invoiceNo,
-            issued_at: verifiedAt,
-            total_amount: toVndDecimal(payment.amount),
-            buyer_snapshot: JSON.stringify({
-              fullName: buyer.full_name,
-              memberCode: buyer.member_code,
-              phone: buyer.phone,
-            }),
-          },
-          session,
-        );
-      },
-    );
-    const changed = await this.repository.settle(
-      transactionId,
-      transaction.version ?? 0,
-      verifiedAt,
-      session,
-    );
+    const activated = await this.activation.activateSaleWithinSession(session, { saleId: sale._id, memberId, transactionId }, async () => {
+      verifiedAt = this.clock.now();
+      const payment = await preparePayment(verifiedAt);
+      createdBy = actorIdOf(payment.actor);
+      const buyer = await this.repository.member(memberId, session);
+      if (!buyer) throw invalidState();
+      recipientId = buyer.account_id?.toHexString();
+      await this.repository.insertPayment(toAppliedPayment(paymentId, transactionId, payment), session);
+      // Số tiền payment đã được kiểm bằng amount_due (activation kiểm lại ngay sau hook này).
+      await this.repository.insertInvoice(
+        {
+          _id: invoiceId,
+          id: invoiceId,
+          transaction_id: transactionId,
+          invoice_no: invoiceNo,
+          issued_at: verifiedAt,
+          total_amount: toVndDecimal(payment.amount),
+          buyer_snapshot: JSON.stringify({ fullName: buyer.full_name, memberCode: buyer.member_code, phone: buyer.phone }),
+        },
+        session,
+      );
+    });
+    const changed = await this.repository.settle(transactionId, transaction.version ?? 0, verifiedAt, session);
     if (changed.modifiedCount !== 1) throw invalidState();
     const event = await this.notifications.persistBusinessEvent(
       session,
       {
         eventKey: `SERVICE_SALE_SETTLED:${sale._id.toHexString()}`,
-        title:
-          sale.operation === "UPGRADE"
-            ? "Nâng cấp gói thành công"
-            : sale.operation === "RENEW"
-              ? "Gia hạn gói thành công"
-              : "Đăng ký gói thành công",
+        title: sale.operation === "UPGRADE" ? "Nâng cấp gói thành công" : sale.operation === "RENEW" ? "Gia hạn gói thành công" : "Đăng ký gói thành công",
         body: `${sale.operation !== "REGISTER" ? sale.operation + " · " : ""}Gói ${sale.plan_name_snapshot}: ${activated.startDate} – ${activated.endDate}. Giao dịch ${transaction.code}.`,
         memberId: memberId.toHexString(),
         transactionId: transactionId.toHexString(),
@@ -231,51 +150,20 @@ export class SettlementService {
       ...activated,
       notificationState: event.notificationState,
     };
-    return {
-      status: 200,
-      body: result,
-      resultIds: {
-        transactionId,
-        paymentId,
-        invoiceId,
-        saleId: sale._id,
-        membershipId: activated.membershipId,
-      },
-    };
+    return { status: 200, body: result, resultIds: { transactionId, paymentId, invoiceId, saleId: sale._id, membershipId: activated.membershipId } };
   }
 
   // Giao dịch đã thu rồi: trả lỗi kèm mã khoản thu, hóa đơn, gói để người dùng tra cứu.
   private async alreadySettled(id: Types.ObjectId, session: ClientSession) {
     const sale = await this.query.sale(id, session),
       payments = await this.query.paymentRows(id, session);
-    const membership = sale
-      ? await this.query.membership(sale._id, session)
-      : null;
-    const invoice = await this.repository.invoices
-      .findOne({ transaction_id: id }, { _id: 1 })
-      .session(session)
-      .lean()
-      .exec();
-    const details: ErrorDetail[] = [
-      { field: "transactionId", message: id.toHexString() },
-    ];
+    const membership = sale ? await this.query.membership(sale._id, session) : null;
+    const invoice = await this.repository.invoices.findOne({ transaction_id: id }, { _id: 1 }).session(session).lean().exec();
+    const details: ErrorDetail[] = [{ field: "transactionId", message: id.toHexString() }];
     // US-68: báo id của khoản đã áp dụng, không phải khoản cổng UNAPPLIED.
-    const applied = payments.find(
-      (row) =>
-        row.status === "SUCCEEDED" && row.allocation_status !== "UNAPPLIED",
-    );
-    for (const [field, value] of Object.entries({
-      saleId: sale?._id,
-      paymentId: applied?._id,
-      invoiceId: invoice?._id,
-      membershipId: membership?._id,
-    }))
+    const applied = payments.find((row) => row.status === "SUCCEEDED" && row.allocation_status !== "UNAPPLIED");
+    for (const [field, value] of Object.entries({ saleId: sale?._id, paymentId: applied?._id, invoiceId: invoice?._id, membershipId: membership?._id }))
       if (value) details.push({ field, message: value.toHexString() });
-    return new ApplicationError(
-      409,
-      "TRANSACTION_ALREADY_SETTLED",
-      "Giao dịch đã hoàn tất. Không thu thêm tiền",
-      details,
-    );
+    return new ApplicationError(409, "TRANSACTION_ALREADY_SETTLED", "Giao dịch đã hoàn tất. Không thu thêm tiền", details);
   }
 }

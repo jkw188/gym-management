@@ -34,20 +34,7 @@ import { AccessController } from './access.controller';
     MembersDataModule,
   ],
   controllers: [UsersController, AccessController],
-  providers: [
-    UsersRepository,
-    UsersService,
-    PasswordService,
-    SeedAdminService,
-    AccountSecurityService,
-    AccessCatalogService,
-  ],
-  exports: [
-    UsersService,
-    UsersRepository,
-    PasswordService,
-    SeedAdminService,
-    AccountSecurityService,
-  ],
+  providers: [UsersRepository, UsersService, PasswordService, SeedAdminService, AccountSecurityService, AccessCatalogService],
+  exports: [UsersService, UsersRepository, PasswordService, SeedAdminService, AccountSecurityService],
 })
 export class UsersModule {}

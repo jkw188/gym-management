@@ -16,25 +16,8 @@ import { AdminTrainerReviewsService } from './admin-trainer-reviews.service';
 import { AdminTrainerReviewsRepository } from './admin-trainer-reviews.repository';
 
 @Module({
-  imports: [
-    MongooseModule.forFeature([
-      { name: "TrainerReview", schema: TrainerReviewSchema },
-    ]),
-    BookingsModule,
-    OperationsModule,
-    TransactionModule,
-  ],
-  controllers: [
-    ReviewController,
-    TrainerReviewQueryController,
-    AdminTrainerReviewsController,
-  ],
-  providers: [
-    ReviewService,
-    ReviewRepository,
-    TrainerReviewQueryService,
-    AdminTrainerReviewsService,
-    AdminTrainerReviewsRepository,
-  ],
+  imports: [MongooseModule.forFeature([{ name: "TrainerReview", schema: TrainerReviewSchema }]), BookingsModule, OperationsModule, TransactionModule],
+  controllers: [ReviewController, TrainerReviewQueryController, AdminTrainerReviewsController],
+  providers: [ReviewService, ReviewRepository, TrainerReviewQueryService, AdminTrainerReviewsService, AdminTrainerReviewsRepository],
 })
 export class ReviewsModule {}

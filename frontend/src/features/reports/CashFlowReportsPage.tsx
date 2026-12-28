@@ -31,51 +31,25 @@ function readFilter(search: URLSearchParams): CashFlowFilter {
     kind: reportChoice(search, "kind", ["ALL", "GYM", "PT", "RETAIL"], "ALL"),
     paymentMethod: reportChoice(search, "paymentMethod", methods, "ALL"),
     payoutMethod: reportChoice(search, "payoutMethod", methods, "ALL"),
-    eventType: reportChoice(
-      search,
-      "eventType",
-      ["ALL", "RECEIPT", "REFUND"],
-      "ALL",
-    ),
+    eventType: reportChoice(search, "eventType", ["ALL", "RECEIPT", "REFUND"], "ALL"),
     page: reportPage(search),
   };
 }
 // Hiện thời gian theo giờ Việt Nam.
 const timestamp = (value: string | null) =>
   value
-    ? `${new Intl.DateTimeFormat("vi-VN", {
-        timeZone: "Asia/Ho_Chi_Minh",
-        dateStyle: "short",
-        timeStyle: "medium",
-        hour12: false,
-      }).format(new Date(value))} (VN)`
+    ? `${new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "medium", hour12: false }).format(
+        new Date(value),
+      )} (VN)`
     : "Không xác định";
 // Format the exact integer string; never coerce report totals through Number.
 // US-68-TC19: nhãn hiển thị của phương thức; VNPAY hiện là "VNPay".
-const methodLabels: Record<string, string> = {
-  CASH: "Tiền mặt",
-  TRANSFER: "Chuyển khoản",
-  VNPAY: "VNPay",
-  UNKNOWN: "Chưa xác định",
-  ALL: "Tất cả",
-};
-const kindLabels: Record<string, string> = {
-  GYM: "Gym",
-  PT: "PT",
-  RETAIL: "Bán lẻ",
-  UNKNOWN: "Chưa xác định",
-  ALL: "Tất cả",
-};
+const methodLabels: Record<string, string> = { CASH: "Tiền mặt", TRANSFER: "Chuyển khoản", VNPAY: "VNPay", UNKNOWN: "Chưa xác định", ALL: "Tất cả" };
+const kindLabels: Record<string, string> = { GYM: "Gym", PT: "PT", RETAIL: "Bán lẻ", UNKNOWN: "Chưa xác định", ALL: "Tất cả" };
 const methodLabel = (method: string) => methodLabels[method] ?? method;
 const kindLabel = (kind: string) => kindLabels[kind] ?? kind;
-const money = (value: string | null) =>
-  value === null
-    ? "Không xác định"
-    : `${value.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ₫`;
-const message = (error: unknown) =>
-  error instanceof ApiError
-    ? error.message
-    : "Không tải được báo cáo. Vui lòng thử lại.";
+const money = (value: string | null) => (value === null ? "Không xác định" : `${value.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ₫`);
+const message = (error: unknown) => (error instanceof ApiError ? error.message : "Không tải được báo cáo. Vui lòng thử lại.");
 // Ba ô tiền của một dòng: đã thu, đã hoàn, còn lại.
 function MoneyCells({ metrics }: { metrics: CashMetrics }) {
   return (
@@ -87,13 +61,7 @@ function MoneyCells({ metrics }: { metrics: CashMetrics }) {
   );
 }
 // Biểu đồ thu và hoàn của 14 ngày cuối trong kỳ.
-function CashFlowChart({
-  days,
-  rangeLabel,
-}: {
-  days: CashFlowPage["byDate"];
-  rangeLabel: string;
-}) {
+function CashFlowChart({ days, rangeLabel }: { days: CashFlowPage["byDate"]; rangeLabel: string }) {
   const recent = days.slice(-14);
   const series = [
     { key: "grossReceipts", label: "Khoản thu" },
@@ -122,9 +90,7 @@ function CashFlowChart({
         </div>
       </figcaption>
       {recent.length === 0 ? (
-        <div className="gm-chart-empty">
-          Kỳ này chưa có phát sinh thu hoặc hoàn tiền.
-        </div>
+        <div className="gm-chart-empty">Kỳ này chưa có phát sinh thu hoặc hoàn tiền.</div>
       ) : (
         <ul>
           {recent.map((day) => (
@@ -133,17 +99,9 @@ function CashFlowChart({
                 {series.map(({ key, label }) => {
                   const value = day.totals[key];
                   const amount = BigInt(value ?? 0);
-                  const height =
-                    amount > 0n
-                      ? Math.max(3, Number((amount * 1000n) / max) / 10)
-                      : 0;
+                  const height = amount > 0n ? Math.max(3, Number((amount * 1000n) / max) / 10) : 0;
                   return (
-                    <span
-                      key={key}
-                      data-series={key}
-                      style={{ height: height + "%" }}
-                      title={`${formatDay(day.date)} · ${label}: ${money(value)}`}
-                    >
+                    <span key={key} data-series={key} style={{ height: height + "%" }} title={`${formatDay(day.date)} · ${label}: ${money(value)}`}>
                       <span className="sr-only">
                         {label} {money(value)}
                       </span>
@@ -151,9 +109,7 @@ function CashFlowChart({
                   );
                 })}
               </div>
-              <time dateTime={day.date}>
-                {day.date.slice(5).split("-").reverse().join("/")}
-              </time>
+              <time dateTime={day.date}>{day.date.slice(5).split("-").reverse().join("/")}</time>
             </li>
           ))}
         </ul>
@@ -167,23 +123,14 @@ export function CashFlowReportsPage() {
   return (
     <section className="gm-report">
       <h2 className="sr-only">Báo cáo khoản thu và hoàn tiền</h2>
-      {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? (
-        <CashFlowContent key={auth.user.id} />
-      ) : (
-        <p>Không có quyền truy cập.</p>
-      )}
+      {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? <CashFlowContent key={auth.user.id} /> : <p>Không có quyền truy cập.</p>}
     </section>
   );
 }
 // Nội dung báo cáo: tổng quan, phân tích và danh sách từng khoản.
 function CashFlowContent() {
   const [search, setSearch] = useSearchParams();
-  const view = reportChoice(
-    search,
-    "view",
-    ["overview", "analysis", "events"],
-    "overview",
-  );
+  const view = reportChoice(search, "view", ["overview", "analysis", "events"], "overview");
   const [filter, setFilter] = useReportQuery(readFilter, "view");
   const [form, setForm] = useState(filter);
   const [eventSearch, setEventSearch] = useState(filter.q);
@@ -192,13 +139,7 @@ function CashFlowContent() {
     [detail, setDetail] = useState<CashFlowDetail | null>(null);
   const { listRef, limit, ready } = useViewportList(
     () => {
-      if (filter.page !== 1)
-        setFilter({
-          ...filter,
-          fromDate: data?.range.fromDate ?? filter.fromDate,
-          toDate: data?.range.toDate ?? filter.toDate,
-          page: 1,
-        });
+      if (filter.page !== 1) setFilter({ ...filter, fromDate: data?.range.fromDate ?? filter.fromDate, toDate: data?.range.toDate ?? filter.toDate, page: 1 });
     },
     { rowHeight: 42, headerHeight: 39, section: true },
   );
@@ -251,11 +192,7 @@ function CashFlowContent() {
     const controller = new AbortController();
     setDetailLoading(true);
     cashFlowApi
-      .detail(
-        selected,
-        { ...filter, fromDate: data.range.fromDate, toDate: data.range.toDate },
-        controller.signal,
-      )
+      .detail(selected, { ...filter, fromDate: data.range.fromDate, toDate: data.range.toDate }, controller.signal)
       .then(
         (result) => {
           if (!controller.signal.aborted) setDetail(result);
@@ -281,14 +218,7 @@ function CashFlowContent() {
       page: 1,
     });
   }
-  const paginate = (page: number) =>
-    data &&
-    setFilter({
-      ...filter,
-      fromDate: data.range.fromDate,
-      toDate: data.range.toDate,
-      page,
-    });
+  const paginate = (page: number) => data && setFilter({ ...filter, fromDate: data.range.fromDate, toDate: data.range.toDate, page });
   return (
     <>
       {!error && (
@@ -298,18 +228,11 @@ function CashFlowContent() {
             <>
               Kỳ đang hiển thị:{" "}
               <strong>
-                {formatDay(data.range.fromDate)} –{" "}
-                {formatDay(data.range.toDate)}
+                {formatDay(data.range.fromDate)} – {formatDay(data.range.toDate)}
               </strong>{" "}
               (VN)
-              {data.filter.kind !== "ALL" && (
-                <StatusChip tone="info">
-                  {kindLabel(data.filter.kind)}
-                </StatusChip>
-              )}
-              {data.range.isOngoing && (
-                <StatusChip tone="info">Hôm nay chưa kết thúc</StatusChip>
-              )}
+              {data.filter.kind !== "ALL" && <StatusChip tone="info">{kindLabel(data.filter.kind)}</StatusChip>}
+              {data.range.isOngoing && <StatusChip tone="info">Hôm nay chưa kết thúc</StatusChip>}
             </>
           ) : (
             <span>Đang tải kỳ báo cáo…</span>
@@ -317,11 +240,7 @@ function CashFlowContent() {
         </p>
       )}
       <div className="gm-report-toolbar">
-        <div
-          className="jk-desk-tabs"
-          role="group"
-          aria-label="Nội dung báo cáo"
-        >
+        <div className="jk-desk-tabs" role="group" aria-label="Nội dung báo cáo">
           {views.map((tab) => (
             <button
               key={tab.id}
@@ -344,21 +263,11 @@ function CashFlowContent() {
           onOpen={() => setForm(filter)}
           actions={
             <>
-              <button
-                type="button"
-                className="secondary"
-                disabled={!data}
-                onClick={() => setInfoOpen(true)}
-              >
+              <button type="button" className="secondary" disabled={!data} onClick={() => setInfoOpen(true)}>
                 <Icon name="document" />
                 Số liệu kỳ
               </button>
-              <button
-                type="button"
-                className="secondary"
-                title="Tải lại dữ liệu nguồn"
-                onClick={() => setRevision((v) => v + 1)}
-              >
+              <button type="button" className="secondary" title="Tải lại dữ liệu nguồn" onClick={() => setRevision((v) => v + 1)}>
                 <Icon name="retry" label="Tải lại dữ liệu nguồn" />
               </button>
             </>
@@ -366,31 +275,15 @@ function CashFlowContent() {
         >
           <label>
             Từ ngày (VN)
-            <input
-              type="date"
-              value={form.fromDate}
-              onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
-            />
+            <input type="date" value={form.fromDate} onChange={(e) => setForm({ ...form, fromDate: e.target.value })} />
           </label>
           <label>
             Đến ngày (VN)
-            <input
-              type="date"
-              value={form.toDate}
-              onChange={(e) => setForm({ ...form, toDate: e.target.value })}
-            />
+            <input type="date" value={form.toDate} onChange={(e) => setForm({ ...form, toDate: e.target.value })} />
           </label>
           <label className="jk-filter-wide">
             Loại dịch vụ
-            <select
-              value={form.kind}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  kind: e.target.value as CashFlowFilter["kind"],
-                })
-              }
-            >
+            <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as CashFlowFilter["kind"] })}>
               {["ALL", "GYM", "PT", "RETAIL"].map((v) => (
                 <option key={v} value={v}>
                   {kindLabel(v)}
@@ -400,16 +293,7 @@ function CashFlowContent() {
           </label>
           <label>
             Phương thức thu
-            <select
-              value={form.paymentMethod}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  paymentMethod: e.target
-                    .value as CashFlowFilter["paymentMethod"],
-                })
-              }
-            >
+            <select value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value as CashFlowFilter["paymentMethod"] })}>
               <option value="ALL">Tất cả</option>
               <option value="CASH">Tiền mặt</option>
               <option value="TRANSFER">Chuyển khoản</option>
@@ -417,25 +301,13 @@ function CashFlowContent() {
           </label>
           <label>
             Phương thức chi hoàn
-            <select
-              value={form.payoutMethod}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  payoutMethod: e.target
-                    .value as CashFlowFilter["payoutMethod"],
-                })
-              }
-            >
+            <select value={form.payoutMethod} onChange={(e) => setForm({ ...form, payoutMethod: e.target.value as CashFlowFilter["payoutMethod"] })}>
               <option value="ALL">Tất cả</option>
               <option value="CASH">Tiền mặt</option>
               <option value="TRANSFER">Chuyển khoản</option>
             </select>
           </label>
-          <small>
-            Để trống ngày để xem từ đầu tháng đến hôm nay (giờ Việt Nam). Tối đa
-            366 ngày.
-          </small>
+          <small>Để trống ngày để xem từ đầu tháng đến hôm nay (giờ Việt Nam). Tối đa 366 ngày.</small>
         </FilterBar>
       </div>
       {loading && (
@@ -450,14 +322,11 @@ function CashFlowContent() {
             <div role="alert">
               <strong>Dữ liệu {data.dataQuality}</strong>
               <p>
-                {data.invalidRecordCount} bản ghi cần đối chiếu:{" "}
-                {data.warningCodes.join(", ")}
+                {data.invalidRecordCount} bản ghi cần đối chiếu: {data.warningCodes.join(", ")}
               </p>
               <p>
-                Phần đã biết (PARTIAL), chưa phải tổng đầy đủ: Thu{" "}
-                {money(data.knownTotals.grossReceipts)}; đã hoàn{" "}
-                {money(data.knownTotals.refundPaid)}; thu trừ hoàn{" "}
-                {money(data.knownTotals.netCash)}.
+                Phần đã biết (PARTIAL), chưa phải tổng đầy đủ: Thu {money(data.knownTotals.grossReceipts)}; đã hoàn {money(data.knownTotals.refundPaid)}; thu
+                trừ hoàn {money(data.knownTotals.netCash)}.
               </p>
             </div>
           )}
@@ -466,38 +335,19 @@ function CashFlowContent() {
               <ReportMetrics
                 label="KPI dòng tiền"
                 metrics={[
-                  {
-                    label: "Tổng thu",
-                    value: money(data.totals.grossReceipts),
-                    icon: "cash",
-                  },
-                  {
-                    label: "Đã hoàn",
-                    value: money(data.totals.refundPaid),
-                    icon: "refund",
-                  },
-                  {
-                    label: "Dòng tiền ròng",
-                    value: money(data.totals.netCash),
-                    icon: "chart",
-                  },
+                  { label: "Tổng thu", value: money(data.totals.grossReceipts), icon: "cash" },
+                  { label: "Đã hoàn", value: money(data.totals.refundPaid), icon: "refund" },
+                  { label: "Dòng tiền ròng", value: money(data.totals.netCash), icon: "chart" },
                   {
                     label: "Còn phải hoàn",
-                    value: money(
-                      data.currentOutstandingRefunds.outstandingRefundAmount,
-                    ),
+                    value: money(data.currentOutstandingRefunds.outstandingRefundAmount),
                     icon: "clock",
-                    note:
-                      (data.currentOutstandingRefunds.count ??
-                        "Không xác định") + " khoản tại thời điểm tra cứu",
+                    note: (data.currentOutstandingRefunds.count ?? "Không xác định") + " khoản tại thời điểm tra cứu",
                   },
                 ]}
               />
               <div className="gm-cash-bento">
-                <CashFlowChart
-                  days={data.byDate}
-                  rangeLabel={`${formatDay(data.range.fromDate)} – ${formatDay(data.range.toDate)} (VN)`}
-                />
+                <CashFlowChart days={data.byDate} rangeLabel={`${formatDay(data.range.fromDate)} – ${formatDay(data.range.toDate)} (VN)`} />
                 <div className="gm-cash-side">
                   <section className="gm-panel gm-report-overview-card">
                     <header>
@@ -507,21 +357,10 @@ function CashFlowContent() {
                     <ul className="gm-breakdown-list">
                       {(() => {
                         const entries = Object.entries(data.byKind);
-                        const totalGross = entries.reduce(
-                          (sum, [, m]) =>
-                            sum + BigInt(m.totals.grossReceipts ?? 0),
-                          0n,
-                        );
+                        const totalGross = entries.reduce((sum, [, m]) => sum + BigInt(m.totals.grossReceipts ?? 0), 0n);
                         return entries.map(([kind, metrics]) => {
-                          const gross = BigInt(
-                            metrics.totals.grossReceipts ?? 0,
-                          );
-                          const share =
-                            totalGross > 0n
-                              ? Math.round(
-                                  Number((gross * 1000n) / totalGross) / 10,
-                                )
-                              : 0;
+                          const gross = BigInt(metrics.totals.grossReceipts ?? 0);
+                          const share = totalGross > 0n ? Math.round(Number((gross * 1000n) / totalGross) / 10) : 0;
                           return (
                             <li key={kind} className="gm-breakdown-item">
                               <div className="gm-breakdown-head">
@@ -532,18 +371,11 @@ function CashFlowContent() {
                                 </span>
                               </div>
                               <div className="gm-breakdown-track">
-                                <div
-                                  className="gm-breakdown-fill"
-                                  style={{ width: `${share}%` }}
-                                />
+                                <div className="gm-breakdown-fill" style={{ width: `${share}%` }} />
                               </div>
                               <div className="gm-breakdown-sub">
-                                <span>
-                                  Hoàn: {money(metrics.totals.refundPaid)}
-                                </span>
-                                <span>
-                                  Ròng: {money(metrics.totals.netCash)}
-                                </span>
+                                <span>Hoàn: {money(metrics.totals.refundPaid)}</span>
+                                <span>Ròng: {money(metrics.totals.netCash)}</span>
                               </div>
                             </li>
                           );
@@ -566,27 +398,17 @@ function CashFlowContent() {
                         </tr>
                       </thead>
                       <tbody>
-                        {(
-                          ["CASH", "TRANSFER", "VNPAY", "UNKNOWN"] as const
-                        ).map((method) => {
+                        {(["CASH", "TRANSFER", "VNPAY", "UNKNOWN"] as const).map((method) => {
                           const receipts = data.byMethod.receipts[method],
                             refunds = data.byMethod.refunds[method];
                           if (!receipts || !refunds) return null;
-                          if (
-                            method === "UNKNOWN" &&
-                            BigInt(receipts.totals.grossReceipts ?? 0) === 0n &&
-                            BigInt(refunds.totals.refundPaid ?? 0) === 0n
-                          )
+                          if (method === "UNKNOWN" && BigInt(receipts.totals.grossReceipts ?? 0) === 0n && BigInt(refunds.totals.refundPaid ?? 0) === 0n)
                             return null;
                           return (
                             <tr key={method}>
                               <th>{methodLabel(method)}</th>
-                              <td className="gm-num">
-                                {money(receipts.totals.grossReceipts)}
-                              </td>
-                              <td className="gm-num">
-                                {money(refunds.totals.refundPaid)}
-                              </td>
+                              <td className="gm-num">{money(receipts.totals.grossReceipts)}</td>
+                              <td className="gm-num">{money(refunds.totals.refundPaid)}</td>
                             </tr>
                           );
                         })}
@@ -594,33 +416,16 @@ function CashFlowContent() {
                     </table>
                     <div className="gm-outstanding-strip">
                       <div>
-                        <strong>
-                          Còn phải hoàn (
-                          {kindLabel(data.currentOutstandingRefunds.kind)})
-                        </strong>
-                        <small>
-                          {data.currentOutstandingRefunds.count ??
-                            "Chưa xác định"}{" "}
-                          nghĩa vụ PENDING/FAILED
-                        </small>
+                        <strong>Còn phải hoàn ({kindLabel(data.currentOutstandingRefunds.kind)})</strong>
+                        <small>{data.currentOutstandingRefunds.count ?? "Chưa xác định"} nghĩa vụ PENDING/FAILED</small>
                       </div>
-                      <b>
-                        {money(
-                          data.currentOutstandingRefunds
-                            .outstandingRefundAmount,
-                        )}
-                      </b>
+                      <b>{money(data.currentOutstandingRefunds.outstandingRefundAmount)}</b>
                     </div>
-                    {data.unappliedReceipts &&
-                      BigInt(data.unappliedReceipts.amount ?? 0) > 0n && (
-                        <p className="gm-form-note" style={{ margin: 0 }}>
-                          Chưa áp dụng (chờ hoàn):{" "}
-                          <strong>
-                            {money(data.unappliedReceipts.amount)}
-                          </strong>{" "}
-                          ({data.unappliedReceipts.count} khoản).
-                        </p>
-                      )}
+                    {data.unappliedReceipts && BigInt(data.unappliedReceipts.amount ?? 0) > 0n && (
+                      <p className="gm-form-note" style={{ margin: 0 }}>
+                        Chưa áp dụng (chờ hoàn): <strong>{money(data.unappliedReceipts.amount)}</strong> ({data.unappliedReceipts.count} khoản).
+                      </p>
+                    )}
                   </section>
                 </div>
               </div>
@@ -662,42 +467,29 @@ function CashFlowContent() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(["CASH", "TRANSFER", "VNPAY", "UNKNOWN"] as const).map(
-                      (method) => {
-                        const receipts = data.byMethod.receipts[method],
-                          refunds = data.byMethod.refunds[method];
-                        // Server cũ chưa có nhóm VNPAY thì bỏ qua hàng đó.
-                        if (!receipts || !refunds) return null;
-                        return (
-                          <tr key={method}>
-                            <th>{methodLabel(method)}</th>
-                            <td className="gm-num">
-                              {money(receipts.totals.grossReceipts)}
-                            </td>
-                            <td className="gm-num">
-                              {money(refunds.totals.refundPaid)}
-                            </td>
-                          </tr>
-                        );
-                      },
-                    )}
+                    {(["CASH", "TRANSFER", "VNPAY", "UNKNOWN"] as const).map((method) => {
+                      const receipts = data.byMethod.receipts[method],
+                        refunds = data.byMethod.refunds[method];
+                      // Server cũ chưa có nhóm VNPAY thì bỏ qua hàng đó.
+                      if (!receipts || !refunds) return null;
+                      return (
+                        <tr key={method}>
+                          <th>{methodLabel(method)}</th>
+                          <td className="gm-num">{money(receipts.totals.grossReceipts)}</td>
+                          <td className="gm-num">{money(refunds.totals.refundPaid)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </section>
               <section className="gm-panel gm-report-panel">
                 <h3>Theo ngày Việt Nam</h3>
-                <LocalViewportList
-                  items={data.byDate}
-                  label="dòng tiền theo ngày"
-                  rowHeight={42}
-                  headerHeight={39}
-                >
+                <LocalViewportList items={data.byDate} label="dòng tiền theo ngày" rowHeight={42} headerHeight={39}>
                   {(days, slotCount, currentPage) => (
                     <div className="puzzler-scroll">
                       <table className="puzzler-table" aria-label="Theo ngày">
-                        <PuzzlerColGroup
-                          widths={["28%", "24%", "24%", "24%"]}
-                        />
+                        <PuzzlerColGroup widths={["28%", "24%", "24%", "24%"]} />
                         <thead>
                           <tr>
                             <th>Ngày</th>
@@ -716,36 +508,23 @@ function CashFlowContent() {
                               <MoneyCells metrics={row} />
                             </tr>
                           ))}
-                          <PuzzlerBlanks
-                            columns={4}
-                            count={slotCount - days.length}
-                          />
+                          <PuzzlerBlanks columns={4} count={slotCount - days.length} />
                         </tbody>
                       </table>
                     </div>
                   )}
                 </LocalViewportList>
               </section>
-              <section
-                className="gm-panel gm-report-panel"
-                aria-label="Còn phải hoàn hiện tại"
-              >
+              <section className="gm-panel gm-report-panel" aria-label="Còn phải hoàn hiện tại">
                 <h3>Còn phải hoàn hiện tại</h3>
                 <dl className="gm-facts" style={{ marginBottom: 10 }}>
                   <div>
                     <dt>Số tiền còn phải hoàn</dt>
-                    <dd>
-                      {money(
-                        data.currentOutstandingRefunds.outstandingRefundAmount,
-                      )}
-                    </dd>
+                    <dd>{money(data.currentOutstandingRefunds.outstandingRefundAmount)}</dd>
                   </div>
                   <div>
                     <dt>Số nghĩa vụ</dt>
-                    <dd>
-                      {data.currentOutstandingRefunds.count ?? "Không xác định"}{" "}
-                      nghĩa vụ
-                    </dd>
+                    <dd>{data.currentOutstandingRefunds.count ?? "Không xác định"} nghĩa vụ</dd>
                   </div>
                   <div>
                     <dt>Phạm vi loại</dt>
@@ -753,31 +532,21 @@ function CashFlowContent() {
                   </div>
                   <div>
                     <dt>Thời điểm tra cứu</dt>
-                    <dd>
-                      {timestamp(data.currentOutstandingRefunds.observedAt)}
-                    </dd>
+                    <dd>{timestamp(data.currentOutstandingRefunds.observedAt)}</dd>
                   </div>
                 </dl>
                 <p className="gm-form-note" style={{ margin: 0 }}>
-                  Tổng nghĩa vụ PENDING/FAILED hiện hành, không áp dụng kỳ ngày
-                  hoặc phương thức thu/chi.
+                  Tổng nghĩa vụ PENDING/FAILED hiện hành, không áp dụng kỳ ngày hoặc phương thức thu/chi.
                 </p>
                 {data.currentOutstandingRefunds.dataQuality !== "COMPLETE" && (
                   <p className="gm-form-note" style={{ marginTop: 6 }}>
-                    Phần đã biết (PARTIAL):{" "}
-                    {money(data.currentOutstandingRefunds.knownAmount)} /{" "}
-                    {data.currentOutstandingRefunds.knownCount} nghĩa vụ.
+                    Phần đã biết (PARTIAL): {money(data.currentOutstandingRefunds.knownAmount)} / {data.currentOutstandingRefunds.knownCount} nghĩa vụ.
                   </p>
                 )}
                 {/* US-68-TC19: tiền cổng muộn/thừa chưa áp dụng (chờ hoàn) – đã nằm trong Thu, hiện riêng để không nhầm là doanh thu. */}
                 {data.unappliedReceipts && (
-                  <p
-                    className="gm-form-note"
-                    style={{ marginTop: 6 }}
-                    aria-label="Khoản thu chưa áp dụng"
-                  >
-                    Khoản thu chưa áp dụng (đã tính trong Thu, chờ hoàn):{" "}
-                    <strong>{money(data.unappliedReceipts.amount)}</strong> /{" "}
+                  <p className="gm-form-note" style={{ marginTop: 6 }} aria-label="Khoản thu chưa áp dụng">
+                    Khoản thu chưa áp dụng (đã tính trong Thu, chờ hoàn): <strong>{money(data.unappliedReceipts.amount)}</strong> /{" "}
                     {data.unappliedReceipts.count} khoản.
                   </p>
                 )}
@@ -785,10 +554,7 @@ function CashFlowContent() {
             </div>
           )}
           {infoOpen && (
-            <WorkspaceDialog
-              title="Dữ liệu và bộ lọc áp dụng"
-              onClose={() => setInfoOpen(false)}
-            >
+            <WorkspaceDialog title="Dữ liệu và bộ lọc áp dụng" onClose={() => setInfoOpen(false)}>
               <dl className="gm-facts">
                 <div>
                   <dt>Đọc dữ liệu (observedAt)</dt>
@@ -809,19 +575,11 @@ function CashFlowContent() {
                   </dd>
                 </div>
               </dl>
-              <p
-                className="gm-form-note"
-                style={{ marginTop: 12, marginBottom: 0 }}
-              >
-                Dòng tiền ghi nhận các khoản thực nhận và thực chi (thu trừ hoàn
-                có thể âm). Xác minh muộn có thể làm thay đổi kỳ cũ khi tải lại.
+              <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
+                Dòng tiền ghi nhận các khoản thực nhận và thực chi (thu trừ hoàn có thể âm). Xác minh muộn có thể làm thay đổi kỳ cũ khi tải lại.
               </p>
               <div className="jk-dialog-actions">
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setInfoOpen(false)}
-                >
+                <button type="button" className="secondary" onClick={() => setInfoOpen(false)}>
                   Đóng
                 </button>
               </div>
@@ -849,13 +607,7 @@ function CashFlowContent() {
           />
           <div>
             <label htmlFor="cash-event-type">Loại sự kiện</label>
-            <select
-              id="cash-event-type"
-              value={eventType}
-              onChange={(event) =>
-                setEventType(event.target.value as CashFlowFilter["eventType"])
-              }
-            >
+            <select id="cash-event-type" value={eventType} onChange={(event) => setEventType(event.target.value as CashFlowFilter["eventType"])}>
               <option value="ALL">Tất cả</option>
               <option value="RECEIPT">Thu</option>
               <option value="REFUND">Hoàn</option>
@@ -867,15 +619,9 @@ function CashFlowContent() {
         </form>
       )}
       <div
-        className={
-          view === "events"
-            ? "gm-viewport-list gm-desk-list gm-report-events"
-            : undefined
-        }
+        className={view === "events" ? "gm-viewport-list gm-desk-list gm-report-events" : undefined}
         ref={listRef}
-        aria-busy={
-          (view === "events" && (loading || (!data && !error))) || undefined
-        }
+        aria-busy={(view === "events" && (loading || (!data && !error))) || undefined}
       >
         {view === "events" && !error && (
           <>
@@ -900,13 +646,8 @@ function CashFlowContent() {
                   {data?.items.map((event) => (
                     <tr key={event.eventId}>
                       <td style={{ whiteSpace: "nowrap" }}>
-                        <StatusChip
-                          tone={event.eventType === "RECEIPT" ? "good" : "warn"}
-                        >
-                          {event.eventType === "RECEIPT" ? "Thu" : "Hoàn"}
-                        </StatusChip>{" "}
-                        {kindLabel(event.kind)} ·{" "}
-                        <span>{methodLabel(event.method)}</span>
+                        <StatusChip tone={event.eventType === "RECEIPT" ? "good" : "warn"}>{event.eventType === "RECEIPT" ? "Thu" : "Hoàn"}</StatusChip>{" "}
+                        {kindLabel(event.kind)} · <span>{methodLabel(event.method)}</span>
                         {event.allocationStatus === "UNAPPLIED" && (
                           <>
                             {" "}
@@ -914,31 +655,20 @@ function CashFlowContent() {
                           </>
                         )}
                       </td>
-                      <td style={{ whiteSpace: "nowrap" }}>
-                        {timestamp(event.occurredAt)}
-                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>{timestamp(event.occurredAt)}</td>
                       <td className="gm-num">{money(event.amount)}</td>
                       <td>
                         {event.transactionCode ?? event.eventId}
                         {event.lateReceipt && " (thu muộn đơn hủy)"}
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className="gm-row-link"
-                          aria-label={`Xem nguồn ${event.eventId}`}
-                          onClick={() => setSelected(event)}
-                        >
+                        <button type="button" className="gm-row-link" aria-label={`Xem nguồn ${event.eventId}`} onClick={() => setSelected(event)}>
                           Xem <Icon name="next" />
                         </button>
                       </td>
                     </tr>
                   ))}
-                  <PuzzlerBlanks
-                    columns={5}
-                    count={(limit ?? 5) - (data?.items.length ?? 0)}
-                    loading={loading || !data}
-                  />
+                  <PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading || !data} />
                 </tbody>
               </table>
             </div>
@@ -954,11 +684,7 @@ function CashFlowContent() {
       </div>
       {view === "events" && selected && (
         <WorkspaceDialog
-          title={
-            detail
-              ? `Chi tiết · ${detail.event.transactionCode ?? detail.event.eventId}`
-              : "Chi tiết sự kiện nguồn"
-          }
+          title={detail ? `Chi tiết · ${detail.event.transactionCode ?? detail.event.eventId}` : "Chi tiết sự kiện nguồn"}
           onClose={() => setSelected(null)}
         >
           {detailLoading && <p role="status">Đang tải nguồn…</p>}
@@ -990,25 +716,15 @@ function CashFlowContent() {
                 </div>
                 <div>
                   <dt>Giao dịch</dt>
-                  <dd>
-                    {detail.event.transactionCode ??
-                      detail.event.transactionId ??
-                      "—"}
-                  </dd>
+                  <dd>{detail.event.transactionCode ?? detail.event.transactionId ?? "—"}</dd>
                 </div>
                 <div>
                   <dt>Chứng từ</dt>
-                  <dd>
-                    {detail.event.invoiceCode ??
-                      detail.event.invoiceId ??
-                      "Chưa có"}
-                  </dd>
+                  <dd>{detail.event.invoiceCode ?? detail.event.invoiceId ?? "Chưa có"}</dd>
                 </div>
                 <div>
                   <dt>Đơn hàng</dt>
-                  <dd>
-                    {detail.event.orderCode ?? detail.event.orderId ?? "—"}
-                  </dd>
+                  <dd>{detail.event.orderCode ?? detail.event.orderId ?? "—"}</dd>
                 </div>
                 <div>
                   <dt>Phiếu trả</dt>
@@ -1028,18 +744,11 @@ function CashFlowContent() {
                 )}
               </dl>
               {/* US-51: chi tiết nguồn là một lần đọc riêng, ghi rõ thời điểm quan sát, không coi là cùng snapshot với báo cáo. */}
-              <p
-                className="gm-form-note"
-                style={{ marginTop: 12, marginBottom: 0 }}
-              >
-                Chi tiết đọc bằng request riêng, có snapshot riêng, observedAt:{" "}
-                {timestamp(detail.observedAt)}.
+              <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
+                Chi tiết đọc bằng request riêng, có snapshot riêng, observedAt: {timestamp(detail.observedAt)}.
               </p>
               {detail.event.lateReceipt && (
-                <p
-                  className="gm-form-note"
-                  style={{ marginTop: 12, marginBottom: 0 }}
-                >
+                <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
                   Khoản thu muộn của đơn hủy.
                 </p>
               )}
@@ -1048,50 +757,27 @@ function CashFlowContent() {
                   Nguồn cần đối chiếu: {detail.event.warningCodes.join(", ")}
                 </p>
               )}
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 10,
-                  marginTop: 14,
-                }}
-              >
-                <OperationsRecordLink
-                  record="transaction"
-                  id={detail.event.transactionId}
-                >
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
+                <OperationsRecordLink record="transaction" id={detail.event.transactionId}>
                   Mở giao dịch
                 </OperationsRecordLink>
-                <OperationsRecordLink
-                  record="invoice"
-                  id={detail.event.invoiceId}
-                >
+                <OperationsRecordLink record="invoice" id={detail.event.invoiceId}>
                   Xem chứng từ
                 </OperationsRecordLink>
                 <OperationsRecordLink record="order" id={detail.event.orderId}>
                   Mở đơn hàng
                 </OperationsRecordLink>
-                <OperationsRecordLink
-                  record="return"
-                  id={detail.event.returnId}
-                >
+                <OperationsRecordLink record="return" id={detail.event.returnId}>
                   Mở phiếu trả
                 </OperationsRecordLink>
-                <OperationsRecordLink
-                  record="refund"
-                  id={detail.event.refundId}
-                >
+                <OperationsRecordLink record="refund" id={detail.event.refundId}>
                   Mở nghĩa vụ hoàn tiền
                 </OperationsRecordLink>
               </div>
             </>
           )}
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setSelected(null)}
-            >
+            <button type="button" className="secondary" onClick={() => setSelected(null)}>
               Đóng
             </button>
           </div>

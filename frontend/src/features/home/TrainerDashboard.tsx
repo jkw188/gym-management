@@ -9,12 +9,7 @@ import { addDays, vietnamDate, vietnamTime } from '../shifts/shift-time';
 import { trainerReviewsApi, type TrainerReviewSummary } from '../trainer-reviews/trainer-reviews.api';
 import './trainer-dashboard.css';
 
-const date = new Intl.DateTimeFormat("vi-VN", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
+const date = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
 const rating = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 const shortcuts: { label: string; path: string; icon: IconName }[] = [
   { label: "Buổi dạy", path: "/trainer/bookings", icon: "clock" },
@@ -24,15 +19,7 @@ const shortcuts: { label: string; path: string; icon: IconName }[] = [
 ];
 
 // Khung một thẻ trên trang chủ PT, có thể kèm liên kết "Xem tất cả".
-function DashboardCard({
-  title,
-  to,
-  children,
-}: {
-  title: string;
-  to?: string;
-  children: ReactNode;
-}) {
+function DashboardCard({ title, to, children }: { title: string; to?: string; children: ReactNode }) {
   return (
     <article className="pt-dash-card">
       <header>
@@ -57,26 +44,13 @@ interface ScheduleItem {
 }
 
 // Danh sách lịch trong thẻ: null là tải lỗi, undefined là đang tải.
-function Schedule({
-  items,
-  empty,
-}: {
-  items?: ScheduleItem[] | null;
-  empty: string;
-}) {
-  if (!items?.length)
-    return (
-      <p>
-        {items === null ? "Chưa tải được lịch." : items ? empty : "Đang tải…"}
-      </p>
-    );
+function Schedule({ items, empty }: { items?: ScheduleItem[] | null; empty: string }) {
+  if (!items?.length) return <p>{items === null ? "Chưa tải được lịch." : items ? empty : "Đang tải…"}</p>;
   return (
     <ul className="pt-dash-schedule">
       {items.map((item) => (
         <li key={item.id}>
-          <span className="pt-dash-date">
-            {date.format(new Date(item.starts))}
-          </span>
+          <span className="pt-dash-date">{date.format(new Date(item.starts))}</span>
           <span className="pt-dash-event">
             <strong>{item.title}</strong>
             <small>{item.detail}</small>
@@ -114,10 +88,7 @@ export function TrainerDashboard({ name }: { name: string }) {
         if (current)
           setShifts(
             upcoming(
-              result.items.filter(
-                (item) =>
-                  item.status === "SCHEDULED" || item.status === "CONFIRMED",
-              ),
+              result.items.filter((item) => item.status === "SCHEDULED" || item.status === "CONFIRMED"),
               now.getTime(),
             ),
           );
@@ -144,12 +115,7 @@ export function TrainerDashboard({ name }: { name: string }) {
     ptBookingsApi
       .listTrainerBookings(recent.fromDate, recent.toDate)
       .then((result) => {
-        if (current)
-          setToConfirm(
-            result.items.filter((item) =>
-              item.permittedActions.includes("COMPLETE"),
-            ).length,
-          );
+        if (current) setToConfirm(result.items.filter((item) => item.permittedActions.includes("COMPLETE")).length);
       })
       .catch(() => {
         if (current) setToConfirm(null);
@@ -178,16 +144,11 @@ export function TrainerDashboard({ name }: { name: string }) {
           </Link>
         </div>
       </section>
-      {toConfirm === null && (
-        <p className="pt-dash-alert">
-          Chưa kiểm tra được buổi chờ xác nhận. Hãy mở trang Buổi dạy để xem.
-        </p>
-      )}
+      {toConfirm === null && <p className="pt-dash-alert">Chưa kiểm tra được buổi chờ xác nhận. Hãy mở trang Buổi dạy để xem.</p>}
       {toConfirm !== null && toConfirm > 0 && (
         <p className="pt-dash-alert">
           <span>
-            <strong>{toConfirm} buổi đã dạy đang chờ bạn xác nhận</strong> trong
-            31 ngày gần nhất.
+            <strong>{toConfirm} buổi đã dạy đang chờ bạn xác nhận</strong> trong 31 ngày gần nhất.
           </span>
           <Link to={TO_CONFIRM_LINK}>
             Xem và xác nhận <span aria-hidden="true">→</span>
@@ -202,8 +163,7 @@ export function TrainerDashboard({ name }: { name: string }) {
               shifts.map((item) => ({
                 id: item.id,
                 starts: item.startAt,
-                title:
-                  vietnamTime(item.startAt) + "–" + vietnamTime(item.endAt),
+                title: vietnamTime(item.startAt) + "–" + vietnamTime(item.endAt),
                 detail: item.location,
                 status: item.status === "CONFIRMED" ? "Đã công bố" : "Nháp",
               }))
@@ -215,13 +175,7 @@ export function TrainerDashboard({ name }: { name: string }) {
           <Schedule
             items={
               bookings &&
-              bookings.map((item) => ({
-                id: item.id,
-                starts: item.startAt,
-                title: item.memberName,
-                detail: vietnamTime(item.startAt),
-                status: "Đã đặt",
-              }))
+              bookings.map((item) => ({ id: item.id, starts: item.startAt, title: item.memberName, detail: vietnamTime(item.startAt), status: "Đã đặt" }))
             }
             empty="Chưa có buổi dạy sắp tới."
           />
@@ -240,22 +194,12 @@ export function TrainerDashboard({ name }: { name: string }) {
           {reviews ? (
             <>
               <div className="pt-score">
-                <strong>
-                  {reviews.averageRating == null
-                    ? "—"
-                    : rating.format(reviews.averageRating)}
-                </strong>
+                <strong>{reviews.averageRating == null ? "—" : rating.format(reviews.averageRating)}</strong>
                 <span>/ 5</span>
               </div>
               <div className="pt-stars" aria-hidden="true">
                 <span>★★★★★</span>
-                <span
-                  style={{
-                    width: ((reviews.averageRating ?? 0) / 5) * 100 + "%",
-                  }}
-                >
-                  ★★★★★
-                </span>
+                <span style={{ width: ((reviews.averageRating ?? 0) / 5) * 100 + "%" }}>★★★★★</span>
               </div>
               <p>{reviews.reviewCount} lượt đánh giá</p>
             </>

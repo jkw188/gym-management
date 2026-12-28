@@ -6,10 +6,7 @@ export class CreateKnowledgeDto {
   @ApiProperty() @Matches(/^[a-z0-9][a-z0-9-]{2,79}$/) sourceId!: string;
   @ApiProperty() @IsString() @MinLength(3) @MaxLength(160) title!: string;
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(160) author!: string;
-  @ApiProperty({
-    description:
-      "URL HTTPS của nguồn hoặc đường dẫn tài liệu nội bộ, hiển thị dạng văn bản",
-  })
+  @ApiProperty({ description: "URL HTTPS của nguồn hoặc đường dẫn tài liệu nội bộ, hiển thị dạng văn bản" })
   @IsString()
   @MinLength(3)
   @MaxLength(500)

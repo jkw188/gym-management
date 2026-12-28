@@ -21,23 +21,15 @@ const origin = "http://localhost:5173";
 const databaseName = "gym_management_test_us05";
 const requestUrl = "/api/auth/password-reset/request";
 // Bảng API: câu thông báo chung, giống nhau cho mọi trường hợp.
-const publicMessage =
-  "Nếu tài khoản đủ điều kiện, mã xác thực sẽ được gửi đến email đã lưu";
+const publicMessage = "Nếu tài khoản đủ điều kiện, mã xác thực sẽ được gửi đến email đã lưu";
 const memberPhone = "0901234567";
 const memberEmail = "member.us05@example.com";
 const password = "MậtKhẩuUS-05-123";
 
 // Chạy một lệnh node con (dùng cho build và lệnh ensure-indexes), trả về mã thoát và toàn bộ output.
-function runProcess(
-  args: string[],
-  env: NodeJS.ProcessEnv,
-): Promise<{ code: number | null; output: string }> {
+function runProcess(args: string[], env: NodeJS.ProcessEnv): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, args, {
-      cwd: path.join(__dirname, ".."),
-      env: { ...process.env, ...env },
-      windowsHide: true,
-    });
+    const child = spawn(process.execPath, args, { cwd: path.join(__dirname, ".."), env: { ...process.env, ...env }, windowsHide: true });
     let output = "";
     child.stdout.on("data", (chunk) => {
       output += chunk.toString();
@@ -74,10 +66,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
   beforeAll(async () => {
     await smtp.start();
     // F05 và F06 dùng transaction, mà MongoDB chỉ cho transaction khi chạy replica set, nên test dựng replica set 1 node.
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -90,11 +79,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
       ...smtp.env(),
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     accounts = app.get<Model<Account>>(getModelToken("Account"));
@@ -106,9 +91,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Xóa dữ liệu mọi collection (gồm counter giới hạn) để các test không ảnh hưởng nhau. Index vẫn giữ.
     const collections = await accounts.db.db!.collections();
-    await Promise.all(
-      collections.map((collection) => collection.deleteMany({})),
-    );
+    await Promise.all(collections.map((collection) => collection.deleteMany({})));
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -124,14 +107,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
   // ---------- Hàm hỗ trợ ----------
 
   // Tạo tài khoản trong DB. email để trống nghĩa là tài khoản không có email.
-  async function createAccount(
-    options: {
-      code?: RoleCode;
-      phone?: string;
-      email?: string;
-      status?: "ACTIVE" | "LOCKED";
-    } = {},
-  ) {
+  async function createAccount(options: { code?: RoleCode; phone?: string; email?: string; status?: "ACTIVE" | "LOCKED" } = {}) {
     const code = options.code ?? "MEMBER";
     const role = await repository.ensureRole(code, code);
     const passwordHash = await passwords.hash(password);
@@ -142,40 +118,25 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
       passwordHash,
       email: options.email,
     });
-    if (options.status === "LOCKED")
-      await accounts.collection.updateOne(
-        { _id: account._id },
-        { $set: { status: "LOCKED" } },
-      );
+    if (options.status === "LOCKED") await accounts.collection.updateOne({ _id: account._id }, { $set: { status: "LOCKED" } });
     return account._id;
   }
 
   function requestReset(body: object, target: INestApplication = app) {
-    return request(target.getHttpServer())
-      .post(requestUrl)
-      .set("Origin", origin)
-      .send(body);
+    return request(target.getHttpServer()).post(requestUrl).set("Origin", origin).send(body);
   }
 
   // Đọc thẳng document trong MongoDB (không qua Mongoose) để thấy đúng dữ liệu đã lưu.
   function readAccount(id: Types.ObjectId) {
-    return accounts.collection.findOne({ _id: id }) as Promise<
-      Record<string, any>
-    >;
+    return accounts.collection.findOne({ _id: id }) as Promise<Record<string, any>>;
   }
 
   function readResets() {
-    return accounts.db
-      .collection("password_resets")
-      .find()
-      .toArray() as Promise<Record<string, any>[]>;
+    return accounts.db.collection("password_resets").find().toArray() as Promise<Record<string, any>[]>;
   }
 
   function readRateLimits() {
-    return accounts.db
-      .collection("auth_rate_limits")
-      .find()
-      .toArray() as Promise<Record<string, any>[]>;
+    return accounts.db.collection("auth_rate_limits").find().toArray() as Promise<Record<string, any>[]>;
   }
 
   // Giả lập thời gian trôi qua: lùi mọi mốc thời gian liên quan trong DB đi `seconds` giây.
@@ -192,11 +153,9 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
         const shifted: Record<string, Date> = {};
         for (const field of fields) {
           const value = document[field];
-          if (value instanceof Date)
-            shifted[field] = new Date(value.getTime() - seconds * 1000);
+          if (value instanceof Date) shifted[field] = new Date(value.getTime() - seconds * 1000);
         }
-        if (Object.keys(shifted).length > 0)
-          await collection.updateOne({ _id: document._id }, { $set: shifted });
+        if (Object.keys(shifted).length > 0) await collection.updateOne({ _id: document._id }, { $set: shifted });
       }
     }
   }
@@ -236,21 +195,18 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
 
   // ---------- US-05-TC01: account ACTIVE có email ----------
 
-  describe.each<RoleCode>(["ADMIN", "STAFF", "TRAINER", "MEMBER"])(
-    "vai trò %s",
-    (code) => {
-      it("US-05-TC01: yêu cầu bằng phone trả 202 chung và tạo một flow reset cho account", async () => {
-        const id = await createAccount({ code, email: memberEmail });
+  describe.each<RoleCode>(["ADMIN", "STAFF", "TRAINER", "MEMBER"])("vai trò %s", (code) => {
+    it("US-05-TC01: yêu cầu bằng phone trả 202 chung và tạo một flow reset cho account", async () => {
+      const id = await createAccount({ code, email: memberEmail });
 
-        const response = await requestReset({ identifier: memberPhone });
+      const response = await requestReset({ identifier: memberPhone });
 
-        expectPublicAccepted(response);
-        const resets = await readResets();
-        expect(resets).toHaveLength(1);
-        expect(resets[0].account_id.equals(id)).toBe(true);
-      });
-    },
-  );
+      expectPublicAccepted(response);
+      const resets = await readResets();
+      expect(resets).toHaveLength(1);
+      expect(resets[0].account_id.equals(id)).toBe(true);
+    });
+  });
 
   it("US-05-TC01: yêu cầu bằng email đã lưu cũng trả 202 chung và tạo flow reset", async () => {
     const id = await createAccount({ email: memberEmail });
@@ -292,9 +248,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     expect(reset.auth_version_snapshot).toBe(before.auth_version);
     expect(reset.recovery_revision_snapshot).toBe(after.recovery_revision);
     // F02: hạn 10 phút tính từ lúc tạo.
-    expect(reset.expires_at.getTime() - reset.created_at.getTime()).toBe(
-      10 * 60 * 1000,
-    );
+    expect(reset.expires_at.getTime() - reset.created_at.getTime()).toBe(10 * 60 * 1000);
     // Challenge thô chỉ trả cho trình duyệt, không được nằm trong DB.
     expect(JSON.stringify(reset)).not.toContain(response.body.challenge);
   });
@@ -333,16 +287,11 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     await requestReset({ identifier: memberPhone }).expect(202);
 
     const indexes = await accounts.db.collection("password_resets").indexes();
-    const find = (key: object) =>
-      indexes.find(
-        (index) => JSON.stringify(index.key) === JSON.stringify(key),
-      );
+    const find = (key: object) => indexes.find((index) => JSON.stringify(index.key) === JSON.stringify(key));
     expect(find({ token_hash: 1 })?.unique).toBe(true);
     expect(find({ challenge_hash: 1 })?.unique).toBe(true);
     expect(find({ account_id: 1, created_at: 1 })).toBeDefined();
-    expect(find({ expires_at: 1 })?.expireAfterSeconds).toEqual(
-      expect.any(Number),
-    );
+    expect(find({ expires_at: 1 })?.expireAfterSeconds).toEqual(expect.any(Number));
   });
 
   // Mục 4.2.6 báo cáo: id bắt buộc, unique và bằng _id (bổ sung theo review bước 1).
@@ -351,55 +300,32 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     await requestReset({ identifier: memberPhone }).expect(202);
 
     const indexes = await accounts.db.collection("password_resets").indexes();
-    const idIndex = indexes.find(
-      (index) => JSON.stringify(index.key) === JSON.stringify({ id: 1 }),
-    );
+    const idIndex = indexes.find((index) => JSON.stringify(index.key) === JSON.stringify({ id: 1 }));
     expect(idIndex?.unique).toBe(true);
   });
 
   // Đầu ra bước 1: "thêm revision, index và rate counter bằng migration có thể chạy lại".
   // Lệnh migration dùng lệnh ensure-indexes đã có của repo; lệnh này đọc code trong dist nên test build trước.
   it("US-05-TC01: migration ensure-indexes chạy 2 lần đều thành công, account cũ có recovery_revision = 0", async () => {
-    const build = await runProcess(
-      [require.resolve("@nestjs/cli/bin/nest.js"), "build"],
-      {},
-    );
+    const build = await runProcess([require.resolve("@nestjs/cli/bin/nest.js"), "build"], {});
     expect(build).toMatchObject({ code: 0 });
     const id = await createAccount({ email: memberEmail });
     // Giả lập account tạo trước US-05: chưa có field recovery_revision.
-    await accounts.collection.updateOne(
-      { _id: id },
-      { $unset: { recovery_revision: "" } },
-    );
-    const legacyId = await createAccount({
-      phone: "0907654321",
-      email: "legacy.us05@example.com",
-    });
+    await accounts.collection.updateOne({ _id: id }, { $unset: { recovery_revision: "" } });
+    const legacyId = await createAccount({ phone: "0907654321", email: "legacy.us05@example.com" });
     await requestReset({ identifier: "0907654321" }).expect(202);
-    await accounts.db
-      .collection("accounts")
-      .updateOne({ _id: legacyId }, { $set: { recovery_revision: 7 } });
-    await accounts.db
-      .collection("password_resets")
-      .updateOne(
-        { account_id: legacyId },
-        { $set: { recovery_revision_snapshot: 7 } },
-      );
+    await accounts.db.collection("accounts").updateOne({ _id: legacyId }, { $set: { recovery_revision: 7 } });
+    await accounts.db.collection("password_resets").updateOne({ account_id: legacyId }, { $set: { recovery_revision_snapshot: 7 } });
     const legacyBefore = await readAccount(legacyId);
 
     const first = await runProcess(["scripts/admin.cjs", "ensure-indexes"], {});
-    const second = await runProcess(
-      ["scripts/admin.cjs", "ensure-indexes"],
-      {},
-    );
+    const second = await runProcess(["scripts/admin.cjs", "ensure-indexes"], {});
 
     expect(first.code).toBe(0);
     expect(second.code).toBe(0);
     expect((await readAccount(id)).recovery_revision).toBe(0);
     expect((await readAccount(legacyId)).recovery_revision).toBe(7);
-    expect((await readAccount(legacyId)).updated_at).toEqual(
-      legacyBefore.updated_at,
-    );
+    expect((await readAccount(legacyId)).updated_at).toEqual(legacyBefore.updated_at);
     const accountTypes = await accounts.db
       .collection("accounts")
       .aggregate([{ $project: { type: { $type: "$recovery_revision" } } }])
@@ -407,142 +333,77 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     expect(accountTypes.every((item) => item.type === "long")).toBe(true);
     const [resetType] = await accounts.db
       .collection("password_resets")
-      .aggregate([
-        { $project: { type: { $type: "$recovery_revision_snapshot" } } },
-      ])
+      .aggregate([{ $project: { type: { $type: "$recovery_revision_snapshot" } } }])
       .toArray();
     expect(resetType.type).toBe("long");
     expect((await readResets())[0].recovery_revision_snapshot).toBe(7);
-    const resetIndexes = await accounts.db
-      .collection("password_resets")
-      .indexes();
-    expect(
-      resetIndexes.some(
-        (index) =>
-          JSON.stringify(index.key) === JSON.stringify({ challenge_hash: 1 }),
-      ),
-    ).toBe(true);
+    const resetIndexes = await accounts.db.collection("password_resets").indexes();
+    expect(resetIndexes.some((index) => JSON.stringify(index.key) === JSON.stringify({ challenge_hash: 1 }))).toBe(true);
   }, 240000);
 
   // ---------- US-05-TC02: account không có / email trống / LOCKED ----------
 
   describe("US-05-TC02: account không đủ điều kiện vẫn nhận phản hồi giống hệt", () => {
-    const cases: {
-      name: string;
-      identifier: string;
-      setup: () => Promise<Types.ObjectId | undefined>;
-    }[] = [
-      {
-        name: "phone không tồn tại",
-        identifier: "0911111111",
-        setup: async () => undefined,
-      },
-      {
-        name: "email không tồn tại",
-        identifier: "khong.ton.tai@example.com",
-        setup: async () => undefined,
-      },
-      {
-        name: "account không có email",
-        identifier: memberPhone,
-        setup: () => createAccount(),
-      },
+    const cases: { name: string; identifier: string; setup: () => Promise<Types.ObjectId | undefined> }[] = [
+      { name: "phone không tồn tại", identifier: "0911111111", setup: async () => undefined },
+      { name: "email không tồn tại", identifier: "khong.ton.tai@example.com", setup: async () => undefined },
+      { name: "account không có email", identifier: memberPhone, setup: () => createAccount() },
       {
         name: "account có email là chuỗi rỗng",
         identifier: memberPhone,
         setup: async () => {
           const id = await createAccount();
-          await accounts.collection.updateOne(
-            { _id: id },
-            { $set: { email: "" } },
-          );
+          await accounts.collection.updateOne({ _id: id }, { $set: { email: "" } });
           return id;
         },
       },
-      {
-        name: "account LOCKED có email",
-        identifier: memberPhone,
-        setup: () => createAccount({ email: memberEmail, status: "LOCKED" }),
-      },
+      { name: "account LOCKED có email", identifier: memberPhone, setup: () => createAccount({ email: memberEmail, status: "LOCKED" }) },
     ];
 
-    it.each(cases)(
-      "US-05-TC02: $name trả 202, cùng message và cùng dạng challenge, không tạo record",
-      async ({ identifier, setup }) => {
-        const id = await setup();
-        const before = id ? await readAccount(id) : undefined;
-        // Account đủ điều kiện để so sánh dạng phản hồi.
-        await createAccount({
-          phone: "0902222222",
-          email: "eligible.us05@example.com",
-        });
-        const eligible = await requestReset({ identifier: "0902222222" });
-        await accounts.db.collection("password_resets").deleteMany({});
+    it.each(cases)("US-05-TC02: $name trả 202, cùng message và cùng dạng challenge, không tạo record", async ({ identifier, setup }) => {
+      const id = await setup();
+      const before = id ? await readAccount(id) : undefined;
+      // Account đủ điều kiện để so sánh dạng phản hồi.
+      await createAccount({ phone: "0902222222", email: "eligible.us05@example.com" });
+      const eligible = await requestReset({ identifier: "0902222222" });
+      await accounts.db.collection("password_resets").deleteMany({});
 
-        const response = await requestReset({ identifier });
+      const response = await requestReset({ identifier });
 
-        expectPublicAccepted(response);
-        expect(Object.keys(response.body).sort()).toEqual(
-          Object.keys(eligible.body).sort(),
-        );
-        expect(response.body.message).toBe(eligible.body.message);
-        expect(response.body.challenge.length).toBe(
-          eligible.body.challenge.length,
-        );
-        expect(response.body.challenge).not.toBe(eligible.body.challenge);
-        expect(await readResets()).toHaveLength(0);
-        if (id) {
-          const after = await readAccount(id);
-          expect(after.recovery_revision).toBe(before!.recovery_revision);
-          expect(after.status).toBe(before!.status);
-        }
-      },
-    );
+      expectPublicAccepted(response);
+      expect(Object.keys(response.body).sort()).toEqual(Object.keys(eligible.body).sort());
+      expect(response.body.message).toBe(eligible.body.message);
+      expect(response.body.challenge.length).toBe(eligible.body.challenge.length);
+      expect(response.body.challenge).not.toBe(eligible.body.challenge);
+      expect(await readResets()).toHaveLength(0);
+      if (id) {
+        const after = await readAccount(id);
+        expect(after.recovery_revision).toBe(before!.recovery_revision);
+        expect(after.status).toBe(before!.status);
+      }
+    });
   });
 
   // Spec 1.1, F03: mọi phản hồi 202 mất tối thiểu 200 ms tính từ lúc nhận request, để thời gian không lộ account.
   // Test đo từ lúc gửi tới lúc nhận nên luôn ≥ thời gian server xử lý; chỉ kiểm tra cận dưới để không chập chờn.
   describe("US-05-TC02: thời gian phản hồi 202 tối thiểu 200 ms", () => {
-    const timingCases: {
-      name: string;
-      identifier: string;
-      setup: () => Promise<unknown>;
-    }[] = [
-      {
-        name: "account hợp lệ (chạy transaction)",
-        identifier: memberPhone,
-        setup: () => createAccount({ email: memberEmail }),
-      },
-      {
-        name: "phone không tồn tại",
-        identifier: "0911111111",
-        setup: async () => undefined,
-      },
-      {
-        name: "account LOCKED",
-        identifier: memberPhone,
-        setup: () => createAccount({ email: memberEmail, status: "LOCKED" }),
-      },
-      {
-        name: "account không có email",
-        identifier: memberPhone,
-        setup: () => createAccount(),
-      },
+    const timingCases: { name: string; identifier: string; setup: () => Promise<unknown> }[] = [
+      { name: "account hợp lệ (chạy transaction)", identifier: memberPhone, setup: () => createAccount({ email: memberEmail }) },
+      { name: "phone không tồn tại", identifier: "0911111111", setup: async () => undefined },
+      { name: "account LOCKED", identifier: memberPhone, setup: () => createAccount({ email: memberEmail, status: "LOCKED" }) },
+      { name: "account không có email", identifier: memberPhone, setup: () => createAccount() },
     ];
 
-    it.each(timingCases)(
-      "US-05-TC02: $name trả 202 sau ít nhất 200 ms",
-      async ({ identifier, setup }) => {
-        await setup();
+    it.each(timingCases)("US-05-TC02: $name trả 202 sau ít nhất 200 ms", async ({ identifier, setup }) => {
+      await setup();
 
-        const startedAt = Date.now();
-        const response = await requestReset({ identifier });
-        const elapsed = Date.now() - startedAt;
+      const startedAt = Date.now();
+      const response = await requestReset({ identifier });
+      const elapsed = Date.now() - startedAt;
 
-        expectPublicAccepted(response);
-        expect(elapsed).toBeGreaterThanOrEqual(200);
-      },
-    );
+      expectPublicAccepted(response);
+      expect(elapsed).toBeGreaterThanOrEqual(200);
+    });
   });
 
   it("US-05-TC02: hai lần hỏi cho account không tồn tại trả hai challenge ngẫu nhiên khác nhau", async () => {
@@ -570,9 +431,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     expect(resets).toHaveLength(1);
     expect(resets[0].token_hash).toBe(firstReset.token_hash);
     expect(resets[0].invalidated_at).toBeUndefined();
-    expect((await readAccount(id)).recovery_revision).toBe(
-      before.recovery_revision,
-    );
+    expect((await readAccount(id)).recovery_revision).toBe(before.recovery_revision);
   });
 
   it("US-05-TC03: resend kèm challenge trước 60 giây trả 202, echo đúng challenge và giữ mã đang có hiệu lực", async () => {
@@ -582,22 +441,15 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     const before = await readAccount(id);
 
     await pretendSecondsPassed(30);
-    const response = await requestReset({
-      identifier: memberPhone,
-      challenge: first.body.challenge,
-    });
+    const response = await requestReset({ identifier: memberPhone, challenge: first.body.challenge });
 
     expectPublicAccepted(response);
     expect(response.body.challenge).toBe(first.body.challenge);
     const resets = await readResets();
     expect(resets).toHaveLength(1);
     expect(resets[0].token_hash).toBe(firstReset.token_hash);
-    expect(resets[0].expires_at.getTime()).toBe(
-      firstReset.expires_at.getTime() - 30 * 1000,
-    );
-    expect((await readAccount(id)).recovery_revision).toBe(
-      before.recovery_revision,
-    );
+    expect(resets[0].expires_at.getTime()).toBe(firstReset.expires_at.getTime() - 30 * 1000);
+    expect((await readAccount(id)).recovery_revision).toBe(before.recovery_revision);
   });
 
   it("US-05-TC03: đổi từ phone sang email trước 60 giây vẫn bị chặn, không tạo mã mới", async () => {
@@ -613,9 +465,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     const resets = await readResets();
     expect(resets).toHaveLength(1);
     expect(resets[0].token_hash).toBe(firstReset.token_hash);
-    expect((await readAccount(id)).recovery_revision).toBe(
-      before.recovery_revision,
-    );
+    expect((await readAccount(id)).recovery_revision).toBe(before.recovery_revision);
   });
 
   it("US-05-TC03: đổi từ email sang phone trước 60 giây vẫn bị chặn, không tạo mã mới", async () => {
@@ -628,9 +478,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
 
     expectPublicAccepted(response);
     expect(await readResets()).toHaveLength(1);
-    expect((await readAccount(id)).recovery_revision).toBe(
-      before.recovery_revision,
-    );
+    expect((await readAccount(id)).recovery_revision).toBe(before.recovery_revision);
   });
 
   // Ca đối chứng của cooldown: sau đủ 60 giây thì flow mới được chấp nhận và tăng revision.
@@ -645,9 +493,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     expect(second.body.challenge).not.toBe(first.body.challenge);
     const account = await readAccount(id);
     expect(account.recovery_revision).toBe(2);
-    const newest = (await readResets()).sort(
-      (a, b) => b.created_at - a.created_at,
-    )[0];
+    const newest = (await readResets()).sort((a, b) => b.created_at - a.created_at)[0];
     expect(newest.recovery_revision_snapshot).toBe(2);
   });
 
@@ -655,15 +501,10 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     const id = await createAccount({ email: memberEmail });
     const first = await requestReset({ identifier: memberPhone });
     const [firstReset] = await readResets();
-    await accounts.db
-      .collection("password_resets")
-      .updateOne({ _id: firstReset._id }, { $set: { attempts: 2 } });
+    await accounts.db.collection("password_resets").updateOne({ _id: firstReset._id }, { $set: { attempts: 2 } });
 
     await pretendSecondsPassed(61);
-    const response = await requestReset({
-      identifier: memberPhone,
-      challenge: first.body.challenge,
-    });
+    const response = await requestReset({ identifier: memberPhone, challenge: first.body.challenge });
 
     expectPublicAccepted(response);
     expect(response.body.challenge).toBe(first.body.challenge);
@@ -673,9 +514,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     expect(resets[0].challenge_hash).toBe(firstReset.challenge_hash);
     expect(resets[0].token_hash).not.toBe(firstReset.token_hash);
     expect(resets[0].attempts).toBe(0);
-    expect(resets[0].expires_at.getTime()).toBeGreaterThan(
-      firstReset.expires_at.getTime(),
-    );
+    expect(resets[0].expires_at.getTime()).toBeGreaterThan(firstReset.expires_at.getTime());
     const account = await readAccount(id);
     expect(account.recovery_revision).toBe(2);
     expect(resets[0].recovery_revision_snapshot).toBe(2);
@@ -687,68 +526,46 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     await pretendSecondsPassed(61);
     const before = await readAccount(id);
 
-    const response = await requestReset({
-      identifier: memberPhone,
-      challenge: fakeChallenge,
-    });
+    const response = await requestReset({ identifier: memberPhone, challenge: fakeChallenge });
 
     expectPublicAccepted(response);
     expect(response.body.challenge).toBe(fakeChallenge);
     expect(await readResets()).toHaveLength(0);
-    expect((await readAccount(id)).recovery_revision).toBe(
-      before.recovery_revision,
-    );
+    expect((await readAccount(id)).recovery_revision).toBe(before.recovery_revision);
   });
 
   it("US-05-TC03: resend với challenge của flow đã dùng trả 202, echo challenge, không thay mã", async () => {
     const id = await createAccount({ email: memberEmail });
     const first = await requestReset({ identifier: memberPhone });
     const [firstReset] = await readResets();
-    await accounts.db
-      .collection("password_resets")
-      .updateOne({ _id: firstReset._id }, { $set: { used_at: new Date() } });
+    await accounts.db.collection("password_resets").updateOne({ _id: firstReset._id }, { $set: { used_at: new Date() } });
     await pretendSecondsPassed(61);
     const before = await readAccount(id);
 
-    const response = await requestReset({
-      identifier: memberPhone,
-      challenge: first.body.challenge,
-    });
+    const response = await requestReset({ identifier: memberPhone, challenge: first.body.challenge });
 
     expectPublicAccepted(response);
     expect(response.body.challenge).toBe(first.body.challenge);
     const resets = await readResets();
     expect(resets).toHaveLength(1);
     expect(resets[0].token_hash).toBe(firstReset.token_hash);
-    expect((await readAccount(id)).recovery_revision).toBe(
-      before.recovery_revision,
-    );
+    expect((await readAccount(id)).recovery_revision).toBe(before.recovery_revision);
   });
 
   it("US-05-TC03: resend với challenge của flow đã bị vô hiệu hóa trả 202, echo challenge, không thay mã", async () => {
     const id = await createAccount({ email: memberEmail });
     const first = await requestReset({ identifier: memberPhone });
     const [firstReset] = await readResets();
-    await accounts.db
-      .collection("password_resets")
-      .updateOne(
-        { _id: firstReset._id },
-        { $set: { invalidated_at: new Date() } },
-      );
+    await accounts.db.collection("password_resets").updateOne({ _id: firstReset._id }, { $set: { invalidated_at: new Date() } });
     await pretendSecondsPassed(61);
     const before = await readAccount(id);
 
-    const response = await requestReset({
-      identifier: memberPhone,
-      challenge: first.body.challenge,
-    });
+    const response = await requestReset({ identifier: memberPhone, challenge: first.body.challenge });
 
     expectPublicAccepted(response);
     expect(response.body.challenge).toBe(first.body.challenge);
     expect((await readResets())[0].token_hash).toBe(firstReset.token_hash);
-    expect((await readAccount(id)).recovery_revision).toBe(
-      before.recovery_revision,
-    );
+    expect((await readAccount(id)).recovery_revision).toBe(before.recovery_revision);
   });
 
   // F04: tối đa 3 request/định danh/10 phút. Lần 4 (đã qua cooldown 60 giây) vẫn 202 chung nhưng không tạo mã.
@@ -767,9 +584,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     expectPublicAccepted(response);
     const resetsAfter = await readResets();
     expect(resetsAfter).toHaveLength(resetsBefore.length);
-    expect(resetsAfter.map((reset) => reset.token_hash).sort()).toEqual(
-      resetsBefore.map((reset) => reset.token_hash).sort(),
-    );
+    expect(resetsAfter.map((reset) => reset.token_hash).sort()).toEqual(resetsBefore.map((reset) => reset.token_hash).sort());
     expect((await readAccount(id)).recovery_revision).toBe(3);
   });
 
@@ -779,11 +594,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
   it("US-05-TC04: request thứ 11 từ cùng IP trong 10 phút bị 429 có Retry-After, account không bị khóa", async () => {
     const id = await createAccount({ email: memberEmail });
     for (let attempt = 1; attempt <= 10; attempt += 1) {
-      expectPublicAccepted(
-        await requestReset({
-          identifier: `09100000${String(attempt).padStart(2, "0")}`,
-        }),
-      );
+      expectPublicAccepted(await requestReset({ identifier: `09100000${String(attempt).padStart(2, "0")}` }));
     }
 
     expectRateLimited(await requestReset({ identifier: memberPhone }));
@@ -796,27 +607,16 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
   it("US-05-TC04: counter IP dùng chung giữa hai app instance", async () => {
     const { AppModule } = await import("../src/app.module");
     // Instance thứ hai đóng ở afterAll: đóng sớm sẽ làm mất kết nối DB của app chính trong cùng tiến trình test.
-    secondApp = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    secondApp = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(secondApp);
     await secondApp.init();
 
     for (let attempt = 1; attempt <= 10; attempt += 1) {
       const target = attempt % 2 === 0 ? secondApp : app;
-      expectPublicAccepted(
-        await requestReset(
-          { identifier: `09200000${String(attempt).padStart(2, "0")}` },
-          target,
-        ),
-      );
+      expectPublicAccepted(await requestReset({ identifier: `09200000${String(attempt).padStart(2, "0")}` }, target));
     }
 
-    expectRateLimited(
-      await requestReset({ identifier: "0920000011" }, secondApp),
-    );
+    expectRateLimited(await requestReset({ identifier: "0920000011" }, secondApp));
     expectRateLimited(await requestReset({ identifier: "0920000012" }, app));
   });
 
@@ -843,19 +643,8 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
     await requestReset({ identifier: memberPhone }).expect(202);
 
     const indexes = await accounts.db.collection("auth_rate_limits").indexes();
-    expect(
-      indexes.some(
-        (index) =>
-          index.unique === true && Object.keys(index.key).includes("key"),
-      ),
-    ).toBe(true);
-    expect(
-      indexes.some(
-        (index) =>
-          JSON.stringify(index.key) === JSON.stringify({ expires_at: 1 }) &&
-          typeof index.expireAfterSeconds === "number",
-      ),
-    ).toBe(true);
+    expect(indexes.some((index) => index.unique === true && Object.keys(index.key).includes("key"))).toBe(true);
+    expect(indexes.some((index) => JSON.stringify(index.key) === JSON.stringify({ expires_at: 1 }) && typeof index.expireAfterSeconds === "number")).toBe(true);
   });
 
   // ---------- US-05-TC15: dữ liệu gửi lên sai (phần request) ----------
@@ -866,38 +655,14 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
       { name: "identifier là số", body: { identifier: 901234567 } },
       { name: "identifier là mảng", body: { identifier: [memberPhone] } },
       { name: "identifier rỗng", body: { identifier: "" } },
-      {
-        name: "identifier không phải phone hay email",
-        body: { identifier: "khong phai phone hay email" },
-      },
-      {
-        name: "challenge là số",
-        body: { identifier: memberPhone, challenge: 12345 },
-      },
-      {
-        name: "challenge là null",
-        body: { identifier: memberPhone, challenge: null },
-      },
-      {
-        name: "challenge sai cú pháp",
-        body: { identifier: memberPhone, challenge: "abc" },
-      },
-      {
-        name: "field thừa accountId",
-        body: {
-          identifier: memberPhone,
-          accountId: new Types.ObjectId().toHexString(),
-        },
-      },
-      {
-        name: "field thừa role",
-        body: { identifier: memberPhone, role: "ADMIN" },
-      },
+      { name: "identifier không phải phone hay email", body: { identifier: "khong phai phone hay email" } },
+      { name: "challenge là số", body: { identifier: memberPhone, challenge: 12345 } },
+      { name: "challenge là null", body: { identifier: memberPhone, challenge: null } },
+      { name: "challenge sai cú pháp", body: { identifier: memberPhone, challenge: "abc" } },
+      { name: "field thừa accountId", body: { identifier: memberPhone, accountId: new Types.ObjectId().toHexString() } },
+      { name: "field thừa role", body: { identifier: memberPhone, role: "ADMIN" } },
       // F01: không gửi tới email mới do request cung cấp.
-      {
-        name: "field thừa email",
-        body: { identifier: memberPhone, email: "ke.gian@example.com" },
-      },
+      { name: "field thừa email", body: { identifier: memberPhone, email: "ke.gian@example.com" } },
     ];
 
     it.each(invalidBodies)("US-05-TC15: $name", async ({ body }) => {
@@ -909,9 +674,7 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe("VALIDATION_ERROR");
       expect(await readResets()).toHaveLength(0);
-      expect((await readAccount(id)).recovery_revision).toBe(
-        before.recovery_revision,
-      );
+      expect((await readAccount(id)).recovery_revision).toBe(before.recovery_revision);
     });
   });
 
@@ -919,14 +682,8 @@ describe("US-05 quên mật khẩu – bước 1: yêu cầu mã", () => {
   it("US-05-TC15: lỗi 400 giống hệt nhau giữa account tồn tại và không tồn tại", async () => {
     await createAccount({ email: memberEmail });
 
-    const existing = await requestReset({
-      identifier: memberPhone,
-      accountId: "x",
-    });
-    const missing = await requestReset({
-      identifier: "0933333333",
-      accountId: "x",
-    });
+    const existing = await requestReset({ identifier: memberPhone, accountId: "x" });
+    const missing = await requestReset({ identifier: "0933333333", accountId: "x" });
 
     expect(existing.status).toBe(400);
     expect(missing.status).toBe(400);

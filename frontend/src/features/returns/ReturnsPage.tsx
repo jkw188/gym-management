@@ -20,35 +20,16 @@ export function ReturnsPage() {
   const sourceOrderId = useRecordId("orderId");
   const returnId = useRecordId("returnId");
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
-  return (
-    <ReturnsWorkspace
-      key={`${auth.user?.id}:${sourceOrderId}:${returnId}`}
-      sourceOrderId={sourceOrderId}
-      returnId={returnId}
-    />
-  );
+  return <ReturnsWorkspace key={`${auth.user?.id}:${sourceOrderId}:${returnId}`} sourceOrderId={sourceOrderId} returnId={returnId} />;
 }
 const initial = { orderId: "", fromDate: "", toDate: "", page: 1 };
 // Nội dung trang trả hàng: tab nhận trả và tab lịch sử.
-function ReturnsWorkspace({
-  sourceOrderId,
-  returnId,
-}: {
-  sourceOrderId: string;
-  returnId: string;
-}) {
-  const [tab, setTab] = useState<"receive" | "history">(
-    returnId ? "history" : "receive",
-  );
+function ReturnsWorkspace({ sourceOrderId, returnId }: { sourceOrderId: string; returnId: string }) {
+  const [tab, setTab] = useState<"receive" | "history">(returnId ? "history" : "receive");
   const [orderId, setOrderId] = useState(sourceOrderId),
     [order, setOrder] = useState<Eligibility | null>(null),
     [reason, setReason] = useState("");
-  const [lines, setLines] = useState<
-    Record<
-      string,
-      { quantity: number; restockable: boolean; conditionNote: string }
-    >
-  >({});
+  const [lines, setLines] = useState<Record<string, { quantity: number; restockable: boolean; conditionNote: string }>>({});
   const [checked, setChecked] = useState(false),
     [loading, setLoading] = useState(false),
     [error, setError] = useState("");
@@ -58,8 +39,7 @@ function ReturnsWorkspace({
   const [opening, setOpening] = useState(Boolean(sourceOrderId || returnId)),
     [sourceError, setSourceError] = useState("");
   const [received, setReceived] = useState<ReturnResult>();
-  const [history, setHistory] =
-      useState<Awaited<ReturnType<typeof returnsApi.list>>>(),
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof returnsApi.list>>>(),
     [detail, setDetail] = useState<ReturnDetail | null>(null);
   const [detailItemPage, setDetailItemPage] = useState(1);
   const command = useReturnCommand<ReturnResult>("receive", async (result) => {
@@ -71,13 +51,10 @@ function ReturnsWorkspace({
     setRevision((value) => value + 1);
   });
   const locked = command.pending || Boolean(command.command) || command.denied;
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setQuery((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 42, headerHeight: 39 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setQuery((current) => (current.page === 1 ? current : { ...current, page: 1 })), {
+    rowHeight: 42,
+    headerHeight: 39,
+  });
   useEffect(() => {
     if (!ready || tab !== "history") return;
     const controller = new AbortController();
@@ -91,9 +68,7 @@ function ReturnsWorkspace({
       .catch((cause) => {
         if (!controller.signal.aborted) {
           setHistory(undefined);
-          setError(
-            cause instanceof Error ? cause.message : "Không tải được lịch sử",
-          );
+          setError(cause instanceof Error ? cause.message : "Không tải được lịch sử");
         }
       })
       .finally(() => {
@@ -108,19 +83,12 @@ function ReturnsWorkspace({
       ? returnsApi.detail(returnId, controller.signal).then((result) => {
           if (!controller.signal.aborted) setDetail(result);
         })
-      : returnsApi
-          .eligibility(sourceOrderId, controller.signal)
-          .then((result) => {
-            if (!controller.signal.aborted) setOrder(result);
-          });
+      : returnsApi.eligibility(sourceOrderId, controller.signal).then((result) => {
+          if (!controller.signal.aborted) setOrder(result);
+        });
     request
       .catch((cause) => {
-        if (!controller.signal.aborted)
-          setSourceError(
-            cause instanceof Error
-              ? cause.message
-              : "Không tải được bản ghi nguồn",
-          );
+        if (!controller.signal.aborted) setSourceError(cause instanceof Error ? cause.message : "Không tải được bản ghi nguồn");
       })
       .finally(() => {
         if (!controller.signal.aborted) setOpening(false);
@@ -139,9 +107,7 @@ function ReturnsWorkspace({
     try {
       setOrder(await returnsApi.eligibility(orderIdFromCode(orderId)));
     } catch (cause) {
-      setSourceError(
-        cause instanceof Error ? cause.message : "Không tìm được đơn",
-      );
+      setSourceError(cause instanceof Error ? cause.message : "Không tìm được đơn");
     } finally {
       setOpening(false);
     }
@@ -153,9 +119,7 @@ function ReturnsWorkspace({
     try {
       setDetail(await returnsApi.detail(id));
     } catch (cause) {
-      setSourceError(
-        cause instanceof Error ? cause.message : "Không tải được phiếu",
-      );
+      setSourceError(cause instanceof Error ? cause.message : "Không tải được phiếu");
     } finally {
       setOpening(false);
     }
@@ -165,49 +129,21 @@ function ReturnsWorkspace({
     if (!order || !checked || locked) return;
     const items = Object.entries(lines)
       .filter(([, line]) => line.quantity > 0)
-      .map(([orderItemId, line]) => ({
-        orderItemId,
-        ...line,
-        conditionNote: line.conditionNote.trim(),
-      }));
-    if (
-      !items.length ||
-      items.some(
-        (item) =>
-          !Number.isInteger(item.quantity) || item.conditionNote.length < 10,
-      )
-    ) {
+      .map(([orderItemId, line]) => ({ orderItemId, ...line, conditionNote: line.conditionNote.trim() }));
+    if (!items.length || items.some((item) => !Number.isInteger(item.quantity) || item.conditionNote.length < 10)) {
       setError("Chọn ít nhất một dòng và ghi tình trạng từ 10 đến 500 ký tự.");
       return;
     }
-    command.submit(
-      { version: order.version, reason: reason.trim(), items },
-      order.id,
-      "RETURN_RECEIVE",
-    );
+    command.submit({ version: order.version, reason: reason.trim(), items }, order.id, "RETURN_RECEIVE");
   }
   return (
     <section>
       <h2>Tiếp nhận hàng trả</h2>
-      <div
-        className="jk-desk-tabs"
-        role="group"
-        aria-label="Tiếp nhận hàng trả"
-      >
-        <button
-          type="button"
-          aria-pressed={tab === "receive"}
-          disabled={locked}
-          onClick={() => setTab("receive")}
-        >
+      <div className="jk-desk-tabs" role="group" aria-label="Tiếp nhận hàng trả">
+        <button type="button" aria-pressed={tab === "receive"} disabled={locked} onClick={() => setTab("receive")}>
           Tiếp nhận
         </button>
-        <button
-          type="button"
-          aria-pressed={tab === "history"}
-          disabled={locked}
-          onClick={() => setTab("history")}
-        >
+        <button type="button" aria-pressed={tab === "history"} disabled={locked} onClick={() => setTab("history")}>
           Lịch sử
         </button>
       </div>
@@ -223,11 +159,7 @@ function ReturnsWorkspace({
       {returnId && detail && receiptDetail()}
       {received && (
         <div className="user-actions">
-          <button
-            type="button"
-            disabled={opening}
-            onClick={() => void show(received.returnId)}
-          >
+          <button type="button" disabled={opening} onClick={() => void show(received.returnId)}>
             Xem phiếu vừa nhận
           </button>
           <OperationsRecordLink record="refund" id={received.refundId}>
@@ -240,12 +172,7 @@ function ReturnsWorkspace({
           <form className="gm-panel jk-receive-form" onSubmit={find}>
             <label>
               ID đơn gốc
-              <input
-                required
-                placeholder="Dán mã đơn, ví dụ ORD-6b2b…"
-                value={orderId}
-                onChange={(event) => setOrderId(event.target.value)}
-              />
+              <input required placeholder="Dán mã đơn, ví dụ ORD-6b2b…" value={orderId} onChange={(event) => setOrderId(event.target.value)} />
             </label>
             <button disabled={loading || opening || locked}>Tìm đơn gốc</button>
           </form>
@@ -255,13 +182,9 @@ function ReturnsWorkspace({
                 {order.code} · {channelLabel(order.channel)}
               </h3>
               <p>
-                Trạng thái: {orderStatusLabel(order.status)} · Bàn giao:{" "}
-                {order.fulfilledAt ? orderDate(order.fulfilledAt) : "—"}
+                Trạng thái: {orderStatusLabel(order.status)} · Bàn giao: {order.fulfilledAt ? orderDate(order.fulfilledAt) : "—"}
               </p>
-              <p>
-                Nhận trả trước:{" "}
-                {order.returnDeadline ? orderDate(order.returnDeadline) : "—"}
-              </p>
+              <p>Nhận trả trước: {order.returnDeadline ? orderDate(order.returnDeadline) : "—"}</p>
               {order.items.every((item) => item.remaining === 0) ? (
                 <p>Đơn đã trả hết, không còn sản phẩm để nhận trả.</p>
               ) : !order.eligible ? (
@@ -272,24 +195,15 @@ function ReturnsWorkspace({
                     {order.items
                       .filter((item) => item.remaining > 0)
                       .map((item) => {
-                        const line = lines[item.id] ?? {
-                          quantity: 0,
-                          restockable: false,
-                          conditionNote: "",
-                        };
-                        const update = (patch: Partial<typeof line>) =>
-                          setLines((previous) => ({
-                            ...previous,
-                            [item.id]: { ...line, ...patch },
-                          }));
+                        const line = lines[item.id] ?? { quantity: 0, restockable: false, conditionNote: "" };
+                        const update = (patch: Partial<typeof line>) => setLines((previous) => ({ ...previous, [item.id]: { ...line, ...patch } }));
                         return (
                           <fieldset key={item.id}>
                             <legend>
                               {item.name} · {item.sku}
                             </legend>
                             <p>
-                              Còn trả: {item.remaining}/{item.quantity} · Giá
-                              gốc: {orderMoney(item.unitPrice)}
+                              Còn trả: {item.remaining}/{item.quantity} · Giá gốc: {orderMoney(item.unitPrice)}
                             </p>
                             <label>
                               Số lượng nhận
@@ -300,21 +214,11 @@ function ReturnsWorkspace({
                                 max={item.remaining}
                                 step="1"
                                 value={line.quantity}
-                                onChange={(event) =>
-                                  update({
-                                    quantity: Number(event.target.value),
-                                  })
-                                }
+                                onChange={(event) => update({ quantity: Number(event.target.value) })}
                               />
                             </label>
                             <label>
-                              <input
-                                type="checkbox"
-                                checked={line.restockable}
-                                onChange={(event) =>
-                                  update({ restockable: event.target.checked })
-                                }
-                              />
+                              <input type="checkbox" checked={line.restockable} onChange={(event) => update({ restockable: event.target.checked })} />
                               Đã kiểm tra, bán lại được
                             </label>
                             <label>
@@ -325,9 +229,7 @@ function ReturnsWorkspace({
                                 minLength={10}
                                 maxLength={500}
                                 value={line.conditionNote}
-                                onChange={(event) =>
-                                  update({ conditionNote: event.target.value })
-                                }
+                                onChange={(event) => update({ conditionNote: event.target.value })}
                               />
                             </label>
                           </fieldset>
@@ -335,20 +237,10 @@ function ReturnsWorkspace({
                       })}
                     <label>
                       Lý do nhận trả
-                      <textarea
-                        required
-                        minLength={10}
-                        maxLength={500}
-                        value={reason}
-                        onChange={(event) => setReason(event.target.value)}
-                      />
+                      <textarea required minLength={10} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
                     </label>
                     <label>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(event) => setChecked(event.target.checked)}
-                      />
+                      <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
                       Đã thực nhận và kiểm tra tình trạng từng sản phẩm
                     </label>
                     <button disabled={!checked}>Xác nhận nhận hàng</button>
@@ -363,65 +255,35 @@ function ReturnsWorkspace({
         <div className="gm-desk-list">
           <FilterBar
             actions={
-              <button
-                type="button"
-                className="secondary"
-                title="Tải lại lịch sử"
-                disabled={loading}
-                onClick={() => setRevision((value) => value + 1)}
-              >
+              <button type="button" className="secondary" title="Tải lại lịch sử" disabled={loading} onClick={() => setRevision((value) => value + 1)}>
                 <Icon name="retry" label="Tải lại lịch sử" />
               </button>
             }
             onSubmit={(event) => {
               event.preventDefault();
-              setQuery({
-                ...filter,
-                orderId: orderIdFromCode(filter.orderId),
-                page: 1,
-              });
+              setQuery({ ...filter, orderId: orderIdFromCode(filter.orderId), page: 1 });
             }}
             search={
               <SearchField
                 label="Lọc ID đơn"
                 placeholder="Nhập ID đơn hàng"
                 value={filter.orderId}
-                onChange={(event) =>
-                  setFilter({ ...filter, orderId: event.target.value })
-                }
+                onChange={(event) => setFilter({ ...filter, orderId: event.target.value })}
               />
             }
-            onCancel={() =>
-              setFilter((current) => ({ ...query, orderId: current.orderId }))
-            }
+            onCancel={() => setFilter((current) => ({ ...query, orderId: current.orderId }))}
             disabled={loading}
           >
             <label>
               Từ ngày
-              <input
-                type="date"
-                value={filter.fromDate}
-                onChange={(event) =>
-                  setFilter({ ...filter, fromDate: event.target.value })
-                }
-              />
+              <input type="date" value={filter.fromDate} onChange={(event) => setFilter({ ...filter, fromDate: event.target.value })} />
             </label>
             <label>
               Đến ngày
-              <input
-                type="date"
-                value={filter.toDate}
-                onChange={(event) =>
-                  setFilter({ ...filter, toDate: event.target.value })
-                }
-              />
+              <input type="date" value={filter.toDate} onChange={(event) => setFilter({ ...filter, toDate: event.target.value })} />
             </label>
           </FilterBar>
-          <div
-            className="gm-viewport-list"
-            ref={listRef}
-            aria-busy={loading || undefined}
-          >
+          <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
             {loading && (
               <span className="sr-only" role="status">
                 Đang tải lịch sử…
@@ -433,24 +295,11 @@ function ReturnsWorkspace({
                   <p>Chưa có phiếu trả phù hợp.</p>
                 </PuzzlerEmpty>
               )}
-              <table
-                className="puzzler-table"
-                aria-label="Lịch sử đã nhận hàng"
-              >
-                <PuzzlerColGroup
-                  widths={["16%", "16%", "16%", "14%", "14%", "14%", "10%"]}
-                />
+              <table className="puzzler-table" aria-label="Lịch sử đã nhận hàng">
+                <PuzzlerColGroup widths={["16%", "16%", "16%", "14%", "14%", "14%", "10%"]} />
                 <thead>
                   <tr>
-                    {[
-                      "Phiếu trả",
-                      "Đơn hàng",
-                      "Ngày nhận",
-                      "Tiền phải hoàn",
-                      "Đã hoàn",
-                      "Còn phải hoàn",
-                      "Thao tác",
-                    ].map((label) => (
+                    {["Phiếu trả", "Đơn hàng", "Ngày nhận", "Tiền phải hoàn", "Đã hoàn", "Còn phải hoàn", "Thao tác"].map((label) => (
                       <th key={label} scope="col">
                         {label}
                       </th>
@@ -461,9 +310,7 @@ function ReturnsWorkspace({
                   {history?.items.map((row) => (
                     <tr key={row.id}>
                       <td title={row.id}>{shortId(row.id)}</td>
-                      <td title={`ORD-${row.orderId}`}>
-                        ORD-{shortId(row.orderId)}
-                      </td>
+                      <td title={`ORD-${row.orderId}`}>ORD-{shortId(row.orderId)}</td>
                       <td>{orderDate(row.receivedAt)}</td>
                       <td>{orderMoney(row.refundAmount)}</td>
                       <td>{orderMoney(row.refundedAmount)}</td>
@@ -481,11 +328,7 @@ function ReturnsWorkspace({
                       </td>
                     </tr>
                   ))}
-                  <PuzzlerBlanks
-                    columns={7}
-                    count={(limit ?? 5) - (history?.items.length ?? 0)}
-                    loading={loading && !history}
-                  />
+                  <PuzzlerBlanks columns={7} count={(limit ?? 5) - (history?.items.length ?? 0)} loading={loading && !history} />
                 </tbody>
               </table>
             </div>
@@ -500,10 +343,7 @@ function ReturnsWorkspace({
         </div>
       )}
       {!returnId && detail && (
-        <WorkspaceDialog
-          title="Chi tiết phiếu trả"
-          onClose={() => setDetail(null)}
-        >
+        <WorkspaceDialog title="Chi tiết phiếu trả" onClose={() => setDetail(null)}>
           {receiptDetail()}
         </WorkspaceDialog>
       )}
@@ -534,22 +374,13 @@ function ReturnsWorkspace({
         </dl>
         {detail.items.length > 0 &&
           (() => {
-            const totalDetailPages = Math.max(
-              1,
-              Math.ceil(detail.items.length / 4),
-            );
+            const totalDetailPages = Math.max(1, Math.ceil(detail.items.length / 4));
             const safeDetailPage = Math.min(detailItemPage, totalDetailPages);
-            const visibleDetailItems = detail.items.slice(
-              (safeDetailPage - 1) * 4,
-              safeDetailPage * 4,
-            );
+            const visibleDetailItems = detail.items.slice((safeDetailPage - 1) * 4, safeDetailPage * 4);
             return (
               <div className="gm-dialog-table-wrap">
                 <div className="puzzler-scroll">
-                  <table
-                    className="puzzler-table"
-                    aria-label="Sản phẩm trả hàng"
-                  >
+                  <table className="puzzler-table" aria-label="Sản phẩm trả hàng">
                     <PuzzlerColGroup widths={["44%", "10%", "22%", "24%"]} />
                     <thead>
                       <tr>
@@ -564,63 +395,34 @@ function ReturnsWorkspace({
                         <tr key={item.id}>
                           <td>
                             <strong>{item.name}</strong>
-                            {item.conditionNote ? (
-                              <small className="jk-table-date">
-                                {item.conditionNote}
-                              </small>
-                            ) : null}
+                            {item.conditionNote ? <small className="jk-table-date">{item.conditionNote}</small> : null}
                           </td>
                           <td>{item.quantity}</td>
                           <td>
-                            <StatusChip
-                              tone={item.restockable ? "good" : "neutral"}
-                            >
-                              {item.restockable ? "Nhập lại" : "Không nhập"}
-                            </StatusChip>
+                            <StatusChip tone={item.restockable ? "good" : "neutral"}>{item.restockable ? "Nhập lại" : "Không nhập"}</StatusChip>
                           </td>
                           <td>
                             <strong>{orderMoney(item.amount)}</strong>
                           </td>
                         </tr>
                       ))}
-                      {totalDetailPages > 1 && (
-                        <PuzzlerBlanks
-                          columns={4}
-                          count={4 - visibleDetailItems.length}
-                        />
-                      )}
+                      {totalDetailPages > 1 && <PuzzlerBlanks columns={4} count={4 - visibleDetailItems.length} />}
                     </tbody>
                   </table>
                 </div>
                 {totalDetailPages > 1 && (
-                  <PuzzlerPagination
-                    page={safeDetailPage}
-                    totalPages={totalDetailPages}
-                    label="Phân trang sản phẩm trả"
-                    onPage={setDetailItemPage}
-                  />
+                  <PuzzlerPagination page={safeDetailPage} totalPages={totalDetailPages} label="Phân trang sản phẩm trả" onPage={setDetailItemPage} />
                 )}
               </div>
             );
           })()}
         {detail.refunds.length > 0 && (
-          <div
-            className="gm-form-meta"
-            style={{ marginTop: 12, marginBottom: 0 }}
-          >
+          <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}>
             {detail.refunds.map((refund) => (
               <div className="gm-pos-summary-line" key={refund.id}>
                 <span>
                   Nghĩa vụ hoàn <strong>{refund.id}</strong> ·{" "}
-                  <StatusChip
-                    tone={
-                      refund.status === "SUCCEEDED"
-                        ? "good"
-                        : refund.status === "FAILED"
-                          ? "bad"
-                          : "warn"
-                    }
-                  >
+                  <StatusChip tone={refund.status === "SUCCEEDED" ? "good" : refund.status === "FAILED" ? "bad" : "warn"}>
                     {refundLabel(refund.status)}
                   </StatusChip>
                 </span>
@@ -634,19 +436,11 @@ function ReturnsWorkspace({
             Mở đơn gốc
           </OperationsRecordLink>
           {detail.refunds.map((refund) => (
-            <OperationsRecordLink
-              key={refund.id}
-              record="refund"
-              id={refund.id}
-            >
+            <OperationsRecordLink key={refund.id} record="refund" id={refund.id}>
               Mở nghĩa vụ hoàn tiền
             </OperationsRecordLink>
           ))}
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setDetail(null)}
-          >
+          <button type="button" className="secondary" onClick={() => setDetail(null)}>
             Đóng
           </button>
         </div>

@@ -52,15 +52,11 @@ export const trainerReviewsApi = {
     if (filter.q) params.set("q", filter.q);
     if (filter.limit !== undefined) params.set("limit", String(filter.limit));
     params.set("page", String(filter.page));
-    return apiClient.request<TrainerReviewPage>(
-      `/me/trainer-reviews?${params.toString()}`,
-    );
+    return apiClient.request<TrainerReviewPage>(`/me/trainer-reviews?${params.toString()}`);
   },
 
   // US-31-TC12: mỗi lần mở chi tiết đều hỏi lại server; server kiểm owner, review không còn thuộc PT này → 404.
   detail(id: string) {
-    return apiClient.request<TrainerReview>(
-      `/me/trainer-reviews/${encodeURIComponent(id)}`,
-    );
+    return apiClient.request<TrainerReview>(`/me/trainer-reviews/${encodeURIComponent(id)}`);
   },
 };

@@ -21,8 +21,8 @@ const shortDate = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const sessionTime = (session: PublicSession) =>
   `${shortDate(vietnamDate(new Date(session.startAt)))} ${vietnamTime(session.startAt)}–${vietnamTime(session.endAt)}`;
 
-const errorText = (error: unknown, fallback: string) =>
-  error instanceof ApiError ? error.message : fallback;
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
+const errorText = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
 
 // US-26-TC08: mọi dữ liệu Admin nhập (title, location...) hiển thị bằng {} của React → luôn là chữ, không thành thẻ HTML.
 function SessionInfo({ session }: { session: PublicSession }) {
@@ -52,10 +52,7 @@ export function ClassesPage() {
   const [subjectCode, setSubjectCode] = useState("");
   const [page, setPage] = useState(1);
   // Tăng số này để tải lại danh sách với đúng bộ lọc hiện tại (nút "Thử lại", detail 404).
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), {
-    rowHeight: 56,
-    headerHeight: 39,
-  });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 56, headerHeight: 39 });
   const [reloadCount, setReloadCount] = useState(0);
 
   const [data, setData] = useState<PublicSessionPage | null>(null);
@@ -65,12 +62,11 @@ export function ClassesPage() {
   const [selected, setSelected] = useState<PublicSession | null>(null);
   // Giữ ổn định số slot trên trang công khai (/classes cho Guest khi limit là undefined) khi chuyển trang.
   const publicSlotRef = useRef(8);
-  if (data)
-    publicSlotRef.current =
-      data.totalPages > 1 ? data.limit : Math.max(8, data.items.length);
+  if (data) publicSlotRef.current = data.totalPages > 1 ? data.limit : Math.max(8, data.items.length);
   const slotCount = limit ?? publicSlotRef.current;
   // Số lượt bộ lọc: tăng mỗi lần đổi tuần/bộ môn/trang để nhận ra kết quả chi tiết về muộn (US-26-TC12).
   const filterRound = useRef(0);
+  // Admin vừa đổi lịch lớp thì đóng chi tiết đang mở và tải lại danh sách.
   useEffect(
     () =>
       subscribeClassChanges(() => {
@@ -101,17 +97,7 @@ export function ClassesPage() {
     setData(null);
     // US-26-TC01, TC05: tuần thứ Hai → Chủ nhật, kèm bộ môn và trang; không gửi status.
     classesApi
-      .list(
-        withListLimit(
-          {
-            fromDate: weekStart,
-            toDate: addDays(weekStart, 6),
-            subjectCode,
-            page,
-          },
-          limit,
-        ),
-      )
+      .list(withListLimit({ fromDate: weekStart, toDate: addDays(weekStart, 6), subjectCode, page }, limit))
       .then((result) => {
         if (!ignore) setData(result);
       })
@@ -140,17 +126,20 @@ export function ClassesPage() {
     setWeekStart(addDays(weekStart, days));
   }
 
+  // Đổi bộ môn cần xem.
   function changeSubject(code: string) {
     startNewFilterRound();
     setPage(1);
     setSubjectCode(code);
   }
 
+  // Chuyển giữa xem theo tuần và theo tháng.
   function changeView(next: "week" | "month") {
     startNewFilterRound();
     setView(next);
   }
 
+  // Sang trang khác.
   function changePage(nextPage: number) {
     startNewFilterRound();
     setPage(nextPage);
@@ -191,49 +180,29 @@ export function ClassesPage() {
       <div className="gm-desk-list">
         <div className="gm-classes-bar">
           <div className="jk-desk-tabs" role="group" aria-label="Chế độ xem">
-            <button
-              type="button"
-              aria-pressed={view === "week"}
-              onClick={() => changeView("week")}
-            >
+            <button type="button" aria-pressed={view === "week"} onClick={() => changeView("week")}>
               Xem theo tuần
             </button>
-            <button
-              type="button"
-              aria-pressed={view === "month"}
-              onClick={() => changeView("month")}
-            >
+            <button type="button" aria-pressed={view === "month"} onClick={() => changeView("month")}>
               Xem theo tháng
             </button>
           </div>
           {view === "week" && (
             <div className="gm-week-picker" role="group" aria-label="Chọn tuần">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => changeWeek(-7)}
-              >
+              <button type="button" className="secondary" onClick={() => changeWeek(-7)}>
                 <Icon name="prev" label="Tuần trước" />
               </button>
               <span>
                 {shortDate(weekStart)} – {shortDate(addDays(weekStart, 6))}
               </span>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => changeWeek(7)}
-              >
+              <button type="button" className="secondary" onClick={() => changeWeek(7)}>
                 <Icon name="next" label="Tuần sau" />
               </button>
             </div>
           )}
           <div className="gm-classes-subject">
             <label htmlFor="class-subject">Bộ môn</label>
-            <select
-              id="class-subject"
-              value={subjectCode}
-              onChange={(event) => changeSubject(event.target.value)}
-            >
+            <select id="class-subject" value={subjectCode} onChange={(event) => changeSubject(event.target.value)}>
               <option value="">Tất cả bộ môn</option>
               {subjects.map((subject) => (
                 <option key={subject.code} value={subject.code}>
@@ -246,20 +215,12 @@ export function ClassesPage() {
 
         {view === "month" && (
           <div style={{ padding: "12px 15px" }}>
-            <ClassesMonthView
-              subjectCode={subjectCode}
-              reloadCount={reloadCount}
-              onOpen={(id) => void openDetail(id)}
-            />
+            <ClassesMonthView subjectCode={subjectCode} reloadCount={reloadCount} onOpen={(id) => void openDetail(id)} />
           </div>
         )}
 
         {view === "week" && (
-          <div
-            className="gm-viewport-list"
-            ref={listRef}
-            aria-busy={loading || undefined}
-          >
+          <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
             {loading && (
               <p className="sr-only" role="status">
                 Đang tải lịch lớp...
@@ -269,10 +230,7 @@ export function ClassesPage() {
             {listError ? (
               <div className="form-error" role="alert">
                 <p>{listError}</p>
-                <button
-                  type="button"
-                  onClick={() => setReloadCount((count) => count + 1)}
-                >
+                <button type="button" onClick={() => setReloadCount((count) => count + 1)}>
                   <Icon name="retry" label="Thử lại" />
                 </button>
               </div>
@@ -284,13 +242,8 @@ export function ClassesPage() {
                       <p>Không có lớp nào trong khoảng này.</p>
                     </PuzzlerEmpty>
                   )}
-                  <table
-                    className="puzzler-table puzzler-rows-56 gm-class-table"
-                    aria-label="Danh sách lớp"
-                  >
-                    <PuzzlerColGroup
-                      widths={["25%", "21%", "14%", "16%", "14%", "10%"]}
-                    />
+                  <table className="puzzler-table puzzler-rows-56 gm-class-table" aria-label="Danh sách lớp">
+                    <PuzzlerColGroup widths={["25%", "21%", "14%", "16%", "14%", "10%"]} />
                     <thead>
                       <tr>
                         <th>Tên lớp</th>
@@ -305,44 +258,27 @@ export function ClassesPage() {
                       {data?.items.map((session) => (
                         <tr key={session.id}>
                           <td>
-                            {session.title}{" "}
-                            <small className="jk-table-date">
-                              {session.subjectLabel}
-                            </small>
+                            {session.title} <small className="jk-table-date">{session.subjectLabel}</small>
                           </td>
                           <td>{session.trainerName ?? "Chưa có tên"}</td>
                           <td>
                             {shortDate(vietnamDate(new Date(session.startAt)))}{" "}
                             <small className="jk-table-date">
-                              {vietnamTime(session.startAt)} –{" "}
-                              {vietnamTime(session.endAt)}
+                              {vietnamTime(session.startAt)} – {vietnamTime(session.endAt)}
                             </small>
                           </td>
                           <td>{session.location}</td>
                           <td style={{ whiteSpace: "nowrap" }}>
-                            <StatusChip
-                              tone={session.ended ? "neutral" : "good"}
-                            >
-                              {session.ended ? "Đã kết thúc" : "Đã công bố"}
-                            </StatusChip>
+                            <StatusChip tone={session.ended ? "neutral" : "good"}>{session.ended ? "Đã kết thúc" : "Đã công bố"}</StatusChip>
                           </td>
                           <td>
-                            <button
-                              type="button"
-                              className="gm-row-link"
-                              aria-label={`Xem chi tiết ${session.title}`}
-                              onClick={() => openDetail(session.id)}
-                            >
+                            <button type="button" className="gm-row-link" aria-label={`Xem chi tiết ${session.title}`} onClick={() => openDetail(session.id)}>
                               Xem <Icon name="next" />
                             </button>
                           </td>
                         </tr>
                       ))}
-                      <PuzzlerBlanks
-                        columns={6}
-                        count={slotCount - (data?.items.length ?? 0)}
-                        loading={loading && !data}
-                      />
+                      <PuzzlerBlanks columns={6} count={slotCount - (data?.items.length ?? 0)} loading={loading && !data} />
                     </tbody>
                   </table>
                 </div>
@@ -360,13 +296,8 @@ export function ClassesPage() {
       </div>
 
       {selected && (
-        <WorkspaceDialog
-          title={selected.title}
-          onClose={() => setSelected(null)}
-        >
-          <div
-            style={{ marginBottom: 12, borderRadius: 10, overflow: "hidden" }}
-          >
+        <WorkspaceDialog title={selected.title} onClose={() => setSelected(null)}>
+          <div style={{ marginBottom: 12, borderRadius: 10, overflow: "hidden" }}>
             <ClassImage subjectCode={selected.subjectCode} />
           </div>
           <dl className="gm-facts">
@@ -389,18 +320,12 @@ export function ClassesPage() {
             <div className="gm-facts-wide">
               <dt>Tình trạng</dt>
               <dd>
-                <StatusChip tone={selected.ended ? "neutral" : "good"}>
-                  {selected.ended ? "Đã kết thúc" : "Đã công bố"}
-                </StatusChip>
+                <StatusChip tone={selected.ended ? "neutral" : "good"}>{selected.ended ? "Đã kết thúc" : "Đã công bố"}</StatusChip>
               </dd>
             </div>
           </dl>
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setSelected(null)}
-            >
+            <button type="button" className="secondary" onClick={() => setSelected(null)}>
               Đóng
             </button>
           </div>

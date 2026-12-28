@@ -91,13 +91,7 @@ export const OperationRequestSchema = new Schema<OperationRequest>(
     actor_id: { type: Schema.Types.ObjectId, ref: "Account", required: true },
     operation: { type: String, required: true, enum: OPERATIONS },
     // UUID v4 do client tạo trong header Idempotency-Key.
-    client_key: {
-      type: String,
-      required: true,
-      lowercase: true,
-      match:
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-    },
+    client_key: { type: String, required: true, lowercase: true, match: /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i },
     // SHA-256 (64 ký tự hex) của DTO đã chuẩn hóa cộng targetId.
     request_hash: { type: String, required: true, match: /^[a-f0-9]{64}$/ },
     result_ids: { type: Schema.Types.Mixed, required: true, default: {} },
@@ -105,16 +99,8 @@ export const OperationRequestSchema = new Schema<OperationRequest>(
     response_body: { type: Schema.Types.Mixed, required: true, default: {} },
     committed_at: { type: Date, required: true },
   },
-  {
-    collection: "operation_requests",
-    versionKey: false,
-    strict: "throw",
-    minimize: false,
-  },
+  { collection: "operation_requests", versionKey: false, strict: "throw", minimize: false },
 );
 
 // EN-02-D01, EN-02-TC02: một actor + một thao tác + một key chỉ có một kết quả. Không có TTL vì là khóa tài chính.
-OperationRequestSchema.index(
-  { actor_id: 1, operation: 1, client_key: 1 },
-  { unique: true, name: "operation_requests_actor_operation_key_unique" },
-);
+OperationRequestSchema.index({ actor_id: 1, operation: 1, client_key: 1 }, { unique: true, name: "operation_requests_actor_operation_key_unique" });

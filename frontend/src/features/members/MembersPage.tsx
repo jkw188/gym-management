@@ -17,13 +17,10 @@ export function MembersPage() {
   const [createOpen, setCreateOpen] = useState(Boolean(state?.createMember));
   useLayoutEffect(() => {
     if (!createOpen || !dialog.current || dialog.current.open) return;
-    if (typeof dialog.current.showModal === "function")
-      dialog.current.showModal();
+    if (typeof dialog.current.showModal === "function") dialog.current.showModal();
     else dialog.current.open = true;
   }, [createOpen]);
-  const base = pathname.toLowerCase().startsWith("/admin")
-    ? "/admin/members"
-    : "/staff/members";
+  const base = pathname.toLowerCase().startsWith("/admin") ? "/admin/members" : "/staff/members";
   const [params, setParams] = useSearchParams();
   const nextParams = useRef(params);
   const q = (params.get("q") ?? "").slice(0, 120);
@@ -33,10 +30,7 @@ export function MembersPage() {
   const kindParam = params.get("kind");
   const kind = kindParam === "GYM" || kindParam === "PT" ? kindParam : "";
   const stateParam = params.get("membershipState");
-  const membershipState =
-    stateParam && Object.hasOwn(membershipStateNames, stateParam)
-      ? (stateParam as MembershipState)
-      : "";
+  const membershipState = stateParam && Object.hasOwn(membershipStateNames, stateParam) ? (stateParam as MembershipState) : "";
   const pageParam = Number(params.get("page"));
   const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const listViewport = useRef<HTMLDivElement>(null);
@@ -70,15 +64,10 @@ export function MembersPage() {
 
     const measure = () => {
       const styles = getComputedStyle(viewport);
-      const rowHeight = parseFloat(
-        styles.getPropertyValue("--gm-member-row-height"),
-      );
-      const headerHeight =
-        parseFloat(styles.getPropertyValue("--gm-member-header-height")) || 0;
-      const availableHeight =
-        viewport.getBoundingClientRect().height - headerHeight;
-      const fittingRows =
-        rowHeight > 0 ? Math.floor(availableHeight / rowHeight) : 1;
+      const rowHeight = parseFloat(styles.getPropertyValue("--gm-member-row-height"));
+      const headerHeight = parseFloat(styles.getPropertyValue("--gm-member-header-height")) || 0;
+      const availableHeight = viewport.getBoundingClientRect().height - headerHeight;
+      const fittingRows = rowHeight > 0 ? Math.floor(availableHeight / rowHeight) : 1;
       const nextLimit = Math.min(100, Math.max(1, fittingRows));
       if (measuredLimit.current === nextLimit) return;
 
@@ -134,20 +123,13 @@ export function MembersPage() {
       membersApi
         .list({ q, kind, membershipState, page, limit }, controller.signal)
         .then((result) => {
-          if (round.current === current && !controller.signal.aborted)
-            setData(result);
+          if (round.current === current && !controller.signal.aborted) setData(result);
         })
         .catch((cause) => {
-          if (round.current === current && !controller.signal.aborted)
-            setError(
-              cause instanceof ApiError
-                ? cause.message
-                : "Không tải được hội viên.",
-            );
+          if (round.current === current && !controller.signal.aborted) setError(cause instanceof ApiError ? cause.message : "Không tải được hội viên.");
         })
         .finally(() => {
-          if (round.current === current && !controller.signal.aborted)
-            setLoading(false);
+          if (round.current === current && !controller.signal.aborted) setLoading(false);
         });
     }, 300);
     return () => {
@@ -185,10 +167,7 @@ export function MembersPage() {
           </span>
         </div>
       </div>
-      <section
-        className="gm-panel gm-member-results"
-        aria-label="Kết quả tra cứu hội viên"
-      >
+      <section className="gm-panel gm-member-results" aria-label="Kết quả tra cứu hội viên">
         <div className="gm-filters" role="search" aria-label="Bộ lọc hội viên">
           <div className="gm-member-search">
             <label htmlFor="member-search">Tìm hội viên</label>
@@ -209,11 +188,7 @@ export function MembersPage() {
           </div>
           <div>
             <label htmlFor="member-kind">Loại dịch vụ</label>
-            <select
-              id="member-kind"
-              value={kind}
-              onChange={(event) => setFilter("kind", event.target.value)}
-            >
+            <select id="member-kind" value={kind} onChange={(event) => setFilter("kind", event.target.value)}>
               <option value="">Tất cả loại</option>
               <option value="GYM">GYM</option>
               <option value="PT">PT</option>
@@ -221,13 +196,7 @@ export function MembersPage() {
           </div>
           <div>
             <label htmlFor="member-state">Trạng thái gói</label>
-            <select
-              id="member-state"
-              value={membershipState}
-              onChange={(event) =>
-                setFilter("membershipState", event.target.value)
-              }
-            >
+            <select id="member-state" value={membershipState} onChange={(event) => setFilter("membershipState", event.target.value)}>
               <option value="">Tất cả trạng thái</option>
               {Object.entries(membershipStateNames).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -248,23 +217,13 @@ export function MembersPage() {
             >
               Xóa lọc
             </button>
-            <button
-              ref={createButton}
-              type="button"
-              className="gm-primary"
-              aria-label="Tạo hồ sơ hội viên"
-              onClick={() => setCreateOpen(true)}
-            >
+            <button ref={createButton} type="button" className="gm-primary" aria-label="Tạo hồ sơ hội viên" onClick={() => setCreateOpen(true)}>
               <Icon name="plus" />
               Tạo hồ sơ
             </button>
           </div>
         </div>
-        <div
-          className="gm-table-wrap"
-          ref={listViewport}
-          aria-busy={loading || undefined}
-        >
+        <div className="gm-table-wrap" ref={listViewport} aria-busy={loading || undefined}>
           {loading && (
             <p className="sr-only" role="status">
               Đang tải hội viên…
@@ -274,10 +233,7 @@ export function MembersPage() {
             <PuzzlerEmpty>
               <div role="alert">
                 <p>{error}</p>
-                <button
-                  type="button"
-                  onClick={() => change(() => setReload((value) => value + 1))}
-                >
+                <button type="button" onClick={() => change(() => setReload((value) => value + 1))}>
                   <Icon name="retry" label="Thử lại" showLabel />
                 </button>
               </div>
@@ -285,22 +241,12 @@ export function MembersPage() {
           )}
           {!loading && !error && data?.items.length === 0 && (
             <PuzzlerEmpty>
-              <p>
-                {hasFilters
-                  ? "Không tìm thấy hội viên phù hợp."
-                  : page > 1
-                    ? "Trang này không có hội viên."
-                    : "Chưa có hồ sơ hội viên."}
-              </p>
+              <p>{hasFilters ? "Không tìm thấy hội viên phù hợp." : page > 1 ? "Trang này không có hội viên." : "Chưa có hồ sơ hội viên."}</p>
               {hasFilters ? (
                 <p>Sửa từ khóa hoặc chọn Xóa lọc.</p>
               ) : (
                 page === 1 && (
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => setCreateOpen(true)}
-                  >
+                  <button type="button" className="secondary" onClick={() => setCreateOpen(true)}>
                     Tạo hồ sơ đầu tiên
                   </button>
                 )
@@ -308,9 +254,7 @@ export function MembersPage() {
             </PuzzlerEmpty>
           )}
           <table className="gm-member-table" aria-label="Danh sách hội viên">
-            <PuzzlerColGroup
-              widths={["11%", "20%", "12%", "18%", "14%", "14%", "11%"]}
-            />
+            <PuzzlerColGroup widths={["11%", "20%", "12%", "18%", "14%", "14%", "11%"]} />
             <thead>
               <tr>
                 <th scope="col">Mã hội viên</th>
@@ -329,65 +273,35 @@ export function MembersPage() {
                     {member.memberCode}
                   </td>
                   <td className="gm-member-name">
-                    <Link
-                      to={`${base}/${member.id}`}
-                      state={{ memberListSearch: search }}
-                      aria-label={`${member.memberCode} — ${member.fullName}`}
-                    >
+                    <Link to={`${base}/${member.id}`} state={{ memberListSearch: search }} aria-label={`${member.memberCode} — ${member.fullName}`}>
                       <span className="gm-avatar" aria-hidden="true">
-                        {member.fullName
-                          .trim()
-                          .split(/\s+/)
-                          .pop()
-                          ?.charAt(0)
-                          .toUpperCase()}
+                        {member.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}
                       </span>
                       <strong title={member.fullName}>{member.fullName}</strong>
                     </Link>
                   </td>
-                  <td
-                    className="gm-member-phone"
-                    title={localPhone(member.phone)}
-                  >
+                  <td className="gm-member-phone" title={localPhone(member.phone)}>
                     {localPhone(member.phone)}
                   </td>
                   <td className="gm-member-link-state">
-                    <span
-                      className="gm-chip"
-                      data-state={member.accountLinked ? "LINKED" : "NONE"}
-                    >
-                      {member.accountLinked
-                        ? "Đã liên kết tài khoản"
-                        : "Chưa liên kết tài khoản"}
+                    <span className="gm-chip" data-state={member.accountLinked ? "LINKED" : "NONE"}>
+                      {member.accountLinked ? "Đã liên kết tài khoản" : "Chưa liên kết tài khoản"}
                     </span>
                   </td>
                   <td>
-                    <EntitlementChips
-                      kind="GYM"
-                      states={member.entitlementSummary.GYM}
-                    />
+                    <EntitlementChips kind="GYM" states={member.entitlementSummary.GYM} />
                   </td>
                   <td>
-                    <EntitlementChips
-                      kind="PT"
-                      states={member.entitlementSummary.PT}
-                    />
+                    <EntitlementChips kind="PT" states={member.entitlementSummary.PT} />
                   </td>
                   <td className="gm-member-open">
-                    <Link
-                      to={`${base}/${member.id}`}
-                      state={{ memberListSearch: search }}
-                    >
+                    <Link to={`${base}/${member.id}`} state={{ memberListSearch: search }}>
                       Xem hồ sơ <Icon name="next" />
                     </Link>
                   </td>
                 </tr>
               ))}
-              <PuzzlerBlanks
-                count={(limit ?? 5) - (data?.items.length ?? 0)}
-                columns={7}
-                loading={loading && !data}
-              />
+              <PuzzlerBlanks count={(limit ?? 5) - (data?.items.length ?? 0)} columns={7} loading={loading && !data} />
             </tbody>
           </table>
         </div>
@@ -396,13 +310,7 @@ export function MembersPage() {
             <MemberReadTime time={data} />
           </div>
         )}
-        <PuzzlerPagination
-          page={page}
-          totalPages={data?.totalPages ?? 1}
-          busy={!data || loading}
-          onPage={setPage}
-          label="Phân trang hội viên"
-        />
+        <PuzzlerPagination page={page} totalPages={data?.totalPages ?? 1} busy={!data || loading} onPage={setPage} label="Phân trang hội viên" />
       </section>
       {createOpen && (
         <dialog

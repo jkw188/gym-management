@@ -58,25 +58,14 @@ const path = (id: string) => `/trainers/${encodeURIComponent(id)}`;
 export const trainersApi = {
   list(query: TrainerQuery, signal?: AbortSignal) {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query))
-      if (value !== undefined && value !== "") params.set(key, String(value));
-    return apiClient.request<TrainerPage<TrainerSummary>>(
-      `/trainers?${params}`,
-      { signal },
-    );
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
+    return apiClient.request<TrainerPage<TrainerSummary>>(`/trainers?${params}`, { signal });
   },
-  detail: (id: string, signal?: AbortSignal) =>
-    apiClient.request<Trainer>(path(id), { signal }),
+  detail: (id: string, signal?: AbortSignal) => apiClient.request<Trainer>(path(id), { signal }),
   blockers(id: string, page = 1, kind = "", signal?: AbortSignal, limit = 20) {
-    const params = new URLSearchParams({
-      page: String(page),
-      limit: String(limit),
-    });
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (kind) params.set("kind", kind);
-    return apiClient.request<BlockerPage>(
-      `${path(id)}/deactivation-blockers?${params}`,
-      { signal },
-    );
+    return apiClient.request<BlockerPage>(`${path(id)}/deactivation-blockers?${params}`, { signal });
   },
   create(input: CreateTrainerInput, key: string) {
     return apiClient.request<Trainer>("/trainers", {
@@ -93,8 +82,6 @@ export const trainersApi = {
     });
   },
   lookup(operation: "TRAINER_CREATE" | "TRAINER_UPDATE", key: string) {
-    return apiClient.request<{ status: "COMMITTED"; responseBody: Trainer }>(
-      `/operations/${operation}/${encodeURIComponent(key)}`,
-    );
+    return apiClient.request<{ status: "COMMITTED"; responseBody: Trainer }>(`/operations/${operation}/${encodeURIComponent(key)}`);
   },
 };

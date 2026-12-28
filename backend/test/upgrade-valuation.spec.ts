@@ -25,47 +25,18 @@ describe("US-16-D01/D02: decimal/calendar valuation", () => {
     ["1", "1"],
     ["3", "2"],
     ["999999999999", "500000000000"],
-  ])(
-    "TC06: exactly half of %s rounds half-up to %s without float",
-    (amount, raw) => {
-      expect(
-        quote({
-          startDate: "2028-02-28",
-          endDate: "2028-02-29",
-          asOfDate: "2028-02-29",
-          sourceAmountDue: amount,
-          targetListPrice: "999999999999",
-        }).rawCredit,
-      ).toBe(raw);
-    },
-  );
+  ])("TC06: exactly half of %s rounds half-up to %s without float", (amount, raw) => {
+    expect(
+      quote({ startDate: "2028-02-28", endDate: "2028-02-29", asOfDate: "2028-02-29", sourceAmountDue: amount, targetListPrice: "999999999999" }).rawCredit,
+    ).toBe(raw);
+  });
   it("TC07/08: caps applied credit and drops excess; next base uses only paid + applied", () => {
     const first = quote({ asOfDate: "2026-11-11", targetListPrice: "500000" });
-    expect(first).toMatchObject({
-      rawCredit: "600000",
-      appliedCredit: "500000",
-      excessCredit: "100000",
-      amountDue: "0",
-    });
-    expect(
-      quote({
-        sourceAmountDue: first.amountDue,
-        sourceCredit: first.appliedCredit,
-        asOfDate: "2026-11-01",
-      }).baseValue,
-    ).toBe("500000");
+    expect(first).toMatchObject({ rawCredit: "600000", appliedCredit: "500000", excessCredit: "100000", amountDue: "0" });
+    expect(quote({ sourceAmountDue: first.amountDue, sourceCredit: first.appliedCredit, asOfDate: "2026-11-01" }).baseValue).toBe("500000");
   });
   it("counts final day and calendar years correctly", () => {
-    expect(quote({ asOfDate: "2026-11-30" })).toMatchObject({
-      remainingDays: 1,
-      rawCredit: "30000",
-    });
-    expect(
-      quote({
-        startDate: "2028-02-28",
-        endDate: "2028-03-01",
-        asOfDate: "2028-02-29",
-      }).totalDays,
-    ).toBe(3);
+    expect(quote({ asOfDate: "2026-11-30" })).toMatchObject({ remainingDays: 1, rawCredit: "30000" });
+    expect(quote({ startDate: "2028-02-28", endDate: "2028-03-01", asOfDate: "2028-02-29" }).totalDays).toBe(3);
   });
 });

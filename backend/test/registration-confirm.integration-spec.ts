@@ -22,11 +22,7 @@ const registerUrl = "/api/auth/register";
 const pepper = randomBytes(32).toString("base64url");
 // F01: password 12–128 ký tự, KHÔNG trim; có khoảng trắng đầu/cuối và emoji để kiểm tra điều đó.
 const password = "  Mật khẩu US-01 😀  ";
-const identity = {
-  fullName: "Nguyễn Văn A",
-  phone: "0901234567",
-  email: "khach.us01@example.com",
-};
+const identity = { fullName: "Nguyễn Văn A", phone: "0901234567", email: "khach.us01@example.com" };
 const normalizedPhone = "+84901234567";
 
 describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài khoản (register)", () => {
@@ -40,10 +36,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   beforeAll(async () => {
     await smtp.start();
     // F05 dùng transaction, mà MongoDB chỉ cho transaction khi chạy replica set, nên test dựng replica set 1 node.
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -55,11 +48,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
       ...smtp.env(),
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
@@ -79,24 +68,16 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     // Riêng test TC12 bật lại giới hạn thật bằng useRealIpLimiter().
     jest.spyOn(app.get(RegistrationLimiter), "consume").mockReturnValue(0);
     const collections = await connection.db!.collections();
-    await Promise.all(
-      collections.map((collection) => collection.deleteMany({})),
-    );
+    await Promise.all(collections.map((collection) => collection.deleteMany({})));
     await app.get(UsersRepository).ensureRole("MEMBER", "Hội viên");
   });
 
   afterEach(async () => {
     // Thư gửi SAU phản hồi 202 nên có thể đến trễ: chờ đủ thư rồi mới sang test sau (bài học từ bước 2).
     if (smtp.running && connection.readyState === 1) {
-      const count = await connection
-        .collection("registration_codes")
-        .countDocuments();
+      const count = await connection.collection("registration_codes").countDocuments();
       const deadline = Date.now() + 10000;
-      while (
-        smtp.messages.length + smtp.rejected.length < count &&
-        Date.now() < deadline
-      )
-        await wait(50);
+      while (smtp.messages.length + smtp.rejected.length < count && Date.now() < deadline) await wait(50);
     }
     jest.restoreAllMocks();
   });
@@ -116,21 +97,13 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
 
   function useRealIpLimiter() {
     const limiter = new RegistrationLimiter();
-    jest
-      .spyOn(app.get(RegistrationLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(RegistrationLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
   }
 
   // Bước 1 (US-01 bước 2): gửi mã rồi đọc OTP trong thư sandbox. Trả challenge và otp để dùng ở bước xác nhận.
-  async function prepareCode(
-    body: object = identity,
-  ): Promise<{ challenge: string; otp: string }> {
+  async function prepareCode(body: object = identity): Promise<{ challenge: string; otp: string }> {
     const before = smtp.messages.length;
-    const response = await request(app.getHttpServer())
-      .post(requestCodeUrl)
-      .set("Origin", origin)
-      .send(body)
-      .expect(202);
+    const response = await request(app.getHttpServer()).post(requestCodeUrl).set("Origin", origin).send(body).expect(202);
     const mails = await smtp.waitForMessages(before + 1);
     const otp = extractOtp(mails[mails.length - 1]);
     expect(otp).toMatch(/^\d{6}$/);
@@ -145,17 +118,8 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   }
 
   // Body xác nhận đầy đủ: thông tin như lúc gửi mã + password + challenge + otp.
-  function confirmBody(
-    code: { challenge: string; otp: string },
-    patch: object = {},
-  ) {
-    return {
-      ...identity,
-      password,
-      challenge: code.challenge,
-      otp: code.otp,
-      ...patch,
-    };
+  function confirmBody(code: { challenge: string; otp: string }, patch: object = {}) {
+    return { ...identity, password, challenge: code.challenge, otp: code.otp, ...patch };
   }
 
   // Một mã 6 chữ số chắc chắn khác mã đúng.
@@ -165,9 +129,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
 
   function readCode(challenge: string) {
     const challengeHash = createHash("sha256").update(challenge).digest("hex");
-    return connection
-      .collection("registration_codes")
-      .findOne({ challenge_hash: challengeHash });
+    return connection.collection("registration_codes").findOne({ challenge_hash: challengeHash });
   }
 
   async function count(name: string, filter: object = {}) {
@@ -175,10 +137,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   }
 
   // Không có account MEMBER mới và không có hồ sơ hội viên mới.
-  async function expectNoRegistration(
-    existingAccounts = 0,
-    existingMembers = 0,
-  ) {
+  async function expectNoRegistration(existingAccounts = 0, existingMembers = 0) {
     expect(await count("accounts")).toBe(existingAccounts);
     expect(await count("members")).toBe(existingMembers);
   }
@@ -188,14 +147,8 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     const collection = connection.collection("registration_codes");
     for (const document of await collection.find().toArray()) {
       const shifted: Record<string, Date> = {};
-      for (const field of [
-        "created_at",
-        "expires_at",
-        "used_at",
-        "invalidated_at",
-      ]) {
-        if (document[field] instanceof Date)
-          shifted[field] = new Date(document[field].getTime() - seconds * 1000);
+      for (const field of ["created_at", "expires_at", "used_at", "invalidated_at"]) {
+        if (document[field] instanceof Date) shifted[field] = new Date(document[field].getTime() - seconds * 1000);
       }
       await collection.updateOne({ _id: document._id }, { $set: shifted });
     }
@@ -204,13 +157,9 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
       for (const document of await limits.find().toArray()) {
         const shifted: Record<string, Date> = {};
         for (const field of ["window_start", "expires_at"]) {
-          if (document[field] instanceof Date)
-            shifted[field] = new Date(
-              document[field].getTime() - seconds * 1000,
-            );
+          if (document[field] instanceof Date) shifted[field] = new Date(document[field].getTime() - seconds * 1000);
         }
-        if (Object.keys(shifted).length > 0)
-          await limits.updateOne({ _id: document._id }, { $set: shifted });
+        if (Object.keys(shifted).length > 0) await limits.updateOne({ _id: document._id }, { $set: shifted });
       }
     }
   }
@@ -226,18 +175,13 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
       email: options.email,
       passwordHash: await app.get(PasswordService).hash("MậtKhẩuNhânViên-123"),
     });
-    await connection
-      .collection("accounts")
-      .updateOne({ _id: account._id }, { $set: { status: "LOCKED" } });
+    await connection.collection("accounts").updateOne({ _id: account._id }, { $set: { status: "LOCKED" } });
     return account._id;
   }
 
   function expectCodeInvalid(response: request.Response) {
     expect(response.status).toBe(400);
-    expect(response.body.error).toEqual({
-      code: "REGISTRATION_CODE_INVALID",
-      message: expect.any(String),
-    });
+    expect(response.body.error).toEqual({ code: "REGISTRATION_CODE_INVALID", message: expect.any(String) });
   }
 
   // ---------- US-01-TC01: đăng ký đúng ----------
@@ -248,15 +192,10 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     const response = await register(confirmBody(code));
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({
-      id: expect.stringMatching(/^[a-f\d]{24}$/),
-      nextAction: "LOGIN",
-    });
+    expect(response.body).toEqual({ id: expect.stringMatching(/^[a-f\d]{24}$/), nextAction: "LOGIN" });
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(response.headers["set-cookie"]).toBeUndefined();
-    expect(JSON.stringify(response.body)).not.toMatch(
-      /token|password|hash|role|memberId/i,
-    );
+    expect(JSON.stringify(response.body)).not.toMatch(/token|password|hash|role|memberId/i);
   });
 
   it("US-01-TC01: tạo account MEMBER ACTIVE, mật khẩu băm argon2id", async () => {
@@ -264,23 +203,12 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
 
     const response = await register(confirmBody(code)).expect(201);
 
-    const account = await connection
-      .collection("accounts")
-      .findOne({ _id: new Types.ObjectId(response.body.id) });
-    expect(account).toMatchObject({
-      full_name: "Nguyễn Văn A",
-      phone: normalizedPhone,
-      email: identity.email,
-      status: "ACTIVE",
-    });
-    const role = await connection
-      .collection("roles")
-      .findOne({ _id: account!.role_id });
+    const account = await connection.collection("accounts").findOne({ _id: new Types.ObjectId(response.body.id) });
+    expect(account).toMatchObject({ full_name: "Nguyễn Văn A", phone: normalizedPhone, email: identity.email, status: "ACTIVE" });
+    const role = await connection.collection("roles").findOne({ _id: account!.role_id });
     expect(role!.code).toBe("MEMBER");
     expect(account!.password_hash).toMatch(/^\$argon2id\$/);
-    expect(
-      await app.get(PasswordService).verify(account!.password_hash, password),
-    ).toBe(true);
+    expect(await app.get(PasswordService).verify(account!.password_hash, password)).toBe(true);
   });
 
   it("US-01-TC01: tạo đúng một hồ sơ members liên kết account mới (F05)", async () => {
@@ -315,20 +243,10 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     const code = await prepareCode();
     const response = await register(confirmBody(code)).expect(201);
 
-    const login = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone: identity.phone, password })
-      .expect(200);
+    const login = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone: identity.phone, password }).expect(200);
 
-    expect(login.body.user).toMatchObject({
-      id: response.body.id,
-      roleCode: "MEMBER",
-    });
-    await request(app.getHttpServer())
-      .get("/api/auth/me")
-      .set("Authorization", `Bearer ${login.body.accessToken}`)
-      .expect(200);
+    expect(login.body.user).toMatchObject({ id: response.body.id, roleCode: "MEMBER" });
+    await request(app.getHttpServer()).get("/api/auth/me").set("Authorization", `Bearer ${login.body.accessToken}`).expect(200);
   });
 
   it("US-01-TC01: log khi xác nhận không chứa password, OTP hay challenge", async () => {
@@ -337,14 +255,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     await register(confirmBody(code)).expect(201);
 
     const all = logs.join("\n");
-    for (const secret of [
-      password,
-      password.trim(),
-      code.otp,
-      code.challenge,
-      pepper,
-    ])
-      expect(all).not.toContain(secret);
+    for (const secret of [password, password.trim(), code.otp, code.challenge, pepper]) expect(all).not.toContain(secret);
   });
 
   // ---------- US-01-TC03: field sai/thiếu, body không phải JSON object ----------
@@ -356,10 +267,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
       { name: "phone là số", patch: { phone: 901234567 } },
       { name: "email sai định dạng", patch: { email: "khong-phai-email" } },
       { name: "password ngắn hơn 12 ký tự", patch: { password: "Ngắn-123" } },
-      {
-        name: "password dài hơn 128 ký tự",
-        patch: { password: "😀".repeat(129) },
-      },
+      { name: "password dài hơn 128 ký tự", patch: { password: "😀".repeat(129) } },
       { name: "password không phải chuỗi", patch: { password: 123456789012 } },
       { name: "challenge không phải chuỗi", patch: { challenge: 123 } },
       { name: "otp không phải chuỗi", patch: { otp: 123456 } },
@@ -377,26 +285,21 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
       expect(await readCode(code.challenge)).toEqual(before);
     });
 
-    it.each(["fullName", "phone", "email", "password", "challenge", "otp"])(
-      "US-01-TC03: thiếu %s",
-      async (field) => {
-        const code = await prepareCode();
-        const body: Record<string, unknown> = confirmBody(code);
-        delete body[field];
+    it.each(["fullName", "phone", "email", "password", "challenge", "otp"])("US-01-TC03: thiếu %s", async (field) => {
+      const code = await prepareCode();
+      const body: Record<string, unknown> = confirmBody(code);
+      delete body[field];
 
-        const response = await register(body);
+      const response = await register(body);
 
-        expect(response.status).toBe(400);
-        await expectNoRegistration();
-      },
-    );
+      expect(response.status).toBe(400);
+      await expectNoRegistration();
+    });
 
     it("US-01-TC03: password sai policy trả VALIDATION_ERROR (không phải lỗi mã), attempts vẫn 0", async () => {
       const code = await prepareCode();
 
-      const response = await register(
-        confirmBody(code, { password: "Ngắn-123" }),
-      );
+      const response = await register(confirmBody(code, { password: "Ngắn-123" }));
 
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe("VALIDATION_ERROR");
@@ -416,22 +319,12 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     });
 
     it("US-01-TC03: body là văn bản thường", async () => {
-      await request(app.getHttpServer())
-        .post(registerUrl)
-        .set("Origin", origin)
-        .type("text")
-        .send("not JSON")
-        .expect(400);
+      await request(app.getHttpServer()).post(registerUrl).set("Origin", origin).type("text").send("not JSON").expect(400);
       await expectNoRegistration();
     });
 
     it("US-01-TC03: body JSON hỏng", async () => {
-      await request(app.getHttpServer())
-        .post(registerUrl)
-        .set("Origin", origin)
-        .type("json")
-        .send("{")
-        .expect(400);
+      await request(app.getHttpServer()).post(registerUrl).set("Origin", origin).type("json").send("{").expect(400);
       await expectNoRegistration();
     });
   });
@@ -466,72 +359,46 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   it("US-01-TC05: email chữ hoa/khoảng trắng ở bước xác nhận vẫn khớp email lúc gửi mã; lưu dạng chữ thường", async () => {
     const code = await prepareCode();
 
-    const response = await register(
-      confirmBody(code, { email: "  KHACH.US01@EXAMPLE.COM  " }),
-    ).expect(201);
+    const response = await register(confirmBody(code, { email: "  KHACH.US01@EXAMPLE.COM  " })).expect(201);
 
-    const account = await connection
-      .collection("accounts")
-      .findOne({ _id: new Types.ObjectId(response.body.id) });
+    const account = await connection.collection("accounts").findOne({ _id: new Types.ObjectId(response.body.id) });
     expect(account!.email).toBe("khach.us01@example.com");
   });
 
-  it.each(["+84901234567", "+84 901 234 567"])(
-    "US-01-TC05: phone %s ở bước xác nhận khớp phone 0901234567 lúc gửi mã; lưu dạng +84",
-    async (phone) => {
-      const code = await prepareCode();
+  it.each(["+84901234567", "+84 901 234 567"])("US-01-TC05: phone %s ở bước xác nhận khớp phone 0901234567 lúc gửi mã; lưu dạng +84", async (phone) => {
+    const code = await prepareCode();
 
-      const response = await register(confirmBody(code, { phone })).expect(201);
+    const response = await register(confirmBody(code, { phone })).expect(201);
 
-      const account = await connection
-        .collection("accounts")
-        .findOne({ _id: new Types.ObjectId(response.body.id) });
-      expect(account!.phone).toBe(normalizedPhone);
-      expect((await connection.collection("members").findOne({}))!.phone).toBe(
-        normalizedPhone,
-      );
-    },
-  );
+    const account = await connection.collection("accounts").findOne({ _id: new Types.ObjectId(response.body.id) });
+    expect(account!.phone).toBe(normalizedPhone);
+    expect((await connection.collection("members").findOne({}))!.phone).toBe(normalizedPhone);
+  });
 
   it("US-01-TC05: fullName có khoảng trắng thừa được chuẩn hóa ở cả account và members", async () => {
     const code = await prepareCode();
 
-    const response = await register(
-      confirmBody(code, { fullName: "  Nguyễn   Văn A  " }),
-    ).expect(201);
+    const response = await register(confirmBody(code, { fullName: "  Nguyễn   Văn A  " })).expect(201);
 
-    const account = await connection
-      .collection("accounts")
-      .findOne({ _id: new Types.ObjectId(response.body.id) });
+    const account = await connection.collection("accounts").findOne({ _id: new Types.ObjectId(response.body.id) });
     expect(account!.full_name).toBe("Nguyễn Văn A");
-    expect(
-      (await connection.collection("members").findOne({}))!.full_name,
-    ).toBe("Nguyễn Văn A");
+    expect((await connection.collection("members").findOne({}))!.full_name).toBe("Nguyễn Văn A");
   });
 
   it("US-01-TC05: password KHÔNG bị trim: đăng nhập bằng password đã trim thì sai", async () => {
     const code = await prepareCode();
     await register(confirmBody(code)).expect(201);
 
-    const account = await connection
-      .collection("accounts")
-      .findOne({ phone: normalizedPhone });
+    const account = await connection.collection("accounts").findOne({ phone: normalizedPhone });
     const passwords = app.get(PasswordService);
     expect(await passwords.verify(account!.password_hash, password)).toBe(true);
-    expect(
-      await passwords.verify(account!.password_hash, password.trim()),
-    ).toBe(false);
+    expect(await passwords.verify(account!.password_hash, password.trim())).toBe(false);
   });
 
   it("US-01-TC05: biên Unicode: fullName 120 emoji và password 128 emoji được nhận", async () => {
     const code = await prepareCode({ ...identity, fullName: "😀".repeat(120) });
 
-    await register(
-      confirmBody(code, {
-        fullName: "😀".repeat(120),
-        password: "😀".repeat(128),
-      }),
-    ).expect(201);
+    await register(confirmBody(code, { fullName: "😀".repeat(120), password: "😀".repeat(128) })).expect(201);
 
     expect(await count("accounts")).toBe(1);
     expect(await count("members")).toBe(1);
@@ -540,56 +407,30 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   // ---------- US-01-TC06: trùng định danh ở bước xác nhận ----------
 
   it.each([
-    {
-      name: "phone",
-      setup: () =>
-        createAccount({ phone: normalizedPhone, email: "staff@example.com" }),
-    },
-    {
-      name: "email",
-      setup: () =>
-        createAccount({ phone: "+84907654321", email: identity.email }),
-    },
-  ])(
-    "US-01-TC06: account STAFF LOCKED trùng $name xuất hiện sau khi gửi mã → xác nhận bị 409 REGISTRATION_CONFLICT chung",
-    async ({ setup }) => {
-      const code = await prepareCode();
-      await setup();
+    { name: "phone", setup: () => createAccount({ phone: normalizedPhone, email: "staff@example.com" }) },
+    { name: "email", setup: () => createAccount({ phone: "+84907654321", email: identity.email }) },
+  ])("US-01-TC06: account STAFF LOCKED trùng $name xuất hiện sau khi gửi mã → xác nhận bị 409 REGISTRATION_CONFLICT chung", async ({ setup }) => {
+    const code = await prepareCode();
+    await setup();
 
-      const response = await register(confirmBody(code));
+    const response = await register(confirmBody(code));
 
-      expect(response.status).toBe(409);
-      expect(response.body.error).toEqual({
-        code: "REGISTRATION_CONFLICT",
-        message: expect.any(String),
-      });
-      expect(JSON.stringify(response.body)).not.toMatch(
-        /LOCKED|STAFF|Private Staff|staff@example.com|0907654321/,
-      );
-      await expectNoRegistration(1, 0);
-    },
-  );
+    expect(response.status).toBe(409);
+    expect(response.body.error).toEqual({ code: "REGISTRATION_CONFLICT", message: expect.any(String) });
+    expect(JSON.stringify(response.body)).not.toMatch(/LOCKED|STAFF|Private Staff|staff@example.com|0907654321/);
+    await expectNoRegistration(1, 0);
+  });
 
   // ---------- US-01-TC07: hai xác nhận đồng thời ----------
 
   it("US-01-TC07: hai xác nhận đồng thời cùng phone (hai email, hai mã) → một 201, một 409; đúng 1 account và 1 members", async () => {
     const first = await prepareCode();
-    const second = await prepareCode({
-      ...identity,
-      email: "nguoi.khac@example.com",
-    });
+    const second = await prepareCode({ ...identity, email: "nguoi.khac@example.com" });
 
-    const responses = await Promise.all([
-      register(confirmBody(first)),
-      register(confirmBody(second, { email: "nguoi.khac@example.com" })),
-    ]);
+    const responses = await Promise.all([register(confirmBody(first)), register(confirmBody(second, { email: "nguoi.khac@example.com" }))]);
 
-    expect(responses.map((response) => response.status).sort()).toEqual([
-      201, 409,
-    ]);
-    expect(
-      responses.find((response) => response.status === 409)!.body.error.code,
-    ).toBe("REGISTRATION_CONFLICT");
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(responses.find((response) => response.status === 409)!.body.error.code).toBe("REGISTRATION_CONFLICT");
     expect(await count("accounts")).toBe(1);
     expect(await count("members")).toBe(1);
   });
@@ -598,10 +439,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     // Cùng email thì chỉ có một mã còn hiệu lực (gửi lại vô hiệu mã cũ), nên hai xác nhận dùng chung mã đó.
     const code = await prepareCode();
 
-    const responses = await Promise.all([
-      register(confirmBody(code)),
-      register(confirmBody(code)),
-    ]);
+    const responses = await Promise.all([register(confirmBody(code)), register(confirmBody(code))]);
 
     const statuses = responses.map((response) => response.status).sort();
     expect(statuses[0]).toBe(201);
@@ -614,22 +452,14 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   // ---------- US-01-TC08: hồ sơ khác phone không chặn ----------
 
   it("US-01-TC08: hồ sơ chưa liên kết nhưng khác phone không chặn; hồ sơ đó không đổi, hồ sơ mới là của account mới", async () => {
-    const { insertedId } = await connection
-      .collection("members")
-      .insertOne({ phone: "+84907654321", full_name: "Offline Other" });
-    const before = await connection
-      .collection("members")
-      .findOne({ _id: insertedId });
+    const { insertedId } = await connection.collection("members").insertOne({ phone: "+84907654321", full_name: "Offline Other" });
+    const before = await connection.collection("members").findOne({ _id: insertedId });
     const code = await prepareCode();
 
     const response = await register(confirmBody(code)).expect(201);
 
-    expect(
-      await connection.collection("members").findOne({ _id: insertedId }),
-    ).toEqual(before);
-    const mine = await connection
-      .collection("members")
-      .findOne({ account_id: new Types.ObjectId(response.body.id) });
+    expect(await connection.collection("members").findOne({ _id: insertedId })).toEqual(before);
+    const mine = await connection.collection("members").findOne({ account_id: new Types.ObjectId(response.body.id) });
     expect(mine!.phone).toBe(normalizedPhone);
     expect(await count("members")).toBe(2);
   });
@@ -638,49 +468,31 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   it("US-01-TC08: sau khi gửi mã, phone có hồ sơ đã liên kết account khác → 409 REGISTRATION_NEEDS_HELP, không account mới, hồ sơ không đổi", async () => {
     const code = await prepareCode();
     const otherAccountId = await createAccount({ phone: "+84912345678" });
-    const { insertedId } = await connection
-      .collection("members")
-      .insertOne({ phone: normalizedPhone, account_id: otherAccountId });
-    const before = await connection
-      .collection("members")
-      .findOne({ _id: insertedId });
+    const { insertedId } = await connection.collection("members").insertOne({ phone: normalizedPhone, account_id: otherAccountId });
+    const before = await connection.collection("members").findOne({ _id: insertedId });
 
     const response = await register(confirmBody(code));
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe("REGISTRATION_NEEDS_HELP");
     await expectNoRegistration(1, 1);
-    expect(
-      await connection.collection("members").findOne({ _id: insertedId }),
-    ).toEqual(before);
+    expect(await connection.collection("members").findOne({ _id: insertedId })).toEqual(before);
   });
 
   // ---------- US-01-TC09: quầy tạo hồ sơ giữa bước 1 và bước 2 ----------
 
   it("US-01-TC09: quầy tạo hồ sơ cùng phone sau khi gửi mã → xác nhận 409 REGISTRATION_NEEDS_HELP, không account, hồ sơ quầy không đổi", async () => {
     const code = await prepareCode();
-    const { insertedId } = await connection
-      .collection("members")
-      .insertOne({
-        phone: normalizedPhone,
-        full_name: "Offline Member",
-        member_code: "QUAY-1",
-      });
-    const before = await connection
-      .collection("members")
-      .findOne({ _id: insertedId });
+    const { insertedId } = await connection.collection("members").insertOne({ phone: normalizedPhone, full_name: "Offline Member", member_code: "QUAY-1" });
+    const before = await connection.collection("members").findOne({ _id: insertedId });
 
     const response = await register(confirmBody(code));
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe("REGISTRATION_NEEDS_HELP");
-    expect(JSON.stringify(response.body)).not.toMatch(
-      /Offline Member|QUAY-1|account_id/,
-    );
+    expect(JSON.stringify(response.body)).not.toMatch(/Offline Member|QUAY-1|account_id/);
     expect(await count("accounts")).toBe(0);
-    expect(
-      await connection.collection("members").findOne({ _id: insertedId }),
-    ).toEqual(before);
+    expect(await connection.collection("members").findOne({ _id: insertedId })).toEqual(before);
     expect(await count("members")).toBe(1);
   });
 
@@ -690,9 +502,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     const hash = passwords.hash.bind(passwords);
     jest.spyOn(passwords, "hash").mockImplementationOnce(async (value) => {
       // Hàng rào: quầy ghi hồ sơ đúng lúc server đang băm password (F04: băm ngoài transaction).
-      await connection
-        .collection("members")
-        .insertOne({ phone: normalizedPhone, full_name: "Offline Member" });
+      await connection.collection("members").insertOne({ phone: normalizedPhone, full_name: "Offline Member" });
       return hash(value);
     });
 
@@ -701,9 +511,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe("REGISTRATION_NEEDS_HELP");
     expect(await count("accounts")).toBe(0);
-    const member = await connection
-      .collection("members")
-      .findOne({ phone: normalizedPhone });
+    const member = await connection.collection("members").findOne({ phone: normalizedPhone });
     expect(member!.account_id).toBeUndefined();
     expect(member!.full_name).toBe("Offline Member");
     expect(await count("members")).toBe(1);
@@ -728,29 +536,18 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   it("US-01-TC11: ghi members lỗi → 503 SERVICE_UNAVAILABLE, rollback cả account, mã chưa used; gỡ lỗi thì xác nhận lại được", async () => {
     const code = await prepareCode();
     // Validator làm MongoDB từ chối mọi lệnh chèn vào members, giống DB lỗi thật ngay trong transaction.
-    await connection.db!.command({
-      collMod: "members",
-      validator: { _id: { $exists: false } },
-      validationLevel: "strict",
-      validationAction: "error",
-    });
+    await connection.db!.command({ collMod: "members", validator: { _id: { $exists: false } }, validationLevel: "strict", validationAction: "error" });
     try {
       const response = await register(confirmBody(code));
 
       expect(response.status).toBe(503);
       expect(response.body.error.code).toBe("SERVICE_UNAVAILABLE");
       expect(response.headers["set-cookie"]).toBeUndefined();
-      expect(JSON.stringify(response.body)).not.toMatch(
-        /Mongo|validation|stack|password|hash/i,
-      );
+      expect(JSON.stringify(response.body)).not.toMatch(/Mongo|validation|stack|password|hash/i);
       await expectNoRegistration();
       expect((await readCode(code.challenge))!.used_at).toBeUndefined();
     } finally {
-      await connection.db!.command({
-        collMod: "members",
-        validator: {},
-        validationLevel: "off",
-      });
+      await connection.db!.command({ collMod: "members", validator: {}, validationLevel: "off" });
     }
 
     // Mã chưa bị đánh dấu dùng nên khách xác nhận lại được ngay khi DB hết lỗi.
@@ -765,19 +562,12 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     useRealIpLimiter();
     const code = await prepareCode(); // request 1 (gửi mã)
     for (let index = 0; index < 4; index++) {
-      expectCodeInvalid(
-        await register(confirmBody(code, { otp: wrongOtp(code.otp) })),
-      ); // request 2–5
+      expectCodeInvalid(await register(confirmBody(code, { otp: wrongOtp(code.otp) }))); // request 2–5
     }
     // Khôi phục lượt nhập để lần 6 chắc chắn bị chặn vì IP chứ không vì mã hết lượt.
-    await connection
-      .collection("registration_codes")
-      .updateMany({}, { $set: { attempts: 0 } });
+    await connection.collection("registration_codes").updateMany({}, { $set: { attempts: 0 } });
 
-    const response = await register(confirmBody(code)).set(
-      "X-Forwarded-For",
-      "192.0.2.3",
-    );
+    const response = await register(confirmBody(code)).set("X-Forwarded-For", "192.0.2.3");
 
     expect(response.status).toBe(429);
     expect(response.body.error.code).toBe("TOO_MANY_REQUESTS");
@@ -789,8 +579,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
 
   it("US-01-TC12: bộ đếm IP tách theo IP và mở lại sau cửa sổ 60 giây", () => {
     const limiter = new RegistrationLimiter();
-    for (let index = 0; index < 5; index++)
-      expect(limiter.consume("ip-a", 1000)).toBe(0);
+    for (let index = 0; index < 5; index++) expect(limiter.consume("ip-a", 1000)).toBe(0);
     expect(limiter.consume("ip-a", 1001)).toBe(60);
     expect(limiter.consume("ip-b", 1001)).toBe(0);
     expect(limiter.consume("ip-a", 61000)).toBe(0);
@@ -802,9 +591,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
     const code = await prepareCode();
 
     for (let attempt = 1; attempt <= 4; attempt++) {
-      expectCodeInvalid(
-        await register(confirmBody(code, { otp: wrongOtp(code.otp) })),
-      );
+      expectCodeInvalid(await register(confirmBody(code, { otp: wrongOtp(code.otp) })));
       expect((await readCode(code.challenge))!.attempts).toBe(attempt);
     }
     await expectNoRegistration();
@@ -812,20 +599,14 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
 
   it("US-01-TC15: sai 4 lần rồi nhập đúng ở lần 5 vẫn đăng ký được (biên dưới)", async () => {
     const code = await prepareCode();
-    for (let attempt = 1; attempt <= 4; attempt++)
-      expectCodeInvalid(
-        await register(confirmBody(code, { otp: wrongOtp(code.otp) })),
-      );
+    for (let attempt = 1; attempt <= 4; attempt++) expectCodeInvalid(await register(confirmBody(code, { otp: wrongOtp(code.otp) })));
 
     await register(confirmBody(code)).expect(201);
   });
 
   it("US-01-TC15: sai lần thứ 5 thì mã bị vô hiệu hóa; nhập đúng sau đó vẫn 400, không account", async () => {
     const code = await prepareCode();
-    for (let attempt = 1; attempt <= 5; attempt++)
-      expectCodeInvalid(
-        await register(confirmBody(code, { otp: wrongOtp(code.otp) })),
-      );
+    for (let attempt = 1; attempt <= 5; attempt++) expectCodeInvalid(await register(confirmBody(code, { otp: wrongOtp(code.otp) })));
 
     const stored = await readCode(code.challenge);
     expect(stored!.attempts).toBe(5);
@@ -853,9 +634,7 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
 
   it("US-01-TC16: mã đã dùng (used_at có giá trị) → 400 REGISTRATION_CODE_INVALID, không account", async () => {
     const code = await prepareCode();
-    await connection
-      .collection("registration_codes")
-      .updateMany({}, { $set: { used_at: new Date() } });
+    await connection.collection("registration_codes").updateMany({}, { $set: { used_at: new Date() } });
 
     expectCodeInvalid(await register(confirmBody(code)));
     await expectNoRegistration();
@@ -864,29 +643,18 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   it("US-01-TC16: challenge lạ (không có trong DB) → 400 REGISTRATION_CODE_INVALID", async () => {
     const code = await prepareCode();
 
-    expectCodeInvalid(
-      await register(
-        confirmBody(code, { challenge: randomBytes(32).toString("base64url") }),
-      ),
-    );
+    expectCodeInvalid(await register(confirmBody(code, { challenge: randomBytes(32).toString("base64url") })));
     await expectNoRegistration();
   });
 
   it("US-01-TC16: hết hạn, đã dùng, challenge lạ và sai mã nhận cùng một lỗi (không phân biệt)", async () => {
     const wrong = await prepareCode();
-    const wrongResponse = await register(
-      confirmBody(wrong, { otp: wrongOtp(wrong.otp) }),
-    );
-    const unknownResponse = await register(
-      confirmBody(wrong, { challenge: randomBytes(32).toString("base64url") }),
-    );
-    await connection
-      .collection("registration_codes")
-      .updateMany({}, { $set: { used_at: new Date() } });
+    const wrongResponse = await register(confirmBody(wrong, { otp: wrongOtp(wrong.otp) }));
+    const unknownResponse = await register(confirmBody(wrong, { challenge: randomBytes(32).toString("base64url") }));
+    await connection.collection("registration_codes").updateMany({}, { $set: { used_at: new Date() } });
     const usedResponse = await register(confirmBody(wrong));
 
-    for (const response of [wrongResponse, unknownResponse, usedResponse])
-      expectCodeInvalid(response);
+    for (const response of [wrongResponse, unknownResponse, usedResponse]) expectCodeInvalid(response);
     expect(unknownResponse.body.error).toEqual(wrongResponse.body.error);
     expect(usedResponse.body.error).toEqual(wrongResponse.body.error);
   });
@@ -896,15 +664,12 @@ describe("US-01 đăng ký có OTP – bước 3: xác nhận mã và tạo tài
   it.each([
     { name: "phone khác", patch: { phone: "0907654321" } },
     { name: "email khác", patch: { email: "nguoi.khac@example.com" } },
-  ])(
-    "US-01-TC17: xác nhận với $name lúc gửi mã → 400 REGISTRATION_CODE_INVALID, không account",
-    async ({ patch }) => {
-      const code = await prepareCode();
+  ])("US-01-TC17: xác nhận với $name lúc gửi mã → 400 REGISTRATION_CODE_INVALID, không account", async ({ patch }) => {
+    const code = await prepareCode();
 
-      expectCodeInvalid(await register(confirmBody(code, patch)));
-      await expectNoRegistration();
-    },
-  );
+    expectCodeInvalid(await register(confirmBody(code, patch)));
+    await expectNoRegistration();
+  });
 
   // ---------- US-01-TC18 (phần xác nhận): mã cũ sau khi gửi lại ----------
 

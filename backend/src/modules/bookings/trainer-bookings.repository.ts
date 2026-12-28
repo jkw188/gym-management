@@ -14,35 +14,22 @@ export class TrainerBookingsRepository {
   ) {}
 
   // US-64-F01: account đang đăng nhập → hồ sơ PT (trainers.account_id); null nếu account chưa có hồ sơ PT.
-  async findTrainerIdOfAccount(
-    accountId: Types.ObjectId,
-  ): Promise<Types.ObjectId | null> {
-    const trainer = await this.connection
-      .db!.collection("trainers")
-      .findOne({ account_id: accountId }, { projection: { _id: 1 } });
+  async findTrainerIdOfAccount(accountId: Types.ObjectId): Promise<Types.ObjectId | null> {
+    const trainer = await this.connection.db!.collection("trainers").findOne({ account_id: accountId }, { projection: { _id: 1 } });
     return trainer ? (trainer._id as Types.ObjectId) : null;
   }
 
   // US-64-TC15: buổi của một PT có giờ bắt đầu trong [from, to), sắp startAt rồi _id tăng dần.
   // Dùng index trainer_id, status, start_at, end_at (US-27).
   findForTrainer(filter: TrainerBookingFilter): Promise<TrainerBookingRow[]> {
-    const condition: Record<string, unknown> = {
-      trainer_id: filter.trainerId,
-      start_at: { $gte: filter.from, $lt: filter.to },
-    };
+    const condition: Record<string, unknown> = { trainer_id: filter.trainerId, start_at: { $gte: filter.from, $lt: filter.to } };
     if (filter.status) condition.status = filter.status;
+    // Lọc và sắp xếp, nối bảng hội viên để lấy tên, rồi bỏ phần hồ sơ còn lại để không trả thừa.
     return this.bookings
       .aggregate<TrainerBookingRow>([
         { $match: condition },
         { $sort: { start_at: 1, _id: 1 } },
-        {
-          $lookup: {
-            from: "members",
-            localField: "member_id",
-            foreignField: "_id",
-            as: "member",
-          },
-        },
+        { $lookup: { from: "members", localField: "member_id", foreignField: "_id", as: "member" } },
         { $set: { member_name: { $first: "$member.full_name" } } },
         { $unset: "member" },
       ])

@@ -8,11 +8,7 @@ import { refundLabel } from '../orders/OrderCancellation';
 import { kindLabel, orderStatusLabel } from '../../utils/labels';
 import { buyerLabel, money, paymentError, timestamp } from './payments-format';
 
-const methodLabels: Record<string, string> = {
-  CASH: "Tiền mặt",
-  TRANSFER: "Chuyển khoản",
-  VNPAY: "VNPay",
-};
+const methodLabels: Record<string, string> = { CASH: "Tiền mặt", TRANSFER: "Chuyển khoản", VNPAY: "VNPay" };
 
 // Tải và hiện nội dung một hóa đơn.
 export function InvoiceDetails({
@@ -59,11 +55,7 @@ export function InvoiceDetails({
   return (
     <section aria-label="Chứng từ nội bộ">
       {!headless && (
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setOpen((value) => !value)}
-        >
+        <button type="button" className="secondary" onClick={() => setOpen((value) => !value)}>
           {open ? "Ẩn chứng từ" : "Xem chứng từ"}
         </button>
       )}
@@ -71,21 +63,14 @@ export function InvoiceDetails({
         (error ? (
           <div role="alert" className="gm-form-alert">
             <p>{error}</p>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setRetry((value) => value + 1)}
-            >
+            <button type="button" className="secondary" onClick={() => setRetry((value) => value + 1)}>
               Tải lại chứng từ
             </button>
           </div>
         ) : !invoice ? (
           <p role="status">Đang tải chứng từ…</p>
         ) : (
-          <article
-            className={printing ? "jk-invoice-print" : undefined}
-            style={headless ? undefined : { marginTop: 12 }}
-          >
+          <article className={printing ? "jk-invoice-print" : undefined} style={headless ? undefined : { marginTop: 12 }}>
             <dl className="gm-facts">
               <div>
                 <dt>Số chứng từ</dt>
@@ -112,9 +97,7 @@ export function InvoiceDetails({
                   <dt>Đơn hàng</dt>
                   <dd>
                     {invoice.orderCode}
-                    {invoice.orderStatus
-                      ? ` · ${orderStatusLabel(invoice.orderStatus)}`
-                      : ""}{" "}
+                    {invoice.orderStatus ? ` · ${orderStatusLabel(invoice.orderStatus)}` : ""}{" "}
                     {linkToOrder && (
                       <OperationsRecordLink record="order" id={invoice.orderId}>
                         Mở đơn hàng
@@ -128,8 +111,7 @@ export function InvoiceDetails({
                   <div>
                     <dt>Gói dịch vụ</dt>
                     <dd>
-                      {invoice.serviceLine.planName} (
-                      {kindLabel(invoice.serviceLine.kind)})
+                      {invoice.serviceLine.planName} ({kindLabel(invoice.serviceLine.kind)})
                     </dd>
                   </div>
                   {/* US-21-TC17: chứng từ giữ quyền lợi gói theo snapshot lúc thu, không đọc lại gói hiện tại. */}
@@ -140,24 +122,18 @@ export function InvoiceDetails({
                   <div>
                     <dt>Kỳ dịch vụ</dt>
                     <dd>
-                      {formatDay(invoice.serviceLine.startDate)} –{" "}
-                      {formatDay(invoice.serviceLine.endDate)}
+                      {formatDay(invoice.serviceLine.startDate)} – {formatDay(invoice.serviceLine.endDate)}
                     </dd>
                   </div>
                   <div>
                     <dt>Giá gốc / Khấu trừ</dt>
                     <dd>
-                      {money(invoice.serviceLine.listPrice)} /{" "}
-                      {money(invoice.serviceLine.creditAmount)}
+                      {money(invoice.serviceLine.listPrice)} / {money(invoice.serviceLine.creditAmount)}
                     </dd>
                   </div>
                   <div>
                     <dt>Số buổi</dt>
-                    <dd>
-                      {invoice.serviceLine.sessions
-                        ? `${invoice.serviceLine.sessions} buổi`
-                        : "—"}
-                    </dd>
+                    <dd>{invoice.serviceLine.sessions ? `${invoice.serviceLine.sessions} buổi` : "—"}</dd>
                   </div>
                 </>
               )}
@@ -166,9 +142,7 @@ export function InvoiceDetails({
                   <div>
                     <dt>Phương thức thu</dt>
                     <dd>
-                      {methodLabels[invoice.payment.method] ??
-                        invoice.payment.method}{" "}
-                      · {money(invoice.payment.amount)}
+                      {methodLabels[invoice.payment.method] ?? invoice.payment.method} · {money(invoice.payment.amount)}
                     </dd>
                   </div>
                   <div>
@@ -203,26 +177,15 @@ export function InvoiceDetails({
                       </tr>
                     </thead>
                     {(() => {
-                      const safeLinePage = Math.min(
-                        linePage,
-                        Math.max(
-                          1,
-                          Math.ceil(invoice.retailLines.length / linesPerPage),
-                        ),
-                      );
-                      const visibleLines = invoice.retailLines.slice(
-                        (safeLinePage - 1) * linesPerPage,
-                        safeLinePage * linesPerPage,
-                      );
+                      const safeLinePage = Math.min(linePage, Math.max(1, Math.ceil(invoice.retailLines.length / linesPerPage)));
+                      const visibleLines = invoice.retailLines.slice((safeLinePage - 1) * linesPerPage, safeLinePage * linesPerPage);
                       return (
                         <tbody key={safeLinePage}>
                           {visibleLines.map((line) => (
                             <tr key={line.productId}>
                               <td>
                                 <strong>{line.name}</strong>
-                                <small className="jk-table-date">
-                                  {line.sku}
-                                </small>
+                                <small className="jk-table-date">{line.sku}</small>
                               </td>
                               <td>{line.quantity}</td>
                               <td>{money(line.unitPrice)}</td>
@@ -231,12 +194,7 @@ export function InvoiceDetails({
                               </td>
                             </tr>
                           ))}
-                          {invoice.retailLines.length > 4 && (
-                            <PuzzlerBlanks
-                              columns={4}
-                              count={4 - visibleLines.length}
-                            />
-                          )}
+                          {invoice.retailLines.length > 4 && <PuzzlerBlanks columns={4} count={4 - visibleLines.length} />}
                         </tbody>
                       );
                     })()}
@@ -244,10 +202,7 @@ export function InvoiceDetails({
                 </div>
                 {invoice.retailLines.length > linesPerPage && (
                   <PuzzlerPagination
-                    page={Math.min(
-                      linePage,
-                      Math.ceil(invoice.retailLines.length / 4),
-                    )}
+                    page={Math.min(linePage, Math.ceil(invoice.retailLines.length / 4))}
                     totalPages={Math.ceil(invoice.retailLines.length / 4)}
                     label="Phân trang dòng hàng chứng từ"
                     onPage={setLinePage}
@@ -258,21 +213,12 @@ export function InvoiceDetails({
             {invoice.refunds &&
               invoice.refunds.length > 0 &&
               invoice.refunds.map((refund) => (
-                <p
-                  key={refund.id}
-                  className="gm-form-note"
-                  style={{ marginTop: 10, marginBottom: 0 }}
-                >
-                  Nghĩa vụ hoàn: <strong>{money(refund.amount)}</strong> ·{" "}
-                  {refundLabel(refund.status)}
+                <p key={refund.id} className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>
+                  Nghĩa vụ hoàn: <strong>{money(refund.amount)}</strong> · {refundLabel(refund.status)}
                 </p>
               ))}
             <div className="jk-dialog-actions jk-no-print">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setPrinting(true)}
-              >
+              <button type="button" className="secondary" onClick={() => setPrinting(true)}>
                 In / Lưu PDF
               </button>
             </div>
@@ -283,17 +229,9 @@ export function InvoiceDetails({
 }
 
 // Tóm tắt kết quả sau khi xác nhận thu tiền.
-export function SettlementSummary({
-  result,
-}: {
-  result: PaymentSettlementResult;
-}) {
+export function SettlementSummary({ result }: { result: PaymentSettlementResult }) {
   return (
-    <section
-      aria-label="Kết quả xác nhận thu"
-      className="gm-form-meta"
-      style={{ marginBottom: 0 }}
-    >
+    <section aria-label="Kết quả xác nhận thu" className="gm-form-meta" style={{ marginBottom: 0 }}>
       <dl className="gm-facts">
         <div>
           <dt>Mã giao dịch</dt>
@@ -324,9 +262,7 @@ export function SettlementSummary({
         )}
       </dl>
       <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 10 }}>
-        {result.notificationState === "NO_LINKED_ACCOUNT"
-          ? "Thông báo đã lưu; hội viên chưa có tài khoản nhận."
-          : "Đã xác nhận khoản thu và lưu thông báo."}
+        {result.notificationState === "NO_LINKED_ACCOUNT" ? "Thông báo đã lưu; hội viên chưa có tài khoản nhận." : "Đã xác nhận khoản thu và lưu thông báo."}
       </p>
       <InvoiceDetails id={result.invoiceId} />
     </section>

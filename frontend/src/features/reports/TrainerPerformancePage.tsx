@@ -17,19 +17,8 @@ import type { AttendanceSource, BookingSource } from '../trainer-activity/traine
 import type { AdminReview } from '../trainer-reviews/admin-trainer-reviews.api';
 import { trainerPerformanceApi, type PerformanceDetail, type PerformanceFilter, type PerformanceList, type PerformanceMetrics, type PerformancePage, type PerformanceSource, type SourceKind, type SourcePages } from './trainer-performance.api';
 
-const INITIAL: PerformanceFilter = {
-  trainerId: "",
-  fromDate: "",
-  toDate: "",
-  q: "",
-  page: 1,
-};
-const PAGES: SourcePages = {
-  shiftPage: 1,
-  attendancePage: 1,
-  bookingPage: 1,
-  reviewPage: 1,
-};
+const INITIAL: PerformanceFilter = { trainerId: "", fromDate: "", toDate: "", q: "", page: 1 };
+const PAGES: SourcePages = { shiftPage: 1, attendancePage: 1, bookingPage: 1, reviewPage: 1 };
 const SOURCES: { key: SourceKind; page: keyof SourcePages; label: string }[] = [
   { key: "shifts", page: "shiftPage", label: "Ca công bố" },
   { key: "attendance", page: "attendancePage", label: "Chấm công thực tế" },
@@ -37,14 +26,9 @@ const SOURCES: { key: SourceKind; page: keyof SourcePages; label: string }[] = [
   { key: "reviews", page: "reviewPage", label: "Đánh giá đã gửi" },
 ];
 const hours = (v: string | null) =>
-  v === null
-    ? "Chưa đủ dữ liệu"
-    : `${Number(v).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} giờ`;
+  v === null ? "Chưa đủ dữ liệu" : `${Number(v).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} giờ`;
 const time = (v: string | null) => (v ? formatAsOf(v) : "Chưa có dữ liệu");
-const errorText = (e: unknown) =>
-  e instanceof ApiError
-    ? e.message
-    : "Không tải được dữ liệu. Vui lòng thử lại.";
+const errorText = (e: unknown) => (e instanceof ApiError ? e.message : "Không tải được dữ liệu. Vui lòng thử lại.");
 // Hiện tỉ lệ giờ dạy trên giờ ca; rê chuột vào để xem cách tính.
 function Rate({ value }: { value: PerformanceMetrics }) {
   return (
@@ -60,21 +44,11 @@ function Rate({ value }: { value: PerformanceMetrics }) {
   );
 }
 // Cảnh báo khi dữ liệu nguồn chưa đủ hoặc có bản ghi sai.
-function QualityBanner({
-  value,
-}: {
-  value: {
-    dataQuality: string;
-    warningCodes: string[];
-    invalidRecordCount: number;
-  };
-}) {
-  if (value.dataQuality === "COMPLETE" && value.invalidRecordCount === 0)
-    return null;
+function QualityBanner({ value }: { value: { dataQuality: string; warningCodes: string[]; invalidRecordCount: number } }) {
+  if (value.dataQuality === "COMPLETE" && value.invalidRecordCount === 0) return null;
   return (
     <p role="status" className="gm-form-alert" style={{ marginTop: 10 }}>
-      Chất lượng dữ liệu: <strong>{value.dataQuality}</strong> ·{" "}
-      {value.invalidRecordCount} bản ghi bất thường.
+      Chất lượng dữ liệu: <strong>{value.dataQuality}</strong> · {value.invalidRecordCount} bản ghi bất thường.
       {value.warningCodes.length > 0 && <> ({value.warningCodes.join(", ")})</>}
     </p>
   );
@@ -82,30 +56,23 @@ function QualityBanner({
 // US-52: tách giờ ca công bố / ca hoàn tất / buổi hoàn tất / giờ công; null hiện "Chưa đủ dữ liệu" (không thành 0), ghi rõ PARTIAL.
 function Summary({ value }: { value: PerformanceMetrics }) {
   return (
-    <dl
-      className="gm-facts"
-      aria-label="Chỉ số hiệu suất"
-      style={{ marginTop: 12 }}
-    >
+    <dl className="gm-facts" aria-label="Chỉ số hiệu suất" style={{ marginTop: 12 }}>
       <div>
         <dt>Giờ ca công bố</dt>
         <dd>
-          {hours(value.plannedHours)} ({value.shiftCount ?? "Chưa xác định số"}{" "}
-          ca)
+          {hours(value.plannedHours)} ({value.shiftCount ?? "Chưa xác định số"} ca)
         </dd>
       </div>
       <div>
         <dt>Giờ ca hoàn tất (COMPLETED)</dt>
         <dd>
-          {hours(value.completedShiftHours)} (
-          {value.completedShiftCount ?? "Chưa xác định số"} ca)
+          {hours(value.completedShiftHours)} ({value.completedShiftCount ?? "Chưa xác định số"} ca)
         </dd>
       </div>
       <div>
         <dt>Giờ buổi hoàn tất</dt>
         <dd>
-          {hours(value.completedBookingHours)} (
-          {value.completedBookingCount ?? "Chưa xác định số"} buổi)
+          {hours(value.completedBookingHours)} ({value.completedBookingCount ?? "Chưa xác định số"} buổi)
         </dd>
       </div>
       <div>
@@ -121,46 +88,24 @@ function Summary({ value }: { value: PerformanceMetrics }) {
       <div>
         <dt>Giờ công đã biết (CLOSED)</dt>
         <dd>
-          {hours(value.knownActualHours)}; thiếu {value.missingCount} ca, đang
-          mở {value.openCount} ca
+          {hours(value.knownActualHours)}; thiếu {value.missingCount} ca, đang mở {value.openCount} ca
         </dd>
       </div>
       <div className="gm-facts-wide">
         <dt>Chất lượng dữ liệu</dt>
         <dd>
           {value.dataQuality} · {value.invalidRecordCount} bản ghi bất thường
-          {value.warningCodes.length > 0
-            ? ` (${value.warningCodes.join(", ")})`
-            : ""}
+          {value.warningCodes.length > 0 ? ` (${value.warningCodes.join(", ")})` : ""}
         </dd>
       </div>
     </dl>
   );
 }
-const trainerStatusLabel = (status: string | null) =>
-  status === "ACTIVE"
-    ? "Đang hoạt động"
-    : status === "INACTIVE"
-      ? "Ngừng hoạt động"
-      : "Mồ côi";
-const trainerStatusTone = (status: string | null) =>
-  status === "ACTIVE" ? "good" : status === "INACTIVE" ? "neutral" : "warn";
+const trainerStatusLabel = (status: string | null) => (status === "ACTIVE" ? "Đang hoạt động" : status === "INACTIVE" ? "Ngừng hoạt động" : "Mồ côi");
+const trainerStatusTone = (status: string | null) => (status === "ACTIVE" ? "good" : status === "INACTIVE" ? "neutral" : "warn");
 // Nút chuyển trang cho các bảng của trang này.
-function Pagination({
-  value,
-  change,
-}: {
-  value: PerformancePage<unknown>;
-  change: (p: number) => void;
-}) {
-  return (
-    <PuzzlerPagination
-      page={value.page}
-      totalPages={value.totalPages}
-      label="Phân trang hiệu suất PT"
-      onPage={change}
-    />
-  );
+function Pagination({ value, change }: { value: PerformancePage<unknown>; change: (p: number) => void }) {
+  return <PuzzlerPagination page={value.page} totalPages={value.totalPages} label="Phân trang hiệu suất PT" onPage={change} />;
 }
 // Vỏ ngoài: chỉ hiện báo cáo khi đã đăng nhập.
 export function TrainerPerformancePage() {
@@ -168,11 +113,7 @@ export function TrainerPerformancePage() {
   return (
     <section className="auth-card gm-report">
       <h2>Báo cáo hiệu suất huấn luyện viên</h2>
-      {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? (
-        <PerformanceContent key={auth.user.id} />
-      ) : (
-        <p>Không có quyền truy cập.</p>
-      )}
+      {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? <PerformanceContent key={auth.user.id} /> : <p>Không có quyền truy cập.</p>}
     </section>
   );
 }
@@ -187,35 +128,23 @@ function PerformanceContent() {
     [pages, setPages] = useState(PAGES);
   const { listRef, limit, ready } = useViewportList(
     () => {
-      if (filter.page !== 1)
-        setFilter({
-          ...filter,
-          fromDate: list?.range.fromDate ?? filter.fromDate,
-          toDate: list?.range.toDate ?? filter.toDate,
-          page: 1,
-        });
+      if (filter.page !== 1) setFilter({ ...filter, fromDate: list?.range.fromDate ?? filter.fromDate, toDate: list?.range.toDate ?? filter.toDate, page: 1 });
     },
     { rowHeight: 56, headerHeight: 39 },
   );
-  const sources = useViewportList(() => setPages(PAGES), {
-    rowHeight: 145,
-    headerHeight: 72,
-    section: true,
-    grouped: true,
-  });
+  const sources = useViewportList(() => setPages(PAGES), { rowHeight: 145, headerHeight: 72, section: true, grouped: true });
   const [detail, setDetail] = useState<PerformanceDetail | null>(null),
     [detailError, setDetailError] = useState(""),
     [detailLoading, setDetailLoading] = useState(false);
   const [revision, setRevision] = useState(0),
     [source, setSource] = useState<PerformanceSource | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
-  const [sourceTab, setSourceTab] =
-    useState<(typeof SOURCES)[number]["key"]>("shifts");
-  const [sourceState, setSourceState] = useState<{
-    loading: boolean;
-    error: string;
-    data: AttendanceSource | BookingSource | AdminReview | null;
-  }>({ loading: false, error: "", data: null });
+  const [sourceTab, setSourceTab] = useState<(typeof SOURCES)[number]["key"]>("shifts");
+  const [sourceState, setSourceState] = useState<{ loading: boolean; error: string; data: AttendanceSource | BookingSource | AdminReview | null }>({
+    loading: false,
+    error: "",
+    data: null,
+  });
   useEffect(() => {
     const refresh = () => setRevision((v) => v + 1);
     window.addEventListener("focus", refresh);
@@ -255,12 +184,7 @@ function PerformanceContent() {
     if (list && selected && sources.ready) {
       setDetailLoading(true);
       trainerPerformanceApi
-        .detail(
-          selected,
-          list.range,
-          withListLimit(pages, sources.limit),
-          controller.signal,
-        )
+        .detail(selected, list.range, withListLimit(pages, sources.limit), controller.signal)
         .then((data) => {
           if (!controller.signal.aborted) setDetail(data);
         })
@@ -280,12 +204,10 @@ function PerformanceContent() {
       Promise.resolve()
         .then(() => trainerPerformanceApi.source(source, controller.signal))
         .then((data) => {
-          if (!controller.signal.aborted)
-            setSourceState({ loading: false, error: "", data });
+          if (!controller.signal.aborted) setSourceState({ loading: false, error: "", data });
         })
         .catch((e) => {
-          if (!controller.signal.aborted)
-            setSourceState({ loading: false, error: errorText(e), data: null });
+          if (!controller.signal.aborted) setSourceState({ loading: false, error: errorText(e), data: null });
         });
     return () => controller.abort();
   }, [source]);
@@ -296,13 +218,7 @@ function PerformanceContent() {
     setFilter({ ...form, page: 1 });
   }
   function changePage(page: number) {
-    if (list)
-      setFilter({
-        ...filter,
-        fromDate: list.range.fromDate,
-        toDate: list.range.toDate,
-        page,
-      });
+    if (list) setFilter({ ...filter, fromDate: list.range.fromDate, toDate: list.range.toDate, page });
   }
   return (
     <>
@@ -311,23 +227,9 @@ function PerformanceContent() {
           loading={loading || !list}
           label="Tổng toàn tập báo cáo"
           metrics={[
-            {
-              label: "Giờ ca dự kiến",
-              value: list ? hours(list.totals.plannedHours) : "—",
-              icon: "calendar",
-            },
-            {
-              label: "Thời lượng dạy",
-              value: list ? hours(list.totals.completedBookingHours) : "—",
-              icon: "clock",
-            },
-            {
-              label: "Buổi đã hoàn tất",
-              value: list
-                ? (list.totals.completedBookingCount ?? "Chưa xác định")
-                : "—",
-              icon: "trophy",
-            },
+            { label: "Giờ ca dự kiến", value: list ? hours(list.totals.plannedHours) : "—", icon: "calendar" },
+            { label: "Thời lượng dạy", value: list ? hours(list.totals.completedBookingHours) : "—", icon: "clock" },
+            { label: "Buổi đã hoàn tất", value: list ? (list.totals.completedBookingCount ?? "Chưa xác định") : "—", icon: "trophy" },
           ]}
         />
       )}
@@ -346,12 +248,7 @@ function PerformanceContent() {
           }
           actions={
             <>
-              <button
-                type="button"
-                className="secondary"
-                disabled={!list}
-                onClick={() => setInfoOpen(true)}
-              >
+              <button type="button" className="secondary" disabled={!list} onClick={() => setInfoOpen(true)}>
                 <Icon name="document" />
                 Số liệu kỳ
               </button>
@@ -360,12 +257,7 @@ function PerformanceContent() {
                 className="secondary"
                 title="Tải lại nguồn"
                 onClick={() => {
-                  if (list)
-                    setFilter({
-                      ...filter,
-                      fromDate: list.range.fromDate,
-                      toDate: list.range.toDate,
-                    });
+                  if (list) setFilter({ ...filter, fromDate: list.range.fromDate, toDate: list.range.toDate });
                   else setRevision((v) => v + 1);
                 }}
                 disabled={loading}
@@ -377,28 +269,15 @@ function PerformanceContent() {
         >
           <label>
             Từ ngày (VN)
-            <input
-              type="date"
-              value={form.fromDate}
-              onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
-            />
+            <input type="date" value={form.fromDate} onChange={(e) => setForm({ ...form, fromDate: e.target.value })} />
           </label>
           <label>
             Đến ngày (VN)
-            <input
-              type="date"
-              value={form.toDate}
-              onChange={(e) => setForm({ ...form, toDate: e.target.value })}
-            />
+            <input type="date" value={form.toDate} onChange={(e) => setForm({ ...form, toDate: e.target.value })} />
           </label>
           <label>
             Mã PT (để trống xem tất cả)
-            <input
-              value={form.trainerId}
-              onChange={(e) =>
-                setForm({ ...form, trainerId: e.target.value.trim() })
-              }
-            />
+            <input value={form.trainerId} onChange={(e) => setForm({ ...form, trainerId: e.target.value.trim() })} />
           </label>
         </FilterBar>
         {loading && (
@@ -408,16 +287,12 @@ function PerformanceContent() {
         )}
         {error && <p role="alert">{error}</p>}
         {infoOpen && list && (
-          <WorkspaceDialog
-            title="Thời điểm và cách tính hiệu suất"
-            onClose={() => setInfoOpen(false)}
-          >
+          <WorkspaceDialog title="Thời điểm và cách tính hiệu suất" onClose={() => setInfoOpen(false)}>
             <dl className="gm-facts">
               <div>
                 <dt>Kỳ báo cáo (VN)</dt>
                 <dd>
-                  {formatDay(list.range.fromDate)} –{" "}
-                  {formatDay(list.range.toDate)}
+                  {formatDay(list.range.fromDate)} – {formatDay(list.range.toDate)}
                 </dd>
               </div>
               <div>
@@ -435,38 +310,22 @@ function PerformanceContent() {
               {list.range.isOngoing && (
                 <div className="gm-facts-wide">
                   <dt>Ghi chú kỳ đang diễn ra</dt>
-                  <dd>
-                    Kỳ chưa kết thúc; chỉ tính tới{" "}
-                    {time(list.range.effectiveTo)}
-                  </dd>
+                  <dd>Kỳ chưa kết thúc; chỉ tính tới {time(list.range.effectiveTo)}</dd>
                 </div>
               )}
             </dl>
             <Summary value={list.totals} />
-            <p
-              className="gm-form-note"
-              style={{ marginTop: 12, marginBottom: 0 }}
-            >
-              Giờ hiển thị theo Việt Nam. Ca hoàn tất chỉ tính trạng thái
-              COMPLETED; checkout và buổi đã dạy không tự hoàn tất ca. Đánh giá
-              tính theo ngày gửi.
+            <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
+              Giờ hiển thị theo Việt Nam. Ca hoàn tất chỉ tính trạng thái COMPLETED; checkout và buổi đã dạy không tự hoàn tất ca. Đánh giá tính theo ngày gửi.
             </p>
             <div className="jk-dialog-actions">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setInfoOpen(false)}
-              >
+              <button type="button" className="secondary" onClick={() => setInfoOpen(false)}>
                 Đóng
               </button>
             </div>
           </WorkspaceDialog>
         )}
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || (!list && !error) || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || (!list && !error) || undefined}>
           {!error && (
             <>
               <div className="puzzler-scroll">
@@ -475,22 +334,8 @@ function PerformanceContent() {
                     <p>Chưa có dữ liệu hiệu suất trong kỳ này.</p>
                   </PuzzlerEmpty>
                 )}
-                <table
-                  className="puzzler-table puzzler-rows-56"
-                  aria-label="Hiệu suất theo PT"
-                >
-                  <PuzzlerColGroup
-                    widths={[
-                      "17%",
-                      "16%",
-                      "14%",
-                      "12%",
-                      "13%",
-                      "10%",
-                      "10%",
-                      "8%",
-                    ]}
-                  />
+                <table className="puzzler-table puzzler-rows-56" aria-label="Hiệu suất theo PT">
+                  <PuzzlerColGroup widths={["17%", "16%", "14%", "12%", "13%", "10%", "10%", "8%"]} />
                   <thead>
                     <tr>
                       <th>Huấn luyện viên</th>
@@ -513,11 +358,8 @@ function PerformanceContent() {
                           </small>
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>
-                          <StatusChip tone={trainerStatusTone(row.status)}>
-                            {trainerStatusLabel(row.status)}
-                          </StatusChip>
-                          {(row.summary.dataQuality !== "COMPLETE" ||
-                            row.summary.invalidRecordCount > 0) && (
+                          <StatusChip tone={trainerStatusTone(row.status)}>{trainerStatusLabel(row.status)}</StatusChip>
+                          {(row.summary.dataQuality !== "COMPLETE" || row.summary.invalidRecordCount > 0) && (
                             <>
                               {" "}
                               <StatusChip tone="warn">Cần đối soát</StatusChip>
@@ -526,23 +368,17 @@ function PerformanceContent() {
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>
                           {hours(row.summary.plannedHours)}
-                          <small className="jk-table-date">
-                            Hoàn tất: {hours(row.summary.completedShiftHours)}
-                          </small>
+                          <small className="jk-table-date">Hoàn tất: {hours(row.summary.completedShiftHours)}</small>
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>
                           {hours(row.summary.completedBookingHours)}
-                          <small className="jk-table-date">
-                            {row.summary.completedBookingCount ?? "—"} buổi
-                          </small>
+                          <small className="jk-table-date">{row.summary.completedBookingCount ?? "—"} buổi</small>
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>
                           {hours(row.summary.actualTotalHours)}
-                          {(row.summary.missingCount > 0 ||
-                            row.summary.openCount > 0) && (
+                          {(row.summary.missingCount > 0 || row.summary.openCount > 0) && (
                             <small className="jk-table-date">
-                              Thiếu {row.summary.missingCount} · Mở{" "}
-                              {row.summary.openCount}
+                              Thiếu {row.summary.missingCount} · Mở {row.summary.openCount}
                             </small>
                           )}
                         </td>
@@ -550,12 +386,8 @@ function PerformanceContent() {
                           <Rate value={row.summary} />
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>
-                          {row.summary.averageRating !== null
-                            ? `${row.summary.averageRating.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ★`
-                            : "—"}
-                          <small className="jk-table-date">
-                            {row.summary.reviewCount ?? 0} lượt
-                          </small>
+                          {row.summary.averageRating !== null ? `${row.summary.averageRating.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ★` : "—"}
+                          <small className="jk-table-date">{row.summary.reviewCount ?? 0} lượt</small>
                         </td>
                         <td>
                           {/^[a-f\d]{24}$/i.test(row.id) ? (
@@ -576,11 +408,7 @@ function PerformanceContent() {
                         </td>
                       </tr>
                     ))}
-                    <PuzzlerBlanks
-                      columns={8}
-                      count={(limit ?? 5) - (list?.items.length ?? 0)}
-                      loading={loading || !list}
-                    />
+                    <PuzzlerBlanks columns={8} count={(limit ?? 5) - (list?.items.length ?? 0)} loading={loading || !list} />
                   </tbody>
                 </table>
               </div>
@@ -598,11 +426,7 @@ function PerformanceContent() {
       {selected && (
         <WorkspaceDialog
           wide
-          title={
-            detail
-              ? `Chi tiết hiệu suất · ${detail.trainer.displayName ?? detail.trainer.id}`
-              : "Chi tiết hiệu suất PT"
-          }
+          title={detail ? `Chi tiết hiệu suất · ${detail.trainer.displayName ?? detail.trainer.id}` : "Chi tiết hiệu suất PT"}
           onClose={() => {
             setSelected("");
             setSource(null);
@@ -625,22 +449,19 @@ function PerformanceContent() {
                   <div>
                     <dt>Giờ ca dự kiến</dt>
                     <dd>
-                      {hours(detail.summary.plannedHours)} (
-                      {detail.summary.shiftCount ?? "—"} ca)
+                      {hours(detail.summary.plannedHours)} ({detail.summary.shiftCount ?? "—"} ca)
                     </dd>
                   </div>
                   <div>
                     <dt>Giờ ca hoàn tất</dt>
                     <dd>
-                      {hours(detail.summary.completedShiftHours)} (
-                      {detail.summary.completedShiftCount ?? "—"} ca)
+                      {hours(detail.summary.completedShiftHours)} ({detail.summary.completedShiftCount ?? "—"} ca)
                     </dd>
                   </div>
                   <div>
                     <dt>Thời lượng dạy PT</dt>
                     <dd>
-                      {hours(detail.summary.completedBookingHours)} (
-                      {detail.summary.completedBookingCount ?? "—"} buổi)
+                      {hours(detail.summary.completedBookingHours)} ({detail.summary.completedBookingCount ?? "—"} buổi)
                     </dd>
                   </div>
                   <div>
@@ -656,9 +477,7 @@ function PerformanceContent() {
                   <div>
                     <dt>Đánh giá</dt>
                     <dd>
-                      {detail.summary.averageRating !== null
-                        ? `${detail.summary.averageRating.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ★`
-                        : "—"}{" "}
+                      {detail.summary.averageRating !== null ? `${detail.summary.averageRating.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ★` : "—"}{" "}
                       ({detail.summary.reviewCount ?? 0} lượt)
                     </dd>
                   </div>
@@ -666,147 +485,91 @@ function PerformanceContent() {
                 <QualityBanner value={detail.summary} />
                 {/* US-52: chi tiết là request riêng, ghi rõ thời điểm snapshot. */}
                 <p className="gm-form-note" style={{ marginTop: 10 }}>
-                  Snapshot chi tiết: {time(detail.observedAt)}. Request chi tiết
-                  có thể thấy nguồn mới hơn bảng tổng.
+                  Snapshot chi tiết: {time(detail.observedAt)}. Request chi tiết có thể thấy nguồn mới hơn bảng tổng.
                 </p>
                 <div className="gm-dialog-links" style={{ marginTop: 10 }}>
-                  <Link
-                    to={`/admin/trainers/activity?trainerId=${detail.trainer.id}`}
-                  >
-                    Ca và giờ công
-                  </Link>
-                  <Link
-                    to={`/admin/trainer-reviews?trainerId=${detail.trainer.id}`}
-                  >
-                    Đánh giá PT
-                  </Link>
+                  <Link to={`/admin/trainers/activity?trainerId=${detail.trainer.id}`}>Ca và giờ công</Link>
+                  <Link to={`/admin/trainer-reviews?trainerId=${detail.trainer.id}`}>Đánh giá PT</Link>
                 </div>
-                <div
-                  className="jk-desk-tabs"
-                  role="group"
-                  aria-label="Nhóm nguồn hiệu suất"
-                  style={{ marginTop: 12, marginBottom: 0 }}
-                >
+                <div className="jk-desk-tabs" role="group" aria-label="Nhóm nguồn hiệu suất" style={{ marginTop: 12, marginBottom: 0 }}>
                   {SOURCES.map(({ key, label }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={sourceTab === key}
-                      onClick={() => setSourceTab(key)}
-                    >
+                    <button key={key} type="button" aria-pressed={sourceTab === key} onClick={() => setSourceTab(key)}>
                       {label} ({detail.sourcePages[key].total})
                     </button>
                   ))}
                 </div>
-                {SOURCES.filter((item) => item.key === sourceTab).map(
-                  ({ key, page, label }) => (
-                    <div key={key} className="gm-dialog-table-wrap">
-                      <div className="puzzler-scroll">
-                        <table className="puzzler-table" aria-label={label}>
-                          <PuzzlerColGroup
-                            widths={["22%", "22%", "22%", "24%", "10%"]}
-                          />
-                          <thead>
+                {SOURCES.filter((item) => item.key === sourceTab).map(({ key, page, label }) => (
+                  <div key={key} className="gm-dialog-table-wrap">
+                    <div className="puzzler-scroll">
+                      <table className="puzzler-table" aria-label={label}>
+                        <PuzzlerColGroup widths={["22%", "22%", "22%", "24%", "10%"]} />
+                        <thead>
+                          <tr>
+                            <th>ID / Trạng thái</th>
+                            <th>Thời gian gốc</th>
+                            <th>Giao kỳ</th>
+                            <th>Ghi nhận / Hoàn tất</th>
+                            <th>Thao tác</th>
+                          </tr>
+                        </thead>
+                        <tbody key={pages[page]}>
+                          {detail.sourcePages[key].items.length === 0 ? (
                             <tr>
-                              <th>ID / Trạng thái</th>
-                              <th>Thời gian gốc</th>
-                              <th>Giao kỳ</th>
-                              <th>Ghi nhận / Hoàn tất</th>
-                              <th>Thao tác</th>
+                              <td colSpan={5} style={{ textAlign: "center", color: "#526783" }}>
+                                Không có nguồn trong kỳ.
+                              </td>
                             </tr>
-                          </thead>
-                          <tbody key={pages[page]}>
-                            {detail.sourcePages[key].items.length === 0 ? (
-                              <tr>
-                                <td
-                                  colSpan={5}
-                                  style={{
-                                    textAlign: "center",
-                                    color: "#526783",
-                                  }}
-                                >
-                                  Không có nguồn trong kỳ.
-                                </td>
-                              </tr>
-                            ) : (
-                              <>
-                                {detail.sourcePages[key].items.map((s) => (
-                                  <tr key={s.id}>
-                                    <td>
-                                      <strong>{s.status}</strong>
-                                      {s.rating !== null && ` · ${s.rating}★`}
-                                      <small className="jk-table-date">
-                                        {s.id}
-                                      </small>
-                                    </td>
-                                    {/* US-52: hiện thời lượng gốc và phần giao kỳ (ms) để đối chiếu cách tính. */}
-                                    <td>
-                                      {time(s.startAt)}
-                                      <small className="jk-table-date">
-                                        → {time(s.endAt)} ·{" "}
-                                        {s.rawMilliseconds === null
-                                          ? "Chưa có interval đầy đủ"
-                                          : `${s.rawMilliseconds} ms`}
-                                      </small>
-                                    </td>
-                                    <td>
-                                      {time(s.clippedStartAt)}
-                                      <small className="jk-table-date">
-                                        → {time(s.clippedEndAt)} ·{" "}
-                                        {s.clippedMilliseconds === null
-                                          ? "Chưa có dữ liệu"
-                                          : `${s.clippedMilliseconds} ms`}
-                                      </small>
-                                    </td>
-                                    <td>
-                                      {time(s.recordedAt)}
-                                      <small className="jk-table-date">
-                                        {s.completedAt
-                                          ? `Hoàn tất: ${time(s.completedAt)}`
-                                          : (s.actorId ?? "—")}
-                                      </small>
-                                    </td>
-                                    <td>
-                                      {s.sourceLink ? (
-                                        <button
-                                          type="button"
-                                          className="gm-row-link"
-                                          aria-label={`Xem nguồn ${s.id}`}
-                                          onClick={() => setSource(s)}
-                                        >
-                                          Xem <Icon name="next" />
-                                        </button>
-                                      ) : (
-                                        "—"
-                                      )}
-                                    </td>
-                                  </tr>
-                                ))}
-                                {detail.sourcePages[key].totalPages > 1 && (
-                                  <PuzzlerBlanks
-                                    columns={5}
-                                    count={
-                                      (sources.limit ??
-                                        detail.sourcePages[key].limit ??
-                                        4) -
-                                      detail.sourcePages[key].items.length
-                                    }
-                                  />
-                                )}
-                              </>
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                      {detail.sourcePages[key].totalPages > 1 && (
-                        <Pagination
-                          value={detail.sourcePages[key]}
-                          change={(p) => setPages({ ...pages, [page]: p })}
-                        />
-                      )}
+                          ) : (
+                            <>
+                              {detail.sourcePages[key].items.map((s) => (
+                                <tr key={s.id}>
+                                  <td>
+                                    <strong>{s.status}</strong>
+                                    {s.rating !== null && ` · ${s.rating}★`}
+                                    <small className="jk-table-date">{s.id}</small>
+                                  </td>
+                                  {/* US-52: hiện thời lượng gốc và phần giao kỳ (ms) để đối chiếu cách tính. */}
+                                  <td>
+                                    {time(s.startAt)}
+                                    <small className="jk-table-date">
+                                      → {time(s.endAt)} · {s.rawMilliseconds === null ? "Chưa có interval đầy đủ" : `${s.rawMilliseconds} ms`}
+                                    </small>
+                                  </td>
+                                  <td>
+                                    {time(s.clippedStartAt)}
+                                    <small className="jk-table-date">
+                                      → {time(s.clippedEndAt)} · {s.clippedMilliseconds === null ? "Chưa có dữ liệu" : `${s.clippedMilliseconds} ms`}
+                                    </small>
+                                  </td>
+                                  <td>
+                                    {time(s.recordedAt)}
+                                    <small className="jk-table-date">{s.completedAt ? `Hoàn tất: ${time(s.completedAt)}` : (s.actorId ?? "—")}</small>
+                                  </td>
+                                  <td>
+                                    {s.sourceLink ? (
+                                      <button type="button" className="gm-row-link" aria-label={`Xem nguồn ${s.id}`} onClick={() => setSource(s)}>
+                                        Xem <Icon name="next" />
+                                      </button>
+                                    ) : (
+                                      "—"
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                              {detail.sourcePages[key].totalPages > 1 && (
+                                <PuzzlerBlanks
+                                  columns={5}
+                                  count={(sources.limit ?? detail.sourcePages[key].limit ?? 4) - detail.sourcePages[key].items.length}
+                                />
+                              )}
+                            </>
+                          )}
+                        </tbody>
+                      </table>
                     </div>
-                  ),
-                )}
+                    {detail.sourcePages[key].totalPages > 1 && <Pagination value={detail.sourcePages[key]} change={(p) => setPages({ ...pages, [page]: p })} />}
+                  </div>
+                ))}
               </>
             )}
           </div>
@@ -825,10 +588,7 @@ function PerformanceContent() {
         </WorkspaceDialog>
       )}
       {source && (
-        <WorkspaceDialog
-          title={`Nguồn đối chiếu · ${source.id}`}
-          onClose={() => setSource(null)}
-        >
+        <WorkspaceDialog title={`Nguồn đối chiếu · ${source.id}`} onClose={() => setSource(null)}>
           {sourceState.loading && <p role="status">Đang tải nguồn…</p>}
           {sourceState.error && (
             <p role="alert" className="gm-form-alert">
@@ -837,11 +597,7 @@ function PerformanceContent() {
           )}
           {sourceState.data && <SourceAudit value={sourceState.data} />}
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setSource(null)}
-            >
+            <button type="button" className="secondary" onClick={() => setSource(null)}>
               Đóng
             </button>
           </div>
@@ -851,11 +607,7 @@ function PerformanceContent() {
   );
 }
 // Hiện dữ liệu gốc (chấm công, buổi PT hoặc đánh giá) để đối chiếu với con số báo cáo.
-function SourceAudit({
-  value,
-}: {
-  value: AttendanceSource | BookingSource | AdminReview;
-}) {
+function SourceAudit({ value }: { value: AttendanceSource | BookingSource | AdminReview }) {
   if ("rating" in value)
     return (
       <dl className="gm-facts">
@@ -883,9 +635,7 @@ function SourceAudit({
         </div>
         <div className="gm-facts-wide">
           <dt>Nhận xét</dt>
-          <dd style={{ whiteSpace: "pre-wrap", fontWeight: 500 }}>
-            {value.comment || "Không có nhận xét."}
-          </dd>
+          <dd style={{ whiteSpace: "pre-wrap", fontWeight: 500 }}>{value.comment || "Không có nhận xét."}</dd>
         </div>
       </dl>
     );
@@ -912,9 +662,7 @@ function SourceAudit({
         </dl>
         {value.events.length > 0 && (
           <div style={{ marginTop: 12 }}>
-            <strong style={{ fontSize: 12.5, color: "#142f53" }}>
-              Lịch sử nguồn
-            </strong>
+            <strong style={{ fontSize: 12.5, color: "#142f53" }}>Lịch sử nguồn</strong>
             <ul className="gm-event-list">
               {value.events.map((event, i) => (
                 <li key={event.id ?? i}>
@@ -958,9 +706,7 @@ function SourceAudit({
       </dl>
       {value.events.length > 0 && (
         <div style={{ marginTop: 12 }}>
-          <strong style={{ fontSize: 12.5, color: "#142f53" }}>
-            Lịch sử nguồn
-          </strong>
+          <strong style={{ fontSize: 12.5, color: "#142f53" }}>Lịch sử nguồn</strong>
           <ul className="gm-event-list">
             {value.events.map((event, i) => (
               <li key={i}>

@@ -8,16 +8,9 @@ import { ptBookingsApi, REVIEW_COMMENT_MAX, type CreateReviewInput, type MyPtBoo
 import { formatAsOf, formatDate, formatRange } from './pt-booking-format';
 
 // US-65 spec mục 2 (UI): mỗi mức sao có nhãn chữ, không chỉ con số.
-const RATING_LABELS: Record<number, string> = {
-  1: "Rất tệ",
-  2: "Tệ",
-  3: "Bình thường",
-  4: "Tốt",
-  5: "Rất tốt",
-};
+const RATING_LABELS: Record<number, string> = { 1: "Rất tệ", 2: "Tệ", 3: "Bình thường", 4: "Tốt", 5: "Rất tốt" };
 const RATINGS = [1, 2, 3, 4, 5];
-const ratingText = (rating: number) =>
-  `${rating} sao – ${RATING_LABELS[rating] ?? ""}`;
+const ratingText = (rating: number) => `${rating} sao – ${RATING_LABELS[rating] ?? ""}`;
 // Dãy sao để nhìn (★ đã chọn, ☆ còn lại); aria-hidden vì chữ "N sao – …" bên cạnh đã đọc được cho trình đọc màn hình.
 const Stars = ({ rating }: { rating: number }) => (
   <span className="review-stars" aria-hidden="true">
@@ -26,8 +19,8 @@ const Stars = ({ rating }: { rating: number }) => (
   </span>
 );
 
-const errorMessage = (error: unknown, fallback: string) =>
-  error instanceof ApiError && error.message ? error.message : fallback;
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
+const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // create: mở từ nút "Đánh giá" (buổi ELIGIBLE). view: mở từ nút "Xem đánh giá" (buổi SUBMITTED).
 export type ReviewMode = "create" | "view";
@@ -45,13 +38,7 @@ interface Props {
 
 // Hiển thị một đánh giá đã gửi: chỉ đọc, không có nút Sửa/Xóa hay ô nhập (US-65-TC07).
 // Nhận xét in bằng {} của React nên HTML hiện đúng dạng chữ, không thành thẻ (US-65-TC06).
-function ReviewView({
-  review,
-  onClose,
-}: {
-  review: PtReview;
-  onClose: () => void;
-}) {
+function ReviewView({ review, onClose }: { review: PtReview; onClose: () => void }) {
   // Hàng trên: tiêu đề, sao, nhãn, giờ gửi, nút đóng; hàng dưới: nhận xét.
   return (
     <section className="review-card" aria-labelledby="pt-review-view">
@@ -61,19 +48,11 @@ function ReviewView({
         <p className="review-rating-text">{ratingText(review.rating)}</p>
         {/* US-65-F04: ngày gửi là giờ server lúc gửi, hiển thị theo giờ Việt Nam. */}
         <p className="hint">Gửi lúc {formatAsOf(review.createdAt)}</p>
-        <button
-          type="button"
-          className="secondary review-close"
-          onClick={onClose}
-        >
+        <button type="button" className="secondary review-close" onClick={onClose}>
           <Icon name="close" label="Đóng" />
         </button>
       </div>
-      {review.comment ? (
-        <p className="review-comment">{review.comment}</p>
-      ) : (
-        <p className="hint">(Không có nhận xét)</p>
-      )}
+      {review.comment ? <p className="review-comment">{review.comment}</p> : <p className="hint">(Không có nhận xét)</p>}
     </section>
   );
 }
@@ -81,9 +60,7 @@ function ReviewView({
 // Khung chấm sao và nhận xét cho một buổi PT đã hoàn tất.
 export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
   // Dữ liệu Member đang nhập.
-  const [step, setStep] = useState<Step>(
-    mode === "create" ? "input" : "closed",
-  );
+  const [step, setStep] = useState<Step>(mode === "create" ? "input" : "closed");
   const [rating, setRating] = useState<number | null>(null);
   const [comment, setComment] = useState("");
 
@@ -101,8 +78,7 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
 
   // US-65-F02: nhận xét được kiểm theo độ dài SAU khi bỏ khoảng trắng hai đầu (server kiểm lại).
   const trimmedComment = comment.trim();
-  const canPreview =
-    rating !== null && trimmedComment.length <= REVIEW_COMMENT_MAX;
+  const canPreview = rating !== null && trimmedComment.length <= REVIEW_COMMENT_MAX;
 
   // Tải review đã gửi từ server và hiện trong "Đánh giá của bạn". Trả true nếu server có review.
   // useCallback: hàm chỉ đổi khi đổi buổi (booking.id) hoặc đổi hàm tải lịch, để effect bên dưới khai báo đủ phụ thuộc.
@@ -110,6 +86,7 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
     setLoading(true);
     setError("");
     try {
+      // Hỏi server bản đánh giá đã gửi của buổi này.
       const result = await ptBookingsApi.getOwnReview(booking.id);
       if (result.review) {
         setReview(result.review);
@@ -146,15 +123,10 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
     // US-65-TC02: body CHỈ {rating, comment}; không gửi memberId/trainerId/status/createdAt.
     const input: CreateReviewInput = { rating, comment: trimmedComment };
     const payload = JSON.stringify({ bookingId: booking.id, ...input });
-    if (pendingKey.current?.payload !== payload)
-      pendingKey.current = { payload, key: crypto.randomUUID() };
+    if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
 
     try {
-      const created = await ptBookingsApi.createReview(
-        booking.id,
-        input,
-        pendingKey.current.key,
-      );
+      const created = await ptBookingsApi.createReview(booking.id, input, pendingKey.current.key);
       // Thành công: bỏ key, đóng form, hiện ĐÚNG bản server trả (đã chuẩn hóa), không dùng chữ đang gõ.
       pendingKey.current = null;
       setStep("closed");
@@ -162,11 +134,7 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
       setSuccess("Đã gửi đánh giá.");
       await onReload();
     } catch (sendError) {
-      if (
-        sendError instanceof ApiError &&
-        sendError.status === 409 &&
-        sendError.code === "REVIEW_ALREADY_EXISTS"
-      ) {
+      if (sendError instanceof ApiError && sendError.status === 409 && sendError.code === "REVIEW_ALREADY_EXISTS") {
         // US-65-TC07: buổi đã được đánh giá (ví dụ gửi từ máy khác) → tải và hiện bản đã gửi, không gửi POST khác.
         pendingKey.current = null;
         setStep("closed");
@@ -184,9 +152,7 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
         await onReload();
       } else {
         // US-65-TC11: mất phản hồi hoặc 503 → chưa biết kết quả: giữ bảng xem trước và key, KHÔNG tự gửi lại.
-        setError(
-          `${errorMessage(sendError, "Không gửi được đánh giá.")} Bấm "Xác nhận gửi" để thử lại.`,
-        );
+        setError(`${errorMessage(sendError, "Không gửi được đánh giá.")} Bấm "Xác nhận gửi" để thử lại.`);
       }
     } finally {
       sendingNow.current = false;
@@ -204,8 +170,7 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
             <h4 id="pt-review-form">Đánh giá buổi PT</h4>
             <p>PT: {booking.trainerName}</p>
             <p className="hint">
-              Buổi: {formatRange(booking.startAt, booking.endAt)} ngày{" "}
-              {formatDate(booking.startAt)}
+              Buổi: {formatRange(booking.startAt, booking.endAt)} ngày {formatDate(booking.startAt)}
             </p>
           </div>
 
@@ -215,22 +180,13 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
                 <legend>Số sao</legend>
                 {RATINGS.map((value) => (
                   <label key={value}>
-                    <input
-                      type="radio"
-                      name="pt-review-rating"
-                      checked={rating === value}
-                      onChange={() => setRating(value)}
-                    />{" "}
-                    {ratingText(value)}
+                    <input type="radio" name="pt-review-rating" checked={rating === value} onChange={() => setRating(value)} /> {ratingText(value)}
                   </label>
                 ))}
               </fieldset>
               <label>
                 Nhận xét (không bắt buộc)
-                <textarea
-                  value={comment}
-                  onChange={(event) => setComment(event.target.value)}
-                />
+                <textarea value={comment} onChange={(event) => setComment(event.target.value)} />
               </label>
               {/* Đếm ký tự bên trái, nút bên phải trên cùng một hàng. */}
               <div className="review-actions">
@@ -238,11 +194,7 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
                   {trimmedComment.length}/{REVIEW_COMMENT_MAX} ký tự
                 </p>
                 {/* US-65-TC05: chưa chọn sao hoặc nhận xét quá 1000 ký tự thì khóa nút. */}
-                <button
-                  type="button"
-                  disabled={!canPreview}
-                  onClick={() => setStep("preview")}
-                >
+                <button type="button" disabled={!canPreview} onClick={() => setStep("preview")}>
                   Xem trước
                 </button>
                 <button type="button" className="secondary" onClick={onClose}>
@@ -259,32 +211,17 @@ export function PtReviewPanel({ booking, mode, onReload, onClose }: Props) {
                 <Stars rating={rating} />
                 <p className="review-rating-text">{ratingText(rating)}</p>
               </div>
-              {trimmedComment ? (
-                <p className="review-comment">{trimmedComment}</p>
-              ) : (
-                <p className="hint">(Không có nhận xét)</p>
-              )}
+              {trimmedComment ? <p className="review-comment">{trimmedComment}</p> : <p className="hint">(Không có nhận xét)</p>}
               {/* Cảnh báo bên trái, nút bên phải trên cùng một hàng. */}
               <div className="review-actions">
                 <p className="review-warning">
-                  <strong>
-                    Lưu ý: sau khi gửi bạn không thể sửa hay xóa đánh giá này.
-                  </strong>
+                  <strong>Lưu ý: sau khi gửi bạn không thể sửa hay xóa đánh giá này.</strong>
                 </p>
                 {/* US-65-TC01: đang gửi thì khóa nút để không gửi kép. */}
-                <button
-                  type="button"
-                  disabled={sending}
-                  onClick={() => void submit()}
-                >
+                <button type="button" disabled={sending} onClick={() => void submit()}>
                   Xác nhận gửi
                 </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={sending}
-                  onClick={() => setStep("input")}
-                >
+                <button type="button" className="secondary" disabled={sending} onClick={() => setStep("input")}>
                   Quay lại
                 </button>
               </div>

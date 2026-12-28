@@ -20,10 +20,7 @@ export function FilterBar({
   actions?: ReactNode;
   children: ReactNode;
   // Trả về false nghĩa là dữ liệu lọc chưa hợp lệ: giữ hộp lọc mở để người dùng sửa.
-  onSubmit: (
-    event: FormEvent<HTMLFormElement>,
-    fromDialog: boolean,
-  ) => void | false;
+  onSubmit: (event: FormEvent<HTMLFormElement>, fromDialog: boolean) => void | false;
   onCancel?: () => void;
   onOpen?: () => void;
   disabled?: boolean;
@@ -51,11 +48,7 @@ export function FilterBar({
               <button type="button" className="secondary" onClick={cancel}>
                 Quay lại
               </button>
-              <button
-                type="submit"
-                className="jk-filter-apply"
-                disabled={disabled}
-              >
+              <button type="submit" className="jk-filter-apply" disabled={disabled}>
                 Áp dụng
               </button>
             </div>
@@ -73,12 +66,7 @@ export function FilterBar({
           <div className="jk-filter-search">
             {search}
             {!liveSearch && (
-              <button
-                type="submit"
-                className="secondary"
-                aria-label="Tìm"
-                disabled={disabled}
-              >
+              <button type="submit" className="secondary" aria-label="Tìm" disabled={disabled}>
                 <IconSvg name="search" size={16} />
               </button>
             )}

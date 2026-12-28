@@ -36,20 +36,10 @@ const origin = "http://localhost:5173";
 const databaseName = "gym_management_test_en03_realtime";
 const password = "MậtKhẩuEN-03-123";
 
-type Created = {
-  id: string;
-  eventKey: string;
-  title: string;
-  body: string;
-  createdAt: string;
-};
+type Created = { id: string; eventKey: string; title: string; body: string; createdAt: string };
 type AckResponse = { ok: boolean; error?: { code: string } };
 type SyncItem = Created & { sequence: string };
-type SyncBody = {
-  items: SyncItem[];
-  nextCursor?: string | null;
-  hasMore: boolean;
-};
+type SyncBody = { items: SyncItem[]; nextCursor?: string | null; hasMore: boolean };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -68,12 +58,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     // enableTestCommands=1 để dùng failpoint giả lập DB lỗi lúc kiểm quyền (EN-03-TC12).
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -91,11 +76,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     // Cổng 0: hệ điều hành chọn cổng trống; socket cần server HTTP thật đang lắng nghe.
@@ -111,20 +92,15 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để file nhiều lần đăng nhập không bị 429.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
   afterEach(async () => {
     while (sockets.length) sockets.pop()!.disconnect();
-    await connection
-      .db!.admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await connection.db!.admin().command({ configureFailPoint: "failCommand", mode: "off" });
     jest.restoreAllMocks();
   });
 
@@ -141,89 +117,45 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     const config = app.get(ConfigService);
     return new JwtService({
       secret: config.getOrThrow<string>("jwtAccessSecret"),
-      signOptions: {
-        algorithm: "HS256",
-        issuer: config.getOrThrow<string>("jwtIssuer"),
-        audience: config.getOrThrow<string>("jwtAudience"),
-      },
+      signOptions: { algorithm: "HS256", issuer: config.getOrThrow<string>("jwtIssuer"), audience: config.getOrThrow<string>("jwtAudience") },
     });
   };
   const recipientOf = (notificationId: string, accountId: string) =>
     db()
       .collection("notification_recipients")
-      .findOne({
-        notification_id: new ObjectId(notificationId),
-        account_id: new ObjectId(accountId),
-      });
+      .findOne({ notification_id: new ObjectId(notificationId), account_id: new ObjectId(accountId) });
 
   // ---------- Chuẩn bị: account MEMBER thật, đăng nhập thật qua API US-02 ----------
   let phoneSeq = 0;
-  async function member(): Promise<{
-    accountId: string;
-    phone: string;
-    accessToken: string;
-  }> {
+  async function member(): Promise<{ accountId: string; phone: string; accessToken: string }> {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole("MEMBER", "MEMBER");
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `09170000${String(phoneSeq).padStart(2, "0")}`;
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `EN03 Realtime ${phoneSeq}`,
-      passwordHash,
-    });
-    const login = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
-    return {
-      accountId: account.id.toHexString(),
-      phone,
-      accessToken: login.body.accessToken as string,
-    };
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `EN03 Realtime ${phoneSeq}`, passwordHash });
+    const login = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
+    return { accountId: account.id.toHexString(), phone, accessToken: login.body.accessToken as string };
   }
 
   // Lưu một thông báo (đường thật bước 1) cho danh sách người nhận; chưa dispatch.
-  async function notify(
-    recipients: string[],
-    title = "Gói tập đã được kích hoạt",
-  ) {
+  async function notify(recipients: string[], title = "Gói tập đã được kích hoạt") {
     const eventKey = `SERVICE_SALE_SETTLED:${new ObjectId().toHexString()}`;
     const result = await transactions.run((session) =>
-      notifications.persistBusinessEvent(
-        session,
-        {
-          eventKey,
-          title,
-          body: "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001",
-        },
-        recipients,
-      ),
+      notifications.persistBusinessEvent(session, { eventKey, title, body: "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001" }, recipients),
     );
     return { eventKey, notificationId: result.notificationId };
   }
 
   // ---------- Socket helper ----------
-  type ConnectOptions = {
-    accessToken?: string;
-    origin?: string;
-    query?: Record<string, string>;
-    auth?: Record<string, unknown>;
-  };
+  type ConnectOptions = { accessToken?: string; origin?: string; query?: Record<string, string>; auth?: Record<string, unknown> };
   function openSocket(options: ConnectOptions): Socket {
     const socket = io(`${baseUrl}/notifications`, {
       transports: ["websocket"],
       reconnection: false,
       forceNew: true,
       timeout: 3000,
-      auth:
-        options.auth ??
-        (options.accessToken === undefined
-          ? {}
-          : { accessToken: options.accessToken }),
+      auth: options.auth ?? (options.accessToken === undefined ? {} : { accessToken: options.accessToken }),
       query: options.query,
       extraHeaders: { Origin: options.origin ?? origin },
     });
@@ -239,14 +171,10 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     });
   }
 
-  async function connected(
-    accessToken: string,
-  ): Promise<{ socket: Socket; received: Created[] }> {
+  async function connected(accessToken: string): Promise<{ socket: Socket; received: Created[] }> {
     const socket = openSocket({ accessToken });
     const received: Created[] = [];
-    socket.on("notification.created", (payload: Created) =>
-      received.push(payload),
-    );
+    socket.on("notification.created", (payload: Created) => received.push(payload));
     expect(await connectResult(socket)).toBe("connected");
     return { socket, received };
   }
@@ -262,14 +190,9 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     });
   }
 
-  async function ack(
-    socket: Socket,
-    notificationId: unknown,
-  ): Promise<AckResponse | "no-response"> {
+  async function ack(socket: Socket, notificationId: unknown): Promise<AckResponse | "no-response"> {
     try {
-      return (await socket
-        .timeout(2000)
-        .emitWithAck("notification.ack", { notificationId })) as AckResponse;
+      return (await socket.timeout(2000).emitWithAck("notification.ack", { notificationId })) as AckResponse;
     } catch {
       return "no-response";
     }
@@ -281,14 +204,8 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     await wait(500);
   }
 
-  function sync(
-    accessToken: string | undefined,
-    query: Record<string, string> = {},
-  ) {
-    const call = request(app.getHttpServer())
-      .get("/api/notifications/sync")
-      .query(query)
-      .set("Origin", origin);
+  function sync(accessToken: string | undefined, query: Record<string, string> = {}) {
+    const call = request(app.getHttpServer()).get("/api/notifications/sync").query(query).set("Origin", origin);
     if (accessToken) call.set("Authorization", `Bearer ${accessToken}`);
     return call;
   }
@@ -297,9 +214,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
   describe("EN-03-TC09: handshake token sai/hết hạn hoặc Origin sai thì từ chối kết nối", () => {
     it("EN-03-TC09: token hợp lệ và Origin đúng thì kết nối được (đối chứng)", async () => {
       const a = await member();
-      expect(
-        await connectResult(openSocket({ accessToken: a.accessToken })),
-      ).toBe("connected");
+      expect(await connectResult(openSocket({ accessToken: a.accessToken }))).toBe("connected");
     });
 
     it("EN-03-TC09: không có token thì bị từ chối", async () => {
@@ -307,9 +222,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     });
 
     it("EN-03-TC09: token sai (chuỗi bất kỳ) thì bị từ chối", async () => {
-      expect(
-        await connectResult(openSocket({ accessToken: "khong-phai-jwt" })),
-      ).toBe("rejected");
+      expect(await connectResult(openSocket({ accessToken: "khong-phai-jwt" }))).toBe("rejected");
     });
 
     it("EN-03-TC09: token hết hạn thì bị từ chối", async () => {
@@ -318,48 +231,25 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const claims = jwt.decode(a.accessToken) as Record<string, unknown>;
       const now = Math.floor(Date.now() / 1000);
       // Ký lại đúng secret/issuer/audience của ứng dụng nhưng exp đã qua.
-      const expired = await jwt.signAsync({
-        sub: claims.sub,
-        sid: claims.sid,
-        av: claims.av,
-        iat: now - 120,
-        exp: now - 60,
-      });
-      expect(await connectResult(openSocket({ accessToken: expired }))).toBe(
-        "rejected",
-      );
+      const expired = await jwt.signAsync({ sub: claims.sub, sid: claims.sid, av: claims.av, iat: now - 120, exp: now - 60 });
+      expect(await connectResult(openSocket({ accessToken: expired }))).toBe("rejected");
     });
 
     it("EN-03-TC09: token đặt trên query URL (không có auth.accessToken) thì bị từ chối", async () => {
       const a = await member();
-      expect(
-        await connectResult(
-          openSocket({
-            query: { accessToken: a.accessToken, token: a.accessToken },
-          }),
-        ),
-      ).toBe("rejected");
+      expect(await connectResult(openSocket({ query: { accessToken: a.accessToken, token: a.accessToken } }))).toBe("rejected");
     });
 
     it("EN-03-TC09: Origin không thuộc allowlist thì bị từ chối dù token hợp lệ", async () => {
       const a = await member();
-      expect(
-        await connectResult(
-          openSocket({
-            accessToken: a.accessToken,
-            origin: "http://evil.example",
-          }),
-        ),
-      ).toBe("rejected");
+      expect(await connectResult(openSocket({ accessToken: a.accessToken, origin: "http://evil.example" }))).toBe("rejected");
     });
 
     it("EN-03-TC09: socket bị từ chối không nhận được nội dung thông báo nào", async () => {
       const a = await member();
       const rejected = openSocket({ accessToken: "khong-phai-jwt" });
       const received: Created[] = [];
-      rejected.on("notification.created", (payload: Created) =>
-        received.push(payload),
-      );
+      rejected.on("notification.created", (payload: Created) => received.push(payload));
       await connectResult(rejected);
       await notify([a.accountId]);
 
@@ -379,21 +269,9 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       await dispatchAndSettle();
 
       expect(received).toHaveLength(1);
-      expect(Object.keys(received[0]).sort()).toEqual([
-        "body",
-        "createdAt",
-        "eventKey",
-        "id",
-        "title",
-      ]);
-      expect(received[0]).toMatchObject({
-        id: notificationId,
-        eventKey,
-        title: "Gói tập đã được kích hoạt",
-      });
-      expect(new Date(received[0].createdAt).toISOString()).toBe(
-        received[0].createdAt,
-      );
+      expect(Object.keys(received[0]).sort()).toEqual(["body", "createdAt", "eventKey", "id", "title"]);
+      expect(received[0]).toMatchObject({ id: notificationId, eventKey, title: "Gói tập đã được kích hoạt" });
+      expect(new Date(received[0].createdAt).toISOString()).toBe(received[0].createdAt);
     });
 
     it("EN-03-TC11: account khác (không phải recipient) đang online không nhận được", async () => {
@@ -413,10 +291,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const a = await member();
       const b = await member();
       const socketB = await connected(b.accessToken);
-      socketB.socket.emit("join", {
-        accountId: a.accountId,
-        room: a.accountId,
-      });
+      socketB.socket.emit("join", { accountId: a.accountId, room: a.accountId });
       socketB.socket.emit("subscribe", { accountId: a.accountId });
       await wait(200);
       await notify([a.accountId]);
@@ -429,13 +304,9 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     it("EN-03-TC11: handshake gửi kèm accountId của người khác thì server bỏ qua, chỉ dùng principal từ token", async () => {
       const a = await member();
       const b = await member();
-      const socket = openSocket({
-        auth: { accessToken: b.accessToken, accountId: a.accountId },
-      });
+      const socket = openSocket({ auth: { accessToken: b.accessToken, accountId: a.accountId } });
       const received: Created[] = [];
-      socket.on("notification.created", (payload: Created) =>
-        received.push(payload),
-      );
+      socket.on("notification.created", (payload: Created) => received.push(payload));
       // Token của B hợp lệ nên vẫn kết nối được; chỉ là accountId tự khai bị bỏ qua.
       expect(await connectResult(socket)).toBe("connected");
       await notify([a.accountId]);
@@ -469,12 +340,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     it("EN-03-TC10: logout (thu hồi phiên) sau handshake thì không nhận nội dung và bị ngắt", async () => {
       const a = await member();
       const { socket, received } = await connected(a.accessToken);
-      await request(app.getHttpServer())
-        .post("/api/auth/logout")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${a.accessToken}`)
-        .send({})
-        .expect(204);
+      await request(app.getHttpServer()).post("/api/auth/logout").set("Origin", origin).set("Authorization", `Bearer ${a.accessToken}`).send({}).expect(204);
       await notify([a.accountId]);
 
       await expectEmitBlocked(socket, received);
@@ -485,10 +351,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const { socket, received } = await connected(a.accessToken);
       await db()
         .collection("accounts")
-        .updateOne(
-          { _id: new ObjectId(a.accountId) },
-          { $set: { status: "LOCKED" } },
-        );
+        .updateOne({ _id: new ObjectId(a.accountId) }, { $set: { status: "LOCKED" } });
       await notify([a.accountId]);
 
       await expectEmitBlocked(socket, received);
@@ -500,10 +363,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const staff = await app.get(UsersRepository).ensureRole("STAFF", "STAFF");
       await db()
         .collection("accounts")
-        .updateOne(
-          { _id: new ObjectId(a.accountId) },
-          { $set: { role_id: staff.id } },
-        );
+        .updateOne({ _id: new ObjectId(a.accountId) }, { $set: { role_id: staff.id } });
       await notify([a.accountId]);
 
       await expectEmitBlocked(socket, received);
@@ -514,13 +374,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const jwt = authJwt();
       const claims = jwt.decode(a.accessToken) as Record<string, unknown>;
       const now = Math.floor(Date.now() / 1000);
-      const shortLived = await jwt.signAsync({
-        sub: claims.sub,
-        sid: claims.sid,
-        av: claims.av,
-        iat: now,
-        exp: now + 2,
-      });
+      const shortLived = await jwt.signAsync({ sub: claims.sub, sid: claims.sid, av: claims.av, iat: now, exp: now + 2 });
       const { socket, received } = await connected(shortLived);
       await wait(3000);
       await notify([a.accountId]);
@@ -532,19 +386,12 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const a = await member();
       const { socket } = await connected(a.accessToken);
       const { notificationId } = await notify([a.accountId]);
-      await request(app.getHttpServer())
-        .post("/api/auth/logout")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${a.accessToken}`)
-        .send({})
-        .expect(204);
+      await request(app.getHttpServer()).post("/api/auth/logout").set("Origin", origin).set("Authorization", `Bearer ${a.accessToken}`).send({}).expect(204);
 
       const response = await ack(socket, notificationId);
 
       expect(response === "no-response" || response.ok === false).toBe(true);
-      expect(
-        (await recipientOf(notificationId, a.accountId))!.delivered_at ?? null,
-      ).toBeNull();
+      expect((await recipientOf(notificationId, a.accountId))!.delivered_at ?? null).toBeNull();
       expect(await disconnected(socket)).toBe(true);
     });
   });
@@ -558,9 +405,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
 
       expect(await ack(socket, notificationId)).toEqual({ ok: true });
 
-      expect(
-        (await recipientOf(notificationId, a.accountId))!.delivered_at,
-      ).toBeInstanceOf(Date);
+      expect((await recipientOf(notificationId, a.accountId))!.delivered_at).toBeInstanceOf(Date);
     });
 
     it("EN-03-TC13: ack nhiều lần thì delivered_at chỉ ghi lần đầu, giữ nguyên giá trị; read_at không đổi", async () => {
@@ -569,8 +414,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const { notificationId } = await notify([a.accountId]);
 
       await ack(socket, notificationId);
-      const first = (await recipientOf(notificationId, a.accountId))!
-        .delivered_at as Date;
+      const first = (await recipientOf(notificationId, a.accountId))!.delivered_at as Date;
       await wait(50);
       expect(await ack(socket, notificationId)).toEqual({ ok: true });
       await ack(socket, notificationId);
@@ -586,14 +430,9 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const socketB = await connected(b.accessToken);
       const { notificationId } = await notify([a.accountId]);
 
-      expect(await ack(socketB.socket, notificationId)).toEqual({
-        ok: false,
-        error: expect.objectContaining({ code: "NOT_FOUND" }),
-      });
+      expect(await ack(socketB.socket, notificationId)).toEqual({ ok: false, error: expect.objectContaining({ code: "NOT_FOUND" }) });
 
-      expect(
-        (await recipientOf(notificationId, a.accountId))!.delivered_at ?? null,
-      ).toBeNull();
+      expect((await recipientOf(notificationId, a.accountId))!.delivered_at ?? null).toBeNull();
       expect(
         await db()
           .collection("notification_recipients")
@@ -605,20 +444,14 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const a = await member();
       const { socket } = await connected(a.accessToken);
 
-      expect(await ack(socket, new ObjectId().toHexString())).toEqual({
-        ok: false,
-        error: expect.objectContaining({ code: "NOT_FOUND" }),
-      });
+      expect(await ack(socket, new ObjectId().toHexString())).toEqual({ ok: false, error: expect.objectContaining({ code: "NOT_FOUND" }) });
     });
 
     it("EN-03-TC11: ack notificationId sai định dạng thì VALIDATION_ERROR", async () => {
       const a = await member();
       const { socket } = await connected(a.accessToken);
 
-      expect(await ack(socket, "khong-phai-id")).toEqual({
-        ok: false,
-        error: expect.objectContaining({ code: "VALIDATION_ERROR" }),
-      });
+      expect(await ack(socket, "khong-phai-id")).toEqual({ ok: false, error: expect.objectContaining({ code: "VALIDATION_ERROR" }) });
     });
   });
 
@@ -635,12 +468,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       .command({
         configureFailPoint: "failCommand",
         mode: "alwaysOn",
-        data: {
-          failCommands: ["find"],
-          namespace: `${databaseName}.auth_sessions`,
-          errorCode: 1,
-          errmsg: "Giả lập DB lỗi EN-03-TC12",
-        },
+        data: { failCommands: ["find"], namespace: `${databaseName}.auth_sessions`, errorCode: 1, errmsg: "Giả lập DB lỗi EN-03-TC12" },
       });
 
     await dispatchAndSettle();
@@ -660,11 +488,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     const recipient = await recipientOf(notificationId, a.accountId);
     expect(recipient!.delivered_at ?? null).toBeNull();
     expect(recipient!.read_at ?? null).toBeNull();
-    expect(
-      (await db()
-        .collection("notification_outbox")
-        .findOne({ event_key: eventKey }))!.status,
-    ).toBe("DONE");
+    expect((await db().collection("notification_outbox").findOne({ event_key: eventKey }))!.status).toBe("DONE");
   });
 
   // ---------- EN-03-TC07, EN-03-TC11: REST sync ----------
@@ -679,14 +503,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const body = response.body as SyncBody;
       expect(body.hasMore).toBe(false);
       expect(body.items).toHaveLength(1);
-      expect(Object.keys(body.items[0]).sort()).toEqual([
-        "body",
-        "createdAt",
-        "eventKey",
-        "id",
-        "sequence",
-        "title",
-      ]);
+      expect(Object.keys(body.items[0]).sort()).toEqual(["body", "createdAt", "eventKey", "id", "sequence", "title"]);
       expect(body.items[0]).toMatchObject({ id: notificationId, eventKey });
       expect(body.items[0].sequence).toMatch(/^\d+$/);
     });
@@ -694,45 +511,28 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
     it("EN-03-TC07: sync trả theo sequence tăng dần và phân trang bằng cursor không bỏ sót, không trùng", async () => {
       const a = await member();
       const ids: string[] = [];
-      for (let index = 0; index < 3; index += 1)
-        ids.push(
-          (await notify([a.accountId], `Thông báo ${index}`)).notificationId,
-        );
+      for (let index = 0; index < 3; index += 1) ids.push((await notify([a.accountId], `Thông báo ${index}`)).notificationId);
 
-      const page1 = (await sync(a.accessToken, { limit: "2" }).expect(200))
-        .body as SyncBody;
+      const page1 = (await sync(a.accessToken, { limit: "2" }).expect(200)).body as SyncBody;
       expect(page1.items.map((item) => item.id)).toEqual(ids.slice(0, 2));
-      expect(BigInt(page1.items[1].sequence)).toBeGreaterThan(
-        BigInt(page1.items[0].sequence),
-      );
+      expect(BigInt(page1.items[1].sequence)).toBeGreaterThan(BigInt(page1.items[0].sequence));
       expect(page1.hasMore).toBe(true);
       expect(typeof page1.nextCursor).toBe("string");
 
-      const page2 = (
-        await sync(a.accessToken, {
-          limit: "2",
-          cursor: page1.nextCursor!,
-        }).expect(200)
-      ).body as SyncBody;
+      const page2 = (await sync(a.accessToken, { limit: "2", cursor: page1.nextCursor! }).expect(200)).body as SyncBody;
       expect(page2.items.map((item) => item.id)).toEqual(ids.slice(2));
       expect(page2.hasMore).toBe(false);
       // Hết dữ liệu vẫn trả cursor của item cuối để client đồng bộ tiếp sau reconnect.
       expect(typeof page2.nextCursor).toBe("string");
 
-      const empty = (
-        await sync(a.accessToken, { cursor: page2.nextCursor! }).expect(200)
-      ).body as SyncBody;
+      const empty = (await sync(a.accessToken, { cursor: page2.nextCursor! }).expect(200)).body as SyncBody;
       expect(empty.items).toEqual([]);
       expect(empty.hasMore).toBe(false);
 
       // Thông báo commit muộn hơn vẫn lấy được từ cursor cũ, không bị bỏ sót.
       const later = await notify([a.accountId], "Thông báo commit muộn");
-      const resumed = (
-        await sync(a.accessToken, { cursor: page2.nextCursor! }).expect(200)
-      ).body as SyncBody;
-      expect(resumed.items.map((item) => item.id)).toEqual([
-        later.notificationId,
-      ]);
+      const resumed = (await sync(a.accessToken, { cursor: page2.nextCursor! }).expect(200)).body as SyncBody;
+      expect(resumed.items.map((item) => item.id)).toEqual([later.notificationId]);
     });
 
     it("EN-03-TC07: không truyền limit thì mặc định tối đa 50 item", async () => {
@@ -762,36 +562,23 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       await notify([a.accountId]);
       await notify([a.accountId]);
       const mine = await notify([b.accountId]);
-      const cursorOfA = (
-        (await sync(a.accessToken, { limit: "1" }).expect(200)).body as SyncBody
-      ).nextCursor!;
+      const cursorOfA = ((await sync(a.accessToken, { limit: "1" }).expect(200)).body as SyncBody).nextCursor!;
 
-      const body = (
-        await sync(b.accessToken, { cursor: cursorOfA }).expect(200)
-      ).body as SyncBody;
+      const body = (await sync(b.accessToken, { cursor: cursorOfA }).expect(200)).body as SyncBody;
 
       expect(body.items.map((item) => item.id)).toEqual([mine.notificationId]);
     });
 
     it("EN-03-TC11: không có token thì 401 theo định dạng lỗi chung", async () => {
       const response = await sync(undefined).expect(401);
-      expect(response.body).toMatchObject({
-        error: { code: expect.any(String), message: expect.any(String) },
-        requestId: expect.any(String),
-      });
+      expect(response.body).toMatchObject({ error: { code: expect.any(String), message: expect.any(String) }, requestId: expect.any(String) });
     });
 
-    it.each(["0", "101", "abc", "-1", "1.5"])(
-      "EN-03-TC11: limit=%s ngoài khoảng 1–100 hoặc sai định dạng thì 400",
-      async (limit) => {
-        const a = await member();
-        const response = await sync(a.accessToken, { limit }).expect(400);
-        expect(response.body).toMatchObject({
-          error: { code: expect.any(String) },
-          requestId: expect.any(String),
-        });
-      },
-    );
+    it.each(["0", "101", "abc", "-1", "1.5"])("EN-03-TC11: limit=%s ngoài khoảng 1–100 hoặc sai định dạng thì 400", async (limit) => {
+      const a = await member();
+      const response = await sync(a.accessToken, { limit }).expect(400);
+      expect(response.body).toMatchObject({ error: { code: expect.any(String) }, requestId: expect.any(String) });
+    });
 
     it("EN-03-TC11: limit biên 1 và 100 hợp lệ", async () => {
       const a = await member();
@@ -803,17 +590,12 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const a = await member();
       await notify([a.accountId]);
       await notify([a.accountId]);
-      const cursor = (
-        (await sync(a.accessToken, { limit: "1" }).expect(200)).body as SyncBody
-      ).nextCursor!;
-      const tampered =
-        cursor.slice(0, -2) + (cursor.endsWith("AA") ? "BB" : "AA");
+      const cursor = ((await sync(a.accessToken, { limit: "1" }).expect(200)).body as SyncBody).nextCursor!;
+      const tampered = cursor.slice(0, -2) + (cursor.endsWith("AA") ? "BB" : "AA");
 
       for (const bad of [tampered, "rac", '{"sequence":"0"}']) {
         const response = await sync(a.accessToken, { cursor: bad }).expect(400);
-        expect(JSON.stringify(response.body)).not.toMatch(
-          /Mongo|E11000|stack/i,
-        );
+        expect(JSON.stringify(response.body)).not.toMatch(/Mongo|E11000|stack/i);
       }
     });
   });
@@ -822,35 +604,22 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
   // Bước 4: "Test commit/rollback, worker crash, offline replay và thu hồi quyền sau handshake".
   // Crash được giả lập bằng cách đưa outbox về đúng trạng thái DB mà worker chết để lại (giống test bước 2).
   describe("EN-03 bước 4: nối đầu–cuối worker, socket và REST sync", () => {
-    const outboxOf = (eventKey: string) =>
-      db().collection("notification_outbox").findOne({ event_key: eventKey });
+    const outboxOf = (eventKey: string) => db().collection("notification_outbox").findOne({ event_key: eventKey });
     const setOutbox = (eventKey: string, fields: Record<string, unknown>) =>
-      db()
-        .collection("notification_outbox")
-        .updateOne({ event_key: eventKey }, { $set: fields });
-    const syncIds = async (accessToken: string) =>
-      ((await sync(accessToken).expect(200)).body as SyncBody).items.map(
-        (entry) => entry.id,
-      );
+      db().collection("notification_outbox").updateOne({ event_key: eventKey }, { $set: fields });
+    const syncIds = async (accessToken: string) => ((await sync(accessToken).expect(200)).body as SyncBody).items.map((entry) => entry.id);
 
     // "Lệnh thanh toán giả": payment và thông báo trong CÙNG transaction (như test bước 1).
     async function settle(recipients: string[], failAfterPersist = false) {
       const eventKey = `SERVICE_SALE_SETTLED:${new ObjectId().toHexString()}`;
       const result = await transactions.run(async (session) => {
-        await db()
-          .collection("payments")
-          .insertOne({ event_key: eventKey, amount: "500000" }, { session });
+        await db().collection("payments").insertOne({ event_key: eventKey, amount: "500000" }, { session });
         const persisted = await notifications.persistBusinessEvent(
           session,
-          {
-            eventKey,
-            title: "Gói tập đã được kích hoạt",
-            body: "Gói Gym 1 tháng, mã giao dịch GD0002",
-          },
+          { eventKey, title: "Gói tập đã được kích hoạt", body: "Gói Gym 1 tháng, mã giao dịch GD0002" },
           recipients,
         );
-        if (failAfterPersist)
-          throw new Error("Lỗi nghiệp vụ giả lập sau khi lưu thông báo");
+        if (failAfterPersist) throw new Error("Lỗi nghiệp vụ giả lập sau khi lưu thông báo");
         return persisted;
       });
       return { eventKey, notificationId: result.notificationId };
@@ -866,9 +635,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       expect(received).toEqual([]);
       expect(await syncIds(a.accessToken)).toEqual([]);
       expect(await db().collection("payments").countDocuments()).toBe(0);
-      expect(
-        await db().collection("notification_outbox").countDocuments(),
-      ).toBe(0);
+      expect(await db().collection("notification_outbox").countDocuments()).toBe(0);
     });
 
     it("EN-03-TC01: transaction commit thì người nhận đang online nhận đúng thông báo đó và sync cũng thấy", async () => {
@@ -887,11 +654,7 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const a = await member();
       const { received } = await connected(a.accessToken);
       const { notificationId, eventKey } = await settle([a.accountId]);
-      await setOutbox(eventKey, {
-        status: "PROCESSING",
-        lease_owner: "worker-da-crash",
-        lease_until: new Date(Date.now() + 30000),
-      });
+      await setOutbox(eventKey, { status: "PROCESSING", lease_owner: "worker-da-crash", lease_until: new Date(Date.now() + 30000) });
 
       await dispatchAndSettle();
       expect(received).toEqual([]);
@@ -913,27 +676,15 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
         .collection("notification_outbox")
         .updateOne(
           { event_key: eventKey },
-          {
-            $set: {
-              status: "PROCESSING",
-              lease_owner: "worker-da-crash",
-              lease_until: new Date(Date.now() - 1000),
-            },
-            $unset: { completed_at: "" },
-          },
+          { $set: { status: "PROCESSING", lease_owner: "worker-da-crash", lease_until: new Date(Date.now() - 1000) }, $unset: { completed_at: "" } },
         );
 
       await dispatchAndSettle();
 
-      expect(received.map((entry) => entry.id)).toEqual([
-        notificationId,
-        notificationId,
-      ]);
+      expect(received.map((entry) => entry.id)).toEqual([notificationId, notificationId]);
       expect(received[1]).toEqual(received[0]);
       expect(await db().collection("notifications").countDocuments()).toBe(1);
-      expect(
-        await db().collection("notification_recipients").countDocuments(),
-      ).toBe(1);
+      expect(await db().collection("notification_recipients").countDocuments()).toBe(1);
       expect((await outboxOf(eventKey))!.status).toBe("DONE");
     });
 
@@ -948,20 +699,13 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
 
       expect(await syncIds(a.accessToken)).toEqual([notificationId]);
       expect(await ack(socket, notificationId)).toEqual({ ok: true });
-      expect(
-        (await recipientOf(notificationId, a.accountId))!.delivered_at,
-      ).toBeInstanceOf(Date);
+      expect((await recipientOf(notificationId, a.accountId))!.delivered_at).toBeInstanceOf(Date);
     });
 
     it("EN-03-TC10: logout sau handshake thì socket cũ không thấy nội dung; đăng nhập lại thì sync vẫn lấy được (không mất thông báo)", async () => {
       const a = await member();
       const { socket, received } = await connected(a.accessToken);
-      await request(app.getHttpServer())
-        .post("/api/auth/logout")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${a.accessToken}`)
-        .send({})
-        .expect(204);
+      await request(app.getHttpServer()).post("/api/auth/logout").set("Origin", origin).set("Authorization", `Bearer ${a.accessToken}`).send({}).expect(204);
       const { notificationId } = await settle([a.accountId]);
 
       await dispatchAndSettle();
@@ -969,14 +713,8 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       expect(await disconnected(socket)).toBe(true);
       await sync(a.accessToken).expect(401);
 
-      const relogin = await request(app.getHttpServer())
-        .post("/api/auth/login")
-        .set("Origin", origin)
-        .send({ phone: a.phone, password })
-        .expect(200);
-      expect(await syncIds(relogin.body.accessToken as string)).toEqual([
-        notificationId,
-      ]);
+      const relogin = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone: a.phone, password }).expect(200);
+      expect(await syncIds(relogin.body.accessToken as string)).toEqual([notificationId]);
     });
 
     it("EN-03-TC12: DB lỗi lúc kiểm quyền trước emit thì không phát; DB hồi phục thì sync vẫn khôi phục được thông báo", async () => {
@@ -989,19 +727,13 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
           configureFailPoint: "failCommand",
           mode: "alwaysOn",
           // Mã 1 (InternalError), không dùng 91: xem giải thích ở test EN-03-TC12 phía trên.
-          data: {
-            failCommands: ["find"],
-            errorCode: 1,
-            namespace: `${databaseName}.auth_sessions`,
-          },
+          data: { failCommands: ["find"], errorCode: 1, namespace: `${databaseName}.auth_sessions` },
         });
 
       await dispatchAndSettle();
       expect(received).toEqual([]);
 
-      await db()
-        .admin()
-        .command({ configureFailPoint: "failCommand", mode: "off" });
+      await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
       expect(await syncIds(a.accessToken)).toEqual([notificationId]);
     });
 
@@ -1010,19 +742,13 @@ describe("EN-03 bước 3: gateway /notifications và REST sync chỉ phục v�
       const { received } = await connected(a.accessToken);
       const { notificationId, eventKey } = await settle([a.accountId]);
       const dispatcher = app.get(NotificationDispatcher);
-      const failing = jest
-        .spyOn(dispatcher, "dispatch")
-        .mockRejectedValueOnce(new Error("socket hỏng giả lập"));
+      const failing = jest.spyOn(dispatcher, "dispatch").mockRejectedValueOnce(new Error("socket hỏng giả lập"));
 
       await dispatchAndSettle();
 
       expect(failing).toHaveBeenCalledTimes(1);
       expect(received).toEqual([]);
-      expect(
-        await db()
-          .collection("payments")
-          .countDocuments({ event_key: eventKey }),
-      ).toBe(1);
+      expect(await db().collection("payments").countDocuments({ event_key: eventKey })).toBe(1);
       expect(await syncIds(a.accessToken)).toEqual([notificationId]);
       const job = await outboxOf(eventKey);
       expect(job!.status).toBe("READY");

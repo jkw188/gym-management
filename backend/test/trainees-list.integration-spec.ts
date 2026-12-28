@@ -29,30 +29,12 @@ const origin = "http://localhost:5173";
 const databaseName = "gym_management_test_us30_list";
 const password = "MậtKhẩuUS-30-123";
 const base = "/api/me/trainees";
-const ITEM_FIELDS = [
-  "fullName",
-  "hasUpcoming",
-  "lastCompletedAt",
-  "memberCode",
-  "memberId",
-  "nextBookingAt",
-  "relatedBookingCount",
-];
+const ITEM_FIELDS = ["fullName", "hasUpcoming", "lastCompletedAt", "memberCode", "memberId", "nextBookingAt", "relatedBookingCount"];
 
 type Auth = { accessToken: string };
 type Pt = Auth & { trainerId: ObjectId };
-type Trainee = {
-  memberId: ObjectId;
-  membershipId: ObjectId;
-  memberCode: string;
-  fullName: string;
-};
-type Item = Record<string, unknown> & {
-  memberId: string;
-  fullName: string;
-  relatedBookingCount: number;
-  hasUpcoming: boolean;
-};
+type Trainee = { memberId: ObjectId; membershipId: ObjectId; memberCode: string; fullName: string };
+type Item = Record<string, unknown> & { memberId: string; fullName: string; relatedBookingCount: number; hasUpcoming: boolean };
 
 describe("US-30 bước 1: danh sách học viên của PT", () => {
   let mongo: MongoMemoryReplSet;
@@ -61,10 +43,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -82,30 +61,21 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
@@ -123,39 +93,23 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
   // ---------- Thời gian theo lịch Việt Nam ----------
   const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
   // Ngày VN (YYYY-MM-DD) cách hôm nay `days` ngày (âm = quá khứ).
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-  const at = (days: number, hhmm = "08:00") =>
-    new Date(`${vnDay(days)}T${hhmm}:00+07:00`);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const at = (days: number, hhmm = "08:00") => new Date(`${vnDay(days)}T${hhmm}:00+07:00`);
 
   // ---------- Tài khoản ----------
   let phoneSeq = 0;
-  async function account(
-    roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN",
-    fullName: string,
-  ) {
+  async function account(roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN", fullName: string) {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0913000${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: created.id, phone };
   }
 
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -164,25 +118,24 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
     const owner = await account("TRAINER", name);
     const trainerId = new ObjectId();
     const now = new Date();
-    await db().collection("trainers").insertOne({
-      _id: trainerId,
-      id: trainerId,
-      account_id: owner.accountId,
-      specialty: "The hinh",
-      status: "ACTIVE",
-      version: 0,
-      created_at: now,
-      updated_at: now,
-    });
+    await db()
+      .collection("trainers")
+      .insertOne({
+        _id: trainerId,
+        id: trainerId,
+        account_id: owner.accountId,
+        specialty: "The hinh",
+        status: "ACTIVE",
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      });
     return { trainerId, accessToken: await loginAs(owner.phone) };
   }
 
   // Hồ sơ hội viên mẫu (khuôn US-09) + một gói PT ACTIVE (thay US-14/22). Hội viên không cần tài khoản để là học viên.
   let memberSeq = 0;
-  async function trainee(
-    fullName: string,
-    memberCode?: string,
-  ): Promise<Trainee> {
+  async function trainee(fullName: string, memberCode?: string): Promise<Trainee> {
     memberSeq += 1;
     const memberId = new ObjectId();
     const code = memberCode ?? `HV30-${String(memberSeq).padStart(4, "0")}`;
@@ -261,23 +214,12 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
         policy_snapshot: "Gia niem yet, 60 ngay",
         created_at: now,
       });
-    await db().collection("memberships").insertOne({
-      _id: membershipId,
-      id: membershipId,
-      service_sale_id: saleId,
-      status: "ACTIVE",
-      sessions_used: used,
-    });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: used });
     return membershipId;
   }
 
   // Buổi PT mẫu (thay US-28): khuôn mục 4.2.13 + phần US-28 bổ sung (member_id, snapshot, version).
-  async function insertBooking(
-    member: Trainee,
-    trainerId: ObjectId,
-    start: Date,
-    status: "BOOKED" | "COMPLETED" | "CANCELLED" = "BOOKED",
-  ) {
+  async function insertBooking(member: Trainee, trainerId: ObjectId, start: Date, status: "BOOKED" | "COMPLETED" | "CANCELLED" = "BOOKED") {
     const id = new ObjectId();
     const end = new Date(start.getTime() + 60 * 60 * 1000);
     const doc: Record<string, unknown> = {
@@ -299,27 +241,16 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       updated_at: new Date(),
     };
     if (status === "COMPLETED") doc.completed_at = end;
-    if (status === "CANCELLED")
-      Object.assign(doc, {
-        cancelled_at: new Date(),
-        cancelled_by: new ObjectId(),
-        cancelled_reason: "Hoc vien ban viec",
-      });
+    if (status === "CANCELLED") Object.assign(doc, { cancelled_at: new Date(), cancelled_by: new ObjectId(), cancelled_reason: "Hoc vien ban viec" });
     await db().collection("pt_bookings").insertOne(doc);
     return id;
   }
 
   function list(user: Auth, query: Record<string, string | number> = {}) {
-    return http()
-      .get(base)
-      .query(query)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${user.accessToken}`);
+    return http().get(base).query(query).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`);
   }
-  const memberIds = (body: { items: Item[] }) =>
-    body.items.map((item) => item.memberId);
-  const itemOf = (body: { items: Item[] }, member: Trainee) =>
-    body.items.find((item) => item.memberId === member.memberId.toHexString());
+  const memberIds = (body: { items: Item[] }) => body.items.map((item) => item.memberId);
+  const itemOf = (body: { items: Item[] }, member: Trainee) => body.items.find((item) => item.memberId === member.memberId.toHexString());
 
   function expectError(response: request.Response, status: number) {
     expect(response.status).toBe(status);
@@ -342,13 +273,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       const response = await list(pt).expect(200);
 
-      expect(response.body).toMatchObject({
-        profileLinked: true,
-        page: 1,
-        limit: 20,
-        total: 1,
-        totalPages: 1,
-      });
+      expect(response.body).toMatchObject({ profileLinked: true, page: 1, limit: 20, total: 1, totalPages: 1 });
       expect(memberIds(response.body)).toEqual([an.memberId.toHexString()]);
       expect(response.body.items[0]).toMatchObject({
         memberId: an.memberId.toHexString(),
@@ -373,9 +298,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       expect(item.nextBookingAt).toBe(soonest.toISOString());
       // lastCompletedAt có thể là giờ bắt đầu hoặc giờ hoàn tất của buổi COMPLETED gần nhất; cả hai đều >= startAt buổi đó.
-      expect(Date.parse(String(item.lastCompletedAt))).toBeGreaterThanOrEqual(
-        latestCompletedStart.getTime(),
-      );
+      expect(Date.parse(String(item.lastCompletedAt))).toBeGreaterThanOrEqual(latestCompletedStart.getTime());
     });
 
     it("US-30-TC01: member chưa có buổi sắp tới → hasUpcoming=false, nextBookingAt rỗng; chưa COMPLETED → lastCompletedAt rỗng", async () => {
@@ -387,15 +310,9 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       const body = (await list(pt).expect(200)).body;
 
-      expect(itemOf(body, done)).toMatchObject({
-        hasUpcoming: false,
-        relatedBookingCount: 1,
-      });
+      expect(itemOf(body, done)).toMatchObject({ hasUpcoming: false, relatedBookingCount: 1 });
       expect(itemOf(body, done)!.nextBookingAt ?? null).toBeNull();
-      expect(itemOf(body, upcoming)).toMatchObject({
-        hasUpcoming: true,
-        relatedBookingCount: 1,
-      });
+      expect(itemOf(body, upcoming)).toMatchObject({ hasUpcoming: true, relatedBookingCount: 1 });
       expect(itemOf(body, upcoming)!.lastCompletedAt ?? null).toBeNull();
     });
 
@@ -406,8 +323,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       const response = await list(pt).expect(200);
 
-      for (const key of Object.keys(response.body.items[0]))
-        expect(ITEM_FIELDS).toContain(key);
+      for (const key of Object.keys(response.body.items[0])) expect(ITEM_FIELDS).toContain(key);
       const text = JSON.stringify(response.body);
       expect(text).not.toContain("0988");
       expect(text).not.toContain("@gym.test");
@@ -419,16 +335,11 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       const chi = await trainee("Chi Le");
       const an = await trainee("Anh Nguyen");
       const binh = await trainee("Binh Tran");
-      for (const member of [chi, an, binh])
-        await insertBooking(member, pt.trainerId, at(3), "BOOKED");
+      for (const member of [chi, an, binh]) await insertBooking(member, pt.trainerId, at(3), "BOOKED");
 
       const response = await list(pt).expect(200);
 
-      expect(response.body.items.map((item: Item) => item.fullName)).toEqual([
-        "Anh Nguyen",
-        "Binh Tran",
-        "Chi Le",
-      ]);
+      expect(response.body.items.map((item: Item) => item.fullName)).toEqual(["Anh Nguyen", "Binh Tran", "Chi Le"]);
     });
 
     it("US-30-TC01: hai member trùng tên → sắp tiếp theo memberId tăng dần", async () => {
@@ -440,10 +351,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       const response = await list(pt).expect(200);
 
-      const expected = [
-        first.memberId.toHexString(),
-        second.memberId.toHexString(),
-      ].sort();
+      const expected = [first.memberId.toHexString(), second.memberId.toHexString()].sort();
       expect(memberIds(response.body)).toEqual(expected);
     });
 
@@ -452,30 +360,16 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       const an = await trainee("Anh Nguyen");
       const binh = await trainee("Binh Tran");
       const chi = await trainee("Chi Le");
-      for (let day = 1; day <= 5; day += 1)
-        await insertBooking(an, pt.trainerId, at(day), "BOOKED");
+      for (let day = 1; day <= 5; day += 1) await insertBooking(an, pt.trainerId, at(day), "BOOKED");
       await insertBooking(binh, pt.trainerId, at(2), "BOOKED");
       await insertBooking(chi, pt.trainerId, at(-1), "COMPLETED");
 
       const page1 = await list(pt, { page: 1, limit: 2 }).expect(200);
       const page2 = await list(pt, { page: 2, limit: 2 }).expect(200);
 
-      expect(page1.body).toMatchObject({
-        page: 1,
-        limit: 2,
-        total: 3,
-        totalPages: 2,
-      });
-      expect(memberIds(page1.body)).toEqual([
-        an.memberId.toHexString(),
-        binh.memberId.toHexString(),
-      ]);
-      expect(page2.body).toMatchObject({
-        page: 2,
-        limit: 2,
-        total: 3,
-        totalPages: 2,
-      });
+      expect(page1.body).toMatchObject({ page: 1, limit: 2, total: 3, totalPages: 2 });
+      expect(memberIds(page1.body)).toEqual([an.memberId.toHexString(), binh.memberId.toHexString()]);
+      expect(page2.body).toMatchObject({ page: 2, limit: 2, total: 3, totalPages: 2 });
       expect(memberIds(page2.body)).toEqual([chi.memberId.toHexString()]);
     });
 
@@ -505,13 +399,9 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       const onlyUpcoming = await list(pt, { hasUpcoming: "true" }).expect(200);
       const notUpcoming = await list(pt, { hasUpcoming: "false" }).expect(200);
 
-      expect(memberIds(onlyUpcoming.body)).toEqual([
-        upcoming.memberId.toHexString(),
-      ]);
+      expect(memberIds(onlyUpcoming.body)).toEqual([upcoming.memberId.toHexString()]);
       expect(onlyUpcoming.body.total).toBe(1);
-      expect(memberIds(notUpcoming.body)).toEqual([
-        history.memberId.toHexString(),
-      ]);
+      expect(memberIds(notUpcoming.body)).toEqual([history.memberId.toHexString()]);
       expect(notUpcoming.body.total).toBe(1);
     });
 
@@ -528,14 +418,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       const response = await list(pt).expect(200);
 
-      expect(response.body).toMatchObject({
-        profileLinked: true,
-        items: [],
-        page: 1,
-        limit: 20,
-        total: 0,
-        totalPages: 0,
-      });
+      expect(response.body).toMatchObject({ profileLinked: true, items: [], page: 1, limit: 20, total: 0, totalPages: 0 });
     });
 
     it("US-30-TC02: member chỉ có booking CANCELLED với PT → không có trong danh sách", async () => {
@@ -546,11 +429,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       const response = await list(pt).expect(200);
 
-      expect(response.body).toMatchObject({
-        items: [],
-        total: 0,
-        totalPages: 0,
-      });
+      expect(response.body).toMatchObject({ items: [], total: 0, totalPages: 0 });
     });
 
     it("US-30-TC02: member có CANCELLED và một BOOKED → có trong danh sách, CANCELLED không được đếm", async () => {
@@ -573,14 +452,10 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       const an = await trainee("Anh Nguyen");
       await insertBooking(an, other.trainerId, at(3), "BOOKED");
 
-      const response = await list(me, {
-        trainerId: other.trainerId.toHexString(),
-      });
+      const response = await list(me, { trainerId: other.trainerId.toHexString() });
 
       expectError(response, 400);
-      expect(JSON.stringify(response.body)).not.toContain(
-        an.memberId.toHexString(),
-      );
+      expect(JSON.stringify(response.body)).not.toContain(an.memberId.toHexString());
     });
 
     it("US-30-TC03: truyền memberId trong query → 400 (field ngoài allowlist)", async () => {
@@ -602,21 +477,16 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       expect(memberIds(response.body)).toEqual([mine.memberId.toHexString()]);
       expect(response.body.total).toBe(1);
-      expect(JSON.stringify(response.body)).not.toContain(
-        theirs.memberId.toHexString(),
-      );
+      expect(JSON.stringify(response.body)).not.toContain(theirs.memberId.toHexString());
     });
   });
 
   describe("US-30-TC04: sai role, session cũ hoặc PT chưa link", () => {
-    it.each(["MEMBER", "STAFF", "ADMIN"] as const)(
-      "US-30-TC04: %s gọi danh sách học viên → 403",
-      async (role) => {
-        const owner = await account(role, `Nguoi dung ${role}`);
-        const actor = { accessToken: await loginAs(owner.phone) };
-        expectError(await list(actor), 403);
-      },
-    );
+    it.each(["MEMBER", "STAFF", "ADMIN"] as const)("US-30-TC04: %s gọi danh sách học viên → 403", async (role) => {
+      const owner = await account(role, `Nguoi dung ${role}`);
+      const actor = { accessToken: await loginAs(owner.phone) };
+      expectError(await list(actor), 403);
+    });
 
     it("US-30-TC04: không gửi token → 401", async () => {
       expectError(await http().get(base).set("Origin", origin), 401);
@@ -625,12 +495,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
     it("US-30-TC04: token của phiên đã đăng xuất → 401", async () => {
       const pt = await trainer();
       await list(pt).expect(200);
-      await http()
-        .post("/api/auth/logout")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${pt.accessToken}`)
-        .send({})
-        .expect(204);
+      await http().post("/api/auth/logout").set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`).send({}).expect(204);
 
       expectError(await list(pt), 401);
     });
@@ -641,12 +506,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       const response = await list(actor).expect(200);
 
-      expect(response.body).toMatchObject({
-        profileLinked: false,
-        items: [],
-        total: 0,
-        totalPages: 0,
-      });
+      expect(response.body).toMatchObject({ profileLinked: false, items: [], total: 0, totalPages: 0 });
     });
   });
 
@@ -668,14 +528,8 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       const forA = itemOf((await list(ptA).expect(200)).body, an)!;
       const forB = itemOf((await list(ptB).expect(200)).body, an)!;
 
-      expect(forA).toMatchObject({
-        relatedBookingCount: 1,
-        nextBookingAt: aLater.toISOString(),
-      });
-      expect(forB).toMatchObject({
-        relatedBookingCount: 2,
-        nextBookingAt: bSoon.toISOString(),
-      });
+      expect(forA).toMatchObject({ relatedBookingCount: 1, nextBookingAt: aLater.toISOString() });
+      expect(forB).toMatchObject({ relatedBookingCount: 2, nextBookingAt: bSoon.toISOString() });
     });
 
     it("US-30-TC05: PT A chỉ có COMPLETED, PT B còn BOOKED sắp tới → với PT A hasUpcoming=false", async () => {
@@ -743,18 +597,15 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       expect(memberIds(response.body)).toEqual([dot.memberId.toHexString()]);
     });
 
-    it.each(["(", "[a-", "\\", "^$|"])(
-      'US-30-TC08: q chứa ký tự regex lỗi "%s" → 200 rỗng, không 500',
-      async (q) => {
-        const pt = await trainer();
-        const an = await trainee("Anh Nguyen");
-        await insertBooking(an, pt.trainerId, at(3), "BOOKED");
+    it.each(["(", "[a-", "\\", "^$|"])('US-30-TC08: q chứa ký tự regex lỗi "%s" → 200 rỗng, không 500', async (q) => {
+      const pt = await trainer();
+      const an = await trainee("Anh Nguyen");
+      await insertBooking(an, pt.trainerId, at(3), "BOOKED");
 
-        const response = await list(pt, { q }).expect(200);
+      const response = await list(pt, { q }).expect(200);
 
-        expect(response.body).toMatchObject({ items: [], total: 0 });
-      },
-    );
+      expect(response.body).toMatchObject({ items: [], total: 0 });
+    });
 
     it("US-30-TC08: tên chứa HTML được trả nguyên văn như chuỗi, q tìm literal thẻ HTML", async () => {
       const pt = await trainer();
@@ -763,9 +614,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
 
       const response = await list(pt, { q: "<script>" }).expect(200);
 
-      expect(response.body.items[0].fullName).toBe(
-        "<b>Hoa</b><script>x()</script>",
-      );
+      expect(response.body.items[0].fullName).toBe("<b>Hoa</b><script>x()</script>");
     });
 
     it("US-30-TC08: q dài đúng 120 ký tự → 200; 121 ký tự → 400", async () => {
@@ -789,10 +638,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       const response = await list(pt).expect(200);
 
       expect(memberIds(response.body)).toEqual([an.memberId.toHexString()]);
-      expect(response.body.items[0]).toMatchObject({
-        relatedBookingCount: 1,
-        hasUpcoming: false,
-      });
+      expect(response.body.items[0]).toMatchObject({ relatedBookingCount: 1, hasUpcoming: false });
     });
 
     it("US-30-TC11: BOOKED đã quá giờ chưa xử lý → vẫn là học viên; GET không tự đổi trạng thái booking", async () => {
@@ -803,9 +649,7 @@ describe("US-30 bước 1: danh sách học viên của PT", () => {
       const response = await list(pt).expect(200);
 
       expect(memberIds(response.body)).toEqual([an.memberId.toHexString()]);
-      const stored = await db()
-        .collection("pt_bookings")
-        .findOne({ _id: overdue });
+      const stored = await db().collection("pt_bookings").findOne({ _id: overdue });
       expect(stored?.status).toBe("BOOKED");
       expect(stored?.completed_at).toBeUndefined();
       expect(stored?.version).toBe(0);

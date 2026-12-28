@@ -25,32 +25,12 @@ export const AuthSessionSchema = new Schema<AuthSession>(
         return value.equals(this._id);
       },
     },
-    account_id: {
-      type: Schema.Types.ObjectId,
-      ref: "Account",
-      required: true,
-      immutable: true,
-    },
-    refresh_hash: {
-      type: String,
-      required: true,
-      select: false,
-      match: /^[a-f0-9]{64}$/,
-    },
-    auth_version: {
-      type: Schema.Types.Int32,
-      required: true,
-      immutable: true,
-      validate: (value: number) => Number.isInteger(value) && value >= 0,
-    },
+    account_id: { type: Schema.Types.ObjectId, ref: "Account", required: true, immutable: true },
+    refresh_hash: { type: String, required: true, select: false, match: /^[a-f0-9]{64}$/ },
+    auth_version: { type: Schema.Types.Int32, required: true, immutable: true, validate: (value: number) => Number.isInteger(value) && value >= 0 },
     expires_at: { type: Date, required: true, immutable: true },
     revoked_at: { type: Date },
-    created_at: {
-      type: Date,
-      required: true,
-      immutable: true,
-      default: Date.now,
-    },
+    created_at: { type: Date, required: true, immutable: true, default: Date.now },
   },
   {
     collection: "auth_sessions",
@@ -65,16 +45,7 @@ export const AuthSessionSchema = new Schema<AuthSession>(
     },
   },
 );
-AuthSessionSchema.index(
-  { id: 1 },
-  { unique: true, name: "auth_sessions_id_unique" },
-);
+AuthSessionSchema.index({ id: 1 }, { unique: true, name: "auth_sessions_id_unique" });
 AuthSessionSchema.index({ account_id: 1 }, { name: "auth_sessions_account" });
-AuthSessionSchema.index(
-  { refresh_hash: 1 },
-  { unique: true, name: "auth_sessions_refresh_unique" },
-);
-AuthSessionSchema.index(
-  { expires_at: 1 },
-  { expireAfterSeconds: 0, name: "auth_sessions_expiry_ttl" },
-);
+AuthSessionSchema.index({ refresh_hash: 1 }, { unique: true, name: "auth_sessions_refresh_unique" });
+AuthSessionSchema.index({ expires_at: 1 }, { expireAfterSeconds: 0, name: "auth_sessions_expiry_ttl" });

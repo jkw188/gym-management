@@ -14,10 +14,7 @@ export class TrainerBookingsController {
   // US-64-TC15
   @Get()
   @FixedPermission("ptBookings.readTrainerOwn")
-  list(
-    @CurrentUser() user: AuthPrincipal,
-    @Query() query: TrainerBookingsQueryDto,
-  ) {
+  list(@CurrentUser() user: AuthPrincipal, @Query() query: TrainerBookingsQueryDto) {
     return this.service.listOwn(user.id, query);
   }
 }

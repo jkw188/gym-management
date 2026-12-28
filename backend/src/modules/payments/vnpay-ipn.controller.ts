@@ -29,9 +29,6 @@ export class VnpayIpnController {
   @Get("return")
   @ApiExcludeEndpoint()
   async handleReturn(@Req() request: Request, @Res() response: Response) {
-    response.redirect(
-      302,
-      await this.returns.handle(request.query as Record<string, unknown>),
-    );
+    response.redirect(302, await this.returns.handle(request.query as Record<string, unknown>));
   }
 }

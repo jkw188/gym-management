@@ -9,12 +9,7 @@ import { KNOWLEDGE_MODELS } from './knowledge.schema';
 import { KnowledgeService } from './knowledge.service';
 
 @Module({
-  imports: [
-    AuthModule,
-    TransactionModule,
-    ChatbotProviderModule,
-    MongooseModule.forFeature(KNOWLEDGE_MODELS),
-  ],
+  imports: [AuthModule, TransactionModule, ChatbotProviderModule, MongooseModule.forFeature(KNOWLEDGE_MODELS)],
   controllers: [KnowledgeController],
   providers: [KnowledgeService],
   exports: [KnowledgeService],

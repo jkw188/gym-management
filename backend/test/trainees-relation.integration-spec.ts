@@ -27,11 +27,7 @@ const MINUTE = 60 * 1000;
 
 type Auth = { accessToken: string };
 type Pt = Auth & { trainerId: ObjectId };
-type Member = Auth & {
-  memberId: ObjectId;
-  membershipId: ObjectId;
-  fullName: string;
-};
+type Member = Auth & { memberId: ObjectId; membershipId: ObjectId; fullName: string };
 
 describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
   let mongo: MongoMemoryReplSet;
@@ -40,10 +36,7 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -61,35 +54,24 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // Khóa lịch toàn cục của EN-02/US-28: API hủy (US-29) và xác nhận (US-64) cần bản ghi này, như trong test của hai US đó.
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -105,43 +87,27 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
 
   // ---------- Thời gian ----------
   const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   // Buổi sắp tới: còn nhiều ngày nên luôn hủy được (≥ 2 giờ).
   const ahead = (days: number) => new Date(`${vnDay(days)}T08:00:00+07:00`);
   // Buổi đã kết thúc: bắt đầu `minutes` phút trước, dài 60 phút.
-  const startedAgo = (minutes: number) =>
-    new Date(Math.floor(Date.now() / MINUTE) * MINUTE - minutes * MINUTE);
+  const startedAgo = (minutes: number) => new Date(Math.floor(Date.now() / MINUTE) * MINUTE - minutes * MINUTE);
   const wide = { fromDate: vnDay(-15), toDate: vnDay(15) };
 
   // ---------- Tài khoản ----------
   let phoneSeq = 0;
-  async function account(
-    roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN",
-    fullName: string,
-  ) {
+  async function account(roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN", fullName: string) {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0913200${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: created.id, phone };
   }
 
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -172,11 +138,7 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
 
   // Hội viên có tài khoản đã liên kết (khuôn US-09) + một gói PT ACTIVE đã thu tiền (khuôn US-14/22), đăng nhập sẵn để tự hủy.
   let seq = 0;
-  async function member(
-    fullName = "Nguyen Thi Hoa",
-    quota = 10,
-    used = 2,
-  ): Promise<Member> {
+  async function member(fullName = "Nguyen Thi Hoa", quota = 10, used = 2): Promise<Member> {
     seq += 1;
     const owner = await account("MEMBER", fullName);
     const memberId = new ObjectId();
@@ -249,30 +211,12 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
         policy_snapshot: "Gia niem yet",
         created_at: now,
       });
-    await db()
-      .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: used,
-      });
-    return {
-      memberId,
-      membershipId,
-      fullName,
-      accessToken: await loginAs(owner.phone),
-    };
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: used });
+    return { memberId, membershipId, fullName, accessToken: await loginAs(owner.phone) };
   }
 
   // Buổi BOOKED có sẵn (đã đặt qua US-28 trước đó), dài 60 phút, có field của US-64.
-  async function booked(
-    who: Member,
-    pt: Pt,
-    start: Date,
-    trainerName = "PT Mot",
-  ) {
+  async function booked(who: Member, pt: Pt, start: Date, trainerName = "PT Mot") {
     const id = new ObjectId();
     await db()
       .collection("pt_bookings")
@@ -300,51 +244,20 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
 
   // ---------- Gọi API ----------
   function post(path: string, auth: Auth, body: Record<string, unknown>) {
-    return http()
-      .post(path)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${auth.accessToken}`)
-      .set("Idempotency-Key", randomUUID())
-      .send(body);
+    return http().post(path).set("Origin", origin).set("Authorization", `Bearer ${auth.accessToken}`).set("Idempotency-Key", randomUUID()).send(body);
   }
-  const cancelOwn = (who: Member, bookingId: ObjectId) =>
-    post(`/api/me/pt-bookings/${bookingId.toHexString()}/cancel`, who, {
-      version: 0,
-      reason: REASON,
-    });
-  const cancelSupport = (auth: Auth, bookingId: ObjectId) =>
-    post(`/api/pt-bookings/${bookingId.toHexString()}/cancel`, auth, {
-      version: 0,
-      reason: REASON,
-    });
-  const complete = (pt: Pt, bookingId: ObjectId) =>
-    post(`/api/me/pt-bookings/${bookingId.toHexString()}/complete`, pt, {
-      version: 0,
-    });
+  const cancelOwn = (who: Member, bookingId: ObjectId) => post(`/api/me/pt-bookings/${bookingId.toHexString()}/cancel`, who, { version: 0, reason: REASON });
+  const cancelSupport = (auth: Auth, bookingId: ObjectId) => post(`/api/pt-bookings/${bookingId.toHexString()}/cancel`, auth, { version: 0, reason: REASON });
+  const complete = (pt: Pt, bookingId: ObjectId) => post(`/api/me/pt-bookings/${bookingId.toHexString()}/complete`, pt, { version: 0 });
 
-  function get(
-    auth: Auth,
-    path: string,
-    query: Record<string, string | number> = {},
-  ) {
-    return http()
-      .get(`/api/me/trainees${path}`)
-      .query(query)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${auth.accessToken}`);
+  function get(auth: Auth, path: string, query: Record<string, string | number> = {}) {
+    return http().get(`/api/me/trainees${path}`).query(query).set("Origin", origin).set("Authorization", `Bearer ${auth.accessToken}`);
   }
-  const detail = (pt: Pt, who: Member) =>
-    get(pt, `/${who.memberId.toHexString()}`);
-  const bookings = (pt: Pt, who: Member) =>
-    get(pt, `/${who.memberId.toHexString()}/bookings`, wide);
-  const memberships = (pt: Pt, who: Member) =>
-    get(pt, `/${who.memberId.toHexString()}/memberships`);
-  const listIds = async (pt: Pt) =>
-    ((await get(pt, "").expect(200)).body.items as { memberId: string }[]).map(
-      (item) => item.memberId,
-    );
-  const packOf = (body: { items: Record<string, unknown>[] }, id: ObjectId) =>
-    body.items.find((item) => item.id === id.toHexString());
+  const detail = (pt: Pt, who: Member) => get(pt, `/${who.memberId.toHexString()}`);
+  const bookings = (pt: Pt, who: Member) => get(pt, `/${who.memberId.toHexString()}/bookings`, wide);
+  const memberships = (pt: Pt, who: Member) => get(pt, `/${who.memberId.toHexString()}/memberships`);
+  const listIds = async (pt: Pt) => ((await get(pt, "").expect(200)).body.items as { memberId: string }[]).map((item) => item.memberId);
+  const packOf = (body: { items: Record<string, unknown>[] }, id: ObjectId) => body.items.find((item) => item.id === id.toHexString());
 
   function expectError(response: request.Response, status: number) {
     expect(response.status).toBe(status);
@@ -431,16 +344,8 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
       const profile = await detail(pt, hoa).expect(200);
       expect(profile.body.hasUpcoming).toBe(false);
       const history = await bookings(pt, hoa).expect(200);
-      const statuses = Object.fromEntries(
-        (history.body.items as { id: string; status: string }[]).map((item) => [
-          item.id,
-          item.status,
-        ]),
-      );
-      expect(statuses).toEqual({
-        [past.toHexString()]: "COMPLETED",
-        [future.toHexString()]: "CANCELLED",
-      });
+      const statuses = Object.fromEntries((history.body.items as { id: string; status: string }[]).map((item) => [item.id, item.status]));
+      expect(statuses).toEqual({ [past.toHexString()]: "COMPLETED", [future.toHexString()]: "CANCELLED" });
       expect(await listIds(pt)).toEqual([hoa.memberId.toHexString()]);
     });
 
@@ -454,13 +359,9 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
       await memberships(pt, hoa).expect(200);
       await get(pt, "").expect(200);
 
-      const stored = await db()
-        .collection("pt_bookings")
-        .findOne({ _id: overdue });
+      const stored = await db().collection("pt_bookings").findOne({ _id: overdue });
       expect(stored).toMatchObject({ status: "BOOKED", version: 0 });
-      const pack = await db()
-        .collection("memberships")
-        .findOne({ _id: hoa.membershipId });
+      const pack = await db().collection("memberships").findOne({ _id: hoa.membershipId });
       expect(pack?.sessions_used).toBe(2);
     });
   });
@@ -475,29 +376,13 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
       const hoa = await member("Nguyen Thi Hoa", 10, 2);
       const past = await booked(hoa, pt, startedAgo(120));
       await booked(hoa, pt, ahead(3));
-      const before = packOf(
-        (await memberships(pt, hoa).expect(200)).body,
-        hoa.membershipId,
-      );
-      expect(before).toMatchObject({
-        quota: 10,
-        sessionsUsed: 2,
-        reserved: 2,
-        available: 6,
-      });
+      const before = packOf((await memberships(pt, hoa).expect(200)).body, hoa.membershipId);
+      expect(before).toMatchObject({ quota: 10, sessionsUsed: 2, reserved: 2, available: 6 });
 
       await complete(pt, past).expect(200);
 
-      const after = packOf(
-        (await memberships(pt, hoa).expect(200)).body,
-        hoa.membershipId,
-      );
-      expect(after).toMatchObject({
-        quota: 10,
-        sessionsUsed: 3,
-        reserved: 1,
-        available: 6,
-      });
+      const after = packOf((await memberships(pt, hoa).expect(200)).body, hoa.membershipId);
+      expect(after).toMatchObject({ quota: 10, sessionsUsed: 3, reserved: 1, available: 6 });
     });
 
     it("US-30-TC06: Member hủy buổi với PT khác trên gói dùng chung → reserved của PT này giảm, không lộ PT kia", async () => {
@@ -508,21 +393,12 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
       await booked(hoa, ptA, ahead(2));
       const b1 = await booked(hoa, ptB, ahead(3), "PT Hai Bi Mat");
       await booked(hoa, ptB, ahead(4), "PT Hai Bi Mat");
-      expect(
-        packOf(
-          (await memberships(ptA, hoa).expect(200)).body,
-          hoa.membershipId,
-        ),
-      ).toMatchObject({ reserved: 4, available: 3 });
+      expect(packOf((await memberships(ptA, hoa).expect(200)).body, hoa.membershipId)).toMatchObject({ reserved: 4, available: 3 });
 
       await cancelOwn(hoa, b1).expect(200);
 
       const response = await memberships(ptA, hoa).expect(200);
-      expect(packOf(response.body, hoa.membershipId)).toMatchObject({
-        sessionsUsed: 3,
-        reserved: 3,
-        available: 4,
-      });
+      expect(packOf(response.body, hoa.membershipId)).toMatchObject({ sessionsUsed: 3, reserved: 3, available: 4 });
       const text = JSON.stringify(response.body);
       expect(text).not.toContain("PT Hai Bi Mat");
       expect(text).not.toContain(ptB.trainerId.toHexString());
@@ -544,20 +420,10 @@ describe("US-30 bước 4: quan hệ thay đổi qua API thật", () => {
       await complete(ptB, withB).expect(200);
 
       const forA = await bookings(ptA, hoa).expect(200);
-      expect(
-        (forA.body.items as { id: string }[]).map((item) => item.id),
-      ).toEqual([withA.toHexString()]);
+      expect((forA.body.items as { id: string }[]).map((item) => item.id)).toEqual([withA.toHexString()]);
       expect(JSON.stringify(forA.body)).not.toContain(withB.toHexString());
-      const row = (
-        (await get(ptA, "").expect(200)).body.items as {
-          memberId: string;
-          relatedBookingCount: number;
-        }[]
-      )[0];
-      expect(row).toMatchObject({
-        memberId: hoa.memberId.toHexString(),
-        relatedBookingCount: 1,
-      });
+      const row = ((await get(ptA, "").expect(200)).body.items as { memberId: string; relatedBookingCount: number }[])[0];
+      expect(row).toMatchObject({ memberId: hoa.memberId.toHexString(), relatedBookingCount: 1 });
     });
   });
 });

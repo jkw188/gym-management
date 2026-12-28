@@ -3,12 +3,7 @@ import { apiClient } from '../../api/client';
 export interface ReturnInput {
   version: number;
   reason: string;
-  items: {
-    orderItemId: string;
-    quantity: number;
-    restockable: boolean;
-    conditionNote: string;
-  }[];
+  items: { orderItemId: string; quantity: number; restockable: boolean; conditionNote: string }[];
 }
 export interface ReturnResult {
   returnId: string;
@@ -53,46 +48,19 @@ export interface Eligibility {
   fulfilledAt: string | null;
   returnDeadline: string | null;
   eligible: boolean;
-  items: {
-    id: string;
-    name: string;
-    sku: string;
-    quantity: number;
-    remaining: number;
-    unitPrice: string;
-  }[];
+  items: { id: string; name: string; sku: string; quantity: number; remaining: number; unitPrice: string }[];
 }
 export const returnsApi = {
   eligibility(id: string, signal?: AbortSignal) {
-    return apiClient.request<Eligibility>(
-      `/orders/${encodeURIComponent(id)}/return-eligibility`,
-      { signal },
-    );
+    return apiClient.request<Eligibility>(`/orders/${encodeURIComponent(id)}/return-eligibility`, { signal });
   },
-  list(
-    query: {
-      orderId: string;
-      fromDate: string;
-      toDate: string;
-      page: number;
-      limit?: number;
-    },
-    signal?: AbortSignal,
-  ) {
+  list(query: { orderId: string; fromDate: string; toDate: string; page: number; limit?: number }, signal?: AbortSignal) {
     const { limit = 20, ...filters } = query;
     const params = new URLSearchParams({ limit: String(limit) });
-    for (const [key, value] of Object.entries(filters))
-      if (value !== "") params.set(key, String(value));
-    return apiClient.request<{
-      items: ReturnSummary[];
-      total: number;
-      totalPages: number;
-    }>(`/returns?${params}`, { signal });
+    for (const [key, value] of Object.entries(filters)) if (value !== "") params.set(key, String(value));
+    return apiClient.request<{ items: ReturnSummary[]; total: number; totalPages: number }>(`/returns?${params}`, { signal });
   },
   detail(id: string, signal?: AbortSignal) {
-    return apiClient.request<ReturnDetail>(
-      `/returns/${encodeURIComponent(id)}`,
-      { signal },
-    );
+    return apiClient.request<ReturnDetail>(`/returns/${encodeURIComponent(id)}`, { signal });
   },
 };

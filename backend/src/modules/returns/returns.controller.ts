@@ -18,10 +18,7 @@ export class OrderReturnsController {
   // Kiểm tra đơn còn được trả hàng không và trả được bao nhiêu.
   @Get(":id/return-eligibility")
   @FixedPermission("returns.manage")
-  @ApiOkResponse({
-    type: ReturnEligibilityDto,
-    description: "Số lượng còn trả và hạn trả theo snapshot đơn",
-  })
+  @ApiOkResponse({ type: ReturnEligibilityDto, description: "Số lượng còn trả và hạn trả theo snapshot đơn" })
   eligibility(@Param("id") id: string, @Query() _query: EmptyOrderQueryDto) {
     return this.service.eligibility(id);
   }
@@ -29,10 +26,7 @@ export class OrderReturnsController {
   @Post(":id/returns")
   @FixedPermission("returns.manage")
   @ApiHeader({ name: "Idempotency-Key", required: true })
-  @ApiCreatedResponse({
-    type: ReceiveReturnResultDto,
-    description: "Đã nhận hàng; nghĩa vụ hoàn được tạo riêng",
-  })
+  @ApiCreatedResponse({ type: ReceiveReturnResultDto, description: "Đã nhận hàng; nghĩa vụ hoàn được tạo riêng" })
   async receive(
     @CurrentUser() actor: AuthPrincipal,
     @Param("id") id: string,
@@ -54,21 +48,14 @@ export class ReturnsController {
   // Danh sách phiếu trả hàng.
   @Get()
   @FixedPermission("returns.manage")
-  @ApiOkResponse({
-    type: ReturnPageDto,
-    description: "Lịch sử nhận trả và nghĩa vụ/thực chi trên cùng snapshot",
-  })
+  @ApiOkResponse({ type: ReturnPageDto, description: "Lịch sử nhận trả và nghĩa vụ/thực chi trên cùng snapshot" })
   list(@Query() query: ReturnQueryDto) {
     return this.service.list(query);
   }
   // Chi tiết một phiếu trả hàng.
   @Get(":id")
   @FixedPermission("returns.manage")
-  @ApiOkResponse({
-    type: ReturnDetailDto,
-    description:
-      "Chi tiết phiếu nhận trả bất biến, các dòng snapshot và khoản hoàn",
-  })
+  @ApiOkResponse({ type: ReturnDetailDto, description: "Chi tiết phiếu nhận trả bất biến, các dòng snapshot và khoản hoàn" })
   detail(@Param("id") id: string, @Query() _query: EmptyOrderQueryDto) {
     return this.service.detail(id);
   }

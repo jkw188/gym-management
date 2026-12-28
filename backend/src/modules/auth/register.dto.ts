@@ -5,11 +5,7 @@ import { IsString, Length, MaxLength } from 'class-validator';
 // US-01 bước 3 (F04): body của POST /api/auth/register – thông tin như lúc gửi mã + password + challenge + otp.
 // Field lạ (roleCode, status, confirmPassword...) bị ValidationPipe từ chối (US-01-TC04).
 export class RegisterDto {
-  @ApiProperty({
-    minLength: 2,
-    maxLength: 120,
-    description: "Trim và gộp khoảng trắng trước khi kiểm tra độ dài",
-  })
+  @ApiProperty({ minLength: 2, maxLength: 120, description: "Trim và gộp khoảng trắng trước khi kiểm tra độ dài" })
   @IsString()
   fullName!: string;
 
@@ -23,12 +19,7 @@ export class RegisterDto {
   @IsString()
   email!: string;
 
-  @ApiProperty({
-    format: "password",
-    writeOnly: true,
-    minLength: 12,
-    maxLength: 128,
-  })
+  @ApiProperty({ format: "password", writeOnly: true, minLength: 12, maxLength: 128 })
   @IsString()
   @Length(12, 128)
   password!: string;
@@ -50,11 +41,7 @@ export class RegisterResponseDto {
 // US-01 bước 2 (F03): body của POST /api/auth/register/request-code, chưa có password.
 // Email bắt buộc (US-01-TC02); field lạ bị ValidationPipe từ chối (US-01-TC04).
 export class RequestRegistrationCodeDto {
-  @ApiProperty({
-    minLength: 2,
-    maxLength: 120,
-    description: "Trim và gộp khoảng trắng trước khi kiểm tra độ dài",
-  })
+  @ApiProperty({ minLength: 2, maxLength: 120, description: "Trim và gộp khoảng trắng trước khi kiểm tra độ dài" })
   @IsString()
   fullName!: string;
 

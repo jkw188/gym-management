@@ -48,19 +48,10 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
   let plan: Plan;
   // Đồng hồ server cố định: hôm nay theo giờ Việt Nam là 2026-11-01.
   let now = new Date("2026-11-01T03:00:00Z");
-  const clock = {
-    now: () => now,
-    today: () =>
-      new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
-        now,
-      ),
-  };
+  const clock = { now: () => now, today: () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now) };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger" },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       FRONTEND_ORIGIN: origin,
@@ -86,9 +77,7 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
     connection = app.get<Connection>(getConnectionToken());
     await ensureFinancialIntegrity(connection);
     await app.init();
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     hash = await app.get(PasswordService).hash(password);
   }, 600000);
 
@@ -103,26 +92,16 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
-    for (const collection of await connection.db!.collections())
-      await collection.deleteMany({});
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
+    for (const collection of await connection.db!.collections()) await collection.deleteMany({});
 
     // Account thật theo role, đăng nhập thật qua API US-02.
     const users = app.get(UsersRepository);
     tokens = {} as Record<RoleCode, string>;
     accountIds = {} as Record<RoleCode, Types.ObjectId>;
-    for (const [index, code] of (
-      ["ADMIN", "STAFF", "MEMBER", "TRAINER"] as const
-    ).entries()) {
+    for (const [index, code] of (["ADMIN", "STAFF", "MEMBER", "TRAINER"] as const).entries()) {
       const role = await users.ensureRole(code, code);
-      const account = await users.createAccount({
-        roleId: role.id.toHexString(),
-        fullName: `US18 ${code}`,
-        phone: `+8491234568${index}`,
-        passwordHash: hash,
-      });
+      const account = await users.createAccount({ roleId: role.id.toHexString(), fullName: `US18 ${code}`, phone: `+8491234568${index}`, passwordHash: hash });
       accountIds[code] = account._id;
       if (code === "ADMIN") adminId = account._id;
       if (code === "STAFF") staffId = account._id;
@@ -140,32 +119,13 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
 
     // Hồ sơ hội viên tạo đúng như quầy (US-09), rồi gắn account_id cho hồ sơ của account MEMBER.
     const members = app.get(MembersRepository);
-    const mine = await app
-      .get(TransactionRunner)
-      .run((session) =>
-        members.insert(
-          { fullName: "Hội viên US18", phone: "+84908888881" },
-          staffId,
-          session,
-        ),
-      );
+    const mine = await app.get(TransactionRunner).run((session) => members.insert({ fullName: "Hội viên US18", phone: "+84908888881" }, staffId, session));
     const other = await app
       .get(TransactionRunner)
-      .run((session) =>
-        members.insert(
-          { fullName: "Hội viên khác US18", phone: "+84908888882" },
-          staffId,
-          session,
-        ),
-      );
+      .run((session) => members.insert({ fullName: "Hội viên khác US18", phone: "+84908888882" }, staffId, session));
     memberId = mine._id.toHexString();
     otherMemberId = other._id.toHexString();
-    await connection
-      .collection("members")
-      .updateOne(
-        { _id: mine._id },
-        { $set: { account_id: accountIds.MEMBER } },
-      );
+    await connection.collection("members").updateOne({ _id: mine._id }, { $set: { account_id: accountIds.MEMBER } });
 
     plan = (
       await plans().create({
@@ -186,17 +146,12 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
   afterEach(() => jest.restoreAllMocks());
 
   async function login(phone: string) {
-    const response = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
   const plans = () => app.get<Model<Plan>>(getModelToken("Plan"));
-  const count = (collection: string) =>
-    connection.collection(collection).countDocuments();
+  const count = (collection: string) => connection.collection(collection).countDocuments();
   // Body đúng hợp đồng của Member: không có memberId.
   const selfInput = (extra: Record<string, unknown> = {}) => ({
     planId: plan._id.toHexString(),
@@ -213,33 +168,21 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
     startDate: "2026-11-01",
     ...extra,
   });
-  const self = (
-    path: string,
-    body: Record<string, unknown>,
-    token: string = tokens.MEMBER,
-    key: string = randomUUID(),
-  ) =>
+  const self = (path: string, body: Record<string, unknown>, token: string = tokens.MEMBER, key: string = randomUUID()) =>
     request(app.getHttpServer())
       .post(`/api/me/service-registrations${path}`)
       .set("Origin", origin)
       .set("Authorization", `Bearer ${token}`)
       .set("Idempotency-Key", key)
       .send(body);
-  const counter = (
-    path: string,
-    body: Record<string, unknown>,
-    key: string = randomUUID(),
-  ) =>
+  const counter = (path: string, body: Record<string, unknown>, key: string = randomUUID()) =>
     request(app.getHttpServer())
       .post(`/api/service-sales${path}`)
       .set("Origin", origin)
       .set("Authorization", `Bearer ${tokens.STAFF}`)
       .set("Idempotency-Key", key)
       .send(body);
-  const meGet = (path: string) =>
-    request(app.getHttpServer())
-      .get(`/api/me${path}`)
-      .set("Authorization", `Bearer ${tokens.MEMBER}`);
+  const meGet = (path: string) => request(app.getHttpServer()).get(`/api/me${path}`).set("Authorization", `Bearer ${tokens.MEMBER}`);
 
   // ---------------- TC01 ----------------
   it("US-18-TC01: preview của Member trả đúng quote như quầy (US-14) cho chính hồ sơ của mình và không tạo dữ liệu", async () => {
@@ -255,48 +198,28 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
     // Cùng công thức REGISTER_V1: quote của quầy cho đúng hồ sơ này phải giống hệt.
     const atCounter = await counter("/preview", counterInput()).expect(200);
     expect(mine.body).toEqual(atCounter.body);
-    for (const collection of [
-      "transactions",
-      "service_sales",
-      "memberships",
-      "operation_requests",
-    ])
-      expect(await count(collection)).toBe(0);
+    for (const collection of ["transactions", "service_sales", "memberships", "operation_requests"]) expect(await count(collection)).toBe(0);
   });
 
   it("US-18-TC01: tạo yêu cầu 201 gắn đúng hồ sơ lấy từ principal, created_by là account Member, PENDING chưa có gói", async () => {
     const sale = await self("", selfInput()).expect(201);
-    expect(sale.body).toMatchObject({
-      transactionStatus: "PENDING",
-      amountDue: "300000",
-      requestedStartDate: "2026-11-01",
-    });
+    expect(sale.body).toMatchObject({ transactionStatus: "PENDING", amountDue: "300000", requestedStartDate: "2026-11-01" });
     expect(sale.body.saleId).toBeDefined();
     expect(sale.body.transactionId).toBeDefined();
     expect(sale.body.membershipId).toBeUndefined();
 
-    const savedSale = await connection
-      .collection("service_sales")
-      .findOne({ _id: new Types.ObjectId(sale.body.saleId) });
+    const savedSale = await connection.collection("service_sales").findOne({ _id: new Types.ObjectId(sale.body.saleId) });
     expect(savedSale!.member_id.toHexString()).toBe(memberId);
     expect(savedSale!.operation).toBe("REGISTER");
-    const transaction = await connection
-      .collection("transactions")
-      .findOne({ _id: new Types.ObjectId(sale.body.transactionId) });
+    const transaction = await connection.collection("transactions").findOne({ _id: new Types.ObjectId(sale.body.transactionId) });
     expect(transaction!.member_id.toHexString()).toBe(memberId);
-    expect(transaction!.created_by.toHexString()).toBe(
-      accountIds.MEMBER.toHexString(),
-    );
+    expect(transaction!.created_by.toHexString()).toBe(accountIds.MEMBER.toHexString());
     expect(transaction!.status).toBe("PENDING");
-    for (const collection of ["memberships", "payments", "invoices"])
-      expect(await count(collection)).toBe(0);
+    for (const collection of ["memberships", "payments", "invoices"]) expect(await count(collection)).toBe(0);
 
     // Member đọc lại được kết quả qua API cá nhân của US-17.
     await meGet(`/service-sales/${sale.body.saleId}`).expect(200);
-    expect(
-      (await meGet(`/transactions/${sale.body.transactionId}`).expect(200))
-        .body,
-    ).toMatchObject({ status: "PENDING", amountDue: "300000" });
+    expect((await meGet(`/transactions/${sale.body.transactionId}`).expect(200)).body).toMatchObject({ status: "PENDING", amountDue: "300000" });
   });
 
   // ---------------- TC02 ----------------
@@ -313,39 +236,22 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
     // Hồ sơ ngoại tuyến có cùng số điện thoại với account chưa liên kết.
     const sameRow = await app
       .get(TransactionRunner)
-      .run((session) =>
-        app
-          .get(MembersRepository)
-          .insert(
-            { fullName: "Trùng số điện thoại", phone: "+84912345689" },
-            staffId,
-            session,
-          ),
-      );
+      .run((session) => app.get(MembersRepository).insert({ fullName: "Trùng số điện thoại", phone: "+84912345689" }, staffId, session));
     const response = await self("", selfInput(), unlinkedToken).expect(409);
     expect(response.body.error.code).toBe("MEMBER_PROFILE_REQUIRED");
-    const after = await connection
-      .collection("members")
-      .findOne({ _id: sameRow._id });
+    const after = await connection.collection("members").findOne({ _id: sameRow._id });
     expect(after!.account_id).toBeUndefined();
     expect(await count("service_sales")).toBe(0);
   });
 
-  it.each(["STAFF", "ADMIN", "TRAINER"] as const)(
-    "US-18-TC02: role %s gọi API cá nhân bị 403, không tạo sale",
-    async (role) => {
-      await self("/preview", selfInput(), tokens[role]).expect(403);
-      await self("", selfInput(), tokens[role]).expect(403);
-      expect(await count("service_sales")).toBe(0);
-    },
-  );
+  it.each(["STAFF", "ADMIN", "TRAINER"] as const)("US-18-TC02: role %s gọi API cá nhân bị 403, không tạo sale", async (role) => {
+    await self("/preview", selfInput(), tokens[role]).expect(403);
+    await self("", selfInput(), tokens[role]).expect(403);
+    expect(await count("service_sales")).toBe(0);
+  });
 
   it("US-18-TC02: không có token bị 401", async () => {
-    await request(app.getHttpServer())
-      .post("/api/me/service-registrations/preview")
-      .set("Origin", origin)
-      .send(selfInput())
-      .expect(401);
+    await request(app.getHttpServer()).post("/api/me/service-registrations/preview").set("Origin", origin).send(selfInput()).expect(401);
     await request(app.getHttpServer())
       .post("/api/me/service-registrations")
       .set("Origin", origin)
@@ -361,45 +267,28 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
     ["createdBy", () => ({ createdBy: new Types.ObjectId().toHexString() })],
     ["role", () => ({ role: "STAFF" })],
     ["channel", () => ({ channel: "COUNTER" })],
-  ])(
-    "US-18-TC02: body có %s bị 400, không tạo sale cho ai",
-    async (_field, extra) => {
-      await self("/preview", selfInput(extra())).expect(400);
-      await self("", selfInput(extra())).expect(400);
-      expect(await count("service_sales")).toBe(0);
-      expect(await count("transactions")).toBe(0);
-    },
-  );
+  ])("US-18-TC02: body có %s bị 400, không tạo sale cho ai", async (_field, extra) => {
+    await self("/preview", selfInput(extra())).expect(400);
+    await self("", selfInput(extra())).expect(400);
+    expect(await count("service_sales")).toBe(0);
+    expect(await count("transactions")).toBe(0);
+  });
 
   // ---------------- TC03 ----------------
   it.each([
-    [
-      "planVersion cũ",
-      () => selfInput({ planVersion: 1 }),
-      () => counterInput({ planVersion: 1 }),
-    ],
-    [
-      "ngày trước hôm nay",
-      () => selfInput({ startDate: "2026-10-31" }),
-      () => counterInput({ startDate: "2026-10-31" }),
-    ],
-  ])(
-    "US-18-TC03: %s bị từ chối giống hệt quầy (cùng status và mã lỗi)",
-    async (_case, mine, atCounter) => {
-      const fromSelf = await self("", mine());
-      const fromCounter = await counter("", atCounter());
-      expect(fromSelf.status).toBe(fromCounter.status);
-      expect([400, 409]).toContain(fromSelf.status);
-      expect(fromSelf.body.error.code).toBe(fromCounter.body.error.code);
-      expect(await count("service_sales")).toBe(0);
-    },
-  );
+    ["planVersion cũ", () => selfInput({ planVersion: 1 }), () => counterInput({ planVersion: 1 })],
+    ["ngày trước hôm nay", () => selfInput({ startDate: "2026-10-31" }), () => counterInput({ startDate: "2026-10-31" })],
+  ])("US-18-TC03: %s bị từ chối giống hệt quầy (cùng status và mã lỗi)", async (_case, mine, atCounter) => {
+    const fromSelf = await self("", mine());
+    const fromCounter = await counter("", atCounter());
+    expect(fromSelf.status).toBe(fromCounter.status);
+    expect([400, 409]).toContain(fromSelf.status);
+    expect(fromSelf.body.error.code).toBe(fromCounter.body.error.code);
+    expect(await count("service_sales")).toBe(0);
+  });
 
   it("US-18-TC03: planVersion cũ trả 409 PLAN_CHANGED", async () => {
-    expect(
-      (await self("", selfInput({ planVersion: 1 })).expect(409)).body.error
-        .code,
-    ).toBe("PLAN_CHANGED");
+    expect((await self("", selfInput({ planVersion: 1 })).expect(409)).body.error.code).toBe("PLAN_CHANGED");
   });
 
   it("US-18-TC03: ngày bắt đầu trước hôm nay (giờ Việt Nam) bị 400", async () => {
@@ -408,48 +297,26 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
   });
 
   it("US-18-TC03: gói ngừng bán trả 409 PLAN_NOT_AVAILABLE giống quầy", async () => {
-    await plans().updateOne(
-      { _id: plan._id },
-      { $set: { status: "INACTIVE" } },
-    );
-    expect((await self("", selfInput()).expect(409)).body.error.code).toBe(
-      "PLAN_NOT_AVAILABLE",
-    );
-    expect(
-      (await counter("", counterInput()).expect(409)).body.error.code,
-    ).toBe("PLAN_NOT_AVAILABLE");
+    await plans().updateOne({ _id: plan._id }, { $set: { status: "INACTIVE" } });
+    expect((await self("", selfInput()).expect(409)).body.error.code).toBe("PLAN_NOT_AVAILABLE");
+    expect((await counter("", counterInput()).expect(409)).body.error.code).toBe("PLAN_NOT_AVAILABLE");
     expect(await count("service_sales")).toBe(0);
   });
 
   it("US-18-TC03: đã có gói cùng loại hiện tại/tương lai thì 409 CURRENT_SERVICE_EXISTS, preview canProceed=false", async () => {
     // Quầy bán gói miễn phí cho hội viên -> SETTLED, có membership GYM từ 05/11.
-    await plans().updateOne(
-      { _id: plan._id },
-      { $set: { price: toVndDecimal("0") } },
-    );
+    await plans().updateOne({ _id: plan._id }, { $set: { price: toVndDecimal("0") } });
     await counter("", counterInput({ startDate: "2026-11-05" })).expect(201);
-    await plans().updateOne(
-      { _id: plan._id },
-      { $set: { price: toVndDecimal("300000") } },
-    );
+    await plans().updateOne({ _id: plan._id }, { $set: { price: toVndDecimal("300000") } });
 
-    expect(
-      (await self("/preview", selfInput()).expect(200)).body,
-    ).toMatchObject({
-      canProceed: false,
-      blockingCode: "CURRENT_SERVICE_EXISTS",
-    });
-    expect((await self("", selfInput()).expect(409)).body.error.code).toBe(
-      "CURRENT_SERVICE_EXISTS",
-    );
+    expect((await self("/preview", selfInput()).expect(200)).body).toMatchObject({ canProceed: false, blockingCode: "CURRENT_SERVICE_EXISTS" });
+    expect((await self("", selfInput()).expect(409)).body.error.code).toBe("CURRENT_SERVICE_EXISTS");
     expect(await count("service_sales")).toBe(1);
   });
 
   it("US-18-TC03: đang có sale PENDING cùng loại (tạo tại quầy) thì Member bị 409 PENDING_SALE_EXISTS", async () => {
     await counter("", counterInput()).expect(201);
-    expect((await self("", selfInput()).expect(409)).body.error.code).toBe(
-      "PENDING_SALE_EXISTS",
-    );
+    expect((await self("", selfInput()).expect(409)).body.error.code).toBe("PENDING_SALE_EXISTS");
     expect(await count("service_sales")).toBe(1);
   });
 
@@ -467,23 +334,12 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
       created_by: adminId,
       updated_by: adminId,
     });
-    const sale = await self(
-      "",
-      selfInput({ planId: pt._id.toHexString() }),
-    ).expect(201);
-    expect(sale.body).toMatchObject({
-      transactionStatus: "PENDING",
-      amountDue: "1000000",
-    });
+    const sale = await self("", selfInput({ planId: pt._id.toHexString() })).expect(201);
+    expect(sale.body).toMatchObject({ transactionStatus: "PENDING", amountDue: "1000000" });
     expect(await count("service_sales")).toBe(2);
   });
 
-  it.each([
-    { price: "0" },
-    { amountDue: "0" },
-    { sessions: 999 },
-    { durationDays: 365 },
-  ])(
+  it.each([{ price: "0" }, { amountDue: "0" }, { sessions: 999 }, { durationDays: 365 }])(
     "US-18-TC03: client tự gửi giá/quota %p bị 400, không bỏ qua kiểm tra",
     async (extra) => {
       await self("", selfInput(extra)).expect(400);
@@ -494,30 +350,16 @@ describe("US-18 bước 1: Member tự đăng ký gói qua REGISTER_V1 dùng chu
   // ---------------- TC04 ----------------
   it("US-18-TC04: đổi giá và thời hạn gói sau khi tạo sale, giao dịch của Member vẫn giữ snapshot cũ", async () => {
     const sale = await self("", selfInput()).expect(201);
-    await plans().updateOne(
-      { _id: plan._id },
-      {
-        $set: { price: toVndDecimal("500000"), duration_days: 60 },
-        $inc: { version: 1 },
-      },
-    );
+    await plans().updateOne({ _id: plan._id }, { $set: { price: toVndDecimal("500000"), duration_days: 60 }, $inc: { version: 1 } });
 
-    const transaction = await meGet(
-      `/transactions/${sale.body.transactionId}`,
-    ).expect(200);
+    const transaction = await meGet(`/transactions/${sale.body.transactionId}`).expect(200);
     expect(transaction.body.amountDue).toBe("300000");
-    const ownSale = await meGet(`/service-sales/${sale.body.saleId}`).expect(
-      200,
-    );
+    const ownSale = await meGet(`/service-sales/${sale.body.saleId}`).expect(200);
     expect(JSON.stringify(ownSale.body)).not.toContain("500000");
 
-    const savedTransaction = await connection
-      .collection("transactions")
-      .findOne({ _id: new Types.ObjectId(sale.body.transactionId) });
+    const savedTransaction = await connection.collection("transactions").findOne({ _id: new Types.ObjectId(sale.body.transactionId) });
     expect(savedTransaction!.amount_due.toString()).toBe("300000");
-    const savedSale = await connection
-      .collection("service_sales")
-      .findOne({ _id: new Types.ObjectId(sale.body.saleId) });
+    const savedSale = await connection.collection("service_sales").findOne({ _id: new Types.ObjectId(sale.body.saleId) });
     expect(savedSale!.duration_days_snapshot).toBe(30);
     expect(savedSale!.end_date).toBe("2026-11-30");
   });

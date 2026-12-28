@@ -24,18 +24,8 @@ const password = "US18 test password 123";
 
 // Hai tài khoản nhận chuyển khoản mẫu cho test (chỉ dữ liệu công khai, không có mật khẩu/credential ngân hàng).
 export const TEST_RECEIVING_ACCOUNTS = [
-  {
-    code: "GYM_MAIN",
-    bankName: "Vietcombank",
-    accountNumber: "0123456789",
-    accountName: "CONG TY GYM US18",
-  },
-  {
-    code: "GYM_SUB",
-    bankName: "Techcombank",
-    accountNumber: "9876543210",
-    accountName: "CONG TY GYM US18",
-  },
+  { code: "GYM_MAIN", bankName: "Vietcombank", accountNumber: "0123456789", accountName: "CONG TY GYM US18" },
+  { code: "GYM_SUB", bankName: "Techcombank", accountNumber: "9876543210", accountName: "CONG TY GYM US18" },
 ];
 
 export type Us18World = {
@@ -43,14 +33,7 @@ export type Us18World = {
   connection: Connection;
   // Token đăng nhập thật. member = account đã liên kết hồ sơ memberId; otherMember = account đã liên kết otherMemberId;
   // unlinked = account MEMBER chưa liên kết hồ sơ nào.
-  tokens: {
-    ADMIN: string;
-    STAFF: string;
-    TRAINER: string;
-    member: string;
-    otherMember: string;
-    unlinked: string;
-  };
+  tokens: { ADMIN: string; STAFF: string; TRAINER: string; member: string; otherMember: string; unlinked: string };
   memberAccountId: Types.ObjectId;
   staffId: Types.ObjectId;
   adminId: Types.ObjectId;
@@ -71,16 +54,9 @@ export type Us18App = {
 
 // Khởi động app. extraEnv dùng để bật/tắt cấu hình tài khoản nhận chuyển khoản.
 // instances > 1: dựng thêm instance dùng chung database để kiểm khóa thật giữa hai server (US-18 bước 4).
-export async function startUs18App(
-  databaseName: string,
-  extraEnv: Record<string, string>,
-  instances = 1,
-): Promise<Us18App> {
+export async function startUs18App(databaseName: string, extraEnv: Record<string, string>, instances = 1): Promise<Us18App> {
   const savedEnv = { ...process.env };
-  const mongo = await MongoMemoryReplSet.create({
-    binary: { version: "8.0.17" },
-    replSet: { count: 1, storageEngine: "wiredTiger" },
-  });
+  const mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
   Object.assign(process.env, {
     NODE_ENV: "test",
     FRONTEND_ORIGIN: origin,
@@ -99,13 +75,7 @@ export async function startUs18App(
   });
   // Đồng hồ server cố định: hôm nay theo giờ Việt Nam là 2026-11-01.
   let now = new Date("2026-11-01T03:00:00Z");
-  const clock = {
-    now: () => now,
-    today: () =>
-      new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
-        now,
-      ),
-  };
+  const clock = { now: () => now, today: () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now) };
   const { AppModule } = await import("../../src/app.module");
   const apps: INestApplication[] = [];
   for (let index = 0; index < instances; index++) {
@@ -113,17 +83,12 @@ export async function startUs18App(
       .overrideProvider(ServerClock)
       .useValue(clock)
       .compile();
-    const instance = module.createNestApplication({
-      logger: false,
-      bodyParser: false,
-    });
+    const instance = module.createNestApplication({ logger: false, bodyParser: false });
     configureHttp(instance);
     const instanceConnection = instance.get<Connection>(getConnectionToken());
     await ensureFinancialIntegrity(instanceConnection);
     await instance.init();
-    await Promise.all(
-      Object.values(instanceConnection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(instanceConnection.models).map((model) => model.init()));
     apps.push(instance);
   }
   const app = apps[0];
@@ -148,25 +113,16 @@ export async function stopUs18App(started: Us18App | undefined) {
 }
 
 // Xóa sạch dữ liệu rồi tạo lại account, hồ sơ và gói cho một test.
-export async function seedUs18World(
-  app: INestApplication,
-  connection: Connection,
-): Promise<Us18World> {
+export async function seedUs18World(app: INestApplication, connection: Connection): Promise<Us18World> {
   // Bộ giới hạn đăng nhập lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429.
   const limiter = new LoginLimiter();
-  jest
-    .spyOn(app.get(LoginLimiter), "consume")
-    .mockImplementation(limiter.consume.bind(limiter));
-  for (const collection of await connection.db!.collections())
-    await collection.deleteMany({});
+  jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
+  for (const collection of await connection.db!.collections()) await collection.deleteMany({});
 
   const users = app.get(UsersRepository);
   const hash = await app.get(PasswordService).hash(password);
   let phoneSeq = 0;
-  async function account(
-    code: "ADMIN" | "STAFF" | "TRAINER" | "MEMBER",
-    label: string,
-  ) {
+  async function account(code: "ADMIN" | "STAFF" | "TRAINER" | "MEMBER", label: string) {
     const role = await users.ensureRole(code, code);
     phoneSeq += 1;
     const created = await users.createAccount({
@@ -175,11 +131,7 @@ export async function seedUs18World(
       phone: `+8491234570${phoneSeq}`,
       passwordHash: hash,
     });
-    const response = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone: created.phone, password })
-      .expect(200);
+    const response = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone: created.phone, password }).expect(200);
     return { id: created._id, token: response.body.accessToken as string };
   }
   const admin = await account("ADMIN", "ADMIN");
@@ -192,26 +144,10 @@ export async function seedUs18World(
   // Hồ sơ hội viên tạo đúng như quầy (US-09), rồi gắn account_id.
   const members = app.get(MembersRepository);
   const runner = app.get(TransactionRunner);
-  const mine = await runner.run((session) =>
-    members.insert(
-      { fullName: "Hội viên US18", phone: "+84908888881" },
-      staff.id,
-      session,
-    ),
-  );
-  const other = await runner.run((session) =>
-    members.insert(
-      { fullName: "Hội viên khác US18", phone: "+84908888882" },
-      staff.id,
-      session,
-    ),
-  );
-  await connection
-    .collection("members")
-    .updateOne({ _id: mine._id }, { $set: { account_id: member.id } });
-  await connection
-    .collection("members")
-    .updateOne({ _id: other._id }, { $set: { account_id: otherMember.id } });
+  const mine = await runner.run((session) => members.insert({ fullName: "Hội viên US18", phone: "+84908888881" }, staff.id, session));
+  const other = await runner.run((session) => members.insert({ fullName: "Hội viên khác US18", phone: "+84908888882" }, staff.id, session));
+  await connection.collection("members").updateOne({ _id: mine._id }, { $set: { account_id: member.id } });
+  await connection.collection("members").updateOne({ _id: other._id }, { $set: { account_id: otherMember.id } });
 
   const plan = (
     await app
@@ -233,14 +169,7 @@ export async function seedUs18World(
   return {
     app,
     connection,
-    tokens: {
-      ADMIN: admin.token,
-      STAFF: staff.token,
-      TRAINER: trainer.token,
-      member: member.token,
-      otherMember: otherMember.token,
-      unlinked: unlinked.token,
-    },
+    tokens: { ADMIN: admin.token, STAFF: staff.token, TRAINER: trainer.token, member: member.token, otherMember: otherMember.token, unlinked: unlinked.token },
     memberAccountId: member.id,
     staffId: staff.id,
     adminId: admin.id,
@@ -271,31 +200,17 @@ export function us18Api(world: () => Us18World) {
     selfInput,
     counterInput,
     // Member tự đăng ký (bước 1 đã có).
-    register: (
-      body: Record<string, unknown> = selfInput(),
-      token = world().tokens.member,
-      key: string = randomUUID(),
-    ) =>
+    register: (body: Record<string, unknown> = selfInput(), token = world().tokens.member, key: string = randomUUID()) =>
       request(server())
         .post("/api/me/service-registrations")
         .set("Origin", origin)
         .set("Authorization", `Bearer ${token}`)
         .set("Idempotency-Key", key)
         .send(body),
-    preview: (
-      body: Record<string, unknown> = selfInput(),
-      token = world().tokens.member,
-    ) =>
-      request(server())
-        .post("/api/me/service-registrations/preview")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${token}`)
-        .send(body),
+    preview: (body: Record<string, unknown> = selfInput(), token = world().tokens.member) =>
+      request(server()).post("/api/me/service-registrations/preview").set("Origin", origin).set("Authorization", `Bearer ${token}`).send(body),
     // Quầy bán gói (US-14).
-    counterSale: (
-      body: Record<string, unknown> = counterInput(),
-      key: string = randomUUID(),
-    ) =>
+    counterSale: (body: Record<string, unknown> = counterInput(), key: string = randomUUID()) =>
       request(server())
         .post("/api/service-sales")
         .set("Origin", origin)
@@ -303,12 +218,7 @@ export function us18Api(world: () => Us18World) {
         .set("Idempotency-Key", key)
         .send(body),
     // Member tự hủy yêu cầu SELF_SERVICE đang chờ (bước 2).
-    cancel: (
-      saleId: string,
-      body: Record<string, unknown>,
-      token = world().tokens.member,
-      key: string = randomUUID(),
-    ) =>
+    cancel: (saleId: string, body: Record<string, unknown>, token = world().tokens.member, key: string = randomUUID()) =>
       request(server())
         .post(`/api/me/service-sales/${saleId}/cancel`)
         .set("Origin", origin)
@@ -317,27 +227,16 @@ export function us18Api(world: () => Us18World) {
         .send(body),
     // Hướng dẫn thanh toán của giao dịch của mình (bước 2).
     instructions: (transactionId: string, token = world().tokens.member) =>
-      request(server())
-        .get(`/api/me/transactions/${transactionId}/payment-instructions`)
-        .set("Authorization", `Bearer ${token}`),
+      request(server()).get(`/api/me/transactions/${transactionId}/payment-instructions`).set("Authorization", `Bearer ${token}`),
     // Xác nhận thu của US-22 (chỉ STAFF/ADMIN).
-    confirmCash: (
-      transactionId: string,
-      token = world().tokens.STAFF,
-      key: string = randomUUID(),
-    ) =>
+    confirmCash: (transactionId: string, token = world().tokens.STAFF, key: string = randomUUID()) =>
       request(server())
         .post(`/api/transactions/${transactionId}/confirm-payment`)
         .set("Origin", origin)
         .set("Authorization", `Bearer ${token}`)
         .set("Idempotency-Key", key)
-        .send({
-          method: "CASH",
-          amount: "300000",
-          evidenceNote: "Đã đếm đủ tiền mặt thực nhận",
-        }),
-    count: (collection: string) =>
-      world().connection.collection(collection).countDocuments(),
+        .send({ method: "CASH", amount: "300000", evidenceNote: "Đã đếm đủ tiền mặt thực nhận" }),
+    count: (collection: string) => world().connection.collection(collection).countDocuments(),
     findById: (collection: string, id: string) =>
       world()
         .connection.collection(collection)
@@ -345,9 +244,6 @@ export function us18Api(world: () => Us18World) {
     setPlanPrice: (price: string) =>
       world()
         .connection.collection("plans")
-        .updateOne(
-          { _id: world().plan._id },
-          { $set: { price: toVndDecimal(price) } },
-        ),
+        .updateOne({ _id: world().plan._id }, { $set: { price: toVndDecimal(price) } }),
   };
 }

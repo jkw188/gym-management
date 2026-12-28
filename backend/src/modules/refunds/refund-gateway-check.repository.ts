@@ -8,12 +8,9 @@ import { Connection, Types } from 'mongoose';
 // Trùng với OPEN_REFUND_GATEWAY_STATUSES của payments (không import để tránh vòng module refunds ↔ payments).
 const OPEN_STATUSES = ["CREATED", "ACCEPTED", "PENDING", "UNKNOWN"];
 
+// Khoản hoàn này có đi qua cổng VNPAY không: tiền thu bằng VNPAY, hoặc tiền cổng về muộn/thừa.
 export function usesVnpayRefund(reason: string, paymentMethod?: string) {
-  return (
-    reason === "LATE_GATEWAY_PAYMENT" ||
-    reason === "EXCESS_GATEWAY_PAYMENT" ||
-    paymentMethod === "VNPAY"
-  );
+  return reason === "LATE_GATEWAY_PAYMENT" || reason === "EXCESS_GATEWAY_PAYMENT" || paymentMethod === "VNPAY";
 }
 
 @Injectable()
@@ -23,14 +20,8 @@ export class RefundGatewayCheckRepository {
   // Số lệnh còn chưa rõ và số lệnh cổng đã từ chối của một refund.
   async summary(refundId: Types.ObjectId, session: ClientSession) {
     const attempts = this.connection.db!.collection("refund_gateway_attempts");
-    const open = await attempts.countDocuments(
-      { refund_id: refundId, status: { $in: OPEN_STATUSES } },
-      { session },
-    );
-    const failed = await attempts.countDocuments(
-      { refund_id: refundId, status: "FAILED" },
-      { session },
-    );
+    const open = await attempts.countDocuments({ refund_id: refundId, status: { $in: OPEN_STATUSES } }, { session });
+    const failed = await attempts.countDocuments({ refund_id: refundId, status: "FAILED" }, { session });
     return { open, failed };
   }
 }

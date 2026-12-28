@@ -41,21 +41,9 @@ export interface AdminClassPage {
 }
 export type ClassCommand =
   | { operation: "PUBLIC_SESSION_CREATE"; input: ClassInput }
-  | {
-      operation: "PUBLIC_SESSION_UPDATE";
-      id: string;
-      input: ClassInput & { version: number };
-    }
-  | {
-      operation: "PUBLIC_SESSION_PUBLISH";
-      id: string;
-      input: { version: number };
-    }
-  | {
-      operation: "PUBLIC_SESSION_CANCEL";
-      id: string;
-      input: { version: number; reason: string };
-    };
+  | { operation: "PUBLIC_SESSION_UPDATE"; id: string; input: ClassInput & { version: number } }
+  | { operation: "PUBLIC_SESSION_PUBLISH"; id: string; input: { version: number } }
+  | { operation: "PUBLIC_SESSION_CANCEL"; id: string; input: { version: number; reason: string } };
 const base = "/admin/public-sessions";
 export const adminClassesApi = {
   list(query: ClassQuery, signal?: AbortSignal) {
@@ -65,14 +53,9 @@ export const adminClassesApi = {
     });
     return apiClient.request<AdminClassPage>(`${base}?${params}`, { signal });
   },
-  detail: (id: string) =>
-    apiClient.request<AdminClass>(`${base}/${encodeURIComponent(id)}`),
+  detail: (id: string) => apiClient.request<AdminClass>(`${base}/${encodeURIComponent(id)}`),
   preview: (input: ClassInput & { sessionId?: string }) =>
-    apiClient.request<{
-      startAt: string;
-      endAt: string;
-      conflictCodes: string[];
-    }>(`${base}/preview`, {
+    apiClient.request<{ startAt: string; endAt: string; conflictCodes: string[] }>(`${base}/preview`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
@@ -82,19 +65,12 @@ export const adminClassesApi = {
       command.operation === "PUBLIC_SESSION_CREATE"
         ? ""
         : `/${encodeURIComponent(command.id)}` +
-          (command.operation === "PUBLIC_SESSION_PUBLISH"
-            ? "/publish"
-            : command.operation === "PUBLIC_SESSION_CANCEL"
-              ? "/cancel"
-              : "");
+          (command.operation === "PUBLIC_SESSION_PUBLISH" ? "/publish" : command.operation === "PUBLIC_SESSION_CANCEL" ? "/cancel" : "");
     return apiClient.request<AdminClass>(`${base}${suffix}`, {
       method: command.operation === "PUBLIC_SESSION_UPDATE" ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
       body: JSON.stringify(command.input),
     });
   },
-  lookup: (operation: ClassCommand["operation"], key: string) =>
-    apiClient.request<{ responseBody: AdminClass }>(
-      `/operations/${operation}/${key}`,
-    ),
+  lookup: (operation: ClassCommand["operation"], key: string) => apiClient.request<{ responseBody: AdminClass }>(`/operations/${operation}/${key}`),
 };

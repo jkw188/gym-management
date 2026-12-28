@@ -58,10 +58,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -79,11 +76,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
@@ -97,12 +90,9 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Chỉ xóa dữ liệu, giữ index.
-    for (const collection of await connection.db!.collections())
-      await collection.deleteMany({});
+    for (const collection of await connection.db!.collections()) await collection.deleteMany({});
     // Mặc định dispatch thành công (người nhận offline cũng là thành công: không có socket nào để gửi).
-    dispatchSpy = jest
-      .spyOn(dispatcher, "dispatch")
-      .mockResolvedValue(undefined);
+    dispatchSpy = jest.spyOn(dispatcher, "dispatch").mockResolvedValue(undefined);
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -114,25 +104,17 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
   });
 
   const db = () => connection.db!;
-  const outbox = (eventKey: string) =>
-    db()
-      .collection<OutboxDoc>("notification_outbox")
-      .findOne({ event_key: eventKey });
+  const outbox = (eventKey: string) => db().collection<OutboxDoc>("notification_outbox").findOne({ event_key: eventKey });
   const setOutbox = (eventKey: string, fields: Partial<OutboxDoc>) =>
-    db()
-      .collection<OutboxDoc>("notification_outbox")
-      .updateOne({ event_key: eventKey }, { $set: fields });
+    db().collection<OutboxDoc>("notification_outbox").updateOne({ event_key: eventKey }, { $set: fields });
   // "Tua giờ": cho job đến hạn ngay bây giờ thay vì chờ thật 10–300 giây.
-  const makeDue = (eventKey: string) =>
-    setOutbox(eventKey, { available_at: new Date(Date.now() - 1000) });
+  const makeDue = (eventKey: string) => setOutbox(eventKey, { available_at: new Date(Date.now() - 1000) });
 
   let phoneSeq = 0;
   async function createMember(): Promise<string> {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole("MEMBER", "MEMBER");
-    const passwordHash = await app
-      .get(PasswordService)
-      .hash("MậtKhẩuEN-03-123");
+    const passwordHash = await app.get(PasswordService).hash("MậtKhẩuEN-03-123");
     phoneSeq += 1;
     const account = await users.createAccount({
       roleId: role.id.toHexString(),
@@ -158,29 +140,14 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
   async function createJob(existingAccountId?: string) {
     const accountId = existingAccountId ?? (await createMember());
     const source = saleSource();
-    const result = await transactions.run((session) =>
-      notifications.persistBusinessEvent(session, source, [accountId]),
-    );
-    return {
-      accountId,
-      eventKey: source.eventKey,
-      title: source.title,
-      body: source.body,
-      notificationId: result.notificationId,
-    };
+    const result = await transactions.run((session) => notifications.persistBusinessEvent(session, source, [accountId]));
+    return { accountId, eventKey: source.eventKey, title: source.title, body: source.body, notificationId: result.notificationId };
   }
 
   // Cho dispatch lỗi liên tục và chạy đủ 1 lần đầu + 5 lần retry để job thành DEAD.
-  async function driveToDead(
-    eventKey: string,
-    error: Error = new Error("Gateway lỗi giả lập"),
-  ) {
+  async function driveToDead(eventKey: string, error: Error = new Error("Gateway lỗi giả lập")) {
     dispatchSpy.mockRejectedValue(error);
-    for (
-      let attempt = 1;
-      attempt <= RETRY_DELAYS_SECONDS.length + 1;
-      attempt += 1
-    ) {
+    for (let attempt = 1; attempt <= RETRY_DELAYS_SECONDS.length + 1; attempt += 1) {
       await worker.runOnce();
       await makeDue(eventKey);
     }
@@ -205,22 +172,14 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       expect(claimed.status).toBe("PROCESSING");
       expect(typeof claimed.lease_owner).toBe("string");
       expect(claimed.lease_owner!.length).toBeGreaterThan(0);
-      expect(claimed.lease_until!.getTime()).toBeGreaterThanOrEqual(
-        before + LEASE_SECONDS * 1000 - 1000,
-      );
-      expect(claimed.lease_until!.getTime()).toBeLessThanOrEqual(
-        after + LEASE_SECONDS * 1000 + 1000,
-      );
+      expect(claimed.lease_until!.getTime()).toBeGreaterThanOrEqual(before + LEASE_SECONDS * 1000 - 1000);
+      expect(claimed.lease_until!.getTime()).toBeLessThanOrEqual(after + LEASE_SECONDS * 1000 + 1000);
     });
 
     it("EN-03-TC05: job PROCESSING của worker đã crash, lease đã hết, được lấy lại, dispatch một lần rồi DONE", async () => {
       const job = await createJob();
       // Trạng thái để lại khi worker cũ crash sau claim, trước emit.
-      await setOutbox(job.eventKey, {
-        status: "PROCESSING",
-        lease_owner: "worker-da-crash",
-        lease_until: new Date(Date.now() - 1000),
-      });
+      await setOutbox(job.eventKey, { status: "PROCESSING", lease_owner: "worker-da-crash", lease_until: new Date(Date.now() - 1000) });
 
       await worker.runOnce();
 
@@ -233,11 +192,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
     it("EN-03-TC05: job PROCESSING mà lease còn hạn thì worker khác KHÔNG lấy, giữ nguyên chủ lease", async () => {
       const job = await createJob();
       const leaseUntil = new Date(Date.now() + 20_000);
-      await setOutbox(job.eventKey, {
-        status: "PROCESSING",
-        lease_owner: "worker-dang-chay",
-        lease_until: leaseUntil,
-      });
+      await setOutbox(job.eventKey, { status: "PROCESSING", lease_owner: "worker-dang-chay", lease_until: leaseUntil });
 
       await worker.runOnce();
 
@@ -252,10 +207,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       const job = await createJob();
       dispatchSpy.mockImplementation(async () => {
         // Giả lập: lease của worker này đã hết và worker khác vừa nhận job.
-        await setOutbox(job.eventKey, {
-          lease_owner: "worker-khac",
-          lease_until: new Date(Date.now() + 30_000),
-        });
+        await setOutbox(job.eventKey, { lease_owner: "worker-khac", lease_until: new Date(Date.now() + 30_000) });
       });
 
       await worker.runOnce();
@@ -268,9 +220,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
 
     it("EN-03-TC05: hai lượt tick chạy song song chỉ một bên nhận được job, dispatch đúng một lần", async () => {
       await createJob();
-      dispatchSpy.mockImplementation(
-        () => new Promise<void>((resolve) => setTimeout(resolve, 50)),
-      );
+      dispatchSpy.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
 
       await Promise.all([worker.runOnce(), worker.runOnce()]);
 
@@ -282,21 +232,14 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
   it("EN-03-TC06: crash sau emit trước DONE thì lượt sau emit lại cùng notification id rồi DONE", async () => {
     const job = await createJob();
     const emittedIds: string[] = [];
-    dispatchSpy.mockImplementationOnce(
-      async (message: { notification: { id: string } }) => {
-        emittedIds.push(message.notification.id);
-        // Đã emit xong nhưng worker "chết" trước khi ghi DONE: lease bị bỏ lại và hết hạn.
-        await setOutbox(job.eventKey, {
-          lease_owner: "worker-da-crash",
-          lease_until: new Date(Date.now() - 1000),
-        });
-      },
-    );
-    dispatchSpy.mockImplementation(
-      async (message: { notification: { id: string } }) => {
-        emittedIds.push(message.notification.id);
-      },
-    );
+    dispatchSpy.mockImplementationOnce(async (message: { notification: { id: string } }) => {
+      emittedIds.push(message.notification.id);
+      // Đã emit xong nhưng worker "chết" trước khi ghi DONE: lease bị bỏ lại và hết hạn.
+      await setOutbox(job.eventKey, { lease_owner: "worker-da-crash", lease_until: new Date(Date.now() - 1000) });
+    });
+    dispatchSpy.mockImplementation(async (message: { notification: { id: string } }) => {
+      emittedIds.push(message.notification.id);
+    });
 
     await worker.runOnce();
     expect((await outbox(job.eventKey))!.status).not.toBe("DONE");
@@ -316,16 +259,8 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       await worker.runOnce();
 
       expect(dispatchSpy).toHaveBeenCalledTimes(1);
-      const message = dispatchSpy.mock.calls[0][0] as {
-        notification: Record<string, unknown>;
-        recipientAccountIds: string[];
-      };
-      expect(message.notification).toMatchObject({
-        id: job.notificationId,
-        eventKey: job.eventKey,
-        title: job.title,
-        body: job.body,
-      });
+      const message = dispatchSpy.mock.calls[0][0] as { notification: Record<string, unknown>; recipientAccountIds: string[] };
+      expect(message.notification).toMatchObject({ id: job.notificationId, eventKey: job.eventKey, title: job.title, body: job.body });
       expect(message.recipientAccountIds).toEqual([job.accountId]);
     });
 
@@ -373,12 +308,8 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       const failed = await outbox(job.eventKey);
       expect(failed!.status).toBe("READY");
       expect(failed!.attempts).toBe(1);
-      expect(failed!.available_at.getTime()).toBeGreaterThanOrEqual(
-        before + 10_000 - 1000,
-      );
-      expect(failed!.available_at.getTime()).toBeLessThanOrEqual(
-        after + 10_000 + 1000,
-      );
+      expect(failed!.available_at.getTime()).toBeGreaterThanOrEqual(before + 10_000 - 1000);
+      expect(failed!.available_at.getTime()).toBeLessThanOrEqual(after + 10_000 + 1000);
 
       await worker.runOnce();
       expect(dispatchSpy).toHaveBeenCalledTimes(1);
@@ -397,12 +328,8 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
         const failed = await outbox(job.eventKey);
         expect(failed!.status).toBe("READY");
         expect(failed!.attempts).toBe(index + 1);
-        expect(failed!.available_at.getTime()).toBeGreaterThanOrEqual(
-          before + delayMs - 1000,
-        );
-        expect(failed!.available_at.getTime()).toBeLessThanOrEqual(
-          after + delayMs + 1000,
-        );
+        expect(failed!.available_at.getTime()).toBeGreaterThanOrEqual(before + delayMs - 1000);
+        expect(failed!.available_at.getTime()).toBeLessThanOrEqual(after + delayMs + 1000);
         await makeDue(job.eventKey);
       }
       expect(dispatchSpy).toHaveBeenCalledTimes(RETRY_DELAYS_SECONDS.length);
@@ -416,9 +343,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       const dead = await outbox(job.eventKey);
       expect(dead!.status).toBe("DEAD");
       expect(dead!.attempts).toBe(RETRY_DELAYS_SECONDS.length + 1);
-      expect(dispatchSpy).toHaveBeenCalledTimes(
-        RETRY_DELAYS_SECONDS.length + 1,
-      );
+      expect(dispatchSpy).toHaveBeenCalledTimes(RETRY_DELAYS_SECONDS.length + 1);
       expect(
         await db()
           .collection("notification_outbox")
@@ -428,9 +353,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
 
     it("EN-03-TC08: DEAD lưu mã lỗi an toàn, không chứa message thô, stack hay secret", async () => {
       const job = await createJob();
-      const leaky = new Error(
-        "connect failed mongodb://admin:MatKhauBiMat@db.local:27017 token=abc.def.ghi",
-      );
+      const leaky = new Error("connect failed mongodb://admin:MatKhauBiMat@db.local:27017 token=abc.def.ghi");
 
       await driveToDead(job.eventKey, leaky);
 
@@ -479,16 +402,12 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       await worker.runOnce();
 
       expect(dispatchSpy).toHaveBeenCalledTimes(1);
-      const message = dispatchSpy.mock.calls[0][0] as {
-        notification: { id: string; eventKey: string };
-      };
+      const message = dispatchSpy.mock.calls[0][0] as { notification: { id: string; eventKey: string } };
       expect(message.notification.id).toBe(job.notificationId);
       expect(message.notification.eventKey).toBe(job.eventKey);
       expect((await outbox(job.eventKey))!.status).toBe("DONE");
       expect(await db().collection("notifications").countDocuments()).toBe(1);
-      expect(
-        await db().collection("notification_outbox").countDocuments(),
-      ).toBe(1);
+      expect(await db().collection("notification_outbox").countDocuments()).toBe(1);
     });
   });
 
@@ -516,24 +435,12 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
     await worker.runOnce();
 
     expect(dispatchSpy).toHaveBeenCalledTimes(50);
-    expect(
-      await db()
-        .collection("notification_outbox")
-        .countDocuments({ status: "DONE" }),
-    ).toBe(50);
-    expect(
-      await db()
-        .collection("notification_outbox")
-        .countDocuments({ status: "READY" }),
-    ).toBe(1);
+    expect(await db().collection("notification_outbox").countDocuments({ status: "DONE" })).toBe(50);
+    expect(await db().collection("notification_outbox").countDocuments({ status: "READY" })).toBe(1);
 
     await worker.runOnce();
     expect(dispatchSpy).toHaveBeenCalledTimes(51);
-    expect(
-      await db()
-        .collection("notification_outbox")
-        .countDocuments({ status: "DONE" }),
-    ).toBe(51);
+    expect(await db().collection("notification_outbox").countDocuments({ status: "DONE" })).toBe(51);
   });
 
   // ---------- EN-03-TC18: tick tự động ----------
@@ -544,10 +451,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
     try {
       // Chờ tối đa 7 giây (5 giây một tick + dư 2 giây cho máy chậm), hỏi DB mỗi 200 ms.
       const deadline = Date.now() + 7000;
-      while (
-        Date.now() < deadline &&
-        (await outbox(job.eventKey))!.status !== "DONE"
-      ) {
+      while (Date.now() < deadline && (await outbox(job.eventKey))!.status !== "DONE") {
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
     } finally {
@@ -562,28 +466,14 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
   it("EN-03-TC19: job thành DEAD thì có log error chứa eventKey và mã lỗi an toàn, không có message thô hay secret", async () => {
     const job = await createJob();
     // Builder dùng Nest Logger (instance hoặc static); bắt cả hai cách gọi.
-    const instanceLog = jest
-      .spyOn(Logger.prototype, "error")
-      .mockImplementation(() => undefined);
-    const staticLog = jest
-      .spyOn(Logger, "error")
-      .mockImplementation(() => undefined);
+    const instanceLog = jest.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    const staticLog = jest.spyOn(Logger, "error").mockImplementation(() => undefined);
 
-    await driveToDead(
-      job.eventKey,
-      new Error("connect failed mongodb://admin:MatKhauBiMat@db.local:27017"),
-    );
+    await driveToDead(job.eventKey, new Error("connect failed mongodb://admin:MatKhauBiMat@db.local:27017"));
 
     const dead = await outbox(job.eventKey);
-    const lines = [...instanceLog.mock.calls, ...staticLog.mock.calls].map(
-      (args) => JSON.stringify(args),
-    );
-    expect(
-      lines.some(
-        (line) =>
-          line.includes(job.eventKey) && line.includes(dead!.last_error_code!),
-      ),
-    ).toBe(true);
+    const lines = [...instanceLog.mock.calls, ...staticLog.mock.calls].map((args) => JSON.stringify(args));
+    expect(lines.some((line) => line.includes(job.eventKey) && line.includes(dead!.last_error_code!))).toBe(true);
     for (const line of lines) {
       expect(line).not.toContain("MatKhauBiMat");
       expect(line).not.toContain("mongodb://");
@@ -593,11 +483,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
   // ---------- EN-03-TC20: retryDead sai đối tượng; job không có người nhận ----------
   describe("EN-03-TC20: retryDead chỉ cho job DEAD; job không có người nhận DONE ngay", () => {
     it("EN-03-TC20: retryDead với eventKey không tồn tại thì lỗi 404 NOTIFICATION_OUTBOX_NOT_FOUND", async () => {
-      await expect(
-        worker.retryDead(
-          `SERVICE_SALE_SETTLED:${new ObjectId().toHexString()}`,
-        ),
-      ).rejects.toMatchObject({
+      await expect(worker.retryDead(`SERVICE_SALE_SETTLED:${new ObjectId().toHexString()}`)).rejects.toMatchObject({
         status: 404,
         code: "NOTIFICATION_OUTBOX_NOT_FOUND",
       });
@@ -607,10 +493,7 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       const job = await createJob();
       const before = await outbox(job.eventKey);
 
-      await expect(worker.retryDead(job.eventKey)).rejects.toMatchObject({
-        status: 409,
-        code: "NOTIFICATION_OUTBOX_NOT_DEAD",
-      });
+      await expect(worker.retryDead(job.eventKey)).rejects.toMatchObject({ status: 409, code: "NOTIFICATION_OUTBOX_NOT_DEAD" });
 
       expect(await outbox(job.eventKey)).toEqual(before);
     });
@@ -620,19 +503,14 @@ describe("EN-03 bước 2: outbox worker với lease, attempts và retry DEAD", 
       await worker.runOnce();
       const before = await outbox(job.eventKey);
 
-      await expect(worker.retryDead(job.eventKey)).rejects.toMatchObject({
-        status: 409,
-        code: "NOTIFICATION_OUTBOX_NOT_DEAD",
-      });
+      await expect(worker.retryDead(job.eventKey)).rejects.toMatchObject({ status: 409, code: "NOTIFICATION_OUTBOX_NOT_DEAD" });
 
       expect(await outbox(job.eventKey)).toEqual(before);
     });
 
     it("EN-03-TC20: job của thông báo không có người nhận (NO_LINKED_ACCOUNT) thì DONE ngay, không gọi dispatch", async () => {
       const source = saleSource();
-      await transactions.run((session) =>
-        notifications.persistBusinessEvent(session, source, []),
-      );
+      await transactions.run((session) => notifications.persistBusinessEvent(session, source, []));
 
       await worker.runOnce();
 

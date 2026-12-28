@@ -27,16 +27,12 @@ export function ClassTrainerPicker({
     setLoading(true);
     setError("");
     trainersApi
-      .list(
-        { page, limit: 20, q, ...(required ? { status: "ACTIVE" } : {}) },
-        controller.signal,
-      )
+      .list({ page, limit: 20, q, ...(required ? { status: "ACTIVE" } : {}) }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setData(result);
       })
       .catch(() => {
-        if (!controller.signal.aborted)
-          setError("Không tải được danh sách PT.");
+        if (!controller.signal.aborted) setError("Không tải được danh sách PT.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -46,12 +42,7 @@ export function ClassTrainerPicker({
   return (
     <div>
       <label htmlFor={`${id}-search`}>Tìm PT theo tên</label>
-      <input
-        id={`${id}-search`}
-        value={search}
-        maxLength={120}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <input id={`${id}-search`} value={search} maxLength={120} onChange={(e) => setSearch(e.target.value)} />
       <button
         type="button"
         onClick={() => {
@@ -71,19 +62,10 @@ export function ClassTrainerPicker({
           </button>
         </p>
       )}
-      <label htmlFor={`${id}-trainer`}>
-        {required ? "Huấn luyện viên" : "Lọc PT"}
-      </label>
-      <select
-        id={`${id}-trainer`}
-        value={value}
-        required={required}
-        onChange={(e) => onChange(e.target.value)}
-      >
+      <label htmlFor={`${id}-trainer`}>{required ? "Huấn luyện viên" : "Lọc PT"}</label>
+      <select id={`${id}-trainer`} value={value} required={required} onChange={(e) => onChange(e.target.value)}>
         <option value="">{required ? "Chọn PT" : "Tất cả PT"}</option>
-        {value && !data?.items.some((row) => row.id === value) && (
-          <option value={value}>{name ?? value}</option>
-        )}
+        {value && !data?.items.some((row) => row.id === value) && <option value={value}>{name ?? value}</option>}
         {!loading &&
           !error &&
           data?.items.map((row) => (
@@ -92,26 +74,16 @@ export function ClassTrainerPicker({
             </option>
           ))}
       </select>
-      {!loading && !error && data?.items.length === 0 && (
-        <p>Không có PT phù hợp.</p>
-      )}
+      {!loading && !error && data?.items.length === 0 && <p>Không có PT phù hợp.</p>}
       {data && data.totalPages > 1 && (
         <div className="user-actions">
-          <button
-            type="button"
-            disabled={loading || page <= 1}
-            onClick={() => setPage((n) => n - 1)}
-          >
+          <button type="button" disabled={loading || page <= 1} onClick={() => setPage((n) => n - 1)}>
             PT trước
           </button>
           <span>
             {page}/{data.totalPages}
           </span>
-          <button
-            type="button"
-            disabled={loading || page >= data.totalPages}
-            onClick={() => setPage((n) => n + 1)}
-          >
+          <button type="button" disabled={loading || page >= data.totalPages} onClick={() => setPage((n) => n + 1)}>
             PT sau
           </button>
         </div>

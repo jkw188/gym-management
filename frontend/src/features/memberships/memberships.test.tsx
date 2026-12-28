@@ -29,33 +29,12 @@ import { ApiError, apiClient } from "../../api/client";
 import type { AuthSnapshot, AuthUser } from "../auth/auth.types";
 import { MyMembershipsPage } from "./MyMembershipsPage";
 
-const userA: AuthUser = {
-  id: "a".repeat(24),
-  fullName: "Tên Hiện Tại Của A",
-  phone: "+84901234567",
-  roleCode: "MEMBER",
-};
-const userB: AuthUser = {
-  id: "b".repeat(24),
-  fullName: "Hội viên B",
-  phone: "+84907654321",
-  roleCode: "MEMBER",
-};
+const userA: AuthUser = { id: "a".repeat(24), fullName: "Tên Hiện Tại Của A", phone: "+84901234567", roleCode: "MEMBER" };
+const userB: AuthUser = { id: "b".repeat(24), fullName: "Hội viên B", phone: "+84907654321", roleCode: "MEMBER" };
 const asOf = "2026-11-09T03:00:00.000Z";
 
-type Membership = Record<string, unknown> & {
-  id: string;
-  planName: string;
-  storedStatus: string;
-  timeState: string;
-  kind?: string;
-};
-type Sale = Record<string, unknown> & {
-  id: string;
-  planName: string;
-  transactionId: string;
-  status?: string;
-};
+type Membership = Record<string, unknown> & { id: string; planName: string; storedStatus: string; timeState: string; kind?: string };
+type Sale = Record<string, unknown> & { id: string; planName: string; transactionId: string; status?: string };
 type Data = {
   memberLinked: boolean;
   memberships: Membership[];
@@ -64,11 +43,7 @@ type Data = {
   invoices: Record<string, Record<string, unknown>>;
 };
 
-const membership = (
-  id: string,
-  planName: string,
-  extra: Partial<Membership> = {},
-): Membership => ({
+const membership = (id: string, planName: string, extra: Partial<Membership> = {}): Membership => ({
   id,
   planName,
   serviceSaleId: `sale-${id}`,
@@ -86,11 +61,7 @@ const membership = (
   sessionsAvailable: 0,
   ...extra,
 });
-const sale = (
-  id: string,
-  planName: string,
-  extra: Partial<Sale> = {},
-): Sale => ({
+const sale = (id: string, planName: string, extra: Partial<Sale> = {}): Sale => ({
   id,
   planName,
   transactionId: `tx-${id}`,
@@ -106,13 +77,7 @@ const sale = (
   sessionsQuota: 0,
   ...extra,
 });
-const empty = (memberLinked = true): Data => ({
-  memberLinked,
-  memberships: [],
-  sales: [],
-  transactions: {},
-  invoices: {},
-});
+const empty = (memberLinked = true): Data => ({ memberLinked, memberships: [], sales: [], transactions: {}, invoices: {} });
 
 // ---------- Server giả ở tầng apiClient: dữ liệu theo account đang đăng nhập ----------
 let snapshot: AuthSnapshot;
@@ -136,52 +101,30 @@ function pageOf<T>(items: T[], params: URLSearchParams, memberLinked: boolean) {
   };
 }
 
-async function fakeServer(
-  path: string,
-  init: RequestInit = {},
-): Promise<unknown> {
+async function fakeServer(path: string, init: RequestInit = {}): Promise<unknown> {
   if (hold) await hold;
   if (failNext) {
     const error = failNext;
     failNext = null;
     throw error;
   }
-  if (init.method && init.method !== "GET")
-    throw new Error(`Trang chỉ đọc không được gọi ${init.method} ${path}`);
+  if (init.method && init.method !== "GET") throw new Error(`Trang chỉ đọc không được gọi ${init.method} ${path}`);
   const data = dataByAccount[snapshot.user!.id] ?? empty();
   const [route, queryString] = path.split("?");
   const params = new URLSearchParams(queryString ?? "");
-  const notFound = () =>
-    new ApiError(
-      "Không tìm thấy",
-      404,
-      "req-404",
-      undefined,
-      undefined,
-      "NOT_FOUND",
-    );
+  const notFound = () => new ApiError("Không tìm thấy", 404, "req-404", undefined, undefined, "NOT_FOUND");
   if (route === "/me/memberships") {
     // Nếu trang dùng bộ lọc của spec thì server giả lọc giống server thật.
     const items = data.memberships.filter(
       (item) =>
         (!params.get("kind") || item.kind === params.get("kind")) &&
-        (!params.get("storedStatus") ||
-          item.storedStatus === params.get("storedStatus")) &&
-        (!params.get("timeState") ||
-          item.timeState === params.get("timeState")),
+        (!params.get("storedStatus") || item.storedStatus === params.get("storedStatus")) &&
+        (!params.get("timeState") || item.timeState === params.get("timeState")),
     );
     return pageOf(data.memberLinked ? items : [], params, data.memberLinked);
   }
-  if (route === "/me/service-sales")
-    return pageOf(
-      data.memberLinked ? data.sales : [],
-      params,
-      data.memberLinked,
-    );
-  const detail =
-    /^\/me\/(memberships|service-sales|transactions|invoices)\/([^/]+)$/.exec(
-      route,
-    );
+  if (route === "/me/service-sales") return pageOf(data.memberLinked ? data.sales : [], params, data.memberLinked);
+  const detail = /^\/me\/(memberships|service-sales|transactions|invoices)\/([^/]+)$/.exec(route);
   if (detail) {
     const [, kind, id] = detail;
     const found =
@@ -242,86 +185,39 @@ describe("US-17 bước 3: trang /member/memberships", () => {
       ...empty(),
       memberships: [
         membership("m1", "GYM 1 tháng đang dùng"),
-        membership("m2", "GYM tháng sau", {
-          timeState: "SCHEDULED",
-          startDate: "2026-12-01",
-          endDate: "2026-12-30",
-        }),
-        membership("m3", "GYM tháng trước", {
-          timeState: "EXPIRED",
-          startDate: "2026-10-01",
-          endDate: "2026-10-31",
-        }),
+        membership("m2", "GYM tháng sau", { timeState: "SCHEDULED", startDate: "2026-12-01", endDate: "2026-12-30" }),
+        membership("m3", "GYM tháng trước", { timeState: "EXPIRED", startDate: "2026-10-01", endDate: "2026-10-31" }),
       ],
       sales: [sale("s4", "PT 10 buổi chờ thu", { status: "PENDING" })],
     };
     renderPage();
     await screen.findByRole("region", { name: "Gói hiện hành" });
 
-    expect(
-      await within(region("Gói hiện hành")).findByRole("article", {
-        name: "GYM 1 tháng đang dùng",
-      }),
-    ).toBeDefined();
+    expect(await within(region("Gói hiện hành")).findByRole("article", { name: "GYM 1 tháng đang dùng" })).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Chờ hiệu lực" }));
-    expect(
-      within(region("Gói chờ hiệu lực")).getByRole("article", {
-        name: "GYM tháng sau",
-      }),
-    ).toBeDefined();
+    expect(within(region("Gói chờ hiệu lực")).getByRole("article", { name: "GYM tháng sau" })).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Đã kết thúc" }));
-    expect(
-      within(region("Lịch sử gói")).getByRole("article", {
-        name: "GYM tháng trước",
-      }),
-    ).toBeDefined();
-    const pending = within(region("Giao dịch chờ xác nhận")).getByRole(
-      "article",
-      { name: "PT 10 buổi chờ thu" },
-    );
+    expect(within(region("Lịch sử gói")).getByRole("article", { name: "GYM tháng trước" })).toBeDefined();
+    const pending = within(region("Giao dịch chờ xác nhận")).getByRole("article", { name: "PT 10 buổi chờ thu" });
     expect(within(pending).getByText(/Chờ xác nhận thu/)).toBeDefined();
     // Gói chờ thu không được hiện như gói đang có (F02). Giao diện mới chỉ hiện một nhóm mỗi lúc: quay lại "Đang hiệu lực".
-    await userEvent.click(
-      screen.getByRole("button", { name: "Đang hiệu lực" }),
-    );
-    expect(
-      within(region("Gói hiện hành")).queryByText("PT 10 buổi chờ thu"),
-    ).toBeNull();
-    expect(
-      within(region("Gói hiện hành")).queryByText("GYM tháng sau"),
-    ).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Đang hiệu lực" }));
+    expect(within(region("Gói hiện hành")).queryByText("PT 10 buổi chờ thu")).toBeNull();
+    expect(within(region("Gói hiện hành")).queryByText("GYM tháng sau")).toBeNull();
   });
 
   it('US-17-TC12: hiện ngày cuối là "đến hết ngày" và đổi đúng ngày, không lệch múi giờ', async () => {
-    dataByAccount[userA.id] = {
-      ...empty(),
-      memberships: [
-        membership("m1", "GYM đến 01/12", {
-          startDate: "2026-11-02",
-          endDate: "2026-12-01",
-        }),
-      ],
-    };
+    dataByAccount[userA.id] = { ...empty(), memberships: [membership("m1", "GYM đến 01/12", { startDate: "2026-11-02", endDate: "2026-12-01" })] };
     renderPage();
 
     const card = await screen.findByRole("article", { name: "GYM đến 01/12" });
-    expect(
-      within(card).getByText(/Từ 02\/11\/2026 đến hết ngày 01\/12\/2026/),
-    ).toBeDefined();
+    expect(within(card).getByText(/Từ 02\/11\/2026 đến hết ngày 01\/12\/2026/)).toBeDefined();
   });
 
   it("US-17-TC12: gói PT hiện đã dùng/quota, đang giữ chỗ và còn đặt được theo số của server", async () => {
     dataByAccount[userA.id] = {
       ...empty(),
-      memberships: [
-        membership("m1", "PT 20 buổi", {
-          kind: "PT",
-          sessionsQuota: 20,
-          sessionsUsed: 4,
-          sessionsReserved: 2,
-          sessionsAvailable: 14,
-        }),
-      ],
+      memberships: [membership("m1", "PT 20 buổi", { kind: "PT", sessionsQuota: 20, sessionsUsed: 4, sessionsReserved: 2, sessionsAvailable: 14 })],
     };
     renderPage();
 
@@ -332,10 +228,7 @@ describe("US-17 bước 3: trang /member/memberships", () => {
   });
 
   it('US-17-TC12: gói GYM quota 0 hiện "Không áp dụng số buổi PT", không coi là hết buổi/không thể tập', async () => {
-    dataByAccount[userA.id] = {
-      ...empty(),
-      memberships: [membership("m1", "GYM 3 tháng")],
-    };
+    dataByAccount[userA.id] = { ...empty(), memberships: [membership("m1", "GYM 3 tháng")] };
     renderPage();
 
     const card = await screen.findByRole("article", { name: "GYM 3 tháng" });
@@ -349,32 +242,13 @@ describe("US-17 bước 3: trang /member/memberships", () => {
     dataByAccount[userA.id] = {
       ...empty(),
       memberships: [
-        membership("m1", "PT cũ đã nâng cấp", {
-          kind: "PT",
-          storedStatus: "SUPERSEDED",
-          sessionsQuota: 10,
-          sessionsUsed: 3,
-          sessionsAvailable: 7,
-        }),
-        membership("m2", "PT đã hủy", {
-          kind: "PT",
-          storedStatus: "CANCELLED",
-          sessionsQuota: 10,
-          sessionsAvailable: 10,
-        }),
-        membership("m3", "PT hết hạn", {
-          kind: "PT",
-          timeState: "EXPIRED",
-          sessionsQuota: 10,
-          sessionsUsed: 6,
-          sessionsAvailable: 4,
-        }),
+        membership("m1", "PT cũ đã nâng cấp", { kind: "PT", storedStatus: "SUPERSEDED", sessionsQuota: 10, sessionsUsed: 3, sessionsAvailable: 7 }),
+        membership("m2", "PT đã hủy", { kind: "PT", storedStatus: "CANCELLED", sessionsQuota: 10, sessionsAvailable: 10 }),
+        membership("m3", "PT hết hạn", { kind: "PT", timeState: "EXPIRED", sessionsQuota: 10, sessionsUsed: 6, sessionsAvailable: 4 }),
       ],
     };
     renderPage();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Đã kết thúc" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Đã kết thúc" }));
     await screen.findByRole("article", { name: "PT cũ đã nâng cấp" });
 
     const history = region("Lịch sử gói");
@@ -388,9 +262,7 @@ describe("US-17 bước 3: trang /member/memberships", () => {
       expect(within(card).getByText(label)).toBeDefined();
       expect(within(card).queryByText(/Còn đặt được/)).toBeNull();
     }
-    await userEvent.click(
-      screen.getByRole("button", { name: "Đang hiệu lực" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Đang hiệu lực" }));
     expect(within(region("Gói hiện hành")).queryByRole("article")).toBeNull();
   });
 
@@ -398,9 +270,7 @@ describe("US-17 bước 3: trang /member/memberships", () => {
     dataByAccount[userA.id] = empty(false);
     renderPage();
 
-    expect(
-      await screen.findByText(/chưa được liên kết hồ sơ hội viên/),
-    ).toBeDefined();
+    expect(await screen.findByText(/chưa được liên kết hồ sơ hội viên/)).toBeDefined();
     expect(screen.getByText(/quầy/)).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("article")).toBeNull();
@@ -430,11 +300,7 @@ describe("US-17 bước 3: trang /member/memberships", () => {
           status: "SETTLED",
           amountDue: "1500000",
           createdAt: asOf,
-          payment: {
-            method: "TRANSFER",
-            amount: "1500000",
-            paidAt: "2026-11-01T03:15:00.000Z",
-          },
+          payment: { method: "TRANSFER", amount: "1500000", paidAt: "2026-11-01T03:15:00.000Z" },
           invoiceId: "inv1",
           membershipId: "m1",
           // Field lẽ ra server không trả; nếu lỡ có thì trang cũng không được hiện.
@@ -456,48 +322,32 @@ describe("US-17 bước 3: trang /member/memberships", () => {
     };
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Lịch sử mua" }));
-    const purchase = await within(
-      await screen.findByRole("region", { name: "Lịch sử mua" }),
-    ).findByRole("row", { name: "GYM 1 tháng" });
+    const purchase = await within(await screen.findByRole("region", { name: "Lịch sử mua" })).findByRole("row", { name: "GYM 1 tháng" });
 
-    await userEvent.click(
-      within(purchase).getByRole("button", { name: /^Xem giao dịch/ }),
-    );
+    await userEvent.click(within(purchase).getByRole("button", { name: /^Xem giao dịch/ }));
     expect(await screen.findByText(/GD-2026-0001/)).toBeDefined();
     expect(screen.getAllByText(/1\.500\.000/).length).toBeGreaterThan(0);
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Xem chứng từ" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Xem chứng từ" }));
     expect(await screen.findByText(/HD-2026-0001/)).toBeDefined();
     expect(screen.getByText(/Nguyễn Văn Lúc Mua - 0901234567/)).toBeDefined();
     expect(screen.queryByText(/Tên Hiện Tại Của A/)).toBeNull();
     expect(document.body.textContent).not.toContain("VCB-NOI-BO-998877");
     expect(document.body.textContent).not.toContain("sao kê nội bộ");
     expect(document.body.textContent).not.toContain("nhan-vien-01");
-    expect(requestSpy.mock.calls.map((call) => String(call[0]))).toEqual(
-      expect.arrayContaining(["/me/transactions/tx1", "/me/invoices/inv1"]),
-    );
+    expect(requestSpy.mock.calls.map((call) => String(call[0]))).toEqual(expect.arrayContaining(["/me/transactions/tx1", "/me/invoices/inv1"]));
   });
 
   // ---------- TC11: chỉ GET, lỗi riêng, cache tách theo account ----------
 
   it("US-17-TC11: trang chỉ gọi GET tới /me/* và không gửi memberId/accountId", async () => {
-    dataByAccount[userA.id] = {
-      ...empty(),
-      memberships: [membership("m1", "GYM 1 tháng")],
-      sales: [sale("s1", "GYM 1 tháng")],
-    };
+    dataByAccount[userA.id] = { ...empty(), memberships: [membership("m1", "GYM 1 tháng")], sales: [sale("s1", "GYM 1 tháng")] };
     renderPage();
     // Gói và lần mua trùng tên nên có 2 article "GYM 1 tháng"; chỉ chờ article trong vùng "Gói hiện hành".
-    await within(
-      await screen.findByRole("region", { name: "Gói hiện hành" }),
-    ).findByRole("article", { name: "GYM 1 tháng" });
+    await within(await screen.findByRole("region", { name: "Gói hiện hành" })).findByRole("article", { name: "GYM 1 tháng" });
 
     expect(requestSpy).toHaveBeenCalled();
-    for (const [path, init] of requestSpy.mock.calls as Array<
-      [string, RequestInit | undefined]
-    >) {
+    for (const [path, init] of requestSpy.mock.calls as Array<[string, RequestInit | undefined]>) {
       expect(path.startsWith("/me/")).toBe(true);
       expect(path).not.toMatch(/memberId|accountId/);
       expect(init?.method ?? "GET").toBe("GET");
@@ -505,10 +355,7 @@ describe("US-17 bước 3: trang /member/memberships", () => {
   });
 
   it('US-17-TC11: mất mạng → báo lỗi + "Thử lại", không hiện như chưa có gói; bấm thử lại thì tải được', async () => {
-    dataByAccount[userA.id] = {
-      ...empty(),
-      memberships: [membership("m1", "GYM 1 tháng")],
-    };
+    dataByAccount[userA.id] = { ...empty(), memberships: [membership("m1", "GYM 1 tháng")] };
     failNext = new TypeError("Failed to fetch");
     renderPage();
 
@@ -519,22 +366,13 @@ describe("US-17 bước 3: trang /member/memberships", () => {
     // Một lần tải có thể gọi nhiều request; cho mọi request lần sau thành công.
     failNext = null;
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(
-      await screen.findByRole("article", { name: "GYM 1 tháng" }),
-    ).toBeDefined();
+    expect(await screen.findByRole("article", { name: "GYM 1 tháng" })).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it('US-17-TC11: server lỗi 503 → báo lỗi, không hiện "Bạn chưa có gói tập nào."', async () => {
     dataByAccount[userA.id] = empty(true);
-    failNext = new ApiError(
-      "Hệ thống tạm thời không sẵn sàng",
-      503,
-      "req-503",
-      undefined,
-      undefined,
-      "SERVICE_UNAVAILABLE",
-    );
+    failNext = new ApiError("Hệ thống tạm thời không sẵn sàng", 503, "req-503", undefined, undefined, "SERVICE_UNAVAILABLE");
     renderPage();
 
     expect(await screen.findByRole("alert")).toBeDefined();
@@ -546,35 +384,20 @@ describe("US-17 bước 3: trang /member/memberships", () => {
     hold = new Promise<void>((resolve) => {
       release = resolve;
     });
-    dataByAccount[userA.id] = {
-      ...empty(),
-      memberships: [membership("m1", "GYM 1 tháng")],
-    };
+    dataByAccount[userA.id] = { ...empty(), memberships: [membership("m1", "GYM 1 tháng")] };
     renderPage();
 
     expect(await screen.findByText(/Đang tải/)).toBeDefined();
     release();
     hold = null;
-    expect(
-      await screen.findByRole("article", { name: "GYM 1 tháng" }),
-    ).toBeDefined();
+    expect(await screen.findByRole("article", { name: "GYM 1 tháng" })).toBeDefined();
   });
 
   it("US-17-TC11: đổi sang account khác → dữ liệu account cũ biến mất ngay, rồi hiện đúng dữ liệu account mới", async () => {
-    dataByAccount[userA.id] = {
-      ...empty(),
-      memberships: [membership("m1", "Gói riêng của A")],
-      sales: [sale("s1", "Gói riêng của A")],
-    };
-    dataByAccount[userB.id] = {
-      ...empty(),
-      memberships: [membership("m9", "Gói riêng của B")],
-      sales: [sale("s9", "Gói riêng của B")],
-    };
+    dataByAccount[userA.id] = { ...empty(), memberships: [membership("m1", "Gói riêng của A")], sales: [sale("s1", "Gói riêng của A")] };
+    dataByAccount[userB.id] = { ...empty(), memberships: [membership("m9", "Gói riêng của B")], sales: [sale("s9", "Gói riêng của B")] };
     renderPage();
-    expect(
-      (await screen.findAllByText("Gói riêng của A")).length,
-    ).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Gói riêng của A")).length).toBeGreaterThan(0);
 
     // Request của account mới bị giữ lại: trong lúc chờ, dữ liệu của A không được hiện nữa.
     let release!: () => void;
@@ -582,15 +405,11 @@ describe("US-17 bước 3: trang /member/memberships", () => {
       release = resolve;
     });
     await switchAccount(userB);
-    await waitFor(() =>
-      expect(screen.queryByText("Gói riêng của A")).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText("Gói riêng của A")).toBeNull());
 
     release();
     hold = null;
-    expect(
-      (await screen.findAllByText("Gói riêng của B")).length,
-    ).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Gói riêng của B")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Gói riêng của A")).toBeNull();
   });
 });

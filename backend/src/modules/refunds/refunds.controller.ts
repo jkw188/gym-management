@@ -24,10 +24,7 @@ export class RefundsController {
   @Post(":id/confirm")
   @FixedPermission("refunds.confirmPayout")
   @ApiHeader({ name: "Idempotency-Key", required: true })
-  @ApiOkResponse({
-    type: PayoutResultDto,
-    description: "Đã xác minh thực chi đủ nghĩa vụ",
-  })
+  @ApiOkResponse({ type: PayoutResultDto, description: "Đã xác minh thực chi đủ nghĩa vụ" })
   async confirm(
     @CurrentUser() actor: AuthPrincipal,
     @Param("id") id: string,
@@ -44,10 +41,7 @@ export class RefundsController {
   @Post(":id/fail")
   @FixedPermission("refunds.confirmPayout")
   @ApiHeader({ name: "Idempotency-Key", required: true })
-  @ApiOkResponse({
-    type: PayoutResultDto,
-    description: "Đã ghi nhận xác minh chưa chi thành công; giữ nghĩa vụ",
-  })
+  @ApiOkResponse({ type: PayoutResultDto, description: "Đã ghi nhận xác minh chưa chi thành công; giữ nghĩa vụ" })
   async fail(
     @CurrentUser() actor: AuthPrincipal,
     @Param("id") id: string,

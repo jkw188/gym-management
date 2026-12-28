@@ -36,18 +36,8 @@ const base = "/api/me/pt-bookings";
 const PRICE = "3000000";
 
 type Auth = { accessToken: string };
-type Created = {
-  id: string;
-  eventKey: string;
-  title: string;
-  body: string;
-  createdAt: string;
-};
-type SyncBody = {
-  items: (Created & { sequence: string })[];
-  nextCursor?: string | null;
-  hasMore: boolean;
-};
+type Created = { id: string; eventKey: string; title: string; body: string; createdAt: string };
+type SyncBody = { items: (Created & { sequence: string })[]; nextCursor?: string | null; hasMore: boolean };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -65,12 +55,7 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
       // enableTestCommands=1 để dùng failpoint failCommand giả lập lỗi insert thông báo trước commit (TC12).
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -89,26 +74,16 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     // Cổng 0: hệ điều hành chọn cổng trống; socket cần server HTTP thật đang lắng nghe (TC13).
     await app.listen(0, "127.0.0.1");
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     worker = app.get(NotificationOutboxService);
     // Instance thứ hai (kết nối DB riêng) để mô phỏng hai app server chạy song song (TC10).
-    second = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    second = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(second);
     await second.init();
   }, 600000);
@@ -117,25 +92,18 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     for (const instance of [app, second]) {
       const limiter = new LoginLimiter();
-      jest
-        .spyOn(instance.get(LoginLimiter), "consume")
-        .mockImplementation(limiter.consume.bind(limiter));
+      jest.spyOn(instance.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     }
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // Khóa lịch global (lệnh ensure-indexes tạo trong môi trường thật).
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(async () => {
     while (sockets.length) sockets.pop()!.disconnect();
-    await db()
-      .admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     jest.restoreAllMocks();
   });
 
@@ -147,15 +115,11 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
   });
 
   const db = () => connection.db!;
-  const http = (instance: INestApplication = app) =>
-    request(instance.getHttpServer());
+  const http = (instance: INestApplication = app) => request(instance.getHttpServer());
 
   // ---------- Thời gian theo lịch Việt Nam ----------
   const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
   const day = vnDay(10);
   const iso = (d: string, hhmm: string) => `${d}T${hhmm}:00+07:00`;
@@ -168,20 +132,11 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0914800${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: created.id, phone };
   }
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -190,31 +145,22 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     const owner = await account("TRAINER", fullName);
     const trainerId = new ObjectId();
     const now = new Date();
-    await db().collection("trainers").insertOne({
-      _id: trainerId,
-      id: trainerId,
-      account_id: owner.accountId,
-      specialty: "Thể hình",
-      status: "ACTIVE",
-      version: 0,
-      created_at: now,
-      updated_at: now,
-    });
-    return {
-      trainerId,
-      accountId: owner.accountId,
-      phone: owner.phone,
-      accessToken: await loginAs(owner.phone),
-    };
+    await db()
+      .collection("trainers")
+      .insertOne({
+        _id: trainerId,
+        id: trainerId,
+        account_id: owner.accountId,
+        specialty: "Thể hình",
+        status: "ACTIVE",
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      });
+    return { trainerId, accountId: owner.accountId, phone: owner.phone, accessToken: await loginAs(owner.phone) };
   }
 
-  async function insertShift(
-    trainerId: ObjectId,
-    onDay: string,
-    from: string,
-    to: string,
-    location = "Phòng PT 2",
-  ) {
+  async function insertShift(trainerId: ObjectId, onDay: string, from: string, to: string, location = "Phòng PT 2") {
     const id = new ObjectId();
     const now = new Date();
     await db()
@@ -257,12 +203,7 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
         created_by: staffId,
         updated_by: staffId,
       });
-    return {
-      accessToken: await loginAs(owner.phone),
-      memberId,
-      accountId: owner.accountId,
-      phone: owner.phone,
-    };
+    return { accessToken: await loginAs(owner.phone), memberId, accountId: owner.accountId, phone: owner.phone };
   }
 
   // Một gói PT (thay US-14/22): plan → transaction → sale (kỳ theo ngày VN) → membership.
@@ -324,15 +265,7 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
         policy_snapshot: "Giá niêm yết",
         created_at: now,
       });
-    await db()
-      .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: 0,
-      });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 0 });
     return membershipId;
   }
 
@@ -345,34 +278,18 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     return { me, membershipId, pt, shiftId };
   }
 
-  const bodyOf = (
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    shiftId: ObjectId,
-    startAt: string,
-  ) => ({
+  const bodyOf = (membershipId: ObjectId, trainerId: ObjectId, shiftId: ObjectId, startAt: string) => ({
     membershipId: membershipId.toHexString(),
     trainerId: trainerId.toHexString(),
     shiftId: shiftId.toHexString(),
     startAt,
   });
 
-  function book(
-    user: Auth,
-    body: Record<string, unknown>,
-    key: string = randomUUID(),
-    instance: INestApplication = app,
-  ) {
-    return http(instance)
-      .post(base)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${user.accessToken}`)
-      .set("Idempotency-Key", key)
-      .send(body);
+  function book(user: Auth, body: Record<string, unknown>, key: string = randomUUID(), instance: INestApplication = app) {
+    return http(instance).post(base).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`).set("Idempotency-Key", key).send(body);
   }
 
-  const count = (collection: string, filter: Record<string, unknown> = {}) =>
-    db().collection(collection).countDocuments(filter);
+  const count = (collection: string, filter: Record<string, unknown> = {}) => db().collection(collection).countDocuments(filter);
   const eventKeyOf = (bookingId: string) => `BOOKING_CREATED:${bookingId}`;
   const notificationOf = (bookingId: string) =>
     db()
@@ -387,25 +304,13 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
       (
         await db()
           .collection("schedule_guards")
-          .findOne(
-            { _id: "global" as unknown as ObjectId },
-            { promoteLongs: false },
-          )
+          .findOne({ _id: "global" as unknown as ObjectId }, { promoteLongs: false })
       )?.revision,
     );
   const memberRevision = async (memberId: ObjectId) =>
-    String(
-      (
-        await db()
-          .collection("members")
-          .findOne({ _id: memberId }, { promoteLongs: false })
-      )?.service_revision,
-    );
+    String((await db().collection("members").findOne({ _id: memberId }, { promoteLongs: false }))?.service_revision);
   async function recipientAccounts(notificationId: ObjectId) {
-    const rows = await db()
-      .collection("notification_recipients")
-      .find({ notification_id: notificationId })
-      .toArray();
+    const rows = await db().collection("notification_recipients").find({ notification_id: notificationId }).toArray();
     return rows.map((row) => (row.account_id as ObjectId).toHexString()).sort();
   }
   async function quotaOf(user: Auth, membershipId: ObjectId) {
@@ -414,26 +319,14 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
       .set("Origin", origin)
       .set("Authorization", `Bearer ${user.accessToken}`)
       .expect(200);
-    const { sessionsUsed, sessionsReserved, sessionsAvailable } =
-      response.body as Record<string, number>;
+    const { sessionsUsed, sessionsReserved, sessionsAvailable } = response.body as Record<string, number>;
     return { sessionsUsed, sessionsReserved, sessionsAvailable };
   }
 
   // ---------- REST sync (EN-03), inbox (US-47), socket ----------
-  const sync = (accessToken: string) =>
-    http()
-      .get("/api/notifications/sync")
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${accessToken}`);
-  const syncEventKeys = async (accessToken: string) =>
-    ((await sync(accessToken).expect(200)).body as SyncBody).items.map(
-      (item) => item.eventKey,
-    );
-  const inbox = (accessToken: string) =>
-    http()
-      .get("/api/me/notifications")
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${accessToken}`);
+  const sync = (accessToken: string) => http().get("/api/notifications/sync").set("Origin", origin).set("Authorization", `Bearer ${accessToken}`);
+  const syncEventKeys = async (accessToken: string) => ((await sync(accessToken).expect(200)).body as SyncBody).items.map((item) => item.eventKey);
+  const inbox = (accessToken: string) => http().get("/api/me/notifications").set("Origin", origin).set("Authorization", `Bearer ${accessToken}`);
 
   async function connected(accessToken: string): Promise<Created[]> {
     const socket = io(`${baseUrl}/notifications`, {
@@ -446,9 +339,7 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     });
     sockets.push(socket);
     const received: Created[] = [];
-    socket.on("notification.created", (payload: Created) =>
-      received.push(payload),
-    );
+    socket.on("notification.created", (payload: Created) => received.push(payload));
     const result = await new Promise<string>((resolve) => {
       socket.once("connect", () => resolve("connected"));
       socket.once("connect_error", () => resolve("rejected"));
@@ -470,19 +361,12 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
       .command({
         configureFailPoint: "failCommand",
         mode: "alwaysOn",
-        data: {
-          failCommands: ["insert"],
-          namespace: `${databaseName}.${collection}`,
-          errorCode: 1,
-          errmsg: "Giả lập DB lỗi US-28-TC12 bước 4",
-        },
+        data: { failCommands: ["insert"], namespace: `${databaseName}.${collection}`, errorCode: 1, errmsg: "Giả lập DB lỗi US-28-TC12 bước 4" },
       });
     try {
       await work();
     } finally {
-      await db()
-        .admin()
-        .command({ configureFailPoint: "failCommand", mode: "off" });
+      await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     }
   }
 
@@ -492,18 +376,13 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
   describe("US-28-TC01: đặt thành công lưu event BOOKING_CREATED cùng commit", () => {
     it("US-28-TC01: 201 có notificationState STORED; đúng một notification BOOKING_CREATED:<bookingId> có member_id và sequence", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
-      const response = await book(
-        me,
-        bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-      ).expect(201);
+      const response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"))).expect(201);
 
       expect(response.body.notificationState).toBe("STORED");
       expect(await count("notifications")).toBe(1);
       const notification = await notificationOf(response.body.id);
       expect(notification).not.toBeNull();
-      expect((notification!.member_id as ObjectId).toHexString()).toBe(
-        me.memberId.toHexString(),
-      );
+      expect((notification!.member_id as ObjectId).toHexString()).toBe(me.memberId.toHexString());
       expect(notification!.sequence).toBeDefined();
       expect(typeof notification!.title).toBe("string");
       expect((notification!.title as string).length).toBeGreaterThan(0);
@@ -513,19 +392,11 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
 
     it("US-28-TC01: người nhận là account Member đang liên kết và account PT của booking, mỗi người một bản ghi, chưa giao/chưa đọc", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
-      const response = await book(
-        me,
-        bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-      ).expect(201);
+      const response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"))).expect(201);
 
       const notification = await notificationOf(response.body.id);
-      expect(await recipientAccounts(notification!._id as ObjectId)).toEqual(
-        [me.accountId.toHexString(), pt.accountId.toHexString()].sort(),
-      );
-      const rows = await db()
-        .collection("notification_recipients")
-        .find({ notification_id: notification!._id })
-        .toArray();
+      expect(await recipientAccounts(notification!._id as ObjectId)).toEqual([me.accountId.toHexString(), pt.accountId.toHexString()].sort());
+      const rows = await db().collection("notification_recipients").find({ notification_id: notification!._id }).toArray();
       for (const row of rows) {
         expect(row.read_at).toBeUndefined();
         expect(row.delivered_at).toBeUndefined();
@@ -534,41 +405,26 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
 
     it("US-28-TC01: đúng một outbox READY cùng event_key, trỏ về notification vừa lưu", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
-      const response = await book(
-        me,
-        bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-      ).expect(201);
+      const response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"))).expect(201);
 
       const notification = await notificationOf(response.body.id);
       const outbox = await outboxOf(response.body.id);
       expect(await count("notification_outbox")).toBe(1);
       expect(outbox).not.toBeNull();
       expect(outbox!.status).toBe("READY");
-      expect((outbox!.notification_id as ObjectId).toHexString()).toBe(
-        (notification!._id as ObjectId).toHexString(),
-      );
+      expect((outbox!.notification_id as ObjectId).toHexString()).toBe((notification!._id as ObjectId).toHexString());
     });
 
     it("US-28-TC01: nội dung có giờ theo giờ Việt Nam và địa điểm của ca; không có số điện thoại, email hay số tiền", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
-      const response = await book(
-        me,
-        bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-      ).expect(201);
+      const response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"))).expect(201);
 
       const notification = await notificationOf(response.body.id);
       const text = `${notification!.title}\n${notification!.body}`;
       // 09:00 giờ VN = 02:00 UTC: phải hiện giờ VN.
       expect(text).toContain("09:00");
       expect(text).toContain("Phòng PT 2");
-      for (const secret of [
-        me.phone,
-        pt.phone,
-        "hoivien.us28@gym.test",
-        PRICE,
-        "3.000.000",
-        "3,000,000",
-      ]) {
+      for (const secret of [me.phone, pt.phone, "hoivien.us28@gym.test", PRICE, "3.000.000", "3,000,000"]) {
         expect(text).not.toContain(secret);
       }
     });
@@ -581,12 +437,7 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     it("US-28-TC10: gửi lại đúng key sau khi đã commit → 201 cùng body gốc (STORED); vẫn một notification, mỗi người một recipient, một outbox", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
       const key = randomUUID();
-      const body = bodyOf(
-        membershipId,
-        pt.trainerId,
-        shiftId,
-        iso(day, "09:00"),
-      );
+      const body = bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"));
       const first = await book(me, body, key).expect(201);
       const replay = await book(me, body, key).expect(201);
 
@@ -600,16 +451,8 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
     it("US-28-TC10: cùng key gửi cùng lúc trên hai instance → một booking, một notification, một outbox", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
       const key = randomUUID();
-      const body = bodyOf(
-        membershipId,
-        pt.trainerId,
-        shiftId,
-        iso(day, "09:00"),
-      );
-      const [a, b] = await Promise.all([
-        book(me, body, key, app),
-        book(me, body, key, second),
-      ]);
+      const body = bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"));
+      const [a, b] = await Promise.all([book(me, body, key, app), book(me, body, key, second)]);
 
       expect([a.status, b.status]).toEqual([201, 201]);
       expect(a.body).toEqual(b.body);
@@ -624,11 +467,7 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
   // TC12 – lỗi insert event/outbox/recipient trước commit
   // =====================================================================
   describe("US-28-TC12: lỗi insert thông báo trước commit", () => {
-    it.each([
-      "notifications",
-      "notification_recipients",
-      "notification_outbox",
-    ])(
+    it.each(["notifications", "notification_recipients", "notification_outbox"])(
       "US-28-TC12: insert vào %s lỗi → 503, rollback: không booking, không thông báo/operation, khóa và quota giữ nguyên",
       async (collection) => {
         const { me, membershipId, pt, shiftId } = await ready();
@@ -638,16 +477,11 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
 
         let response!: request.Response;
         await failInsertsOn(collection, async () => {
-          response = await book(
-            me,
-            bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-          );
+          response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")));
         });
 
         expect(response.status).toBe(503);
-        expect(JSON.stringify(response.body)).not.toMatch(
-          /Giả lập DB lỗi|MongoServerError/,
-        );
+        expect(JSON.stringify(response.body)).not.toMatch(/Giả lập DB lỗi|MongoServerError/);
         expect(await count("pt_bookings")).toBe(0);
         expect(await count("notifications")).toBe(0);
         expect(await count("notification_recipients")).toBe(0);
@@ -666,33 +500,21 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
   describe("US-28-TC13: socket offline/crash sau emit và BOOKED quá giờ", () => {
     it("US-28-TC13: Member và PT không mở socket → worker chạy xong job DONE; cả hai đọc được thông báo qua REST sync", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
-      const response = await book(
-        me,
-        bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-      ).expect(201);
+      const response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"))).expect(201);
       await dispatchAndSettle();
 
       expect((await outboxOf(response.body.id))!.status).toBe("DONE");
-      expect(await syncEventKeys(me.accessToken)).toEqual([
-        eventKeyOf(response.body.id),
-      ]);
-      expect(await syncEventKeys(pt.accessToken)).toEqual([
-        eventKeyOf(response.body.id),
-      ]);
+      expect(await syncEventKeys(me.accessToken)).toEqual([eventKeyOf(response.body.id)]);
+      expect(await syncEventKeys(pt.accessToken)).toEqual([eventKeyOf(response.body.id)]);
     });
 
     it("US-28-TC13: Member đọc được thông báo đặt lịch trong inbox US-47; PT chưa có inbox US-47 (403)", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
-      const response = await book(
-        me,
-        bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-      ).expect(201);
+      const response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"))).expect(201);
       const notification = await notificationOf(response.body.id);
 
       const list = await inbox(me.accessToken).expect(200);
-      expect(
-        (list.body.items as { id: string }[]).map((item) => item.id),
-      ).toEqual([(notification!._id as ObjectId).toHexString()]);
+      expect((list.body.items as { id: string }[]).map((item) => item.id)).toEqual([(notification!._id as ObjectId).toHexString()]);
       expect((await inbox(pt.accessToken)).status).toBe(403);
     });
 
@@ -701,28 +523,18 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
       const memberReceived = await connected(me.accessToken);
       const ptReceived = await connected(pt.accessToken);
 
-      const response = await book(
-        me,
-        bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-      ).expect(201);
+      const response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"))).expect(201);
       await dispatchAndSettle();
       await dispatchAndSettle();
 
-      expect(memberReceived.map((item) => item.eventKey)).toEqual([
-        eventKeyOf(response.body.id),
-      ]);
-      expect(ptReceived.map((item) => item.eventKey)).toEqual([
-        eventKeyOf(response.body.id),
-      ]);
+      expect(memberReceived.map((item) => item.eventKey)).toEqual([eventKeyOf(response.body.id)]);
+      expect(ptReceived.map((item) => item.eventKey)).toEqual([eventKeyOf(response.body.id)]);
     });
 
     it("US-28-TC13: worker crash sau emit trước DONE → được phát lại cùng id; DB/sync vẫn một thông báo, không có booking thứ hai", async () => {
       const { me, membershipId, pt, shiftId } = await ready();
       const memberReceived = await connected(me.accessToken);
-      const response = await book(
-        me,
-        bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00")),
-      ).expect(201);
+      const response = await book(me, bodyOf(membershipId, pt.trainerId, shiftId, iso(day, "09:00"))).expect(201);
       await dispatchAndSettle();
 
       // Trạng thái worker chết để lại: đã emit nhưng chưa kịp ghi DONE, lease đã hết.
@@ -730,14 +542,7 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
         .collection("notification_outbox")
         .updateOne(
           { event_key: eventKeyOf(response.body.id) },
-          {
-            $set: {
-              status: "PROCESSING",
-              lease_owner: "worker-da-crash",
-              lease_until: new Date(Date.now() - 1000),
-            },
-            $unset: { completed_at: "" },
-          },
+          { $set: { status: "PROCESSING", lease_owner: "worker-da-crash", lease_until: new Date(Date.now() - 1000) }, $unset: { completed_at: "" } },
         );
       await dispatchAndSettle();
 
@@ -746,9 +551,7 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
       expect(new Set(memberReceived.map((item) => item.id)).size).toBe(1);
       expect(await count("notifications")).toBe(1);
       expect(await count("pt_bookings")).toBe(1);
-      expect(await syncEventKeys(me.accessToken)).toEqual([
-        eventKeyOf(response.body.id),
-      ]);
+      expect(await syncEventKeys(me.accessToken)).toEqual([eventKeyOf(response.body.id)]);
     });
 
     it("US-28-TC13: BOOKED đã qua giờ không tự hoàn tất: sau khi worker chạy vẫn BOOKED, used giữ nguyên, vẫn giữ quota", async () => {
@@ -777,14 +580,8 @@ describe("US-28 bước 4: thông báo EN-03 khi Member đặt slot PT", () => {
         });
       await dispatchAndSettle();
 
-      expect(
-        (await db().collection("pt_bookings").findOne({ _id: id }))!.status,
-      ).toBe("BOOKED");
-      expect(await quotaOf(me, membershipId)).toEqual({
-        sessionsUsed: 0,
-        sessionsReserved: 1,
-        sessionsAvailable: 9,
-      });
+      expect((await db().collection("pt_bookings").findOne({ _id: id }))!.status).toBe("BOOKED");
+      expect(await quotaOf(me, membershipId)).toEqual({ sessionsUsed: 0, sessionsReserved: 1, sessionsAvailable: 9 });
     });
   });
 });

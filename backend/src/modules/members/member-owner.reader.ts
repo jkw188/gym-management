@@ -12,13 +12,7 @@ export class MemberOwnerReader {
 
   // Trả null khi account chưa được liên kết hồ sơ (US-17-TC03); nơi gọi tự quyết định trả memberLinked=false hay 404.
   // session (không bắt buộc): US-42 đọc member trong cùng transaction snapshot với dữ liệu đơn.
-  findMemberIdOfAccount(
-    accountId: string,
-    session?: ClientSession,
-  ): Promise<Types.ObjectId | null> {
-    return this.members.findIdByAccountId(
-      new Types.ObjectId(accountId),
-      session,
-    );
+  findMemberIdOfAccount(accountId: string, session?: ClientSession): Promise<Types.ObjectId | null> {
+    return this.members.findIdByAccountId(new Types.ObjectId(accountId), session);
   }
 }

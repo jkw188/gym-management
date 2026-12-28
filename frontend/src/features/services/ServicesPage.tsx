@@ -19,8 +19,7 @@ import { PlanImage } from './PlanImage';
 // (vd "minPrice không được lớn hơn maxPrice") – có details thì hiện details.
 function errorText(error: unknown, fallback: string): string {
   if (!(error instanceof ApiError)) return fallback;
-  if (error.details && error.details.length > 0)
-    return error.details.map((detail) => detail.message).join(". ");
+  if (error.details && error.details.length > 0) return error.details.map((detail) => detail.message).join(". ");
   return error.message;
 }
 
@@ -35,8 +34,7 @@ function canRetry(error: unknown): boolean {
 const digitsOnly = (text: string) => text.replace(/\D/g, "");
 
 // US-13-F05: gói PT hiện số buổi; gói GYM có quota 0 thì KHÔNG hiện "0 buổi tập".
-const sessionsText = (plan: PublicPlan) =>
-  plan.kind === "PT" ? `${plan.sessionsQuota} buổi tập` : "";
+const sessionsText = (plan: PublicPlan) => (plan.kind === "PT" ? `${plan.sessionsQuota} buổi tập` : "");
 
 // Backend xếp gói theo tên ("12 tháng" đứng trước "3 tháng"), nên trang tải hết gói (tối đa 100) rồi tự xếp và chia trang.
 const MAX_PLANS = 100;
@@ -55,10 +53,7 @@ export function ServicesPage() {
   const [maxPrice, setMaxPrice] = useState("");
   const [page, setPage] = useState(1);
   // Tăng số này để tải lại danh sách với đúng bộ lọc hiện tại (nút "Thử lại", detail 404).
-  const { listRef, limit } = useViewportList(() => setPage(1), {
-    rowHeight: 244,
-    grid: { minWidth: 205, gap: 12 },
-  });
+  const { listRef, limit } = useViewportList(() => setPage(1), { rowHeight: 244, grid: { minWidth: 205, gap: 12 } });
   const [reloadCount, setReloadCount] = useState(0);
 
   const [data, setData] = useState<PublicPlan[] | null>(null);
@@ -138,11 +133,13 @@ export function ServicesPage() {
     setNotice("");
   }
 
+  // Đổi loại gói (Gym/PT).
   function changeKind(value: string) {
     startNewFilter();
     setKind(value);
   }
 
+  // Sang trang khác thì đóng chi tiết đang mở.
   function changePage(nextPage: number) {
     stopDetail();
     setPage(nextPage);
@@ -186,8 +183,7 @@ export function ServicesPage() {
   const totalPages = Math.ceil((data?.length ?? 0) / pageSize);
   // Tải lại mà số gói ít đi thì không đứng ở trang không còn tồn tại.
   const currentPage = Math.min(page, Math.max(1, totalPages));
-  const visiblePlans =
-    data?.slice((currentPage - 1) * pageSize, currentPage * pageSize) ?? [];
+  const visiblePlans = data?.slice((currentPage - 1) * pageSize, currentPage * pageSize) ?? [];
 
   return (
     <section className="auth-card classes-page jk-catalog-page">
@@ -232,10 +228,7 @@ export function ServicesPage() {
         >
           <label className="jk-filter-wide">
             Loại gói
-            <select
-              value={draftKind}
-              onChange={(event) => setDraftKind(event.target.value)}
-            >
+            <select value={draftKind} onChange={(event) => setDraftKind(event.target.value)}>
               <option value="">Tất cả</option>
               <option value="GYM">Gym</option>
               <option value="PT">PT</option>
@@ -243,13 +236,7 @@ export function ServicesPage() {
           </label>
           <label>
             Giá từ (VND)
-            <input
-              inputMode="numeric"
-              maxLength={12}
-              placeholder="0"
-              value={draftMin}
-              onChange={(event) => setDraftMin(digitsOnly(event.target.value))}
-            />
+            <input inputMode="numeric" maxLength={12} placeholder="0" value={draftMin} onChange={(event) => setDraftMin(digitsOnly(event.target.value))} />
           </label>
           <label>
             Giá đến (VND)
@@ -269,10 +256,7 @@ export function ServicesPage() {
             <div className="form-error" role="alert">
               <p>{listError}</p>
               {listRetry && (
-                <button
-                  type="button"
-                  onClick={() => setReloadCount((count) => count + 1)}
-                >
+                <button type="button" onClick={() => setReloadCount((count) => count + 1)}>
                   <Icon name="retry" label="Thử lại" />
                 </button>
               )}
@@ -284,11 +268,7 @@ export function ServicesPage() {
           {visiblePlans.length > 0 && (
             <ul aria-label="Danh sách dịch vụ" className="jk-catalog-grid">
               {visiblePlans.map((plan) => (
-                <li
-                  data-list-row
-                  key={plan.id}
-                  className="jk-program jk-catalog-plan"
-                >
+                <li data-list-row key={plan.id} className="jk-program jk-catalog-plan">
                   <PlanImage kind={plan.kind} />
                   <h3>{plan.name}</h3>
                   <p>
@@ -314,14 +294,7 @@ export function ServicesPage() {
             </ul>
           )}
 
-          {totalPages > 1 && (
-            <PuzzlerPagination
-              page={currentPage}
-              totalPages={totalPages}
-              label="Phân trang dịch vụ"
-              onPage={changePage}
-            />
-          )}
+          {totalPages > 1 && <PuzzlerPagination page={currentPage} totalPages={totalPages} label="Phân trang dịch vụ" onPage={changePage} />}
         </div>
       </div>
 
@@ -358,10 +331,7 @@ export function ServicesPage() {
                 )}
                 <div className="gm-facts-wide">
                   <dt>Quyền lợi</dt>
-                  <dd
-                    className="plan-benefits"
-                    style={{ fontWeight: 500, whiteSpace: "pre-wrap" }}
-                  >
+                  <dd className="plan-benefits" style={{ fontWeight: 500, whiteSpace: "pre-wrap" }}>
                     {selected.benefits}
                   </dd>
                 </div>
@@ -370,10 +340,7 @@ export function ServicesPage() {
           </div>
           <div className="jk-dialog-actions">
             {/* Đăng ký online: mở trang đăng ký gói và chọn sẵn gói đang xem. */}
-            <Link
-              className="gm-primary"
-              to={`/member/service-registrations?plan=${selected.id}`}
-            >
+            <Link className="gm-primary" to={`/member/service-registrations?plan=${selected.id}`}>
               Đăng ký
             </Link>
             <button type="button" className="secondary" onClick={closeDetail}>

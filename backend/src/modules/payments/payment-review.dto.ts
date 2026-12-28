@@ -4,8 +4,7 @@ import { Transform } from 'class-transformer';
 import { IsIn, IsISO8601, IsOptional, IsString, Length, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { MeListQueryDto } from '../memberships/me-memberships.dto';
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
 export class TransactionQueryDto extends MeListQueryDto {
   @ApiPropertyOptional({ enum: ["GYM", "PT", "RETAIL"] })
@@ -72,8 +71,6 @@ export class PaymentReviewDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @IsISO8601({ strict: true })
-  @Matches(
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/,
-  )
+  @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
   receivedAt?: string;
 }

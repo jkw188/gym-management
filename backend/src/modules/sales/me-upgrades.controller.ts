@@ -27,14 +27,8 @@ export class MeUpgradesController {
   // US-20-TC01: danh sách gói đích hiện được phép cho kỳ gói của chính Member; không có thì items = [].
   @Get("memberships/:id/upgrade-options")
   @FixedPermission("serviceSales.upgradeOwn")
-  @ApiOkResponse({
-    description:
-      "{items:[{targetPlanId,targetPlanVersion,policyVersion,name,price,durationDays,sessionsQuota}],sourceVersion,asOf}",
-  })
-  options(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") membershipId: string,
-  ) {
+  @ApiOkResponse({ description: "{items:[{targetPlanId,targetPlanVersion,policyVersion,name,price,durationDays,sessionsQuota}],sourceVersion,asOf}" })
+  options(@CurrentUser() user: AuthPrincipal, @Param("id") membershipId: string) {
     return this.meUpgrades.options(user.id, membershipId);
   }
 
@@ -42,10 +36,7 @@ export class MeUpgradesController {
   @Post("service-upgrades/preview")
   @HttpCode(200)
   @FixedPermission("serviceSales.upgradeOwn")
-  @ApiOkResponse({
-    description:
-      "Báo giá UPGRADE_V1 gồm credit/expiry/quotaSummary/canProceed, giống quầy",
-  })
+  @ApiOkResponse({ description: "Báo giá UPGRADE_V1 gồm credit/expiry/quotaSummary/canProceed, giống quầy" })
   preview(@CurrentUser() user: AuthPrincipal, @Body() dto: MeUpgradeDto) {
     return this.meUpgrades.preview(user.id, dto);
   }
@@ -54,16 +45,8 @@ export class MeUpgradesController {
   @Post("service-upgrades")
   @FixedPermission("serviceSales.upgradeOwn")
   @ApiHeader({ name: "Idempotency-Key", required: true })
-  @ApiCreatedResponse({
-    description:
-      "SaleResult operation UPGRADE, channel SELF_SERVICE, sourceMembershipId, previousSaleId",
-  })
-  async create(
-    @CurrentUser() user: AuthPrincipal,
-    @Body() dto: MeUpgradeDto,
-    @IdempotencyKey() key: string,
-    @Res({ passthrough: true }) response: Response,
-  ) {
+  @ApiCreatedResponse({ description: "SaleResult operation UPGRADE, channel SELF_SERVICE, sourceMembershipId, previousSaleId" })
+  async create(@CurrentUser() user: AuthPrincipal, @Body() dto: MeUpgradeDto, @IdempotencyKey() key: string, @Res({ passthrough: true }) response: Response) {
     const result = await this.meUpgrades.create(user.id, dto, key);
     response.status(result.status);
     return result.body;

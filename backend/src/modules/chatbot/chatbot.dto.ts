@@ -6,14 +6,7 @@ import { ArrayMaxSize, Equals, IsArray, IsBoolean, IsDateString, IsDefined, IsIn
 export const CONSENT_VERSION = "us69-v1";
 export const GOALS = ["GAIN_MUSCLE", "LOSE_FAT", "MAINTAIN"] as const;
 const ACTIVITIES = ["LOW", "MODERATE", "HIGH"] as const;
-const SAFETY = [
-  "NONE",
-  "PREGNANT_OR_NURSING",
-  "MEDICAL",
-  "DISORDERED_EATING",
-  "EXTREME_WEIGHT_LOSS",
-  "UNSURE",
-] as const;
+const SAFETY = ["NONE", "PREGNANT_OR_NURSING", "MEDICAL", "DISORDERED_EATING", "EXTREME_WEIGHT_LOSS", "UNSURE"] as const;
 export const BODY_FIELDS = [
   "weightKg",
   "heightCm",
@@ -126,22 +119,7 @@ export class ProfileInput extends BodyInput {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(12)
-  @IsIn(
-    [
-      "NONE",
-      "MILK",
-      "EGG",
-      "FISH",
-      "SHELLFISH",
-      "PEANUT",
-      "TREE_NUTS",
-      "SOY",
-      "WHEAT",
-      "SESAME",
-      "OTHER",
-    ],
-    { each: true },
-  )
+  @IsIn(["NONE", "MILK", "EGG", "FISH", "SHELLFISH", "PEANUT", "TREE_NUTS", "SOY", "WHEAT", "SESAME", "OTHER"], { each: true })
   exclusions?: string[];
 }
 

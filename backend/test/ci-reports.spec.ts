@@ -12,11 +12,7 @@ interface RawReport {
   numTodoTests: number;
   numPassedTestSuites: number;
   numFailedTestSuites: number;
-  testResults: {
-    name: string;
-    status: string;
-    assertionResults: TestResult[];
-  }[];
+  testResults: { name: string; status: string; assertionResults: TestResult[] }[];
 }
 interface Round {
   round: number;
@@ -29,27 +25,18 @@ interface En05Case {
   status: string;
   rounds: Round[];
 }
-const { assessQualityReport, assessEn05Report } =
-  require("../../scripts/test-report.cjs") as {
-    assessQualityReport: (
-      raw: RawReport,
-      required: string[],
-      root: string,
-    ) => {
-      passed: boolean;
-      tests: { skipped: number; todo: number };
-      missingRequiredFiles: string[];
-    };
-    assessEn05Report: (
-      report: { cases: En05Case[]; setupFailed?: boolean },
-      jestCode: number,
-      clientCode: number,
-    ) => {
-      acceptancePassed: boolean;
-      regressionPassed: boolean;
-      incomplete: { id: string; status: string }[];
-    };
-  };
+const { assessQualityReport, assessEn05Report } = require("../../scripts/test-report.cjs") as {
+  assessQualityReport: (
+    raw: RawReport,
+    required: string[],
+    root: string,
+  ) => { passed: boolean; tests: { skipped: number; todo: number }; missingRequiredFiles: string[] };
+  assessEn05Report: (
+    report: { cases: En05Case[]; setupFailed?: boolean },
+    jestCode: number,
+    clientCode: number,
+  ) => { acceptancePassed: boolean; regressionPassed: boolean; incomplete: { id: string; status: string }[] };
+};
 const root = path.resolve(__dirname, "../.."),
   required = ["backend/test/auth.integration-spec.ts"];
 function quality(): RawReport {
@@ -61,13 +48,7 @@ function quality(): RawReport {
     numTodoTests: 0,
     numPassedTestSuites: 1,
     numFailedTestSuites: 0,
-    testResults: [
-      {
-        name: path.join(root, required[0]),
-        status: "passed",
-        assertionResults: [{ fullName: "real auth", status: "passed" }],
-      },
-    ],
+    testResults: [{ name: path.join(root, required[0]), status: "passed", assertionResults: [{ fullName: "real auth", status: "passed" }] }],
   };
 }
 function en05(): { cases: En05Case[]; setupFailed?: boolean } {
@@ -75,12 +56,7 @@ function en05(): { cases: En05Case[]; setupFailed?: boolean } {
     cases: Array.from({ length: 20 }, (_, i) => ({
       id: `TC${String(i + 1).padStart(2, "0")}`,
       status: "PASSED",
-      rounds: Array.from({ length: 10 }, (_, round) => ({
-        round,
-        assertion: "PASSED",
-        before: { invariants: "PASSED" },
-        after: { invariants: "PASSED" },
-      })),
+      rounds: Array.from({ length: 10 }, (_, round) => ({ round, assertion: "PASSED", before: { invariants: "PASSED" }, after: { invariants: "PASSED" } })),
     })),
   };
 }
@@ -108,10 +84,7 @@ describe("EN-04 CI report interpretation", () => {
       status: "passed",
       assertionResults: [{ fullName: "future requirement", status: "todo" }],
     });
-    expect(assessQualityReport(raw, required, root)).toMatchObject({
-      passed: true,
-      tests: { todo: 1, skipped: 0 },
-    });
+    expect(assessQualityReport(raw, required, root)).toMatchObject({ passed: true, tests: { todo: 1, skipped: 0 } });
     raw.testResults[1].assertionResults[0].status = "pending";
     raw.numTodoTests = 0;
     raw.numPendingTests = 1;
@@ -120,50 +93,33 @@ describe("EN-04 CI report interpretation", () => {
   it("never permits TODO in a mandatory S01 file or an inconsistent report", () => {
     const raw = quality();
     raw.numTodoTests = 1;
-    raw.testResults[0].assertionResults.push({
-      fullName: "missing auth check",
-      status: "todo",
-    });
+    raw.testResults[0].assertionResults.push({ fullName: "missing auth check", status: "todo" });
     expect(assessQualityReport(raw, required, root).passed).toBe(false);
     const inconsistent = quality();
     inconsistent.numPendingTests = 1;
-    expect(assessQualityReport(inconsistent, required, root).passed).toBe(
-      false,
-    );
+    expect(assessQualityReport(inconsistent, required, root).passed).toBe(false);
   });
 });
 
 describe("EN-05 regression is distinct from full acceptance", () => {
   it("passes full acceptance only with twenty complete committed-state cases", () => {
-    expect(assessEn05Report(en05(), 0, 0)).toMatchObject({
-      acceptancePassed: true,
-      regressionPassed: true,
-      incomplete: [],
-    });
+    expect(assessEn05Report(en05(), 0, 0)).toMatchObject({ acceptancePassed: true, regressionPassed: true, incomplete: [] });
   });
   it("allows only documented missing scope in regression and still rejects full acceptance", () => {
-    expect(assessEn05Report(incomplete(), 0, 0)).toMatchObject({
-      acceptancePassed: false,
-      regressionPassed: true,
-    });
+    expect(assessEn05Report(incomplete(), 0, 0)).toMatchObject({ acceptancePassed: false, regressionPassed: true });
     expect(assessEn05Report(incomplete(), 0, 0).incomplete).toHaveLength(1);
   });
-  it.each(["FAILED", "NOT_RUN", "BLOCKED", "PARTIAL"])(
-    "fails regression when an implemented case becomes %s",
-    (status) => {
-      const report = incomplete();
-      report.cases[0].status = status;
-      expect(assessEn05Report(report, 0, 0).regressionPassed).toBe(false);
-    },
-  );
+  it.each(["FAILED", "NOT_RUN", "BLOCKED", "PARTIAL"])("fails regression when an implemented case becomes %s", (status) => {
+    const report = incomplete();
+    report.cases[0].status = status;
+    expect(assessEn05Report(report, 0, 0).regressionPassed).toBe(false);
+  });
   it("rejects setup/runner/client failures and a missing or duplicated TC", () => {
     for (const [jestCode, clientCode] of [
       [1, 0],
       [0, 1],
     ])
-      expect(
-        assessEn05Report(incomplete(), jestCode, clientCode).regressionPassed,
-      ).toBe(false);
+      expect(assessEn05Report(incomplete(), jestCode, clientCode).regressionPassed).toBe(false);
     const setup = incomplete();
     setup.setupFailed = true;
     expect(assessEn05Report(setup, 0, 0).regressionPassed).toBe(false);

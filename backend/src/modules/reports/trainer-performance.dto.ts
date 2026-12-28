@@ -5,17 +5,11 @@ import { IsInt, IsMongoId, IsOptional, IsString, Matches, Max, MaxLength, Min } 
 import { queryInteger } from '../../common/utils/query-integer';
 
 export class TrainerPerformanceRangeDto {
-  @ApiPropertyOptional({
-    format: "date",
-    description: "Ngày VN, mặc định đầu tháng hiện tại",
-  })
+  @ApiPropertyOptional({ format: "date", description: "Ngày VN, mặc định đầu tháng hiện tại" })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   fromDate?: string;
-  @ApiPropertyOptional({
-    format: "date",
-    description: "Bao gồm cả ngày, tối đa hôm nay VN; kỳ tối đa 366 ngày",
-  })
+  @ApiPropertyOptional({ format: "date", description: "Bao gồm cả ngày, tối đa hôm nay VN; kỳ tối đa 366 ngày" })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   toDate?: string;
@@ -28,13 +22,8 @@ export class TrainerPerformanceRangeDto {
 }
 export class TrainerPerformanceListDto extends TrainerPerformanceRangeDto {
   @ApiPropertyOptional() @IsOptional() @IsMongoId() trainerId?: string;
-  @ApiPropertyOptional({
-    maxLength: 120,
-    description: "Tìm literal tên hoặc ID PT",
-  })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.trim() : value,
-  )
+  @ApiPropertyOptional({ maxLength: 120, description: "Tìm literal tên hoặc ID PT" })
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsOptional()
   @IsString()
   @MaxLength(120)

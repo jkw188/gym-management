@@ -2,12 +2,7 @@
 // Đơn lưu snapshot sản phẩm/giá/người nhận tại lúc tạo, không có field vận chuyển trong S06.
 import { Schema, Types } from 'mongoose';
 
-export const ORDER_STATUSES = [
-  "PENDING",
-  "CONFIRMED",
-  "COMPLETED",
-  "CANCELLED",
-] as const;
+export const ORDER_STATUSES = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export interface Order {
   _id: Types.ObjectId;
@@ -66,18 +61,10 @@ export interface OrderEvent {
 const objectId = { type: Schema.Types.ObjectId, required: true };
 // Kiểu Int32 của Mongoose bỏ qua tùy chọn min/max, nên phải tự kiểm khoảng bằng validate.
 function intBetween(min: number, max: number) {
-  return {
-    validator: (value: number) =>
-      Number.isInteger(value) && value >= min && value <= max,
-    message: `Phải là số nguyên từ ${min} đến ${max}`,
-  };
+  return { validator: (value: number) => Number.isInteger(value) && value >= min && value <= max, message: `Phải là số nguyên từ ${min} đến ${max}` };
 }
 // US-41-TC01: version không âm.
-const unsigned = {
-  type: Schema.Types.Int32,
-  required: true,
-  validate: intBetween(0, 2147483647),
-};
+const unsigned = { type: Schema.Types.Int32, required: true, validate: intBetween(0, 2147483647) };
 const identity = {
   ...objectId,
   immutable: true,
@@ -88,48 +75,20 @@ const identity = {
     return id.equals(this._id);
   },
 };
-const options = {
-  id: false as const,
-  versionKey: false as const,
-  strict: "throw" as const,
-};
+const options = { id: false as const, versionKey: false as const, strict: "throw" as const };
 // Shared S06 fields follow US-41/53. POS may have no contact phone.
 export const OrderSchema = new Schema<Order>(
   {
     id: identity,
     transaction_id: { ...objectId, immutable: true },
     member_id: { type: Schema.Types.ObjectId, immutable: true },
-    code: {
-      type: String,
-      required: true,
-      maxlength: 40,
-      match: /^ORD-[a-f\d]{24}$/,
-    },
-    channel: {
-      type: String,
-      required: true,
-      enum: ["WEBSITE", "POS"],
-      immutable: true,
-    },
+    code: { type: String, required: true, maxlength: 40, match: /^ORD-[a-f\d]{24}$/ },
+    channel: { type: String, required: true, enum: ["WEBSITE", "POS"], immutable: true },
     status: { type: String, required: true, enum: ORDER_STATUSES },
-    reservation_state: {
-      type: String,
-      required: true,
-      enum: ["HELD", "CONSUMED", "RELEASED"],
-    },
+    reservation_state: { type: String, required: true, enum: ["HELD", "CONSUMED", "RELEASED"] },
     reservation_expires_at: { type: Date, required: true, immutable: true },
-    preferred_payment_method: {
-      type: String,
-      required: true,
-      enum: ["CASH", "TRANSFER"],
-    },
-    recipient_name: {
-      type: String,
-      required: true,
-      minlength: 2,
-      maxlength: 120,
-      immutable: true,
-    },
+    preferred_payment_method: { type: String, required: true, enum: ["CASH", "TRANSFER"] },
+    recipient_name: { type: String, required: true, minlength: 2, maxlength: 120, immutable: true },
     recipient_phone: {
       type: String,
       required: function (this: Order) {
@@ -142,12 +101,7 @@ export const OrderSchema = new Schema<Order>(
     created_at: { type: Date, required: true, immutable: true },
     updated_at: { type: Date, required: true },
     version: unsigned,
-    guard_revision: {
-      type: Schema.Types.BigInt,
-      required: true,
-      default: 0n,
-      validate: (v: bigint) => v >= 0n,
-    },
+    guard_revision: { type: Schema.Types.BigInt, required: true, default: 0n, validate: (v: bigint) => v >= 0n },
     confirmed_at: Date,
     confirmed_by: Schema.Types.ObjectId,
     fulfilled_at: Date,
@@ -162,24 +116,12 @@ export const OrderSchema = new Schema<Order>(
   { ...options, collection: "orders" },
 );
 OrderSchema.index({ code: 1 }, { unique: true, name: "orders_code_unique" });
-OrderSchema.index(
-  { transaction_id: 1 },
-  { unique: true, name: "orders_transaction_unique" },
-);
+OrderSchema.index({ transaction_id: 1 }, { unique: true, name: "orders_transaction_unique" });
 // US-41-TC01: index đúng thứ tự spec. MongoDB đọc được index theo chiều ngược, nên vẫn phục vụ sort created_at giảm dần.
 // Đặt tên mới để không đụng index cũ cùng tên nhưng khác chiều trên CSDL đã chạy.
-OrderSchema.index(
-  { member_id: 1, created_at: 1, _id: 1 },
-  { name: "orders_member_created_at_id" },
-);
-OrderSchema.index(
-  { channel: 1, status: 1, created_at: 1, _id: 1 },
-  { name: "orders_channel_status_created_at_id" },
-);
-OrderSchema.index(
-  { reservation_state: 1, reservation_expires_at: 1 },
-  { name: "orders_reservation_expiry" },
-);
+OrderSchema.index({ member_id: 1, created_at: 1, _id: 1 }, { name: "orders_member_created_at_id" });
+OrderSchema.index({ channel: 1, status: 1, created_at: 1, _id: 1 }, { name: "orders_channel_status_created_at_id" });
+OrderSchema.index({ reservation_state: 1, reservation_expires_at: 1 }, { name: "orders_reservation_expiry" });
 export const OrderItemSchema = new Schema<OrderItem>(
   {
     id: identity,
@@ -188,37 +130,18 @@ export const OrderItemSchema = new Schema<OrderItem>(
     sku_snapshot: { type: String, required: true },
     name_snapshot: { type: String, required: true },
     product_version_snapshot: unsigned,
-    quantity: {
-      type: Schema.Types.Int32,
-      required: true,
-      validate: intBetween(1, 999),
-    }, // US-41-TC04
+    quantity: { type: Schema.Types.Int32, required: true, validate: intBetween(1, 999) }, // US-41-TC04
     unit_price: { type: Schema.Types.Decimal128, required: true },
     line_total: { type: Schema.Types.Decimal128, required: true },
   },
   { ...options, collection: "order_items" },
 );
-OrderItemSchema.index(
-  { order_id: 1, product_id: 1 },
-  { unique: true, name: "order_items_order_product_unique" },
-);
+OrderItemSchema.index({ order_id: 1, product_id: 1 }, { unique: true, name: "order_items_order_product_unique" });
 OrderItemSchema.index({ product_id: 1 }, { name: "order_items_product" });
 export const OrderEventSchema = new Schema<OrderEvent>(
   {
     order_id: objectId,
-    action: {
-      type: String,
-      required: true,
-      enum: [
-        "CREATED",
-        "PREPARED",
-        "PAYMENT_SETTLED",
-        "FULFILLED",
-        "CANCELLED",
-        "LATE_RECEIPT",
-        "RETURN_RECEIVED",
-      ],
-    },
+    action: { type: String, required: true, enum: ["CREATED", "PREPARED", "PAYMENT_SETTLED", "FULFILLED", "CANCELLED", "LATE_RECEIPT", "RETURN_RECEIVED"] },
     actor_type: { type: String, required: true, enum: ["USER", "SYSTEM"] },
     actor_id: Schema.Types.ObjectId,
     occurred_at: { type: Date, required: true },
@@ -229,14 +152,8 @@ export const OrderEventSchema = new Schema<OrderEvent>(
   },
   { ...options, collection: "order_events" },
 );
-OrderEventSchema.index(
-  { event_key: 1 },
-  { unique: true, name: "order_events_event_key_unique" },
-);
-OrderEventSchema.index(
-  { order_id: 1, occurred_at: 1 },
-  { name: "order_events_order_occurred" },
-);
+OrderEventSchema.index({ event_key: 1 }, { unique: true, name: "order_events_event_key_unique" });
+OrderEventSchema.index({ order_id: 1, occurred_at: 1 }, { name: "order_events_order_occurred" });
 export const ORDER_MODELS = [
   { name: "Order", schema: OrderSchema },
   { name: "OrderItem", schema: OrderItemSchema },

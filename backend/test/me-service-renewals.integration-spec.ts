@@ -44,59 +44,31 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
 
   // Quầy bán gói cho một hồ sơ rồi Staff xác nhận thu -> kỳ nguồn SETTLED có membership.
   async function settledSource(memberId: string) {
-    const sale = await api
-      .counterSale(api.counterInput({ memberId }))
-      .expect(201);
+    const sale = await api.counterSale(api.counterInput({ memberId })).expect(201);
     const settled = await api.confirmCash(sale.body.transactionId).expect(200);
-    return {
-      saleId: sale.body.saleId as string,
-      transactionId: sale.body.transactionId as string,
-      membershipId: settled.body.membershipId as string,
-    };
+    return { saleId: sale.body.saleId as string, transactionId: sale.body.transactionId as string, membershipId: settled.body.membershipId as string };
   }
 
   // Body đúng hợp đồng của Member: không có memberId.
-  const selfInput = (extra: Record<string, unknown> = {}) => ({
-    previousSaleId: source.saleId,
-    planVersion: 0,
-    preferredPaymentMethod: "CASH",
-    ...extra,
-  });
+  const selfInput = (extra: Record<string, unknown> = {}) => ({ previousSaleId: source.saleId, planVersion: 0, preferredPaymentMethod: "CASH", ...extra });
   // Body của quầy (US-15) cho cùng hồ sơ, để so sánh hai kênh.
-  const counterInput = (extra: Record<string, unknown> = {}) => ({
-    memberId: world.memberId,
-    previousSaleId: source.saleId,
-    planVersion: 0,
-    ...extra,
-  });
+  const counterInput = (extra: Record<string, unknown> = {}) => ({ memberId: world.memberId, previousSaleId: source.saleId, planVersion: 0, ...extra });
 
-  const self = (
-    path: string,
-    body: Record<string, unknown>,
-    token: string = world.tokens.member,
-    key: string = randomUUID(),
-  ) =>
+  const self = (path: string, body: Record<string, unknown>, token: string = world.tokens.member, key: string = randomUUID()) =>
     request(server())
       .post(`/api/me/service-renewals${path}`)
       .set("Origin", "http://localhost:5173")
       .set("Authorization", `Bearer ${token}`)
       .set("Idempotency-Key", key)
       .send(body);
-  const counter = (
-    path: string,
-    body: Record<string, unknown>,
-    key: string = randomUUID(),
-  ) =>
+  const counter = (path: string, body: Record<string, unknown>, key: string = randomUUID()) =>
     request(server())
       .post(`/api/service-renewals${path}`)
       .set("Origin", "http://localhost:5173")
       .set("Authorization", `Bearer ${world.tokens.STAFF}`)
       .set("Idempotency-Key", key)
       .send(body);
-  const countRenewals = () =>
-    world.connection
-      .collection("service_sales")
-      .countDocuments({ operation: "RENEW" });
+  const countRenewals = () => world.connection.collection("service_sales").countDocuments({ operation: "RENEW" });
 
   // ---------------- TC01 ----------------
   it("US-19-TC01: Member gia hạn kỳ đuôi của mình -> 201 RENEW, channel SELF_SERVICE, gắn đúng hồ sơ và created_by", async () => {
@@ -111,19 +83,11 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
     });
 
     const savedSale = await api.findById("service_sales", renewal.body.saleId);
-    expect(savedSale).toMatchObject({
-      operation: "RENEW",
-      channel: "SELF_SERVICE",
-    });
+    expect(savedSale).toMatchObject({ operation: "RENEW", channel: "SELF_SERVICE" });
     expect(savedSale!.member_id.toHexString()).toBe(world.memberId);
-    const transaction = await api.findById(
-      "transactions",
-      renewal.body.transactionId,
-    );
+    const transaction = await api.findById("transactions", renewal.body.transactionId);
     expect(transaction!.member_id.toHexString()).toBe(world.memberId);
-    expect(transaction!.created_by.toHexString()).toBe(
-      world.memberAccountId.toHexString(),
-    );
+    expect(transaction!.created_by.toHexString()).toBe(world.memberAccountId.toHexString());
     expect(transaction!.status).toBe("PENDING");
   });
 
@@ -131,34 +95,16 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
     const before = await api.findById("service_sales", source.saleId);
     const renewal = await self("", selfInput()).expect(201);
     expect(renewal.body.membershipId).toBeUndefined();
-    expect(
-      await world.connection
-        .collection("memberships")
-        .countDocuments({ service_sale_id: oid(renewal.body.saleId) }),
-    ).toBe(0);
-    expect(
-      await world.connection
-        .collection("payments")
-        .countDocuments({ transaction_id: oid(renewal.body.transactionId) }),
-    ).toBe(0);
+    expect(await world.connection.collection("memberships").countDocuments({ service_sale_id: oid(renewal.body.saleId) })).toBe(0);
+    expect(await world.connection.collection("payments").countDocuments({ transaction_id: oid(renewal.body.transactionId) })).toBe(0);
     expect(await api.findById("service_sales", source.saleId)).toEqual(before);
 
-    await request(server())
-      .get(`/api/me/service-sales/${renewal.body.saleId}`)
-      .set("Authorization", `Bearer ${world.tokens.member}`)
-      .expect(200);
+    await request(server()).get(`/api/me/service-sales/${renewal.body.saleId}`).set("Authorization", `Bearer ${world.tokens.member}`).expect(200);
   });
 
   it("US-19-TC01: preview của Member chỉ đọc, không tạo sale/transaction/operation", async () => {
     const counts = async () =>
-      Promise.all(
-        [
-          "service_sales",
-          "transactions",
-          "memberships",
-          "operation_requests",
-        ].map((name) => world.connection.collection(name).countDocuments()),
-      );
+      Promise.all(["service_sales", "transactions", "memberships", "operation_requests"].map((name) => world.connection.collection(name).countDocuments()));
     const before = await counts();
     const preview = await self("/preview", selfInput()).expect(200);
     expect(preview.body).toMatchObject({
@@ -178,54 +124,35 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
     // Điều kiện trước: nguồn của chính mình xem được, để chắc 404 bên dưới là do không thuộc chủ thể chứ không phải thiếu route.
     await self("/preview", selfInput()).expect(200);
     for (const path of ["/preview", ""]) {
-      const response = await self(
-        path,
-        selfInput({ previousSaleId: foreign.saleId }),
-      ).expect(404);
+      const response = await self(path, selfInput({ previousSaleId: foreign.saleId })).expect(404);
       expect(JSON.stringify(response.body)).not.toContain(world.otherMemberId);
-      expect(JSON.stringify(response.body)).not.toContain(
-        foreign.transactionId,
-      );
+      expect(JSON.stringify(response.body)).not.toContain(foreign.transactionId);
     }
     expect(await countRenewals()).toBe(0);
   });
 
   it("US-19-TC02: previousSaleId không tồn tại -> 404", async () => {
     await self("/preview", selfInput()).expect(200);
-    await self(
-      "",
-      selfInput({ previousSaleId: new Types.ObjectId().toHexString() }),
-    ).expect(404);
+    await self("", selfInput({ previousSaleId: new Types.ObjectId().toHexString() })).expect(404);
     expect(await countRenewals()).toBe(0);
   });
 
   it("US-19-TC02: account MEMBER chưa liên kết hồ sơ -> 409 MEMBER_PROFILE_REQUIRED, không tạo sale", async () => {
     for (const path of ["/preview", ""]) {
-      const response = await self(
-        path,
-        selfInput(),
-        world.tokens.unlinked,
-      ).expect(409);
+      const response = await self(path, selfInput(), world.tokens.unlinked).expect(409);
       expect(response.body.error.code).toBe("MEMBER_PROFILE_REQUIRED");
     }
     expect(await countRenewals()).toBe(0);
   });
 
-  it.each(["STAFF", "ADMIN", "TRAINER"] as const)(
-    "US-19-TC02: role %s gọi API cá nhân -> 403, không tạo sale",
-    async (role) => {
-      await self("/preview", selfInput(), world.tokens[role]).expect(403);
-      await self("", selfInput(), world.tokens[role]).expect(403);
-      expect(await countRenewals()).toBe(0);
-    },
-  );
+  it.each(["STAFF", "ADMIN", "TRAINER"] as const)("US-19-TC02: role %s gọi API cá nhân -> 403, không tạo sale", async (role) => {
+    await self("/preview", selfInput(), world.tokens[role]).expect(403);
+    await self("", selfInput(), world.tokens[role]).expect(403);
+    expect(await countRenewals()).toBe(0);
+  });
 
   it("US-19-TC02: không có token -> 401", async () => {
-    await request(server())
-      .post("/api/me/service-renewals/preview")
-      .set("Origin", "http://localhost:5173")
-      .send(selfInput())
-      .expect(401);
+    await request(server()).post("/api/me/service-renewals/preview").set("Origin", "http://localhost:5173").send(selfInput()).expect(401);
     await request(server())
       .post("/api/me/service-renewals")
       .set("Origin", "http://localhost:5173")
@@ -237,21 +164,12 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
 
   // ---------------- TC03 ----------------
   // Mỗi trường hợp: đưa dữ liệu vào trạng thái không hợp lệ, rồi self và quầy phải trả cùng status + mã lỗi US-15.
-  const sourceCases: [
-    string,
-    string,
-    () => Promise<Record<string, unknown>>,
-  ][] = [
+  const sourceCases: [string, string, () => Promise<Record<string, unknown>>][] = [
     [
       "membership nguồn SUPERSEDED",
       "SOURCE_NOT_ELIGIBLE",
       async () => {
-        await world.connection
-          .collection("memberships")
-          .updateOne(
-            { _id: oid(source.membershipId) },
-            { $set: { status: "SUPERSEDED" } },
-          );
+        await world.connection.collection("memberships").updateOne({ _id: oid(source.membershipId) }, { $set: { status: "SUPERSEDED" } });
         return {};
       },
     ],
@@ -259,12 +177,7 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
       "membership nguồn CANCELLED",
       "SOURCE_NOT_ELIGIBLE",
       async () => {
-        await world.connection
-          .collection("memberships")
-          .updateOne(
-            { _id: oid(source.membershipId) },
-            { $set: { status: "CANCELLED" } },
-          );
+        await world.connection.collection("memberships").updateOne({ _id: oid(source.membershipId) }, { $set: { status: "CANCELLED" } });
         return {};
       },
     ],
@@ -272,12 +185,7 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
       "giao dịch nguồn còn PENDING",
       "SOURCE_NOT_ELIGIBLE",
       async () => {
-        await world.connection
-          .collection("transactions")
-          .updateOne(
-            { _id: oid(source.transactionId) },
-            { $set: { status: "PENDING" } },
-          );
+        await world.connection.collection("transactions").updateOne({ _id: oid(source.transactionId) }, { $set: { status: "PENDING" } });
         return {};
       },
     ],
@@ -294,9 +202,7 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
       "gói ngừng bán (INACTIVE)",
       "PLAN_NOT_AVAILABLE",
       async () => {
-        await world.connection
-          .collection("plans")
-          .updateOne({ _id: world.plan._id }, { $set: { status: "INACTIVE" } });
+        await world.connection.collection("plans").updateOne({ _id: world.plan._id }, { $set: { status: "INACTIVE" } });
         return {};
       },
     ],
@@ -304,47 +210,36 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
       "planVersion cũ",
       "PLAN_CHANGED",
       async () => {
-        await world.connection
-          .collection("plans")
-          .updateOne({ _id: world.plan._id }, { $inc: { version: 1 } });
+        await world.connection.collection("plans").updateOne({ _id: world.plan._id }, { $inc: { version: 1 } });
         return { planVersion: 0 };
       },
     ],
   ];
 
-  it.each(sourceCases)(
-    "US-19-TC03: %s -> 409 %s ở bước tạo, giống hệt quầy",
-    async (_case, code, arrange) => {
-      const extra = await arrange();
-      const renewalsBefore = await countRenewals();
-      const fromSelf = await self("", selfInput(extra));
-      const fromCounter = await counter("", counterInput(extra));
-      expect(fromSelf.status).toBe(409);
-      expect(fromSelf.body.error.code).toBe(code);
-      expect(fromSelf.status).toBe(fromCounter.status);
-      expect(fromSelf.body.error.code).toBe(fromCounter.body.error.code);
-      expect(await countRenewals()).toBe(renewalsBefore);
-    },
-  );
+  it.each(sourceCases)("US-19-TC03: %s -> 409 %s ở bước tạo, giống hệt quầy", async (_case, code, arrange) => {
+    const extra = await arrange();
+    const renewalsBefore = await countRenewals();
+    const fromSelf = await self("", selfInput(extra));
+    const fromCounter = await counter("", counterInput(extra));
+    expect(fromSelf.status).toBe(409);
+    expect(fromSelf.body.error.code).toBe(code);
+    expect(fromSelf.status).toBe(fromCounter.status);
+    expect(fromSelf.body.error.code).toBe(fromCounter.body.error.code);
+    expect(await countRenewals()).toBe(renewalsBefore);
+  });
 
-  it.each(sourceCases)(
-    "US-19-TC03: %s -> preview của Member giống hệt preview của quầy",
-    async (_case, _code, arrange) => {
-      const extra = await arrange();
-      const fromSelf = await self("/preview", selfInput(extra));
-      const fromCounter = await counter("/preview", counterInput(extra));
-      expect(fromSelf.status).toBe(fromCounter.status);
-      if (fromCounter.status === 200)
-        expect(fromSelf.body).toEqual(fromCounter.body);
-      else expect(fromSelf.body.error.code).toBe(fromCounter.body.error.code);
-    },
-  );
+  it.each(sourceCases)("US-19-TC03: %s -> preview của Member giống hệt preview của quầy", async (_case, _code, arrange) => {
+    const extra = await arrange();
+    const fromSelf = await self("/preview", selfInput(extra));
+    const fromCounter = await counter("/preview", counterInput(extra));
+    expect(fromSelf.status).toBe(fromCounter.status);
+    if (fromCounter.status === 200) expect(fromSelf.body).toEqual(fromCounter.body);
+    else expect(fromSelf.body.error.code).toBe(fromCounter.body.error.code);
+  });
 
   it("US-19-TC03: đã có sale PENDING cùng loại (tạo tại quầy) -> 409 PENDING_SALE_EXISTS", async () => {
     await counter("", counterInput()).expect(201);
-    expect((await self("", selfInput()).expect(409)).body.error.code).toBe(
-      "PENDING_SALE_EXISTS",
-    );
+    expect((await self("", selfInput()).expect(409)).body.error.code).toBe("PENDING_SALE_EXISTS");
     expect(await countRenewals()).toBe(1);
   });
 
@@ -360,16 +255,8 @@ describe("US-19 bước 1: Member tự gia hạn qua RenewalService dùng chung"
     const renewal = await self("", selfInput()).expect(201);
     expect(renewal.body.amountDue).toBe(quote.amountDue);
     expect(renewal.body.durationDays).toBe(30);
-    const settled = await api
-      .confirmCash(renewal.body.transactionId)
-      .expect(200);
-    expect(settled.body).toMatchObject({
-      startDate: quote.expectedStartDate,
-      endDate: quote.expectedEndDate,
-    });
-    expect(settled.body).toMatchObject({
-      startDate: "2026-12-01",
-      endDate: "2026-12-30",
-    });
+    const settled = await api.confirmCash(renewal.body.transactionId).expect(200);
+    expect(settled.body).toMatchObject({ startDate: quote.expectedStartDate, endDate: quote.expectedEndDate });
+    expect(settled.body).toMatchObject({ startDate: "2026-12-01", endDate: "2026-12-30" });
   });
 });

@@ -14,9 +14,7 @@ describe("US-68 bước 3 – hồi quy thu tay sau khi tách hàm settle dùng 
 
   beforeAll(async () => {
     started = await startUs18App("gym_management_test_us68_settlement", {
-      RECEIVING_ACCOUNTS: JSON.stringify(
-        TEST_RECEIVING_ACCOUNTS.map((account) => account.code),
-      ),
+      RECEIVING_ACCOUNTS: JSON.stringify(TEST_RECEIVING_ACCOUNTS.map((account) => account.code)),
       RECEIVING_ACCOUNT_DETAILS: JSON.stringify(TEST_RECEIVING_ACCOUNTS),
     });
   }, 600000);
@@ -52,50 +50,26 @@ describe("US-68 bước 3 – hồi quy thu tay sau khi tách hàm settle dùng 
     const settled = await api.confirmCash(sale.body.transactionId).expect(200);
     const payments = await paymentsOf(sale.body.transactionId);
     expect(payments).toHaveLength(1);
-    expect(payments[0]).toMatchObject({
-      method: "CASH",
-      status: "SUCCEEDED",
-      allocation_status: "APPLIED",
-      verified_actor_type: "USER",
-    });
+    expect(payments[0]).toMatchObject({ method: "CASH", status: "SUCCEEDED", allocation_status: "APPLIED", verified_actor_type: "USER" });
     expect(String(payments[0].verified_by)).toBe(world.staffId.toHexString());
-    expect(
-      (await world.connection
-        .collection("transactions")
-        .findOne({ _id: new Types.ObjectId(sale.body.transactionId) }))!.status,
-    ).toBe("SETTLED");
-    expect(
-      await world.connection
-        .collection("invoices")
-        .countDocuments({
-          transaction_id: new Types.ObjectId(sale.body.transactionId),
-        }),
-    ).toBe(1);
+    expect((await world.connection.collection("transactions").findOne({ _id: new Types.ObjectId(sale.body.transactionId) }))!.status).toBe("SETTLED");
+    expect(await world.connection.collection("invoices").countDocuments({ transaction_id: new Types.ObjectId(sale.body.transactionId) })).toBe(1);
     expect(settled.body.membershipId).toEqual(expect.any(String));
   });
 
   it("US-68-TC19: Member tự đăng ký, Staff thu TRANSFER → payment APPLIED + USER như trước", async () => {
-    const sale = await api
-      .register(api.selfInput({ preferredPaymentMethod: "TRANSFER" }))
-      .expect(201);
+    const sale = await api.register(api.selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(201);
     await confirmTransfer(sale.body.transactionId).expect(200);
     const payments = await paymentsOf(sale.body.transactionId);
     expect(payments).toHaveLength(1);
-    expect(payments[0]).toMatchObject({
-      method: "TRANSFER",
-      status: "SUCCEEDED",
-      allocation_status: "APPLIED",
-      verified_actor_type: "USER",
-    });
+    expect(payments[0]).toMatchObject({ method: "TRANSFER", status: "SUCCEEDED", allocation_status: "APPLIED", verified_actor_type: "USER" });
   });
 
   it("US-68-TC19: thu lần hai cho transaction đã SETTLED (khác key) bị 409, vẫn đúng một payment APPLIED", async () => {
     const sale = await api.counterSale().expect(201);
     await api.confirmCash(sale.body.transactionId).expect(200);
     await api.confirmCash(sale.body.transactionId).expect(409);
-    const applied = (await paymentsOf(sale.body.transactionId)).filter(
-      (payment) => payment.allocation_status === "APPLIED",
-    );
+    const applied = (await paymentsOf(sale.body.transactionId)).filter((payment) => payment.allocation_status === "APPLIED");
     expect(applied).toHaveLength(1);
   });
 
@@ -124,19 +98,8 @@ describe("US-68 bước 3 – hồi quy thu tay sau khi tách hàm settle dùng 
     await api.confirmCash(sale.body.transactionId).expect(200);
     const payments = await paymentsOf(sale.body.transactionId);
     expect(payments).toHaveLength(2);
-    expect(payments.find((payment) => payment.method === "CASH")).toMatchObject(
-      { allocation_status: "APPLIED", verified_actor_type: "USER" },
-    );
-    expect(
-      payments.find((payment) => payment._id.equals(gatewayId)),
-    ).toMatchObject({
-      allocation_status: "UNAPPLIED",
-      verified_actor_type: "SYSTEM",
-    });
-    expect(
-      await world.connection
-        .collection("invoices")
-        .countDocuments({ transaction_id: transactionId }),
-    ).toBe(1);
+    expect(payments.find((payment) => payment.method === "CASH")).toMatchObject({ allocation_status: "APPLIED", verified_actor_type: "USER" });
+    expect(payments.find((payment) => payment._id.equals(gatewayId))).toMatchObject({ allocation_status: "UNAPPLIED", verified_actor_type: "SYSTEM" });
+    expect(await world.connection.collection("invoices").countDocuments({ transaction_id: transactionId })).toBe(1);
   });
 });

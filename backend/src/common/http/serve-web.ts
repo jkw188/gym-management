@@ -19,15 +19,11 @@ export function serveWeb(app: INestApplication, directory: string): void {
   });
 
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (
-      /^\/(?:api|socket\.io)(?:\/|$)/i.test(req.path) ||
-      (req.method !== "GET" && req.method !== "HEAD")
-    ) {
+    if (/^\/(?:api|socket\.io)(?:\/|$)/i.test(req.path) || (req.method !== "GET" && req.method !== "HEAD")) {
       return next();
     }
     assets(req, res, (error) => {
-      if (error || extname(req.path) || !req.accepts("html"))
-        return next(error);
+      if (error || extname(req.path) || !req.accepts("html")) return next(error);
       res.setHeader("Cache-Control", "no-store");
       res.sendFile(index);
     });

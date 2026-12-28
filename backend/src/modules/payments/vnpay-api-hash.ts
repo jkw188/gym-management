@@ -3,15 +3,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // Thiếu field → chuỗi rỗng.
-export function apiChecksum(
-  order: string[],
-  fields: Record<string, string>,
-  secret: string,
-): string {
+export function apiChecksum(order: string[], fields: Record<string, string>, secret: string): string {
   const data = order.map((key) => fields[key] ?? "").join("|");
-  return createHmac("sha512", secret)
-    .update(Buffer.from(data, "utf-8"))
-    .digest("hex");
+  return createHmac("sha512", secret).update(Buffer.from(data, "utf-8")).digest("hex");
 }
 
 // So chữ ký bằng timingSafeEqual để không lộ thông tin qua thời gian so sánh.
@@ -25,7 +19,6 @@ export function sameHash(expected: string, received: string): boolean {
 export function toStringFields(body: unknown): Record<string, string> | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const fields: Record<string, string> = {};
-  for (const [key, value] of Object.entries(body))
-    if (typeof value === "string") fields[key] = value;
+  for (const [key, value] of Object.entries(body)) if (typeof value === "string") fields[key] = value;
   return fields;
 }

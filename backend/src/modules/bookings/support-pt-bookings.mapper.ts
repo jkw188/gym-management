@@ -5,9 +5,7 @@ import { BookingEvent } from './schemas/booking-event.schema';
 import { AdminPtBookingDetail, AdminPtBookingEvent, AdminQuotaSource, SupportPtBookingItem, SupportPtBookingRow } from './support-pt-bookings.types';
 
 // US-29-TC05: tên PT và địa điểm lấy snapshot lúc đặt (giống lịch riêng US-27), mã/tên Member lấy từ hồ sơ hiện tại.
-export function toSupportPtBookingItem(
-  row: SupportPtBookingRow,
-): SupportPtBookingItem {
+export function toSupportPtBookingItem(row: SupportPtBookingRow): SupportPtBookingItem {
   return {
     id: row._id.toHexString(),
     memberId: row.member_id.toHexString(),
@@ -24,11 +22,7 @@ export function toSupportPtBookingItem(
 }
 
 // US-64-C04: chi tiết Admin = dữ liệu tra cứu hỗ trợ + thông tin lần hoàn tất hiện tại + nguồn quota + lịch sử.
-export function toAdminPtBookingDetail(
-  row: SupportPtBookingRow,
-  quotaSource: AdminQuotaSource,
-  events: BookingEvent[],
-): AdminPtBookingDetail {
+export function toAdminPtBookingDetail(row: SupportPtBookingRow, quotaSource: AdminQuotaSource, events: BookingEvent[]): AdminPtBookingDetail {
   return {
     ...toSupportPtBookingItem(row),
     completedAt: row.completed_at?.toISOString(),

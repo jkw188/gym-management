@@ -14,6 +14,7 @@ export interface ChangePasswordResult {
 export class PasswordNotSentError extends Error {}
 
 export const securityApi = {
+  // Đổi mật khẩu: gia hạn phiên trước, rồi mới gửi mật khẩu đúng một lần.
   async changePassword(input: ChangePasswordInput) {
     // US-67-TC13: access token chỉ sống 15 phút, nên gia hạn phiên TRƯỚC khi gửi mật khẩu.
     try {
@@ -28,13 +29,10 @@ export const securityApi = {
       throw new PasswordNotSentError(message);
     }
     // Dùng requestOnce: spec cấm tự gửi lại mật khẩu khi lỗi hoặc mất response (US-67-TC11, TC13).
-    return apiClient.requestOnce<ChangePasswordResult>(
-      "/auth/change-password",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-    );
+    return apiClient.requestOnce<ChangePasswordResult>("/auth/change-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
   },
 };

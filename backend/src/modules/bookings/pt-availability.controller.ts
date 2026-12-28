@@ -21,11 +21,7 @@ export class PtAvailabilityController {
   // US-27-TC01, US-27-TC02, US-27-TC03, US-27-TC04
   @Get("pt-trainers/:id/availability")
   @FixedPermission("ptAvailability.read")
-  getAvailability(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") id: string,
-    @Query() query: PtAvailabilityQueryDto,
-  ) {
+  getAvailability(@CurrentUser() user: AuthPrincipal, @Param("id") id: string, @Query() query: PtAvailabilityQueryDto) {
     return this.service.getAvailability(user.id, id, query);
   }
 }

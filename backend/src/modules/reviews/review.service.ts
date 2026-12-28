@@ -25,26 +25,14 @@ export interface CreateReviewInput {
 
 const OPERATION = "PT_REVIEW_CREATE";
 // US-65-F02: ký tự điều khiển bị từ chối, TRỪ tab (\t = 09), xuống dòng (\n = 0A) và \r (0D, phần của xuống dòng Windows).
-const FORBIDDEN_CONTROL_CHARS =
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+const FORBIDDEN_CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
 // US-65-TC02: booking không tồn tại và booking của người khác trả CÙNG một lỗi, không lộ booking có tồn tại hay không.
-const notFound = () =>
-  new ApplicationError(404, "NOT_FOUND", "Không tìm thấy lịch tập");
+const notFound = () => new ApplicationError(404, "NOT_FOUND", "Không tìm thấy lịch tập");
 // US-65-TC04, F05: chỉ buổi đang COMPLETED mới được đánh giá.
-const notCompleted = () =>
-  new ApplicationError(
-    409,
-    "BOOKING_NOT_COMPLETED",
-    "Chỉ đánh giá được buổi tập đã hoàn tất",
-  );
+const notCompleted = () => new ApplicationError(409, "BOOKING_NOT_COMPLETED", "Chỉ đánh giá được buổi tập đã hoàn tất");
 // US-65-F03, US-65-TC07: mỗi buổi chỉ một đánh giá.
-const alreadyExists = () =>
-  new ApplicationError(
-    409,
-    "REVIEW_ALREADY_EXISTS",
-    "Buổi tập này đã được đánh giá",
-  );
+const alreadyExists = () => new ApplicationError(409, "REVIEW_ALREADY_EXISTS", "Buổi tập này đã được đánh giá");
 
 @Injectable()
 export class ReviewService {
@@ -65,27 +53,14 @@ export class ReviewService {
     // US-65-TC05, TC06: kiểm và chuẩn hóa comment TRƯỚC khi mở transaction, không cần đọc DB.
     const comment = this.normalizeComment(input.comment);
     const bookingId = new Types.ObjectId(input.bookingId);
-    const requestKey = transactionRequestKey(
-      input.actorId,
-      OPERATION,
-      input.idempotencyKey,
-    );
+    const requestKey = transactionRequestKey(input.actorId, OPERATION, input.idempotencyKey);
 
     // US-65-TC09 (EN-02): payload chuẩn hóa gồm id booking, rating và comment ĐÃ trim.
     // Cùng key + cùng payload → trả lại 201/body gốc; khác payload → 409 IDEMPOTENCY_CONFLICT.
-    const payload = {
-      bookingId: bookingId.toHexString(),
-      rating: input.rating,
-      comment,
-    };
+    const payload = { bookingId: bookingId.toHexString(), rating: input.rating, comment };
 
     const result = await this.idempotency.execute(
-      {
-        actorId: input.actorId,
-        operation: OPERATION,
-        clientKey: input.idempotencyKey,
-        payload,
-      },
+      { actorId: input.actorId, operation: OPERATION, clientKey: input.idempotencyKey, payload },
       async (session): Promise<WorkResult> => {
         // US-65-F04: giờ server ở MỖI lần driver chạy lại callback, không lấy giờ buổi tập hay giờ client.
         const now = this.clock.now();
@@ -111,14 +86,10 @@ export class ReviewService {
         await this.guards.acquire(session, { members: [booking.member_id] });
 
         // US-65-F03, US-65-TC07: đã có đánh giá → 409, review gốc giữ nguyên.
-        if (await this.reviews.findByBooking(bookingId, session))
-          throw alreadyExists();
+        if (await this.reviews.findByBooking(bookingId, session)) throw alreadyExists();
 
         // US-65-F04, US-65-TC08: chụp owner và tên hiển thị lúc gửi; không copy điện thoại/email/địa chỉ.
-        const trainerName = await this.reviews.findTrainerName(
-          booking.trainer_id,
-          session,
-        );
+        const trainerName = await this.reviews.findTrainerName(booking.trainer_id, session);
         let review: TrainerReview;
         try {
           review = await this.reviews.insert(
@@ -161,11 +132,7 @@ export class ReviewService {
 
         const body = toReviewResponse(review);
         // { ...body }: chép sang object thường để TypeScript chấp nhận kiểu Record<string, unknown> của WorkResult.
-        return {
-          status: 201,
-          body: { ...body },
-          resultIds: { reviewId: review._id, bookingId },
-        };
+        return { status: 201, body: { ...body }, resultIds: { reviewId: review._id, bookingId } };
       },
     );
     // Body là kết quả vừa tạo hoặc kết quả gốc đã lưu khi gửi lại cùng key; cả hai đều do toReviewResponse tạo ra.
@@ -173,10 +140,7 @@ export class ReviewService {
   }
 
   // GET /api/me/pt-bookings/:id/review – chỉ đọc, không tạo đánh giá (US-65-TC02).
-  async readOwn(
-    actorIdText: string,
-    bookingIdText: string,
-  ): Promise<OwnReviewResponse> {
+  async readOwn(actorIdText: string, bookingIdText: string): Promise<OwnReviewResponse> {
     const actorId = this.toActorId(actorIdText);
     const bookingId = new Types.ObjectId(bookingIdText);
 
@@ -191,15 +155,13 @@ export class ReviewService {
     if (review) return { review: toReviewResponse(review), canReview: false };
 
     // US-65-TC04: chưa gửi → canReview theo trạng thái buổi. Đây chỉ là gợi ý cho UI; POST vẫn kiểm lại.
-    if (booking.status === "COMPLETED")
-      return { review: null, canReview: true };
+    if (booking.status === "COMPLETED") return { review: null, canReview: true };
     return { review: null, canReview: false, reason: "BOOKING_NOT_COMPLETED" };
   }
 
   // Spec mục 2 (401 phiên không hợp lệ): actorId lấy từ JWT; sai định dạng nghĩa là không biết ai đang gọi.
   private toActorId(actorId: string): Types.ObjectId {
-    if (!Types.ObjectId.isValid(actorId))
-      throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
+    if (!Types.ObjectId.isValid(actorId)) throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
     return new Types.ObjectId(actorId);
   }
 
@@ -207,10 +169,8 @@ export class ReviewService {
   // HTML giữ nguyên dạng chữ: React escape khi hiển thị, server không cắt hay kiểm duyệt từ khóa.
   private normalizeComment(comment: string | undefined): string {
     const trimmed = (comment ?? "").trim();
-    if (trimmed.length > REVIEW_COMMENT_MAX)
-      invalidField("comment", `Nhận xét tối đa ${REVIEW_COMMENT_MAX} ký tự`);
-    if (FORBIDDEN_CONTROL_CHARS.test(trimmed))
-      invalidField("comment", "Nhận xét chứa ký tự không hợp lệ");
+    if (trimmed.length > REVIEW_COMMENT_MAX) invalidField("comment", `Nhận xét tối đa ${REVIEW_COMMENT_MAX} ký tự`);
+    if (FORBIDDEN_CONTROL_CHARS.test(trimmed)) invalidField("comment", "Nhận xét chứa ký tự không hợp lệ");
     return trimmed;
   }
 }

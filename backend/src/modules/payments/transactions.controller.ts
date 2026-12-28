@@ -47,12 +47,7 @@ export class TransactionsController {
   @HttpCode(200)
   @FixedPermission("transactions.confirmPayment")
   @ApiHeader({ name: "Idempotency-Key", required: true })
-  async confirm(
-    @CurrentUser() actor: AuthPrincipal,
-    @Param("id") id: string,
-    @Body() input: PaymentReviewDto,
-    @IdempotencyKey() key: string,
-  ) {
+  async confirm(@CurrentUser() actor: AuthPrincipal, @Param("id") id: string, @Body() input: PaymentReviewDto, @IdempotencyKey() key: string) {
     return (await this.settlement.confirm(actor.id, id, input, key)).body;
   }
 }

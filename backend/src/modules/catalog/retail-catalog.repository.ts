@@ -12,8 +12,7 @@ import { OperationRequestSchema } from '../operations/schemas/operation-request.
 export interface ProductRow extends RetailProduct {
   category: RetailCategory;
 }
-const literal = (q: string) =>
-  new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+const literal = (q: string) => new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
 @Injectable()
 export class RetailCatalogRepository implements OnModuleInit {
   constructor(
@@ -30,21 +29,14 @@ export class RetailCatalogRepository implements OnModuleInit {
 
   // Trước khi ghi, kiểm tra index cần thiết đã có; thiếu thì từ chối để không sinh dữ liệu trùng.
   async assertWriterReady() {
-    for (const { name, schema } of [
-      ...RETAIL_MODELS,
-      { name: "OperationRequest", schema: OperationRequestSchema },
-    ]) {
+    for (const { name, schema } of [...RETAIL_MODELS, { name: "OperationRequest", schema: OperationRequestSchema }]) {
       const model = this.connection.models[name];
       const indexes = await model.collection
         .listIndexes()
         .toArray()
         .catch(() => []);
       if (indexes.some((index) => index.expireAfterSeconds !== undefined)) {
-        throw new ApplicationError(
-          503,
-          "CATALOG_NOT_READY",
-          "Không được dùng TTL cho dữ liệu danh mục hoặc kết quả lệnh",
-        );
+        throw new ApplicationError(503, "CATALOG_NOT_READY", "Không được dùng TTL cho dữ liệu danh mục hoặc kết quả lệnh");
       }
       for (const [key, options] of schema.indexes()) {
         if (
@@ -57,61 +49,27 @@ export class RetailCatalogRepository implements OnModuleInit {
               (!index.collation || index.collation.locale === "simple"),
           )
         ) {
-          throw new ApplicationError(
-            503,
-            "CATALOG_NOT_READY",
-            "Cần đối chiếu dữ liệu và chạy npm run ensure-indexes trước khi ghi danh mục",
-          );
+          throw new ApplicationError(503, "CATALOG_NOT_READY", "Cần đối chiếu dữ liệu và chạy npm run ensure-indexes trước khi ghi danh mục");
         }
       }
     }
   }
   // Danh sách danh mục hoặc sản phẩm theo bộ lọc, có chia trang.
-  async list(
-    kind: "CATEGORY" | "PRODUCT",
-    query: RetailCategoryQueryDto | RetailProductQueryDto,
-  ) {
+  async list(kind: "CATEGORY" | "PRODUCT", query: RetailCategoryQueryDto | RetailProductQueryDto) {
     const filter: Record<string, unknown> = {};
     if (query.status) filter.status = query.status;
-    if (query.q)
-      filter.$or = (kind === "CATEGORY" ? ["name"] : ["name", "sku"]).map(
-        (field) => ({ [field]: literal(query.q!) }),
-      );
-    if ("categoryId" in query && query.categoryId)
-      filter.category_id = new Types.ObjectId(query.categoryId);
+    if (query.q) filter.$or = (kind === "CATEGORY" ? ["name"] : ["name", "sku"]).map((field) => ({ [field]: literal(query.q!) }));
+    if ("categoryId" in query && query.categoryId) filter.category_id = new Types.ObjectId(query.categoryId);
     const joins =
-      kind === "PRODUCT"
-        ? [
-            {
-              $lookup: {
-                from: "categories",
-                localField: "category_id",
-                foreignField: "_id",
-                as: "category",
-              },
-            },
-            { $unwind: "$category" },
-          ]
-        : [];
+      kind === "PRODUCT" ? [{ $lookup: { from: "categories", localField: "category_id", foreignField: "_id", as: "category" } }, { $unwind: "$category" }] : [];
     const [page] = await this.connection
       .db!.collection(kind === "CATEGORY" ? "categories" : "products")
-      .aggregate<{
-        items: (RetailCategory | ProductRow)[];
-        total: { count: number }[];
-      }>(
+      .aggregate<{ items: (RetailCategory | ProductRow)[]; total: { count: number }[] }>(
         [
           { $match: filter },
           ...joins,
           { $sort: { name: 1, _id: 1 } },
-          {
-            $facet: {
-              items: [
-                { $skip: (query.page - 1) * query.limit },
-                { $limit: query.limit },
-              ],
-              total: [{ $count: "count" }],
-            },
-          },
+          { $facet: { items: [{ $skip: (query.page - 1) * query.limit }, { $limit: query.limit }], total: [{ $count: "count" }] } },
         ],
         { maxTimeMS: 5000 },
       )
@@ -140,19 +98,7 @@ export class RetailCatalogRepository implements OnModuleInit {
   }
   // Tạo dòng tồn kho bằng 0 cho sản phẩm mới.
   async insertInventory(productId: Types.ObjectId, session: ClientSession) {
-    await this.inventory.create(
-      [
-        {
-          product_id: productId,
-          on_hand: 0,
-          reserved: 0,
-          version: 0,
-          guard_revision: 0n,
-          updated_at: new Date(),
-        },
-      ],
-      { session },
-    );
+    await this.inventory.create([{ product_id: productId, on_hand: 0, reserved: 0, version: 0, guard_revision: 0n, updated_at: new Date() }], { session });
   }
   async insertEvent(event: Omit<CatalogEvent, "_id">, session: ClientSession) {
     await this.events.create([event], { session });

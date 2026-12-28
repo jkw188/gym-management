@@ -18,8 +18,7 @@ import { OrdersRepository } from './orders.repository';
 import { itemsSummary } from './me-orders.mapper';
 
 const idOf = (id: string) => new Types.ObjectId(validateObjectId(id));
-const missing = () =>
-  new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đơn hàng");
+const missing = () => new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đơn hàng");
 @Injectable()
 export class OrdersService {
   constructor(
@@ -34,42 +33,18 @@ export class OrdersService {
   async list(query: OrderQueryDto) {
     const to = assertBusinessDate(query.toDate ?? this.clock.today()),
       from = assertBusinessDate(query.fromDate ?? addCalendarDays(to, -29));
-    const days =
-      (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-        86400000 +
-      1;
-    if (days < 1 || days > 366)
-      throw new ApplicationError(
-        400,
-        "VALIDATION_ERROR",
-        "Khoảng ngày phải từ 1 đến 366 ngày",
-      );
-    const filter: Filter<Order> = {
-      created_at: {
-        $gte: new Date(`${from}T00:00:00+07:00`),
-        $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`),
-      },
-    };
+    const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1;
+    if (days < 1 || days > 366) throw new ApplicationError(400, "VALIDATION_ERROR", "Khoảng ngày phải từ 1 đến 366 ngày");
+    const filter: Filter<Order> = { created_at: { $gte: new Date(`${from}T00:00:00+07:00`), $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`) } };
     if (query.channel) filter.channel = query.channel;
     if (query.status) filter.status = query.status;
     if (query.memberId) filter.member_id = idOf(query.memberId);
-    if (query.q)
-      filter.code = new RegExp(
-        query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        "i",
-      );
+    if (query.q) filter.code = new RegExp(query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     return this.transactions.run(async (session) => {
       const asOf = this.clock.now(),
-        page = await this.repository.page(
-          filter,
-          query.transactionStatus,
-          query.page,
-          query.limit,
-          session,
-        );
+        page = await this.repository.page(filter, query.transactionStatus, query.page, query.limit, session);
       const items = [];
-      for (const row of page.items)
-        items.push(await this.summary(row, session, asOf));
+      for (const row of page.items) items.push(await this.summary(row, session, asOf));
       return { ...page, items, asOf: asOf.toISOString() };
     });
   }
@@ -81,16 +56,10 @@ export class OrdersService {
       if (!row) throw missing();
       const asOf = this.clock.now(),
         summary = await this.summary(row, session, asOf);
-      const invoice = await this.repository.invoice(
-          row.transaction_id,
-          session,
-        ),
+      const invoice = await this.repository.invoice(row.transaction_id, session),
         refunds = await this.repository.refunds(target, session);
       // US-68-TC19 (D28): nhân viên biết khách đã trả bằng gì (tiền mặt, chuyển khoản, VNPAY); chưa thu thì null.
-      const applied = await this.repository.appliedPayment(
-        row.transaction_id,
-        session,
-      );
+      const applied = await this.repository.appliedPayment(row.transaction_id, session);
       return {
         ...summary,
         paymentMethod: applied?.method ?? null,
@@ -103,9 +72,7 @@ export class OrdersService {
         cancelledAt: row.cancelled_at?.toISOString() ?? null,
         cancellationReason: row.cancellation_reason ?? null,
         cancellationSource: row.cancellation_source ?? null,
-        movementIds: (
-          await this.repository.fulfillmentMovements(target, session)
-        ).map((movement) => String(movement._id)),
+        movementIds: (await this.repository.fulfillmentMovements(target, session)).map((movement) => String(movement._id)),
         items: (await this.repository.lines(target, session)).map((line) => ({
           id: String(line._id),
           productId: String(line.product_id),
@@ -123,21 +90,14 @@ export class OrdersService {
               issuedAt: invoice.issued_at.toISOString(),
             }
           : null,
-        refunds: refunds.map((refund) => ({
-          id: String(refund._id),
-          status: refund.status,
-          amount: fromVndDecimal(refund.amount),
-        })),
+        refunds: refunds.map((refund) => ({ id: String(refund._id), status: refund.status, amount: fromVndDecimal(refund.amount) })),
         asOf: asOf.toISOString(),
       };
     });
   }
   // Tóm tắt đơn, kèm cho biết có chuẩn bị/bàn giao được không và vì sao.
   private async summary(row: Order, session: ClientSession, asOf: Date) {
-    const transaction = await this.repository.transaction(
-        row.transaction_id,
-        session,
-      ),
+    const transaction = await this.repository.transaction(row.transaction_id, session),
       lines = await this.repository.lines(row._id, session);
     let reason: string | null = null,
       fulfillReason: string | null = null;
@@ -167,83 +127,39 @@ export class OrdersService {
       updatedAt: row.updated_at.toISOString(),
       // Tên hàng tóm tắt giống danh sách của Member (đồng bộ giao diện nhân viên), dùng dòng hàng đã đọc ở trên.
       itemsSummary: itemsSummary(lines),
-      permittedActions: {
-        prepare: reason === null,
-        prepareBlockedReason: reason,
-        fulfill: fulfillReason === null,
-        fulfillBlockedReason: fulfillReason,
-      },
+      permittedActions: { prepare: reason === null, prepareBlockedReason: reason, fulfill: fulfillReason === null, fulfillBlockedReason: fulfillReason },
     };
   }
   // Xác nhận đã chuẩn bị hàng: khóa đơn, kiểm tra lại điều kiện rồi đổi trạng thái và lưu thông báo.
-  async prepare(
-    actorId: string,
-    id: string,
-    input: PrepareOrderDto,
-    key: string,
-  ) {
+  async prepare(actorId: string, id: string, input: PrepareOrderDto, key: string) {
     const target = idOf(id);
     await this.repository.assertWriterReady();
     return this.idempotency
       .execute(
-        {
-          actorId,
-          operation: "ORDER_PREPARE",
-          clientKey: key,
-          payload: { version: input.version, channel: "WEBSITE" },
-          targetId: String(target),
-        },
+        { actorId, operation: "ORDER_PREPARE", clientKey: key, payload: { version: input.version, channel: "WEBSITE" }, targetId: String(target) },
         async (session) => {
           // Before locks, read only immutable routing IDs. Every decision is made again after the gates.
           const route = await this.repository.order(target, session);
           if (!route) throw missing();
-          if (
-            !route.transaction_id ||
-            (route.channel === "WEBSITE" && !route.member_id)
-          )
-            throw orderIntegrityError();
-          if (
-            !(await this.repository.transaction(route.transaction_id, session))
-          )
-            throw orderIntegrityError();
+          if (!route.transaction_id || (route.channel === "WEBSITE" && !route.member_id)) throw orderIntegrityError();
+          if (!(await this.repository.transaction(route.transaction_id, session))) throw orderIntegrityError();
           try {
-            await this.guards.acquire(session, {
-              members: route.member_id ? [route.member_id] : [],
-              transactions: [route.transaction_id],
-              orders: [target],
-            });
+            await this.guards.acquire(session, { members: route.member_id ? [route.member_id] : [], transactions: [route.transaction_id], orders: [target] });
           } catch (failure) {
-            if (
-              failure instanceof ApplicationError &&
-              failure.code === "DATA_GUARD_NOT_READY"
-            )
-              throw orderIntegrityError();
+            if (failure instanceof ApplicationError && failure.code === "DATA_GUARD_NOT_READY") throw orderIntegrityError();
             throw failure;
           }
           const row = await this.repository.order(target, session);
           if (!row) throw missing();
-          const transaction = await this.repository.transaction(
-              row.transaction_id,
-              session,
-            ),
+          const transaction = await this.repository.transaction(row.transaction_id, session),
             items = await this.repository.lines(target, session);
           const now = this.clock.now(); // H01: refresh on every transaction retry, after acquiring all gates.
-          if (row.channel !== "WEBSITE")
-            throw new ApplicationError(
-              409,
-              "ORDER_CHANNEL_MISMATCH",
-              "Chỉ chuẩn bị đơn website",
-            );
+          if (row.channel !== "WEBSITE") throw new ApplicationError(409, "ORDER_CHANNEL_MISMATCH", "Chỉ chuẩn bị đơn website");
           if (row.status === "CONFIRMED")
-            throw new ApplicationError(
-              409,
-              "ORDER_ALREADY_CONFIRMED",
-              "Đơn đã được chuẩn bị",
-              [
-                { field: "id", message: String(row._id) },
-                { field: "version", message: String(row.version) },
-              ],
-            );
+            throw new ApplicationError(409, "ORDER_ALREADY_CONFIRMED", "Đơn đã được chuẩn bị", [
+              { field: "id", message: String(row._id) },
+              { field: "version", message: String(row.version) },
+            ]);
           assertOrderIntegrity(row, transaction, items);
           await this.repository.assertPaymentIntegrity(transaction, session);
           const blocked = prepareBlockedReason(row, transaction, now);
@@ -251,31 +167,14 @@ export class OrdersService {
             throw new ApplicationError(
               409,
               blocked,
-              blocked === "RESERVATION_EXPIRED"
-                ? "Đã hết hạn giữ hàng; chờ xử lý hủy"
-                : "Trạng thái đơn không cho phép chuẩn bị",
+              blocked === "RESERVATION_EXPIRED" ? "Đã hết hạn giữ hàng; chờ xử lý hủy" : "Trạng thái đơn không cho phép chuẩn bị",
             );
-          if (row.version !== input.version || row.version >= 2147483647)
-            throw orderConflict();
+          if (row.version !== input.version || row.version >= 2147483647) throw orderConflict();
           const actor = idOf(actorId);
           const updated = await this.repository.orders
             .findOneAndUpdate(
-              {
-                _id: target,
-                channel: "WEBSITE",
-                status: "PENDING",
-                reservation_state: "HELD",
-                version: input.version,
-              },
-              {
-                $set: {
-                  status: "CONFIRMED",
-                  confirmed_at: now,
-                  confirmed_by: actor,
-                  updated_at: now,
-                },
-                $inc: { version: 1 },
-              },
+              { _id: target, channel: "WEBSITE", status: "PENDING", reservation_state: "HELD", version: input.version },
+              { $set: { status: "CONFIRMED", confirmed_at: now, confirmed_by: actor, updated_at: now }, $inc: { version: 1 } },
               { session, returnDocument: "after", runValidators: true },
             )
             .lean()

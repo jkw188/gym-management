@@ -5,10 +5,7 @@ import { IsInt, IsMongoId, IsOptional, IsString, Matches, Max, MaxLength, Min } 
 import { queryInteger } from '../../common/utils/query-integer';
 
 class ActivityPeriodQueryDto {
-  @ApiPropertyOptional({
-    example: "2026-11-01",
-    description: "Ngày VN; mặc định 30 ngày gần nhất, tối đa 366 ngày",
-  })
+  @ApiPropertyOptional({ example: "2026-11-01", description: "Ngày VN; mặc định 30 ngày gần nhất, tối đa 366 ngày" })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   fromDate?: string;

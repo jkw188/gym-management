@@ -22,23 +22,12 @@ import { RoleCode } from "../src/modules/users/schemas/role.schema";
 describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
   const savedEnv = { ...process.env };
   const now = new Date("2026-11-14T03:00:00Z");
-  let mongo: MongoMemoryReplSet,
-    app: INestApplication,
-    db: Connection,
-    staffId: Types.ObjectId;
+  let mongo: MongoMemoryReplSet, app: INestApplication, db: Connection, staffId: Types.ObjectId;
   const tokens = {} as Record<RoleCode, string>;
   let sequence = 0;
-  let sale: {
-    transactionId: string;
-    transactionCode: string;
-    saleId: string;
-    memberId: string;
-  };
+  let sale: { transactionId: string; transactionCode: string; saleId: string; memberId: string };
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger" },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       FRONTEND_ORIGIN: "http://localhost:5173",
@@ -68,23 +57,12 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
     const users = app.get(UsersRepository),
       password = "US21 test password 123";
     const hash = await app.get(PasswordService).hash(password);
-    for (const [index, code] of (
-      ["ADMIN", "STAFF", "MEMBER", "TRAINER"] as const
-    ).entries()) {
+    for (const [index, code] of (["ADMIN", "STAFF", "MEMBER", "TRAINER"] as const).entries()) {
       const role = await users.ensureRole(code, code);
-      const account = await users.createAccount({
-        roleId: role.id.toHexString(),
-        fullName: `US21 ${code}`,
-        phone: `+8491234567${index}`,
-        passwordHash: hash,
-      });
+      const account = await users.createAccount({ roleId: role.id.toHexString(), fullName: `US21 ${code}`, phone: `+8491234567${index}`, passwordHash: hash });
       if (code === "STAFF") staffId = account._id;
       tokens[code] = (
-        await request(app.getHttpServer())
-          .post("/api/auth/login")
-          .set("Origin", "http://localhost:5173")
-          .send({ phone: account.phone, password })
-          .expect(200)
+        await request(app.getHttpServer()).post("/api/auth/login").set("Origin", "http://localhost:5173").send({ phone: account.phone, password }).expect(200)
       ).body.accessToken;
     }
   }, 600000);
@@ -114,15 +92,8 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
   afterEach(() => jest.restoreAllMocks());
 
   const get = (path = "", role: RoleCode = "STAFF") =>
-    request(app.getHttpServer())
-      .get(`/api/transactions${path}`)
-      .set("Authorization", `Bearer ${tokens[role]}`);
-  const cash = (extra: Record<string, unknown> = {}) => ({
-    method: "CASH",
-    amount: "300000",
-    evidenceNote: "Đã đếm đủ tiền mặt thực nhận",
-    ...extra,
-  });
+    request(app.getHttpServer()).get(`/api/transactions${path}`).set("Authorization", `Bearer ${tokens[role]}`);
+  const cash = (extra: Record<string, unknown> = {}) => ({ method: "CASH", amount: "300000", evidenceNote: "Đã đếm đủ tiền mặt thực nhận", ...extra });
   const transfer = (extra: Record<string, unknown> = {}) => ({
     method: "TRANSFER",
     amount: "300000",
@@ -132,30 +103,14 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
     receivedAt: now.toISOString(),
     ...extra,
   });
-  const preview = (
-    body = cash(),
-    id = sale.transactionId,
-    role: RoleCode = "STAFF",
-  ) =>
-    request(app.getHttpServer())
-      .post(`/api/transactions/${id}/payment-preview`)
-      .set("Authorization", `Bearer ${tokens[role]}`)
-      .send(body);
+  const preview = (body = cash(), id = sale.transactionId, role: RoleCode = "STAFF") =>
+    request(app.getHttpServer()).post(`/api/transactions/${id}/payment-preview`).set("Authorization", `Bearer ${tokens[role]}`).send(body);
   async function createSale(kind: "GYM" | "PT" = "GYM", price = "300000") {
     const number = ++sequence;
     const member = await app
       .get(TransactionRunner)
       .run((session) =>
-        app
-          .get(MembersRepository)
-          .insert(
-            {
-              fullName: `Hội viên ${number}`,
-              phone: `+8498${String(number).padStart(7, "0")}`,
-            },
-            staffId,
-            session,
-          ),
+        app.get(MembersRepository).insert({ fullName: `Hội viên ${number}`, phone: `+8498${String(number).padStart(7, "0")}` }, staffId, session),
       );
     const plan = await app
       .get<Model<Plan>>(getModelToken("Plan"))
@@ -175,17 +130,9 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
       .post("/api/service-sales")
       .set("Authorization", `Bearer ${tokens.STAFF}`)
       .set("Idempotency-Key", randomUUID())
-      .send({
-        memberId: member._id.toHexString(),
-        planId: plan._id.toHexString(),
-        planVersion: 0,
-        startDate: "2026-11-14",
-      })
+      .send({ memberId: member._id.toHexString(), planId: plan._id.toHexString(), planVersion: 0, startDate: "2026-11-14" })
       .expect(201);
-    return {
-      ...result.body,
-      memberId: member._id.toHexString(),
-    } as typeof sale;
+    return { ...result.body, memberId: member._id.toHexString() } as typeof sale;
   }
 
   it("TC01/03: real Staff/Admin reads and previews; guest/Member/PT denied; US53 enables RETAIL filtering", async () => {
@@ -200,10 +147,7 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
       await preview(cash(), sale.transactionId, role).expect(403);
     }
     await request(app.getHttpServer()).get("/api/transactions").expect(401);
-    expect((await get("?kind=RETAIL").expect(200)).body).toMatchObject({
-      items: [],
-      total: 0,
-    });
+    expect((await get("?kind=RETAIL").expect(200)).body).toMatchObject({ items: [], total: 0 });
   });
 
   it("TC02: paginates stable ties; combines status/kind/member/code, returns empty totalPages=0 and safe projections", async () => {
@@ -214,66 +158,31 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
     expect(first.totalPages).toBe(2);
     expect(first.items[0].id).toBe(pt.transactionId);
     expect(second.items[0].id).toBe(sale.transactionId);
-    expect(
-      (
-        await get(
-          `?kind=PT&status=PENDING&memberId=${pt.memberId}&q=${pt.transactionCode}`,
-        ).expect(200)
-      ).body.total,
-    ).toBe(1);
-    expect((await get("?status=SETTLED").expect(200)).body).toMatchObject({
-      total: 0,
-      totalPages: 0,
-    });
+    expect((await get(`?kind=PT&status=PENDING&memberId=${pt.memberId}&q=${pt.transactionCode}`).expect(200)).body.total).toBe(1);
+    expect((await get("?status=SETTLED").expect(200)).body).toMatchObject({ total: 0, totalPages: 0 });
     expect((await get("?q=.*").expect(200)).body.total).toBe(0);
     const detail = (await get(`/${sale.transactionId}`).expect(200)).body;
     expect(detail).toMatchObject({
-      transaction: {
-        id: sale.transactionId,
-        version: 0,
-        amountDue: "300000",
-        memberId: sale.memberId,
-      },
+      transaction: { id: sale.transactionId, version: 0, amountDue: "300000", memberId: sale.memberId },
       sale: { id: sale.saleId },
       payments: [],
     });
     expect(first.items[0].saleId).toBe(pt.saleId);
-    expect(JSON.stringify(detail)).not.toMatch(
-      /request_key|requestKey|guard_revision|password|hash|client_key/,
-    );
+    expect(JSON.stringify(detail)).not.toMatch(/request_key|requestKey|guard_revision|password|hash|client_key/);
   });
 
   it("TC04/05/06/09/10: repeated and concurrent previews are read-only and do not reserve a reference", async () => {
     const other = await createSale("PT");
-    const collections = (await db.db!.listCollections().toArray())
-      .map((row) => row.name)
-      .sort();
+    const collections = (await db.db!.listCollections().toArray()).map((row) => row.name).sort();
     const snapshot = async () => {
       const result: Record<string, unknown> = {};
-      for (const name of collections)
-        result[name] = await db
-          .collection(name)
-          .find()
-          .sort({ _id: 1 })
-          .toArray();
+      for (const name of collections) result[name] = await db.collection(name).find().sort({ _id: 1 }).toArray();
       return JSON.stringify(result);
     };
     const before = await snapshot();
-    expect((await preview().expect(200)).body).toMatchObject({
-      canConfirm: true,
-      reviewState: "READY",
-      blockingCodes: [],
-      amountDue: "300000",
-    });
-    const responses = await Promise.all([
-      preview(transfer()),
-      preview(transfer(), other.transactionId),
-    ]);
-    for (const response of responses)
-      expect(response.body).toMatchObject({
-        canConfirm: true,
-        normalizedReference: "TRF:GYM_MAIN:AbC-001",
-      });
+    expect((await preview().expect(200)).body).toMatchObject({ canConfirm: true, reviewState: "READY", blockingCodes: [], amountDue: "300000" });
+    const responses = await Promise.all([preview(transfer()), preview(transfer(), other.transactionId)]);
+    for (const response of responses) expect(response.body).toMatchObject({ canConfirm: true, normalizedReference: "TRF:GYM_MAIN:AbC-001" });
     for (const amount of ["299999", "300001", "0"])
       expect((await preview(cash({ amount })).expect(200)).body).toMatchObject({
         canConfirm: false,
@@ -314,13 +223,7 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
       { receivingAccountCode: null },
     ])
       await preview(transfer(patch)).expect(400);
-    expect(
-      (
-        await preview(
-          transfer({ receivedAt: "2026-11-14T10:00:00+07:00" }),
-        ).expect(200)
-      ).body.canConfirm,
-    ).toBe(true);
+    expect((await preview(transfer({ receivedAt: "2026-11-14T10:00:00+07:00" })).expect(200)).body.canConfirm).toBe(true);
   });
 
   it("TC08: canonical reference is case sensitive and checked against all historical payment states", async () => {
@@ -339,13 +242,8 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
     const result = (await preview(transfer()).expect(200)).body;
     expect(result).toMatchObject({ canConfirm: false, reviewState: "BLOCKED" });
     expect(result.blockingCodes).toContain("PAYMENT_REFERENCE_USED");
-    expect(
-      (await preview(transfer({ bankReference: "abc-001" })).expect(200)).body
-        .canConfirm,
-    ).toBe(true);
-    expect(
-      (await get(`/${sale.transactionId}`).expect(200)).body.transaction.status,
-    ).toBe("PENDING");
+    expect((await preview(transfer({ bankReference: "abc-001" })).expect(200)).body.canConfirm).toBe(true);
+    expect((await get(`/${sale.transactionId}`).expect(200)).body.transaction.status).toBe("PENDING");
   });
 
   it("TC11: real cancellation/free settlement block preview; settled detail returns original invoice/membership", async () => {
@@ -355,14 +253,9 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
       .set("Idempotency-Key", randomUUID())
       .send({ version: 0, reason: "Không còn nhu cầu đăng ký" })
       .expect(200);
-    expect((await preview().expect(200)).body.blockingCodes).toContain(
-      "INVALID_TRANSACTION_STATE",
-    );
+    expect((await preview().expect(200)).body.blockingCodes).toContain("INVALID_TRANSACTION_STATE");
     const free = await createSale("PT", "0");
-    expect(
-      (await preview(cash({ amount: "0" }), free.transactionId).expect(200))
-        .body.blockingCodes,
-    ).toContain("ZERO_PAYMENT_NOT_REQUIRED");
+    expect((await preview(cash({ amount: "0" }), free.transactionId).expect(200)).body.blockingCodes).toContain("ZERO_PAYMENT_NOT_REQUIRED");
     const detail = (await get(`/${free.transactionId}`).expect(200)).body;
     expect(detail.transaction.status).toBe("SETTLED");
     expect(detail.payments).toEqual([]);
@@ -410,35 +303,17 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
       verifiedAt: now.toISOString(),
       evidenceNote: "Đã kiểm đếm tiền thật",
     });
-    expect(result.invoice).toMatchObject({
-      totalAmount: "300000",
-      buyerSnapshot: '{"fullName":"Tên lúc thu"}',
-    });
+    expect(result.invoice).toMatchObject({ totalAmount: "300000", buyerSnapshot: '{"fullName":"Tên lúc thu"}' });
     expect(JSON.stringify(result)).not.toContain("should not be exposed");
-    expect((await preview().expect(200)).body.blockingCodes).toContain(
-      "PAYMENT_ALREADY_SUCCEEDED",
-    );
+    expect((await preview().expect(200)).body.blockingCodes).toContain("PAYMENT_ALREADY_SUCCEEDED");
   });
 
   it("missing member/sale and incompatible snapshots cannot be presented as READY", async () => {
-    await db
-      .collection("service_sales")
-      .updateOne(
-        { _id: new Types.ObjectId(sale.saleId) },
-        { $set: { list_price_snapshot: toVndDecimal("1") } },
-      );
-    expect((await preview().expect(200)).body.blockingCodes).toContain(
-      "INVALID_SALE_STATE",
-    );
-    await db
-      .collection("service_sales")
-      .deleteOne({ _id: new Types.ObjectId(sale.saleId) });
-    expect((await preview().expect(200)).body.blockingCodes).toContain(
-      "SALE_NOT_FOUND",
-    );
-    await db
-      .collection("members")
-      .deleteOne({ _id: new Types.ObjectId(sale.memberId) });
+    await db.collection("service_sales").updateOne({ _id: new Types.ObjectId(sale.saleId) }, { $set: { list_price_snapshot: toVndDecimal("1") } });
+    expect((await preview().expect(200)).body.blockingCodes).toContain("INVALID_SALE_STATE");
+    await db.collection("service_sales").deleteOne({ _id: new Types.ObjectId(sale.saleId) });
+    expect((await preview().expect(200)).body.blockingCodes).toContain("SALE_NOT_FOUND");
+    await db.collection("members").deleteOne({ _id: new Types.ObjectId(sale.memberId) });
     await preview().expect(404);
     await get(`/${sale.transactionId}`).expect(404);
   });
@@ -447,26 +322,12 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
     const pt = await createSale("PT");
     await db
       .collection("transactions")
-      .updateOne(
-        { _id: new Types.ObjectId(sale.transactionId) },
-        { $set: { created_at: new Date("2026-10-31T16:59:59.999Z") } },
-      );
-    await db
-      .collection("transactions")
-      .updateOne(
-        { _id: new Types.ObjectId(pt.transactionId) },
-        { $set: { created_at: new Date("2026-10-31T17:00:00Z") } },
-      );
-    expect(
-      (
-        await get("?createdFrom=2026-10-31&createdTo=2026-10-31").expect(200)
-      ).body.items.map((row: { id: string }) => row.id),
-    ).toEqual([sale.transactionId]);
-    expect(
-      (
-        await get("?createdFrom=2026-11-01&createdTo=2026-11-01").expect(200)
-      ).body.items.map((row: { id: string }) => row.id),
-    ).toEqual([pt.transactionId]);
+      .updateOne({ _id: new Types.ObjectId(sale.transactionId) }, { $set: { created_at: new Date("2026-10-31T16:59:59.999Z") } });
+    await db.collection("transactions").updateOne({ _id: new Types.ObjectId(pt.transactionId) }, { $set: { created_at: new Date("2026-10-31T17:00:00Z") } });
+    expect((await get("?createdFrom=2026-10-31&createdTo=2026-10-31").expect(200)).body.items.map((row: { id: string }) => row.id)).toEqual([
+      sale.transactionId,
+    ]);
+    expect((await get("?createdFrom=2026-11-01&createdTo=2026-11-01").expect(200)).body.items.map((row: { id: string }) => row.id)).toEqual([pt.transactionId]);
     for (const query of [
       "createdFrom=2026-02-30",
       "createdFrom=2026-11-02&createdTo=2026-11-01",
@@ -487,40 +348,19 @@ describe("US-21 real MongoDB, HTTP/RBAC and read-only payment review", () => {
     await get(`/${new Types.ObjectId()}`).expect(404);
     await get(`?memberId=${new Types.ObjectId()}`).expect(404);
     await preview(cash(), new Types.ObjectId().toHexString()).expect(404);
-    jest
-      .spyOn(app.get(PaymentsQueryRepository), "page")
-      .mockRejectedValueOnce(new MongoNetworkError("secret uri"));
+    jest.spyOn(app.get(PaymentsQueryRepository), "page").mockRejectedValueOnce(new MongoNetworkError("secret uri"));
     const response = await get().expect(503);
-    expect(response.body).toMatchObject({
-      error: { code: "DATABASE_UNAVAILABLE" },
-      requestId: expect.any(String),
-    });
+    expect(response.body).toMatchObject({ error: { code: "DATABASE_UNAVAILABLE" }, requestId: expect.any(String) });
     expect(JSON.stringify(response.body)).not.toContain("secret");
-    jest
-      .spyOn(app.get(PaymentsQueryRepository), "transaction")
-      .mockRejectedValueOnce(new MongoNetworkError("internal"));
+    jest.spyOn(app.get(PaymentsQueryRepository), "transaction").mockRejectedValueOnce(new MongoNetworkError("internal"));
     await preview().expect(503);
   });
 
   it("uses the actual lookup and global unique reference indexes", async () => {
     const txIndexes = await db.collection("transactions").indexes(),
       payIndexes = await db.collection("payments").indexes();
-    expect(
-      txIndexes.some(
-        (row) =>
-          JSON.stringify(row.key) ===
-          JSON.stringify({ status: 1, kind: 1, created_at: -1, _id: -1 }),
-      ),
-    ).toBe(true);
-    expect(
-      payIndexes.some(
-        (row) =>
-          JSON.stringify(row.key) === JSON.stringify({ transaction_id: 1 }) &&
-          !row.unique,
-      ),
-    ).toBe(true);
-    expect(
-      payIndexes.some((row) => row.key.reference === 1 && row.unique),
-    ).toBe(true);
+    expect(txIndexes.some((row) => JSON.stringify(row.key) === JSON.stringify({ status: 1, kind: 1, created_at: -1, _id: -1 }))).toBe(true);
+    expect(payIndexes.some((row) => JSON.stringify(row.key) === JSON.stringify({ transaction_id: 1 }) && !row.unique)).toBe(true);
+    expect(payIndexes.some((row) => row.key.reference === 1 && row.unique)).toBe(true);
   });
 });

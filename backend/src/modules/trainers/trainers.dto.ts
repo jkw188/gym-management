@@ -6,8 +6,7 @@ import { queryInteger } from '../../common/utils/query-integer';
 import { TRAINER_STATUSES, TrainerStatus } from './schemas/trainer.schema';
 
 const present = (_object: unknown, value: unknown) => value !== undefined;
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 export class TrainerPaginationDto {
   @ApiPropertyOptional({ default: 1 })
   @Transform(queryInteger)

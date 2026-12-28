@@ -2,11 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError, apiGet } from '../../api/client';
 
-type Check = {
-  state: "loading" | "success" | "error";
-  message: string;
-  requestId?: string;
-};
+type Check = { state: "loading" | "success" | "error"; message: string; requestId?: string };
 const loading: Check = { state: "loading", message: "Đang kiểm tra…" };
 
 // Gọi hai API kiểm tra sức khỏe của backend rồi hiện kết quả.
@@ -18,34 +14,16 @@ export function FoundationStatus() {
     const controller = new AbortController();
     setLive(loading);
     setReady(loading);
-    async function check(
-      path: string,
-      expected: string,
-      setResult: (check: Check) => void,
-    ) {
+    async function check(path: string, expected: string, setResult: (check: Check) => void) {
       try {
-        const result = await apiGet<{ status?: string }>(
-          path,
-          controller.signal,
-        );
-        if (result?.status !== expected)
-          throw new ApiError("Phản hồi kiểm tra không hợp lệ.");
-        if (!controller.signal.aborted)
-          setResult({
-            state: "success",
-            message:
-              expected === "ok"
-                ? "Máy chủ đang hoạt động"
-                : "MongoDB đã sẵn sàng",
-          });
+        const result = await apiGet<{ status?: string }>(path, controller.signal);
+        if (result?.status !== expected) throw new ApiError("Phản hồi kiểm tra không hợp lệ.");
+        if (!controller.signal.aborted) setResult({ state: "success", message: expected === "ok" ? "Máy chủ đang hoạt động" : "MongoDB đã sẵn sàng" });
       } catch (error) {
         if (!controller.signal.aborted)
           setResult({
             state: "error",
-            message:
-              error instanceof Error
-                ? error.message
-                : "Không thể kiểm tra kết nối.",
+            message: error instanceof Error ? error.message : "Không thể kiểm tra kết nối.",
             requestId: error instanceof ApiError ? error.requestId : undefined,
           });
       }
@@ -71,11 +49,7 @@ export function FoundationStatus() {
           </div>
         ))}
       </div>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => setAttempt((value) => value + 1)}
-      >
+      <button type="button" disabled={pending} onClick={() => setAttempt((value) => value + 1)}>
         {pending ? "Đang kiểm tra…" : "Thử lại"}
       </button>
     </section>

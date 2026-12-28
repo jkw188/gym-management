@@ -54,14 +54,7 @@ import { MeUpgradesService } from './me-upgrades.service';
   // US-18 bước 1: MeSalesController/MeSalesService cho Member tự đăng ký, dùng MemberOwnerReader của MembersDataModule.
   // US-19 bước 1: MeRenewalsController/MeRenewalsService cho Member tự gia hạn, gọi chung RenewalService.
   // US-20 bước 1: MeUpgradesController/MeUpgradesService cho Member tự nâng cấp, gọi chung UpgradeService.
-  controllers: [
-    SalesController,
-    RenewalsController,
-    UpgradesController,
-    MeSalesController,
-    MeRenewalsController,
-    MeUpgradesController,
-  ],
+  controllers: [SalesController, RenewalsController, UpgradesController, MeSalesController, MeRenewalsController, MeUpgradesController],
   providers: [
     MeSalesService,
     MeRenewalsService,
@@ -78,13 +71,6 @@ import { MeUpgradesService } from './me-upgrades.service';
     { provide: SaleActivation, useExisting: SaleActivationService },
     { provide: ZeroSettlement, useClass: ZeroSettlementService },
   ],
-  exports: [
-    SaleActivation,
-    SalesRepository,
-    RenewalService,
-    RenewalsRepository,
-    UpgradeService,
-    MeSalesService,
-  ],
+  exports: [SaleActivation, SalesRepository, RenewalService, RenewalsRepository, UpgradeService, MeSalesService],
 })
 export class SalesModule {}

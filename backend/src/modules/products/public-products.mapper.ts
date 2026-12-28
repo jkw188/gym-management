@@ -3,15 +3,13 @@
 import { fromVndDecimal } from '../../common/utils/vnd-money';
 import { CategoryRow, ProductRow, PublicCategoryDto, PublicProductDto } from './products.types';
 
+// Danh mục trả cho khách: chỉ mã và tên.
 export function toPublicCategory(row: CategoryRow): PublicCategoryDto {
   return { id: row._id.toHexString(), name: row.name };
 }
 
 // Đổi sản phẩm thành dữ liệu công khai, không lộ số tồn kho.
-export function toPublicProduct(
-  row: ProductRow,
-  asOf: string,
-): PublicProductDto {
+export function toPublicProduct(row: ProductRow, asOf: string): PublicProductDto {
   const product: PublicProductDto = {
     id: row._id.toHexString(),
     sku: row.sku,

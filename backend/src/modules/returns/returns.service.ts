@@ -37,23 +37,11 @@ export class ReturnsService {
   ) {}
 
   // Nhận hàng trả: kiểm tra đơn và số lượng, lập phiếu trả và tạo khoản phải hoàn trong một transaction.
-  async receive(
-    actorId: string,
-    id: string,
-    input: ReceiveReturnDto,
-    key: string,
-  ) {
+  async receive(actorId: string, id: string, input: ReceiveReturnDto, key: string) {
     const target = new Types.ObjectId(validateObjectId(id)),
       actor = new Types.ObjectId(actorId);
-    if (
-      new Set(input.items.map((item) => item.orderItemId.toLowerCase()))
-        .size !== input.items.length
-    )
-      throw new ApplicationError(
-        400,
-        "DUPLICATE_RETURN_ITEM",
-        "Mỗi dòng đơn chỉ xuất hiện một lần trong phiếu",
-      );
+    if (new Set(input.items.map((item) => item.orderItemId.toLowerCase())).size !== input.items.length)
+      throw new ApplicationError(400, "DUPLICATE_RETURN_ITEM", "Mỗi dòng đơn chỉ xuất hiện một lần trong phiếu");
     return this.idempotency.execute(
       {
         actorId,
@@ -64,45 +52,26 @@ export class ReturnsService {
           version: input.version,
           reason: input.reason,
           items: input.items
-            .map((item) => ({
-              ...item,
-              orderItemId: item.orderItemId.toLowerCase(),
-            }))
+            .map((item) => ({ ...item, orderItemId: item.orderItemId.toLowerCase() }))
             .sort((a, b) => a.orderItemId.localeCompare(b.orderItemId)),
         },
       },
       async (session) => {
-        await this.repository.assertFulfillmentReady([
-          ...RETURN_MODELS.map((model) => model.schema),
-          RefundSchema,
-        ]);
+        await this.repository.assertFulfillmentReady([...RETURN_MODELS.map((model) => model.schema), RefundSchema]);
         const route = await this.repository.order(target, session);
-        if (!route)
-          throw new ApplicationError(
-            404,
-            "NOT_FOUND",
-            "Không tìm thấy đơn hàng",
-          );
+        if (!route) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đơn hàng");
         const routingItems = await this.repository.lines(target, session);
-        await this.guards.acquire(session, {
-          members: route.member_id ? [route.member_id] : [],
-        });
+        await this.guards.acquire(session, { members: route.member_id ? [route.member_id] : [] });
         // Guard all involved inventory, even damaged lines: missing/inconsistent balances block receipt.
         const balances = await this.inventory.lock(
           routingItems.map((item) => String(item.product_id)),
           session,
           true,
         );
-        await this.guards.acquire(session, {
-          transactions: [route.transaction_id],
-          orders: [target],
-        });
+        await this.guards.acquire(session, { transactions: [route.transaction_id], orders: [target] });
         const row = await this.repository.order(target, session);
         if (!row) throw orderIntegrityError();
-        const transaction = await this.repository.transaction(
-            row.transaction_id,
-            session,
-          ),
+        const transaction = await this.repository.transaction(row.transaction_id, session),
           lines = await this.repository.lines(target, session),
           now = this.clock.now();
         assertOrderIntegrity(row, transaction, lines);
@@ -112,24 +81,14 @@ export class ReturnsService {
           row.reservation_state !== "CONSUMED" ||
           transaction.status !== "SETTLED"
         ) {
-          throw new ApplicationError(
-            409,
-            "ORDER_NOT_RETURNABLE",
-            "Chỉ nhận trả đơn đã bàn giao và tiêu thụ giữ hàng",
-          );
+          throw new ApplicationError(409, "ORDER_NOT_RETURNABLE", "Chỉ nhận trả đơn đã bàn giao và tiêu thụ giữ hàng");
         }
         assertReturnWindow(row.fulfilled_at!, now);
-        if (row.version !== input.version || row.version >= 2147483647)
-          throw orderConflict();
+        if (row.version !== input.version || row.version >= 2147483647) throw orderConflict();
         await this.repository.assertPaymentIntegrity(transaction, session);
-        const fulfilled = await this.repository.fulfillmentMovements(
-          target,
-          session,
-        );
+        const fulfilled = await this.repository.fulfillmentMovements(target, session);
         for (const line of lines) {
-          const movements = fulfilled.filter(
-            (movement) => String(movement.order_item_id) === String(line._id),
-          );
+          const movements = fulfilled.filter((movement) => String(movement.order_item_id) === String(line._id));
           if (
             movements.length !== 1 ||
             movements[0].event_key !== `ORDER_FULFILL:${line._id}` ||
@@ -141,39 +100,18 @@ export class ReturnsService {
         }
         const previous = await this.repository.connection
           .db!.collection<ReturnItem>("return_items")
-          .find(
-            { order_item_id: { $in: lines.map((line) => line._id) } },
-            { session },
-          )
+          .find({ order_item_id: { $in: lines.map((line) => line._id) } }, { session })
           .toArray();
         const returnId = new Types.ObjectId(),
           received: Omit<ReturnItem, "_id">[] = [];
         let amount = 0n;
         for (const item of input.items) {
-          const line = lines.find(
-            (line) => String(line._id) === item.orderItemId.toLowerCase(),
-          );
-          if (!line)
-            throw new ApplicationError(
-              400,
-              "INVALID_ORDER_ITEM",
-              "Dòng nhận trả không thuộc đơn gốc",
-            );
-          const already = previous
-            .filter((prior) => prior.order_item_id.equals(line._id))
-            .reduce((sum, prior) => sum + prior.quantity, 0);
-          if (
-            !Number.isInteger(already) ||
-            already < 0 ||
-            already + item.quantity > line.quantity
-          )
-            throw new ApplicationError(
-              409,
-              "RETURN_QUANTITY_EXCEEDED",
-              "Số lượng vượt phần còn được trả",
-            );
-          const value =
-            BigInt(fromVndDecimal(line.unit_price)) * BigInt(item.quantity);
+          const line = lines.find((line) => String(line._id) === item.orderItemId.toLowerCase());
+          if (!line) throw new ApplicationError(400, "INVALID_ORDER_ITEM", "Dòng nhận trả không thuộc đơn gốc");
+          const already = previous.filter((prior) => prior.order_item_id.equals(line._id)).reduce((sum, prior) => sum + prior.quantity, 0);
+          if (!Number.isInteger(already) || already < 0 || already + item.quantity > line.quantity)
+            throw new ApplicationError(409, "RETURN_QUANTITY_EXCEEDED", "Số lượng vượt phần còn được trả");
+          const value = BigInt(fromVndDecimal(line.unit_price)) * BigInt(item.quantity);
           amount += value;
           received.push({
             return_id: returnId,
@@ -191,30 +129,14 @@ export class ReturnsService {
         // US-68-TC14: chỉ khoản ĐÃ ÁP DỤNG mới là tiền thu của đơn; khoản cổng UNAPPLIED (đã có refund LATE/EXCESS) bỏ qua.
         const payments = await this.repository.connection
           .db!.collection<Payment>("payments")
-          .find(
-            {
-              transaction_id: row.transaction_id,
-              status: "SUCCEEDED",
-              allocation_status: { $ne: "UNAPPLIED" },
-            },
-            { session },
-          )
+          .find({ transaction_id: row.transaction_id, status: "SUCCEEDED", allocation_status: { $ne: "UNAPPLIED" } }, { session })
           .toArray();
         const payment = payments[0];
         if (amount > 0n) {
           if (payments.length !== 1) throw refundIntegrityError();
-          const budget = await refundBudget(
-            this.repository.connection,
-            target,
-            payment,
-            session,
-          );
+          const budget = await refundBudget(this.repository.connection, target, payment, session);
           if (budget.obligated + amount > refundAmount(payment.amount))
-            throw new ApplicationError(
-              409,
-              "REFUND_BUDGET_EXCEEDED",
-              "Nghĩa vụ hoàn vượt tiền đã thu",
-            );
+            throw new ApplicationError(409, "REFUND_BUDGET_EXCEEDED", "Nghĩa vụ hoàn vượt tiền đã thu");
         }
         await this.returns.create(
           [
@@ -222,11 +144,7 @@ export class ReturnsService {
               _id: returnId,
               order_id: target,
               created_by: actor,
-              request_key: transactionRequestKey(
-                actorId,
-                "RETURN_RECEIVE",
-                key,
-              ),
+              request_key: transactionRequestKey(actorId, "RETURN_RECEIVE", key),
               reason: input.reason,
               created_at: now,
               amount_snapshot: toVndDecimal(String(amount)),
@@ -289,12 +207,7 @@ export class ReturnsService {
         }
         const updated = await this.repository.orders
           .findOneAndUpdate(
-            {
-              _id: target,
-              status: "COMPLETED",
-              reservation_state: "CONSUMED",
-              version: input.version,
-            },
+            { _id: target, status: "COMPLETED", reservation_state: "CONSUMED", version: input.version },
             { $inc: { version: 1 }, $set: { updated_at: now } },
             { session, returnDocument: "after" },
           )
@@ -340,11 +253,7 @@ export class ReturnsService {
             movementIds,
             orderVersion: updated.version,
           },
-          resultIds: {
-            orderId: target,
-            returnId,
-            ...(refundId ? { refundId } : {}),
-          },
+          resultIds: { orderId: target, returnId, ...(refundId ? { refundId } : {}) },
         };
       },
     );
@@ -355,15 +264,11 @@ export class ReturnsService {
     const target = new Types.ObjectId(validateObjectId(id));
     return this.transactions.run(async (session) => {
       const row = await this.repository.order(target, session);
-      if (!row)
-        throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đơn hàng");
+      if (!row) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đơn hàng");
       const lines = await this.repository.lines(target, session);
       const prior = await this.repository.connection
         .db!.collection<ReturnItem>("return_items")
-        .find(
-          { order_item_id: { $in: lines.map((line) => line._id) } },
-          { session },
-        )
+        .find({ order_item_id: { $in: lines.map((line) => line._id) } }, { session })
         .toArray();
       const now = this.clock.now(),
         deadline = row.fulfilled_at ? returnDeadline(row.fulfilled_at) : null;
@@ -375,21 +280,14 @@ export class ReturnsService {
         version: row.version,
         fulfilledAt: row.fulfilled_at?.toISOString() ?? null,
         returnDeadline: deadline?.toISOString() ?? null,
-        eligible:
-          row.status === "COMPLETED" &&
-          row.reservation_state === "CONSUMED" &&
-          Boolean(deadline && now < deadline && now >= row.fulfilled_at!),
+        eligible: row.status === "COMPLETED" && row.reservation_state === "CONSUMED" && Boolean(deadline && now < deadline && now >= row.fulfilled_at!),
         items: lines.map((line) => ({
           id: String(line._id),
           name: line.name_snapshot,
           sku: line.sku_snapshot,
           quantity: line.quantity,
           unitPrice: fromVndDecimal(line.unit_price),
-          remaining:
-            line.quantity -
-            prior
-              .filter((item) => item.order_item_id.equals(line._id))
-              .reduce((sum, item) => sum + item.quantity, 0),
+          remaining: line.quantity - prior.filter((item) => item.order_item_id.equals(line._id)).reduce((sum, item) => sum + item.quantity, 0),
         })),
         asOf: now.toISOString(),
       };
@@ -400,23 +298,13 @@ export class ReturnsService {
     const to = assertBusinessDate(query.toDate ?? this.clock.today()),
       from = assertBusinessDate(query.fromDate ?? addCalendarDays(to, -29));
     const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
-    if (days < 1 || days > 366)
-      throw new ApplicationError(
-        400,
-        "VALIDATION_ERROR",
-        "Khoảng ngày phải từ 1 đến 366 ngày",
-      );
+    if (days < 1 || days > 366) throw new ApplicationError(400, "VALIDATION_ERROR", "Khoảng ngày phải từ 1 đến 366 ngày");
     const filter: Filter<ReturnDocument> = {
-      created_at: {
-        $gte: new Date(`${from}T00:00:00+07:00`),
-        $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`),
-      },
+      created_at: { $gte: new Date(`${from}T00:00:00+07:00`), $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`) },
     };
-    if (query.orderId)
-      filter.order_id = new Types.ObjectId(validateObjectId(query.orderId));
+    if (query.orderId) filter.order_id = new Types.ObjectId(validateObjectId(query.orderId));
     return this.transactions.run(async (session) => {
-      const collection =
-          this.repository.connection.db!.collection<ReturnDocument>("returns"),
+      const collection = this.repository.connection.db!.collection<ReturnDocument>("returns"),
         total = await collection.countDocuments(filter, { session });
       const rows = await collection
         .find(filter, { session })
@@ -426,29 +314,15 @@ export class ReturnsService {
         .toArray();
       const items = [];
       for (const row of rows) items.push(await this.map(row, session));
-      return {
-        items,
-        page: query.page,
-        limit: query.limit,
-        total,
-        totalPages: Math.ceil(total / query.limit),
-        asOf: this.clock.now().toISOString(),
-      };
+      return { items, page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit), asOf: this.clock.now().toISOString() };
     });
   }
   // Chi tiết phiếu trả kèm các dòng hàng.
   async detail(id: string) {
     const target = new Types.ObjectId(validateObjectId(id));
     return this.transactions.run(async (session) => {
-      const row = await this.repository.connection
-        .db!.collection<ReturnDocument>("returns")
-        .findOne({ _id: target }, { session });
-      if (!row)
-        throw new ApplicationError(
-          404,
-          "NOT_FOUND",
-          "Không tìm thấy phiếu trả",
-        );
+      const row = await this.repository.connection.db!.collection<ReturnDocument>("returns").findOne({ _id: target }, { session });
+      if (!row) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy phiếu trả");
       const items = await this.repository.connection
         .db!.collection<ReturnItem>("return_items")
         .find({ return_id: target }, { session })
@@ -473,20 +347,9 @@ export class ReturnsService {
   }
   // Đổi phiếu trả thành dữ liệu trả về, kèm số tiền phải hoàn và đã hoàn.
   private async map(row: ReturnDocument, session: ClientSession) {
-    const refunds = await this.repository.connection
-      .db!.collection<Refund>("refunds")
-      .find({ return_id: row._id }, { session })
-      .toArray();
-    const refundAmount = refunds.reduce(
-        (sum, refund) => sum + BigInt(fromVndDecimal(refund.amount)),
-        0n,
-      ),
-      refunded = refunds
-        .filter((refund) => refund.status === "SUCCEEDED")
-        .reduce(
-          (sum, refund) => sum + BigInt(fromVndDecimal(refund.amount)),
-          0n,
-        );
+    const refunds = await this.repository.connection.db!.collection<Refund>("refunds").find({ return_id: row._id }, { session }).toArray();
+    const refundAmount = refunds.reduce((sum, refund) => sum + BigInt(fromVndDecimal(refund.amount)), 0n),
+      refunded = refunds.filter((refund) => refund.status === "SUCCEEDED").reduce((sum, refund) => sum + BigInt(fromVndDecimal(refund.amount)), 0n);
     return {
       id: String(row._id),
       orderId: String(row.order_id),
@@ -498,11 +361,7 @@ export class ReturnsService {
       refundAmount: String(refundAmount),
       refundedAmount: String(refunded),
       outstandingRefundAmount: String(refundAmount - refunded),
-      refunds: refunds.map((refund) => ({
-        id: String(refund._id),
-        status: refund.status,
-        amount: fromVndDecimal(refund.amount),
-      })),
+      refunds: refunds.map((refund) => ({ id: String(refund._id), status: refund.status, amount: fromVndDecimal(refund.amount) })),
     };
   }
 }

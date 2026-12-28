@@ -78,75 +78,41 @@ export interface PostedReceipt {
   totalCost: string;
   movementIds: string[];
 }
-export type ReceiptOperation =
-  "STOCK_RECEIPT_CREATE" | "STOCK_RECEIPT_UPDATE" | "STOCK_RECEIPT_POST";
+export type ReceiptOperation = "STOCK_RECEIPT_CREATE" | "STOCK_RECEIPT_UPDATE" | "STOCK_RECEIPT_POST";
 const queryString = (query: object) => {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query))
-    if (value !== "" && value !== undefined) params.set(key, String(value));
+  for (const [key, value] of Object.entries(query)) if (value !== "" && value !== undefined) params.set(key, String(value));
   return params.toString();
 };
 export const stockReceiptsApi = {
-  list(
-    query: {
-      q?: string;
-      status?: string;
-      fromDate?: string;
-      toDate?: string;
-      page: number;
-      limit: number;
-    },
-    signal?: AbortSignal,
-  ) {
-    return apiClient.request<StockPage<ReceiptSummary>>(
-      `/stock-receipts?${queryString(query)}`,
-      { signal },
-    );
+  list(query: { q?: string; status?: string; fromDate?: string; toDate?: string; page: number; limit: number }, signal?: AbortSignal) {
+    return apiClient.request<StockPage<ReceiptSummary>>(`/stock-receipts?${queryString(query)}`, { signal });
   },
   detail(id: string, signal?: AbortSignal) {
-    return apiClient.request<Receipt>(
-      `/stock-receipts/${encodeURIComponent(id)}`,
-      { signal },
-    );
+    return apiClient.request<Receipt>(`/stock-receipts/${encodeURIComponent(id)}`, { signal });
   },
-  options(
-    query: { q?: string; categoryId?: string; page: number; limit: number },
-    signal?: AbortSignal,
-  ) {
-    return apiClient.request<StockPage<ProductOption>>(
-      `/inventory/product-options?${queryString(query)}`,
-      { signal },
-    );
+  options(query: { q?: string; categoryId?: string; page: number; limit: number }, signal?: AbortSignal) {
+    return apiClient.request<StockPage<ProductOption>>(`/inventory/product-options?${queryString(query)}`, { signal });
   },
   save(input: ReceiptInput, key: string, id?: string) {
-    return apiClient.request<Receipt>(
-      `/stock-receipts${id ? `/${encodeURIComponent(id)}` : ""}`,
-      {
-        method: id ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify(input),
-      },
-    );
+    return apiClient.request<Receipt>(`/stock-receipts${id ? `/${encodeURIComponent(id)}` : ""}`, {
+      method: id ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify(input),
+    });
   },
   post(id: string, version: number, key: string) {
-    return apiClient.request<PostedReceipt>(
-      `/stock-receipts/${encodeURIComponent(id)}/post`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ version }),
-      },
-    );
+    return apiClient.request<PostedReceipt>(`/stock-receipts/${encodeURIComponent(id)}/post`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({ version }),
+    });
   },
   lookup(operation: ReceiptOperation, key: string) {
-    return apiClient.request<{
-      status: "COMMITTED";
-      responseBody: Receipt | PostedReceipt;
-    }>(`/operations/${operation}/${encodeURIComponent(key)}`);
+    return apiClient.request<{ status: "COMMITTED"; responseBody: Receipt | PostedReceipt }>(`/operations/${operation}/${encodeURIComponent(key)}`);
   },
 };
-export const stockMoney = (value: string) =>
-  `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} ₫`;
+export const stockMoney = (value: string) => `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} ₫`;
 // Hiện thời gian theo giờ Việt Nam.
 export const stockDate = (value: string) =>
   new Intl.DateTimeFormat("vi-VN", {

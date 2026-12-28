@@ -31,9 +31,7 @@ export class UpgradesController {
   @Post("preview")
   @HttpCode(200)
   @FixedPermission("serviceSales.create")
-  @ApiOkResponse({
-    description: "Báo giá UPGRADE_V1 gồm credit/expiry/quotaSummary/canProceed",
-  })
+  @ApiOkResponse({ description: "Báo giá UPGRADE_V1 gồm credit/expiry/quotaSummary/canProceed" })
   preview(@Body() dto: UpgradeDto) {
     return this.upgrades.preview(dto);
   }
@@ -41,16 +39,8 @@ export class UpgradesController {
   @Post()
   @FixedPermission("serviceSales.create")
   @ApiHeader({ name: "Idempotency-Key", required: true })
-  @ApiCreatedResponse({
-    description:
-      "SaleResult operation UPGRADE, sourceMembershipId, previousSaleId và quote",
-  })
-  async create(
-    @CurrentUser() actor: AuthPrincipal,
-    @Body() dto: UpgradeDto,
-    @IdempotencyKey() key: string,
-    @Res({ passthrough: true }) res: Response,
-  ) {
+  @ApiCreatedResponse({ description: "SaleResult operation UPGRADE, sourceMembershipId, previousSaleId và quote" })
+  async create(@CurrentUser() actor: AuthPrincipal, @Body() dto: UpgradeDto, @IdempotencyKey() key: string, @Res({ passthrough: true }) res: Response) {
     const result = await this.upgrades.create(actor.id, dto, key, "COUNTER");
     res.status(result.status);
     return result.body;

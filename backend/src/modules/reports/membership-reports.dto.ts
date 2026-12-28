@@ -5,16 +5,10 @@ import { IsISO8601, IsIn, IsInt, IsMongoId, IsOptional, IsString, Matches, Max, 
 import { queryInteger } from '../../common/utils/query-integer';
 
 export class MembershipReportTimeDto {
-  @ApiPropertyOptional({
-    format: "date-time",
-    description:
-      "Timestamp có timezone, không sau observedAt; mặc định giờ server",
-  })
+  @ApiPropertyOptional({ format: "date-time", description: "Timestamp có timezone, không sau observedAt; mặc định giờ server" })
   @IsOptional()
   @IsISO8601({ strict: true, strictSeparator: true })
-  @Matches(
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/,
-  )
+  @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/)
   asOfAt?: string;
 }
 export class MembershipSummaryQueryDto extends MembershipReportTimeDto {
@@ -26,13 +20,8 @@ export class MembershipMembersQueryDto extends MembershipSummaryQueryDto {
   @ApiPropertyOptional({ enum: ["ALL", "ACTIVE", "INACTIVE"], default: "ALL" })
   @IsIn(["ALL", "ACTIVE", "INACTIVE"])
   activity: "ALL" | "ACTIVE" | "INACTIVE" = "ALL";
-  @ApiPropertyOptional({
-    maxLength: 120,
-    description: "Tìm literal theo mã hoặc tên; chỉ lọc bảng",
-  })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.trim() : value,
-  )
+  @ApiPropertyOptional({ maxLength: 120, description: "Tìm literal theo mã hoặc tên; chỉ lọc bảng" })
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsOptional()
   @IsString()
   @MaxLength(120)

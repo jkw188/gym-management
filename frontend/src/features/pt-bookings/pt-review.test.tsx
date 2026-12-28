@@ -27,45 +27,20 @@ import type { AuthSnapshot, AuthUser } from "../auth/auth.types";
 import { PtBookingsPage } from "./PtBookingsPage";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const member: AuthUser = {
-  id: "a".repeat(24),
-  fullName: "Hội viên A",
-  phone: "+84901234567",
-  roleCode: "MEMBER",
-};
+const member: AuthUser = { id: "a".repeat(24), fullName: "Hội viên A", phone: "+84901234567", roleCode: "MEMBER" };
 const asOf = "2026-11-14T03:05:00.000Z";
 const BOOKING_ID = "d".repeat(24);
 const REVIEW_ID = "e".repeat(24);
 const MEMBERSHIP_ID = "b".repeat(24);
-const trainerA = {
-  id: "1".repeat(24),
-  displayName: "PT Trần Văn Bình",
-  specialty: "Thể hình",
-};
+const trainerA = { id: "1".repeat(24), displayName: "PT Trần Văn Bình", specialty: "Thể hình" };
 // Buổi 09:00–10:00 ngày 12/11/2026 giờ VN, đã hoàn tất.
 const START = "2026-11-12T02:00:00.000Z";
 // Gửi lúc 10:30 14/11/2026 giờ VN.
 const CREATED_AT = "2026-11-14T03:30:00.000Z";
 
-type Booking = Record<string, unknown> & {
-  id: string;
-  status: string;
-  reviewState?: string;
-  reviewId?: string;
-};
-type PostCall = {
-  path: string;
-  body: Record<string, unknown>;
-  key: string | null;
-};
-type Review = {
-  id: string;
-  bookingId: string;
-  trainerId: string;
-  rating: number;
-  comment: string;
-  createdAt: string;
-};
+type Booking = Record<string, unknown> & { id: string; status: string; reviewState?: string; reviewId?: string };
+type PostCall = { path: string; body: Record<string, unknown>; key: string | null };
+type Review = { id: string; bookingId: string; trainerId: string; rating: number; comment: string; createdAt: string };
 
 const booking = (extra: Partial<Booking> = {}): Booking => ({
   id: BOOKING_ID,
@@ -113,52 +88,28 @@ let onPost: (call: PostCall) => Promise<unknown>;
 let onGetReview: () => Promise<unknown>;
 let requestSpy: ReturnType<typeof vi.fn>;
 
-const page = <T,>(items: T[]) => ({
-  items,
-  page: 1,
-  limit: 20,
-  total: items.length,
-  totalPages: items.length ? 1 : 0,
-  asOf,
-});
-const headerOf = (init: RequestInit, name: string) =>
-  new Headers(init.headers).get(name);
+const page = <T,>(items: T[]) => ({ items, page: 1, limit: 20, total: items.length, totalPages: items.length ? 1 : 0, asOf });
+const headerOf = (init: RequestInit, name: string) => new Headers(init.headers).get(name);
 
-async function fakeServer(
-  path: string,
-  init: RequestInit = {},
-): Promise<unknown> {
+async function fakeServer(path: string, init: RequestInit = {}): Promise<unknown> {
   const [route] = path.split("?");
-  if (
-    init.method === "POST" &&
-    /^\/me\/pt-bookings\/[^/]+\/review$/.test(route)
-  ) {
-    const call = {
-      path: route,
-      body: JSON.parse(String(init.body)) as Record<string, unknown>,
-      key: headerOf(init, "Idempotency-Key"),
-    };
+  if (init.method === "POST" && /^\/me\/pt-bookings\/[^/]+\/review$/.test(route)) {
+    const call = { path: route, body: JSON.parse(String(init.body)) as Record<string, unknown>, key: headerOf(init, "Idempotency-Key") };
     posts.push(call);
     return onPost(call);
   }
-  if (init.method && init.method !== "GET")
-    throw new Error(`Không có trong spec: ${init.method} ${path}`);
+  if (init.method && init.method !== "GET") throw new Error(`Không có trong spec: ${init.method} ${path}`);
   if (/^\/me\/pt-bookings\/[^/]+\/review$/.test(route)) return onGetReview();
-  if (route === "/me/pt-bookings")
-    return { memberLinked: true, ...page(bookings) };
+  if (route === "/me/pt-bookings") return { memberLinked: true, ...page(bookings) };
   if (route === "/me/pt-trainers") return page([trainerA]);
   const match = /^\/me\/pt-trainers\/([^/]+)\/availability$/.exec(route);
-  if (match)
-    return { trainerId: match[1], memberLinked: true, asOf, slots: [] };
-  if (route === "/me/memberships")
-    return { memberLinked: true, ...page([ptMembership()]) };
-  if (route.startsWith("/me/notifications"))
-    return { items: [], unreadCount: 0, asOf };
+  if (match) return { trainerId: match[1], memberLinked: true, asOf, slots: [] };
+  if (route === "/me/memberships") return { memberLinked: true, ...page([ptMembership()]) };
+  if (route.startsWith("/me/notifications")) return { items: [], unreadCount: 0, asOf };
   throw new Error(`Đường dẫn không có trong spec: ${path}`);
 }
 
-const apiError = (status: number, code: string) =>
-  new ApiError("Lỗi", status, "req-1", undefined, undefined, code);
+const apiError = (status: number, code: string) => new ApiError("Lỗi", status, "req-1", undefined, undefined, code);
 
 beforeEach(() => {
   snapshot = { status: "authenticated", user: member };
@@ -167,10 +118,7 @@ beforeEach(() => {
   onPost = async (call) => {
     // Server commit: lần tải lại sau buổi này là SUBMITTED.
     bookings = [booking({ reviewState: "SUBMITTED", reviewId: REVIEW_ID })];
-    return review({
-      rating: Number(call.body.rating),
-      comment: String(call.body.comment ?? "").trim(),
-    });
+    return review({ rating: Number(call.body.rating), comment: String(call.body.comment ?? "").trim() });
   };
   onGetReview = async () => ({ review: review(), canReview: false });
   vi.spyOn(apiClient, "getSnapshot").mockImplementation(() => snapshot);
@@ -193,39 +141,21 @@ const renderPage = () =>
   );
 const getCalls = (prefix: string) =>
   requestSpy.mock.calls
-    .filter(
-      (call) =>
-        !(call[1] as RequestInit | undefined)?.method ||
-        (call[1] as RequestInit).method === "GET",
-    )
+    .filter((call) => !(call[1] as RequestInit | undefined)?.method || (call[1] as RequestInit).method === "GET")
     .map((call) => String(call[0]))
     .filter((path) => path.split("?")[0] === prefix);
-const bookingCard = async () =>
-  within(
-    await screen.findByRole("region", { name: "Lịch của tôi" }),
-  ).findByRole("row", { name: /^Buổi PT/ });
-const formRegion = () =>
-  screen.findByRole("region", { name: "Đánh giá buổi PT" });
-const reviewRegion = () =>
-  screen.findByRole("region", { name: "Đánh giá của bạn" });
-const button = (scope: HTMLElement, name: string) =>
-  within(scope).getByRole("button", { name }) as HTMLButtonElement;
+const bookingCard = async () => within(await screen.findByRole("region", { name: "Lịch của tôi" })).findByRole("row", { name: /^Buổi PT/ });
+const formRegion = () => screen.findByRole("region", { name: "Đánh giá buổi PT" });
+const reviewRegion = () => screen.findByRole("region", { name: "Đánh giá của bạn" });
+const button = (scope: HTMLElement, name: string) => within(scope).getByRole("button", { name }) as HTMLButtonElement;
 
 // Mở form đánh giá, chọn sao và nhập nhận xét.
 async function openForm(rating: number | null = 4, comment = "") {
   renderPage();
-  await userEvent.click(
-    within(await bookingCard()).getByRole("button", { name: "Đánh giá" }),
-  );
+  await userEvent.click(within(await bookingCard()).getByRole("button", { name: "Đánh giá" }));
   const form = await formRegion();
-  if (rating !== null)
-    await userEvent.click(
-      within(form).getByRole("radio", { name: new RegExp(`^${rating} sao`) }),
-    );
-  if (comment)
-    fireEvent.change(within(form).getByLabelText(/Nhận xét/), {
-      target: { value: comment },
-    });
+  if (rating !== null) await userEvent.click(within(form).getByRole("radio", { name: new RegExp(`^${rating} sao`) }));
+  if (comment) fireEvent.change(within(form).getByLabelText(/Nhận xét/), { target: { value: comment } });
   return form;
 }
 // Mở form rồi bấm "Xem trước".
@@ -243,12 +173,8 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     renderPage();
     const card = await bookingCard();
 
-    expect(
-      within(card).getByRole("button", { name: "Đánh giá" }),
-    ).toBeDefined();
-    expect(
-      within(card).queryByRole("button", { name: "Xem đánh giá" }),
-    ).toBeNull();
+    expect(within(card).getByRole("button", { name: "Đánh giá" })).toBeDefined();
+    expect(within(card).queryByRole("button", { name: "Xem đánh giá" })).toBeNull();
     expect(getCalls(`/me/pt-bookings/${BOOKING_ID}/review`)).toHaveLength(0);
   });
 
@@ -256,47 +182,25 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     ["BOOKED", "NOT_ELIGIBLE"],
     ["CANCELLED", "NOT_ELIGIBLE"],
     ["COMPLETED", undefined],
-  ])(
-    'US-65-TC04: buổi %s reviewState %s → không có nút "Đánh giá" hay "Xem đánh giá"',
-    async (status, reviewState) => {
-      bookings = [booking({ status, reviewState })];
-      renderPage();
-      const card = await bookingCard();
+  ])('US-65-TC04: buổi %s reviewState %s → không có nút "Đánh giá" hay "Xem đánh giá"', async (status, reviewState) => {
+    bookings = [booking({ status, reviewState })];
+    renderPage();
+    const card = await bookingCard();
 
-      expect(
-        within(card).queryByRole("button", { name: "Đánh giá" }),
-      ).toBeNull();
-      expect(
-        within(card).queryByRole("button", { name: "Xem đánh giá" }),
-      ).toBeNull();
-    },
-  );
+    expect(within(card).queryByRole("button", { name: "Đánh giá" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Xem đánh giá" })).toBeNull();
+  });
 
   it('US-65-TC04: gói đã hết hạn sau buổi nhưng server báo ELIGIBLE → vẫn có nút "Đánh giá" (không tự chặn theo gói)', async () => {
-    vi.spyOn(apiClient, "request").mockImplementation(((
-      path: string,
-      init?: RequestInit,
-    ) => {
+    vi.spyOn(apiClient, "request").mockImplementation(((path: string, init?: RequestInit) => {
       if (path.split("?")[0] === "/me/memberships") {
-        return Promise.resolve({
-          memberLinked: true,
-          ...page([
-            {
-              ...ptMembership(),
-              storedStatus: "EXPIRED",
-              timeState: "PAST",
-              endDate: "2026-11-13",
-            },
-          ]),
-        });
+        return Promise.resolve({ memberLinked: true, ...page([{ ...ptMembership(), storedStatus: "EXPIRED", timeState: "PAST", endDate: "2026-11-13" }]) });
       }
       return fakeServer(path, init);
     }) as never);
     renderPage();
 
-    expect(
-      within(await bookingCard()).getByRole("button", { name: "Đánh giá" }),
-    ).toBeDefined();
+    expect(within(await bookingCard()).getByRole("button", { name: "Đánh giá" })).toBeDefined();
   });
 
   it('US-65-TC07: buổi SUBMITTED → có nút "Xem đánh giá", không có nút "Đánh giá"', async () => {
@@ -304,9 +208,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     renderPage();
     const card = await bookingCard();
 
-    expect(
-      within(card).getByRole("button", { name: "Xem đánh giá" }),
-    ).toBeDefined();
+    expect(within(card).getByRole("button", { name: "Xem đánh giá" })).toBeDefined();
     expect(within(card).queryByRole("button", { name: "Đánh giá" })).toBeNull();
   });
 
@@ -315,27 +217,17 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
   it('US-65-TC01: bấm "Đánh giá" mở form có tên PT, ngày buổi, 5 mức sao kèm nhãn và ô nhận xét; "Đóng" không gửi gì', async () => {
     const form = await openForm(null);
 
-    expect(
-      within(form).getByText(new RegExp(trainerA.displayName)),
-    ).toBeDefined();
+    expect(within(form).getByText(new RegExp(trainerA.displayName))).toBeDefined();
     expect(within(form).getByText(/12\/11\/2026/)).toBeDefined();
     const radios = within(form).getAllByRole("radio");
     expect(radios).toHaveLength(5);
     for (let star = 1; star <= 5; star += 1) {
       // Mỗi mức có nhãn chữ sau con số (ví dụ "4 sao – Tốt"), không chỉ "4 sao".
-      expect(
-        within(form).getByRole("radio", {
-          name: new RegExp(`^${star} sao\\s*\\S.*\\p{L}`, "u"),
-        }),
-      ).toBeDefined();
+      expect(within(form).getByRole("radio", { name: new RegExp(`^${star} sao\\s*\\S.*\\p{L}`, "u") })).toBeDefined();
     }
     expect(within(form).getByLabelText(/Nhận xét/)).toBeDefined();
     await userEvent.click(button(form, "Đóng"));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("region", { name: "Đánh giá buổi PT" }),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Đánh giá buổi PT" })).toBeNull());
     expect(posts).toHaveLength(0);
   });
 
@@ -350,9 +242,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     const form = await openForm(4, "a".repeat(1001));
     expect(button(form, "Xem trước").disabled).toBe(true);
 
-    fireEvent.change(within(form).getByLabelText(/Nhận xét/), {
-      target: { value: `  ${"a".repeat(1000)}  ` },
-    });
+    fireEvent.change(within(form).getByLabelText(/Nhận xét/), { target: { value: `  ${"a".repeat(1000)}  ` } });
     await waitFor(() => expect(button(form, "Xem trước").disabled).toBe(false));
     expect(posts).toHaveLength(0);
   });
@@ -377,11 +267,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
 
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].path).toBe(`/me/pt-bookings/${BOOKING_ID}/review`);
-    expect(
-      Object.keys(posts[0].body).every(
-        (key) => key === "rating" || key === "comment",
-      ),
-    ).toBe(true);
+    expect(Object.keys(posts[0].body).every((key) => key === "rating" || key === "comment")).toBe(true);
     expect(posts[0].body.rating).toBe(4);
     expect(String(posts[0].body.comment).trim()).toBe("PT hướng dẫn kỹ");
     expect(posts[0].key).toMatch(UUID);
@@ -393,14 +279,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     await userEvent.click(button(form, "Xác nhận gửi"));
 
     await waitFor(() => expect(posts).toHaveLength(1));
-    for (const key of [
-      "memberId",
-      "trainerId",
-      "status",
-      "createdAt",
-      "bookingId",
-    ])
-      expect(posts[0].body).not.toHaveProperty(key);
+    for (const key of ["memberId", "trainerId", "status", "createdAt", "bookingId"]) expect(posts[0].body).not.toHaveProperty(key);
   });
 
   it('US-65-TC01: đang gửi thì nút "Xác nhận gửi" bị khóa, bấm nhiều lần chỉ gửi một yêu cầu', async () => {
@@ -412,9 +291,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     const form = await openPreview();
 
     await userEvent.click(button(form, "Xác nhận gửi"));
-    await waitFor(() =>
-      expect(button(form, "Xác nhận gửi").disabled).toBe(true),
-    );
+    await waitFor(() => expect(button(form, "Xác nhận gửi").disabled).toBe(true));
     fireEvent.click(button(form, "Xác nhận gửi"));
     expect(posts).toHaveLength(1);
     release(review());
@@ -431,23 +308,13 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
 
     await userEvent.click(button(form, "Xác nhận gửi"));
 
-    expect((await screen.findByRole("status")).textContent).toMatch(
-      /Đã gửi đánh giá/,
-    );
+    expect((await screen.findByRole("status")).textContent).toMatch(/Đã gửi đánh giá/);
     const shown = await reviewRegion();
     expect(within(shown).getByText(/4 sao/)).toBeDefined();
     expect(within(shown).getByText("Bản gốc từ server")).toBeDefined();
     expect(within(shown).getByText(/14\/11\/2026/)).toBeDefined();
-    await waitFor(() =>
-      expect(getCalls("/me/pt-bookings").length).toBeGreaterThan(before),
-    );
-    await waitFor(async () =>
-      expect(
-        within(await bookingCard()).getByRole("button", {
-          name: "Xem đánh giá",
-        }),
-      ).toBeDefined(),
-    );
+    await waitFor(() => expect(getCalls("/me/pt-bookings").length).toBeGreaterThan(before));
+    await waitFor(async () => expect(within(await bookingCard()).getByRole("button", { name: "Xem đánh giá" })).toBeDefined());
   });
 
   it("US-65-TC06: không nhập nhận xét → vẫn gửi được, comment rỗng", async () => {
@@ -477,15 +344,10 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
 
   it('US-65-TC07: "Xem đánh giá" gọi GET review, hiện bản gốc; không có nút Sửa/Xóa, không có ô nhập', async () => {
     bookings = [booking({ reviewState: "SUBMITTED", reviewId: REVIEW_ID })];
-    onGetReview = async () => ({
-      review: review({ rating: 2, comment: "Đến muộn" }),
-      canReview: false,
-    });
+    onGetReview = async () => ({ review: review({ rating: 2, comment: "Đến muộn" }), canReview: false });
     renderPage();
 
-    await userEvent.click(
-      within(await bookingCard()).getByRole("button", { name: "Xem đánh giá" }),
-    );
+    await userEvent.click(within(await bookingCard()).getByRole("button", { name: "Xem đánh giá" }));
 
     const shown = await reviewRegion();
     expect(getCalls(`/me/pt-bookings/${BOOKING_ID}/review`)).toHaveLength(1);
@@ -501,10 +363,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
       bookings = [booking({ reviewState: "SUBMITTED", reviewId: REVIEW_ID })];
       throw apiError(409, "REVIEW_ALREADY_EXISTS");
     };
-    onGetReview = async () => ({
-      review: review({ rating: 5, comment: "Gửi từ máy khác" }),
-      canReview: false,
-    });
+    onGetReview = async () => ({ review: review({ rating: 5, comment: "Gửi từ máy khác" }), canReview: false });
     const form = await openPreview(3, "Lần hai");
 
     await userEvent.click(button(form, "Xác nhận gửi"));
@@ -512,9 +371,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     const shown = await reviewRegion();
     expect(within(shown).getByText("Gửi từ máy khác")).toBeDefined();
     expect(within(shown).getByText(/5 sao/)).toBeDefined();
-    expect(
-      getCalls(`/me/pt-bookings/${BOOKING_ID}/review`).length,
-    ).toBeGreaterThan(0);
+    expect(getCalls(`/me/pt-bookings/${BOOKING_ID}/review`).length).toBeGreaterThan(0);
     expect(posts).toHaveLength(1);
   });
 
@@ -529,50 +386,38 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     await userEvent.click(button(form, "Xác nhận gửi"));
 
     expect(await screen.findByRole("alert")).toBeDefined();
-    await waitFor(() =>
-      expect(getCalls("/me/pt-bookings").length).toBeGreaterThan(before),
-    );
+    await waitFor(() => expect(getCalls("/me/pt-bookings").length).toBeGreaterThan(before));
     expect(screen.queryByText(/Đã gửi đánh giá/)).toBeNull();
-    await waitFor(async () =>
-      expect(
-        within(await bookingCard()).queryByRole("button", { name: "Đánh giá" }),
-      ).toBeNull(),
-    );
+    await waitFor(async () => expect(within(await bookingCard()).queryByRole("button", { name: "Đánh giá" })).toBeNull());
   });
 
   // ---------- TC11, TC12: mất phản hồi giữ key, đang tải/mất mạng ----------
 
   it.each([
     ["mất kết nối", () => new ApiError("Không kết nối được máy chủ")],
-    [
-      "503 OPERATION_OUTCOME_UNKNOWN",
-      () => apiError(503, "OPERATION_OUTCOME_UNKNOWN"),
-    ],
-  ])(
-    "US-65-TC11: %s → báo lỗi, giữ bảng xem trước, không tự gửi lại; bấm lại dùng đúng key và body cũ",
-    async (_name, makeError) => {
-      let first = true;
-      onPost = async () => {
-        if (first) {
-          first = false;
-          throw makeError();
-        }
-        return review();
-      };
-      const form = await openPreview(4, "PT hướng dẫn kỹ");
+    ["503 OPERATION_OUTCOME_UNKNOWN", () => apiError(503, "OPERATION_OUTCOME_UNKNOWN")],
+  ])("US-65-TC11: %s → báo lỗi, giữ bảng xem trước, không tự gửi lại; bấm lại dùng đúng key và body cũ", async (_name, makeError) => {
+    let first = true;
+    onPost = async () => {
+      if (first) {
+        first = false;
+        throw makeError();
+      }
+      return review();
+    };
+    const form = await openPreview(4, "PT hướng dẫn kỹ");
 
-      await userEvent.click(button(form, "Xác nhận gửi"));
+    await userEvent.click(button(form, "Xác nhận gửi"));
 
-      expect(await screen.findByRole("alert")).toBeDefined();
-      expect(screen.queryByText(/Đã gửi đánh giá/)).toBeNull();
-      expect(button(form, "Xác nhận gửi")).toBeDefined();
-      expect(posts).toHaveLength(1);
-      await userEvent.click(button(form, "Xác nhận gửi"));
-      await waitFor(() => expect(posts).toHaveLength(2));
-      expect(posts[1].key).toBe(posts[0].key);
-      expect(posts[1].body).toEqual(posts[0].body);
-    },
-  );
+    expect(await screen.findByRole("alert")).toBeDefined();
+    expect(screen.queryByText(/Đã gửi đánh giá/)).toBeNull();
+    expect(button(form, "Xác nhận gửi")).toBeDefined();
+    expect(posts).toHaveLength(1);
+    await userEvent.click(button(form, "Xác nhận gửi"));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1].key).toBe(posts[0].key);
+    expect(posts[1].body).toEqual(posts[0].body);
+  });
 
   it('US-65-TC12: đang tải đánh giá đã gửi → hiện "Đang tải"', async () => {
     bookings = [booking({ reviewState: "SUBMITTED", reviewId: REVIEW_ID })];
@@ -583,9 +428,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
       });
     renderPage();
 
-    await userEvent.click(
-      within(await bookingCard()).getByRole("button", { name: "Xem đánh giá" }),
-    );
+    await userEvent.click(within(await bookingCard()).getByRole("button", { name: "Xem đánh giá" }));
 
     expect(await screen.findByText(/Đang tải/)).toBeDefined();
     release({ review: review(), canReview: false });
@@ -599,9 +442,7 @@ describe("US-65 bước 3: Member gửi và xem đánh giá buổi PT trên tran
     };
     renderPage();
 
-    await userEvent.click(
-      within(await bookingCard()).getByRole("button", { name: "Xem đánh giá" }),
-    );
+    await userEvent.click(within(await bookingCard()).getByRole("button", { name: "Xem đánh giá" }));
 
     expect(await screen.findByRole("alert")).toBeDefined();
     expect(screen.queryByText(/Đã gửi đánh giá/)).toBeNull();

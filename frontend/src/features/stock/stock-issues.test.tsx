@@ -11,14 +11,7 @@ import { stockIssuesApi } from "./stock-issues.api";
 import { inventoryApi } from "../inventory/inventory.api";
 import type { Receipt, ProductOption, StockPage, PostedReceipt } from "./stock-receipts.api";
 
-const option: ProductOption = {
-  id: "b".repeat(24),
-  sku: "WATER",
-  name: "Nước",
-  status: "INACTIVE",
-  effectiveActive: false,
-  inventoryState: "VALID",
-};
+const option: ProductOption = { id: "b".repeat(24), sku: "WATER", name: "Nước", status: "INACTIVE", effectiveActive: false, inventoryState: "VALID" };
 const row: Receipt = {
   id: "a".repeat(24),
   code: `ISS-${"a".repeat(24)}`,
@@ -81,13 +74,7 @@ const postedDetail: Receipt = {
     },
   ],
 };
-const page = <T,>(items: T[]): StockPage<T> => ({
-  items,
-  total: items.length,
-  page: 1,
-  limit: 20,
-  totalPages: items.length ? 1 : 0,
-});
+const page = <T,>(items: T[]): StockPage<T> => ({ items, total: items.length, page: 1, limit: 20, totalPages: items.length ? 1 : 0 });
 beforeEach(() => {
   vi.spyOn(inventoryApi, "detail").mockResolvedValue({
     productId: option.id,
@@ -115,46 +102,26 @@ afterEach(() => {
 
 describe("US-38 TC12: receipt UI and operation recovery", () => {
   it("adds inactive SKU once, sends zero cost as string and displays server totals without posting draft", async () => {
-    const saved = {
-      ...row,
-      totalCost: "0",
-      items: [
-        { ...row.items[0], quantity: 1, unitCost: "0", lineTotalCost: "0" },
-      ],
-    };
+    const saved = { ...row, totalCost: "0", items: [{ ...row.items[0], quantity: 1, unitCost: "0", lineTotalCost: "0" }] };
     const save = vi.spyOn(stockIssuesApi, "save").mockResolvedValue(saved),
       post = vi.spyOn(stockIssuesApi, "post");
     render(<StockDocumentEditor issue onClose={vi.fn()} onChanged={vi.fn()} />);
     await screen.findByRole("option", { name: /WATER · Nước \(Ngừng bán\)/ });
-    fireEvent.change(screen.getByLabelText("Lý do / căn cứ (10–500 ký tự) *"), {
-      target: { value: " Hàng tặng theo chứng từ " },
-    });
-    fireEvent.change(screen.getByLabelText("Mã chứng từ nguồn"), {
-      target: { value: " PO_36 " },
-    });
-    fireEvent.change(screen.getByLabelText("Chọn SKU"), {
-      target: { value: option.id },
-    });
+    fireEvent.change(screen.getByLabelText("Lý do / căn cứ (10–500 ký tự) *"), { target: { value: " Hàng tặng theo chứng từ " } });
+    fireEvent.change(screen.getByLabelText("Mã chứng từ nguồn"), { target: { value: " PO_36 " } });
+    fireEvent.change(screen.getByLabelText("Chọn SKU"), { target: { value: option.id } });
     await userEvent.click(screen.getByRole("button", { name: "Thêm" }));
     expect(screen.getByText(/ngừng bán vẫn được xuất ngoài bán/)).toBeDefined();
-    expect(
-      screen.getByRole("option", { name: /WATER · Nước \(Ngừng bán\)/ }),
-    ).toHaveProperty("disabled", true);
+    expect(screen.getByRole("option", { name: /WATER · Nước \(Ngừng bán\)/ })).toHaveProperty("disabled", true);
     await userEvent.click(screen.getByRole("button", { name: "Lưu nháp" }));
     expect(save).toHaveBeenCalledWith(
-      {
-        reason: "Hàng tặng theo chứng từ",
-        sourceReference: "PO_36",
-        items: [{ productId: option.id, quantity: 1, unitCost: "0" }],
-      },
+      { reason: "Hàng tặng theo chứng từ", sourceReference: "PO_36", items: [{ productId: option.id, quantity: 1, unitCost: "0" }] },
       expect.any(String),
       undefined,
     );
     await screen.findByText("Đã lưu nháp. Tồn kho chưa thay đổi.");
     expect(post).not.toHaveBeenCalled();
-    expect(
-      screen.getByText("Tổng đã lưu").nextElementSibling?.textContent,
-    ).toMatch(/^0\D/);
+    expect(screen.getByText("Tổng đã lưu").nextElementSibling?.textContent).toMatch(/^0\D/);
   });
   it("requires confirmation and disables double posting while pending, then shows immutable receipt and movement source", async () => {
     let finish!: (result: PostedReceipt) => void;
@@ -164,177 +131,68 @@ describe("US-38 TC12: receipt UI and operation recovery", () => {
       }),
     );
     vi.mocked(stockIssuesApi.detail).mockResolvedValue(postedDetail);
-    render(
-      <StockDocumentEditor
-        issue
-        initial={row}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
+    render(<StockDocumentEditor issue initial={row} onClose={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Ghi sổ" }));
     await screen.findByRole("dialog", { name: "Xác nhận ghi sổ" });
     expect(post).not.toHaveBeenCalled();
-    await userEvent.dblClick(
-      screen.getByRole("button", { name: "Xác nhận ghi sổ" }),
-    );
+    await userEvent.dblClick(screen.getByRole("button", { name: "Xác nhận ghi sổ" }));
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith(row.id, 0, expect.any(String));
     // Đang ghi sổ: mọi nút "Quay lại" (đóng form và đóng xác nhận) đều bị khóa.
-    expect(
-      screen
-        .getAllByRole("button", { name: "Quay lại" })
-        .every((button) => (button as HTMLButtonElement).disabled),
-    ).toBe(true);
+    expect(screen.getAllByRole("button", { name: "Quay lại" }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
     finish(posted);
     await screen.findByText("Đã ghi sổ. Tồn kho đã được cập nhật.");
     expect(screen.queryByRole("button", { name: "Lưu nháp" })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByText("Lý do").nextElementSibling?.textContent).toBe(
-      row.reason,
-    );
+    expect(screen.getByText("Lý do").nextElementSibling?.textContent).toBe(row.reason);
     expect(screen.getByText(posted.movementIds[0])).toBeDefined();
     expect(screen.getByText(/Nguồn:/).textContent).toContain(row.code);
   });
   it("keeps original post key/payload frozen after unknown response and lookup 404; replay resolves committed result", async () => {
     const post = vi
       .spyOn(stockIssuesApi, "post")
-      .mockRejectedValueOnce(
-        new ApiError(
-          "Mất phản hồi",
-          503,
-          undefined,
-          undefined,
-          undefined,
-          "OPERATION_OUTCOME_UNKNOWN",
-        ),
-      )
+      .mockRejectedValueOnce(new ApiError("Mất phản hồi", 503, undefined, undefined, undefined, "OPERATION_OUTCOME_UNKNOWN"))
       .mockResolvedValueOnce(posted);
-    vi.spyOn(stockIssuesApi, "lookup").mockRejectedValueOnce(
-      new ApiError(
-        "Chưa thấy kết quả",
-        404,
-        undefined,
-        undefined,
-        undefined,
-        "OPERATION_UNKNOWN",
-      ),
-    );
+    vi.spyOn(stockIssuesApi, "lookup").mockRejectedValueOnce(new ApiError("Chưa thấy kết quả", 404, undefined, undefined, undefined, "OPERATION_UNKNOWN"));
     vi.mocked(stockIssuesApi.detail).mockResolvedValue(postedDetail);
-    render(
-      <StockDocumentEditor
-        issue
-        initial={row}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
+    render(<StockDocumentEditor issue initial={row} onClose={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Ghi sổ" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận ghi sổ" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận ghi sổ" }));
     await screen.findByText("Mất phản hồi");
-    expect(screen.getByLabelText("Số lượng WATER").matches(":disabled")).toBe(
-      true,
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tra cứu kết quả" }),
-    );
+    expect(screen.getByLabelText("Số lượng WATER").matches(":disabled")).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Tra cứu kết quả" }));
     await screen.findByText("Chưa thấy kết quả");
-    expect(
-      screen
-        .getAllByRole("button", { name: "Quay lại" })
-        .every((button) => (button as HTMLButtonElement).disabled),
-    ).toBe(true);
-    expect(stockIssuesApi.lookup).toHaveBeenCalledWith(
-      "STOCK_ISSUE_POST",
-      post.mock.calls[0][2],
-    );
+    expect(screen.getAllByRole("button", { name: "Quay lại" }).every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+    expect(stockIssuesApi.lookup).toHaveBeenCalledWith("STOCK_ISSUE_POST", post.mock.calls[0][2]);
     await userEvent.click(screen.getByRole("button", { name: "Gửi lại" }));
     await screen.findByText("Đã ghi sổ. Tồn kho đã được cập nhật.");
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0]);
   });
   it("keeps draft changes on version conflict, blocks posting dirty form, and reloads explicitly before retry", async () => {
-    vi.spyOn(stockIssuesApi, "save").mockRejectedValue(
-      new ApiError(
-        "Phiên bản cũ",
-        409,
-        undefined,
-        undefined,
-        undefined,
-        "VERSION_CONFLICT",
-      ),
-    );
-    render(
-      <StockDocumentEditor
-        issue
-        initial={row}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText("Số lượng WATER"), {
-      target: { value: "7" },
-    });
-    expect(screen.getByRole("button", { name: "Ghi sổ" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    vi.spyOn(stockIssuesApi, "save").mockRejectedValue(new ApiError("Phiên bản cũ", 409, undefined, undefined, undefined, "VERSION_CONFLICT"));
+    render(<StockDocumentEditor issue initial={row} onClose={vi.fn()} onChanged={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Số lượng WATER"), { target: { value: "7" } });
+    expect(screen.getByRole("button", { name: "Ghi sổ" })).toHaveProperty("disabled", true);
     await userEvent.click(screen.getByRole("button", { name: "Lưu nháp" }));
     await screen.findByText("Phiên bản cũ");
-    expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty(
-      "value",
-      "7",
-    );
-    expect(screen.getByRole("button", { name: "Lưu nháp" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty("value", "7");
+    expect(screen.getByRole("button", { name: "Lưu nháp" })).toHaveProperty("disabled", true);
     vi.mocked(stockIssuesApi.detail).mockResolvedValue({ ...row, version: 1 });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại phiếu" }),
-    );
-    await waitFor(() =>
-      expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty(
-        "value",
-        "10",
-      ),
-    );
-    expect(screen.getByRole("button", { name: "Ghi sổ" })).toHaveProperty(
-      "disabled",
-      false,
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tải lại phiếu" }));
+    await waitFor(() => expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty("value", "10"));
+    expect(screen.getByRole("button", { name: "Ghi sổ" })).toHaveProperty("disabled", false);
   });
   it("recovers unknown update with lookup, without opening a new intention", async () => {
-    const save = vi
-      .spyOn(stockIssuesApi, "save")
-      .mockRejectedValue(new ApiError("Mất kết nối"));
-    vi.spyOn(stockIssuesApi, "lookup").mockResolvedValue({
-      status: "COMMITTED",
-      responseBody: row,
-    });
-    render(
-      <StockDocumentEditor
-        issue
-        initial={row}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText("Lý do / căn cứ (10–500 ký tự) *"), {
-      target: { value: "Lý do mới từ chứng từ" },
-    });
+    const save = vi.spyOn(stockIssuesApi, "save").mockRejectedValue(new ApiError("Mất kết nối"));
+    vi.spyOn(stockIssuesApi, "lookup").mockResolvedValue({ status: "COMMITTED", responseBody: row });
+    render(<StockDocumentEditor issue initial={row} onClose={vi.fn()} onChanged={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Lý do / căn cứ (10–500 ký tự) *"), { target: { value: "Lý do mới từ chứng từ" } });
     await userEvent.click(screen.getByRole("button", { name: "Lưu nháp" }));
     await screen.findByText("Mất kết nối");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tra cứu kết quả" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tra cứu kết quả" }));
     await screen.findByText("Đã lưu nháp. Tồn kho chưa thay đổi.");
     expect(save).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Quay lại" })).toHaveProperty(
-      "disabled",
-      false,
-    );
+    expect(screen.getByRole("button", { name: "Quay lại" })).toHaveProperty("disabled", false);
   });
   it("list handles loading, literal filters, empty/error/retry and detail loading", async () => {
     render(
@@ -345,128 +203,70 @@ describe("US-38 TC12: receipt UI and operation recovery", () => {
     expect(screen.getByRole("status").textContent).toContain("Đang tải");
     await screen.findByRole("button", { name: `Mở ${row.code}` });
     vi.mocked(stockIssuesApi.list).mockResolvedValueOnce(page([]));
-    fireEvent.change(screen.getByLabelText("Tìm mã phiếu / chứng từ"), {
-      target: { value: "SOURCE.*" },
-    });
+    fireEvent.change(screen.getByLabelText("Tìm mã phiếu / chứng từ"), { target: { value: "SOURCE.*" } });
     await userEvent.click(screen.getByRole("button", { name: "Tìm" }));
     await screen.findByText("Không có phiếu xuất phù hợp.");
-    expect(stockIssuesApi.list).toHaveBeenCalledWith(
-      expect.objectContaining({ q: "SOURCE.*", page: 1 }),
-      expect.any(AbortSignal),
-    );
-    vi.mocked(stockIssuesApi.list).mockRejectedValueOnce(
-      new ApiError("Không tải được phiếu"),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại danh sách" }),
-    );
+    expect(stockIssuesApi.list).toHaveBeenCalledWith(expect.objectContaining({ q: "SOURCE.*", page: 1 }), expect.any(AbortSignal));
+    vi.mocked(stockIssuesApi.list).mockRejectedValueOnce(new ApiError("Không tải được phiếu"));
+    await userEvent.click(screen.getByRole("button", { name: "Tải lại danh sách" }));
     await screen.findByText("Không tải được phiếu");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại danh sách" }),
-    );
-    await userEvent.click(
-      await screen.findByRole("button", { name: `Mở ${row.code}` }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tải lại danh sách" }));
+    await userEvent.click(await screen.findByRole("button", { name: `Mở ${row.code}` }));
     await screen.findByRole("dialog", { name: `Phiếu xuất · ${row.code}` });
     expect(stockIssuesApi.detail).toHaveBeenCalledWith(row.id);
   });
   it("opens the exact committed receipt from inventory source navigation", async () => {
     vi.mocked(stockIssuesApi.detail).mockResolvedValue(postedDetail);
     render(
-      <MemoryRouter
-        initialEntries={[`/admin/stock-issues?documentId=${row.id}`]}
-      >
+      <MemoryRouter initialEntries={[`/admin/stock-issues?documentId=${row.id}`]}>
         <StockIssuesPage />
       </MemoryRouter>,
     );
     await screen.findByRole("dialog", { name: `Phiếu xuất · ${row.code}` });
-    expect(stockIssuesApi.detail).toHaveBeenCalledWith(
-      row.id,
-      expect.any(AbortSignal),
-    );
+    expect(stockIssuesApi.detail).toHaveBeenCalledWith(row.id, expect.any(AbortSignal));
     expect(screen.getByText(posted.movementIds[0])).toBeDefined();
     expect(screen.queryByRole("button", { name: "Lưu nháp" })).toBeNull();
   });
-  it.each(["STAFF", "TRAINER", "MEMBER"] as const)(
-    "rejects %s at Admin route before loading issues",
-    async (roleCode) => {
-      vi.spyOn(apiClient, "getSnapshot").mockReturnValue({
-        status: "authenticated",
-        user: {
-          id: "c".repeat(24),
-          fullName: "Test",
-          phone: "0901234567",
-          roleCode,
-        },
-      });
-      vi.spyOn(apiClient, "subscribe").mockImplementation(() => () => {});
-      vi.spyOn(apiClient, "restore").mockResolvedValue();
-      vi.spyOn(apiClient, "request").mockResolvedValue({
-        unreadCount: 0,
-        items: [],
-      });
-      for (const path of ["/admin/stock-issues"]) {
-        window.history.pushState({}, "", path);
-        render(<App />);
-        await screen.findByRole("heading", { name: "Không có quyền truy cập" });
-        cleanup();
-      }
-      expect(stockIssuesApi.list).not.toHaveBeenCalled();
-    },
-  );
-  it.each(["ADMIN"] as const)(
-    "opens and restores the receipt route for %s",
-    async (roleCode) => {
-      vi.spyOn(apiClient, "getSnapshot").mockReturnValue({
-        status: "authenticated",
-        user: {
-          id: "c".repeat(24),
-          fullName: "Test",
-          phone: "0901234567",
-          roleCode,
-        },
-      });
-      vi.spyOn(apiClient, "subscribe").mockImplementation(() => () => {});
-      vi.spyOn(apiClient, "restore").mockResolvedValue();
-      const path = `/${roleCode.toLowerCase()}/stock-issues`;
+  it.each(["STAFF", "TRAINER", "MEMBER"] as const)("rejects %s at Admin route before loading issues", async (roleCode) => {
+    vi.spyOn(apiClient, "getSnapshot").mockReturnValue({
+      status: "authenticated",
+      user: { id: "c".repeat(24), fullName: "Test", phone: "0901234567", roleCode },
+    });
+    vi.spyOn(apiClient, "subscribe").mockImplementation(() => () => {});
+    vi.spyOn(apiClient, "restore").mockResolvedValue();
+    vi.spyOn(apiClient, "request").mockResolvedValue({ unreadCount: 0, items: [] });
+    for (const path of ["/admin/stock-issues"]) {
       window.history.pushState({}, "", path);
       render(<App />);
-      await screen.findByRole("heading", { name: "Phiếu xuất ngoài bán hàng" });
-      expect(resolveReturnTo(path, roleCode)).toBe(path);
-    },
-  );
+      await screen.findByRole("heading", { name: "Không có quyền truy cập" });
+      cleanup();
+    }
+    expect(stockIssuesApi.list).not.toHaveBeenCalled();
+  });
+  it.each(["ADMIN"] as const)("opens and restores the receipt route for %s", async (roleCode) => {
+    vi.spyOn(apiClient, "getSnapshot").mockReturnValue({
+      status: "authenticated",
+      user: { id: "c".repeat(24), fullName: "Test", phone: "0901234567", roleCode },
+    });
+    vi.spyOn(apiClient, "subscribe").mockImplementation(() => () => {});
+    vi.spyOn(apiClient, "restore").mockResolvedValue();
+    const path = `/${roleCode.toLowerCase()}/stock-issues`;
+    window.history.pushState({}, "", path);
+    render(<App />);
+    await screen.findByRole("heading", { name: "Phiếu xuất ngoài bán hàng" });
+    expect(resolveReturnTo(path, roleCode)).toBe(path);
+  });
   it("blocks insufficient or missing availability without lowering quantity; refreshes before confirmation", async () => {
     const balance = await inventoryApi.detail(option.id);
-    vi.mocked(inventoryApi.detail).mockResolvedValueOnce({
-      ...balance,
-      available: 6,
-      onHand: 10,
-      reserved: 4,
-    });
+    vi.mocked(inventoryApi.detail).mockResolvedValueOnce({ ...balance, available: 6, onHand: 10, reserved: 4 });
     const post = vi.spyOn(stockIssuesApi, "post");
-    render(
-      <StockDocumentEditor
-        issue
-        initial={row}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
+    render(<StockDocumentEditor issue initial={row} onClose={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Ghi sổ" }));
     await screen.findByText(/Không đủ tồn khả dụng hoặc kho cần đối chiếu/);
-    expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty(
-      "value",
-      "10",
-    );
+    expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty("value", "10");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(post).not.toHaveBeenCalled();
-    vi.mocked(inventoryApi.detail).mockResolvedValueOnce({
-      ...balance,
-      inventoryState: "MISSING",
-      available: null,
-      onHand: null,
-      reserved: null,
-    });
+    vi.mocked(inventoryApi.detail).mockResolvedValueOnce({ ...balance, inventoryState: "MISSING", available: null, onHand: null, reserved: null });
     await userEvent.click(screen.getByRole("button", { name: "Ghi sổ" }));
     await screen.findByText(/thực tế —, giữ —, khả dụng/);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -476,42 +276,17 @@ describe("US-38 TC12: receipt UI and operation recovery", () => {
   });
   it("keeps quantity and reloads document/stock after a posting availability conflict", async () => {
     vi.spyOn(stockIssuesApi, "post").mockRejectedValue(
-      new ApiError(
-        "Khả dụng vừa thay đổi",
-        409,
-        undefined,
-        undefined,
-        undefined,
-        "INSUFFICIENT_AVAILABLE_STOCK",
-      ),
+      new ApiError("Khả dụng vừa thay đổi", 409, undefined, undefined, undefined, "INSUFFICIENT_AVAILABLE_STOCK"),
     );
-    render(
-      <StockDocumentEditor
-        issue
-        initial={row}
-        onClose={vi.fn()}
-        onChanged={vi.fn()}
-      />,
-    );
+    render(<StockDocumentEditor issue initial={row} onClose={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Ghi sổ" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận ghi sổ" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Xác nhận ghi sổ" }));
     await screen.findByText("Khả dụng vừa thay đổi");
-    expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty(
-      "value",
-      "10",
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại phiếu" }),
-    );
+    expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty("value", "10");
+    await userEvent.click(screen.getByRole("button", { name: "Tải lại phiếu" }));
     expect(stockIssuesApi.detail).toHaveBeenCalledWith(row.id);
     await userEvent.click(screen.getByRole("button", { name: "Kiểm tra tồn" }));
-    await screen.findByText(
-      (_, element) =>
-        element?.tagName === "P" &&
-        /khả dụng 10/.test(element.textContent ?? ""),
-    );
+    await screen.findByText((_, element) => element?.tagName === "P" && /khả dụng 10/.test(element.textContent ?? ""));
     expect(inventoryApi.detail).toHaveBeenCalledTimes(2);
   });
 });

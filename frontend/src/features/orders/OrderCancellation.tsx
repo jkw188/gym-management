@@ -18,25 +18,9 @@ type Target = {
 // Đọc lại lệnh chưa rõ kết quả đã lưu trong trình duyệt; dữ liệu sai khuôn thì bỏ qua.
 function recover(storageKey: string, own: boolean): OrderCommand | null {
   try {
-    const value = JSON.parse(
-      sessionStorage.getItem(storageKey) ?? "null",
-    ) as OrderCommand | null;
-    if (
-      !value ||
-      !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(
-        value.key,
-      ) ||
-      !value.body
-    )
-      return null;
-    if (
-      own
-        ? value.operation !== "ORDER_CANCEL_OWN"
-        : !["ORDER_CANCEL_SUPPORT", "RETAIL_LATE_RECEIPT"].includes(
-            value.operation,
-          )
-    )
-      return null;
+    const value = JSON.parse(sessionStorage.getItem(storageKey) ?? "null") as OrderCommand | null;
+    if (!value || !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(value.key) || !value.body) return null;
+    if (own ? value.operation !== "ORDER_CANCEL_OWN" : !["ORDER_CANCEL_SUPPORT", "RETAIL_LATE_RECEIPT"].includes(value.operation)) return null;
     return value;
   } catch {
     return null;
@@ -46,14 +30,8 @@ function recover(storageKey: string, own: boolean): OrderCommand | null {
 const REASON_MIN = 10;
 const REASON_MAX = 500;
 // Lý do chọn nhanh cho Member: bấm là điền vào ô, vẫn sửa được. Câu nào cũng đủ 10 ký tự trở lên.
-const QUICK_REASONS = [
-  "Tôi không còn nhu cầu mua",
-  "Đặt nhầm sản phẩm",
-  "Muốn đổi số lượng hoặc sản phẩm khác",
-  "Không thể đến quầy nhận hàng kịp",
-];
-const messageOf = (cause: unknown) =>
-  cause instanceof Error ? cause.message : "Không thực hiện được yêu cầu";
+const QUICK_REASONS = ["Tôi không còn nhu cầu mua", "Đặt nhầm sản phẩm", "Muốn đổi số lượng hoặc sản phẩm khác", "Không thể đến quầy nhận hàng kịp"];
+const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : "Không thực hiện được yêu cầu");
 // allowed (US-42): cờ cancelAllowed của server; không truyền thì giữ điều kiện cũ (PENDING/CONFIRMED và còn giữ hàng).
 // dialog: true thì chỉ hiện nút "Hủy đơn", bấm mới mở form hủy trong cửa sổ nổi (trang Đơn hàng của Member, Đơn hàng nhân viên và POS dùng).
 export function OrderCancellation({
@@ -73,30 +51,19 @@ export function OrderCancellation({
   onLockedChange: (locked: boolean) => void;
   onChanged: () => Promise<void>;
 }) {
-  const showCancelForm =
-    allowed ??
-    (["PENDING", "CONFIRMED"].includes(order.status) &&
-      order.reservationState === "HELD");
+  const showCancelForm = allowed ?? (["PENDING", "CONFIRMED"].includes(order.status) && order.reservationState === "HELD");
   // Khóa của lệnh chưa rõ kết quả lưu theo id tài khoản: tài khoản khác không đọc được. Cố ý KHÔNG xóa khi đăng xuất –
   // spec US-42 "mất response mutation giữ key" để cùng tài khoản tra/gửi lại cùng key; "logout xóa cache" là dữ liệu đơn đã tải
   // (nằm trong state React, mất khi đăng xuất). sessionStorage tự mất khi đóng tab.
   const storageKey = `order-cancel:${apiClient.getSnapshot().user?.id ?? "session"}:${order.id}:${own ? "own" : "support"}`;
-  const [command, setCommand] = useState<OrderCommand | null>(() =>
-    recover(storageKey, own),
-  );
+  const [command, setCommand] = useState<OrderCommand | null>(() => recover(storageKey, own));
   const [reason, setReason] = useState(""),
     [checked, setChecked] = useState(false),
     [pending, setPending] = useState(false);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [denied, setDenied] = useState(false);
-  const [receipt, setReceipt] = useState({
-    amount: order.total ?? "",
-    evidenceNote: "",
-    receivingAccountCode: "",
-    bankReference: "",
-    receivedAt: "",
-  });
+  const [receipt, setReceipt] = useState({ amount: order.total ?? "", evidenceNote: "", receivingAccountCode: "", bankReference: "", receivedAt: "" });
   const busy = useRef(false);
   // Cửa sổ hủy đang mở hay không (chỉ dùng khi dialog = true).
   const [open, setOpen] = useState(false);
@@ -119,36 +86,26 @@ export function OrderCancellation({
       if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
       else sessionStorage.removeItem(storageKey);
     } catch {
-      setNotice(
-        "Không lưu được khóa trên trình duyệt. Giữ trang mở để đối soát cùng yêu cầu.",
-      );
+      setNotice("Không lưu được khóa trên trình duyệt. Giữ trang mở để đối soát cùng yêu cầu.");
     }
   }
   // Hội viên đọc câu đơn giản; nhân viên giữ câu có đủ thông tin đối soát.
   function cancelledText(result: CancelResult) {
-    if (!own)
-      return `Đã hủy đơn. Khoản hoàn ${orderMoney(result.refundAmount)} · ${refundLabel(result.refundState)}.`;
+    if (!own) return `Đã hủy đơn. Khoản hoàn ${orderMoney(result.refundAmount)} · ${refundLabel(result.refundState)}.`;
     if (result.refundState === "NONE") return "Đã hủy đơn.";
     return `Đã hủy đơn. Số tiền hoàn: ${formatVnd(result.refundAmount)} · ${refundLabel(result.refundState)}.`;
   }
   async function complete(result: CancelResult | LateReceiptResult) {
-    if (("id" in result ? result.id : result.orderId) !== order.id)
-      throw new ApiError("Kết quả chưa khớp đơn; giữ khóa để đối soát");
+    if (("id" in result ? result.id : result.orderId) !== order.id) throw new ApiError("Kết quả chưa khớp đơn; giữ khóa để đối soát");
     keep(null);
     onLockedChange(false);
     setChecked(false);
     setOpen(false);
-    setNotice(
-      "refundAmount" in result
-        ? cancelledText(result)
-        : "Đã ghi khoản thu muộn và nghĩa vụ chờ hoàn. Đơn vẫn hủy; chưa thực chi hoàn tiền.",
-    );
+    setNotice("refundAmount" in result ? cancelledText(result) : "Đã ghi khoản thu muộn và nghĩa vụ chờ hoàn. Đơn vẫn hủy; chưa thực chi hoàn tiền.");
     try {
       await onChanged();
     } catch (cause) {
-      setError(
-        `Đã ghi nhận kết quả; chưa tải lại được đơn. ${messageOf(cause)}`,
-      );
+      setError(`Đã ghi nhận kết quả; chưa tải lại được đơn. ${messageOf(cause)}`);
     }
   }
   async function send(next: OrderCommand) {
@@ -162,11 +119,7 @@ export function OrderCancellation({
     } catch (cause) {
       setError(messageOf(cause));
       const unknown =
-        !(cause instanceof ApiError) ||
-        !cause.status ||
-        cause.status >= 500 ||
-        [401, 403].includes(cause.status) ||
-        cause.code === "IDEMPOTENCY_CONFLICT";
+        !(cause instanceof ApiError) || !cause.status || cause.status >= 500 || [401, 403].includes(cause.status) || cause.code === "IDEMPOTENCY_CONFLICT";
       if (!unknown) {
         keep(null);
         onLockedChange(false);
@@ -176,8 +129,7 @@ export function OrderCancellation({
           /* Keep the original business error visible. */
         }
       }
-      if (cause instanceof ApiError && [401, 403].includes(cause.status ?? 0))
-        setDenied(true);
+      if (cause instanceof ApiError && [401, 403].includes(cause.status ?? 0)) setDenied(true);
     } finally {
       busy.current = false;
       setPending(false);
@@ -192,8 +144,7 @@ export function OrderCancellation({
       await complete((await cancellationApi.lookup(command)).responseBody);
     } catch (cause) {
       setError(messageOf(cause));
-      if (cause instanceof ApiError && [401, 403].includes(cause.status ?? 0))
-        setDenied(true);
+      if (cause instanceof ApiError && [401, 403].includes(cause.status ?? 0)) setDenied(true);
     } finally {
       busy.current = false;
       setPending(false);
@@ -202,14 +153,7 @@ export function OrderCancellation({
   function cancel(event: FormEvent) {
     event.preventDefault();
     // Hội viên đã mở cửa sổ và nhập lý do nên không phải tích thêm ô xác nhận; nhân viên hủy hộ thì vẫn phải tích.
-    if (
-      (!own && !checked) ||
-      disabled ||
-      denied ||
-      reason.trim().length < REASON_MIN ||
-      command
-    )
-      return;
+    if ((!own && !checked) || disabled || denied || reason.trim().length < REASON_MIN || command) return;
     void send({
       key: crypto.randomUUID(),
       operation: own ? "ORDER_CANCEL_OWN" : "ORDER_CANCEL_SUPPORT",
@@ -238,12 +182,7 @@ export function OrderCancellation({
       {dialog ? (
         <div className="modal-head">
           <h4 id={`cancel-title-${order.id}`}>Hủy đơn hàng</h4>
-          <button
-            type="button"
-            className="close-x"
-            disabled={pending}
-            onClick={() => setOpen(false)}
-          >
+          <button type="button" className="close-x" disabled={pending} onClick={() => setOpen(false)}>
             <Icon name="close" label="Đóng" />
           </button>
         </div>
@@ -256,27 +195,15 @@ export function OrderCancellation({
       {/* US-42-TC09: đơn đã thu – nói rõ hủy chỉ ghi khoản chờ hoàn, chưa phải tiền đã về. Member và nhân viên nhận câu khác nhau theo người đọc. */}
       {order.transactionStatus === "SETTLED" &&
         (own ? (
-          <p>
-            Đơn đã thanh toán: sau khi hủy, số tiền được ghi là khoản chờ hoàn,
-            chưa phải tiền đã về tài khoản của bạn.
-          </p>
+          <p>Đơn đã thanh toán: sau khi hủy, số tiền được ghi là khoản chờ hoàn, chưa phải tiền đã về tài khoản của bạn.</p>
         ) : (
-          <p>
-            Đơn đã thanh toán: sau khi hủy, số tiền được ghi là khoản chờ hoàn
-            cho khách, chưa thực chi hoàn tiền.
-          </p>
+          <p>Đơn đã thanh toán: sau khi hủy, số tiền được ghi là khoản chờ hoàn cho khách, chưa thực chi hoàn tiền.</p>
         ))}
       {/* Member có sẵn vài lý do để bấm chọn thay vì tự gõ. */}
       {own && (
         <div className="reason-chips" aria-label="Lý do chọn nhanh">
           {QUICK_REASONS.map((text) => (
-            <button
-              key={text}
-              type="button"
-              className="secondary"
-              disabled={pending || disabled || denied}
-              onClick={() => setReason(text)}
-            >
+            <button key={text} type="button" className="secondary" disabled={pending || disabled || denied} onClick={() => setReason(text)}>
               {text}
             </button>
           ))}
@@ -301,65 +228,32 @@ export function OrderCancellation({
       )}
       {!own && (
         <label>
-          <input
-            type="checkbox"
-            checked={checked}
-            disabled={pending || disabled || denied}
-            onChange={(event) => setChecked(event.target.checked)}
-          />
+          <input type="checkbox" checked={checked} disabled={pending || disabled || denied} onChange={(event) => setChecked(event.target.checked)} />
           Tôi xác nhận hủy toàn bộ đơn chưa bàn giao
         </label>
       )}
-      <button
-        type="submit"
-        disabled={
-          (!own && !checked) ||
-          reason.trim().length < REASON_MIN ||
-          pending ||
-          disabled ||
-          denied
-        }
-      >
+      <button type="submit" disabled={(!own && !checked) || reason.trim().length < REASON_MIN || pending || disabled || denied}>
         Xác nhận hủy đơn
       </button>
     </form>
   );
 
   const canRecordLate =
-    !own &&
-    order.status === "CANCELLED" &&
-    order.reservationState === "RELEASED" &&
-    order.transactionStatus === "CANCELLED" &&
-    order.refunds.length === 0;
+    !own && order.status === "CANCELLED" && order.reservationState === "RELEASED" && order.transactionStatus === "CANCELLED" && order.refunds.length === 0;
   const lateForm = (
     <form onSubmit={late}>
       <div className="modal-head">
         <h3>Ghi chuyển khoản đến muộn</h3>
-        <button
-          type="button"
-          className="secondary"
-          disabled={pending}
-          onClick={() => setLateOpen(false)}
-        >
+        <button type="button" className="secondary" disabled={pending} onClick={() => setLateOpen(false)}>
           Đóng
         </button>
       </div>
-      <p className="gm-form-note">
-        Chỉ ghi một khoản chuyển đủ tiền có chứng từ ngân hàng thật. Đơn vẫn giữ
-        trạng thái hủy và tạo nghĩa vụ chờ hoàn.
-      </p>
+      <p className="gm-form-note">Chỉ ghi một khoản chuyển đủ tiền có chứng từ ngân hàng thật. Đơn vẫn giữ trạng thái hủy và tạo nghĩa vụ chờ hoàn.</p>
       <div className="gm-form-grid">
         <div className="gm-form-field">
           <label>
             Số tiền chuyển *
-            <input
-              required
-              pattern="[0-9]{1,12}"
-              value={receipt.amount}
-              onChange={(event) =>
-                setReceipt({ ...receipt, amount: event.target.value })
-              }
-            />
+            <input required pattern="[0-9]{1,12}" value={receipt.amount} onChange={(event) => setReceipt({ ...receipt, amount: event.target.value })} />
           </label>
         </div>
         <div className="gm-form-field">
@@ -370,39 +264,20 @@ export function OrderCancellation({
               maxLength={40}
               pattern="[A-Z0-9_-]+"
               value={receipt.receivingAccountCode}
-              onChange={(event) =>
-                setReceipt({
-                  ...receipt,
-                  receivingAccountCode: event.target.value,
-                })
-              }
+              onChange={(event) => setReceipt({ ...receipt, receivingAccountCode: event.target.value })}
             />
           </label>
         </div>
         <div className="gm-form-field">
           <label>
             Tham chiếu ngân hàng *
-            <input
-              required
-              maxLength={100}
-              value={receipt.bankReference}
-              onChange={(event) =>
-                setReceipt({ ...receipt, bankReference: event.target.value })
-              }
-            />
+            <input required maxLength={100} value={receipt.bankReference} onChange={(event) => setReceipt({ ...receipt, bankReference: event.target.value })} />
           </label>
         </div>
         <div className="gm-form-field">
           <label>
             Thời điểm báo có (VN) *
-            <input
-              type="datetime-local"
-              required
-              value={receipt.receivedAt}
-              onChange={(event) =>
-                setReceipt({ ...receipt, receivedAt: event.target.value })
-              }
-            />
+            <input type="datetime-local" required value={receipt.receivedAt} onChange={(event) => setReceipt({ ...receipt, receivedAt: event.target.value })} />
           </label>
         </div>
         <div className="gm-form-field gm-form-wide">
@@ -413,58 +288,32 @@ export function OrderCancellation({
               minLength={10}
               maxLength={500}
               value={receipt.evidenceNote}
-              onChange={(event) =>
-                setReceipt({ ...receipt, evidenceNote: event.target.value })
-              }
+              onChange={(event) => setReceipt({ ...receipt, evidenceNote: event.target.value })}
             />
           </label>
         </div>
         <div className="gm-form-field gm-form-wide">
           <label>
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={(event) => setChecked(event.target.checked)}
-            />
+            <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
             Tôi đã đối chiếu chứng từ khoản chuyển thực tế
           </label>
         </div>
       </div>
       <div className="jk-dialog-actions">
-        <button
-          type="button"
-          className="secondary"
-          disabled={pending}
-          onClick={() => setLateOpen(false)}
-        >
+        <button type="button" className="secondary" disabled={pending} onClick={() => setLateOpen(false)}>
           Quay lại
         </button>
-        <button
-          type="submit"
-          disabled={!checked || pending || disabled || denied}
-        >
+        <button type="submit" disabled={!checked || pending || disabled || denied}>
           Ghi khoản muộn
         </button>
       </div>
     </form>
   );
 
-  if (
-    dialog &&
-    !command &&
-    !showCancelForm &&
-    !canRecordLate &&
-    !error &&
-    !notice
-  )
-    return null;
+  if (dialog && !command && !showCancelForm && !canRecordLate && !error && !notice) return null;
 
   return (
-    <section
-      aria-label="Hủy và đối soát đơn"
-      aria-busy={pending}
-      style={dialog ? { display: "contents" } : undefined}
-    >
+    <section aria-label="Hủy và đối soát đơn" aria-busy={pending} style={dialog ? { display: "contents" } : undefined}>
       {/* Khi form nằm trong cửa sổ đang mở thì lỗi hiện trong cửa sổ, không hiện ở đây (bị nền tối che). */}
       {error && !(dialog && open && showCancelForm && !command) && (
         <p role="alert" className="gm-form-alert" style={{ flexBasis: "100%" }}>
@@ -479,24 +328,13 @@ export function OrderCancellation({
       {command ? (
         <div className="gm-form-alert" style={{ flexBasis: "100%" }}>
           <p>
-            Chưa xác định kết quả. Giữ nguyên khóa{" "}
-            <strong>{command.key}</strong>.
+            Chưa xác định kết quả. Giữ nguyên khóa <strong>{command.key}</strong>.
           </p>
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              disabled={pending}
-              onClick={() => void lookup()}
-            >
+            <button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>
               Tra cứu kết quả
             </button>
-            <button
-              type="button"
-              className="gm-primary"
-              disabled={pending || denied || disabled}
-              onClick={() => void send(command)}
-            >
+            <button type="button" className="gm-primary" disabled={pending || denied || disabled} onClick={() => void send(command)}>
               Gửi lại
             </button>
           </div>
@@ -519,12 +357,7 @@ export function OrderCancellation({
           )}
           {showCancelForm && dialog && open && (
             <div className="modal-backdrop">
-              <div
-                className="modal-card"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={`cancel-title-${order.id}`}
-              >
+              <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby={`cancel-title-${order.id}`}>
                 {cancelForm}
               </div>
             </div>
@@ -544,12 +377,7 @@ export function OrderCancellation({
           )}
           {canRecordLate && dialog && lateOpen && (
             <div className="modal-backdrop">
-              <div
-                className="modal-card"
-                role="dialog"
-                aria-modal="true"
-                aria-label="Ghi chuyển khoản đến muộn"
-              >
+              <div className="modal-card" role="dialog" aria-modal="true" aria-label="Ghi chuyển khoản đến muộn">
                 {lateForm}
               </div>
             </div>
@@ -566,9 +394,4 @@ export function OrderCancellation({
   );
 }
 export const refundLabel = (status: string) =>
-  ({
-    PENDING: "Chờ hoàn",
-    FAILED: "Thực chi thất bại, cần đối soát",
-    SUCCEEDED: "Đã hoàn",
-    NONE: "Không có nghĩa vụ hoàn",
-  })[status] ?? status;
+  ({ PENDING: "Chờ hoàn", FAILED: "Thực chi thất bại, cần đối soát", SUCCEEDED: "Đã hoàn", NONE: "Không có nghĩa vụ hoàn" })[status] ?? status;

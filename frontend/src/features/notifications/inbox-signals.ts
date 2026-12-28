@@ -10,9 +10,7 @@ export function useAccountId(): string | null {
     (listener) => apiClient.subscribe(listener),
     () => {
       const snapshot = apiClient.getSnapshot();
-      return snapshot.status === "authenticated" && snapshot.user
-        ? snapshot.user.id
-        : null;
+      return snapshot.status === "authenticated" && snapshot.user ? snapshot.user.id : null;
     },
   );
 }

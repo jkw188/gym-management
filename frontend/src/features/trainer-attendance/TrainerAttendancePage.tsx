@@ -11,40 +11,18 @@ import { useViewportList, withListLimit } from '../../components/useViewportList
 import { ApiError, apiClient } from '../../api/client';
 import { attendanceApi, type AttendanceDetail, type AttendanceFilter, type AttendancePage, type PendingAttendance } from './attendance.api';
 
-const time = (value?: string | null) =>
-  value ? formatAsOf(value) : "Chưa có dữ liệu";
+const time = (value?: string | null) => (value ? formatAsOf(value) : "Chưa có dữ liệu");
 // Hai mốc giờ cùng ngày thì chỉ ghi ngày một lần: "21/12/2026 07:00–11:00".
 const timeRange = (start?: string | null, end?: string | null) => {
   if (!start && !end) return "Chưa có dữ liệu";
-  if (start && end && formatDate(start) === formatDate(end))
-    return `${formatDate(start)} ${formatRange(start, end)}`;
+  if (start && end && formatDate(start) === formatDate(end)) return `${formatDate(start)} ${formatRange(start, end)}`;
   return `${time(start)} – ${time(end)}`;
 };
-const localTime = (value?: string | null) =>
-  value
-    ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 23)
-    : "";
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : "Không tải được dữ liệu";
-const initialFilter: AttendanceFilter = {
-  q: "",
-  fromDate: "",
-  toDate: "",
-  trainerId: "",
-  status: "",
-  page: 1,
-};
-const shiftStatuses: Record<string, string> = {
-  SCHEDULED: "Ca nháp",
-  CONFIRMED: "Đã xác nhận",
-  COMPLETED: "Đã hoàn tất",
-  CANCELLED: "Đã hủy",
-};
-const attendanceLabels: Record<string, string> = {
-  MISSING: "Chưa chấm công",
-  OPEN: "Đã ghi vào",
-  CLOSED: "Đã ghi ra",
-};
+const localTime = (value?: string | null) => (value ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 23) : "");
+const message = (error: unknown) => (error instanceof Error ? error.message : "Không tải được dữ liệu");
+const initialFilter: AttendanceFilter = { q: "", fromDate: "", toDate: "", trainerId: "", status: "", page: 1 };
+const shiftStatuses: Record<string, string> = { SCHEDULED: "Ca nháp", CONFIRMED: "Đã xác nhận", COMPLETED: "Đã hoàn tất", CANCELLED: "Đã hủy" };
+const attendanceLabels: Record<string, string> = { MISSING: "Chưa chấm công", OPEN: "Đã ghi vào", CLOSED: "Đã ghi ra" };
 
 // Vỏ ngoài: chỉ hiện nội dung khi đã đăng nhập.
 export function TrainerAttendancePage() {
@@ -52,13 +30,8 @@ export function TrainerAttendancePage() {
   return (
     <section className="auth-card">
       <h2>Chấm công huấn luyện viên</h2>
-      {auth.status === "authenticated" &&
-      auth.user &&
-      ["ADMIN", "STAFF"].includes(auth.user.roleCode) ? (
-        <AttendanceContent
-          key={auth.user.id}
-          admin={auth.user.roleCode === "ADMIN"}
-        />
+      {auth.status === "authenticated" && auth.user && ["ADMIN", "STAFF"].includes(auth.user.roleCode) ? (
+        <AttendanceContent key={auth.user.id} admin={auth.user.roleCode === "ADMIN"} />
       ) : (
         <p>Không có quyền truy cập.</p>
       )}
@@ -95,13 +68,10 @@ function AttendanceContent({ admin }: { admin: boolean }) {
       active.current = false;
     };
   }, []);
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setFilter((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 42, headerHeight: 39 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setFilter((current) => (current.page === 1 ? current : { ...current, page: 1 })), {
+    rowHeight: 42,
+    headerHeight: 39,
+  });
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -168,56 +138,31 @@ function AttendanceContent({ admin }: { admin: boolean }) {
       if (active.current) done();
     } catch (err) {
       if (!active.current) return;
-      const uncertain =
-        lookup ||
-        !(err instanceof ApiError) ||
-        !err.status ||
-        err.status >= 500;
-      setError(
-        uncertain
-          ? `${message(err)} Chưa xác định kết quả. Giữ nguyên khóa và tra cứu hoặc gửi lại.`
-          : message(err),
-      );
+      const uncertain = lookup || !(err instanceof ApiError) || !err.status || err.status >= 500;
+      setError(uncertain ? `${message(err)} Chưa xác định kết quả. Giữ nguyên khóa và tra cứu hoặc gửi lại.` : message(err));
       if (!uncertain) {
         setPending(null);
-        if (err instanceof ApiError && err.status === 409)
-          setRevision((value) => value + 1);
+        if (err instanceof ApiError && err.status === 409) setRevision((value) => value + 1);
       }
     } finally {
       submitting.current = false;
       if (active.current) setBusy(false);
     }
   }
-  function submit(
-    operation: PendingAttendance["operation"],
-    event?: FormEvent,
-  ) {
+  function submit(operation: PendingAttendance["operation"], event?: FormEvent) {
     event?.preventDefault();
     if (!detail || pending || !verified || submitting.current) return;
     const version = detail.shift.attendance.version;
     const body: PendingAttendance["body"] = { note: note.trim() };
-    if (
-      operation !== "ATTENDANCE_CHECK_IN" &&
-      detail.state !== "MISSING" &&
-      version !== null
-    )
-      body.version = version;
+    if (operation !== "ATTENDANCE_CHECK_IN" && detail.state !== "MISSING" && version !== null) body.version = version;
     if (operation === "ATTENDANCE_CORRECT") {
       body.checkInAt = `${checkIn}+07:00`;
       if (checkOut) body.checkOutAt = `${checkOut}+07:00`;
       body.reason = reason.trim();
     }
-    void execute({
-      operation,
-      shiftId: selected,
-      body,
-      key: crypto.randomUUID(),
-    });
+    void execute({ operation, shiftId: selected, body, key: crypto.randomUUID() });
   }
-  const eligible =
-    detail &&
-    ["CONFIRMED", "COMPLETED"].includes(detail.shift.status ?? "") &&
-    !detail.shift.dataIssue.length;
+  const eligible = detail && ["CONFIRMED", "COMPLETED"].includes(detail.shift.status ?? "") && !detail.shift.dataIssue.length;
   const locked = busy || pending !== null;
   return (
     <>
@@ -244,28 +189,15 @@ function AttendanceContent({ admin }: { admin: boolean }) {
             <legend>Chọn ngày và PT</legend>
             <label>
               Từ ngày
-              <input
-                type="date"
-                value={form.fromDate}
-                onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
-              />
+              <input type="date" value={form.fromDate} onChange={(e) => setForm({ ...form, fromDate: e.target.value })} />
             </label>
             <label>
               Đến ngày
-              <input
-                type="date"
-                value={form.toDate}
-                onChange={(e) => setForm({ ...form, toDate: e.target.value })}
-              />
+              <input type="date" value={form.toDate} onChange={(e) => setForm({ ...form, toDate: e.target.value })} />
             </label>
             <label>
               Huấn luyện viên
-              <select
-                value={form.trainerId}
-                onChange={(e) =>
-                  setForm({ ...form, trainerId: e.target.value })
-                }
-              >
+              <select value={form.trainerId} onChange={(e) => setForm({ ...form, trainerId: e.target.value })}>
                 <option value="">Tất cả PT</option>
                 {list?.trainers.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -276,15 +208,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
             </label>
             <label>
               Trạng thái ca
-              <select
-                value={form.status ?? ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    status: e.target.value as AttendanceFilter["status"],
-                  })
-                }
-              >
+              <select value={form.status ?? ""} onChange={(e) => setForm({ ...form, status: e.target.value as AttendanceFilter["status"] })}>
                 <option value="">Tất cả</option>
                 {Object.entries(shiftStatuses).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -295,11 +219,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
             </label>
           </fieldset>
         </FilterBar>
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
           {loading && (
             <p className="sr-only" role="status">
               Đang tải ca…
@@ -309,12 +229,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
           {listError && (
             <div role="alert">
               <p>{listError}</p>
-              <button
-                type="button"
-                className="secondary"
-                disabled={locked || loading}
-                onClick={() => setRevision((v) => v + 1)}
-              >
+              <button type="button" className="secondary" disabled={locked || loading} onClick={() => setRevision((v) => v + 1)}>
                 Tải lại
               </button>
             </div>
@@ -328,9 +243,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                   </PuzzlerEmpty>
                 )}
                 <table className="puzzler-table">
-                  <PuzzlerColGroup
-                    widths={["16%", "22%", "13%", "14%", "23%", "12%"]}
-                  />
+                  <PuzzlerColGroup widths={["16%", "22%", "13%", "14%", "23%", "12%"]} />
                   <thead>
                     <tr>
                       <th>PT</th>
@@ -344,50 +257,21 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                   <tbody>
                     {list?.items.map((shift) => (
                       <tr key={shift.id}>
-                        <td>
-                          {list.trainers.find((t) => t.id === shift.trainerId)
-                            ?.displayName ?? shift.trainerId}
-                        </td>
+                        <td>{list.trainers.find((t) => t.id === shift.trainerId)?.displayName ?? shift.trainerId}</td>
                         <td>{timeRange(shift.startAt, shift.endAt)}</td>
                         <td>
                           <StatusChip
-                            tone={
-                              shift.status === "COMPLETED"
-                                ? "good"
-                                : shift.status === "CONFIRMED"
-                                  ? "info"
-                                  : shift.status === "CANCELLED"
-                                    ? "bad"
-                                    : "warn"
-                            }
+                            tone={shift.status === "COMPLETED" ? "good" : shift.status === "CONFIRMED" ? "info" : shift.status === "CANCELLED" ? "bad" : "warn"}
                           >
-                            {shift.status
-                              ? (shiftStatuses[shift.status] ?? shift.status)
-                              : "—"}
+                            {shift.status ? (shiftStatuses[shift.status] ?? shift.status) : "—"}
                           </StatusChip>
                         </td>
                         <td>
-                          <StatusChip
-                            tone={
-                              shift.attendance.state === "CLOSED"
-                                ? "good"
-                                : shift.attendance.state === "OPEN"
-                                  ? "info"
-                                  : "warn"
-                            }
-                          >
-                            {shift.attendance.state
-                              ? (attendanceLabels[shift.attendance.state] ??
-                                shift.attendance.state)
-                              : "Chưa có dữ liệu"}
+                          <StatusChip tone={shift.attendance.state === "CLOSED" ? "good" : shift.attendance.state === "OPEN" ? "info" : "warn"}>
+                            {shift.attendance.state ? (attendanceLabels[shift.attendance.state] ?? shift.attendance.state) : "Chưa có dữ liệu"}
                           </StatusChip>
                         </td>
-                        <td>
-                          {timeRange(
-                            shift.attendance.checkInAt,
-                            shift.attendance.checkOutAt,
-                          )}
-                        </td>
+                        <td>{timeRange(shift.attendance.checkInAt, shift.attendance.checkOutAt)}</td>
                         <td>
                           <button
                             type="button"
@@ -405,11 +289,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                         </td>
                       </tr>
                     ))}
-                    <PuzzlerBlanks
-                      columns={6}
-                      count={(limit ?? 5) - (list?.items.length ?? 0)}
-                      loading={loading && !list}
-                    />
+                    <PuzzlerBlanks columns={6} count={(limit ?? 5) - (list?.items.length ?? 0)} loading={loading && !list} />
                   </tbody>
                 </table>
               </div>
@@ -418,9 +298,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                 totalPages={list?.totalPages ?? 1}
                 busy={locked || loading || !list}
                 label="Phân trang chấm công PT"
-                onPage={(page) =>
-                  setFilter((current) => ({ ...current, page }))
-                }
+                onPage={(page) => setFilter((current) => ({ ...current, page }))}
               />
             </>
           )}
@@ -469,35 +347,18 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                 <div>
                   <dt>Trạng thái chấm công</dt>
                   <dd>
-                    <StatusChip
-                      tone={
-                        detail.state === "CLOSED"
-                          ? "good"
-                          : detail.state === "OPEN"
-                            ? "info"
-                            : "warn"
-                      }
-                    >
+                    <StatusChip tone={detail.state === "CLOSED" ? "good" : detail.state === "OPEN" ? "info" : "warn"}>
                       {attendanceLabels[detail.state] ?? detail.state}
                     </StatusChip>
                   </dd>
                 </div>
                 <div>
                   <dt>Giờ thực tế</dt>
-                  <dd>
-                    {timeRange(
-                      detail.shift.attendance.checkInAt,
-                      detail.shift.attendance.checkOutAt,
-                    )}
-                  </dd>
+                  <dd>{timeRange(detail.shift.attendance.checkInAt, detail.shift.attendance.checkOutAt)}</dd>
                 </div>
                 <div>
                   <dt>Thời lượng thực tế</dt>
-                  <dd>
-                    {detail.shift.attendance.actualMinutes === null
-                      ? "Chưa có dữ liệu"
-                      : `${detail.shift.attendance.actualMinutes} phút`}
-                  </dd>
+                  <dd>{detail.shift.attendance.actualMinutes === null ? "Chưa có dữ liệu" : `${detail.shift.attendance.actualMinutes} phút`}</dd>
                 </div>
               </dl>
               {!!detail.shift.dataIssue.length && (
@@ -507,18 +368,9 @@ function AttendanceContent({ admin }: { admin: boolean }) {
               )}
               {admin && detail.events && detail.events.length > 0 && (
                 <div className="gm-form-meta" style={{ marginBottom: 0 }}>
-                  <strong style={{ fontSize: 12, color: "#354666" }}>
-                    Lịch sử chấm công ({detail.events.length})
-                  </strong>
+                  <strong style={{ fontSize: 12, color: "#354666" }}>Lịch sử chấm công ({detail.events.length})</strong>
                   {detail.events.map((event) => (
-                    <p
-                      key={event.id}
-                      style={{
-                        margin: "6px 0 0",
-                        fontSize: 12,
-                        color: "#425a79",
-                      }}
-                    >
+                    <p key={event.id} style={{ margin: "6px 0 0", fontSize: 12, color: "#425a79" }}>
                       <b>{event.action}</b> · {time(event.occurredAt)}
                       {event.reason ? ` (${event.reason})` : ""}
                     </p>
@@ -528,41 +380,12 @@ function AttendanceContent({ admin }: { admin: boolean }) {
             </div>
             <div className="gm-dialog-col">
               <div className="gm-form-meta" style={{ marginBottom: 0 }}>
-                <fieldset
-                  disabled={locked || !eligible}
-                  style={{
-                    margin: 0,
-                    padding: 0,
-                    border: 0,
-                    display: "grid",
-                    gap: 10,
-                  }}
-                >
-                  <label
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: 8,
-                      fontSize: 12,
-                      fontWeight: 600,
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={verified}
-                      onChange={(e) => setVerified(e.target.checked)}
-                    />
-                    Tôi đã kiểm tra đúng PT, ngày, ca và có mặt thực tế (kể cả
-                    đến sớm).
+                <fieldset disabled={locked || !eligible} style={{ margin: 0, padding: 0, border: 0, display: "grid", gap: 10 }}>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12, fontWeight: 600 }}>
+                    <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />
+                    Tôi đã kiểm tra đúng PT, ngày, ca và có mặt thực tế (kể cả đến sớm).
                   </label>
-                  <label
-                    style={{
-                      display: "grid",
-                      gap: 4,
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
+                  <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 700 }}>
                     Ghi chú
                     <textarea
                       maxLength={255}
@@ -573,12 +396,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                   </label>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                     {detail.state === "MISSING" && (
-                      <button
-                        type="button"
-                        className="gm-primary"
-                        disabled={!verified}
-                        onClick={() => submit("ATTENDANCE_CHECK_IN")}
-                      >
+                      <button type="button" className="gm-primary" disabled={!verified} onClick={() => submit("ATTENDANCE_CHECK_IN")}>
                         Ghi vào
                       </button>
                     )}
@@ -586,9 +404,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                       <button
                         type="button"
                         className="gm-primary"
-                        disabled={
-                          !verified || detail.shift.attendance.version === null
-                        }
+                        disabled={!verified || detail.shift.attendance.version === null}
                         onClick={() => submit("ATTENDANCE_CHECK_OUT")}
                       >
                         Ghi ra
@@ -600,12 +416,8 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                         className="secondary"
                         onClick={() => {
                           setCorrection(true);
-                          setCheckIn(
-                            localTime(detail.shift.attendance.checkInAt),
-                          );
-                          setCheckOut(
-                            localTime(detail.shift.attendance.checkOutAt),
-                          );
+                          setCheckIn(localTime(detail.shift.attendance.checkInAt));
+                          setCheckOut(localTime(detail.shift.attendance.checkOutAt));
                           setReason("");
                         }}
                       >
@@ -617,60 +429,34 @@ function AttendanceContent({ admin }: { admin: boolean }) {
               </div>
               {admin && correction && (
                 <div className="gm-form-meta" style={{ marginBottom: 0 }}>
-                  <form
-                    onSubmit={(event) => submit("ATTENDANCE_CORRECT", event)}
-                  >
+                  <form onSubmit={(event) => submit("ATTENDANCE_CORRECT", event)}>
                     <fieldset disabled={locked}>
                       <legend>Sửa sai chấm công (UTC+7)</legend>
                       <div className="gm-form-grid">
                         <div className="gm-form-field">
                           <label>
                             Giờ vào mới *
-                            <input
-                              type="datetime-local"
-                              step="0.001"
-                              required
-                              value={checkIn}
-                              onChange={(e) => setCheckIn(e.target.value)}
-                            />
+                            <input type="datetime-local" step="0.001" required value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
                           </label>
                         </div>
                         <div className="gm-form-field">
                           <label>
                             Giờ ra mới (trống = OPEN)
-                            <input
-                              type="datetime-local"
-                              step="0.001"
-                              value={checkOut}
-                              onChange={(e) => setCheckOut(e.target.value)}
-                            />
+                            <input type="datetime-local" step="0.001" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
                           </label>
                         </div>
                         <div className="gm-form-field gm-form-wide">
                           <label>
                             Lý do sửa sai *
-                            <textarea
-                              required
-                              minLength={10}
-                              maxLength={500}
-                              value={reason}
-                              onChange={(e) => setReason(e.target.value)}
-                            />
+                            <textarea required minLength={10} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
                           </label>
                         </div>
                       </div>
                       <div className="jk-dialog-actions">
-                        <button
-                          type="button"
-                          className="secondary"
-                          onClick={() => setCorrection(false)}
-                        >
+                        <button type="button" className="secondary" onClick={() => setCorrection(false)}>
                           Hủy
                         </button>
-                        <button
-                          type="submit"
-                          disabled={!verified || reason.trim().length < 10}
-                        >
+                        <button type="submit" disabled={!verified || reason.trim().length < 10}>
                           Lưu sửa sai
                         </button>
                       </div>

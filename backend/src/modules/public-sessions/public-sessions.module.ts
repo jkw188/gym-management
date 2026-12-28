@@ -27,12 +27,7 @@ import { PublicSessionEventSchema } from './schemas/public-session-event.schema'
     ]),
   ],
   controllers: [PublicSessionsController, AdminPublicSessionsController],
-  providers: [
-    PublicSessionQueryService,
-    PublicSessionsRepository,
-    AdminPublicSessionsRepository,
-    AdminPublicSessionsService,
-  ],
+  providers: [PublicSessionQueryService, PublicSessionsRepository, AdminPublicSessionsRepository, AdminPublicSessionsService],
   // US-26 bước 2: export repository, không export model. Module khác (US-66 Admin, US-27/28 loại giờ PT bận)
   // đọc/ghi public_sessions qua repository – nơi duy nhất chạm MongoDB – không tạo nguồn dữ liệu giả (US-26-TC01).
   exports: [PublicSessionsRepository],

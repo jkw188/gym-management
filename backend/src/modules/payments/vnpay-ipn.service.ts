@@ -43,6 +43,7 @@ export class VnpayIpnService {
 
   // VNPAY gọi vào đây để báo kết quả: kiểm chữ ký trước, sai chữ ký thì từ chối.
   async handle(query: Record<string, unknown>): Promise<IpnResponse> {
+    // Chưa cấu hình VNPAY thì trả lỗi 99.
     const vnpay = this.config.get<VnpayConfig | null>("vnpay");
     if (!vnpay) return RSP.unknownError;
     // US-68-TC08: sai/thiếu chữ ký, field lặp hoặc sửa dữ liệu sau khi ký → 97, không đọc tiếp.
@@ -51,12 +52,11 @@ export class VnpayIpnService {
     const receipt = toGatewayReceipt(query as Record<string, string>, "IPN");
     if (!receipt) return RSP.unknownError;
     try {
+      // Áp dụng kết quả vào giao dịch rồi đổi sang mã trả lời của VNPAY.
       return RESPONSE_OF[await this.callbacks.apply(receipt)];
     } catch (error) {
       // US-68-TC15: lỗi trước commit đã rollback hết → 99 để VNPAY gửi lại. Chỉ log tên lỗi, không log query/chữ ký.
-      this.logger.error(
-        `IPN VNPAY lỗi, trả 99: ${error instanceof Error ? error.message : "không rõ"}`,
-      );
+      this.logger.error(`IPN VNPAY lỗi, trả 99: ${error instanceof Error ? error.message : "không rõ"}`);
       return RSP.unknownError;
     }
   }

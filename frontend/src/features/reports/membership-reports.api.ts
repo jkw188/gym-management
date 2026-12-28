@@ -20,17 +20,10 @@ export interface MembershipReportSummary {
   inactiveMembers: number | null;
   activeRate: number | null;
   activeMemberships: number | null;
-  byKind: Record<
-    "GYM" | "PT",
-    { activeMembers: number | null; activeMemberships: number | null }
-  >;
+  byKind: Record<"GYM" | "PT", { activeMembers: number | null; activeMemberships: number | null }>;
   invalidRecordCount: number;
   warningCodes: string[];
-  knownTotals: {
-    totalMembers: number;
-    activeMembers: number;
-    activeMemberships: number;
-  };
+  knownTotals: { totalMembers: number; activeMembers: number; activeMemberships: number };
   filter: { kind: "ALL" | "GYM" | "PT"; activity?: string; q?: string };
 }
 export interface ReportMember {
@@ -74,17 +67,10 @@ export const membershipReportsApi = {
         .filter(([, value]) => value !== undefined && value !== "")
         .map(([key, value]) => [key, String(value)]),
     );
-    return apiClient.request<MembershipReportPage>(
-      `/reports/memberships/members?${params}`,
-      { signal },
-    );
+    return apiClient.request<MembershipReportPage>(`/reports/memberships/members?${params}`, { signal });
   },
   detail: (id: string, asOfAt: string, signal?: AbortSignal) => {
-    if (!/^[a-f0-9]{24}$/i.test(id))
-      throw new Error("Mã hội viên không hợp lệ");
-    return apiClient.request<MembershipReportDetail>(
-      `/reports/memberships/members/${id}?${new URLSearchParams({ asOfAt })}`,
-      { signal },
-    );
+    if (!/^[a-f0-9]{24}$/i.test(id)) throw new Error("Mã hội viên không hợp lệ");
+    return apiClient.request<MembershipReportDetail>(`/reports/memberships/members/${id}?${new URLSearchParams({ asOfAt })}`, { signal });
   },
 };

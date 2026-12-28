@@ -8,11 +8,7 @@ import { SalesRepository } from './sales.repository';
 export class UpgradesRepository {
   constructor(private readonly sales: SalesRepository) {}
   // Đi theo chuỗi gói hội viên → lần bán → giao dịch, luôn kèm memberId để không đọc nhầm gói của người khác.
-  async source(
-    memberId: Types.ObjectId,
-    membershipId: Types.ObjectId,
-    session?: ClientSession,
-  ) {
+  async source(memberId: Types.ObjectId, membershipId: Types.ObjectId, session?: ClientSession) {
     const membership = await this.sales.memberships
       .findById(membershipId)
       .session(session ?? null)
@@ -33,34 +29,17 @@ export class UpgradesRepository {
     return { membership, sale, transaction };
   }
   // Hội viên đã có kỳ cùng loại, đã trả tiền và bắt đầu sau hôm nay chưa? Trả về true/false.
-  async futurePeriod(
-    memberId: Types.ObjectId,
-    kind: "GYM" | "PT",
-    today: string,
-    session?: ClientSession,
-  ) {
+  async futurePeriod(memberId: Types.ObjectId, kind: "GYM" | "PT", today: string, session?: ClientSession) {
     const transactions = await this.sales.transactions
       .find({ member_id: memberId, kind, status: "SETTLED" }, { _id: 1 })
       .session(session ?? null)
       .lean()
       .exec();
     const sales = await this.sales.sales
-      .find(
-        {
-          member_id: memberId,
-          transaction_id: { $in: transactions.map((row) => row._id) },
-          start_date: { $gt: today },
-        },
-        { _id: 1 },
-      )
+      .find({ member_id: memberId, transaction_id: { $in: transactions.map((row) => row._id) }, start_date: { $gt: today } }, { _id: 1 })
       .session(session ?? null)
       .lean()
       .exec();
-    return !!(await this.sales.memberships
-      .exists({
-        service_sale_id: { $in: sales.map((row) => row._id) },
-        status: "ACTIVE",
-      })
-      .session(session ?? null));
+    return !!(await this.sales.memberships.exists({ service_sale_id: { $in: sales.map((row) => row._id) }, status: "ACTIVE" }).session(session ?? null));
   }
 }

@@ -30,15 +30,9 @@ function upgradeHelpers(world: () => Us18World) {
   const server = () => world().app.getHttpServer();
 
   async function settledSource(memberId: string): Promise<Source> {
-    const sale = await api
-      .counterSale(api.counterInput({ memberId }))
-      .expect(201);
+    const sale = await api.counterSale(api.counterInput({ memberId })).expect(201);
     const settled = await api.confirmCash(sale.body.transactionId).expect(200);
-    return {
-      saleId: sale.body.saleId,
-      transactionId: sale.body.transactionId,
-      membershipId: settled.body.membershipId,
-    };
+    return { saleId: sale.body.saleId, transactionId: sale.body.transactionId, membershipId: settled.body.membershipId };
   }
   // Gói đích GYM 30 ngày + cạnh policy ACTIVE từ GYM30 (API Admin US-12).
   async function targetPlan(code: string, price: string) {
@@ -62,29 +56,13 @@ function upgradeHelpers(world: () => Us18World) {
       .set("Origin", origin)
       .set("Authorization", `Bearer ${world().tokens.ADMIN}`)
       .set("Idempotency-Key", randomUUID())
-      .send({
-        fromPlanId: world().plan._id.toHexString(),
-        toPlanId: planId,
-        status: "ACTIVE",
-      })
+      .send({ fromPlanId: world().plan._id.toHexString(), toPlanId: planId, status: "ACTIVE" })
       .expect(201);
     return planId;
   }
-  const upgrade = (
-    body: Record<string, unknown>,
-    token = world().tokens.member,
-    key: string = randomUUID(),
-  ) =>
-    request(server())
-      .post("/api/me/service-upgrades")
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${token}`)
-      .set("Idempotency-Key", key)
-      .send(body);
-  const preview = (
-    body: Record<string, unknown>,
-    token = world().tokens.member,
-  ) =>
+  const upgrade = (body: Record<string, unknown>, token = world().tokens.member, key: string = randomUUID()) =>
+    request(server()).post("/api/me/service-upgrades").set("Origin", origin).set("Authorization", `Bearer ${token}`).set("Idempotency-Key", key).send(body);
+  const preview = (body: Record<string, unknown>, token = world().tokens.member) =>
     request(server())
       .post("/api/me/service-upgrades/preview")
       .set("Origin", origin)
@@ -99,36 +77,15 @@ function upgradeHelpers(world: () => Us18World) {
       .set("Idempotency-Key", randomUUID())
       .send(body);
   // Staff/Admin xác nhận thu tiền mặt đúng số phải thu (US-22).
-  const confirm = (
-    transactionId: string,
-    amount: string,
-    token = world().tokens.STAFF,
-  ) =>
+  const confirm = (transactionId: string, amount: string, token = world().tokens.STAFF) =>
     request(server())
       .post(`/api/transactions/${transactionId}/confirm-payment`)
       .set("Origin", origin)
       .set("Authorization", `Bearer ${token}`)
       .set("Idempotency-Key", randomUUID())
-      .send({
-        method: "CASH",
-        amount,
-        evidenceNote: "Đã đếm đủ tiền mặt thực nhận",
-      });
-  const countUpgrades = () =>
-    world()
-      .connection.collection("service_sales")
-      .countDocuments({ operation: "UPGRADE" });
-  return {
-    api,
-    server,
-    settledSource,
-    targetPlan,
-    upgrade,
-    preview,
-    counterUpgrade,
-    confirm,
-    countUpgrades,
-  };
+      .send({ method: "CASH", amount, evidenceNote: "Đã đếm đủ tiền mặt thực nhận" });
+  const countUpgrades = () => world().connection.collection("service_sales").countDocuments({ operation: "UPGRADE" });
+  return { api, server, settledSource, targetPlan, upgrade, preview, counterUpgrade, confirm, countUpgrades };
 }
 
 describe("US-20 bước 2: DTO, cách trả, nhánh 0, khóa SALE_UPGRADE và tự hủy", () => {
@@ -136,26 +93,13 @@ describe("US-20 bước 2: DTO, cách trả, nhánh 0, khóa SALE_UPGRADE và t�
   let world: Us18World;
   let source: Source;
   let targetPlanId: string;
-  const {
-    api,
-    server,
-    settledSource,
-    targetPlan,
-    upgrade,
-    preview,
-    counterUpgrade,
-    confirm,
-    countUpgrades,
-  } = upgradeHelpers(() => world);
+  const { api, server, settledSource, targetPlan, upgrade, preview, counterUpgrade, confirm, countUpgrades } = upgradeHelpers(() => world);
   const oid = (id: string) => new Types.ObjectId(id);
-  const sourceMembership = () =>
-    api.findById("memberships", source.membershipId);
+  const sourceMembership = () => api.findById("memberships", source.membershipId);
 
   beforeAll(async () => {
     started = await startUs18App("gym_management_test_us20_channel", {
-      RECEIVING_ACCOUNTS: JSON.stringify(
-        TEST_RECEIVING_ACCOUNTS.map((account) => account.code),
-      ),
+      RECEIVING_ACCOUNTS: JSON.stringify(TEST_RECEIVING_ACCOUNTS.map((account) => account.code)),
       RECEIVING_ACCOUNT_DETAILS: JSON.stringify(TEST_RECEIVING_ACCOUNTS),
     });
   }, 600000);
@@ -211,25 +155,17 @@ describe("US-20 bước 2: DTO, cách trả, nhánh 0, khóa SALE_UPGRADE và t�
     ["quoteExpiresAt", { quoteExpiresAt: "2099-01-01T00:00:00.000Z" }],
     ["channel", { channel: "COUNTER" }],
     ["createdBy", { createdBy: new Types.ObjectId().toHexString() }],
-  ])(
-    "US-20-TC03: body có field tự gửi %s -> 400 ở preview và tạo, không tạo đề nghị",
-    async (_field, extra) => {
-      await preview(selfInput(extra)).expect(400);
-      await upgrade(selfInput(extra)).expect(400);
-      expect(await countUpgrades()).toBe(0);
-    },
-  );
+  ])("US-20-TC03: body có field tự gửi %s -> 400 ở preview và tạo, không tạo đề nghị", async (_field, extra) => {
+    await preview(selfInput(extra)).expect(400);
+    await upgrade(selfInput(extra)).expect(400);
+    expect(await countUpgrades()).toBe(0);
+  });
 
   it("US-20-TC03: memberId của hội viên khác trong body -> 400, không tạo đề nghị cho người đó", async () => {
     started.setNow(new Date("2026-11-01T03:00:00Z"));
     const foreign = await settledSource(world.otherMemberId);
     started.setNow(new Date("2026-11-16T03:00:00Z"));
-    await upgrade(
-      selfInput({
-        memberId: world.otherMemberId,
-        sourceMembershipId: foreign.membershipId,
-      }),
-    ).expect(400);
+    await upgrade(selfInput({ memberId: world.otherMemberId, sourceMembershipId: foreign.membershipId })).expect(400);
     expect(await countUpgrades()).toBe(0);
   });
 
@@ -267,99 +203,44 @@ describe("US-20 bước 2: DTO, cách trả, nhánh 0, khóa SALE_UPGRADE và t�
       transactionStatus: "SETTLED",
       amountDue: "0",
       creditAmount: "200000",
-      quote: {
-        rawCredit: "300000",
-        appliedCredit: "200000",
-        excessCredit: "100000",
-      },
+      quote: { rawCredit: "300000", appliedCredit: "200000", excessCredit: "100000" },
     });
     expect(done.body.membershipId).toBeDefined();
 
-    expect(
-      await world.connection
-        .collection("payments")
-        .countDocuments({ transaction_id: oid(done.body.transactionId) }),
-    ).toBe(0);
-    const invoice = await world.connection
-      .collection("invoices")
-      .findOne({ transaction_id: oid(done.body.transactionId) });
+    expect(await world.connection.collection("payments").countDocuments({ transaction_id: oid(done.body.transactionId) })).toBe(0);
+    const invoice = await world.connection.collection("invoices").findOne({ transaction_id: oid(done.body.transactionId) });
     expect(invoice!.total_amount.toString()).toBe("0");
     // Phần dư 100000 không thành khoản hoàn tiền.
-    expect(await world.connection.collection("refunds").countDocuments()).toBe(
-      0,
-    );
+    expect(await world.connection.collection("refunds").countDocuments()).toBe(0);
 
     expect(await sourceMembership()).toMatchObject({ status: "SUPERSEDED" });
-    expect(
-      await api.findById("memberships", done.body.membershipId),
-    ).toMatchObject({ status: "ACTIVE" });
+    expect(await api.findById("memberships", done.body.membershipId)).toMatchObject({ status: "ACTIVE" });
     const newSale = await api.findById("service_sales", done.body.saleId);
-    expect(newSale).toMatchObject({
-      start_date: "2026-11-01",
-      end_date: "2026-11-30",
-    });
+    expect(newSale).toMatchObject({ start_date: "2026-11-01", end_date: "2026-11-30" });
     expect(newSale!.credit_amount.toString()).toBe("200000");
-    expect(await api.findById("service_sales", source.saleId)).toEqual(
-      saleBefore,
-    );
+    expect(await api.findById("service_sales", source.saleId)).toEqual(saleBefore);
   });
 
   it("US-20-TC06: preview nhánh 0 nói rõ phần dư không được dùng, canProceed và phải thu 0", async () => {
     const liteId = await zeroDueTarget();
-    const quote = await preview(selfInput({ targetPlanId: liteId })).expect(
-      200,
-    );
-    expect(quote.body).toMatchObject({
-      rawCredit: "300000",
-      appliedCredit: "200000",
-      excessCredit: "100000",
-      amountDue: "0",
-      canProceed: true,
-    });
+    const quote = await preview(selfInput({ targetPlanId: liteId })).expect(200);
+    expect(quote.body).toMatchObject({ rawCredit: "300000", appliedCredit: "200000", excessCredit: "100000", amountDue: "0", canProceed: true });
   });
 
   // ---------------- TC09 ----------------
-  it.each(["CASH", "TRANSFER"])(
-    "US-20-TC09: chọn %s, phải thu>0 -> 201 PENDING, server ghi SELF_SERVICE và cách trả, chưa chuyển gói",
-    async (method) => {
-      const before = await sourceMembership();
-      const created = await upgrade(
-        selfInput({ preferredPaymentMethod: method }),
-      ).expect(201);
-      expect(created.body).toMatchObject({
-        operation: "UPGRADE",
-        channel: "SELF_SERVICE",
-        transactionStatus: "PENDING",
-        amountDue: "450000",
-      });
-      expect(
-        await api.findById("service_sales", created.body.saleId),
-      ).toMatchObject({
-        channel: "SELF_SERVICE",
-        preferred_payment_method: method,
-      });
-      expect(
-        await world.connection
-          .collection("memberships")
-          .countDocuments({ service_sale_id: oid(created.body.saleId) }),
-      ).toBe(0);
-      for (const name of ["payments", "invoices"]) {
-        expect(
-          await world.connection
-            .collection(name)
-            .countDocuments({
-              transaction_id: oid(created.body.transactionId),
-            }),
-        ).toBe(0);
-      }
-      expect(await sourceMembership()).toEqual(before);
-    },
-  );
+  it.each(["CASH", "TRANSFER"])("US-20-TC09: chọn %s, phải thu>0 -> 201 PENDING, server ghi SELF_SERVICE và cách trả, chưa chuyển gói", async (method) => {
+    const before = await sourceMembership();
+    const created = await upgrade(selfInput({ preferredPaymentMethod: method })).expect(201);
+    expect(created.body).toMatchObject({ operation: "UPGRADE", channel: "SELF_SERVICE", transactionStatus: "PENDING", amountDue: "450000" });
+    expect(await api.findById("service_sales", created.body.saleId)).toMatchObject({ channel: "SELF_SERVICE", preferred_payment_method: method });
+    expect(await world.connection.collection("memberships").countDocuments({ service_sale_id: oid(created.body.saleId) })).toBe(0);
+    for (const name of ["payments", "invoices"]) {
+      expect(await world.connection.collection(name).countDocuments({ transaction_id: oid(created.body.transactionId) })).toBe(0);
+    }
+    expect(await sourceMembership()).toEqual(before);
+  });
 
-  it.each([
-    { preferredPaymentMethod: "MOMO" },
-    { preferredPaymentMethod: undefined },
-  ])(
+  it.each([{ preferredPaymentMethod: "MOMO" }, { preferredPaymentMethod: undefined }])(
     "US-20-TC09: preferredPaymentMethod %p không hợp lệ -> 400, không tạo đề nghị",
     async (extra) => {
       await upgrade(selfInput(extra)).expect(400);
@@ -368,58 +249,30 @@ describe("US-20 bước 2: DTO, cách trả, nhánh 0, khóa SALE_UPGRADE và t�
   );
 
   it("US-20-TC09: Member gọi confirm-payment cho đề nghị của mình -> 403, vẫn PENDING, gói cũ còn ACTIVE", async () => {
-    const created = await upgrade(
-      selfInput({ preferredPaymentMethod: "TRANSFER" }),
-    ).expect(201);
-    await confirm(
-      created.body.transactionId,
-      "450000",
-      world.tokens.member,
-    ).expect(403);
-    expect(
-      (await api.findById("transactions", created.body.transactionId))!.status,
-    ).toBe("PENDING");
-    expect(
-      await world.connection
-        .collection("memberships")
-        .countDocuments({ service_sale_id: oid(created.body.saleId) }),
-    ).toBe(0);
+    const created = await upgrade(selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(201);
+    await confirm(created.body.transactionId, "450000", world.tokens.member).expect(403);
+    expect((await api.findById("transactions", created.body.transactionId))!.status).toBe("PENDING");
+    expect(await world.connection.collection("memberships").countDocuments({ service_sale_id: oid(created.body.saleId) })).toBe(0);
     expect(await sourceMembership()).toMatchObject({ status: "ACTIVE" });
   });
 
   it("US-20-TC09: đề nghị nâng cấp tạo tại quầy không bị ghi là SELF_SERVICE", async () => {
     const created = await counterUpgrade(counterInput()).expect(201);
-    expect(
-      (await api.findById("service_sales", created.body.saleId))!.channel,
-    ).not.toBe("SELF_SERVICE");
+    expect((await api.findById("service_sales", created.body.saleId))!.channel).not.toBe("SELF_SERVICE");
   });
 
   it("US-20-TC09: hướng dẫn thanh toán CASH lấy số phải thu và mã giao dịch từ server", async () => {
     const created = await upgrade(selfInput()).expect(201);
-    const response = await api
-      .instructions(created.body.transactionId)
-      .expect(200);
-    expect(response.body).toMatchObject({
-      transactionCode: `TX-${created.body.transactionId}`,
-      amountDue: "450000",
-      preferredPaymentMethod: "CASH",
-    });
+    const response = await api.instructions(created.body.transactionId).expect(200);
+    expect(response.body).toMatchObject({ transactionCode: `TX-${created.body.transactionId}`, amountDue: "450000", preferredPaymentMethod: "CASH" });
     expect(typeof response.body.cashInstruction).toBe("string");
   });
 
   it("US-20-TC09: hướng dẫn TRANSFER liệt kê tài khoản cấu hình, nội dung chuyển khoản = mã giao dịch", async () => {
-    const created = await upgrade(
-      selfInput({ preferredPaymentMethod: "TRANSFER" }),
-    ).expect(201);
-    const response = await api
-      .instructions(created.body.transactionId)
-      .expect(200);
+    const created = await upgrade(selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(201);
+    const response = await api.instructions(created.body.transactionId).expect(200);
     const code = `TX-${created.body.transactionId}`;
-    expect(response.body).toMatchObject({
-      transactionCode: code,
-      amountDue: "450000",
-      preferredPaymentMethod: "TRANSFER",
-    });
+    expect(response.body).toMatchObject({ transactionCode: code, amountDue: "450000", preferredPaymentMethod: "TRANSFER" });
     expect(response.body.transferOptions).toEqual(
       TEST_RECEIVING_ACCOUNTS.map((account) => ({
         receivingAccountCode: account.code,
@@ -433,26 +286,18 @@ describe("US-20 bước 2: DTO, cách trả, nhánh 0, khóa SALE_UPGRADE và t�
 
   it("US-20-TC09: chỉ khi Staff thu đủ mới chuyển gói: nguồn SUPERSEDED, gói mới từ hôm thu", async () => {
     const created = await upgrade(selfInput()).expect(201);
-    const settled = await confirm(created.body.transactionId, "450000").expect(
-      200,
-    );
+    const settled = await confirm(created.body.transactionId, "450000").expect(200);
     expect(settled.body.membershipId).toBeDefined();
     expect(settled.body.membershipId).not.toBe(source.membershipId);
     expect(await sourceMembership()).toMatchObject({ status: "SUPERSEDED" });
-    expect(
-      await api.findById("service_sales", created.body.saleId),
-    ).toMatchObject({ start_date: "2026-11-16", end_date: "2026-12-15" });
+    expect(await api.findById("service_sales", created.body.saleId)).toMatchObject({ start_date: "2026-11-16", end_date: "2026-12-15" });
   });
 
   // ---------------- TC10 (phần tuần tự; hai kênh chạy song song làm ở bước 4) ----------------
   it("US-20-TC10: gửi lại cùng key và cùng body (mất response) -> cùng kết quả, chỉ một đề nghị", async () => {
     const key = randomUUID();
-    const first = await upgrade(selfInput(), world.tokens.member, key).expect(
-      201,
-    );
-    const again = await upgrade(selfInput(), world.tokens.member, key).expect(
-      201,
-    );
+    const first = await upgrade(selfInput(), world.tokens.member, key).expect(201);
+    const again = await upgrade(selfInput(), world.tokens.member, key).expect(201);
     expect(again.body).toEqual(first.body);
     expect(await countUpgrades()).toBe(1);
   });
@@ -462,71 +307,46 @@ describe("US-20 bước 2: DTO, cách trả, nhánh 0, khóa SALE_UPGRADE và t�
     ["đổi targetPlanVersion", { targetPlanVersion: 1 }],
     ["đổi sourceVersion", { sourceVersion: 1 }],
     ["đổi targetPlanId", { targetPlanId: new Types.ObjectId().toHexString() }],
-  ])(
-    "US-20-TC10: cùng key nhưng %s -> 409 IDEMPOTENCY_CONFLICT, không tạo đề nghị thứ hai",
-    async (_case, extra) => {
-      const key = randomUUID();
-      await upgrade(selfInput(), world.tokens.member, key).expect(201);
-      const changed = await upgrade(
-        selfInput(extra),
-        world.tokens.member,
-        key,
-      ).expect(409);
-      expect(changed.body.error.code).toBe("IDEMPOTENCY_CONFLICT");
-      expect(await countUpgrades()).toBe(1);
-    },
-  );
+  ])("US-20-TC10: cùng key nhưng %s -> 409 IDEMPOTENCY_CONFLICT, không tạo đề nghị thứ hai", async (_case, extra) => {
+    const key = randomUUID();
+    await upgrade(selfInput(), world.tokens.member, key).expect(201);
+    const changed = await upgrade(selfInput(extra), world.tokens.member, key).expect(409);
+    expect(changed.body.error.code).toBe("IDEMPOTENCY_CONFLICT");
+    expect(await countUpgrades()).toBe(1);
+  });
 
   it("US-20-TC10: replay sau khi account bị gỡ liên kết hồ sơ -> 409 MEMBER_PROFILE_REQUIRED, không trả kết quả cũ", async () => {
     const key = randomUUID();
     await upgrade(selfInput(), world.tokens.member, key).expect(201);
-    await world.connection
-      .collection("members")
-      .updateOne({ _id: oid(world.memberId) }, { $unset: { account_id: "" } });
-    const replay = await upgrade(selfInput(), world.tokens.member, key).expect(
-      409,
-    );
+    await world.connection.collection("members").updateOne({ _id: oid(world.memberId) }, { $unset: { account_id: "" } });
+    const replay = await upgrade(selfInput(), world.tokens.member, key).expect(409);
     expect(replay.body.error.code).toBe("MEMBER_PROFILE_REQUIRED");
     expect(JSON.stringify(replay.body)).not.toContain("saleId");
   });
 
   it("US-20-TC10: Member tra cứu operation SALE_UPGRADE của chính mình sau mất response; Member khác không thấy", async () => {
     const key = randomUUID();
-    const created = await upgrade(selfInput(), world.tokens.member, key).expect(
-      201,
-    );
-    const lookup = await request(server())
-      .get(`/api/operations/SALE_UPGRADE/${key}`)
-      .set("Authorization", `Bearer ${world.tokens.member}`)
-      .expect(200);
+    const created = await upgrade(selfInput(), world.tokens.member, key).expect(201);
+    const lookup = await request(server()).get(`/api/operations/SALE_UPGRADE/${key}`).set("Authorization", `Bearer ${world.tokens.member}`).expect(200);
     expect(lookup.body.responseBody).toEqual(created.body);
-    await request(server())
-      .get(`/api/operations/SALE_UPGRADE/${key}`)
-      .set("Authorization", `Bearer ${world.tokens.otherMember}`)
-      .expect(404);
+    await request(server()).get(`/api/operations/SALE_UPGRADE/${key}`).set("Authorization", `Bearer ${world.tokens.otherMember}`).expect(404);
   });
 
   it("US-20-TC10: quầy đã tạo đề nghị PENDING, Member tạo khác key -> 409 PENDING_SALE_EXISTS, chỉ một ý định", async () => {
     await counterUpgrade(counterInput()).expect(201);
-    expect((await upgrade(selfInput()).expect(409)).body.error.code).toBe(
-      "PENDING_SALE_EXISTS",
-    );
+    expect((await upgrade(selfInput()).expect(409)).body.error.code).toBe("PENDING_SALE_EXISTS");
     expect(await countUpgrades()).toBe(1);
   });
 
   it("US-20-TC10: Member đã tạo đề nghị PENDING, quầy tạo khác key -> 409 PENDING_SALE_EXISTS, chỉ một ý định", async () => {
     await upgrade(selfInput()).expect(201);
-    expect(
-      (await counterUpgrade(counterInput()).expect(409)).body.error.code,
-    ).toBe("PENDING_SALE_EXISTS");
+    expect((await counterUpgrade(counterInput()).expect(409)).body.error.code).toBe("PENDING_SALE_EXISTS");
     expect(await countUpgrades()).toBe(1);
   });
 
   it("US-20-TC10: Member gửi hai lần khác key -> lần hai 409 PENDING_SALE_EXISTS", async () => {
     await upgrade(selfInput()).expect(201);
-    expect((await upgrade(selfInput()).expect(409)).body.error.code).toBe(
-      "PENDING_SALE_EXISTS",
-    );
+    expect((await upgrade(selfInput()).expect(409)).body.error.code).toBe("PENDING_SALE_EXISTS");
     expect(await countUpgrades()).toBe(1);
   });
 
@@ -534,89 +354,41 @@ describe("US-20 bước 2: DTO, cách trả, nhánh 0, khóa SALE_UPGRADE và t�
   it("US-20-TC12: Member hủy đề nghị SELF_SERVICE đang chờ -> 200 CANCELLED, gói cũ giữ nguyên, không refund, tạo lại được", async () => {
     const before = await sourceMembership();
     const created = await upgrade(selfInput()).expect(201);
-    const cancelled = await api
-      .cancel(created.body.saleId, { version: 0, reason: "Muốn chọn gói khác" })
-      .expect(200);
-    expect(cancelled.body).toMatchObject({
-      saleId: created.body.saleId,
-      transactionId: created.body.transactionId,
-      status: "CANCELLED",
-    });
-    expect(
-      (await api.findById("transactions", created.body.transactionId))!.status,
-    ).toBe("CANCELLED");
+    const cancelled = await api.cancel(created.body.saleId, { version: 0, reason: "Muốn chọn gói khác" }).expect(200);
+    expect(cancelled.body).toMatchObject({ saleId: created.body.saleId, transactionId: created.body.transactionId, status: "CANCELLED" });
+    expect((await api.findById("transactions", created.body.transactionId))!.status).toBe("CANCELLED");
     // Không xóa lịch sử: sale vẫn còn.
-    expect(
-      await api.findById("service_sales", created.body.saleId),
-    ).not.toBeNull();
-    expect(
-      await world.connection
-        .collection("payments")
-        .countDocuments({ transaction_id: oid(created.body.transactionId) }),
-    ).toBe(0);
-    expect(await world.connection.collection("refunds").countDocuments()).toBe(
-      0,
-    );
+    expect(await api.findById("service_sales", created.body.saleId)).not.toBeNull();
+    expect(await world.connection.collection("payments").countDocuments({ transaction_id: oid(created.body.transactionId) })).toBe(0);
+    expect(await world.connection.collection("refunds").countDocuments()).toBe(0);
     expect(await sourceMembership()).toEqual(before);
     // F03: muốn đổi ý định thì hủy rồi tạo mới.
-    await upgrade(selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(
-      201,
-    );
+    await upgrade(selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(201);
   });
 
   it("US-20-TC12: đề nghị do quầy tạo cho chính hồ sơ của mình -> Member không được hủy (403)", async () => {
     const created = await counterUpgrade(counterInput()).expect(201);
-    await api
-      .cancel(created.body.saleId, {
-        version: 0,
-        reason: "Không còn nhu cầu nâng cấp",
-      })
-      .expect(403);
-    expect(
-      (await api.findById("transactions", created.body.transactionId))!.status,
-    ).toBe("PENDING");
+    await api.cancel(created.body.saleId, { version: 0, reason: "Không còn nhu cầu nâng cấp" }).expect(403);
+    expect((await api.findById("transactions", created.body.transactionId))!.status).toBe("PENDING");
   });
 
   it("US-20-TC12: đề nghị đã SETTLED -> 409 INVALID_TRANSACTION_STATE, gói mới vẫn còn, không refund", async () => {
     const created = await upgrade(selfInput()).expect(201);
-    const settled = await confirm(created.body.transactionId, "450000").expect(
-      200,
-    );
-    const response = await api
-      .cancel(created.body.saleId, {
-        version: 1,
-        reason: "Không còn nhu cầu nâng cấp",
-      })
-      .expect(409);
+    const settled = await confirm(created.body.transactionId, "450000").expect(200);
+    const response = await api.cancel(created.body.saleId, { version: 1, reason: "Không còn nhu cầu nâng cấp" }).expect(409);
     expect(response.body.error.code).toBe("INVALID_TRANSACTION_STATE");
-    expect(
-      (await api.findById("transactions", created.body.transactionId))!.status,
-    ).toBe("SETTLED");
-    expect(
-      await api.findById("memberships", settled.body.membershipId),
-    ).toMatchObject({ status: "ACTIVE" });
-    expect(await world.connection.collection("refunds").countDocuments()).toBe(
-      0,
-    );
+    expect((await api.findById("transactions", created.body.transactionId))!.status).toBe("SETTLED");
+    expect(await api.findById("memberships", settled.body.membershipId)).toMatchObject({ status: "ACTIVE" });
+    expect(await world.connection.collection("refunds").countDocuments()).toBe(0);
   });
 
   it("US-20-TC12: hủy đề nghị của hội viên khác -> 404, của họ vẫn PENDING", async () => {
     started.setNow(new Date("2026-11-01T03:00:00Z"));
     const foreignSource = await settledSource(world.otherMemberId);
     started.setNow(new Date("2026-11-16T03:00:00Z"));
-    const foreign = await upgrade(
-      selfInput({ sourceMembershipId: foreignSource.membershipId }),
-      world.tokens.otherMember,
-    ).expect(201);
-    await api
-      .cancel(foreign.body.saleId, {
-        version: 0,
-        reason: "Không còn nhu cầu nâng cấp",
-      })
-      .expect(404);
-    expect(
-      (await api.findById("transactions", foreign.body.transactionId))!.status,
-    ).toBe("PENDING");
+    const foreign = await upgrade(selfInput({ sourceMembershipId: foreignSource.membershipId }), world.tokens.otherMember).expect(201);
+    await api.cancel(foreign.body.saleId, { version: 0, reason: "Không còn nhu cầu nâng cấp" }).expect(404);
+    expect((await api.findById("transactions", foreign.body.transactionId))!.status).toBe("PENDING");
   });
 });
 
@@ -625,14 +397,11 @@ describe("US-20 bước 2: chưa cấu hình tài khoản nhận chuyển khoả
   let world: Us18World;
   let source: Source;
   let targetPlanId: string;
-  const { settledSource, targetPlan, upgrade, preview, countUpgrades } =
-    upgradeHelpers(() => world);
+  const { settledSource, targetPlan, upgrade, preview, countUpgrades } = upgradeHelpers(() => world);
 
   beforeAll(async () => {
     delete process.env.RECEIVING_ACCOUNT_DETAILS;
-    started = await startUs18App("gym_management_test_us20_no_transfer", {
-      RECEIVING_ACCOUNTS: "[]",
-    });
+    started = await startUs18App("gym_management_test_us20_no_transfer", { RECEIVING_ACCOUNTS: "[]" });
   }, 600000);
 
   afterAll(async () => stopUs18App(started));
@@ -659,20 +428,14 @@ describe("US-20 bước 2: chưa cấu hình tài khoản nhận chuyển khoả
   });
 
   it("US-20-TC09: xem trước với TRANSFER -> 503 RECEIVING_ACCOUNTS_NOT_CONFIGURED", async () => {
-    const response = await preview(
-      selfInput({ preferredPaymentMethod: "TRANSFER" }),
-    ).expect(503);
+    const response = await preview(selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(503);
     expect(response.body.error.code).toBe("RECEIVING_ACCOUNTS_NOT_CONFIGURED");
   });
 
   it("US-20-TC09: tạo với TRANSFER -> 503, không tạo đề nghị; chọn CASH thì tạo được", async () => {
-    const response = await upgrade(
-      selfInput({ preferredPaymentMethod: "TRANSFER" }),
-    ).expect(503);
+    const response = await upgrade(selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(503);
     expect(response.body.error.code).toBe("RECEIVING_ACCOUNTS_NOT_CONFIGURED");
     expect(await countUpgrades()).toBe(0);
-    expect(
-      (await upgrade(selfInput()).expect(201)).body.transactionStatus,
-    ).toBe("PENDING");
+    expect((await upgrade(selfInput()).expect(201)).body.transactionStatus).toBe("PENDING");
   });
 });

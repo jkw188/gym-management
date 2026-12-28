@@ -16,17 +16,8 @@ afterEach(() => {
 it("Sửa lỗi chạy thử: thông báo nổi hiện khi có tin mới và mất khi chuyển trang", async () => {
   let items: unknown[] = [];
   let notify = () => {};
-  vi.spyOn(auth, "useAuth").mockReturnValue({
-    user: {
-      id: "pt",
-      fullName: "PT",
-      phone: "+84901234567",
-      roleCode: "TRAINER",
-    },
-  } as never);
-  vi.spyOn(notificationFeed, "getItems").mockImplementation(
-    () => items as never,
-  );
+  vi.spyOn(auth, "useAuth").mockReturnValue({ user: { id: "pt", fullName: "PT", phone: "+84901234567", roleCode: "TRAINER" } } as never);
+  vi.spyOn(notificationFeed, "getItems").mockImplementation(() => items as never);
   vi.spyOn(notificationFeed, "subscribe").mockImplementation((listener) => {
     notify = listener as () => void;
     return () => {};
@@ -37,14 +28,7 @@ it("Sửa lỗi chạy thử: thông báo nổi hiện khi có tin mới và m�
       <NotificationToast />
     </MemoryRouter>,
   );
-  items = [
-    {
-      id: "n1",
-      title: "Đã đặt lịch PT",
-      body: "Có buổi mới",
-      createdAt: "2026-12-23T01:00:00.000Z",
-    },
-  ];
+  items = [{ id: "n1", title: "Đã đặt lịch PT", body: "Có buổi mới", createdAt: "2026-12-23T01:00:00.000Z" }];
   act(() => notify());
   expect(await screen.findByText("Đã đặt lịch PT")).toBeDefined();
   await userEvent.click(screen.getByRole("link", { name: "Ca làm" }));
@@ -62,15 +46,7 @@ it("Sửa lỗi chạy thử: thông báo nổi hiện khi có tin mới và m�
   items = old;
   act(() => notify());
   expect(screen.queryByText("Đã đặt lịch PT")).toBeNull();
-  items = [
-    ...old,
-    {
-      id: "n2",
-      title: "Đã hủy lịch PT",
-      body: "Buổi bị hủy",
-      createdAt: "2026-12-23T02:00:00.000Z",
-    },
-  ];
+  items = [...old, { id: "n2", title: "Đã hủy lịch PT", body: "Buổi bị hủy", createdAt: "2026-12-23T02:00:00.000Z" }];
   act(() => notify());
   expect(await screen.findByText("Đã hủy lịch PT")).toBeDefined();
 });

@@ -21,14 +21,7 @@ import { NotificationsService } from "../src/modules/notifications/notifications
 const origin = "http://localhost:5173";
 const databaseName = "gym_management_test_en03_persist";
 
-type EventSource = {
-  eventKey: string;
-  title: string;
-  body: string;
-  memberId?: string;
-  transactionId?: string;
-  createdBy?: string;
-};
+type EventSource = { eventKey: string; title: string; body: string; memberId?: string; transactionId?: string; createdBy?: string };
 
 describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transaction", () => {
   let mongo: MongoMemoryReplSet;
@@ -42,12 +35,7 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     // enableTestCommands=1 để dùng failpoint failCommand giả lập lỗi insert thật ở MongoDB (EN-03-TC03).
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -66,11 +54,7 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
@@ -82,16 +66,13 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Chỉ xóa dữ liệu, giữ index (unique index phải còn để test có ý nghĩa).
-    for (const collection of await connection.db!.collections())
-      await collection.deleteMany({});
+    for (const collection of await connection.db!.collections()) await collection.deleteMany({});
   });
 
   afterEach(async () => {
     jest.restoreAllMocks();
     // Luôn tắt failpoint để test sau không bị ảnh hưởng.
-    await connection
-      .db!.admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await connection.db!.admin().command({ configureFailPoint: "failCommand", mode: "off" });
   });
 
   afterAll(async () => {
@@ -101,17 +82,14 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
   });
 
   const db = () => connection.db!;
-  const count = (name: string, filter: Record<string, unknown> = {}) =>
-    db().collection(name).countDocuments(filter);
+  const count = (name: string, filter: Record<string, unknown> = {}) => db().collection(name).countDocuments(filter);
 
   // Tạo account MEMBER thật để làm người nhận.
   let phoneSeq = 0;
   async function createMember(): Promise<string> {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole("MEMBER", "MEMBER");
-    const passwordHash = await app
-      .get(PasswordService)
-      .hash("MậtKhẩuEN-03-123");
+    const passwordHash = await app.get(PasswordService).hash("MậtKhẩuEN-03-123");
     phoneSeq += 1;
     const account = await users.createAccount({
       roleId: role.id.toHexString(),
@@ -135,27 +113,12 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
   }
 
   // "Lệnh thanh toán giả": ghi một payment trong session rồi lưu thông báo trong CÙNG session.
-  async function settle(
-    source: EventSource,
-    recipients: string[],
-    afterPersist?: () => void,
-  ) {
+  async function settle(source: EventSource, recipients: string[], afterPersist?: () => void) {
     return transactions.run(async (session: ClientSession) => {
       await db()
         .collection("payments")
-        .insertOne(
-          {
-            transaction_id: source.transactionId,
-            reference: new ObjectId().toHexString(),
-            amount: "500000",
-          },
-          { session },
-        );
-      const result = await notifications.persistBusinessEvent(
-        session,
-        source,
-        recipients,
-      );
+        .insertOne({ transaction_id: source.transactionId, reference: new ObjectId().toHexString(), amount: "500000" }, { session });
+      const result = await notifications.persistBusinessEvent(session, source, recipients);
       afterPersist?.();
       return result;
     });
@@ -166,16 +129,8 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     async function indexes(name: string) {
       return db().collection(name).listIndexes().toArray();
     }
-    const hasIndex = (
-      list: Array<{ key: Record<string, number>; unique?: boolean }>,
-      key: Record<string, number>,
-      unique: boolean,
-    ) =>
-      list.some(
-        (index) =>
-          JSON.stringify(index.key) === JSON.stringify(key) &&
-          Boolean(index.unique) === unique,
-      );
+    const hasIndex = (list: Array<{ key: Record<string, number>; unique?: boolean }>, key: Record<string, number>, unique: boolean) =>
+      list.some((index) => JSON.stringify(index.key) === JSON.stringify(key) && Boolean(index.unique) === unique);
 
     it("EN-03-TC02: notifications có unique event_key và unique sequence", async () => {
       const list = await indexes("notifications");
@@ -185,12 +140,8 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
 
     it("EN-03-TC02: notification_recipients có unique (notification_id, account_id) và index (account_id, notification_id)", async () => {
       const list = await indexes("notification_recipients");
-      expect(hasIndex(list, { notification_id: 1, account_id: 1 }, true)).toBe(
-        true,
-      );
-      expect(hasIndex(list, { account_id: 1, notification_id: 1 }, false)).toBe(
-        true,
-      );
+      expect(hasIndex(list, { notification_id: 1, account_id: 1 }, true)).toBe(true);
+      expect(hasIndex(list, { account_id: 1, notification_id: 1 }, false)).toBe(true);
     });
 
     it('EN-03-TC01: notifications có unique id (mục 4.2.32 và spec "Giữ _id/id")', async () => {
@@ -201,9 +152,7 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     it("EN-03-TC02: notification_outbox có unique event_key và index worker (status, available_at, lease_until)", async () => {
       const list = await indexes("notification_outbox");
       expect(hasIndex(list, { event_key: 1 }, true)).toBe(true);
-      expect(
-        hasIndex(list, { status: 1, available_at: 1, lease_until: 1 }, false),
-      ).toBe(true);
+      expect(hasIndex(list, { status: 1, available_at: 1, lease_until: 1 }, false)).toBe(true);
     });
   });
 
@@ -231,20 +180,11 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
       .collection("notifications")
       .findOne({ _id: new ObjectId(result.notificationId) });
 
-    expect(saved).toMatchObject({
-      event_key: source.eventKey,
-      title: source.title,
-      body: source.body,
-    });
+    expect(saved).toMatchObject({ event_key: source.eventKey, title: source.title, body: source.body });
     expect(saved!.member_id.toHexString()).toBe(source.memberId);
     expect(saved!.transaction_id.toHexString()).toBe(source.transactionId);
     expect(saved!.created_at).toBeInstanceOf(Date);
-    expect(
-      await count("notifications", {
-        _id: saved!._id,
-        sequence: { $type: "long" },
-      }),
-    ).toBe(1);
+    expect(await count("notifications", { _id: saved!._id, sequence: { $type: "long" } })).toBe(1);
   });
 
   it("EN-03-TC01: notification có field id kiểu ObjectId bằng đúng _id", async () => {
@@ -263,13 +203,9 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     const accountId = await createMember();
 
     const result = await settle(saleEvent(), [accountId]);
-    const recipient = await db()
-      .collection("notification_recipients")
-      .findOne({});
+    const recipient = await db().collection("notification_recipients").findOne({});
 
-    expect(recipient!.notification_id.toHexString()).toBe(
-      result.notificationId,
-    );
+    expect(recipient!.notification_id.toHexString()).toBe(result.notificationId);
     expect(recipient!.account_id.toHexString()).toBe(accountId);
     expect(recipient!.read_at ?? null).toBeNull();
     expect(recipient!.delivered_at ?? null).toBeNull();
@@ -283,22 +219,11 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     const result = await settle(source, [accountId]);
     const outbox = await db().collection("notification_outbox").findOne({});
 
-    expect(outbox).toMatchObject({
-      event_key: source.eventKey,
-      status: "READY",
-      attempts: 0,
-    });
+    expect(outbox).toMatchObject({ event_key: source.eventKey, status: "READY", attempts: 0 });
     expect(outbox!.notification_id.toHexString()).toBe(result.notificationId);
     expect(outbox!.available_at.getTime()).toBeLessThanOrEqual(Date.now());
-    expect(outbox!.available_at.getTime()).toBeGreaterThanOrEqual(
-      before - 1000,
-    );
-    expect(
-      await count("notification_outbox", {
-        _id: outbox!._id,
-        attempts: { $type: "int" },
-      }),
-    ).toBe(1);
+    expect(outbox!.available_at.getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect(await count("notification_outbox", { _id: outbox!._id, attempts: { $type: "int" } })).toBe(1);
   });
 
   it("EN-03-TC01: nhiều người nhận thì mỗi account đúng một recipient", async () => {
@@ -308,16 +233,8 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     await settle(saleEvent(), [first, second]);
 
     expect(await count("notification_recipients")).toBe(2);
-    expect(
-      await count("notification_recipients", {
-        account_id: new ObjectId(first),
-      }),
-    ).toBe(1);
-    expect(
-      await count("notification_recipients", {
-        account_id: new ObjectId(second),
-      }),
-    ).toBe(1);
+    expect(await count("notification_recipients", { account_id: new ObjectId(first) })).toBe(1);
+    expect(await count("notification_recipients", { account_id: new ObjectId(second) })).toBe(1);
   });
 
   it("EN-03-TC01: sequence của thông báo commit sau lớn hơn thông báo commit trước, counter global là Int64", async () => {
@@ -332,22 +249,11 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
       .collection("notifications")
       .findOne({ _id: new ObjectId(second.notificationId) });
 
-    expect(BigInt(b!.sequence.toString())).toBeGreaterThan(
-      BigInt(a!.sequence.toString()),
-    );
-    const counter = await db()
-      .collection<{ _id: string; value: unknown }>("notification_counters")
-      .findOne({ _id: "global" });
+    expect(BigInt(b!.sequence.toString())).toBeGreaterThan(BigInt(a!.sequence.toString()));
+    const counter = await db().collection<{ _id: string; value: unknown }>("notification_counters").findOne({ _id: "global" });
     expect(counter).not.toBeNull();
-    expect(
-      await count("notification_counters", {
-        _id: "global",
-        value: { $type: "long" },
-      }),
-    ).toBe(1);
-    expect(BigInt(String(counter!.value))).toBeGreaterThanOrEqual(
-      BigInt(b!.sequence.toString()),
-    );
+    expect(await count("notification_counters", { _id: "global", value: { $type: "long" } })).toBe(1);
+    expect(BigInt(String(counter!.value))).toBeGreaterThanOrEqual(BigInt(b!.sequence.toString()));
   });
 
   // ---------- EN-03-TC02: callback retry hoặc confirm cùng key hai lần ----------
@@ -359,22 +265,14 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     await settle(source, [accountId], () => {
       attempts += 1;
       // Lần đầu giả lập lỗi tạm thời sau khi đã lưu: driver abort và chạy lại toàn bộ callback.
-      if (attempts === 1)
-        throw new MongoServerError({
-          message: "Giả lập lỗi tạm thời",
-          errorLabels: ["TransientTransactionError"],
-        });
+      if (attempts === 1) throw new MongoServerError({ message: "Giả lập lỗi tạm thời", errorLabels: ["TransientTransactionError"] });
     });
 
     expect(attempts).toBe(2);
     expect(await count("payments")).toBe(1);
-    expect(await count("notifications", { event_key: source.eventKey })).toBe(
-      1,
-    );
+    expect(await count("notifications", { event_key: source.eventKey })).toBe(1);
     expect(await count("notification_recipients")).toBe(1);
-    expect(
-      await count("notification_outbox", { event_key: source.eventKey }),
-    ).toBe(1);
+    expect(await count("notification_outbox", { event_key: source.eventKey })).toBe(1);
   });
 
   it("EN-03-TC02: lưu lại cùng eventKey lần hai không tạo thêm và không đổi body/recipient đã commit", async () => {
@@ -384,11 +282,7 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     const original = await settle(source, [first]);
 
     const again = await transactions.run((session) =>
-      notifications.persistBusinessEvent(
-        session,
-        { ...source, title: "Tiêu đề khác", body: "Nội dung khác" },
-        [other],
-      ),
+      notifications.persistBusinessEvent(session, { ...source, title: "Tiêu đề khác", body: "Nội dung khác" }, [other]),
     );
 
     expect(again.notificationId).toBe(original.notificationId);
@@ -396,10 +290,7 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     expect(await count("notification_outbox")).toBe(1);
     const saved = await db().collection("notifications").findOne({});
     expect(saved).toMatchObject({ title: source.title, body: source.body });
-    const recipients = await db()
-      .collection("notification_recipients")
-      .find({})
-      .toArray();
+    const recipients = await db().collection("notification_recipients").find({}).toArray();
     expect(recipients.map((r) => r.account_id.toHexString())).toEqual([first]);
   });
 
@@ -425,13 +316,9 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     const accountId = await createMember();
     const source = saleEvent();
     // Một outbox lạc có sẵn cùng event_key làm lệnh insert outbox của lần lưu này vi phạm unique index.
-    await db().collection("notification_outbox").insertOne({
-      event_key: source.eventKey,
-      notification_id: new ObjectId(),
-      status: "DONE",
-      attempts: 0,
-      available_at: new Date(),
-    });
+    await db()
+      .collection("notification_outbox")
+      .insertOne({ event_key: source.eventKey, notification_id: new ObjectId(), status: "DONE", attempts: 0, available_at: new Date() });
 
     const failure = await settle(source, [accountId]).then(
       () => undefined,
@@ -465,12 +352,7 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
       .command({
         configureFailPoint: "failCommand",
         mode: { times: 1 },
-        data: {
-          failCommands: ["insert"],
-          namespace: `${databaseName}.${name}`,
-          errorCode: 2,
-          errmsg: "Giả lập lỗi insert EN-03-TC03",
-        },
+        data: { failCommands: ["insert"], namespace: `${databaseName}.${name}`, errorCode: 2, errmsg: "Giả lập lỗi insert EN-03-TC03" },
       });
   }
 
@@ -526,9 +408,7 @@ describe("EN-03 bước 1: persistBusinessEvent lưu thông báo cùng transacti
     await settle(source, []);
     const linkedLater = await createMember();
 
-    const again = await transactions.run((session) =>
-      notifications.persistBusinessEvent(session, source, [linkedLater]),
-    );
+    const again = await transactions.run((session) => notifications.persistBusinessEvent(session, source, [linkedLater]));
 
     expect(await count("notifications")).toBe(1);
     expect(await count("notification_recipients")).toBe(0);

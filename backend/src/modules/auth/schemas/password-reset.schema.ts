@@ -40,40 +40,16 @@ export const PasswordResetSchema = new Schema<PasswordReset>(
     invalidated_at: { type: Date },
     attempts: { type: Schema.Types.Int32, required: true, default: 0, min: 0 },
     auth_version_snapshot: { type: Schema.Types.Int32, required: true },
-    recovery_revision_snapshot: {
-      type: Schema.Types.BigInt,
-      required: true,
-      validate: (value: bigint) => value >= 0n && value <= 9223372036854775807n,
-    },
+    recovery_revision_snapshot: { type: Schema.Types.BigInt, required: true, validate: (value: bigint) => value >= 0n && value <= 9223372036854775807n },
     email_snapshot: { type: String, required: true, maxlength: 190 },
     created_at: { type: Date, required: true },
   },
-  {
-    collection: "password_resets",
-    id: false,
-    versionKey: false,
-    strict: "throw",
-  },
+  { collection: "password_resets", id: false, versionKey: false, strict: "throw" },
 );
 
-PasswordResetSchema.index(
-  { id: 1 },
-  { unique: true, name: "password_resets_id_unique" },
-);
-PasswordResetSchema.index(
-  { token_hash: 1 },
-  { unique: true, name: "password_resets_token_hash_unique" },
-);
-PasswordResetSchema.index(
-  { challenge_hash: 1 },
-  { unique: true, name: "password_resets_challenge_hash_unique" },
-);
-PasswordResetSchema.index(
-  { account_id: 1, created_at: 1 },
-  { name: "password_resets_account_created" },
-);
+PasswordResetSchema.index({ id: 1 }, { unique: true, name: "password_resets_id_unique" });
+PasswordResetSchema.index({ token_hash: 1 }, { unique: true, name: "password_resets_token_hash_unique" });
+PasswordResetSchema.index({ challenge_hash: 1 }, { unique: true, name: "password_resets_challenge_hash_unique" });
+PasswordResetSchema.index({ account_id: 1, created_at: 1 }, { name: "password_resets_account_created" });
 // TTL chỉ dọn rác trễ 1 ngày sau khi hết hạn; hạn mã do service kiểm tra theo expires_at, không dựa vào TTL.
-PasswordResetSchema.index(
-  { expires_at: 1 },
-  { expireAfterSeconds: 24 * 60 * 60, name: "password_resets_expiry_ttl" },
-);
+PasswordResetSchema.index({ expires_at: 1 }, { expireAfterSeconds: 24 * 60 * 60, name: "password_resets_expiry_ttl" });

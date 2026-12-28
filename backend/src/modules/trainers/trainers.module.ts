@@ -22,12 +22,7 @@ import { TrainerActivityService } from './trainer-activity.service';
     ]),
   ],
   controllers: [TrainersController, TrainerActivityController],
-  providers: [
-    TrainersRepository,
-    TrainersService,
-    TrainerActivityRepository,
-    TrainerActivityService,
-  ],
+  providers: [TrainersRepository, TrainersService, TrainerActivityRepository, TrainerActivityService],
   exports: [TrainerActivityService],
 })
 export class TrainersModule {}

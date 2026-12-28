@@ -3,14 +3,12 @@
 import { useEffect, useState } from 'react';
 import { usersApi, type UserAccount } from './users.api';
 
-export const LAST_ADMIN_MESSAGE =
-  "Đây là Admin đang hoạt động cuối cùng nên không thể khóa hoặc đổi vai trò. Hãy tạo hoặc mở khóa một Admin khác trước.";
+export const LAST_ADMIN_MESSAGE = "Đây là Admin đang hoạt động cuối cùng nên không thể khóa hoặc đổi vai trò. Hãy tạo hoặc mở khóa một Admin khác trước.";
 
 // Cho biết tài khoản này có phải Admin đang hoạt động cuối cùng không, để khóa thao tác khóa/đổi vai trò.
 export function useIsLastAdmin(account: UserAccount | undefined): boolean {
   const [isLast, setIsLast] = useState(false);
-  const isActiveAdmin =
-    account?.roleCode === "ADMIN" && account.status === "ACTIVE";
+  const isActiveAdmin = account?.roleCode === "ADMIN" && account.status === "ACTIVE";
   useEffect(() => {
     setIsLast(false);
     if (!isActiveAdmin) return;

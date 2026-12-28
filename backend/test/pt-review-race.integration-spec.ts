@@ -48,12 +48,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
       // enableTestCommands=1 để dùng failpoint failCommand làm chậm một lệnh, ép hai request chồng lên nhau (TC10).
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -72,23 +67,13 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     // Instance thứ hai (kết nối DB riêng) mô phỏng hai app server chạy song song (TC09 "qua hai app").
-    second = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    second = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(second);
     await second.init();
   }, 600000);
@@ -97,23 +82,16 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     for (const instance of [app, second]) {
       const limiter = new LoginLimiter();
-      jest
-        .spyOn(instance.get(LoginLimiter), "consume")
-        .mockImplementation(limiter.consume.bind(limiter));
+      jest.spyOn(instance.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     }
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(async () => {
-    await db()
-      .admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     jest.restoreAllMocks();
   });
 
@@ -125,17 +103,12 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
   });
 
   const db = () => connection.db!;
-  const http = (instance: INestApplication = app) =>
-    request(instance.getHttpServer());
+  const http = (instance: INestApplication = app) => request(instance.getHttpServer());
 
   // ---------- Thời gian ----------
   const roundedNow = () => new Date(Math.floor(Date.now() / MINUTE) * MINUTE);
-  const vnDate = (instant: Date) =>
-    new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
-  const freezeClock = (now: Date) =>
-    jest
-      .spyOn(ServerClock.prototype, "now")
-      .mockImplementation(() => new Date(now.getTime()));
+  const vnDate = (instant: Date) => new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+  const freezeClock = (now: Date) => jest.spyOn(ServerClock.prototype, "now").mockImplementation(() => new Date(now.getTime()));
 
   // ---------- Tài khoản (khuôn test US-64) ----------
   let phoneSeq = 0;
@@ -145,28 +118,16 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0914659${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: String(created.id), phone };
   }
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
   async function userOf(role: Role): Promise<Auth> {
     const created = await account(role, `${role} US65`);
-    return {
-      accountId: created.accountId,
-      accessToken: await loginAs(created.phone),
-    };
+    return { accountId: created.accountId, accessToken: await loginAs(created.phone) };
   }
 
   // PT mẫu (thay US-23): account TRAINER + hồ sơ trainers; đăng nhập sẵn.
@@ -186,11 +147,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         created_at: now,
         updated_at: now,
       });
-    return {
-      trainerId,
-      accountId: owner.accountId,
-      accessToken: await loginAs(owner.phone),
-    };
+    return { trainerId, accountId: owner.accountId, accessToken: await loginAs(owner.phone) };
   }
 
   // Member đã liên kết account, đăng nhập sẵn.
@@ -212,11 +169,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         created_by: staffId,
         updated_by: staffId,
       });
-    return {
-      memberId,
-      accountId: owner.accountId,
-      accessToken: await loginAs(owner.phone),
-    };
+    return { memberId, accountId: owner.accountId, accessToken: await loginAs(owner.phone) };
   }
 
   // Gói PT (thay US-14/22): quota 10, used 2.
@@ -231,10 +184,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
     const now = new Date();
     const money = Decimal128.fromString("3000000");
     const today = vnDate(new Date());
-    const shiftDays = (days: number) =>
-      new Date(Date.parse(`${today}T00:00:00Z`) + days * 24 * 60 * MINUTE)
-        .toISOString()
-        .slice(0, 10);
+    const shiftDays = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
     await db()
       .collection("plans")
       .insertOne({
@@ -283,22 +233,11 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         policy_snapshot: "Giá niêm yết",
         created_at: now,
       });
-    await db().collection("memberships").insertOne({
-      _id: membershipId,
-      id: membershipId,
-      service_sale_id: saleId,
-      status: "ACTIVE",
-      sessions_used: 2,
-    });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 2 });
     return membershipId;
   }
 
-  async function insertBooking(
-    memberId: ObjectId,
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    end: Date,
-  ) {
+  async function insertBooking(memberId: ObjectId, membershipId: ObjectId, trainerId: ObjectId, end: Date) {
     const id = new ObjectId();
     await db()
       .collection("pt_bookings")
@@ -325,11 +264,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
 
   // Người dùng dùng chung cho một test (đăng nhập tốn thời gian): một Member, một PT, một Admin.
   async function people() {
-    return {
-      me: await linkedMember(),
-      pt: await trainer(),
-      admin: await userOf("ADMIN"),
-    };
+    return { me: await linkedMember(), pt: await trainer(), admin: await userOf("ADMIN") };
   }
   type People = Awaited<ReturnType<typeof people>>;
 
@@ -337,12 +272,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
   async function completedBooking(who: People) {
     const end = roundedNow();
     const membershipId = await insertPlan(who.me.memberId);
-    const bookingId = await insertBooking(
-      who.me.memberId,
-      membershipId,
-      who.pt.trainerId,
-      end,
-    );
+    const bookingId = await insertBooking(who.me.memberId, membershipId, who.pt.trainerId, end);
     const clock = freezeClock(end);
     await http()
       .post(`/api/me/pt-bookings/${bookingId.toHexString()}/complete`)
@@ -356,13 +286,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
   }
 
   // ---------- Gọi API ----------
-  function submit(
-    instance: INestApplication,
-    auth: Auth,
-    bookingId: ObjectId,
-    body: Record<string, unknown> = { rating: 4 },
-    key: string = randomUUID(),
-  ) {
+  function submit(instance: INestApplication, auth: Auth, bookingId: ObjectId, body: Record<string, unknown> = { rating: 4 }, key: string = randomUUID()) {
     return http(instance)
       .post(`/api/me/pt-bookings/${bookingId.toHexString()}/review`)
       .set("Origin", origin)
@@ -370,13 +294,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
       .set("Idempotency-Key", key)
       .send(body);
   }
-  function reopen(
-    instance: INestApplication,
-    admin: Auth,
-    bookingId: ObjectId,
-    version = 1,
-    key: string = randomUUID(),
-  ) {
+  function reopen(instance: INestApplication, admin: Auth, bookingId: ObjectId, version = 1, key: string = randomUUID()) {
     return http(instance)
       .post(`/api/admin/pt-bookings/${bookingId.toHexString()}/corrections`)
       .set("Origin", origin)
@@ -384,26 +302,15 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
       .set("Idempotency-Key", key)
       .send({ version, action: "REOPEN", reason: REASON });
   }
-  const codeOf = (response: request.Response) =>
-    response.body?.error?.code as string | undefined;
+  const codeOf = (response: request.Response) => response.body?.error?.code as string | undefined;
 
   // ---------- Đọc DB ----------
-  const count = (collection: string, filter: Record<string, unknown> = {}) =>
-    db().collection(collection).countDocuments(filter);
-  const bookingDoc = (id: ObjectId) =>
-    db().collection("pt_bookings").findOne({ _id: id });
-  const usedOf = async (membershipId: ObjectId) =>
-    (await db().collection("memberships").findOne({ _id: membershipId }))
-      ?.sessions_used as number;
-  const reviewsOf = (bookingId: ObjectId) =>
-    count("trainer_reviews", { booking_id: bookingId });
-  const reviewEventsOf = (bookingId: ObjectId) =>
-    count("booking_events", {
-      booking_id: bookingId,
-      action: "REVIEW_SUBMITTED",
-    });
-  const reopenEventsOf = (bookingId: ObjectId) =>
-    count("booking_events", { booking_id: bookingId, action: "REOPEN" });
+  const count = (collection: string, filter: Record<string, unknown> = {}) => db().collection(collection).countDocuments(filter);
+  const bookingDoc = (id: ObjectId) => db().collection("pt_bookings").findOne({ _id: id });
+  const usedOf = async (membershipId: ObjectId) => (await db().collection("memberships").findOne({ _id: membershipId }))?.sessions_used as number;
+  const reviewsOf = (bookingId: ObjectId) => count("trainer_reviews", { booking_id: bookingId });
+  const reviewEventsOf = (bookingId: ObjectId) => count("booking_events", { booking_id: bookingId, action: "REVIEW_SUBMITTED" });
+  const reopenEventsOf = (bookingId: ObjectId) => count("booking_events", { booking_id: bookingId, action: "REOPEN" });
 
   // Làm chậm lần chạy KẾ TIẾP của một lệnh ghi vào collection (giữ nguyên transaction đang mở) – ép hai request chồng nhau.
   async function slowNext(collection: string, commands: string[], ms: number) {
@@ -412,19 +319,12 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
       .command({
         configureFailPoint: "failCommand",
         mode: { times: 1 },
-        data: {
-          failCommands: commands,
-          namespace: `${databaseName}.${collection}`,
-          blockConnection: true,
-          blockTimeMS: ms,
-        },
+        data: { failCommands: commands, namespace: `${databaseName}.${collection}`, blockConnection: true, blockTimeMS: ms },
       });
   }
-  const pause = (ms: number) =>
-    new Promise((resolve) => setTimeout(resolve, ms));
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   // Gửi request ngay (supertest chỉ gửi khi được then) và ghi lại thời điểm có phản hồi.
-  const start = (call: request.Test) =>
-    call.then((response) => ({ response, doneAt: Date.now() }));
+  const start = (call: request.Test) => call.then((response) => ({ response, doneAt: Date.now() }));
 
   // Đúng một review và một audit REVIEW_SUBMITTED cho buổi này.
   async function expectExactlyOneReview(bookingId: ObjectId) {
@@ -443,26 +343,12 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         const { bookingId } = await completedBooking(who);
         const key = randomUUID();
 
-        const first = await submit(
-          app,
-          who.me,
-          bookingId,
-          { rating: 5, comment: "Rất tốt" },
-          key,
-        ).expect(201);
-        const replay = await submit(
-          second,
-          who.me,
-          bookingId,
-          { rating: 5, comment: "Rất tốt" },
-          key,
-        ).expect(201);
+        const first = await submit(app, who.me, bookingId, { rating: 5, comment: "Rất tốt" }, key).expect(201);
+        const replay = await submit(second, who.me, bookingId, { rating: 5, comment: "Rất tốt" }, key).expect(201);
 
         expect(replay.body).toEqual(first.body);
         await expectExactlyOneReview(bookingId);
-        expect(
-          await count("operation_requests", { operation: "PT_REVIEW_CREATE" }),
-        ).toBe(1);
+        expect(await count("operation_requests", { operation: "PT_REVIEW_CREATE" })).toBe(1);
       },
       RACE_TIMEOUT,
     );
@@ -483,31 +369,18 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
             submit(second, who.me, bookingId, body, key),
           ]);
 
-          const created = responses.filter(
-            (response) => response.status === 201,
-          );
+          const created = responses.filter((response) => response.status === 201);
           expect(created.length).toBeGreaterThanOrEqual(1);
-          for (const response of responses)
-            expect([201, 409]).toContain(response.status);
-          expect(
-            new Set(created.map((response) => response.body.id)).size,
-          ).toBe(1);
+          for (const response of responses) expect([201, 409]).toContain(response.status);
+          expect(new Set(created.map((response) => response.body.id)).size).toBe(1);
           await expectExactlyOneReview(bookingId);
           // Sau khi xong, gửi lại cùng key ở cả hai instance vẫn trả đúng bản gốc.
           for (const instance of [app, second]) {
-            const replay = await submit(
-              instance,
-              who.me,
-              bookingId,
-              body,
-              key,
-            ).expect(201);
+            const replay = await submit(instance, who.me, bookingId, body, key).expect(201);
             expect(replay.body.id).toBe(created[0].body.id);
           }
         }
-        expect(
-          await count("operation_requests", { operation: "PT_REVIEW_CREATE" }),
-        ).toBe(ROUNDS);
+        expect(await count("operation_requests", { operation: "PT_REVIEW_CREATE" })).toBe(ROUNDS);
       },
       RACE_TIMEOUT,
     );
@@ -526,25 +399,15 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
             submit(second, who.me, bookingId, { rating: 4 }),
           ]);
 
-          expect(
-            responses.filter((response) => response.status === 201),
-          ).toHaveLength(1);
-          for (const response of responses.filter(
-            (item) => item.status !== 201,
-          )) {
+          expect(responses.filter((response) => response.status === 201)).toHaveLength(1);
+          for (const response of responses.filter((item) => item.status !== 201)) {
             expect(response.status).toBe(409);
             expect(codeOf(response)).toBe("REVIEW_ALREADY_EXISTS");
           }
           await expectExactlyOneReview(bookingId);
           // Điểm lưu là điểm của đúng request thắng.
           const winner = responses.find((response) => response.status === 201)!;
-          expect(
-            (
-              await db()
-                .collection("trainer_reviews")
-                .findOne({ booking_id: bookingId })
-            )?.rating,
-          ).toBe(winner.body.rating);
+          expect((await db().collection("trainer_reviews").findOne({ booking_id: bookingId }))?.rating).toBe(winner.body.rating);
         }
       },
       RACE_TIMEOUT,
@@ -557,25 +420,14 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         const { bookingId } = await completedBooking(who);
         const key = randomUUID();
 
-        const responses = await Promise.all([
-          submit(app, who.me, bookingId, { rating: 5 }, key),
-          submit(second, who.me, bookingId, { rating: 1 }, key),
-        ]);
+        const responses = await Promise.all([submit(app, who.me, bookingId, { rating: 5 }, key), submit(second, who.me, bookingId, { rating: 1 }, key)]);
 
         const created = responses.filter((response) => response.status === 201);
         expect(created).toHaveLength(1);
-        expect(
-          responses.find((response) => response.status !== 201)?.status,
-        ).toBe(409);
+        expect(responses.find((response) => response.status !== 201)?.status).toBe(409);
         await expectExactlyOneReview(bookingId);
         const loserRating = created[0].body.rating === 5 ? 1 : 5;
-        const again = await submit(
-          second,
-          who.me,
-          bookingId,
-          { rating: loserRating },
-          key,
-        );
+        const again = await submit(second, who.me, bookingId, { rating: loserRating }, key);
         expect(again.status).toBe(409);
         expect(codeOf(again)).toBe("IDEMPOTENCY_CONFLICT");
       },
@@ -616,10 +468,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
 
         expect(response.status).toBe(409);
         expect(codeOf(response)).toBe("COMPLETION_RECONCILIATION_REQUIRED");
-        expect(await bookingDoc(bookingId)).toMatchObject({
-          status: "COMPLETED",
-          version: 1,
-        });
+        expect(await bookingDoc(bookingId)).toMatchObject({ status: "COMPLETED", version: 1 });
         expect(await usedOf(membershipId)).toBe(3);
         await expectExactlyOneReview(bookingId);
         expect(await reopenEventsOf(bookingId)).toBe(0);
@@ -645,10 +494,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         expect(reviewResult.response.status).toBe(201);
         expect(correction.status).toBe(409);
         expect(codeOf(correction)).toBe("COMPLETION_RECONCILIATION_REQUIRED");
-        expect(await bookingDoc(bookingId)).toMatchObject({
-          status: "COMPLETED",
-          version: 1,
-        });
+        expect(await bookingDoc(bookingId)).toMatchObject({ status: "COMPLETED", version: 1 });
         expect(await usedOf(membershipId)).toBe(3);
         await expectExactlyOneReview(bookingId);
         expect(await reopenEventsOf(bookingId)).toBe(0);
@@ -674,10 +520,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         expect(correctionResult.response.status).toBe(200);
         expect(review.status).toBe(409);
         expect(codeOf(review)).toBe("BOOKING_NOT_COMPLETED");
-        expect(await bookingDoc(bookingId)).toMatchObject({
-          status: "BOOKED",
-          version: 2,
-        });
+        expect(await bookingDoc(bookingId)).toMatchObject({ status: "BOOKED", version: 2 });
         expect(await usedOf(membershipId)).toBe(2);
         expect(await reviewsOf(bookingId)).toBe(0);
         expect(await reviewEventsOf(bookingId)).toBe(0);
@@ -694,21 +537,15 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         for (let round = 0; round < ROUNDS; round += 1) {
           const { membershipId, bookingId } = await completedBooking(who);
           // Đổi instance mỗi vòng để không bên nào luôn được đi trước.
-          const [reviewApp, reopenApp] =
-            round % 2 === 0 ? [app, second] : [second, app];
+          const [reviewApp, reopenApp] = round % 2 === 0 ? [app, second] : [second, app];
 
-          const [review, correction] = await Promise.all([
-            submit(reviewApp, who.me, bookingId),
-            reopen(reopenApp, who.admin, bookingId),
-          ]);
+          const [review, correction] = await Promise.all([submit(reviewApp, who.me, bookingId), reopen(reopenApp, who.admin, bookingId)]);
 
           const booking = await bookingDoc(bookingId);
           if (review.status === 201) {
             reviewWins += 1;
             expect(correction.status).toBe(409);
-            expect(codeOf(correction)).toBe(
-              "COMPLETION_RECONCILIATION_REQUIRED",
-            );
+            expect(codeOf(correction)).toBe("COMPLETION_RECONCILIATION_REQUIRED");
             expect(booking).toMatchObject({ status: "COMPLETED", version: 1 });
             expect(await usedOf(membershipId)).toBe(3);
             await expectExactlyOneReview(bookingId);
@@ -730,14 +567,7 @@ describe("US-65 bước 4: đánh giá trùng qua hai instance và cạnh tranh 
         const orphan = await db()
           .collection("trainer_reviews")
           .aggregate([
-            {
-              $lookup: {
-                from: "pt_bookings",
-                localField: "booking_id",
-                foreignField: "_id",
-                as: "booking",
-              },
-            },
+            { $lookup: { from: "pt_bookings", localField: "booking_id", foreignField: "_id", as: "booking" } },
             { $match: { "booking.status": { $ne: "COMPLETED" } } },
           ])
           .toArray();

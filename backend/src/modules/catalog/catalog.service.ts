@@ -17,11 +17,7 @@ export class CatalogService {
   // GET /api/catalog/plans
   async list(query: CatalogPlanQueryDto): Promise<PublicPlanPage> {
     // US-13-TC06: minPrice > maxPrice → 400. So bằng BigInt vì so chuỗi sẽ sai ("9" > "10").
-    if (
-      query.minPrice !== undefined &&
-      query.maxPrice !== undefined &&
-      BigInt(query.minPrice) > BigInt(query.maxPrice)
-    ) {
+    if (query.minPrice !== undefined && query.maxPrice !== undefined && BigInt(query.minPrice) > BigInt(query.maxPrice)) {
       invalidField("minPrice", "minPrice không được lớn hơn maxPrice");
     }
     // US-13-TC05: q bỏ khoảng trắng đầu/cuối; q rỗng thì không lọc theo từ khóa.
@@ -53,22 +49,10 @@ export class CatalogService {
   // GET /api/catalog/plans/:id
   async detail(id: string): Promise<PublicPlanDto> {
     // US-13-TC02: id sai định dạng là dữ liệu sai → 400.
-    if (!OBJECT_ID.test(id))
-      throw new ApplicationError(
-        400,
-        "VALIDATION_ERROR",
-        "Mã gói không hợp lệ",
-      );
-    const plan = await this.readPlans(() =>
-      this.repository.findOne(new Types.ObjectId(id), "ACTIVE"),
-    );
+    if (!OBJECT_ID.test(id)) throw new ApplicationError(400, "VALIDATION_ERROR", "Mã gói không hợp lệ");
+    const plan = await this.readPlans(() => this.repository.findOne(new Types.ObjectId(id), "ACTIVE"));
     // US-13-TC02, TC09: gói INACTIVE và gói không tồn tại trả cùng một lỗi, không lộ gói đó có hay không.
-    if (!plan)
-      throw new ApplicationError(
-        404,
-        "PLAN_NOT_FOUND",
-        "Dịch vụ không còn khả dụng",
-      );
+    if (!plan) throw new ApplicationError(404, "PLAN_NOT_FOUND", "Dịch vụ không còn khả dụng");
     return toPublicPlan(plan);
   }
 
@@ -79,11 +63,7 @@ export class CatalogService {
       return await read();
     } catch (error) {
       if (error instanceof ApplicationError) throw error;
-      throw new ApplicationError(
-        503,
-        "SERVICE_UNAVAILABLE",
-        "Danh mục dịch vụ tạm thời không tải được, vui lòng thử lại",
-      );
+      throw new ApplicationError(503, "SERVICE_UNAVAILABLE", "Danh mục dịch vụ tạm thời không tải được, vui lòng thử lại");
     }
   }
 }

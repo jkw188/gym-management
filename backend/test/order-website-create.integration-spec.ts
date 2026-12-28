@@ -85,10 +85,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       .overrideProvider(ServerClock)
       .useValue(clock)
       .compile();
-    const instance = module.createNestApplication({
-      logger: false,
-      bodyParser: false,
-    });
+    const instance = module.createNestApplication({ logger: false, bodyParser: false });
     configureHttp(instance);
     await instance.init();
     return instance;
@@ -97,11 +94,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
   beforeAll(async () => {
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -120,9 +113,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
     });
     app = await createApp();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     await ensureFinancialIntegrity(connection);
     await ensureOrdersIntegrity(connection);
   }, 600000);
@@ -131,29 +122,20 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
     now = NOW;
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await db().collections()) {
-      if (!["roles", "security_state"].includes(collection.collectionName))
-        await collection.deleteMany({});
+      if (!["roles", "security_state"].includes(collection.collectionName)) await collection.deleteMany({});
     }
     await db()
       .collection<{ _id: string; revision: Long }>("security_state")
-      .updateOne(
-        { _id: ACCOUNT_ADMINISTRATION },
-        { $setOnInsert: { revision: Long.ZERO } },
-        { upsert: true },
-      );
+      .updateOne({ _id: ACCOUNT_ADMINISTRATION }, { $setOnInsert: { revision: Long.ZERO } }, { upsert: true });
     await ensureRetailCatalogIntegrity(connection);
     admin = await userOf("ADMIN");
     staff = await userOf("STAFF");
   });
 
   afterEach(async () => {
-    await db()
-      .admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     jest.restoreAllMocks();
   });
 
@@ -178,13 +160,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
     return { accountId: String(created.id), phone };
   }
   async function loginAs(phone: string) {
-    return (
-      await http()
-        .post("/api/auth/login")
-        .set("Origin", origin)
-        .send({ phone, password })
-        .expect(200)
-    ).body.accessToken as string;
+    return (await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200)).body.accessToken as string;
   }
   async function userOf(role: Role): Promise<Actor> {
     const created = await account(role);
@@ -215,64 +191,25 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
   }
 
   // ---------- Sản phẩm (API Admin US-34) và tồn (phiếu nhập US-37) ----------
-  const send = (
-    method: "post" | "patch",
-    path: string,
-    body: object,
-    actor: Actor,
-  ) =>
-    http()
-      [method](`/api${path}`)
-      .set("Authorization", `Bearer ${actor.token}`)
-      .set("Idempotency-Key", randomUUID())
-      .send(body);
-  async function product(
-    options: { price?: string; stock?: number; categoryId?: string } = {},
-  ): Promise<Product> {
+  const send = (method: "post" | "patch", path: string, body: object, actor: Actor) =>
+    http()[method](`/api${path}`).set("Authorization", `Bearer ${actor.token}`).set("Idempotency-Key", randomUUID()).send(body);
+  async function product(options: { price?: string; stock?: number; categoryId?: string } = {}): Promise<Product> {
     const n = ++sequence;
     const categoryId =
-      options.categoryId ??
-      ((
-        await send(
-          "post",
-          "/admin/categories",
-          { name: `Danh mục US41 ${n}`, status: "ACTIVE" },
-          admin,
-        ).expect(201)
-      ).body.id as string);
+      options.categoryId ?? ((await send("post", "/admin/categories", { name: `Danh mục US41 ${n}`, status: "ACTIVE" }, admin).expect(201)).body.id as string);
     const sku = `US41_${n}`,
       name = `Sản phẩm US41 ${n}`;
-    const id = (
-      await send(
-        "post",
-        "/admin/products",
-        {
-          categoryId,
-          sku,
-          name,
-          price: options.price ?? "25000",
-          status: "ACTIVE",
-        },
-        admin,
-      ).expect(201)
-    ).body.id as string;
+    const id = (await send("post", "/admin/products", { categoryId, sku, name, price: options.price ?? "25000", status: "ACTIVE" }, admin).expect(201)).body
+      .id as string;
     const stock = options.stock ?? 10;
     if (stock > 0) {
       const receipt = await send(
         "post",
         "/stock-receipts",
-        {
-          reason: "Nhập hàng kiểm thử US41, không phải hàng thật",
-          items: [{ productId: id, quantity: stock, unitCost: "1000" }],
-        },
+        { reason: "Nhập hàng kiểm thử US41, không phải hàng thật", items: [{ productId: id, quantity: stock, unitCost: "1000" }] },
         staff,
       ).expect(201);
-      await send(
-        "post",
-        `/stock-receipts/${receipt.body.id}/post`,
-        { version: 0 },
-        staff,
-      ).expect(200);
+      await send("post", `/stock-receipts/${receipt.body.id}/post`, { version: 0 }, staff).expect(200);
     }
     return { id, categoryId, sku, name };
   }
@@ -286,22 +223,12 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
     );
   }
   async function patchProduct(productId: string, body: object) {
-    await send(
-      "patch",
-      `/admin/products/${productId}`,
-      { version: await productVersion(productId), ...body },
-      admin,
-    ).expect(200);
+    await send("patch", `/admin/products/${productId}`, { version: await productVersion(productId), ...body }, admin).expect(200);
   }
 
   // ---------- Giỏ (API US-40) ----------
   async function cartVersion(me: Member) {
-    return (
-      await http()
-        .get("/api/me/cart")
-        .set("Authorization", `Bearer ${me.token}`)
-        .expect(200)
-    ).body.version as number;
+    return (await http().get("/api/me/cart").set("Authorization", `Bearer ${me.token}`).expect(200)).body.version as number;
   }
   async function addToCart(me: Member, productId: string, quantity: number) {
     const version = await cartVersion(me);
@@ -317,44 +244,26 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
   async function cartRows(memberId: ObjectId) {
     const lines = await db()
       .collection("carts")
-      .find(
-        { member_id: memberId },
-        { projection: { _id: 0, product_id: 1, quantity: 1 } },
-      )
+      .find({ member_id: memberId }, { projection: { _id: 0, product_id: 1, quantity: 1 } })
       .sort({ product_id: 1 })
       .toArray();
-    const state = await db()
-      .collection("cart_states")
-      .findOne({ _id: memberId });
-    return {
-      lines: lines.map((line) => `${line.product_id}:${line.quantity}`),
-      version: state ? Number(state.version) : null,
-    };
+    const state = await db().collection("cart_states").findOne({ _id: memberId });
+    return { lines: lines.map((line) => `${line.product_id}:${line.quantity}`), version: state ? Number(state.version) : null };
   }
 
   // ---------- Gọi API đặt đơn ----------
   const previewCall = (actor: Actor | null, body: object) => {
     const call = http().post("/api/me/orders/preview");
-    return (
-      actor ? call.set("Authorization", `Bearer ${actor.token}`) : call
-    ).send(body);
+    return (actor ? call.set("Authorization", `Bearer ${actor.token}`) : call).send(body);
   };
-  const createCall = (
-    actor: Actor | null,
-    body: object,
-    key: string | null = randomUUID(),
-  ) => {
+  const createCall = (actor: Actor | null, body: object, key: string | null = randomUUID()) => {
     let call = http().post("/api/me/orders");
     if (actor) call = call.set("Authorization", `Bearer ${actor.token}`);
     if (key !== null) call = call.set("Idempotency-Key", key);
     return call.send(body);
   };
   async function preview(me: Member, version?: number) {
-    return (
-      await previewCall(me, {
-        cartVersion: version ?? (await cartVersion(me)),
-      }).expect(200)
-    ).body as {
+    return (await previewCall(me, { cartVersion: version ?? (await cartVersion(me)) }).expect(200)).body as {
       items: unknown[];
       total: string;
       quoteToken: string;
@@ -364,59 +273,33 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
     };
   }
   // Body tạo đơn hợp lệ từ một lần preview.
-  function orderBody(
-    version: number,
-    quoteToken: string,
-    overrides: Record<string, unknown> = {},
-  ) {
-    return {
-      cartVersion: version,
-      quoteToken,
-      recipientName: "Nguyễn Văn Nhận",
-      recipientPhone: "0901234567",
-      preferredPaymentMethod: "CASH",
-      ...overrides,
-    };
+  function orderBody(version: number, quoteToken: string, overrides: Record<string, unknown> = {}) {
+    return { cartVersion: version, quoteToken, recipientName: "Nguyễn Văn Nhận", recipientPhone: "0901234567", preferredPaymentMethod: "CASH", ...overrides };
   }
   // Giỏ có sẵn các dòng và một quote hợp lệ.
   async function readyCart(me: Member, lines: Array<[Product, number]>) {
     let version = await cartVersion(me);
-    for (const [item, quantity] of lines)
-      version = await addToCart(me, item.id, quantity);
+    for (const [item, quantity] of lines) version = await addToCart(me, item.id, quantity);
     const quote = await preview(me, version);
     return { version, quote, body: orderBody(version, quote.quoteToken) };
   }
 
   async function snapshot() {
     const rows: Record<string, unknown[]> = {};
-    for (const name of WRITTEN)
-      rows[name] = await db()
-        .collection(name)
-        .find()
-        .sort({ _id: 1 })
-        .toArray();
+    for (const name of WRITTEN) rows[name] = await db().collection(name).find().sort({ _id: 1 }).toArray();
     return rows;
   }
-  function expectError(
-    response: request.Response,
-    status: number,
-    code?: string,
-  ) {
+  function expectError(response: request.Response, status: number, code?: string) {
     expect(response.status).toBe(status);
     if (code) expect(response.body.error?.code).toBe(code);
   }
-  const count = (name: string, filter: object = {}) =>
-    db().collection(name).countDocuments(filter);
+  const count = (name: string, filter: object = {}) => db().collection(name).countDocuments(filter);
 
   // ---------- JWT tự ký để giả quote (chỉ dùng crypto của Node) ----------
-  const b64 = (value: object) =>
-    Buffer.from(JSON.stringify(value)).toString("base64url");
+  const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   function decode(token: string) {
     const [header, payload] = token.split(".");
-    return {
-      header: JSON.parse(Buffer.from(header, "base64url").toString()),
-      payload: JSON.parse(Buffer.from(payload, "base64url").toString()),
-    };
+    return { header: JSON.parse(Buffer.from(header, "base64url").toString()), payload: JSON.parse(Buffer.from(payload, "base64url").toString()) };
   }
   function sign(header: object, payload: object, secret: string) {
     const head = `${b64(header)}.${b64(payload)}`;
@@ -430,16 +313,9 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       .command({
         configureFailPoint: "failCommand",
         mode: "alwaysOn",
-        data: {
-          failCommands: [command],
-          errorCode: 8,
-          namespace: `${db().databaseName}.${collection}`,
-        },
+        data: { failCommands: [command], errorCode: 8, namespace: `${db().databaseName}.${collection}` },
       });
-    const probe =
-      command === "insert"
-        ? db().collection(collection).insertOne({ probe: true })
-        : db().collection(collection).deleteMany({ probe: true });
+    const probe = command === "insert" ? db().collection(collection).insertOne({ probe: true }) : db().collection(collection).deleteMany({ probe: true });
     await expect(probe).rejects.toMatchObject({ code: 8 });
     // Đối chứng: collection khác vẫn ghi/xóa bình thường, tức lỗi giả chỉ nhắm đúng collection cần thử.
     const control = db().collection("zz_failpoint_control");
@@ -464,9 +340,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       expect(quote.items).toHaveLength(2);
       expect(quote.total).toBe("60000");
       expect(typeof quote.quoteToken).toBe("string");
-      expect(quote.quoteExpiresAt).toBe(
-        new Date(Date.parse(NOW) + 10 * 60 * 1000).toISOString(),
-      );
+      expect(quote.quoteExpiresAt).toBe(new Date(Date.parse(NOW) + 10 * 60 * 1000).toISOString());
       expect(JSON.stringify(quote.pickupLocation)).toContain(PICKUP);
       expect(typeof quote.asOf).toBe("string");
       expect(await snapshot()).toEqual(before);
@@ -488,9 +362,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
         transactionStatus: "PENDING",
         total: "60000",
         reservationState: "HELD",
-        reservationExpiresAt: new Date(
-          Date.parse(NOW) + 24 * HOUR,
-        ).toISOString(),
+        reservationExpiresAt: new Date(Date.parse(NOW) + 24 * HOUR).toISOString(),
         cartVersion: version + 1,
       });
       expect(response.body.code).toBe(`ORD-${response.body.id}`);
@@ -507,21 +379,13 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
         [a, 2],
         [b, 1],
       ]);
-      const inventoryBefore = await db()
-        .collection("inventory")
-        .find()
-        .toArray();
+      const inventoryBefore = await db().collection("inventory").find().toArray();
 
       const created = (await createCall(me, body).expect(201)).body;
       const orderId = new ObjectId(created.id as string);
 
       const order = await db().collection("orders").findOne({ _id: orderId });
-      expect(order).toMatchObject({
-        channel: "WEBSITE",
-        status: "PENDING",
-        reservation_state: "HELD",
-        preferred_payment_method: "CASH",
-      });
+      expect(order).toMatchObject({ channel: "WEBSITE", status: "PENDING", reservation_state: "HELD", preferred_payment_method: "CASH" });
       expect(String(order!.member_id)).toBe(String(me.memberId));
       expect(String(order!.created_by)).toBe(me.accountId);
       const transaction = await db()
@@ -537,9 +401,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
         [a, 2],
         [b, 1],
       ] as Array<[Product, number]>) {
-        const old = inventoryBefore.find(
-          (row) => String(row.product_id) === item.id,
-        )!;
+        const old = inventoryBefore.find((row) => String(row.product_id) === item.id)!;
         const balance = await db()
           .collection("inventory")
           .findOne({ product_id: new ObjectId(item.id) });
@@ -557,22 +419,9 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
         expect(movements[0].event_key).toBe(`ORDER_RESERVE:${line!._id}`);
       }
 
-      expect(await cartRows(me.memberId)).toEqual({
-        lines: [],
-        version: version + 1,
-      });
-      expect(
-        await count("order_events", {
-          order_id: orderId,
-          action: "CREATED",
-          event_key: `ORDER_CREATED:${orderId}`,
-        }),
-      ).toBe(1);
-      expect(
-        await count("operation_requests", {
-          operation: "ORDER_CREATE_WEBSITE",
-        }),
-      ).toBe(1);
+      expect(await cartRows(me.memberId)).toEqual({ lines: [], version: version + 1 });
+      expect(await count("order_events", { order_id: orderId, action: "CREATED", event_key: `ORDER_CREATED:${orderId}` })).toBe(1);
+      expect(await count("operation_requests", { operation: "ORDER_CREATE_WEBSITE" })).toBe(1);
     });
   });
 
@@ -580,20 +429,10 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
   describe("US-41-TC01: GET /api/me/cart nối canCheckout S06", () => {
     it("US-41-TC01: giỏ hợp lệ → canCheckout true; giỏ trống → false", async () => {
       const me = await member();
-      const empty = (
-        await http()
-          .get("/api/me/cart")
-          .set("Authorization", `Bearer ${me.token}`)
-          .expect(200)
-      ).body;
+      const empty = (await http().get("/api/me/cart").set("Authorization", `Bearer ${me.token}`).expect(200)).body;
       expect(empty).toMatchObject({ readyForOrder: false, canCheckout: false });
       await addToCart(me, (await product()).id, 1);
-      const ready = (
-        await http()
-          .get("/api/me/cart")
-          .set("Authorization", `Bearer ${me.token}`)
-          .expect(200)
-      ).body;
+      const ready = (await http().get("/api/me/cart").set("Authorization", `Bearer ${me.token}`).expect(200)).body;
       expect(ready).toMatchObject({ readyForOrder: true, canCheckout: true });
     });
 
@@ -602,12 +441,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const item = await product();
       await addToCart(me, item.id, 1);
       await patchProduct(item.id, { status: "INACTIVE" });
-      const cart = (
-        await http()
-          .get("/api/me/cart")
-          .set("Authorization", `Bearer ${me.token}`)
-          .expect(200)
-      ).body;
+      const cart = (await http().get("/api/me/cart").set("Authorization", `Bearer ${me.token}`).expect(200)).body;
       expect(cart).toMatchObject({ readyForOrder: false, canCheckout: false });
     });
   });
@@ -618,32 +452,21 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       expectError(await createCall(null, orderBody(0, "x")), 401);
     });
 
-    it.each(["STAFF", "ADMIN", "TRAINER"] as Role[])(
-      "US-41-TC02: %s gọi route Member → 403, không có đơn",
-      async (role) => {
-        const actor = await userOf(role);
-        expectError(await previewCall(actor, { cartVersion: 0 }), 403);
-        expectError(await createCall(actor, orderBody(0, "x")), 403);
-        expect(await count("orders")).toBe(0);
-      },
-    );
+    it.each(["STAFF", "ADMIN", "TRAINER"] as Role[])("US-41-TC02: %s gọi route Member → 403, không có đơn", async (role) => {
+      const actor = await userOf(role);
+      expectError(await previewCall(actor, { cartVersion: 0 }), 403);
+      expectError(await createCall(actor, orderBody(0, "x")), 403);
+      expect(await count("orders")).toBe(0);
+    });
 
     it("US-41-TC02: account MEMBER chưa liên kết hồ sơ → preview 409 MEMBER_PROFILE_REQUIRED", async () => {
       const me = await member(false);
-      expectError(
-        await previewCall(me, { cartVersion: 0 }),
-        409,
-        "MEMBER_PROFILE_REQUIRED",
-      );
+      expectError(await previewCall(me, { cartVersion: 0 }), 409, "MEMBER_PROFILE_REQUIRED");
     });
 
     it("US-41-TC02: giỏ trống → preview 409 CART_EMPTY", async () => {
       const me = await member();
-      expectError(
-        await previewCall(me, { cartVersion: await cartVersion(me) }),
-        409,
-        "CART_EMPTY",
-      );
+      expectError(await previewCall(me, { cartVersion: await cartVersion(me) }), 409, "CART_EMPTY");
     });
 
     it.each([
@@ -653,28 +476,19 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       ["status", { status: "SETTLED" }],
       ["items", { items: [] }],
       ["accountId", { accountId: new ObjectId().toHexString() }],
-    ])(
-      "US-41-TC02: create gửi kèm field ngoài allowlist (%s) → 400, không có đơn, giỏ giữ nguyên",
-      async (_field, extra) => {
-        const me = await member();
-        const { body } = await readyCart(me, [[await product(), 1]]);
-        const cart = await cartRows(me.memberId);
-        expectError(await createCall(me, { ...body, ...extra }), 400);
-        expect(await count("orders")).toBe(0);
-        expect(await cartRows(me.memberId)).toEqual(cart);
-      },
-    );
+    ])("US-41-TC02: create gửi kèm field ngoài allowlist (%s) → 400, không có đơn, giỏ giữ nguyên", async (_field, extra) => {
+      const me = await member();
+      const { body } = await readyCart(me, [[await product(), 1]]);
+      const cart = await cartRows(me.memberId);
+      expectError(await createCall(me, { ...body, ...extra }), 400);
+      expect(await count("orders")).toBe(0);
+      expect(await cartRows(me.memberId)).toEqual(cart);
+    });
 
     it("US-41-TC02: preview gửi kèm memberId → 400", async () => {
       const me = await member();
       await addToCart(me, (await product()).id, 1);
-      expectError(
-        await previewCall(me, {
-          cartVersion: await cartVersion(me),
-          memberId: new ObjectId().toHexString(),
-        }),
-        400,
-      );
+      expectError(await previewCall(me, { cartVersion: await cartVersion(me), memberId: new ObjectId().toHexString() }), 400);
     });
 
     it.each([
@@ -687,15 +501,12 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       ["thiếu preferredPaymentMethod", { preferredPaymentMethod: undefined }],
       ["cartVersion là chuỗi", { cartVersion: "1" }],
       ["thiếu quoteToken", { quoteToken: undefined }],
-    ])(
-      "US-41-TC02: create với %s → 400, không có đơn",
-      async (_case, override) => {
-        const me = await member();
-        const { body } = await readyCart(me, [[await product(), 1]]);
-        expectError(await createCall(me, { ...body, ...override }), 400);
-        expect(await count("orders")).toBe(0);
-      },
-    );
+    ])("US-41-TC02: create với %s → 400, không có đơn", async (_case, override) => {
+      const me = await member();
+      const { body } = await readyCart(me, [[await product(), 1]]);
+      expectError(await createCall(me, { ...body, ...override }), 400);
+      expect(await count("orders")).toBe(0);
+    });
 
     it("US-41-TC02: thiếu Idempotency-Key hoặc key không phải UUID v4 → 400", async () => {
       const me = await member();
@@ -708,18 +519,9 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
     it("US-41-TC02: recipientName 2 ký tự sau trim và 120 ký tự là hợp lệ; lưu bản đã trim, không sửa hồ sơ Member", async () => {
       const me = await member();
       const first = await readyCart(me, [[await product(), 1]]);
-      const short = (
-        await createCall(me, { ...first.body, recipientName: "  An  " }).expect(
-          201,
-        )
-      ).body;
+      const short = (await createCall(me, { ...first.body, recipientName: "  An  " }).expect(201)).body;
       const second = await readyCart(me, [[await product(), 1]]);
-      const long = (
-        await createCall(me, {
-          ...second.body,
-          recipientName: "B".repeat(120),
-        }).expect(201)
-      ).body;
+      const long = (await createCall(me, { ...second.body, recipientName: "B".repeat(120) }).expect(201)).body;
 
       expect(
         (
@@ -735,10 +537,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
             .findOne({ _id: new ObjectId(long.id as string) })
         )?.recipient_name,
       ).toBe("B".repeat(120));
-      expect(
-        (await db().collection("members").findOne({ _id: me.memberId }))
-          ?.full_name,
-      ).toBe("Hội viên US41");
+      expect((await db().collection("members").findOne({ _id: me.memberId }))?.full_name).toBe("Hội viên US41");
     });
   });
 
@@ -751,34 +550,13 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const { header, payload: claims } = decode(quote.quoteToken);
 
       expect(header.alg).toBe("HS256");
-      expect(
-        createHmac("sha256", process.env.RETAIL_QUOTE_SECRET!)
-          .update(`${head}.${payload}`)
-          .digest("base64url"),
-      ).toBe(signature);
-      expect(
-        createHmac("sha256", process.env.JWT_ACCESS_SECRET!)
-          .update(`${head}.${payload}`)
-          .digest("base64url"),
-      ).not.toBe(signature);
+      expect(createHmac("sha256", process.env.RETAIL_QUOTE_SECRET!).update(`${head}.${payload}`).digest("base64url")).toBe(signature);
+      expect(createHmac("sha256", process.env.JWT_ACCESS_SECRET!).update(`${head}.${payload}`).digest("base64url")).not.toBe(signature);
       expect([claims.aud].flat()).toContain("retail-order-quote");
       expect(claims.purpose).toBe("RETAIL_QUOTE_V1");
       expect(claims.exp * 1000).toBe(Date.parse(quote.quoteExpiresAt));
-      expect(claims).toMatchObject({
-        actorId: me.accountId,
-        memberId: String(me.memberId),
-        channel: "WEBSITE",
-        cartVersion: version,
-        total: "50000",
-      });
-      expect(claims.items).toEqual([
-        {
-          productId: a.id,
-          quantity: 2,
-          productVersion: await productVersion(a.id),
-          unitPrice: "25000",
-        },
-      ]);
+      expect(claims).toMatchObject({ actorId: me.accountId, memberId: String(me.memberId), channel: "WEBSITE", cartVersion: version, total: "50000" });
+      expect(claims.items).toEqual([{ productId: a.id, quantity: 2, productVersion: await productVersion(a.id), unitPrice: "25000" }]);
       const text = JSON.stringify(claims);
       expect(text).not.toContain(me.phone);
       expect(text).not.toContain("Hội viên US41");
@@ -787,10 +565,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
     it("US-41-TC03: quoteToken không dùng được làm access token → 401", async () => {
       const me = await member();
       const { quote } = await readyCart(me, [[await product(), 1]]);
-      await http()
-        .get("/api/me/cart")
-        .set("Authorization", `Bearer ${quote.quoteToken}`)
-        .expect(401);
+      await http().get("/api/me/cart").set("Authorization", `Bearer ${quote.quoteToken}`).expect(401);
     });
 
     it("US-41-TC03: quote giả, ký bằng secret khác, sai purpose hoặc alg none → 400; DB không đổi", async () => {
@@ -802,20 +577,11 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
         "forged",
         sign(header, payload, process.env.JWT_ACCESS_SECRET!),
         sign(header, payload, randomBytes(32).toString("base64url")),
-        sign(
-          header,
-          { ...payload, purpose: "ACCESS" },
-          process.env.RETAIL_QUOTE_SECRET!,
-        ),
-        sign(
-          header,
-          { ...payload, aud: "gym-access" },
-          process.env.RETAIL_QUOTE_SECRET!,
-        ),
+        sign(header, { ...payload, purpose: "ACCESS" }, process.env.RETAIL_QUOTE_SECRET!),
+        sign(header, { ...payload, aud: "gym-access" }, process.env.RETAIL_QUOTE_SECRET!),
         `${b64({ alg: "none", typ: "JWT" })}.${b64(payload)}.`,
       ];
-      for (const quoteToken of forged)
-        expectError(await createCall(me, { ...body, quoteToken }), 400);
+      for (const quoteToken of forged) expectError(await createCall(me, { ...body, quoteToken }), 400);
       expect(await snapshot()).toEqual(before);
     });
 
@@ -826,10 +592,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const { quote } = await readyCart(owner, [[item, 1]]);
       const otherVersion = await addToCart(other, item.id, 1);
       const before = await snapshot();
-      expectError(
-        await createCall(other, orderBody(otherVersion, quote.quoteToken)),
-        403,
-      );
+      expectError(await createCall(other, orderBody(otherVersion, quote.quoteToken)), 403);
       expect(await snapshot()).toEqual(before);
     });
 
@@ -875,11 +638,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const me = await member();
       const { body } = await readyCart(me, [[await product(), 1]]);
       const newVersion = await addToCart(me, (await product()).id, 1);
-      expectError(
-        await createCall(me, { ...body, cartVersion: newVersion }),
-        409,
-        "QUOTE_STALE",
-      );
+      expectError(await createCall(me, { ...body, cartVersion: newVersion }), 409, "QUOTE_STALE");
       expect(await count("orders")).toBe(0);
     });
   });
@@ -890,23 +649,14 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const item = await product();
       await addToCart(me, item.id, 1);
       await patchProduct(item.id, { status: "INACTIVE" });
-      expectError(
-        await previewCall(me, { cartVersion: await cartVersion(me) }),
-        409,
-        "PRODUCT_UNAVAILABLE",
-      );
+      expectError(await previewCall(me, { cartVersion: await cartVersion(me) }), 409, "PRODUCT_UNAVAILABLE");
     });
 
     it("US-41-TC04: danh mục ngừng sau preview → create 409 PRODUCT_UNAVAILABLE, không đơn, không giữ tồn, giỏ còn", async () => {
       const me = await member();
       const item = await product();
       const { body } = await readyCart(me, [[item, 1]]);
-      await send(
-        "patch",
-        `/admin/categories/${item.categoryId}`,
-        { version: 0, status: "INACTIVE" },
-        admin,
-      ).expect(200);
+      await send("patch", `/admin/categories/${item.categoryId}`, { version: 0, status: "INACTIVE" }, admin).expect(200);
       const before = await snapshot();
       expectError(await createCall(me, body), 409, "PRODUCT_UNAVAILABLE");
       expect(await snapshot()).toEqual(before);
@@ -923,11 +673,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
 
       expectError(await createCall(me, mine.body), 409, "INSUFFICIENT_STOCK");
       expect(await snapshot()).toEqual(before);
-      expectError(
-        await previewCall(me, { cartVersion: mine.version }),
-        409,
-        "INSUFFICIENT_STOCK",
-      );
+      expectError(await previewCall(me, { cartVersion: mine.version }), 409, "INSUFFICIENT_STOCK");
     });
 
     it("US-41-TC04: dòng giỏ đã lưu có quantity 1000 → preview 409 CART_LIMIT_EXCEEDED, không cấp quote", async () => {
@@ -936,10 +682,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const version = await addToCart(me, item.id, 1);
       await db()
         .collection("carts")
-        .updateOne(
-          { member_id: me.memberId, product_id: new ObjectId(item.id) },
-          { $set: { quantity: 1000 } },
-        );
+        .updateOne({ member_id: me.memberId, product_id: new ObjectId(item.id) }, { $set: { quantity: 1000 } });
       const response = await previewCall(me, { cartVersion: version });
       expectError(response, 409, "CART_LIMIT_EXCEEDED");
       expect(response.body.quoteToken).toBeUndefined();
@@ -952,11 +695,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       await addToCart(me, expensive.id, 1);
       const version = await addToCart(me, cheap.id, 1);
       await patchProduct(expensive.id, { price: "999999999999" });
-      expectError(
-        await previewCall(me, { cartVersion: version }),
-        409,
-        "AMOUNT_LIMIT_EXCEEDED",
-      );
+      expectError(await previewCall(me, { cartVersion: version }), 409, "AMOUNT_LIMIT_EXCEEDED");
     });
 
     it("US-41-TC04: thiếu cấu hình PICKUP_LOCATION → preview 503, không điền địa chỉ giả, không ghi DB", async () => {
@@ -993,20 +732,11 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const writer = app.get(InventoryWriter);
       const original = writer.apply.bind(writer);
       let calls = 0;
-      jest
-        .spyOn(writer, "apply")
-        .mockImplementation(
-          async (...args: Parameters<InventoryWriter["apply"]>) => {
-            const result = await original(...args);
-            if (++calls === 2)
-              throw new ApplicationError(
-                503,
-                "TEST_FAILURE",
-                "Lỗi giả ở dòng 2",
-              );
-            return result;
-          },
-        );
+      jest.spyOn(writer, "apply").mockImplementation(async (...args: Parameters<InventoryWriter["apply"]>) => {
+        const result = await original(...args);
+        if (++calls === 2) throw new ApplicationError(503, "TEST_FAILURE", "Lỗi giả ở dòng 2");
+        return result;
+      });
       const before = await snapshot(),
         key = randomUUID();
 
@@ -1042,11 +772,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const failed = await createCall(me, body);
       expect(failed.status).toBeGreaterThanOrEqual(500);
       expect(await snapshot()).toEqual(before);
-      expect(
-        await count("operation_requests", {
-          operation: "ORDER_CREATE_WEBSITE",
-        }),
-      ).toBe(0);
+      expect(await count("operation_requests", { operation: "ORDER_CREATE_WEBSITE" })).toBe(0);
     });
   });
 
@@ -1062,27 +788,15 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
         .find({ event_key: `ORDER_CREATED:${created.id}` })
         .toArray();
       expect(notifications).toHaveLength(1);
-      expect(
-        await count("notification_recipients", {
-          account_id: new ObjectId(me.accountId),
-        }),
-      ).toBe(1);
-      expect(
-        await count("notification_recipients", {
-          account_id: new ObjectId(staff.accountId),
-        }),
-      ).toBe(0);
+      expect(await count("notification_recipients", { account_id: new ObjectId(me.accountId) })).toBe(1);
+      expect(await count("notification_recipients", { account_id: new ObjectId(staff.accountId) })).toBe(0);
       expect(JSON.stringify(notifications[0])).not.toContain(body.quoteToken);
     });
 
     it("US-41-TC05: ghi outbox thông báo thất bại → rollback cả đơn, tồn, giỏ và key", async () => {
       const me = await member();
       const { body } = await readyCart(me, [[await product(), 1]]);
-      jest
-        .spyOn(app.get(NotificationsRepository), "insertOutbox")
-        .mockRejectedValue(
-          new ApplicationError(503, "TEST_FAILURE", "Lỗi giả khi ghi outbox"),
-        );
+      jest.spyOn(app.get(NotificationsRepository), "insertOutbox").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Lỗi giả khi ghi outbox"));
       const before = await snapshot();
 
       const failed = await createCall(me, body);
@@ -1098,23 +812,11 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const item = await product({ price: "25000" });
       const version = await productVersion(item.id);
       const { body } = await readyCart(me, [[item, 3]]);
-      const created = (
-        await createCall(me, {
-          ...body,
-          recipientName: "  Trần Thị Nhận  ",
-        }).expect(201)
-      ).body;
+      const created = (await createCall(me, { ...body, recipientName: "  Trần Thị Nhận  " }).expect(201)).body;
       const orderId = new ObjectId(created.id as string);
 
-      const line = await db()
-        .collection("order_items")
-        .findOne({ order_id: orderId });
-      expect(line).toMatchObject({
-        sku_snapshot: item.sku,
-        name_snapshot: item.name,
-        quantity: 3,
-        product_version_snapshot: version,
-      });
+      const line = await db().collection("order_items").findOne({ order_id: orderId });
+      expect(line).toMatchObject({ sku_snapshot: item.sku, name_snapshot: item.name, quantity: 3, product_version_snapshot: version });
       expect(line!.unit_price).toBeInstanceOf(Decimal128);
       expect(String(line!.unit_price)).toBe("25000");
       expect(String(line!.line_total)).toBe("75000");
@@ -1130,13 +832,8 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const { body } = await readyCart(me, [[item, 1]]);
       const created = (await createCall(me, body).expect(201)).body;
       const orderId = new ObjectId(created.id as string);
-      const orderBefore = await db()
-        .collection("orders")
-        .findOne({ _id: orderId });
-      const linesBefore = await db()
-        .collection("order_items")
-        .find({ order_id: orderId })
-        .toArray();
+      const orderBefore = await db().collection("orders").findOne({ _id: orderId });
+      const linesBefore = await db().collection("order_items").find({ order_id: orderId }).toArray();
       const transactionBefore = await db()
         .collection("transactions")
         .findOne({ _id: new ObjectId(created.transactionId as string) });
@@ -1144,20 +841,10 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       await patchProduct(item.id, { price: "99000", name: "Tên đã đổi" });
       await db()
         .collection("members")
-        .updateOne(
-          { _id: me.memberId },
-          { $set: { full_name: "Tên hồ sơ mới", phone: "0999999999" } },
-        );
+        .updateOne({ _id: me.memberId }, { $set: { full_name: "Tên hồ sơ mới", phone: "0999999999" } });
 
-      expect(await db().collection("orders").findOne({ _id: orderId })).toEqual(
-        orderBefore,
-      );
-      expect(
-        await db()
-          .collection("order_items")
-          .find({ order_id: orderId })
-          .toArray(),
-      ).toEqual(linesBefore);
+      expect(await db().collection("orders").findOne({ _id: orderId })).toEqual(orderBefore);
+      expect(await db().collection("order_items").find({ order_id: orderId }).toArray()).toEqual(linesBefore);
       expect(
         await db()
           .collection("transactions")
@@ -1175,18 +862,12 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const second = await readyCart(me, [[await product(), 1]]);
       const late = (await createCall(me, second.body).expect(201)).body;
 
-      expect(early.reservationExpiresAt).toBe(
-        new Date(Date.parse(NOW) + 24 * HOUR).toISOString(),
-      );
-      expect(late.reservationExpiresAt).toBe(
-        new Date(Date.parse(NOW) + 29 * HOUR).toISOString(),
-      );
+      expect(early.reservationExpiresAt).toBe(new Date(Date.parse(NOW) + 24 * HOUR).toISOString());
+      expect(late.reservationExpiresAt).toBe(new Date(Date.parse(NOW) + 29 * HOUR).toISOString());
       const order = await db()
         .collection("orders")
         .findOne({ _id: new ObjectId(late.id as string) });
-      expect(
-        order!.reservation_expires_at.getTime() - order!.created_at.getTime(),
-      ).toBe(24 * HOUR);
+      expect(order!.reservation_expires_at.getTime() - order!.created_at.getTime()).toBe(24 * HOUR);
     });
 
     it("US-41-TC08: Staff chuẩn bị lúc hạn − 1ms được; đúng mốc 24 giờ bị chặn 409 RESERVATION_EXPIRED, không gia hạn", async () => {
@@ -1196,27 +877,17 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const second = await readyCart(me, [[await product(), 1]]);
       const atDeadline = (await createCall(me, second.body).expect(201)).body;
       const prepare = (id: string) =>
-        http()
-          .post(`/api/orders/${id}/prepare`)
-          .set("Authorization", `Bearer ${staff.token}`)
-          .set("Idempotency-Key", randomUUID())
-          .send({ version: 0 });
+        http().post(`/api/orders/${id}/prepare`).set("Authorization", `Bearer ${staff.token}`).set("Idempotency-Key", randomUUID()).send({ version: 0 });
 
       now = new Date(Date.parse(NOW) + 24 * HOUR - 1).toISOString();
       await prepare(before.id as string).expect(200);
       now = new Date(Date.parse(NOW) + 24 * HOUR).toISOString();
-      expectError(
-        await prepare(atDeadline.id as string),
-        409,
-        "RESERVATION_EXPIRED",
-      );
+      expectError(await prepare(atDeadline.id as string), 409, "RESERVATION_EXPIRED");
 
       const prepared = await db()
         .collection("orders")
         .findOne({ _id: new ObjectId(before.id as string) });
-      expect(prepared!.reservation_expires_at.toISOString()).toBe(
-        new Date(Date.parse(NOW) + 24 * HOUR).toISOString(),
-      );
+      expect(prepared!.reservation_expires_at.toISOString()).toBe(new Date(Date.parse(NOW) + 24 * HOUR).toISOString());
     });
   });
 
@@ -1229,15 +900,7 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const { body } = await readyCart(me, [[await product(), 1]]);
       const key = randomUUID();
       await createCall(me, body, key).expect(201);
-      expectError(
-        await createCall(
-          me,
-          { ...body, recipientName: "Người nhận khác" },
-          key,
-        ),
-        409,
-        "IDEMPOTENCY_CONFLICT",
-      );
+      expectError(await createCall(me, { ...body, recipientName: "Người nhận khác" }, key), 409, "IDEMPOTENCY_CONFLICT");
       expect(await count("orders")).toBe(1);
     });
 
@@ -1247,15 +910,8 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const key = randomUUID();
       const lost = await createCall(me, body, key).expect(201);
 
-      const lookup = await http()
-        .get(`/api/operations/ORDER_CREATE_WEBSITE/${key}`)
-        .set("Authorization", `Bearer ${me.token}`)
-        .expect(200);
-      expect(lookup.body).toMatchObject({
-        status: "COMMITTED",
-        responseStatus: 201,
-        responseBody: lost.body,
-      });
+      const lookup = await http().get(`/api/operations/ORDER_CREATE_WEBSITE/${key}`).set("Authorization", `Bearer ${me.token}`).expect(200);
+      expect(lookup.body).toMatchObject({ status: "COMMITTED", responseStatus: 201, responseBody: lost.body });
       const replay = await createCall(me, body, key).expect(201);
       expect(replay.body).toEqual(lost.body);
       expect(await count("orders")).toBe(1);
@@ -1268,16 +924,9 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const key = randomUUID();
       await createCall(me, body, key).expect(201);
 
-      const unknown = await http()
-        .get(`/api/operations/ORDER_CREATE_WEBSITE/${randomUUID()}`)
-        .set("Authorization", `Bearer ${me.token}`);
+      const unknown = await http().get(`/api/operations/ORDER_CREATE_WEBSITE/${randomUUID()}`).set("Authorization", `Bearer ${me.token}`);
       expectError(unknown, 404, "OPERATION_UNKNOWN");
-      expectError(
-        await http()
-          .get(`/api/operations/ORDER_CREATE_WEBSITE/${key}`)
-          .set("Authorization", `Bearer ${other.token}`),
-        404,
-      );
+      expectError(await http().get(`/api/operations/ORDER_CREATE_WEBSITE/${key}`).set("Authorization", `Bearer ${other.token}`), 404);
     });
 
     it("US-41-TC14: phiên đã đăng xuất → replay và tra cứu key đều 401, không tạo đơn ngầm", async () => {
@@ -1285,20 +934,10 @@ describe("US-41 bước 2: Member preview và tạo đơn website", () => {
       const { body } = await readyCart(me, [[await product(), 1]]);
       const key = randomUUID();
       await createCall(me, body, key).expect(201);
-      await http()
-        .post("/api/auth/logout")
-        .set("Authorization", `Bearer ${me.token}`)
-        .set("Origin", origin)
-        .send({})
-        .expect(204);
+      await http().post("/api/auth/logout").set("Authorization", `Bearer ${me.token}`).set("Origin", origin).send({}).expect(204);
 
       expectError(await createCall(me, body, key), 401);
-      expectError(
-        await http()
-          .get(`/api/operations/ORDER_CREATE_WEBSITE/${key}`)
-          .set("Authorization", `Bearer ${me.token}`),
-        401,
-      );
+      expectError(await http().get(`/api/operations/ORDER_CREATE_WEBSITE/${key}`).set("Authorization", `Bearer ${me.token}`), 401);
       expect(await count("orders")).toBe(1);
     });
   });

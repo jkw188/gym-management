@@ -20,14 +20,7 @@ export function StockIssuesPage() {
     [status, setStatus] = useState(""),
     [fromDate, setFromDate] = useState(""),
     [toDate, setToDate] = useState("");
-  const [query, setQuery] = useState({
-    q: "",
-    status: "",
-    fromDate: "",
-    toDate: "",
-    page: 1,
-    limit: 20,
-  });
+  const [query, setQuery] = useState({ q: "", status: "", fromDate: "", toDate: "", page: 1, limit: 20 });
   const [data, setData] = useState<StockPage<ReceiptSummary>>(),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
@@ -52,13 +45,7 @@ export function StockIssuesPage() {
       });
     return () => controller.abort();
   }, [sourceId]);
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setQuery((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 56 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setQuery((current) => (current.page === 1 ? current : { ...current, page: 1 })), { rowHeight: 56 });
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -97,15 +84,7 @@ export function StockIssuesPage() {
     <section>
       <h2>Phiếu xuất ngoài bán hàng</h2>
       {editor && (
-        <WorkspaceDialog
-          wide
-          title={
-            editor === "new"
-              ? "Tạo phiếu xuất kho"
-              : `Phiếu xuất · ${editor.code}`
-          }
-          onClose={() => setEditor(null)}
-        >
+        <WorkspaceDialog wide title={editor === "new" ? "Tạo phiếu xuất kho" : `Phiếu xuất · ${editor.code}`} onClose={() => setEditor(null)}>
           <StockDocumentEditor
             issue
             initial={editor === "new" ? undefined : editor}
@@ -143,12 +122,7 @@ export function StockIssuesPage() {
               >
                 <Icon name="retry" label="Tải lại danh sách" />
               </button>
-              <button
-                type="button"
-                className="gm-primary"
-                disabled={opening}
-                onClick={() => setEditor("new")}
-              >
+              <button type="button" className="gm-primary" disabled={opening} onClick={() => setEditor("new")}>
                 Tạo phiếu xuất
               </button>
             </>
@@ -156,10 +130,7 @@ export function StockIssuesPage() {
         >
           <label>
             Trạng thái
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
+            <select value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">Tất cả</option>
               <option value="DRAFT">Nháp</option>
               <option value="POSTED">Đã ghi sổ</option>
@@ -167,29 +138,15 @@ export function StockIssuesPage() {
           </label>
           <label>
             Từ ngày
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
-            />
+            <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
           </label>
           <label>
             Đến ngày
-            <input
-              type="date"
-              value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
-            />
+            <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
           </label>
-          <p>
-            Để trống dùng 30 ngày gần nhất. Ngày theo Việt Nam, tối đa 366 ngày.
-          </p>
+          <p>Để trống dùng 30 ngày gần nhất. Ngày theo Việt Nam, tối đa 366 ngày.</p>
         </FilterBar>
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || opening || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || opening || undefined}>
           {loading && (
             <p className="sr-only" role="status">
               Đang tải phiếu xuất…
@@ -210,9 +167,7 @@ export function StockIssuesPage() {
                   </PuzzlerEmpty>
                 )}
                 <table className="puzzler-table puzzler-rows-56">
-                  <PuzzlerColGroup
-                    widths={["28%", "20%", "18%", "22%", "12%"]}
-                  />
+                  <PuzzlerColGroup widths={["28%", "20%", "18%", "22%", "12%"]} />
                   <thead>
                     <tr>
                       <th>Phiếu / chứng từ</th>
@@ -231,34 +186,20 @@ export function StockIssuesPage() {
                           {row.sourceReference}
                         </td>
                         <td>
-                          <StatusChip
-                            tone={row.status === "POSTED" ? "good" : "warn"}
-                          >
-                            {row.status === "POSTED"
-                              ? "Đã ghi sổ"
-                              : "Nháp chưa trừ tồn"}
+                          <StatusChip tone={row.status === "POSTED" ? "good" : "warn"}>
+                            {row.status === "POSTED" ? "Đã ghi sổ" : "Nháp chưa trừ tồn"}
                           </StatusChip>
                         </td>
                         <td>{stockMoney(row.totalCost)}</td>
                         <td>{stockDate(row.createdAt)}</td>
                         <td>
-                          <button
-                            type="button"
-                            className="gm-row-link"
-                            aria-label={`Mở ${row.code}`}
-                            disabled={opening}
-                            onClick={() => void open(row.id)}
-                          >
+                          <button type="button" className="gm-row-link" aria-label={`Mở ${row.code}`} disabled={opening} onClick={() => void open(row.id)}>
                             Xem <Icon name="next" />
                           </button>
                         </td>
                       </tr>
                     ))}
-                    <PuzzlerBlanks
-                      columns={5}
-                      count={(limit ?? 5) - (data?.items.length ?? 0)}
-                      loading={loading && !data}
-                    />
+                    <PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
                   </tbody>
                 </table>
               </div>

@@ -47,18 +47,13 @@ export const renewalsApi = {
   create(input: RenewalInput, idempotencyKey: string) {
     return apiClient.request<RenewalResult>("/me/service-renewals", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": idempotencyKey,
-      },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify(input),
     });
   },
 
   // Dùng lại endpoint US-18: hướng dẫn trả tiền của giao dịch đang chờ của chính mình.
   paymentInstructions(transactionId: string) {
-    return apiClient.request<PaymentInstructions>(
-      `/me/transactions/${encodeURIComponent(transactionId)}/payment-instructions`,
-    );
+    return apiClient.request<PaymentInstructions>(`/me/transactions/${encodeURIComponent(transactionId)}/payment-instructions`);
   },
 };

@@ -38,10 +38,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -59,36 +56,25 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429 khi đăng nhập nhiều lần.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     // Chỉ xóa dữ liệu, giữ index.
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // Khóa quản trị US-07 (lệnh ensure-indexes tạo sẵn trong môi trường thật): từ fix/us09, tạo hồ sơ cũng lấy khóa này.
-    await connection
-      .db!.collection<{ _id: string; revision: Long }>("security_state")
-      .insertOne({ _id: ACCOUNT_ADMINISTRATION, revision: Long.fromNumber(0) });
+    await connection.db!.collection<{ _id: string; revision: Long }>("security_state").insertOne({ _id: ACCOUNT_ADMINISTRATION, revision: Long.fromNumber(0) });
   });
 
   afterEach(() => {
@@ -106,20 +92,11 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
 
   // ---------- Chuẩn bị ----------
   // Account thật (không đăng nhập), phone lưu ở dạng chuẩn hóa +84… như US-06.
-  async function createAccount(
-    roleCode: RoleCode,
-    phone: string,
-    fullName = `US09 ${roleCode} ${phone}`,
-  ) {
+  async function createAccount(roleCode: RoleCode, phone: string, fullName = `US09 ${roleCode} ${phone}`) {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: account.id as ObjectId, phone, fullName };
   }
 
@@ -129,27 +106,17 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
     staffSeq += 1;
     const phone = `+8491090${String(staffSeq).padStart(4, "0")}`;
     const account = await createAccount(roleCode, phone);
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return { ...account, accessToken: response.body.accessToken as string };
   }
 
   function lookup(user: Auth | undefined, query: Record<string, string> = {}) {
     const call = http().get(base).query(query).set("Origin", origin);
-    return user
-      ? call.set("Authorization", `Bearer ${user.accessToken}`)
-      : call;
+    return user ? call.set("Authorization", `Bearer ${user.accessToken}`) : call;
   }
 
   // Hồ sơ hội viên tạo qua API bước 1; muốn "đã liên kết" thì gắn account_id thẳng vào DB (API link là bước 3).
-  async function createMember(
-    staff: Auth,
-    phone: string,
-    linkedAccountId?: ObjectId,
-  ) {
+  async function createMember(staff: Auth, phone: string, linkedAccountId?: ObjectId) {
     const response = await http()
       .post("/api/members")
       .set("Origin", origin)
@@ -160,10 +127,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
     if (linkedAccountId) {
       await db()
         .collection("members")
-        .updateOne(
-          { _id: new ObjectId(response.body.id) },
-          { $set: { account_id: linkedAccountId } },
-        );
+        .updateOne({ _id: new ObjectId(response.body.id) }, { $set: { account_id: linkedAccountId } });
     }
     return response.body.id as string;
   }
@@ -172,16 +136,9 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
   async function insertTrainerProfile(accountId: ObjectId) {
     const id = new ObjectId();
     const now = new Date();
-    await db().collection("trainers").insertOne({
-      _id: id,
-      id,
-      account_id: accountId,
-      specialty: "Thể hình",
-      status: "ACTIVE",
-      version: 0,
-      created_at: now,
-      updated_at: now,
-    });
+    await db()
+      .collection("trainers")
+      .insertOne({ _id: id, id, account_id: accountId, specialty: "Thể hình", status: "ACTIVE", version: 0, created_at: now, updated_at: now });
   }
 
   function expectErrorShape(body: Record<string, any>, code?: string) {
@@ -194,11 +151,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
   async function snapshot() {
     const result: Record<string, unknown[]> = {};
     for (const name of ["accounts", "members", "trainers"]) {
-      result[name] = await db()
-        .collection(name)
-        .find({})
-        .sort({ _id: 1 })
-        .toArray();
+      result[name] = await db().collection(name).find({}).sort({ _id: 1 }).toArray();
     }
     return result;
   }
@@ -208,34 +161,26 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
   // =====================================================================
 
   describe("US-09-TC02 (bước tra cứu)", () => {
-    it.each(["STAFF", "ADMIN"] as const)(
-      "US-09-TC02: %s tra cứu được → 200",
-      async (roleCode) => {
-        const staff = await login(roleCode);
-        await createAccount("MEMBER", "+84901234567");
+    it.each(["STAFF", "ADMIN"] as const)("US-09-TC02: %s tra cứu được → 200", async (roleCode) => {
+      const staff = await login(roleCode);
+      await createAccount("MEMBER", "+84901234567");
 
-        const response = await lookup(staff, { phone: "0901234567" });
+      const response = await lookup(staff, { phone: "0901234567" });
 
-        expect(response.status).toBe(200);
-        expect(Array.isArray(response.body.items)).toBe(true);
-      },
-    );
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body.items)).toBe(true);
+    });
 
-    it.each(["MEMBER", "TRAINER"] as const)(
-      "US-09-TC02: role %s tra cứu → 403, không lộ account",
-      async (roleCode) => {
-        const user = await login(roleCode);
-        const target = await createAccount("MEMBER", "+84901234567");
+    it.each(["MEMBER", "TRAINER"] as const)("US-09-TC02: role %s tra cứu → 403, không lộ account", async (roleCode) => {
+      const user = await login(roleCode);
+      const target = await createAccount("MEMBER", "+84901234567");
 
-        const response = await lookup(user, { phone: "0901234567" });
+      const response = await lookup(user, { phone: "0901234567" });
 
-        expect(response.status).toBe(403);
-        expectErrorShape(response.body);
-        expect(JSON.stringify(response.body)).not.toContain(
-          target.accountId.toHexString(),
-        );
-      },
-    );
+      expect(response.status).toBe(403);
+      expectErrorShape(response.body);
+      expect(JSON.stringify(response.body)).not.toContain(target.accountId.toHexString());
+    });
 
     it("US-09-TC02: không có token → 401", async () => {
       await createAccount("MEMBER", "+84901234567");
@@ -251,10 +196,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
       await createAccount("MEMBER", "+84901234567");
       await db()
         .collection("auth_sessions")
-        .updateMany(
-          { account_id: staff.accountId },
-          { $set: { revoked_at: new Date() } },
-        );
+        .updateMany({ account_id: staff.accountId }, { $set: { revoked_at: new Date() } });
 
       const response = await lookup(staff, { phone: "0901234567" });
 
@@ -267,10 +209,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
       // Đối chứng: Staff gọi được API tra cứu của bước này.
       expect((await lookup(staff, { phone: "0901234567" })).status).toBe(200);
 
-      const response = await http()
-        .get("/api/users")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${staff.accessToken}`);
+      const response = await http().get("/api/users").set("Origin", origin).set("Authorization", `Bearer ${staff.accessToken}`);
 
       expect(response.status).toBe(403);
       expectErrorShape(response.body);
@@ -284,22 +223,11 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
   describe("US-09-TC08 (bước tra cứu)", () => {
     it("US-09-TC08: account MEMBER ACTIVE chưa gắn hồ sơ, phone khớp → một item {id, fullName, phone, canLink:true}", async () => {
       const staff = await login("STAFF");
-      const target = await createAccount(
-        "MEMBER",
-        "+84901234567",
-        "Lê Thị Khách",
-      );
+      const target = await createAccount("MEMBER", "+84901234567", "Lê Thị Khách");
 
       const response = await lookup(staff, { phone: "0901234567" }).expect(200);
 
-      expect(response.body.items).toEqual([
-        {
-          id: target.accountId.toHexString(),
-          fullName: "Lê Thị Khách",
-          phone: "+84901234567",
-          canLink: true,
-        },
-      ]);
+      expect(response.body.items).toEqual([{ id: target.accountId.toHexString(), fullName: "Lê Thị Khách", phone: "+84901234567", canLink: true }]);
     });
 
     it.each(["0901234567", "+84901234567", "+84 901 234 567", "84901234567"])(
@@ -310,9 +238,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
 
         const response = await lookup(staff, { phone }).expect(200);
 
-        expect(
-          response.body.items.map((item: { id: string }) => item.id),
-        ).toEqual([target.accountId.toHexString()]);
+        expect(response.body.items.map((item: { id: string }) => item.id)).toEqual([target.accountId.toHexString()]);
       },
     );
 
@@ -329,9 +255,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
       const staff = await login("STAFF");
       await createAccount("MEMBER", "+84901234567");
       // Đối chứng: số đầy đủ tìm ra account.
-      expect(
-        (await lookup(staff, { phone: "0901234567" }).expect(200)).body.items,
-      ).toHaveLength(1);
+      expect((await lookup(staff, { phone: "0901234567" }).expect(200)).body.items).toHaveLength(1);
 
       for (const partial of ["090123456", "01234567", "+849012345"]) {
         const response = await lookup(staff, { phone: partial });
@@ -343,24 +267,14 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
 
     it("US-09-TC08: không tìm theo tên (query name hoặc phone là chữ) → 400, không trả account", async () => {
       const staff = await login("STAFF");
-      const target = await createAccount(
-        "MEMBER",
-        "+84901234567",
-        "Lê Thị Khách",
-      );
+      const target = await createAccount("MEMBER", "+84901234567", "Lê Thị Khách");
 
-      const queries: Array<Record<string, string>> = [
-        { name: "Lê Thị Khách" },
-        { phone: "Lê Thị Khách" },
-        { phone: "0901234567", name: "Lê" },
-      ];
+      const queries: Array<Record<string, string>> = [{ name: "Lê Thị Khách" }, { phone: "Lê Thị Khách" }, { phone: "0901234567", name: "Lê" }];
       for (const query of queries) {
         const response = await lookup(staff, query);
         expect(response.status).toBe(400);
         expectErrorShape(response.body, "VALIDATION_ERROR");
-        expect(JSON.stringify(response.body)).not.toContain(
-          target.accountId.toHexString(),
-        );
+        expect(JSON.stringify(response.body)).not.toContain(target.accountId.toHexString());
       }
     });
 
@@ -369,20 +283,12 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
       await createAccount("MEMBER", "+84901234567");
       await db()
         .collection("accounts")
-        .updateOne(
-          { phone: "+84901234567" },
-          { $set: { email: "khach@gym.test" } },
-        );
+        .updateOne({ phone: "+84901234567" }, { $set: { email: "khach@gym.test" } });
 
       const response = await lookup(staff, { phone: "0901234567" }).expect(200);
 
       expect(response.body.items).toHaveLength(1);
-      expect(Object.keys(response.body.items[0]).sort()).toEqual([
-        "canLink",
-        "fullName",
-        "id",
-        "phone",
-      ]);
+      expect(Object.keys(response.body.items[0]).sort()).toEqual(["canLink", "fullName", "id", "phone"]);
       const text = JSON.stringify(response.body);
       expect(text).not.toContain("khach@gym.test");
       expect(text).not.toMatch(/argon2|password|auth_?version|authVersion/i);
@@ -410,27 +316,18 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
   // =====================================================================
 
   describe("US-09-TC09 (bước tra cứu)", () => {
-    it.each(["STAFF", "TRAINER", "ADMIN"] as const)(
-      "US-09-TC09: account role %s trùng phone → items rỗng (chỉ trả account MEMBER)",
-      async (roleCode) => {
-        const staff = await login("STAFF");
-        const target = await createAccount(roleCode, "+84901234567");
-        // Đối chứng: account MEMBER ở số khác vẫn tra ra được, để chắc API đã hoạt động.
-        await createAccount("MEMBER", "+84902222222");
-        expect(
-          (await lookup(staff, { phone: "0902222222" }).expect(200)).body.items,
-        ).toHaveLength(1);
+    it.each(["STAFF", "TRAINER", "ADMIN"] as const)("US-09-TC09: account role %s trùng phone → items rỗng (chỉ trả account MEMBER)", async (roleCode) => {
+      const staff = await login("STAFF");
+      const target = await createAccount(roleCode, "+84901234567");
+      // Đối chứng: account MEMBER ở số khác vẫn tra ra được, để chắc API đã hoạt động.
+      await createAccount("MEMBER", "+84902222222");
+      expect((await lookup(staff, { phone: "0902222222" }).expect(200)).body.items).toHaveLength(1);
 
-        const response = await lookup(staff, { phone: "0901234567" }).expect(
-          200,
-        );
+      const response = await lookup(staff, { phone: "0901234567" }).expect(200);
 
-        expect(response.body).toEqual({ items: [] });
-        expect(JSON.stringify(response.body)).not.toContain(
-          target.accountId.toHexString(),
-        );
-      },
-    );
+      expect(response.body).toEqual({ items: [] });
+      expect(JSON.stringify(response.body)).not.toContain(target.accountId.toHexString());
+    });
 
     it("US-09-TC09: account MEMBER bị khóa (LOCKED) → items rỗng", async () => {
       const staff = await login("STAFF");
@@ -439,9 +336,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
         .collection("accounts")
         .updateOne({ _id: target.accountId }, { $set: { status: "LOCKED" } });
       await createAccount("MEMBER", "+84902222222");
-      expect(
-        (await lookup(staff, { phone: "0902222222" }).expect(200)).body.items,
-      ).toHaveLength(1);
+      expect((await lookup(staff, { phone: "0902222222" }).expect(200)).body.items).toHaveLength(1);
 
       const response = await lookup(staff, { phone: "0901234567" }).expect(200);
 
@@ -456,10 +351,7 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
       const response = await lookup(staff, { phone: "0901234567" }).expect(200);
 
       expect(response.body.items).toHaveLength(1);
-      expect(response.body.items[0]).toMatchObject({
-        id: target.accountId.toHexString(),
-        canLink: false,
-      });
+      expect(response.body.items[0]).toMatchObject({ id: target.accountId.toHexString(), canLink: false });
     });
 
     it("US-09-TC09: account MEMBER đã gắn hồ sơ PT (trainers) → canLink=false", async () => {
@@ -470,29 +362,21 @@ describe("US-09 bước 2: tra cứu account để liên kết hồ sơ", () => 
       const response = await lookup(staff, { phone: "0901234567" }).expect(200);
 
       expect(response.body.items).toHaveLength(1);
-      expect(response.body.items[0]).toMatchObject({
-        id: target.accountId.toHexString(),
-        canLink: false,
-      });
+      expect(response.body.items[0]).toMatchObject({ id: target.accountId.toHexString(), canLink: false });
     });
 
     it.each([
       ["thiếu phone", {}],
       ["phone rỗng", { phone: "" }],
       ["phone sai định dạng", { phone: "abc-xyz" }],
-    ] as Array<[string, Record<string, string>]>)(
-      "US-09-TC09: %s → 400 VALIDATION_ERROR đúng field phone",
-      async (_name, query) => {
-        const staff = await login("STAFF");
+    ] as Array<[string, Record<string, string>]>)("US-09-TC09: %s → 400 VALIDATION_ERROR đúng field phone", async (_name, query) => {
+      const staff = await login("STAFF");
 
-        const response = await lookup(staff, query);
+      const response = await lookup(staff, query);
 
-        expect(response.status).toBe(400);
-        expectErrorShape(response.body, "VALIDATION_ERROR");
-        expect(JSON.stringify(response.body.error.details ?? [])).toContain(
-          "phone",
-        );
-      },
-    );
+      expect(response.status).toBe(400);
+      expectErrorShape(response.body, "VALIDATION_ERROR");
+      expect(JSON.stringify(response.body.error.details ?? [])).toContain("phone");
+    });
   });
 });

@@ -5,9 +5,7 @@ import { VERIFICATION_METHODS, VerificationMethod } from './schemas/member-link-
 import { EntitlementSummaryDto, MemberReadTimeDto } from './members-query.dto';
 
 // Thông báo khi client gửi field do server quản lý.
-const SERVER_OWNED = {
-  message: "Trường do hệ thống quản lý, không được gửi lên",
-};
+const SERVER_OWNED = { message: "Trường do hệ thống quản lý, không được gửi lên" };
 
 const present = (_object: unknown, value: unknown) => value !== undefined;
 export class CreateMemberDto {

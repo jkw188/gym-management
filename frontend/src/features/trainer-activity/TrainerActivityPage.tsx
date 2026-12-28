@@ -16,19 +16,10 @@ import { formatDay } from '../../utils/day';
 import { shortId } from '../../utils/labels';
 import { trainerActivityApi, type ActivityDetail, type ActivityFilter, type ActivityList, type ActivitySummary, type AttendanceSource, type BookingSource, type Page } from './trainer-activity.api';
 
-const time = (value: string | null | undefined) =>
-  value ? formatAsOf(value) : "Chưa có dữ liệu";
+const time = (value: string | null | undefined) => (value ? formatAsOf(value) : "Chưa có dữ liệu");
 const errorText = (error: unknown) =>
-  error instanceof ApiError
-    ? error.details?.map((item) => item.message).join(" ") || error.message
-    : "Không tải được dữ liệu. Vui lòng thử lại.";
-const INITIAL: ActivityFilter = {
-  q: "",
-  trainerId: "",
-  fromDate: "",
-  toDate: "",
-  page: 1,
-};
+  error instanceof ApiError ? error.details?.map((item) => item.message).join(" ") || error.message : "Không tải được dữ liệu. Vui lòng thử lại.";
+const INITIAL: ActivityFilter = { q: "", trainerId: "", fromDate: "", toDate: "", page: 1 };
 
 // Vỏ ngoài: đọc mã buổi trên địa chỉ rồi dựng nội dung khi đã đăng nhập.
 export function TrainerActivityPage() {
@@ -38,10 +29,7 @@ export function TrainerActivityPage() {
     <section className="auth-card gm-report">
       <h2>Đối chiếu chấm công và buổi PT</h2>
       {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? (
-        <ActivityContent
-          key={`${auth.user.id}:${bookingId}`}
-          bookingId={bookingId}
-        />
+        <ActivityContent key={`${auth.user.id}:${bookingId}`} bookingId={bookingId} />
       ) : (
         <p>Không có quyền truy cập.</p>
       )}
@@ -56,15 +44,11 @@ function Summary({ value }: { value: ActivitySummary }) {
       <dd>{value.shiftCount}</dd>
       <dt>Chấm công CLOSED / OPEN / MISSING</dt>
       <dd>
-        {value.attendanceClosed} / {value.attendanceOpen} /{" "}
-        {value.attendanceMissing}
+        {value.attendanceClosed} / {value.attendanceOpen} / {value.attendanceMissing}
       </dd>
       <dt>Tổng giờ thực tế (chỉ CLOSED hợp lệ)</dt>
       <dd>
-        {(value.actualMinutesTotal / 60).toLocaleString("vi-VN", {
-          maximumFractionDigits: 2,
-        })}{" "}
-        giờ ({value.actualMinutesTotal} phút)
+        {(value.actualMinutesTotal / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} giờ ({value.actualMinutesTotal} phút)
       </dd>
       <dt>Tổng buổi PT</dt>
       <dd>{value.bookingCount}</dd>
@@ -78,33 +62,11 @@ function Summary({ value }: { value: ActivitySummary }) {
   );
 }
 // Nút chuyển trang; đang gửi lệnh thì khóa lại.
-function Pagination({
-  data,
-  change,
-  locked,
-}: {
-  data: Page<unknown>;
-  change: (page: number) => void;
-  locked: boolean;
-}) {
-  return (
-    <PuzzlerPagination
-      page={data.page}
-      totalPages={data.totalPages}
-      busy={locked}
-      label="Phân trang đối chiếu PT"
-      onPage={change}
-    />
-  );
+function Pagination({ data, change, locked }: { data: Page<unknown>; change: (page: number) => void; locked: boolean }) {
+  return <PuzzlerPagination page={data.page} totalPages={data.totalPages} busy={locked} label="Phân trang đối chiếu PT" onPage={change} />;
 }
 // Cảnh báo dữ liệu nguồn có chỗ cần đối chiếu.
-function Issues({
-  values,
-  inline = false,
-}: {
-  values: string[];
-  inline?: boolean;
-}) {
+function Issues({ values, inline = false }: { values: string[]; inline?: boolean }) {
   if (!values.length) return null;
   const text = `Cần đối chiếu dữ liệu nguồn: ${values.join(", ")}`;
   return inline ? (
@@ -124,27 +86,16 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState("");
   const [pages, setPages] = useState({ shiftPage: 1, bookingPage: 1 });
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setFilter((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 56, headerHeight: 39 },
-  );
-  const sources = useViewportList(
-    () => setPages({ shiftPage: 1, bookingPage: 1 }),
-    { rowHeight: 195, headerHeight: 0, section: true, grouped: true },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setFilter((current) => (current.page === 1 ? current : { ...current, page: 1 })), {
+    rowHeight: 56,
+    headerHeight: 39,
+  });
+  const sources = useViewportList(() => setPages({ shiftPage: 1, bookingPage: 1 }), { rowHeight: 195, headerHeight: 0, section: true, grouped: true });
   const [detail, setDetail] = useState<ActivityDetail | null>(null);
   const [detailError, setDetailError] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
-  const [source, setSource] = useState<{
-    kind: "attendance" | "booking";
-    id: string;
-  } | null>(bookingId ? { kind: "booking", id: bookingId } : null);
-  const [sourceData, setSourceData] = useState<
-    AttendanceSource | BookingSource | null
-  >(null);
+  const [source, setSource] = useState<{ kind: "attendance" | "booking"; id: string } | null>(bookingId ? { kind: "booking", id: bookingId } : null);
+  const [sourceData, setSourceData] = useState<AttendanceSource | BookingSource | null>(null);
   const [sourceError, setSourceError] = useState("");
   const [sourceLoading, setSourceLoading] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -192,13 +143,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
     if (selected && fromDate && toDate && sources.ready) {
       setDetailLoading(true);
       trainerActivityApi
-        .detail(
-          selected,
-          withListLimit({ fromDate, toDate }, sources.limit),
-          pages.shiftPage,
-          pages.bookingPage,
-          controller.signal,
-        )
+        .detail(selected, withListLimit({ fromDate, toDate }, sources.limit), pages.shiftPage, pages.bookingPage, controller.signal)
         .then((data) => {
           if (!controller.signal.aborted) setDetail(data);
         })
@@ -210,15 +155,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
         });
     }
     return () => controller.abort();
-  }, [
-    selected,
-    fromDate,
-    toDate,
-    pages,
-    revision,
-    sources.ready,
-    sources.limit,
-  ]);
+  }, [selected, fromDate, toDate, pages, revision, sources.ready, sources.limit]);
   useEffect(() => {
     const controller = new AbortController();
     setSourceData(null);
@@ -227,9 +164,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
     if (source) {
       setSourceLoading(true);
       const request =
-        source.kind === "attendance"
-          ? trainerActivityApi.attendance(source.id, controller.signal)
-          : trainerActivityApi.booking(source.id, controller.signal);
+        source.kind === "attendance" ? trainerActivityApi.attendance(source.id, controller.signal) : trainerActivityApi.booking(source.id, controller.signal);
       request
         .then((data) => {
           if (!controller.signal.aborted) setSourceData(data);
@@ -259,26 +194,10 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
           loading={loading || !list}
           label="Tổng toàn bộ tập lọc"
           metrics={[
-            {
-              label: "Tổng ca",
-              value: list?.summary.shiftCount ?? "—",
-              icon: "calendar",
-            },
-            {
-              label: "Đã chấm công đủ",
-              value: list?.summary.attendanceClosed ?? "—",
-              icon: "clock",
-            },
-            {
-              label: "Ca chưa có chấm công",
-              value: list?.summary.attendanceMissing ?? "—",
-              icon: "user",
-            },
-            {
-              label: "Buổi PT đã hoàn tất",
-              value: list?.summary.completedCount ?? "—",
-              icon: "weights",
-            },
+            { label: "Tổng ca", value: list?.summary.shiftCount ?? "—", icon: "calendar" },
+            { label: "Đã chấm công đủ", value: list?.summary.attendanceClosed ?? "—", icon: "clock" },
+            { label: "Ca chưa có chấm công", value: list?.summary.attendanceMissing ?? "—", icon: "user" },
+            { label: "Buổi PT đã hoàn tất", value: list?.summary.completedCount ?? "—", icon: "weights" },
           ]}
         />
       )}
@@ -297,21 +216,11 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
           }
           actions={
             <>
-              <button
-                type="button"
-                className="secondary"
-                disabled={!list}
-                onClick={() => setInfoOpen(true)}
-              >
+              <button type="button" className="secondary" disabled={!list} onClick={() => setInfoOpen(true)}>
                 <Icon name="document" />
                 Số liệu kỳ
               </button>
-              <button
-                type="button"
-                className="secondary"
-                title="Tải lại dữ liệu"
-                onClick={() => setRevision((value) => value + 1)}
-              >
+              <button type="button" className="secondary" title="Tải lại dữ liệu" onClick={() => setRevision((value) => value + 1)}>
                 <Icon name="retry" label="Tải lại dữ liệu" />
               </button>
             </>
@@ -319,26 +228,15 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
         >
           <label>
             Mã PT (tùy chọn)
-            <input
-              value={form.trainerId}
-              onChange={(e) => setForm({ ...form, trainerId: e.target.value })}
-            />
+            <input value={form.trainerId} onChange={(e) => setForm({ ...form, trainerId: e.target.value })} />
           </label>
           <label>
             Từ ngày
-            <input
-              type="date"
-              value={form.fromDate}
-              onChange={(e) => setForm({ ...form, fromDate: e.target.value })}
-            />
+            <input type="date" value={form.fromDate} onChange={(e) => setForm({ ...form, fromDate: e.target.value })} />
           </label>
           <label>
             Đến ngày
-            <input
-              type="date"
-              value={form.toDate}
-              onChange={(e) => setForm({ ...form, toDate: e.target.value })}
-            />
+            <input type="date" value={form.toDate} onChange={(e) => setForm({ ...form, toDate: e.target.value })} />
           </label>
         </FilterBar>
         {loading && (
@@ -349,22 +247,16 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
         {listError && (
           <div role="alert">
             {listError}
-            <button onClick={() => setRevision((value) => value + 1)}>
-              Thử lại
-            </button>
+            <button onClick={() => setRevision((value) => value + 1)}>Thử lại</button>
           </div>
         )}
         {infoOpen && list && (
-          <WorkspaceDialog
-            title="Kỳ báo cáo và số liệu chi tiết"
-            onClose={() => setInfoOpen(false)}
-          >
+          <WorkspaceDialog title="Kỳ báo cáo và số liệu chi tiết" onClose={() => setInfoOpen(false)}>
             <dl className="gm-facts">
               <div>
                 <dt>Kỳ báo cáo (VN)</dt>
                 <dd>
-                  {formatDay(list.range.fromDate)} –{" "}
-                  {formatDay(list.range.toDate)}
+                  {formatDay(list.range.fromDate)} – {formatDay(list.range.toDate)}
                 </dd>
               </div>
               <div>
@@ -384,9 +276,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                 <dd>{list.summary.attendanceOpen}</dd>
               </div>
               <div>
-                <dt>
-                  Chưa có chấm công (tính cả ca đã hủy và ca chưa tới giờ)
-                </dt>
+                <dt>Chưa có chấm công (tính cả ca đã hủy và ca chưa tới giờ)</dt>
                 <dd>{list.summary.attendanceMissing}</dd>
               </div>
               <div>
@@ -398,44 +288,27 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
               <div>
                 <dt>Chờ xác nhận / Hủy</dt>
                 <dd>
-                  {list.summary.pendingCompletionCount} /{" "}
-                  {list.summary.cancelledCount}
+                  {list.summary.pendingCompletionCount} / {list.summary.cancelledCount}
                 </dd>
               </div>
               <div className="gm-facts-wide">
                 <dt>Tổng giờ thực tế (ca chấm công đủ, hợp lệ)</dt>
                 <dd>
-                  {(list.summary.actualMinutesTotal / 60).toLocaleString(
-                    "vi-VN",
-                    { maximumFractionDigits: 2 },
-                  )}{" "}
-                  giờ ({list.summary.actualMinutesTotal} phút)
+                  {(list.summary.actualMinutesTotal / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} giờ ({list.summary.actualMinutesTotal} phút)
                 </dd>
               </div>
             </dl>
-            <p
-              className="gm-form-note"
-              style={{ marginTop: 12, marginBottom: 0 }}
-            >
-              Lọc theo giờ bắt đầu ca và buổi PT, múi giờ Việt Nam. Mặc định 30
-              ngày gần nhất, tối đa 366 ngày.
+            <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
+              Lọc theo giờ bắt đầu ca và buổi PT, múi giờ Việt Nam. Mặc định 30 ngày gần nhất, tối đa 366 ngày.
             </p>
             <div className="jk-dialog-actions">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setInfoOpen(false)}
-              >
+              <button type="button" className="secondary" onClick={() => setInfoOpen(false)}>
                 Đóng
               </button>
             </div>
           </WorkspaceDialog>
         )}
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || (!list && !listError) || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || (!list && !listError) || undefined}>
           {!listError && (
             <>
               <div className="puzzler-scroll">
@@ -444,10 +317,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                     <p>Không có PT hoặc nguồn phù hợp.</p>
                   </PuzzlerEmpty>
                 )}
-                <table
-                  className="puzzler-table puzzler-rows-56"
-                  aria-label="Danh sách PT (gồm PT ngừng hoạt động)"
-                >
+                <table className="puzzler-table puzzler-rows-56" aria-label="Danh sách PT (gồm PT ngừng hoạt động)">
                   <PuzzlerColGroup widths={["34%", "28%", "22%", "16%"]} />
                   <thead>
                     <tr>
@@ -470,11 +340,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                           </span>
                         </td>
                         <td>
-                          <StatusChip
-                            tone={
-                              trainer.status === "ACTIVE" ? "good" : "neutral"
-                            }
-                          >
+                          <StatusChip tone={trainer.status === "ACTIVE" ? "good" : "neutral"}>
                             {trainer.status === "ACTIVE"
                               ? "Hoạt động"
                               : trainer.status === "INACTIVE"
@@ -501,11 +367,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                         </td>
                       </tr>
                     ))}
-                    <PuzzlerBlanks
-                      columns={4}
-                      count={(limit ?? 5) - (list?.items.length ?? 0)}
-                      loading={loading || !list}
-                    />
+                    <PuzzlerBlanks columns={4} count={(limit ?? 5) - (list?.items.length ?? 0)} loading={loading || !list} />
                   </tbody>
                 </table>
               </div>
@@ -527,11 +389,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
       {selected && !bookingId && (
         <WorkspaceDialog
           wide
-          title={
-            detail
-              ? `Đối chiếu · ${detail.trainer.displayName ?? detail.trainer.id}`
-              : "Đối chiếu hoạt động PT"
-          }
+          title={detail ? `Đối chiếu · ${detail.trainer.displayName ?? detail.trainer.id}` : "Đối chiếu hoạt động PT"}
           busy={correctionLocked}
           onClose={() => {
             if (!correctionLocked) {
@@ -548,11 +406,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
           {detailError && (
             <div role="alert" className="gm-form-alert">
               <p>{detailError}</p>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setRevision((value) => value + 1)}
-              >
+              <button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>
                 Thử lại
               </button>
             </div>
@@ -564,39 +418,29 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                   <div>
                     <dt>Kỳ báo cáo (VN)</dt>
                     <dd>
-                      {formatDay(detail.range.fromDate)} –{" "}
-                      {formatDay(detail.range.toDate)}
+                      {formatDay(detail.range.fromDate)} – {formatDay(detail.range.toDate)}
                     </dd>
                   </div>
                   <div>
                     <dt>Tổng ca / Đã chấm công đủ</dt>
                     <dd>
-                      {detail.summary.shiftCount} /{" "}
-                      {detail.summary.attendanceClosed}
+                      {detail.summary.shiftCount} / {detail.summary.attendanceClosed}
                     </dd>
                   </div>
                   <div>
                     <dt>Giờ thực tế</dt>
-                    <dd>
-                      {(detail.summary.actualMinutesTotal / 60).toLocaleString(
-                        "vi-VN",
-                        { maximumFractionDigits: 2 },
-                      )}{" "}
-                      giờ
-                    </dd>
+                    <dd>{(detail.summary.actualMinutesTotal / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} giờ</dd>
                   </div>
                   <div>
                     <dt>Buổi PT hoàn tất / Tổng</dt>
                     <dd>
-                      {detail.summary.completedCount} /{" "}
-                      {detail.summary.bookingCount}
+                      {detail.summary.completedCount} / {detail.summary.bookingCount}
                     </dd>
                   </div>
                   <div>
                     <dt>Chờ xác nhận / Hủy</dt>
                     <dd>
-                      {detail.summary.pendingCompletionCount} /{" "}
-                      {detail.summary.cancelledCount}
+                      {detail.summary.pendingCompletionCount} / {detail.summary.cancelledCount}
                     </dd>
                   </div>
                   <div>
@@ -605,37 +449,19 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                   </div>
                 </dl>
                 <Issues values={detail.trainer.dataIssue} />
-                <div
-                  className="jk-desk-tabs"
-                  role="group"
-                  aria-label="Nguồn đối chiếu"
-                  style={{ marginTop: 12, marginBottom: 0 }}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={detailTab === "shifts"}
-                    onClick={() => setDetailTab("shifts")}
-                  >
+                <div className="jk-desk-tabs" role="group" aria-label="Nguồn đối chiếu" style={{ marginTop: 12, marginBottom: 0 }}>
+                  <button type="button" aria-pressed={detailTab === "shifts"} onClick={() => setDetailTab("shifts")}>
                     Ca và chấm công ({detail.shiftsPage.total})
                   </button>
-                  <button
-                    type="button"
-                    aria-pressed={detailTab === "bookings"}
-                    onClick={() => setDetailTab("bookings")}
-                  >
+                  <button type="button" aria-pressed={detailTab === "bookings"} onClick={() => setDetailTab("bookings")}>
                     Buổi PT ({detail.bookingsPage.total})
                   </button>
                 </div>
                 {detailTab === "shifts" && (
                   <div className="gm-dialog-table-wrap">
                     <div className="puzzler-scroll">
-                      <table
-                        className="puzzler-table"
-                        aria-label="Ca và chấm công"
-                      >
-                        <PuzzlerColGroup
-                          widths={["21%", "14%", "14%", "27%", "14%", "10%"]}
-                        />
+                      <table className="puzzler-table" aria-label="Ca và chấm công">
+                        <PuzzlerColGroup widths={["21%", "14%", "14%", "27%", "14%", "10%"]} />
                         <thead>
                           <tr>
                             <th>Giờ ca</th>
@@ -649,13 +475,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                         <tbody key={pages.shiftPage}>
                           {detail.shiftsPage.items.length === 0 ? (
                             <tr>
-                              <td
-                                colSpan={6}
-                                style={{
-                                  textAlign: "center",
-                                  color: "#526783",
-                                }}
-                              >
+                              <td colSpan={6} style={{ textAlign: "center", color: "#526783" }}>
                                 Không có ca trong kỳ.
                               </td>
                             </tr>
@@ -667,59 +487,32 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                                   <td>
                                     <strong>{time(shift.startAt)}</strong>
                                     <small className="jk-table-date">
-                                      → {time(shift.endAt)} ·{" "}
-                                      {shift.location || "—"}
+                                      → {time(shift.endAt)} · {shift.location || "—"}
                                     </small>
                                     <Issues values={shift.dataIssue} inline />
                                   </td>
                                   <td>
-                                    <StatusChip
-                                      tone={
-                                        shift.status === "COMPLETED"
-                                          ? "good"
-                                          : shift.status === "CONFIRMED"
-                                            ? "info"
-                                            : "warn"
-                                      }
-                                    >
+                                    <StatusChip tone={shift.status === "COMPLETED" ? "good" : shift.status === "CONFIRMED" ? "info" : "warn"}>
                                       {shift.status}
                                     </StatusChip>
                                   </td>
                                   <td>
-                                    <StatusChip
-                                      tone={
-                                        shift.attendance.state === "CLOSED"
-                                          ? "good"
-                                          : shift.attendance.state === "OPEN"
-                                            ? "info"
-                                            : "warn"
-                                      }
-                                    >
+                                    <StatusChip tone={shift.attendance.state === "CLOSED" ? "good" : shift.attendance.state === "OPEN" ? "info" : "warn"}>
                                       {shift.attendance.state}
                                     </StatusChip>
                                   </td>
                                   <td>
-                                    {time(shift.attendance.checkInAt)} –{" "}
-                                    {time(shift.attendance.checkOutAt)}
+                                    {time(shift.attendance.checkInAt)} – {time(shift.attendance.checkOutAt)}
                                   </td>
                                   {/* US-32-TC03: thiếu phút không hiện thành 0. */}
-                                  <td>
-                                    {shift.attendance.actualMinutes === null
-                                      ? "Chưa có dữ liệu hợp lệ"
-                                      : `${shift.attendance.actualMinutes} phút`}
-                                  </td>
+                                  <td>{shift.attendance.actualMinutes === null ? "Chưa có dữ liệu hợp lệ" : `${shift.attendance.actualMinutes} phút`}</td>
                                   <td>
                                     <button
                                       type="button"
                                       className="gm-row-link"
                                       aria-label="Xem nguồn ca/chấm công"
                                       disabled={correctionLocked}
-                                      onClick={() =>
-                                        setSource({
-                                          kind: "attendance",
-                                          id: shift.id,
-                                        })
-                                      }
+                                      onClick={() => setSource({ kind: "attendance", id: shift.id })}
                                     >
                                       Xem <Icon name="next" />
                                     </button>
@@ -727,14 +520,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                                 </tr>
                               ))}
                               {detail.shiftsPage.totalPages > 1 && (
-                                <PuzzlerBlanks
-                                  columns={6}
-                                  count={
-                                    (sources.limit ??
-                                      detail.shiftsPage.limit ??
-                                      4) - detail.shiftsPage.items.length
-                                  }
-                                />
+                                <PuzzlerBlanks columns={6} count={(sources.limit ?? detail.shiftsPage.limit ?? 4) - detail.shiftsPage.items.length} />
                               )}
                             </>
                           )}
@@ -757,9 +543,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                   <div className="gm-dialog-table-wrap">
                     <div className="puzzler-scroll">
                       <table className="puzzler-table" aria-label="Buổi PT">
-                        <PuzzlerColGroup
-                          widths={["27%", "15%", "24%", "22%", "12%"]}
-                        />
+                        <PuzzlerColGroup widths={["27%", "15%", "24%", "22%", "12%"]} />
                         <thead>
                           <tr>
                             <th>Giờ buổi PT</th>
@@ -772,13 +556,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                         <tbody key={pages.bookingPage}>
                           {detail.bookingsPage.items.length === 0 ? (
                             <tr>
-                              <td
-                                colSpan={5}
-                                style={{
-                                  textAlign: "center",
-                                  color: "#526783",
-                                }}
-                              >
+                              <td colSpan={5} style={{ textAlign: "center", color: "#526783" }}>
                                 Không có buổi PT trong kỳ.
                               </td>
                             </tr>
@@ -788,21 +566,11 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                                 <tr key={booking.id}>
                                   <td>
                                     <strong>{time(booking.startAt)}</strong>
-                                    <small className="jk-table-date">
-                                      → {time(booking.endAt)}
-                                    </small>
+                                    <small className="jk-table-date">→ {time(booking.endAt)}</small>
                                     <Issues values={booking.dataIssue} inline />
                                   </td>
                                   <td>
-                                    <StatusChip
-                                      tone={
-                                        booking.status === "COMPLETED"
-                                          ? "good"
-                                          : booking.status === "CANCELLED"
-                                            ? "bad"
-                                            : "info"
-                                      }
-                                    >
+                                    <StatusChip tone={booking.status === "COMPLETED" ? "good" : booking.status === "CANCELLED" ? "bad" : "info"}>
                                       {booking.status}
                                     </StatusChip>
                                   </td>
@@ -814,12 +582,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                                       className="gm-row-link"
                                       aria-label="Xem nguồn buổi PT"
                                       disabled={correctionLocked}
-                                      onClick={() =>
-                                        setSource({
-                                          kind: "booking",
-                                          id: booking.id,
-                                        })
-                                      }
+                                      onClick={() => setSource({ kind: "booking", id: booking.id })}
                                     >
                                       Xem <Icon name="next" />
                                     </button>
@@ -827,14 +590,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                                 </tr>
                               ))}
                               {detail.bookingsPage.totalPages > 1 && (
-                                <PuzzlerBlanks
-                                  columns={5}
-                                  count={
-                                    (sources.limit ??
-                                      detail.bookingsPage.limit ??
-                                      4) - detail.bookingsPage.items.length
-                                  }
-                                />
+                                <PuzzlerBlanks columns={5} count={(sources.limit ?? detail.bookingsPage.limit ?? 4) - detail.bookingsPage.items.length} />
                               )}
                             </>
                           )}
@@ -873,11 +629,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
       )}
       {!bookingId && source && (
         <WorkspaceDialog
-          title={
-            source.kind === "attendance"
-              ? `Nguồn chấm công · ${source.id}`
-              : `Nguồn buổi PT · ${source.id}`
-          }
+          title={source.kind === "attendance" ? `Nguồn chấm công · ${source.id}` : `Nguồn buổi PT · ${source.id}`}
           busy={correctionLocked}
           onClose={() => {
             if (!correctionLocked) setSource(null);
@@ -885,12 +637,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
         >
           {sourceContent()}
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              disabled={correctionLocked}
-              onClick={() => setSource(null)}
-            >
+            <button type="button" className="secondary" disabled={correctionLocked} onClick={() => setSource(null)}>
               Đóng
             </button>
           </div>
@@ -917,20 +664,11 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
         )}
         {sourceData && <SourceView value={sourceData} />}
         {source?.kind === "booking" && (
-          <div
-            className="gm-form-meta"
-            style={{ marginTop: 12, marginBottom: 0 }}
-          >
+          <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}>
             <BookingCorrectionForm
               key={source.id}
               id={source.id}
-              booking={
-                sourceData &&
-                !("shift" in sourceData) &&
-                sourceData.id === source.id
-                  ? sourceData
-                  : undefined
-              }
+              booking={sourceData && !("shift" in sourceData) && sourceData.id === source.id ? sourceData : undefined}
               onLock={setCorrectionLocked}
               onRefresh={refresh}
             />
@@ -966,23 +704,17 @@ function SourceView({ value }: { value: AttendanceSource | BookingSource }) {
             <div>
               <dt>Giờ vào / ra</dt>
               <dd>
-                {time(value.shift.attendance.checkInAt)} –{" "}
-                {time(value.shift.attendance.checkOutAt)}
+                {time(value.shift.attendance.checkInAt)} – {time(value.shift.attendance.checkOutAt)}
               </dd>
             </div>
             <div>
               <dt>Thời lượng</dt>
-              <dd>
-                {value.shift.attendance.actualMinutes === null
-                  ? "—"
-                  : `${value.shift.attendance.actualMinutes} phút`}
-              </dd>
+              <dd>{value.shift.attendance.actualMinutes === null ? "—" : `${value.shift.attendance.actualMinutes} phút`}</dd>
             </div>
             <div>
               <dt>Người ghi vào / ra</dt>
               <dd>
-                {value.shift.attendance.recordedBy ?? "—"} /{" "}
-                {value.shift.attendance.checkedOutBy ?? "—"}
+                {value.shift.attendance.recordedBy ?? "—"} / {value.shift.attendance.checkedOutBy ?? "—"}
               </dd>
             </div>
             <div>
@@ -1022,34 +754,17 @@ function SourceView({ value }: { value: AttendanceSource | BookingSource }) {
             <div className="gm-facts-wide">
               <dt>Gói nguồn / Quota</dt>
               <dd>
-                {value.quotaSource.membershipId} ·{" "}
-                {value.quotaSource.sessionsUsed ?? "—"}/
-                {value.quotaSource.sessionsQuota ?? "—"} buổi
+                {value.quotaSource.membershipId} · {value.quotaSource.sessionsUsed ?? "—"}/{value.quotaSource.sessionsQuota ?? "—"} buổi
               </dd>
             </div>
           </dl>
         </>
       )}
       {value.events.length > 0 && (
-        <div
-          className="gm-form-meta"
-          style={{ marginTop: 12, marginBottom: 0 }}
-        >
-          <strong
-            style={{
-              display: "block",
-              fontSize: 12,
-              color: "#354666",
-              marginBottom: 4,
-            }}
-          >
-            Lịch sử sự kiện ({value.events.length})
-          </strong>
+        <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}>
+          <strong style={{ display: "block", fontSize: 12, color: "#354666", marginBottom: 4 }}>Lịch sử sự kiện ({value.events.length})</strong>
           {value.events.map((event, index) => (
-            <p
-              key={"id" in event ? event.id : index}
-              style={{ margin: "4px 0 0", fontSize: 12, color: "#425a79" }}
-            >
+            <p key={"id" in event ? event.id : index} style={{ margin: "4px 0 0", fontSize: 12, color: "#425a79" }}>
               <b>{event.action}</b> · {time(event.occurredAt)} · {event.actorId}
               {event.reason ? ` (${event.reason})` : ""}
             </p>

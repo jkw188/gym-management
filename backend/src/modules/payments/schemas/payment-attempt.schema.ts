@@ -3,22 +3,10 @@
 import { Schema, Types } from 'mongoose';
 import { fromVndDecimal } from '../../../common/utils/vnd-money';
 
-export const ATTEMPT_STATUSES = [
-  "CREATED",
-  "PENDING",
-  "UNKNOWN",
-  "SUCCEEDED",
-  "FAILED",
-  "EXPIRED",
-] as const;
+export const ATTEMPT_STATUSES = ["CREATED", "PENDING", "UNKNOWN", "SUCCEEDED", "FAILED", "EXPIRED"] as const;
 // Ba trạng thái "chưa rõ kết quả": còn giữ slot, chưa được tạo attempt mới (spec US-68-F02).
 export const OPEN_ATTEMPT_STATUSES = ["CREATED", "PENDING", "UNKNOWN"] as const;
-export const RECONCILIATION_STATES = [
-  "NONE",
-  "SCHEDULED",
-  "MANUAL",
-  "RESOLVED",
-] as const;
+export const RECONCILIATION_STATES = ["NONE", "SCHEDULED", "MANUAL", "RESOLVED"] as const;
 
 export type AttemptStatus = (typeof ATTEMPT_STATUSES)[number];
 export type ReconciliationState = (typeof RECONCILIATION_STATES)[number];
@@ -45,25 +33,11 @@ export interface PaymentAttempt {
 
 export const PaymentAttemptSchema = new Schema<PaymentAttempt>(
   {
-    transaction_id: {
-      type: Schema.Types.ObjectId,
-      ref: "Transaction",
-      required: true,
-    },
+    transaction_id: { type: Schema.Types.ObjectId, ref: "Transaction", required: true },
     owner_account_id: { type: Schema.Types.ObjectId, required: true },
     // US-68-TC24: chỉ VNPAY Sandbox.
-    provider: {
-      type: String,
-      required: true,
-      enum: ["VNPAY"],
-      default: "VNPAY",
-    },
-    environment: {
-      type: String,
-      required: true,
-      enum: ["SANDBOX"],
-      default: "SANDBOX",
-    },
+    provider: { type: String, required: true, enum: ["VNPAY"], default: "VNPAY" },
+    environment: { type: String, required: true, enum: ["SANDBOX"], default: "SANDBOX" },
     merchant_code: { type: String, required: true, maxlength: 20 },
     merchant_ref: { type: String, required: true, maxlength: 100 },
     // US-68-TC03: số tiền phải là số nguyên dương (không nhận 0, số âm, số lẻ).
@@ -79,29 +53,14 @@ export const PaymentAttemptSchema = new Schema<PaymentAttempt>(
       },
     },
     // US-68-TC17: trạng thái lần thử, mặc định CREATED khi vừa tạo URL.
-    status: {
-      type: String,
-      required: true,
-      enum: ATTEMPT_STATUSES,
-      default: "CREATED",
-    },
+    status: { type: String, required: true, enum: ATTEMPT_STATUSES, default: "CREATED" },
     expires_at: { type: Date, required: true },
     create_date: { type: String, required: true, match: /^\d{14}$/ },
     // Số nguyên 32 bit không âm, dùng để chặn ghi chồng khi cập nhật attempt.
     // Int32 tự chặn số lẻ và số vượt 2147483647; Mongoose KHÔNG áp min/max cho Int32 nên chặn số âm bằng validate.
-    version: {
-      type: Schema.Types.Int32,
-      required: true,
-      default: 0,
-      validate: (value: number) => value >= 0,
-    },
+    version: { type: Schema.Types.Int32, required: true, default: 0, validate: (value: number) => value >= 0 },
     // US-68-TC16: tiến độ đối soát QUERYDR (worker backoff 1, 5, 15 phút rồi MANUAL).
-    reconciliation_state: {
-      type: String,
-      required: true,
-      enum: RECONCILIATION_STATES,
-      default: "NONE",
-    },
+    reconciliation_state: { type: String, required: true, enum: RECONCILIATION_STATES, default: "NONE" },
     next_reconcile_at: { type: Date },
     reconcile_count: { type: Number, required: true, default: 0, min: 0 },
     client_key: { type: String, maxlength: 100 },
@@ -111,21 +70,11 @@ export const PaymentAttemptSchema = new Schema<PaymentAttempt>(
 );
 
 // US-68-TC09: cùng một merchant_ref không được ghi hai lần trong cùng môi trường và merchant.
-PaymentAttemptSchema.index(
-  { environment: 1, merchant_code: 1, merchant_ref: 1 },
-  { unique: true, name: "payment_attempts_merchant_ref_unique" },
-);
+PaymentAttemptSchema.index({ environment: 1, merchant_code: 1, merchant_ref: 1 }, { unique: true, name: "payment_attempts_merchant_ref_unique" });
 // US-68-TC04: một transaction chỉ có một attempt CREATED/PENDING/UNKNOWN; attempt đã kết thúc không giữ slot.
 PaymentAttemptSchema.index(
   { transaction_id: 1 },
-  {
-    unique: true,
-    name: "payment_attempts_open_transaction_unique",
-    partialFilterExpression: { status: { $in: [...OPEN_ATTEMPT_STATUSES] } },
-  },
+  { unique: true, name: "payment_attempts_open_transaction_unique", partialFilterExpression: { status: { $in: [...OPEN_ATTEMPT_STATUSES] } } },
 );
 // Worker đối soát tìm attempt tới hạn QUERYDR.
-PaymentAttemptSchema.index(
-  { reconciliation_state: 1, next_reconcile_at: 1 },
-  { name: "payment_attempts_reconcile_due" },
-);
+PaymentAttemptSchema.index({ reconciliation_state: 1, next_reconcile_at: 1 }, { name: "payment_attempts_reconcile_due" });

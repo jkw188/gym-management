@@ -24,10 +24,7 @@ describe("US-25 bước 1: schema lưu công bố và hủy ca", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -45,29 +42,20 @@ describe("US-25 bước 1: schema lưu công bố và hủy ca", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
     // Chờ Mongoose tạo xong index của mọi model trước khi kiểm.
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     // Chỉ xóa dữ liệu, giữ index (unique index phải còn để test có ý nghĩa).
-    for (const collection of await connection.db!.collections())
-      await collection.deleteMany({});
+    for (const collection of await connection.db!.collections()) await collection.deleteMany({});
     // US-28-G02: writer ca (US-24/25) lấy khóa lịch schedule_guards; môi trường thật do lệnh ensure-indexes tạo sẵn.
-    await connection
-      .db!.collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await connection.db!.collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterAll(async () => {
@@ -80,13 +68,8 @@ describe("US-25 bước 1: schema lưu công bố và hủy ca", () => {
 
   // Tìm model Mongoose theo tên collection, không phụ thuộc tên class Builder đặt.
   function modelOf(collectionName: string): Model<any> {
-    const found = Object.values(connection.models).find(
-      (model) => model.collection.collectionName === collectionName,
-    );
-    if (!found)
-      throw new Error(
-        `Chưa có model Mongoose cho collection ${collectionName}`,
-      );
+    const found = Object.values(connection.models).find((model) => model.collection.collectionName === collectionName);
+    if (!found) throw new Error(`Chưa có model Mongoose cho collection ${collectionName}`);
     return found;
   }
 
@@ -135,39 +118,17 @@ describe("US-25 bước 1: schema lưu công bố và hủy ca", () => {
   // ---------- TC01: công bố lưu confirmed_at ----------
   it("US-25-TC01: work_shifts lưu được ca CONFIRMED kèm confirmed_at", async () => {
     const confirmedAt = new Date("2026-11-07T03:00:00.000Z");
-    const created = await modelOf("work_shifts").create(
-      validShift({
-        status: "CONFIRMED",
-        version: 1,
-        confirmed_at: confirmedAt,
-      }),
-    );
-    const raw = await db()
-      .collection("work_shifts")
-      .findOne({ _id: created._id });
-    expect(raw).toMatchObject({
-      status: "CONFIRMED",
-      version: 1,
-      confirmed_at: confirmedAt,
-    });
+    const created = await modelOf("work_shifts").create(validShift({ status: "CONFIRMED", version: 1, confirmed_at: confirmedAt }));
+    const raw = await db().collection("work_shifts").findOne({ _id: created._id });
+    expect(raw).toMatchObject({ status: "CONFIRMED", version: 1, confirmed_at: confirmedAt });
   });
 
   it("US-25-TC01: shift_events nhận action CONFIRMED với before/after status và version", async () => {
     const created = await modelOf("shift_events").create(
-      validEvent({
-        action: "CONFIRMED",
-        before: snapshot("SCHEDULED", 0),
-        after: snapshot("CONFIRMED", 1),
-      }),
+      validEvent({ action: "CONFIRMED", before: snapshot("SCHEDULED", 0), after: snapshot("CONFIRMED", 1) }),
     );
-    const raw = await db()
-      .collection("shift_events")
-      .findOne({ _id: created._id });
-    expect(raw).toMatchObject({
-      action: "CONFIRMED",
-      before: { status: "SCHEDULED", version: 0 },
-      after: { status: "CONFIRMED", version: 1 },
-    });
+    const raw = await db().collection("shift_events").findOne({ _id: created._id });
+    expect(raw).toMatchObject({ action: "CONFIRMED", before: { status: "SCHEDULED", version: 0 }, after: { status: "CONFIRMED", version: 1 } });
   });
 
   // ---------- TC04: hủy lưu cancelled_at, cancelled_by, cancellation_reason ----------
@@ -175,66 +136,31 @@ describe("US-25 bước 1: schema lưu công bố và hủy ca", () => {
     const cancelledAt = new Date("2026-11-07T03:00:00.000Z");
     const cancelledBy = new ObjectId();
     const created = await modelOf("work_shifts").create(
-      validShift({
-        status: "CANCELLED",
-        version: 1,
-        cancelled_at: cancelledAt,
-        cancelled_by: cancelledBy,
-        cancellation_reason: "PT bận việc gia đình",
-      }),
+      validShift({ status: "CANCELLED", version: 1, cancelled_at: cancelledAt, cancelled_by: cancelledBy, cancellation_reason: "PT bận việc gia đình" }),
     );
-    const raw = await db()
-      .collection("work_shifts")
-      .findOne({ _id: created._id });
-    expect(raw).toMatchObject({
-      status: "CANCELLED",
-      cancelled_at: cancelledAt,
-      cancellation_reason: "PT bận việc gia đình",
-    });
+    const raw = await db().collection("work_shifts").findOne({ _id: created._id });
+    expect(raw).toMatchObject({ status: "CANCELLED", cancelled_at: cancelledAt, cancellation_reason: "PT bận việc gia đình" });
     expect(String(raw!.cancelled_by)).toBe(cancelledBy.toHexString());
   });
 
   it("US-25-TC04: cancellation_reason đúng 500 ký tự lưu được", async () => {
     await expect(
-      modelOf("work_shifts").create(
-        validShift({
-          status: "CANCELLED",
-          cancelled_at: new Date(),
-          cancellation_reason: "a".repeat(500),
-        }),
-      ),
+      modelOf("work_shifts").create(validShift({ status: "CANCELLED", cancelled_at: new Date(), cancellation_reason: "a".repeat(500) })),
     ).resolves.toBeDefined();
   });
 
   it("US-25-TC04: cancellation_reason 501 ký tự bị schema từ chối", async () => {
     await expect(
-      modelOf("work_shifts").create(
-        validShift({
-          status: "CANCELLED",
-          cancelled_at: new Date(),
-          cancellation_reason: "a".repeat(501),
-        }),
-      ),
+      modelOf("work_shifts").create(validShift({ status: "CANCELLED", cancelled_at: new Date(), cancellation_reason: "a".repeat(501) })),
     ).rejects.toThrow();
     expect(await db().collection("work_shifts").countDocuments({})).toBe(0);
   });
 
   it("US-25-TC04: shift_events nhận action CANCELLED kèm reason", async () => {
     const created = await modelOf("shift_events").create(
-      validEvent({
-        action: "CANCELLED",
-        reason: "PT bận việc gia đình",
-        before: snapshot("CONFIRMED", 1),
-        after: snapshot("CANCELLED", 2),
-      }),
+      validEvent({ action: "CANCELLED", reason: "PT bận việc gia đình", before: snapshot("CONFIRMED", 1), after: snapshot("CANCELLED", 2) }),
     );
-    const raw = await db()
-      .collection("shift_events")
-      .findOne({ _id: created._id });
-    expect(raw).toMatchObject({
-      action: "CANCELLED",
-      reason: "PT bận việc gia đình",
-      after: { status: "CANCELLED", version: 2 },
-    });
+    const raw = await db().collection("shift_events").findOne({ _id: created._id });
+    expect(raw).toMatchObject({ action: "CANCELLED", reason: "PT bận việc gia đình", after: { status: "CANCELLED", version: 2 } });
   });
 });

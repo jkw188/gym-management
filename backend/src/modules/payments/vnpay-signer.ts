@@ -20,30 +20,20 @@ function buildSignData(params: Record<string, string>): string {
 }
 
 // US-68-TC01: chữ ký HMAC-SHA512 dạng hex của bộ tham số.
-export function signParams(
-  params: Record<string, string>,
-  secret: string,
-): string {
+export function signParams(params: Record<string, string>, secret: string): string {
   return createHmac("sha512", secret)
     .update(Buffer.from(buildSignData(params), "utf-8"))
     .digest("hex");
 }
 
 // US-68-TC01: URL thanh toán = URL cấu hình + chuỗi đã ký + vnp_SecureHash.
-export function buildPaymentUrl(
-  payUrl: string,
-  params: Record<string, string>,
-  secret: string,
-): string {
+export function buildPaymentUrl(payUrl: string, params: Record<string, string>, secret: string): string {
   return `${payUrl}?${buildSignData(params)}&vnp_SecureHash=${signParams(params, secret)}`;
 }
 
 // US-68-TC08: kiểm chữ ký kết quả VNPAY gửi về (IPN/Return). Phải gọi TRƯỚC mọi xử lý khác.
 // Query có field lặp (Express biến thành mảng) hoặc giá trị không phải chuỗi → coi là sai.
-export function verifyQuery(
-  query: Record<string, unknown>,
-  secret: string,
-): boolean {
+export function verifyQuery(query: Record<string, unknown>, secret: string): boolean {
   const params: Record<string, string> = {};
   for (const key of Object.keys(query)) {
     const value = query[key];
@@ -77,15 +67,13 @@ export function buildOrderInfo(transactionCode: string): string {
 
 // US-68-TC01: VND (chuỗi số nguyên dương) → số gửi VNPAY = VND × 100. Dùng BigInt, không dùng float.
 export function toVnpayAmount(vnd: string): string {
-  if (!/^[1-9]\d*$/.test(vnd))
-    throw new Error("Số tiền VND phải là số nguyên dương");
+  if (!/^[1-9]\d*$/.test(vnd)) throw new Error("Số tiền VND phải là số nguyên dương");
   return (BigInt(vnd) * 100n).toString();
 }
 
 // US-68-TC08: vnp_Amount VNPAY trả về → VND. Phải là số nguyên dương chia hết cho 100.
 export function fromVnpayAmount(amount: string): string {
-  if (!/^[1-9]\d*$/.test(amount) || BigInt(amount) % 100n !== 0n)
-    throw new Error("vnp_Amount không hợp lệ");
+  if (!/^[1-9]\d*$/.test(amount) || BigInt(amount) % 100n !== 0n) throw new Error("vnp_Amount không hợp lệ");
   return (BigInt(amount) / 100n).toString();
 }
 
@@ -95,8 +83,7 @@ export function formatVnpayDate(date: Date): string {
   const vn = new Date(date.getTime() + VIETNAM_OFFSET_MS);
   const two = (value: number) => String(value).padStart(2, "0");
   return (
-    `${vn.getUTCFullYear()}${two(vn.getUTCMonth() + 1)}${two(vn.getUTCDate())}` +
-    `${two(vn.getUTCHours())}${two(vn.getUTCMinutes())}${two(vn.getUTCSeconds())}`
+    `${vn.getUTCFullYear()}${two(vn.getUTCMonth() + 1)}${two(vn.getUTCDate())}` + `${two(vn.getUTCHours())}${two(vn.getUTCMinutes())}${two(vn.getUTCSeconds())}`
   );
 }
 
@@ -107,9 +94,7 @@ export function parseVnpayDate(text: unknown): Date | null {
   const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(text);
   if (!match) return null;
   const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(
-    Date.UTC(year, month - 1, day, hour, minute, second) - VIETNAM_OFFSET_MS,
-  );
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second) - VIETNAM_OFFSET_MS);
   // Date.UTC tự "tràn" tháng 13 thành tháng 1 năm sau; định dạng lại không khớp chuỗi gốc thì là ngày sai.
   if (formatVnpayDate(date) !== text) return null;
   return date;

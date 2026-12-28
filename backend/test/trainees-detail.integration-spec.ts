@@ -33,27 +33,11 @@ const password = "MậtKhẩuUS-30-123";
 const base = "/api/me/trainees";
 const DETAIL_FIELDS = ["fullName", "hasUpcoming", "memberCode", "memberId"];
 // Spec 1.1 (13/11): thêm quotaInvalid.
-const MEMBERSHIP_FIELDS = [
-  "available",
-  "endDate",
-  "id",
-  "kind",
-  "quota",
-  "quotaInvalid",
-  "reserved",
-  "sessionsUsed",
-  "startDate",
-  "storedStatus",
-];
+const MEMBERSHIP_FIELDS = ["available", "endDate", "id", "kind", "quota", "quotaInvalid", "reserved", "sessionsUsed", "startDate", "storedStatus"];
 
 type Auth = { accessToken: string };
 type Pt = Auth & { trainerId: ObjectId };
-type Trainee = {
-  memberId: ObjectId;
-  membershipId: ObjectId;
-  memberCode: string;
-  fullName: string;
-};
+type Trainee = { memberId: ObjectId; membershipId: ObjectId; memberCode: string; fullName: string };
 type Status = "BOOKED" | "COMPLETED" | "CANCELLED";
 
 describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viên", () => {
@@ -63,10 +47,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -84,30 +65,21 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
@@ -125,39 +97,23 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
   // ---------- Thời gian theo lịch Việt Nam ----------
   const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
   // Ngày VN (YYYY-MM-DD) cách hôm nay `days` ngày (âm = quá khứ).
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-  const at = (days: number, hhmm = "08:00") =>
-    new Date(`${vnDay(days)}T${hhmm}:00+07:00`);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const at = (days: number, hhmm = "08:00") => new Date(`${vnDay(days)}T${hhmm}:00+07:00`);
 
   // ---------- Tài khoản ----------
   let phoneSeq = 0;
-  async function account(
-    roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN",
-    fullName: string,
-  ) {
+  async function account(roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN", fullName: string) {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0913100${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: created.id, phone };
   }
 
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -166,16 +122,18 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
     const owner = await account("TRAINER", name);
     const trainerId = new ObjectId();
     const now = new Date();
-    await db().collection("trainers").insertOne({
-      _id: trainerId,
-      id: trainerId,
-      account_id: owner.accountId,
-      specialty: "The hinh",
-      status: "ACTIVE",
-      version: 0,
-      created_at: now,
-      updated_at: now,
-    });
+    await db()
+      .collection("trainers")
+      .insertOne({
+        _id: trainerId,
+        id: trainerId,
+        account_id: owner.accountId,
+        specialty: "The hinh",
+        status: "ACTIVE",
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      });
     return { trainerId, accessToken: await loginAs(owner.phone) };
   }
 
@@ -282,13 +240,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       });
     await db()
       .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: options.status ?? "ACTIVE",
-        sessions_used: options.used ?? 0,
-      });
+      .insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: options.status ?? "ACTIVE", sessions_used: options.used ?? 0 });
     return membershipId;
   }
 
@@ -298,11 +250,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
     trainerId: ObjectId,
     start: Date,
     status: Status = "BOOKED",
-    options: {
-      membershipId?: ObjectId;
-      trainerName?: string;
-      location?: string;
-    } = {},
+    options: { membershipId?: ObjectId; trainerName?: string; location?: string } = {},
   ) {
     const id = new ObjectId();
     const end = new Date(start.getTime() + 60 * 60 * 1000);
@@ -325,50 +273,22 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       updated_at: new Date(),
     };
     if (status === "COMPLETED") doc.completed_at = end;
-    if (status === "CANCELLED")
-      Object.assign(doc, {
-        cancelled_at: new Date(),
-        cancelled_by: new ObjectId(),
-        cancelled_reason: "Hoc vien ban viec",
-      });
+    if (status === "CANCELLED") Object.assign(doc, { cancelled_at: new Date(), cancelled_by: new ObjectId(), cancelled_reason: "Hoc vien ban viec" });
     await db().collection("pt_bookings").insertOne(doc);
     return id.toHexString();
   }
 
-  function get(
-    user: Auth,
-    path: string,
-    query: Record<string, string | number> = {},
-  ) {
-    return http()
-      .get(`${base}${path}`)
-      .query(query)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${user.accessToken}`);
+  function get(user: Auth, path: string, query: Record<string, string | number> = {}) {
+    return http().get(`${base}${path}`).query(query).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`);
   }
-  const detail = (user: Auth, member: Trainee | string) =>
-    get(
-      user,
-      `/${typeof member === "string" ? member : member.memberId.toHexString()}`,
-    );
-  const bookings = (
-    user: Auth,
-    member: Trainee,
-    query: Record<string, string | number> = {},
-  ) => get(user, `/${member.memberId.toHexString()}/bookings`, query);
-  const memberships = (
-    user: Auth,
-    member: Trainee,
-    query: Record<string, string | number> = {},
-  ) => get(user, `/${member.memberId.toHexString()}/memberships`, query);
+  const detail = (user: Auth, member: Trainee | string) => get(user, `/${typeof member === "string" ? member : member.memberId.toHexString()}`);
+  const bookings = (user: Auth, member: Trainee, query: Record<string, string | number> = {}) => get(user, `/${member.memberId.toHexString()}/bookings`, query);
+  const memberships = (user: Auth, member: Trainee, query: Record<string, string | number> = {}) =>
+    get(user, `/${member.memberId.toHexString()}/memberships`, query);
   // Khoảng ngày rộng (31 ngày) chứa mọi buổi mẫu từ -15 đến +15 ngày.
   const wide = { fromDate: vnDay(-15), toDate: vnDay(15) };
-  const ids = (body: { items: { id: string }[] }) =>
-    body.items.map((item) => item.id);
-  const membershipOf = (
-    body: { items: Record<string, unknown>[] },
-    id: ObjectId,
-  ) => body.items.find((item) => item.id === id.toHexString());
+  const ids = (body: { items: { id: string }[] }) => body.items.map((item) => item.id);
+  const membershipOf = (body: { items: Record<string, unknown>[] }, id: ObjectId) => body.items.find((item) => item.id === id.toHexString());
 
   function expectError(response: request.Response, status: number) {
     expect(response.status).toBe(status);
@@ -424,20 +344,10 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       ["detail", ""],
       ["bookings", "/bookings"],
       ["memberships", "/memberships"],
-    ])(
-      "US-30-TC03: memberId sai định dạng ở %s → 400, không phải 500",
-      async (_name, suffix) => {
-        const pt = await trainer();
-        expectError(
-          await get(
-            pt,
-            `/khong-phai-objectid${suffix}`,
-            suffix === "/bookings" ? wide : {},
-          ),
-          400,
-        );
-      },
-    );
+    ])("US-30-TC03: memberId sai định dạng ở %s → 400, không phải 500", async (_name, suffix) => {
+      const pt = await trainer();
+      expectError(await get(pt, `/khong-phai-objectid${suffix}`, suffix === "/bookings" ? wide : {}), 400);
+    });
 
     it("US-30-TC03: truyền trainerId của PT khác vào query bookings → 400, không xem được lịch PT kia", async () => {
       const me = await trainer("PT Mot");
@@ -446,10 +356,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       await insertBooking(an, me.trainerId, at(2), "BOOKED");
       const theirs = await insertBooking(an, other.trainerId, at(3), "BOOKED");
 
-      const response = await bookings(me, an, {
-        ...wide,
-        trainerId: other.trainerId.toHexString(),
-      });
+      const response = await bookings(me, an, { ...wide, trainerId: other.trainerId.toHexString() });
 
       expectError(response, 400);
       expect(JSON.stringify(response.body)).not.toContain(theirs);
@@ -457,28 +364,20 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
   });
 
   describe("US-30-TC04: sai role hoặc PT chưa link (phần chi tiết)", () => {
-    it.each(["MEMBER", "STAFF", "ADMIN"] as const)(
-      "US-30-TC04: %s gọi detail, bookings, memberships → 403",
-      async (role) => {
-        const pt = await trainer();
-        const an = await trainee();
-        await insertBooking(an, pt.trainerId, at(3), "BOOKED");
-        const owner = await account(role, `Nguoi dung ${role}`);
-        const actor = { accessToken: await loginAs(owner.phone) };
+    it.each(["MEMBER", "STAFF", "ADMIN"] as const)("US-30-TC04: %s gọi detail, bookings, memberships → 403", async (role) => {
+      const pt = await trainer();
+      const an = await trainee();
+      await insertBooking(an, pt.trainerId, at(3), "BOOKED");
+      const owner = await account(role, `Nguoi dung ${role}`);
+      const actor = { accessToken: await loginAs(owner.phone) };
 
-        expectError(await detail(actor, an), 403);
-        expectError(await bookings(actor, an, wide), 403);
-        expectError(await memberships(actor, an), 403);
-      },
-    );
+      expectError(await detail(actor, an), 403);
+      expectError(await bookings(actor, an, wide), 403);
+      expectError(await memberships(actor, an), 403);
+    });
 
     it("US-30-TC04: không gửi token → 401", async () => {
-      expectError(
-        await http()
-          .get(`${base}/${new ObjectId().toHexString()}`)
-          .set("Origin", origin),
-        401,
-      );
+      expectError(await http().get(`${base}/${new ObjectId().toHexString()}`).set("Origin", origin), 401);
     });
 
     it("US-30-TC04: tài khoản TRAINER chưa có hồ sơ trainers → 404 cho mọi memberId", async () => {
@@ -503,20 +402,9 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       const ptA = await trainer("PT Mot");
       const ptB = await trainer("PT Hai");
       const an = await trainee();
-      const aBooked = await insertBooking(an, ptA.trainerId, at(2), "BOOKED", {
-        trainerName: "PT Mot",
-      });
-      const aDone = await insertBooking(
-        an,
-        ptA.trainerId,
-        at(-2),
-        "COMPLETED",
-        { trainerName: "PT Mot" },
-      );
-      const bBooked = await insertBooking(an, ptB.trainerId, at(3), "BOOKED", {
-        trainerName: "PT Hai Bi Mat",
-        location: "Phong VIP Hai",
-      });
+      const aBooked = await insertBooking(an, ptA.trainerId, at(2), "BOOKED", { trainerName: "PT Mot" });
+      const aDone = await insertBooking(an, ptA.trainerId, at(-2), "COMPLETED", { trainerName: "PT Mot" });
+      const bBooked = await insertBooking(an, ptB.trainerId, at(3), "BOOKED", { trainerName: "PT Hai Bi Mat", location: "Phong VIP Hai" });
 
       const forA = await bookings(ptA, an, wide).expect(200);
       const forB = await bookings(ptB, an, wide).expect(200);
@@ -538,47 +426,23 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       const first = await insertBooking(an, pt.trainerId, at(-5), "COMPLETED");
       const second = await insertBooking(an, pt.trainerId, at(1), "BOOKED");
 
-      const page1 = await bookings(pt, an, {
-        ...wide,
-        page: 1,
-        limit: 2,
-      }).expect(200);
-      const page2 = await bookings(pt, an, {
-        ...wide,
-        page: 2,
-        limit: 2,
-      }).expect(200);
+      const page1 = await bookings(pt, an, { ...wide, page: 1, limit: 2 }).expect(200);
+      const page2 = await bookings(pt, an, { ...wide, page: 2, limit: 2 }).expect(200);
 
-      expect(page1.body).toMatchObject({
-        page: 1,
-        limit: 2,
-        total: 3,
-        totalPages: 2,
-      });
+      expect(page1.body).toMatchObject({ page: 1, limit: 2, total: 3, totalPages: 2 });
       expect(ids(page1.body)).toEqual([first, second]);
       expect(ids(page2.body)).toEqual([third]);
-      expect(page1.body.items[0]).toMatchObject({
-        status: "COMPLETED",
-        startAt: at(-5).toISOString(),
-      });
+      expect(page1.body.items[0]).toMatchObject({ status: "COMPLETED", startAt: at(-5).toISOString() });
     });
 
     it("US-30-TC05: CANCELLED cũ vẫn được xem khi còn quan hệ hợp lệ; lọc status chỉ trả đúng trạng thái", async () => {
       const pt = await trainer();
       const an = await trainee();
       const booked = await insertBooking(an, pt.trainerId, at(4), "BOOKED");
-      const cancelled = await insertBooking(
-        an,
-        pt.trainerId,
-        at(-4),
-        "CANCELLED",
-      );
+      const cancelled = await insertBooking(an, pt.trainerId, at(-4), "CANCELLED");
 
       const all = await bookings(pt, an, wide).expect(200);
-      const onlyCancelled = await bookings(pt, an, {
-        ...wide,
-        status: "CANCELLED",
-      }).expect(200);
+      const onlyCancelled = await bookings(pt, an, { ...wide, status: "CANCELLED" }).expect(200);
 
       expect(ids(all.body)).toEqual([cancelled, booked]);
       expect(ids(onlyCancelled.body)).toEqual([cancelled]);
@@ -587,24 +451,11 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
     it("US-30-TC05: fromDate và toDate bao gồm cả hai ngày đầu và cuối", async () => {
       const pt = await trainer();
       const an = await trainee();
-      const onFrom = await insertBooking(
-        an,
-        pt.trainerId,
-        at(2, "00:00"),
-        "BOOKED",
-      );
-      const onTo = await insertBooking(
-        an,
-        pt.trainerId,
-        at(4, "23:00"),
-        "BOOKED",
-      );
+      const onFrom = await insertBooking(an, pt.trainerId, at(2, "00:00"), "BOOKED");
+      const onTo = await insertBooking(an, pt.trainerId, at(4, "23:00"), "BOOKED");
       await insertBooking(an, pt.trainerId, at(5, "00:30"), "BOOKED");
 
-      const response = await bookings(pt, an, {
-        fromDate: vnDay(2),
-        toDate: vnDay(4),
-      }).expect(200);
+      const response = await bookings(pt, an, { fromDate: vnDay(2), toDate: vnDay(4) }).expect(200);
 
       expect(ids(response.body)).toEqual([onFrom, onTo]);
     });
@@ -612,12 +463,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
     it("US-30-TC05: không truyền ngày → mặc định tuần hiện tại, có buổi của hôm nay", async () => {
       const pt = await trainer();
       const an = await trainee();
-      const today = await insertBooking(
-        an,
-        pt.trainerId,
-        at(0, "12:00"),
-        "BOOKED",
-      );
+      const today = await insertBooking(an, pt.trainerId, at(0, "12:00"), "BOOKED");
       await insertBooking(an, pt.trainerId, at(-20), "COMPLETED");
 
       const response = await bookings(pt, an).expect(200);
@@ -630,14 +476,8 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       ["fromDate sau toDate", { fromDate: vnDay(5), toDate: vnDay(1) }],
       ["ngày sai định dạng", { fromDate: "20/11/2026", toDate: vnDay(1) }],
       ["ngày không có thật", { fromDate: "2026-02-30", toDate: "2026-03-02" }],
-      [
-        "status lạ",
-        { ...{ fromDate: vnDay(0), toDate: vnDay(1) }, status: "DONE" },
-      ],
-      [
-        "limit vượt 100",
-        { ...{ fromDate: vnDay(0), toDate: vnDay(1) }, limit: 101 },
-      ],
+      ["status lạ", { ...{ fromDate: vnDay(0), toDate: vnDay(1) }, status: "DONE" }],
+      ["limit vượt 100", { ...{ fromDate: vnDay(0), toDate: vnDay(1) }, limit: 101 }],
     ])("US-30-TC05: /bookings %s → 400", async (_name, query) => {
       const pt = await trainer();
       const an = await trainee();
@@ -649,9 +489,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       const pt = await trainer();
       const an = await trainee();
       await insertBooking(an, pt.trainerId, at(1), "BOOKED");
-      await bookings(pt, an, { fromDate: vnDay(0), toDate: vnDay(30) }).expect(
-        200,
-      );
+      await bookings(pt, an, { fromDate: vnDay(0), toDate: vnDay(30) }).expect(200);
     });
   });
 
@@ -660,29 +498,13 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       const ptA = await trainer("PT Mot");
       const ptB = await trainer("PT Hai");
       const an = await trainee();
-      const shared = await insertMembership(an.memberId, {
-        quota: 10,
-        used: 3,
-        planQuota: 99,
-      });
-      await insertBooking(an, ptA.trainerId, at(1), "BOOKED", {
-        membershipId: shared,
-      });
-      await insertBooking(an, ptA.trainerId, at(2), "BOOKED", {
-        membershipId: shared,
-      });
-      await insertBooking(an, ptB.trainerId, at(3), "BOOKED", {
-        membershipId: shared,
-        trainerName: "PT Hai Bi Mat",
-      });
-      await insertBooking(an, ptB.trainerId, at(4), "BOOKED", {
-        membershipId: shared,
-        trainerName: "PT Hai Bi Mat",
-      });
+      const shared = await insertMembership(an.memberId, { quota: 10, used: 3, planQuota: 99 });
+      await insertBooking(an, ptA.trainerId, at(1), "BOOKED", { membershipId: shared });
+      await insertBooking(an, ptA.trainerId, at(2), "BOOKED", { membershipId: shared });
+      await insertBooking(an, ptB.trainerId, at(3), "BOOKED", { membershipId: shared, trainerName: "PT Hai Bi Mat" });
+      await insertBooking(an, ptB.trainerId, at(4), "BOOKED", { membershipId: shared, trainerName: "PT Hai Bi Mat" });
       // Buổi CANCELLED không giữ chỗ quota.
-      await insertBooking(an, ptB.trainerId, at(5), "CANCELLED", {
-        membershipId: shared,
-      });
+      await insertBooking(an, ptB.trainerId, at(5), "CANCELLED", { membershipId: shared });
 
       const response = await memberships(ptA, an).expect(200);
 
@@ -704,27 +526,14 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
     it("US-30-TC06: mỗi item gói đúng các field trong hợp đồng, có startDate/endDate từ sale và có asOf", async () => {
       const pt = await trainer();
       const an = await trainee();
-      const membershipId = await insertMembership(an.memberId, {
-        startDate: "2026-10-01",
-        endDate: "2026-12-31",
-      });
+      const membershipId = await insertMembership(an.memberId, { startDate: "2026-10-01", endDate: "2026-12-31" });
       await insertBooking(an, pt.trainerId, at(2), "BOOKED", { membershipId });
 
       const response = await memberships(pt, an).expect(200);
 
-      expect(response.body).toMatchObject({
-        page: 1,
-        limit: 20,
-        total: 1,
-        totalPages: 1,
-      });
-      expect(Object.keys(response.body.items[0]).sort()).toEqual(
-        MEMBERSHIP_FIELDS,
-      );
-      expect(response.body.items[0]).toMatchObject({
-        startDate: "2026-10-01",
-        endDate: "2026-12-31",
-      });
+      expect(response.body).toMatchObject({ page: 1, limit: 20, total: 1, totalPages: 1 });
+      expect(Object.keys(response.body.items[0]).sort()).toEqual(MEMBERSHIP_FIELDS);
+      expect(response.body.items[0]).toMatchObject({ startDate: "2026-10-01", endDate: "2026-12-31" });
       const asOf = response.body.asOf ?? response.body.items[0].asOf;
       expect(Number.isNaN(Date.parse(String(asOf)))).toBe(false);
     });
@@ -732,80 +541,40 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
     it("US-30-TC06: GET memberships không sửa sessions_used hay trạng thái gói", async () => {
       const pt = await trainer();
       const an = await trainee();
-      const membershipId = await insertMembership(an.memberId, {
-        quota: 10,
-        used: 3,
-      });
+      const membershipId = await insertMembership(an.memberId, { quota: 10, used: 3 });
       await insertBooking(an, pt.trainerId, at(2), "BOOKED", { membershipId });
-      const before = await db()
-        .collection("memberships")
-        .findOne({ _id: membershipId });
+      const before = await db().collection("memberships").findOne({ _id: membershipId });
 
       await memberships(pt, an).expect(200);
 
-      expect(
-        await db().collection("memberships").findOne({ _id: membershipId }),
-      ).toEqual(before);
+      expect(await db().collection("memberships").findOne({ _id: membershipId })).toEqual(before);
     });
 
     // Spec 1.1 bảng Quota: quota − used − reserved < 0 → available=0, quotaInvalid=true, GET không sửa dữ liệu.
     it("US-30-TC06: quota âm (quota 10, used 9, BOOKED 3) → available=0, quotaInvalid=true, GET không sửa DB", async () => {
       const pt = await trainer();
       const an = await trainee();
-      const membershipId = await insertMembership(an.memberId, {
-        quota: 10,
-        used: 9,
-      });
-      for (const day of [1, 2, 3])
-        await insertBooking(an, pt.trainerId, at(day), "BOOKED", {
-          membershipId,
-        });
-      const before = await db()
-        .collection("memberships")
-        .findOne({ _id: membershipId });
-      const bookingsBefore = await db()
-        .collection("pt_bookings")
-        .find({ membership_id: membershipId })
-        .toArray();
+      const membershipId = await insertMembership(an.memberId, { quota: 10, used: 9 });
+      for (const day of [1, 2, 3]) await insertBooking(an, pt.trainerId, at(day), "BOOKED", { membershipId });
+      const before = await db().collection("memberships").findOne({ _id: membershipId });
+      const bookingsBefore = await db().collection("pt_bookings").find({ membership_id: membershipId }).toArray();
 
       const response = await memberships(pt, an).expect(200);
 
-      expect(membershipOf(response.body, membershipId)).toMatchObject({
-        quota: 10,
-        sessionsUsed: 9,
-        reserved: 3,
-        available: 0,
-        quotaInvalid: true,
-      });
-      expect(
-        await db().collection("memberships").findOne({ _id: membershipId }),
-      ).toEqual(before);
-      expect(
-        await db()
-          .collection("pt_bookings")
-          .find({ membership_id: membershipId })
-          .toArray(),
-      ).toEqual(bookingsBefore);
+      expect(membershipOf(response.body, membershipId)).toMatchObject({ quota: 10, sessionsUsed: 9, reserved: 3, available: 0, quotaInvalid: true });
+      expect(await db().collection("memberships").findOne({ _id: membershipId })).toEqual(before);
+      expect(await db().collection("pt_bookings").find({ membership_id: membershipId }).toArray()).toEqual(bookingsBefore);
     });
 
     it("US-30-TC06: vừa hết buổi đúng 0 (quota 10, used 7, BOOKED 3) → available=0, quotaInvalid=false", async () => {
       const pt = await trainer();
       const an = await trainee();
-      const membershipId = await insertMembership(an.memberId, {
-        quota: 10,
-        used: 7,
-      });
-      for (const day of [1, 2, 3])
-        await insertBooking(an, pt.trainerId, at(day), "BOOKED", {
-          membershipId,
-        });
+      const membershipId = await insertMembership(an.memberId, { quota: 10, used: 7 });
+      for (const day of [1, 2, 3]) await insertBooking(an, pt.trainerId, at(day), "BOOKED", { membershipId });
 
       const response = await memberships(pt, an).expect(200);
 
-      expect(membershipOf(response.body, membershipId)).toMatchObject({
-        available: 0,
-        quotaInvalid: false,
-      });
+      expect(membershipOf(response.body, membershipId)).toMatchObject({ available: 0, quotaInvalid: false });
     });
   });
 
@@ -819,23 +588,16 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       const otherPtOnly = await insertMembership(an.memberId);
       const cancelledOnly = await insertMembership(an.memberId);
       const unused = await insertMembership(an.memberId);
-      await insertBooking(an, me.trainerId, at(2), "BOOKED", {
-        membershipId: related,
-      });
-      await insertBooking(an, other.trainerId, at(3), "BOOKED", {
-        membershipId: otherPtOnly,
-      });
-      await insertBooking(an, me.trainerId, at(4), "CANCELLED", {
-        membershipId: cancelledOnly,
-      });
+      await insertBooking(an, me.trainerId, at(2), "BOOKED", { membershipId: related });
+      await insertBooking(an, other.trainerId, at(3), "BOOKED", { membershipId: otherPtOnly });
+      await insertBooking(an, me.trainerId, at(4), "CANCELLED", { membershipId: cancelledOnly });
 
       const response = await memberships(me, an).expect(200);
 
       expect(ids(response.body)).toEqual([related.toHexString()]);
       expect(response.body.total).toBe(1);
       const text = JSON.stringify(response.body);
-      for (const hidden of [gym, otherPtOnly, cancelledOnly, unused])
-        expect(text).not.toContain(hidden.toHexString());
+      for (const hidden of [gym, otherPtOnly, cancelledOnly, unused]) expect(text).not.toContain(hidden.toHexString());
     });
   });
 
@@ -848,27 +610,16 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       const response = await detail(pt, an).expect(200);
 
       expect(Object.keys(response.body).sort()).toEqual(DETAIL_FIELDS);
-      expect(response.body).toEqual({
-        memberId: an.memberId.toHexString(),
-        memberCode: an.memberCode,
-        fullName: "Anh Nguyen",
-        hasUpcoming: true,
-      });
+      expect(response.body).toEqual({ memberId: an.memberId.toHexString(), memberCode: an.memberCode, fullName: "Anh Nguyen", hasUpcoming: true });
     });
 
     it("US-30-TC08: detail, bookings, memberships không chứa phone/email/địa chỉ/ngày sinh/sức khỏe/tài khoản/tiền", async () => {
       const pt = await trainer();
       const an = await trainee();
       await insertBooking(an, pt.trainerId, at(2), "BOOKED");
-      const member = await db()
-        .collection("members")
-        .findOne({ _id: an.memberId });
+      const member = await db().collection("members").findOne({ _id: an.memberId });
 
-      const responses = await Promise.all([
-        detail(pt, an),
-        bookings(pt, an, wide),
-        memberships(pt, an),
-      ]);
+      const responses = await Promise.all([detail(pt, an), bookings(pt, an, wide), memberships(pt, an)]);
 
       for (const response of responses) {
         expect(response.status).toBe(200);
@@ -880,9 +631,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
         expect(text).not.toContain("Dau lung nhe");
         expect(text).not.toContain(String(member?.account_id));
         expect(text).not.toContain("3456789");
-        expect(text).not.toMatch(
-          /price|amount|credit|password|phone|email|address|birth/i,
-        );
+        expect(text).not.toMatch(/price|amount|credit|password|phone|email|address|birth/i);
       }
     });
 
@@ -905,60 +654,27 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
     it("US-30-TC10: trả cả gói cũ SUPERSEDED và gói mới, mỗi gói số liệu riêng, không cộng used của gói cũ vào gói mới", async () => {
       const pt = await trainer();
       const an = await trainee();
-      const oldPack = await insertMembership(an.memberId, {
-        quota: 10,
-        used: 4,
-        status: "SUPERSEDED",
-      });
+      const oldPack = await insertMembership(an.memberId, { quota: 10, used: 4, status: "SUPERSEDED" });
       // Gói mới sau nâng cấp: quota mang sang đã nằm trong sessions_snapshot của sale UPGRADE (20), used bắt đầu từ 0.
-      const newPack = await insertMembership(an.memberId, {
-        quota: 20,
-        used: 0,
-        operation: "UPGRADE",
-      });
-      await insertBooking(an, pt.trainerId, at(-10), "COMPLETED", {
-        membershipId: oldPack,
-      });
-      await insertBooking(an, pt.trainerId, at(3), "BOOKED", {
-        membershipId: newPack,
-      });
-      await insertBooking(an, pt.trainerId, at(5), "BOOKED", {
-        membershipId: newPack,
-      });
+      const newPack = await insertMembership(an.memberId, { quota: 20, used: 0, operation: "UPGRADE" });
+      await insertBooking(an, pt.trainerId, at(-10), "COMPLETED", { membershipId: oldPack });
+      await insertBooking(an, pt.trainerId, at(3), "BOOKED", { membershipId: newPack });
+      await insertBooking(an, pt.trainerId, at(5), "BOOKED", { membershipId: newPack });
 
       const response = await memberships(pt, an).expect(200);
 
       expect(response.body.total).toBe(2);
-      expect(membershipOf(response.body, oldPack)).toMatchObject({
-        storedStatus: "SUPERSEDED",
-        quota: 10,
-        sessionsUsed: 4,
-        reserved: 0,
-      });
-      expect(membershipOf(response.body, newPack)).toMatchObject({
-        storedStatus: "ACTIVE",
-        quota: 20,
-        sessionsUsed: 0,
-        reserved: 2,
-        available: 18,
-      });
+      expect(membershipOf(response.body, oldPack)).toMatchObject({ storedStatus: "SUPERSEDED", quota: 10, sessionsUsed: 4, reserved: 0 });
+      expect(membershipOf(response.body, newPack)).toMatchObject({ storedStatus: "ACTIVE", quota: 20, sessionsUsed: 0, reserved: 2, available: 18 });
     });
 
     it("US-30-TC10: /bookings theo member_id: buổi gắn gói cũ và gói mới đều hiện", async () => {
       const pt = await trainer();
       const an = await trainee();
-      const oldPack = await insertMembership(an.memberId, {
-        status: "SUPERSEDED",
-      });
-      const newPack = await insertMembership(an.memberId, {
-        operation: "UPGRADE",
-      });
-      const done = await insertBooking(an, pt.trainerId, at(-3), "COMPLETED", {
-        membershipId: oldPack,
-      });
-      const booked = await insertBooking(an, pt.trainerId, at(3), "BOOKED", {
-        membershipId: newPack,
-      });
+      const oldPack = await insertMembership(an.memberId, { status: "SUPERSEDED" });
+      const newPack = await insertMembership(an.memberId, { operation: "UPGRADE" });
+      const done = await insertBooking(an, pt.trainerId, at(-3), "COMPLETED", { membershipId: oldPack });
+      const booked = await insertBooking(an, pt.trainerId, at(3), "BOOKED", { membershipId: newPack });
 
       const response = await bookings(pt, an, wide).expect(200);
 
@@ -991,9 +707,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       const response = await memberships(pt, an).expect(200);
 
       expect(ids(response.body)).toEqual([an.membershipId.toHexString()]);
-      expect(JSON.stringify(response.body)).not.toContain(
-        newPack.toHexString(),
-      );
+      expect(JSON.stringify(response.body)).not.toContain(newPack.toHexString());
     });
 
     it("US-30-TC11: BOOKED quá giờ chưa xử lý → detail 200; GET không tự hoàn tất hay đổi version", async () => {
@@ -1005,10 +719,7 @@ describe("US-30 bước 2: hồ sơ, lịch và gói liên quan của học viê
       const history = await bookings(pt, an, wide).expect(200);
       await memberships(pt, an).expect(200);
 
-      expect(history.body.items[0]).toMatchObject({
-        id: overdue,
-        status: "BOOKED",
-      });
+      expect(history.body.items[0]).toMatchObject({ id: overdue, status: "BOOKED" });
       const stored = await db()
         .collection("pt_bookings")
         .findOne({ _id: new ObjectId(overdue) });

@@ -43,23 +43,13 @@ export class AppProcess {
   child!: ChildProcess;
   url = "";
   private sequence = 0;
-  private pending = new Map<
-    number,
-    { resolve: (value: unknown) => void; reject: (error: Error) => void }
-  >();
+  private pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   private hits = new Set<string>();
   private listeners = new Map<string, () => void>();
   async start() {
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error("EN05_CHILD_START_TIMEOUT")),
-        60000,
-      );
-      this.child = fork(path.resolve("scripts/en05-app.cjs"), [], {
-        env: { ...process.env, EN05_CHILD: "1" },
-        silent: true,
-        windowsHide: true,
-      });
+      const timer = setTimeout(() => reject(new Error("EN05_CHILD_START_TIMEOUT")), 60000);
+      this.child = fork(path.resolve("scripts/en05-app.cjs"), [], { env: { ...process.env, EN05_CHILD: "1" }, silent: true, windowsHide: true });
       // Never forward raw app/driver output, which could contain credentials.
       this.child.stdout?.resume();
       this.child.stderr?.resume();
@@ -91,8 +81,7 @@ export class AppProcess {
       this.child.on("exit", () => {
         clearTimeout(timer);
         reject(new Error("EN05_CHILD_EXITED"));
-        for (const entry of this.pending.values())
-          entry.reject(new Error("EN05_CHILD_EXITED"));
+        for (const entry of this.pending.values()) entry.reject(new Error("EN05_CHILD_EXITED"));
         this.pending.clear();
       });
     });
@@ -137,9 +126,7 @@ export class AppProcess {
   }
   async close() {
     if (this.child?.exitCode !== null || !this.child?.connected) return;
-    const exited = new Promise<void>((resolve) =>
-      this.child.once("exit", () => resolve()),
-    );
+    const exited = new Promise<void>((resolve) => this.child.once("exit", () => resolve()));
     try {
       await this.rpc("close");
     } finally {
@@ -202,53 +189,29 @@ export class En05Fixture {
   shifts: ObjectId[] = [];
   async start() {
     this.lease = await createTestDatabase({ ...process.env }, "en05");
-    Object.assign(process.env, {
-      MONGODB_URI: process.env.MONGODB_TEST_URI,
-      MONGODB_DB: this.lease.name,
-      EN05_NOW: NOW,
-    });
-    this.client = new MongoClient(process.env.MONGODB_TEST_URI!, {
-      serverSelectionTimeoutMS: 10000,
-      runtimeAdapters: { os: require("node:os") },
-    });
+    Object.assign(process.env, { MONGODB_URI: process.env.MONGODB_TEST_URI, MONGODB_DB: this.lease.name, EN05_NOW: NOW });
+    this.client = new MongoClient(process.env.MONGODB_TEST_URI!, { serverSelectionTimeoutMS: 10000, runtimeAdapters: { os: require("node:os") } });
     await this.client.connect();
     this.db = this.client.db(this.lease.name);
-    this.owner = String(
-      (await this.db
-        .collection("__en04_owner")
-        .findOne({ _id: "owner" as unknown as ObjectId }))!.owner,
-    );
+    this.owner = String((await this.db.collection("__en04_owner").findOne({ _id: "owner" as unknown as ObjectId }))!.owner);
     for (let i = 0; i < 2; i++) {
       const app = new AppProcess();
       this.apps.push(app);
       await app.start();
     }
-    if (
-      new Set(this.apps.map((app) => app.child.pid)).size !== 2 ||
-      this.apps.some((app) => app.child.pid === process.pid)
-    )
+    if (new Set(this.apps.map((app) => app.child.pid)).size !== 2 || this.apps.some((app) => app.child.pid === process.pid))
       throw new Error("EN05_TWO_PROCESSES_REQUIRED");
     const password = "EN05 integration fixture 123";
-    this.actors = (
-      (await this.apps[0].rpc("accounts", { password })) as Omit<
-        Actor,
-        "tokens"
-      >[]
-    ).map((actor) => ({ ...actor, tokens: [] }));
+    this.actors = ((await this.apps[0].rpc("accounts", { password })) as Omit<Actor, "tokens">[]).map((actor) => ({ ...actor, tokens: [] }));
     for (const actor of this.actors)
       for (const app of this.apps) {
         const response = await fetch(`${app.url}/api/auth/login`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Origin: "http://localhost:5173",
-          },
+          headers: { "Content-Type": "application/json", Origin: "http://localhost:5173" },
           body: JSON.stringify({ phone: actor.phone, password }),
         });
         if (response.status !== 200) throw new Error("EN05_REAL_LOGIN_FAILED");
-        actor.tokens.push(
-          ((await response.json()) as { accessToken: string }).accessToken,
-        );
+        actor.tokens.push(((await response.json()) as { accessToken: string }).accessToken);
       }
     [this.admin, this.staff] = this.actors;
     this.pts = this.actors.slice(2, 4);
@@ -263,32 +226,15 @@ export class En05Fixture {
         "notifications",
         "notification_recipients",
         "notification_outbox",
-      ].map(async (name) => ({
-        collection: name,
-        indexes: await this.db.collection(name).listIndexes().toArray(),
-      })),
+      ].map(async (name) => ({ collection: name, indexes: await this.db.collection(name).listIndexes().toArray() })),
     );
     writeFileSync(
       path.join(process.env.EN05_REPORT_DIR!, "processes-indexes.json"),
-      JSON.stringify(
-        {
-          database: this.db.databaseName,
-          pids: this.apps.map((app) => app.child.pid),
-          parentPid: process.pid,
-          indexes,
-        },
-        null,
-        2,
-      ),
+      JSON.stringify({ database: this.db.databaseName, pids: this.apps.map((app) => app.child.pid), parentPid: process.pid, indexes }, null, 2),
     );
   }
   oid(label: string) {
-    return new ObjectId(
-      createHash("sha256")
-        .update(`${process.env.EN04_RUN_ID}|${this.namespace}|${label}`)
-        .digest("hex")
-        .slice(0, 24),
-    );
+    return new ObjectId(createHash("sha256").update(`${process.env.EN04_RUN_ID}|${this.namespace}|${label}`).digest("hex").slice(0, 24));
   }
   key() {
     return randomUUID();
@@ -296,13 +242,7 @@ export class En05Fixture {
   async reset(id: string, round: number, quota = 2) {
     if (
       this.db.databaseName !== this.lease!.name ||
-      String(
-        (
-          await this.db
-            .collection("__en04_owner")
-            .findOne({ _id: "owner" as unknown as ObjectId })
-        )?.owner,
-      ) !== this.owner
+      String((await this.db.collection("__en04_owner").findOne({ _id: "owner" as unknown as ObjectId }))?.owner) !== this.owner
     )
       throw new Error("TEST_DATABASE_NOT_OWNED");
     await Promise.all(this.apps.map((app) => app.rpc("clear")));
@@ -331,22 +271,11 @@ export class En05Fixture {
       "payments",
       "invoices",
     ];
-    for (const name of collections)
-      await this.db.collection(name).deleteMany({});
-    await this.db
-      .collection("schedule_guards")
-      .updateOne(
-        { _id: "global" as unknown as ObjectId },
-        { $set: { revision: Long.ZERO } },
-        { upsert: true },
-      );
+    for (const name of collections) await this.db.collection(name).deleteMany({});
+    await this.db.collection("schedule_guards").updateOne({ _id: "global" as unknown as ObjectId }, { $set: { revision: Long.ZERO } }, { upsert: true });
     await this.db
       .collection("security_state")
-      .updateOne(
-        { _id: "account-administration" as unknown as ObjectId },
-        { $set: { revision: Long.ZERO } },
-        { upsert: true },
-      );
+      .updateOne({ _id: "account-administration" as unknown as ObjectId }, { $set: { revision: Long.ZERO } }, { upsert: true });
     this.trainers = [];
     this.memberIds = [];
     this.memberships = [];
@@ -386,14 +315,7 @@ export class En05Fixture {
   async insert(collection: string, data: Record<string, unknown>) {
     const id = this.oid(`${collection}_${++this.sequence}`),
       now = new Date(NOW);
-    const timestamps = [
-      "members",
-      "trainers",
-      "plans",
-      "plan_conversion_policies",
-      "work_shifts",
-      "public_sessions",
-    ].includes(collection);
+    const timestamps = ["members", "trainers", "plans", "plan_conversion_policies", "work_shifts", "public_sessions"].includes(collection);
     await this.db
       .collection(collection)
       .insertOne({
@@ -406,15 +328,9 @@ export class En05Fixture {
       });
     return id;
   }
-  async plan(
-    member: ObjectId,
-    quota = 2,
-    start = "2035-11-15",
-    end = "2035-12-14",
-  ) {
+  async plan(member: ObjectId, quota = 2, start = "2035-11-15", end = "2035-12-14") {
     const money = Decimal128.fromString("900000");
-    const duration =
-      (new Date(end).getTime() - new Date(start).getTime()) / 86400000 + 1;
+    const duration = (new Date(end).getTime() - new Date(start).getTime()) / 86400000 + 1;
     const plan = await this.insert("plans", {
       code: `EN05_${this.sequence}`,
       name: "EN05 PT",
@@ -435,9 +351,7 @@ export class En05Fixture {
       kind: "PT",
       amount_due: money,
       status: "SETTLED",
-      request_key: createHash("sha256")
-        .update(`${this.namespace}_${this.sequence}`)
-        .digest("hex"),
+      request_key: createHash("sha256").update(`${this.namespace}_${this.sequence}`).digest("hex"),
       version: 0,
       guard_revision: Long.ZERO,
       created_by: new ObjectId(this.staff.id),
@@ -460,24 +374,12 @@ export class En05Fixture {
       policy_snapshot: "Giá niêm yết",
       plan_version_snapshot: 0,
     });
-    return this.insert("memberships", {
-      service_sale_id: sale,
-      status: "ACTIVE",
-      sessions_used: 0,
-      version: 0,
-    });
+    return this.insert("memberships", { service_sale_id: sale, status: "ACTIVE", sessions_used: 0, version: 0 });
   }
-  shift(
-    pt: number,
-    start: string,
-    end: string,
-    status = "CONFIRMED",
-    day = DAY,
-  ) {
+  shift(pt: number, start: string, end: string, status = "CONFIRMED", day = DAY) {
     const startAt = new Date(at(start, day)),
       endAt = new Date(at(end, day));
-    if (end === "00:00" && endAt <= startAt)
-      endAt.setUTCDate(endAt.getUTCDate() + 1);
+    if (end === "00:00" && endAt <= startAt) endAt.setUTCDate(endAt.getUTCDate() + 1);
     return this.insert("work_shifts", {
       trainer_id: this.trainers[pt],
       start_at: startAt,
@@ -490,13 +392,7 @@ export class En05Fixture {
       ...(status === "CONFIRMED" ? { confirmed_at: new Date(NOW) } : {}),
     });
   }
-  session(
-    pt: number,
-    start: string,
-    end: string,
-    status = "PUBLISHED",
-    day = DAY,
-  ) {
+  session(pt: number, start: string, end: string, status = "PUBLISHED", day = DAY) {
     return this.insert("public_sessions", {
       trainer_id: this.trainers[pt],
       title: "EN05 class",
@@ -509,46 +405,20 @@ export class En05Fixture {
       created_by: new ObjectId(this.admin.id),
       updated_by: new ObjectId(this.admin.id),
       ...(status === "PUBLISHED" ? { published_at: new Date(NOW) } : {}),
-      ...(status === "CANCELLED"
-        ? {
-            cancelled_at: new Date(NOW),
-            cancelled_by: new ObjectId(this.admin.id),
-            cancellation_reason: reason,
-          }
-        : {}),
+      ...(status === "CANCELLED" ? { cancelled_at: new Date(NOW), cancelled_by: new ObjectId(this.admin.id), cancellation_reason: reason } : {}),
     });
   }
-  book(
-    member = 0,
-    hour = "08:00",
-    pt = 0,
-    app = 0,
-    key = this.key(),
-    membership = this.memberships[member],
-    shift = this.shifts[pt],
-    day = DAY,
-  ): Call {
+  book(member = 0, hour = "08:00", pt = 0, app = 0, key = this.key(), membership = this.memberships[member], shift = this.shifts[pt], day = DAY): Call {
     return {
       app,
       actor: this.members[member],
       path: "/me/pt-bookings",
       operation: "PT_BOOKING_CREATE",
       key,
-      body: {
-        membershipId: String(membership),
-        trainerId: String(this.trainers[pt]),
-        shiftId: String(shift),
-        startAt: at(hour, day),
-      },
+      body: { membershipId: String(membership), trainerId: String(this.trainers[pt]), shiftId: String(shift), startAt: at(hour, day) },
     };
   }
-  cancel(
-    booking: string,
-    app = 0,
-    actor = this.members[0],
-    key = this.key(),
-    version = 0,
-  ): Call {
+  cancel(booking: string, app = 0, actor = this.members[0], key = this.key(), version = 0): Call {
     const own = actor.role === "MEMBER";
     return {
       app,
@@ -580,56 +450,36 @@ export class En05Fixture {
     };
     this.current?.requests.push(evidence);
     const perform = async (): Promise<Outcome> => {
-      const response = await fetch(
-        `${this.apps[call.app].url}/api${call.path}`,
-        {
-          method: call.method ?? "POST",
-          signal: AbortSignal.timeout(20000),
-          headers: {
-            Origin: "http://localhost:5173",
-            "Content-Type": "application/json",
-            ...(call.actor
-              ? { Authorization: `Bearer ${call.actor.tokens[call.app]}` }
-              : {}),
-            ...(call.key ? { "Idempotency-Key": call.key } : {}),
-          },
-          ...(call.body ? { body: JSON.stringify(call.body) } : {}),
+      const response = await fetch(`${this.apps[call.app].url}/api${call.path}`, {
+        method: call.method ?? "POST",
+        signal: AbortSignal.timeout(20000),
+        headers: {
+          Origin: "http://localhost:5173",
+          "Content-Type": "application/json",
+          ...(call.actor ? { Authorization: `Bearer ${call.actor.tokens[call.app]}` } : {}),
+          ...(call.key ? { "Idempotency-Key": call.key } : {}),
         },
-      );
+        ...(call.body ? { body: JSON.stringify(call.body) } : {}),
+      });
       evidence.statuses.push(response.status);
-      return {
-        status: response.status,
-        body: (await response.json()) as Record<string, unknown>,
-      };
+      return { status: response.status, body: (await response.json()) as Record<string, unknown> };
     };
     let response: Outcome | undefined;
     try {
       response = await perform();
     } catch {
-      if (!call.key || !call.operation)
-        throw new Error("EN05_TRANSPORT_UNRESOLVED");
+      if (!call.key || !call.operation) throw new Error("EN05_TRANSPORT_UNRESOLVED");
     }
     const unknown = () =>
-      !response ||
-      (response.status === 503 &&
-        (response.body.error as { code?: string } | undefined)?.code ===
-          "OPERATION_OUTCOME_UNKNOWN");
+      !response || (response.status === 503 && (response.body.error as { code?: string } | undefined)?.code === "OPERATION_OUTCOME_UNKNOWN");
     for (let attempt = 0; attempt < 3 && unknown(); attempt++) {
       if (!call.key || !call.operation || !call.actor) break;
-      const lookup = await fetch(
-        `${this.apps[1 - call.app].url}/api/operations/${call.operation}/${call.key}`,
-        {
-          signal: AbortSignal.timeout(20000),
-          headers: {
-            Authorization: `Bearer ${call.actor.tokens[1 - call.app]}`,
-          },
-        },
-      );
+      const lookup = await fetch(`${this.apps[1 - call.app].url}/api/operations/${call.operation}/${call.key}`, {
+        signal: AbortSignal.timeout(20000),
+        headers: { Authorization: `Bearer ${call.actor.tokens[1 - call.app]}` },
+      });
       if (lookup.status === 200) {
-        const body = (await lookup.json()) as {
-          responseStatus: number;
-          responseBody: Record<string, unknown>;
-        };
+        const body = (await lookup.json()) as { responseStatus: number; responseBody: Record<string, unknown> };
         response = { status: body.responseStatus, body: body.responseBody };
         evidence.resolved = true;
       } else if (lookup.status === 404) {
@@ -638,18 +488,11 @@ export class En05Fixture {
       } else throw new Error("EN05_LOOKUP_UNRESOLVED");
     }
     if (!response) throw new Error("EN05_OUTCOME_UNRESOLVED");
-    if (
-      response.status === 503 &&
-      (response.body.error as { code?: string } | undefined)?.code ===
-        "OPERATION_OUTCOME_UNKNOWN"
-    )
+    if (response.status === 503 && (response.body.error as { code?: string } | undefined)?.code === "OPERATION_OUTCOME_UNKNOWN")
       throw new Error("EN05_503_UNRESOLVED");
     evidence.outcome = response.status;
-    evidence.errorCode = (response.body.error as { code?: string } | undefined)
-      ?.code;
-    evidence.responseHash = createHash("sha256")
-      .update(JSON.stringify(response.body))
-      .digest("hex");
+    evidence.errorCode = (response.body.error as { code?: string } | undefined)?.code;
+    evidence.responseHash = createHash("sha256").update(JSON.stringify(response.body)).digest("hex");
     return response;
   }
   async batch(calls: Call[]) {
@@ -665,9 +508,7 @@ export class En05Fixture {
     const results = await Promise.allSettled(pending);
     const failure = results.find((result) => result.status === "rejected");
     if (failure?.status === "rejected") throw failure.reason;
-    return results.map(
-      (result) => (result as PromiseFulfilledResult<Outcome>).value,
-    );
+    return results.map((result) => (result as PromiseFulfilledResult<Outcome>).value);
   }
   async race(calls: Call[], round: number) {
     await Promise.all(this.apps.map((app) => app.arm("guard")));
@@ -692,18 +533,8 @@ export class En05Fixture {
     this.current?.checkpoints?.push({ label, snapshot });
     return snapshot;
   }
-  async run(
-    id: string,
-    work: (round: number) => Promise<void>,
-    quota = 2,
-    partial?: string,
-  ) {
-    const tc: CaseEvidence = {
-      id,
-      status: "RUNNING",
-      rounds: [],
-      ...(partial ? { reason: partial } : {}),
-    };
+  async run(id: string, work: (round: number) => Promise<void>, quota = 2, partial?: string) {
+    const tc: CaseEvidence = { id, status: "RUNNING", rounds: [], ...(partial ? { reason: partial } : {}) };
     this.cases.push(tc);
     try {
       for (let round = 0; round < 10; round++) {
@@ -728,10 +559,7 @@ export class En05Fixture {
           entry.after = await inspectCommitted(this.db);
           entry.assertion = "PASSED";
         } catch (error) {
-          entry.assertion =
-            error instanceof Error && /^EN05_/.test(error.message)
-              ? error.message
-              : "ASSERTION_FAILED";
+          entry.assertion = error instanceof Error && /^EN05_/.test(error.message) ? error.message : "ASSERTION_FAILED";
           entry.failureDb = await captureFailure(this.db);
           throw error;
         } finally {
@@ -749,22 +577,16 @@ export class En05Fixture {
     }
   }
   flush() {
-    writeFileSync(
-      path.join(process.env.EN05_REPORT_DIR!, "cases.json"),
-      JSON.stringify({ cases: this.cases }, null, 2),
-    );
+    writeFileSync(path.join(process.env.EN05_REPORT_DIR!, "cases.json"), JSON.stringify({ cases: this.cases }, null, 2));
   }
   async close() {
-    const results = await Promise.allSettled(
-      this.apps.map((app) => app.close()),
-    );
+    const results = await Promise.allSettled(this.apps.map((app) => app.close()));
     await this.client?.close();
     if (this.lease) {
       process.env.MONGODB_DB = this.saved.MONGODB_DB;
       await this.lease.close();
     }
     process.env = this.saved;
-    if (results.some((result) => result.status === "rejected"))
-      throw new Error("EN05_CLEANUP_FAILED");
+    if (results.some((result) => result.status === "rejected")) throw new Error("EN05_CLEANUP_FAILED");
   }
 }

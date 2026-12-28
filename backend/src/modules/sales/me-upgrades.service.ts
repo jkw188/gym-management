@@ -21,10 +21,7 @@ export class MeUpgradesService {
   // US-20-TC02: nguồn của người khác/không tồn tại → targets tìm theo (memberId, membershipId) nên trả 404.
   async options(accountId: string, membershipId: string) {
     const memberId = await this.requireMemberId(accountId);
-    const result = await this.upgrades.targets({
-      memberId,
-      sourceMembershipId: membershipId,
-    });
+    const result = await this.upgrades.targets({ memberId, sourceMembershipId: membershipId });
     // Chỉ trả các field hợp đồng US-20 mục 2 cần, không trả policyId hay thông tin nội bộ khác.
     const items = result.items.map((item) => ({
       targetPlanId: item.planId,
@@ -42,6 +39,7 @@ export class MeUpgradesService {
 
   // US-20-TC05: preview giống hệt quầy vì dùng chung UpgradeService.preview; chỉ đọc, không tạo gì.
   async preview(accountId: string, dto: MeUpgradeDto) {
+    // Đổi yêu cầu của hội viên thành yêu cầu giống như quầy gửi, rồi để UpgradeService tính tiền.
     const input = await this.toCounterInput(accountId, dto);
     return this.upgrades.preview(input);
   }
@@ -52,24 +50,14 @@ export class MeUpgradesService {
   // US-20-TC10: owner được kiểm lại TRƯỚC khi tra key, nên replay sau khi gỡ liên kết vẫn bị 409.
   async create(accountId: string, dto: MeUpgradeDto, key: string) {
     const input = await this.toCounterInput(accountId, dto);
-    return this.upgrades.create(
-      accountId,
-      input,
-      key,
-      "SELF_SERVICE",
-      dto.preferredPaymentMethod,
-    );
+    return this.upgrades.create(accountId, input, key, "SELF_SERVICE", dto.preferredPaymentMethod);
   }
 
   // US-20-F01: memberId chỉ lấy từ members.account_id = principal (resolver US-17), không lấy từ body.
-  private async toCounterInput(
-    accountId: string,
-    dto: MeUpgradeDto,
-  ): Promise<UpgradeDto> {
+  private async toCounterInput(accountId: string, dto: MeUpgradeDto): Promise<UpgradeDto> {
     const memberId = await this.requireMemberId(accountId);
     // US-20-TC09: chọn TRANSFER khi chưa cấu hình tài khoản nhận → 503 ngay ở preview/tạo (giống US-18, US-19).
-    if (dto.preferredPaymentMethod === "TRANSFER")
-      this.accounts.assertTransferAvailable();
+    if (dto.preferredPaymentMethod === "TRANSFER") this.accounts.assertTransferAvailable();
     return {
       memberId,
       sourceMembershipId: dto.sourceMembershipId,
@@ -83,12 +71,7 @@ export class MeUpgradesService {
   // US-20-TC02: account chưa liên kết hồ sơ → 409, không tự nối hồ sơ.
   private async requireMemberId(accountId: string): Promise<string> {
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
-    if (!memberId)
-      throw new ApplicationError(
-        409,
-        "MEMBER_PROFILE_REQUIRED",
-        "Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy",
-      );
+    if (!memberId) throw new ApplicationError(409, "MEMBER_PROFILE_REQUIRED", "Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy");
     return memberId.toHexString();
   }
 }

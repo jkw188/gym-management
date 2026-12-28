@@ -30,12 +30,7 @@ export interface Turn {
   uploadId?: string;
   latencyMs?: number;
 }
-export const UPLOAD_STATES = [
-  "PROCESSING",
-  "NEEDS_CONFIRMATION",
-  "CONFIRMED",
-  "FAILED",
-] as const;
+export const UPLOAD_STATES = ["PROCESSING", "NEEDS_CONFIRMATION", "CONFIRMED", "FAILED"] as const;
 export interface Evidence {
   key: string;
   label: string;
@@ -77,12 +72,7 @@ export interface Conversation extends Owner {
   turnIds: string[];
   uploads: Upload[];
   uploadRequests: string[];
-  profile?: {
-    fields: ProfileInput;
-    updatedAt: Date;
-    consentVersion: string;
-    source: "SELF_REPORTED";
-  };
+  profile?: { fields: ProfileInput; updatedAt: Date; consentVersion: string; source: "SELF_REPORTED" };
 }
 const turnSchema = new Schema<Turn>(
   {
@@ -133,11 +123,7 @@ const uploadSchema = new Schema<Upload>(
 const ConversationSchema = new Schema<Conversation>(
   {
     _id: String,
-    ownerType: {
-      type: String,
-      enum: ["ACCOUNT", "GUEST_SESSION"],
-      required: true,
-    },
+    ownerType: { type: String, enum: ["ACCOUNT", "GUEST_SESSION"], required: true },
     ownerId: { type: String, required: true },
     version: { type: Number, required: true },
     createdAt: Date,
@@ -176,10 +162,7 @@ export interface ChatCounter {
   amount: number;
   expiresAt: Date;
 }
-const CounterSchema = new Schema<ChatCounter>(
-  { _id: String, amount: Number, expiresAt: Date },
-  { collection: "chatbot_counters", versionKey: false },
-);
+const CounterSchema = new Schema<ChatCounter>({ _id: String, amount: Number, expiresAt: Date }, { collection: "chatbot_counters", versionKey: false });
 CounterSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const CHATBOT_MODELS = [

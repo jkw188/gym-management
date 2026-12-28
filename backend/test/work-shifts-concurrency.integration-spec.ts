@@ -35,9 +35,7 @@ function freePort(): Promise<number> {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
-      server.close(() =>
-        resolve(typeof address === "object" && address ? address.port : 0),
-      );
+      server.close(() => resolve(typeof address === "object" && address ? address.port : 0));
     });
   });
 }
@@ -45,16 +43,9 @@ function freePort(): Promise<number> {
 // Chạy App B ở process riêng, chờ log APPLICATION_STARTED của main.ts.
 function startSecondApp(env: NodeJS.ProcessEnv): Promise<ChildProcess> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["dist/main.js"], {
-      cwd: backendRoot,
-      env,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = spawn(process.execPath, ["dist/main.js"], { cwd: backendRoot, env, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
-    const timer = setTimeout(
-      () => reject(new Error(`App B không khởi động kịp: ${output}`)),
-      60000,
-    );
+    const timer = setTimeout(() => reject(new Error(`App B không khởi động kịp: ${output}`)), 60000);
     const onData = (chunk: Buffer) => {
       output += chunk.toString();
       if (output.includes("APPLICATION_STARTED")) {
@@ -80,10 +71,7 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     const shared = {
       NODE_ENV: "test",
       FRONTEND_ORIGIN: origin,
@@ -103,27 +91,17 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
 
     // App A trong process Jest.
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
 
     // App B: build mới từ src để chạy đúng code hiện tại, rồi mở ở process riêng.
     execSync("npx nest build", { cwd: backendRoot, stdio: "pipe" });
     const port = await freePort();
-    secondApp = await startSecondApp({
-      ...process.env,
-      ...shared,
-      PORT: String(port),
-    });
+    secondApp = await startSecondApp({ ...process.env, ...shared, PORT: String(port) });
     secondUrl = `http://127.0.0.1:${port}`;
   }, 600000);
 
@@ -131,17 +109,12 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Giới hạn đăng nhập của App A lưu trong bộ nhớ: mỗi test dùng bộ mới (chỉ đăng nhập qua App A).
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // US-28-G02: writer ca (US-24/25) lấy khóa lịch schedule_guards; môi trường thật do lệnh ensure-indexes tạo sẵn.
-    await connection
-      .db!.collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await connection.db!.collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -154,27 +127,18 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
   });
 
   const db = () => connection.db!;
-  const count = (name: string, filter: Record<string, unknown> = {}) =>
-    db().collection(name).countDocuments(filter);
+  const count = (name: string, filter: Record<string, unknown> = {}) => db().collection(name).countDocuments(filter);
   // Request i chẵn vào App A, lẻ vào App B.
-  const appFor = (index: number) =>
-    index % 2 === 0 ? request(app.getHttpServer()) : request(secondUrl);
+  const appFor = (index: number) => (index % 2 === 0 ? request(app.getHttpServer()) : request(secondUrl));
   const appA = () => request(app.getHttpServer());
   const appB = () => request(secondUrl);
 
   // ---------- Thời gian: ngày tương lai theo lịch Việt Nam ----------
   const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const day = vnDay(10);
   const at = (hhmm: string, onDay = day) => `${onDay}T${hhmm}:00+07:00`;
-  const draft = (from: string, to: string, location = "Phòng PT 1") => ({
-    startAt: at(from),
-    endAt: at(to),
-    location,
-  });
+  const draft = (from: string, to: string, location = "Phòng PT 1") => ({ startAt: at(from), endAt: at(to), location });
 
   // ---------- Chuẩn bị: PT mẫu (account TRAINER + hồ sơ trainers), đăng nhập thật ----------
   let phoneSeq = 0;
@@ -184,75 +148,38 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `09124100${String(phoneSeq).padStart(2, "0")}`;
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `US24 PT ${phoneSeq}`,
-      passwordHash,
-    });
-    const response = await appA()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `US24 PT ${phoneSeq}`, passwordHash });
+    const response = await appA().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     const trainerId = new ObjectId();
     const now = new Date();
-    await db().collection("trainers").insertOne({
-      _id: trainerId,
-      id: trainerId,
-      account_id: account.id,
-      specialty: "Thể hình",
-      status: "ACTIVE",
-      version: 0,
-      created_at: now,
-      updated_at: now,
-    });
-    return {
-      accountId: account.id.toHexString(),
-      accessToken: response.body.accessToken as string,
-      trainerId,
-    };
+    await db()
+      .collection("trainers")
+      .insertOne({
+        _id: trainerId,
+        id: trainerId,
+        account_id: account.id,
+        specialty: "Thể hình",
+        status: "ACTIVE",
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      });
+    return { accountId: account.id.toHexString(), accessToken: response.body.accessToken as string, trainerId };
   }
 
   type Pt = Awaited<ReturnType<typeof trainer>>;
-  const createOn = (
-    agent: ReturnType<typeof appA>,
-    pt: Pt,
-    body: Record<string, unknown>,
-    key = randomUUID(),
-  ) =>
-    agent
-      .post(base)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${pt.accessToken}`)
-      .set("Idempotency-Key", key)
-      .send(body);
-  const updateOn = (
-    agent: ReturnType<typeof appA>,
-    pt: Pt,
-    id: string,
-    body: Record<string, unknown>,
-    key = randomUUID(),
-  ) =>
-    agent
-      .patch(`${base}/${id}`)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${pt.accessToken}`)
-      .set("Idempotency-Key", key)
-      .send(body);
+  const createOn = (agent: ReturnType<typeof appA>, pt: Pt, body: Record<string, unknown>, key = randomUUID()) =>
+    agent.post(base).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`).set("Idempotency-Key", key).send(body);
+  const updateOn = (agent: ReturnType<typeof appA>, pt: Pt, id: string, body: Record<string, unknown>, key = randomUUID()) =>
+    agent.patch(`${base}/${id}`).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`).set("Idempotency-Key", key).send(body);
 
   // Hai app thật sự là hai process khác nhau, cùng phục vụ API.
   it("US-24-TC09: chuẩn bị – App B là process riêng, cùng DB với App A", async () => {
     expect(secondApp!.pid).toBeDefined();
     expect(secondApp!.pid).not.toBe(process.pid);
     const pt = await trainer();
-    const created = await createOn(appB(), pt, draft("08:00", "09:00")).expect(
-      201,
-    );
-    const seenFromA = await appA()
-      .get(`${base}/${created.body.id}`)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${pt.accessToken}`);
+    const created = await createOn(appB(), pt, draft("08:00", "09:00")).expect(201);
+    const seenFromA = await appA().get(`${base}/${created.body.id}`).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`);
     expect(seenFromA.status).toBe(200);
   });
 
@@ -261,89 +188,50 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
   // =====================================================================
   describe("US-24-TC09: tạo ca chồng nhau gần đồng thời trên hai app", () => {
     // Các khoảng đều giao nhau ở 09:00–09:30, nên chỉ được phép đúng một ca.
-    const overlapping = [
-      "08:00-10:00",
-      "09:00-11:00",
-      "08:30-09:30",
-      "09:00-10:00",
-      "07:30-09:30",
-    ];
+    const overlapping = ["08:00-10:00", "09:00-11:00", "08:30-09:30", "09:00-10:00", "07:30-09:30"];
 
     it("US-24-TC09: 20 request khác key chia đều hai app → đúng một 201, còn lại 409 SHIFT_OVERLAP (lặp 3 vòng)", async () => {
       for (let round = 0; round < 3; round += 1) {
         const pt = await trainer();
         const responses = await Promise.all(
           Array.from({ length: 20 }, (_, index) => {
-            const [from, to] =
-              overlapping[index % overlapping.length].split("-");
+            const [from, to] = overlapping[index % overlapping.length].split("-");
             return createOn(appFor(index), pt, draft(from, to));
           }),
         );
         const statuses = responses.map((response) => response.status);
         expect(statuses.filter((status) => status === 201)).toHaveLength(1);
         expect(statuses.filter((status) => status === 409)).toHaveLength(19);
-        for (const response of responses.filter(
-          (entry) => entry.status === 409,
-        ))
-          expect(response.body.error.code).toBe("SHIFT_OVERLAP");
-        expect(await count("work_shifts", { trainer_id: pt.trainerId })).toBe(
-          1,
-        );
-        expect(
-          await count("shift_events", { actor_id: new ObjectId(pt.accountId) }),
-        ).toBe(1);
-        expect(
-          await count("operation_requests", {
-            actor_id: new ObjectId(pt.accountId),
-          }),
-        ).toBe(1);
+        for (const response of responses.filter((entry) => entry.status === 409)) expect(response.body.error.code).toBe("SHIFT_OVERLAP");
+        expect(await count("work_shifts", { trainer_id: pt.trainerId })).toBe(1);
+        expect(await count("shift_events", { actor_id: new ObjectId(pt.accountId) })).toBe(1);
+        expect(await count("operation_requests", { actor_id: new ObjectId(pt.accountId) })).toBe(1);
       }
     });
 
     it("US-24-TC09: hai ca giao nhau, mỗi app nhận một ca → chỉ một ca được lưu (không write skew), lặp 10 vòng", async () => {
       for (let round = 0; round < 10; round += 1) {
         const pt = await trainer();
-        const [a, b] = await Promise.all([
-          createOn(appA(), pt, draft("08:00", "10:00")),
-          createOn(appB(), pt, draft("09:00", "11:00")),
-        ]);
+        const [a, b] = await Promise.all([createOn(appA(), pt, draft("08:00", "10:00")), createOn(appB(), pt, draft("09:00", "11:00"))]);
         expect([a.status, b.status].sort()).toEqual([201, 409]);
-        expect(await count("work_shifts", { trainer_id: pt.trainerId })).toBe(
-          1,
-        );
+        expect(await count("work_shifts", { trainer_id: pt.trainerId })).toBe(1);
       }
     });
 
     it("US-24-TC09: 10 ca liền nhau không chồng gửi đồng thời trên hai app → tất cả 201", async () => {
       const pt = await trainer();
-      const hours = Array.from({ length: 10 }, (_, index) =>
-        String(8 + index).padStart(2, "0"),
-      );
+      const hours = Array.from({ length: 10 }, (_, index) => String(8 + index).padStart(2, "0"));
       const responses = await Promise.all(
-        hours.map((hour, index) =>
-          createOn(
-            appFor(index),
-            pt,
-            draft(
-              `${hour}:00`,
-              `${String(Number(hour) + 1).padStart(2, "0")}:00`,
-            ),
-          ),
-        ),
+        hours.map((hour, index) => createOn(appFor(index), pt, draft(`${hour}:00`, `${String(Number(hour) + 1).padStart(2, "0")}:00`))),
       );
-      expect(responses.map((response) => response.status)).toEqual(
-        Array(10).fill(201),
-      );
+      expect(responses.map((response) => response.status)).toEqual(Array(10).fill(201));
       expect(await count("work_shifts", { trainer_id: pt.trainerId })).toBe(10);
     });
 
     it("US-24-TC09: hai PT khác nhau tạo ca cùng giờ đồng thời trên hai app → cả hai 201", async () => {
       const first = await trainer();
       const second = await trainer();
-      const [a, b] = await Promise.all([
-        createOn(appA(), first, draft("08:00", "10:00")),
-        createOn(appB(), second, draft("08:00", "10:00")),
-      ]);
+      const [a, b] = await Promise.all([createOn(appA(), first, draft("08:00", "10:00")), createOn(appB(), second, draft("08:00", "10:00"))]);
       expect([a.status, b.status]).toEqual([201, 201]);
     });
   });
@@ -358,23 +246,14 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
       const overlap = await createOn(appB(), pt, draft("09:00", "11:00"));
       expect(overlap.status).toBe(409);
       expect(overlap.body.error.code).toBe("SHIFT_OVERLAP");
-      expect((await createOn(appB(), pt, draft("10:00", "11:00"))).status).toBe(
-        201,
-      );
+      expect((await createOn(appB(), pt, draft("10:00", "11:00"))).status).toBe(201);
     });
 
     it("US-24-TC05: sửa ở App B thành chồng lên ca tạo ở App A → 409 SHIFT_OVERLAP, version giữ nguyên", async () => {
       const pt = await trainer();
       await createOn(appA(), pt, draft("08:00", "10:00")).expect(201);
-      const { body } = await createOn(
-        appB(),
-        pt,
-        draft("10:00", "11:00"),
-      ).expect(201);
-      const response = await updateOn(appB(), pt, body.id, {
-        version: 0,
-        ...draft("09:30", "11:00"),
-      });
+      const { body } = await createOn(appB(), pt, draft("10:00", "11:00")).expect(201);
+      const response = await updateOn(appB(), pt, body.id, { version: 0, ...draft("09:30", "11:00") });
       expect(response.status).toBe(409);
       expect(response.body.error.code).toBe("SHIFT_OVERLAP");
       expect(
@@ -392,20 +271,10 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
     it("US-24-TC10: hai PATCH cùng version, mỗi app một lệnh → một 200, một 409 VERSION_CONFLICT, một audit UPDATED (lặp 5 vòng)", async () => {
       for (let round = 0; round < 5; round += 1) {
         const pt = await trainer();
-        const { body } = await createOn(
-          appA(),
-          pt,
-          draft("08:00", "10:00"),
-        ).expect(201);
+        const { body } = await createOn(appA(), pt, draft("08:00", "10:00")).expect(201);
         const [a, b] = await Promise.all([
-          updateOn(appA(), pt, body.id, {
-            version: 0,
-            ...draft("08:00", "10:00", "Phòng A"),
-          }),
-          updateOn(appB(), pt, body.id, {
-            version: 0,
-            ...draft("08:00", "10:00", "Phòng B"),
-          }),
+          updateOn(appA(), pt, body.id, { version: 0, ...draft("08:00", "10:00", "Phòng A") }),
+          updateOn(appB(), pt, body.id, { version: 0, ...draft("08:00", "10:00", "Phòng B") }),
         ]);
         expect([a.status, b.status].sort()).toEqual([200, 409]);
         const winner = a.status === 200 ? a : b;
@@ -416,63 +285,34 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
             .collection("work_shifts")
             .findOne({ _id: new ObjectId(body.id) }),
         ).toMatchObject({ version: 1, location: winner.body.location });
-        expect(
-          await count("shift_events", {
-            shift_id: new ObjectId(body.id),
-            action: "UPDATED",
-          }),
-        ).toBe(1);
+        expect(await count("shift_events", { shift_id: new ObjectId(body.id), action: "UPDATED" })).toBe(1);
       }
     });
 
     it("US-24-TC10: 20 request cùng key cùng payload chia đều hai app → một ca, một audit, một bản ghi key; mọi 201 trả cùng body", async () => {
       const pt = await trainer();
       const key = randomUUID();
-      const responses = await Promise.all(
-        Array.from({ length: 20 }, (_, index) =>
-          createOn(appFor(index), pt, draft("08:00", "10:00"), key),
-        ),
-      );
+      const responses = await Promise.all(Array.from({ length: 20 }, (_, index) => createOn(appFor(index), pt, draft("08:00", "10:00"), key)));
       // EN-02: request thua cuộc đua có thể trả 503 OPERATION_OUTCOME_UNKNOWN; khi đó tra cứu key phải ra COMMITTED.
       for (const response of responses) {
         expect([201, 503]).toContain(response.status);
-        if (response.status === 503)
-          expect(response.body.error.code).toBe("OPERATION_OUTCOME_UNKNOWN");
+        if (response.status === 503) expect(response.body.error.code).toBe("OPERATION_OUTCOME_UNKNOWN");
       }
       const succeeded = responses.filter((response) => response.status === 201);
       expect(succeeded.length).toBeGreaterThan(0);
-      for (const response of succeeded)
-        expect(response.body).toEqual(succeeded[0].body);
+      for (const response of succeeded) expect(response.body).toEqual(succeeded[0].body);
       expect(await count("work_shifts", { trainer_id: pt.trainerId })).toBe(1);
-      expect(
-        await count("shift_events", { actor_id: new ObjectId(pt.accountId) }),
-      ).toBe(1);
-      expect(
-        await count("operation_requests", {
-          actor_id: new ObjectId(pt.accountId),
-        }),
-      ).toBe(1);
-      const lookup = await appB()
-        .get(`/api/operations/SHIFT_CREATE/${key}`)
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${pt.accessToken}`);
+      expect(await count("shift_events", { actor_id: new ObjectId(pt.accountId) })).toBe(1);
+      expect(await count("operation_requests", { actor_id: new ObjectId(pt.accountId) })).toBe(1);
+      const lookup = await appB().get(`/api/operations/SHIFT_CREATE/${key}`).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`);
       expect(lookup.status).toBe(200);
-      expect(lookup.body).toMatchObject({
-        status: "COMMITTED",
-        responseStatus: 201,
-        responseBody: succeeded[0].body,
-      });
+      expect(lookup.body).toMatchObject({ status: "COMMITTED", responseStatus: 201, responseBody: succeeded[0].body });
     });
 
     it("US-24-TC10: tạo ở App A, gửi lại cùng key ở App B → body gốc, không thêm ca", async () => {
       const pt = await trainer();
       const key = randomUUID();
-      const first = await createOn(
-        appA(),
-        pt,
-        draft("08:00", "10:00"),
-        key,
-      ).expect(201);
+      const first = await createOn(appA(), pt, draft("08:00", "10:00"), key).expect(201);
       const replay = await createOn(appB(), pt, draft("08:00", "10:00"), key);
       expect(replay.status).toBe(201);
       expect(replay.body).toEqual(first.body);
@@ -484,74 +324,36 @@ describe("US-24 bước 4: ca nháp trên hai app instance cùng DB (EN-05 bản
   // TC04: ranh giới ngày Việt Nam khi lọc lịch (ngày lọc là ngày VN, đổi sang UTC ở backend)
   // =====================================================================
   describe("US-24-TC04: ranh giới nửa đêm Việt Nam khi lọc danh sách", () => {
-    const list = (
-      agent: ReturnType<typeof appA>,
-      pt: Pt,
-      fromDate: string,
-      toDate: string,
-    ) =>
-      agent
-        .get(base)
-        .query({ fromDate, toDate })
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${pt.accessToken}`);
-    const startTimes = (body: { items: Array<{ startAt: string }> }) =>
-      body.items.map((item) => new Date(item.startAt).toISOString()).sort();
+    const list = (agent: ReturnType<typeof appA>, pt: Pt, fromDate: string, toDate: string) =>
+      agent.get(base).query({ fromDate, toDate }).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`);
+    const startTimes = (body: { items: Array<{ startAt: string }> }) => body.items.map((item) => new Date(item.startAt).toISOString()).sort();
 
     it("US-24-TC04: ca 06:00 sáng ngày D (23:00 UTC ngày D-1) thuộc ngày D, không thuộc ngày D-1", async () => {
       const pt = await trainer();
       const dayBefore = vnDay(9);
-      await createOn(appA(), pt, {
-        startAt: at("06:00"),
-        endAt: at("07:00"),
-        location: "Phòng PT 1",
-      }).expect(201);
+      await createOn(appA(), pt, { startAt: at("06:00"), endAt: at("07:00"), location: "Phòng PT 1" }).expect(201);
       const onDay = await list(appB(), pt, day, day).expect(200);
-      expect(startTimes(onDay.body)).toEqual([
-        new Date(at("06:00")).toISOString(),
-      ]);
-      const onDayBefore = await list(appA(), pt, dayBefore, dayBefore).expect(
-        200,
-      );
+      expect(startTimes(onDay.body)).toEqual([new Date(at("06:00")).toISOString()]);
+      const onDayBefore = await list(appA(), pt, dayBefore, dayBefore).expect(200);
       expect(onDayBefore.body.items).toEqual([]);
     });
 
     it("US-24-TC04: ca 23:00–00:00 của ngày cuối được lọc vào; ca 00:00 ngày kế tiếp không vào", async () => {
       const pt = await trainer();
       const next = vnDay(11);
-      await createOn(appA(), pt, {
-        startAt: at("23:00"),
-        endAt: at("00:00", next),
-        location: "Phòng PT 1",
-      }).expect(201);
-      await createOn(appB(), pt, {
-        startAt: at("00:00", next),
-        endAt: at("01:00", next),
-        location: "Phòng PT 1",
-      }).expect(201);
+      await createOn(appA(), pt, { startAt: at("23:00"), endAt: at("00:00", next), location: "Phòng PT 1" }).expect(201);
+      await createOn(appB(), pt, { startAt: at("00:00", next), endAt: at("01:00", next), location: "Phòng PT 1" }).expect(201);
       const onDay = await list(appA(), pt, day, day).expect(200);
-      expect(startTimes(onDay.body)).toEqual([
-        new Date(at("23:00")).toISOString(),
-      ]);
+      expect(startTimes(onDay.body)).toEqual([new Date(at("23:00")).toISOString()]);
       const onNext = await list(appB(), pt, next, next).expect(200);
-      expect(startTimes(onNext.body)).toEqual([
-        new Date(at("00:00", next)).toISOString(),
-      ]);
+      expect(startTimes(onNext.body)).toEqual([new Date(at("00:00", next)).toISOString()]);
     });
 
     it("US-24-TC04: ca kết thúc đúng 00:00 và ca bắt đầu 00:00 ngày kế tiếp là hai ca liền nhau, không chồng", async () => {
       const pt = await trainer();
       const next = vnDay(11);
-      await createOn(appA(), pt, {
-        startAt: at("23:00"),
-        endAt: at("00:00", next),
-        location: "Phòng PT 1",
-      }).expect(201);
-      const response = await createOn(appB(), pt, {
-        startAt: at("00:00", next),
-        endAt: at("01:00", next),
-        location: "Phòng PT 1",
-      });
+      await createOn(appA(), pt, { startAt: at("23:00"), endAt: at("00:00", next), location: "Phòng PT 1" }).expect(201);
+      const response = await createOn(appB(), pt, { startAt: at("00:00", next), endAt: at("01:00", next), location: "Phòng PT 1" });
       expect(response.status).toBe(201);
     });
 

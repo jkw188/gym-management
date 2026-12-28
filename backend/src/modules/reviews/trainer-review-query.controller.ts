@@ -14,20 +14,14 @@ export class TrainerReviewQueryController {
   // US-31-TC01 đến TC08. Query ngoài allowlist (trainerId…) bị ValidationPipe chặn 400 trước khi vào service.
   @Get()
   @FixedPermission("trainers.reviews.readOwn")
-  list(
-    @CurrentUser() user: AuthPrincipal,
-    @Query() query: TrainerReviewsQueryDto,
-  ) {
+  list(@CurrentUser() user: AuthPrincipal, @Query() query: TrainerReviewsQueryDto) {
     return this.service.listOwn(user.id, query);
   }
 
   // US-31-TC01, TC02, TC04: chi tiết một đánh giá của chính PT.
   @Get(":id")
   @FixedPermission("trainers.reviews.readOwn")
-  detail(
-    @CurrentUser() user: AuthPrincipal,
-    @Param() params: TrainerReviewParamDto,
-  ) {
+  detail(@CurrentUser() user: AuthPrincipal, @Param() params: TrainerReviewParamDto) {
     return this.service.getOwn(user.id, params.id);
   }
 }

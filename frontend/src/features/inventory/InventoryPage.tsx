@@ -21,16 +21,11 @@ export function InventoryPage() {
     [stockState, setStockState] = useState("");
   const [query, setQuery] = useState<InventoryQuery>({ page: 1, limit: 20 }),
     [revision, setRevision] = useState(0);
-  const [data, setData] = useState<
-      StockPage<InventoryBalance> & { asOf: string }
-    >(),
+  const [data, setData] = useState<StockPage<InventoryBalance> & { asOf: string }>(),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
-  const [balanceModal, setBalanceModal] = useState<InventoryBalance | null>(
-    null,
-  );
-  const [selectedProduct, setSelectedProduct] =
-    useState<InventoryBalance | null>(null);
+  const [balanceModal, setBalanceModal] = useState<InventoryBalance | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<InventoryBalance | null>(null);
   const [movementSearch, setMovementSearch] = useState("");
   const [tab, setTab] = useState<"balance" | "movement">("balance");
   const [categoryRevision, setCategoryRevision] = useState(0);
@@ -44,11 +39,7 @@ export function InventoryPage() {
     async function loadCategories() {
       const first = await shopApi.listCategories(1, controller.signal);
       const items = [...first.items];
-      for (
-        let page = 2;
-        page <= first.totalPages && !controller.signal.aborted;
-        page++
-      ) {
+      for (let page = 2; page <= first.totalPages && !controller.signal.aborted; page++) {
         const next = await shopApi.listCategories(page, controller.signal);
         items.push(...next.items);
       }
@@ -60,13 +51,10 @@ export function InventoryPage() {
     return () => controller.abort();
   }, [categoryRevision]);
 
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setQuery((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 42, headerHeight: 39 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setQuery((current) => (current.page === 1 ? current : { ...current, page: 1 })), {
+    rowHeight: 42,
+    headerHeight: 39,
+  });
 
   useEffect(() => {
     if (!ready) return;
@@ -96,14 +84,7 @@ export function InventoryPage() {
 
   function filter(event: FormEvent) {
     event.preventDefault();
-    setQuery({
-      q: q.trim(),
-      categoryId: categoryId.trim(),
-      productStatus,
-      stockState,
-      page: 1,
-      limit: 20,
-    });
+    setQuery({ q: q.trim(), categoryId: categoryId.trim(), productStatus, stockState, page: 1, limit: 20 });
   }
 
   function openMovementsFor(product: InventoryBalance) {
@@ -117,18 +98,10 @@ export function InventoryPage() {
     <section>
       <h2>Tra cứu tồn kho</h2>
       <div className="jk-desk-tabs" role="group" aria-label="Tra cứu tồn kho">
-        <button
-          type="button"
-          aria-pressed={tab === "balance"}
-          onClick={() => setTab("balance")}
-        >
+        <button type="button" aria-pressed={tab === "balance"} onClick={() => setTab("balance")}>
           Số dư
         </button>
-        <button
-          type="button"
-          aria-pressed={tab === "movement"}
-          onClick={() => setTab("movement")}
-        >
+        <button type="button" aria-pressed={tab === "movement"} onClick={() => setTab("movement")}>
           Biến động
         </button>
       </div>
@@ -136,13 +109,7 @@ export function InventoryPage() {
       <div className="gm-desk-list" hidden={tab !== "balance"}>
         <FilterBar
           actions={
-            <button
-              type="button"
-              className="secondary"
-              title="Tải lại kho"
-              disabled={loading}
-              onClick={() => setRevision((value) => value + 1)}
-            >
+            <button type="button" className="secondary" title="Tải lại kho" disabled={loading} onClick={() => setRevision((value) => value + 1)}>
               <Icon name="retry" label="Tải lại kho" />
             </button>
           }
@@ -165,11 +132,7 @@ export function InventoryPage() {
           <label>
             Chọn danh mục theo tên
             <select
-              value={
-                categories?.some((item) => item.id === categoryId)
-                  ? categoryId
-                  : ""
-              }
+              value={categories?.some((item) => item.id === categoryId) ? categoryId : ""}
               onFocus={() => {
                 if (!categoryRevision) setCategoryRevision(1);
               }}
@@ -183,34 +146,23 @@ export function InventoryPage() {
               ))}
             </select>
           </label>
-          {categoryRevision > 0 && !categories && !categoryError && (
-            <p role="status">Đang tải danh mục…</p>
-          )}
+          {categoryRevision > 0 && !categories && !categoryError && <p role="status">Đang tải danh mục…</p>}
           {categoryError && (
             <p role="alert">
               {categoryError}{" "}
-              <button
-                type="button"
-                onClick={() => setCategoryRevision((value) => value + 1)}
-              >
+              <button type="button" onClick={() => setCategoryRevision((value) => value + 1)}>
                 Tải lại danh mục
               </button>
             </p>
           )}
           <label>
             Mã danh mục
-            <input
-              value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
-            />
+            <input value={categoryId} onChange={(event) => setCategoryId(event.target.value)} />
             <small>Có thể nhập ID của danh mục ngừng bán.</small>
           </label>
           <label>
             Trạng thái sản phẩm
-            <select
-              value={productStatus}
-              onChange={(event) => setProductStatus(event.target.value)}
-            >
+            <select value={productStatus} onChange={(event) => setProductStatus(event.target.value)}>
               <option value="">Tất cả</option>
               <option value="ACTIVE">Đang bán</option>
               <option value="INACTIVE">Ngừng bán</option>
@@ -218,10 +170,7 @@ export function InventoryPage() {
           </label>
           <label>
             Tình trạng tồn
-            <select
-              value={stockState}
-              onChange={(event) => setStockState(event.target.value)}
-            >
+            <select value={stockState} onChange={(event) => setStockState(event.target.value)}>
               <option value="">Tất cả</option>
               <option value="IN_STOCK">Còn khả dụng</option>
               <option value="OUT_OF_STOCK">Hết khả dụng</option>
@@ -229,11 +178,7 @@ export function InventoryPage() {
             </select>
           </label>
         </FilterBar>
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
           {loading && (
             <p className="sr-only" role="status">
               Đang tải tồn kho…
@@ -242,10 +187,7 @@ export function InventoryPage() {
           {error && (
             <p role="alert">
               {error}{" "}
-              <button
-                type="button"
-                onClick={() => setRevision((value) => value + 1)}
-              >
+              <button type="button" onClick={() => setRevision((value) => value + 1)}>
                 Thử lại
               </button>
             </p>
@@ -259,19 +201,7 @@ export function InventoryPage() {
                   </PuzzlerEmpty>
                 )}
                 <table className="puzzler-table">
-                  <PuzzlerColGroup
-                    widths={[
-                      "10%",
-                      "16%",
-                      "13%",
-                      "11%",
-                      "8%",
-                      "7%",
-                      "8%",
-                      "7%",
-                      "20%",
-                    ]}
-                  />
+                  <PuzzlerColGroup widths={["10%", "16%", "13%", "11%", "8%", "7%", "8%", "7%", "20%"]} />
                   <thead>
                     <tr>
                       <th>SKU</th>
@@ -291,22 +221,10 @@ export function InventoryPage() {
                         <td>{row.sku}</td>
                         <td>{row.name}</td>
                         <td>
-                          <StatusChip
-                            tone={row.effectiveActive ? "good" : "neutral"}
-                          >
-                            {row.effectiveActive
-                              ? "Được bán"
-                              : "Đang ngừng bán"}
-                          </StatusChip>
+                          <StatusChip tone={row.effectiveActive ? "good" : "neutral"}>{row.effectiveActive ? "Được bán" : "Đang ngừng bán"}</StatusChip>
                         </td>
                         <td>
-                          <StatusChip
-                            tone={
-                              row.inventoryState === "VALID" ? "good" : "bad"
-                            }
-                          >
-                            {inventoryState(row.inventoryState)}
-                          </StatusChip>
+                          <StatusChip tone={row.inventoryState === "VALID" ? "good" : "bad"}>{inventoryState(row.inventoryState)}</StatusChip>
                         </td>
                         <td>{inventoryNumber(row.onHand)}</td>
                         <td>{inventoryNumber(row.reserved)}</td>
@@ -314,31 +232,17 @@ export function InventoryPage() {
                         <td>{inventoryNumber(row.version)}</td>
                         <td>
                           <div className="gm-row-actions">
-                            <button
-                              type="button"
-                              className="gm-row-link"
-                              aria-label={`Xem số dư ${row.sku}`}
-                              onClick={() => setBalanceModal(row)}
-                            >
+                            <button type="button" className="gm-row-link" aria-label={`Xem số dư ${row.sku}`} onClick={() => setBalanceModal(row)}>
                               Xem <Icon name="next" />
                             </button>
-                            <button
-                              type="button"
-                              className="gm-row-link"
-                              aria-label={`Xem biến động ${row.sku}`}
-                              onClick={() => openMovementsFor(row)}
-                            >
+                            <button type="button" className="gm-row-link" aria-label={`Xem biến động ${row.sku}`} onClick={() => openMovementsFor(row)}>
                               Xem biến động <Icon name="next" />
                             </button>
                           </div>
                         </td>
                       </tr>
                     ))}
-                    <PuzzlerBlanks
-                      columns={9}
-                      count={(limit ?? 5) - (data?.items.length ?? 0)}
-                      loading={loading && !data}
-                    />
+                    <PuzzlerBlanks columns={9} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
                   </tbody>
                 </table>
               </div>
@@ -355,10 +259,7 @@ export function InventoryPage() {
       </div>
 
       {balanceModal && (
-        <WorkspaceDialog
-          title={`Chi tiết · ${balanceModal.sku}`}
-          onClose={() => setBalanceModal(null)}
-        >
+        <WorkspaceDialog title={`Chi tiết · ${balanceModal.sku}`} onClose={() => setBalanceModal(null)}>
           <dl className="gm-facts">
             <div>
               <dt>SKU</dt>
@@ -371,23 +272,13 @@ export function InventoryPage() {
             <div>
               <dt>Trạng thái bán</dt>
               <dd>
-                <StatusChip
-                  tone={balanceModal.effectiveActive ? "good" : "neutral"}
-                >
-                  {balanceModal.effectiveActive ? "Được bán" : "Đang ngừng bán"}
-                </StatusChip>
+                <StatusChip tone={balanceModal.effectiveActive ? "good" : "neutral"}>{balanceModal.effectiveActive ? "Được bán" : "Đang ngừng bán"}</StatusChip>
               </dd>
             </div>
             <div>
               <dt>Dữ liệu kho</dt>
               <dd>
-                <StatusChip
-                  tone={
-                    balanceModal.inventoryState === "VALID" ? "good" : "bad"
-                  }
-                >
-                  {inventoryState(balanceModal.inventoryState)}
-                </StatusChip>
+                <StatusChip tone={balanceModal.inventoryState === "VALID" ? "good" : "bad"}>{inventoryState(balanceModal.inventoryState)}</StatusChip>
               </dd>
             </div>
             <div>
@@ -411,25 +302,12 @@ export function InventoryPage() {
               <dd>{stockDate(balanceModal.asOf)}</dd>
             </div>
           </dl>
-          {balanceModal.inventoryState !== "VALID" && (
-            <p role="alert">
-              Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư
-              thiếu về 0.
-            </p>
-          )}
+          {balanceModal.inventoryState !== "VALID" && <p role="alert">Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư thiếu về 0.</p>}
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setBalanceModal(null)}
-            >
+            <button type="button" className="secondary" onClick={() => setBalanceModal(null)}>
               Đóng
             </button>
-            <button
-              type="button"
-              className="gm-primary"
-              onClick={() => openMovementsFor(balanceModal)}
-            >
+            <button type="button" className="gm-primary" onClick={() => openMovementsFor(balanceModal)}>
               Biến động SKU
             </button>
           </div>
@@ -469,9 +347,7 @@ function InventoryMovementTab({
   const [fromDate, setFromDate] = useState(""),
     [toDate, setToDate] = useState(""),
     [kind, setKind] = useState("");
-  const [filterQuery, setFilterQuery] = useState<
-    Omit<MovementQuery, "page" | "limit">
-  >({});
+  const [filterQuery, setFilterQuery] = useState<Omit<MovementQuery, "page" | "limit">>({});
   const [reload, setReload] = useState(0);
 
   const [searching, setSearching] = useState(false);
@@ -500,14 +376,8 @@ function InventoryMovementTab({
     setSearching(true);
     setSearchedTerm(trimmed);
     try {
-      const result = await inventoryApi.list({
-        q: trimmed,
-        page: 1,
-        limit: 10,
-      });
-      const exact = result.items.find(
-        (item) => item.sku.toLowerCase() === trimmed.toLowerCase(),
-      );
+      const result = await inventoryApi.list({ q: trimmed, page: 1, limit: 10 });
+      const exact = result.items.find((item) => item.sku.toLowerCase() === trimmed.toLowerCase());
       if (exact) {
         setCandidates([]);
         onSelectProduct(exact);
@@ -527,10 +397,7 @@ function InventoryMovementTab({
     }
   }
 
-  function handleFilterSubmit(
-    event: FormEvent<HTMLFormElement>,
-    fromDialog: boolean,
-  ) {
+  function handleFilterSubmit(event: FormEvent<HTMLFormElement>, fromDialog: boolean) {
     event.preventDefault();
     if (fromDialog) {
       setFilterQuery({ fromDate, toDate, kind: kind.trim() });
@@ -571,26 +438,15 @@ function InventoryMovementTab({
       >
         <label>
           Từ ngày biến động
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(event) => setFromDate(event.target.value)}
-          />
+          <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
         </label>
         <label>
           Đến ngày biến động
-          <input
-            type="date"
-            value={toDate}
-            onChange={(event) => setToDate(event.target.value)}
-          />
+          <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
         </label>
         <label>
           Loại biến động
-          <select
-            value={kind}
-            onChange={(event) => setKind(event.target.value)}
-          >
+          <select value={kind} onChange={(event) => setKind(event.target.value)}>
             <option value="">Tất cả</option>
             {MOVEMENT_KINDS.map(([value, label]) => (
               <option key={value} value={value}>
@@ -599,9 +455,7 @@ function InventoryMovementTab({
             ))}
           </select>
         </label>
-        <small>
-          Để trống dùng 30 ngày gần nhất; tối đa 366 ngày, theo giờ Việt Nam.
-        </small>
+        <small>Để trống dùng 30 ngày gần nhất; tối đa 366 ngày, theo giờ Việt Nam.</small>
       </FilterBar>
 
       {searching && (
@@ -615,78 +469,60 @@ function InventoryMovementTab({
         </p>
       )}
 
-      {!searching &&
-        !searchError &&
-        !selectedProduct &&
-        candidates.length > 0 && (
-          <div className="gm-movement-candidates">
-            <p className="gm-movement-hint">
-              Tìm thấy {candidates.length} hàng hóa phù hợp. Chọn hàng hóa để
-              xem sổ biến động:
-            </p>
-            <div className="puzzler-scroll">
-              <table className="puzzler-table">
-                <PuzzlerColGroup widths={["16%", "34%", "22%", "14%", "14%"]} />
-                <thead>
-                  <tr>
-                    <th>SKU</th>
-                    <th>Sản phẩm</th>
-                    <th>Trạng thái bán</th>
-                    <th>Khả dụng</th>
-                    <th>Thao tác</th>
+      {!searching && !searchError && !selectedProduct && candidates.length > 0 && (
+        <div className="gm-movement-candidates">
+          <p className="gm-movement-hint">Tìm thấy {candidates.length} hàng hóa phù hợp. Chọn hàng hóa để xem sổ biến động:</p>
+          <div className="puzzler-scroll">
+            <table className="puzzler-table">
+              <PuzzlerColGroup widths={["16%", "34%", "22%", "14%", "14%"]} />
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Sản phẩm</th>
+                  <th>Trạng thái bán</th>
+                  <th>Khả dụng</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {candidates.map((item) => (
+                  <tr key={item.productId}>
+                    <td>{item.sku}</td>
+                    <td>{item.name}</td>
+                    <td>
+                      <StatusChip tone={item.effectiveActive ? "good" : "neutral"}>{item.effectiveActive ? "Được bán" : "Đang ngừng bán"}</StatusChip>
+                    </td>
+                    <td>{inventoryNumber(item.available)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="gm-row-link"
+                        aria-label={`Chọn ${item.sku}`}
+                        onClick={() => {
+                          setCandidates([]);
+                          onSelectProduct(item);
+                        }}
+                      >
+                        Chọn <Icon name="next" />
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {candidates.map((item) => (
-                    <tr key={item.productId}>
-                      <td>{item.sku}</td>
-                      <td>{item.name}</td>
-                      <td>
-                        <StatusChip
-                          tone={item.effectiveActive ? "good" : "neutral"}
-                        >
-                          {item.effectiveActive ? "Được bán" : "Đang ngừng bán"}
-                        </StatusChip>
-                      </td>
-                      <td>{inventoryNumber(item.available)}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="gm-row-link"
-                          aria-label={`Chọn ${item.sku}`}
-                          onClick={() => {
-                            setCandidates([]);
-                            onSelectProduct(item);
-                          }}
-                        >
-                          Chọn <Icon name="next" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
-        )}
+        </div>
+      )}
 
-      {!searching &&
-        !searchError &&
-        !selectedProduct &&
-        candidates.length === 0 && (
-          <div className="gm-movement-empty">
-            {searchedTerm ? (
-              <p>
-                Không tìm thấy hàng hóa phù hợp với từ khóa “{searchedTerm}”.
-              </p>
-            ) : (
-              <p>
-                Nhập mã SKU hoặc tên hàng hóa ở ô tìm kiếm phía trên để chọn
-                hàng hóa cần xem biến động.
-              </p>
-            )}
-          </div>
-        )}
+      {!searching && !searchError && !selectedProduct && candidates.length === 0 && (
+        <div className="gm-movement-empty">
+          {searchedTerm ? (
+            <p>Không tìm thấy hàng hóa phù hợp với từ khóa “{searchedTerm}”.</p>
+          ) : (
+            <p>Nhập mã SKU hoặc tên hàng hóa ở ô tìm kiếm phía trên để chọn hàng hóa cần xem biến động.</p>
+          )}
+        </div>
+      )}
 
       {selectedProduct && (
         <InventoryMovementList
@@ -745,10 +581,7 @@ function InventoryMovementList({
     return () => controller.abort();
   }, [product.productId, revision, reload]);
 
-  const { listRef, limit, ready } = useViewportList(
-    () => setPage((current) => (current === 1 ? current : 1)),
-    { rowHeight: 42, headerHeight: 39 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setPage((current) => (current === 1 ? current : 1)), { rowHeight: 42, headerHeight: 39 });
 
   useEffect(() => {
     if (!ready) return;
@@ -757,11 +590,7 @@ function InventoryMovementList({
     setError("");
     setMovementId(null);
     inventoryApi
-      .history(
-        product.productId,
-        withListLimit({ ...filterQuery, page, limit: 20 }, limit),
-        controller.signal,
-      )
+      .history(product.productId, withListLimit({ ...filterQuery, page, limit: 20 }, limit), controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setHistory(result);
       })
@@ -782,11 +611,7 @@ function InventoryMovementList({
             {balance.sku} · {balance.name}
           </strong>
           <span className="gm-movement-metrics">
-            <StatusChip
-              tone={balance.inventoryState === "VALID" ? "good" : "bad"}
-            >
-              {inventoryState(balance.inventoryState)}
-            </StatusChip>
+            <StatusChip tone={balance.inventoryState === "VALID" ? "good" : "bad"}>{inventoryState(balance.inventoryState)}</StatusChip>
             <span>
               Tồn thực: <b>{inventoryNumber(balance.onHand)}</b>
             </span>
@@ -804,15 +629,10 @@ function InventoryMovementList({
       </div>
       {balance.inventoryState !== "VALID" && (
         <p role="alert" className="gm-movement-alert">
-          Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư
-          thiếu về 0.
+          Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư thiếu về 0.
         </p>
       )}
-      <div
-        className="gm-viewport-list"
-        ref={listRef}
-        aria-busy={loading || undefined}
-      >
+      <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
         {loading && (
           <p className="sr-only" role="status">
             Đang tải sổ biến động…
@@ -828,9 +648,7 @@ function InventoryMovementList({
                 </PuzzlerEmpty>
               )}
               <table className="puzzler-table">
-                <PuzzlerColGroup
-                  widths={["9%", "12%", "17%", "18%", "14%", "20%", "10%"]}
-                />
+                <PuzzlerColGroup widths={["9%", "12%", "17%", "18%", "14%", "20%", "10%"]} />
                 <thead>
                   <tr>
                     <th>Biến động</th>
@@ -851,48 +669,25 @@ function InventoryMovementList({
                       <td>{movementKindLabel(row.kind)}</td>
                       <td>
                         {formatDelta(row.onHandDelta)}
-                        {row.reservedDelta !== 0
-                          ? ` (giữ ${formatDelta(row.reservedDelta)})`
-                          : ""}
+                        {row.reservedDelta !== 0 ? ` (giữ ${formatDelta(row.reservedDelta)})` : ""}
                       </td>
                       <td>{row.sourceCode ?? row.sourceId}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="gm-row-link"
-                          aria-label={`Xem biến động ${row.sequence}`}
-                          onClick={() => setMovementId(row.id)}
-                        >
+                        <button type="button" className="gm-row-link" aria-label={`Xem biến động ${row.sequence}`} onClick={() => setMovementId(row.id)}>
                           Xem <Icon name="next" />
                         </button>
                       </td>
                     </tr>
                   ))}
-                  <PuzzlerBlanks
-                    columns={7}
-                    count={(limit ?? 5) - (history?.items.length ?? 0)}
-                    loading={loading && !history}
-                  />
+                  <PuzzlerBlanks columns={7} count={(limit ?? 5) - (history?.items.length ?? 0)} loading={loading && !history} />
                 </tbody>
               </table>
             </div>
-            <PuzzlerPagination
-              page={page}
-              totalPages={history?.totalPages ?? 1}
-              busy={loading || !history}
-              label="Phân trang biến động kho"
-              onPage={setPage}
-            />
+            <PuzzlerPagination page={page} totalPages={history?.totalPages ?? 1} busy={loading || !history} label="Phân trang biến động kho" onPage={setPage} />
           </>
         )}
       </div>
-      {movementId && (
-        <MovementDetailDialog
-          key={movementId}
-          id={movementId}
-          onClose={() => setMovementId(null)}
-        />
-      )}
+      {movementId && <MovementDetailDialog key={movementId} id={movementId} onClose={() => setMovementId(null)} />}
     </>
   );
 }

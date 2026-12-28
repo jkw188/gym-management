@@ -25,23 +25,14 @@ export class FulfillOrderService {
   ) {}
 
   // US-53 can reuse this command with the POS policy; only the WEBSITE adapter is exposed by US-44.
-  async fulfill(
-    actorId: string,
-    id: string,
-    input: FulfillOrderDto,
-    key: string,
-    channel: "WEBSITE" | "POS" = "WEBSITE",
-  ) {
+  async fulfill(actorId: string, id: string, input: FulfillOrderDto, key: string, channel: "WEBSITE" | "POS" = "WEBSITE") {
     const target = new Types.ObjectId(validateObjectId(id)),
       actor = new Types.ObjectId(validateObjectId(actorId));
     return this.idempotency
       .execute(
         {
           actorId,
-          operation:
-            channel === "WEBSITE"
-              ? "ORDER_FULFILL_WEBSITE"
-              : "ORDER_FULFILL_POS",
+          operation: channel === "WEBSITE" ? "ORDER_FULFILL_WEBSITE" : "ORDER_FULFILL_POS",
           clientKey: key,
           payload: { version: input.version, channel },
           targetId: String(target),
@@ -50,105 +41,53 @@ export class FulfillOrderService {
           await this.repository.assertFulfillmentReady();
           // Before the gates only immutable routing IDs are used. No eligibility decision uses this read.
           const route = await this.repository.order(target, session);
-          if (!route)
-            throw new ApplicationError(
-              404,
-              "NOT_FOUND",
-              "Không tìm thấy đơn hàng",
-            );
+          if (!route) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đơn hàng");
           if (
             !(route.transaction_id instanceof Types.ObjectId) ||
-            (route.member_id !== undefined &&
-              !(route.member_id instanceof Types.ObjectId)) ||
+            (route.member_id !== undefined && !(route.member_id instanceof Types.ObjectId)) ||
             (route.channel === "WEBSITE" && !route.member_id)
           )
             throw orderIntegrityError();
           const routingItems = await this.repository.lines(target, session);
-          if (
-            routingItems.some(
-              (item) => !(item.product_id instanceof Types.ObjectId),
-            )
-          )
-            throw orderIntegrityError();
+          if (routingItems.some((item) => !(item.product_id instanceof Types.ObjectId))) throw orderIntegrityError();
           try {
-            await this.guards.acquire(session, {
-              members: route.member_id ? [route.member_id] : [],
-            });
+            await this.guards.acquire(session, { members: route.member_id ? [route.member_id] : [] });
             const balances = await this.inventory.lock(
               routingItems.map((item) => String(item.product_id)),
               session,
             );
-            await this.guards.acquire(session, {
-              transactions: [route.transaction_id],
-              orders: [target],
-            });
+            await this.guards.acquire(session, { transactions: [route.transaction_id], orders: [target] });
             const row = await this.repository.order(target, session);
             if (!row) throw orderIntegrityError();
-            const transaction = await this.repository.transaction(
-                row.transaction_id,
-                session,
-              ),
+            const transaction = await this.repository.transaction(row.transaction_id, session),
               items = await this.repository.lines(target, session);
             const now = this.clock.now(); // H01: after all locks, refreshed on every transaction retry.
-            if (row.channel !== channel)
-              throw new ApplicationError(
-                409,
-                "ORDER_CHANNEL_MISMATCH",
-                "Kênh đơn hàng không phù hợp với thao tác bàn giao",
-              );
+            if (row.channel !== channel) throw new ApplicationError(409, "ORDER_CHANNEL_MISMATCH", "Kênh đơn hàng không phù hợp với thao tác bàn giao");
             if (row.status === "COMPLETED") {
-              const movements = await this.repository.fulfillmentMovements(
-                target,
-                session,
-              );
-              throw new ApplicationError(
-                409,
-                "ORDER_ALREADY_COMPLETED",
-                "Đơn đã bàn giao. Không giao hàng lần nữa; hãy kiểm tra kết quả hiện có",
-                [
-                  { field: "id", message: String(target) },
-                  { field: "version", message: String(row.version) },
-                  {
-                    field: "fulfilledAt",
-                    message: row.fulfilled_at?.toISOString() ?? "",
-                  },
-                  {
-                    field: "fulfilledBy",
-                    message: String(row.fulfilled_by ?? ""),
-                  },
-                  {
-                    field: "movementIds",
-                    message: JSON.stringify(
-                      movements.map((movement) => String(movement._id)),
-                    ),
-                  },
-                ],
-              );
+              const movements = await this.repository.fulfillmentMovements(target, session);
+              throw new ApplicationError(409, "ORDER_ALREADY_COMPLETED", "Đơn đã bàn giao. Không giao hàng lần nữa; hãy kiểm tra kết quả hiện có", [
+                { field: "id", message: String(target) },
+                { field: "version", message: String(row.version) },
+                { field: "fulfilledAt", message: row.fulfilled_at?.toISOString() ?? "" },
+                { field: "fulfilledBy", message: String(row.fulfilled_by ?? "") },
+                { field: "movementIds", message: JSON.stringify(movements.map((movement) => String(movement._id))) },
+              ]);
             }
             assertOrderIntegrity(row, transaction, items);
-            const blocked = fulfillBlockedReason(
-              row,
-              transaction,
-              now,
-              channel,
-            );
+            const blocked = fulfillBlockedReason(row, transaction, now, channel);
             if (blocked)
               throw new ApplicationError(
                 409,
                 blocked,
-                blocked === "RESERVATION_EXPIRED"
-                  ? "Đã hết hạn giữ hàng; cần xử lý hủy/đối soát trước khi tiếp tục"
-                  : "Đơn chưa đủ điều kiện bàn giao",
+                blocked === "RESERVATION_EXPIRED" ? "Đã hết hạn giữ hàng; cần xử lý hủy/đối soát trước khi tiếp tục" : "Đơn chưa đủ điều kiện bàn giao",
               );
-            if (row.version !== input.version || row.version >= 2147483647)
-              throw orderConflict();
+            if (row.version !== input.version || row.version >= 2147483647) throw orderConflict();
             await this.repository.assertPaymentIntegrity(transaction, session);
             await this.repository.assertReservations(items, balances, session);
             // Validate every line before writing any line; any later failure still aborts the entire transaction.
             for (const item of items) {
               const balance = balances.get(String(item.product_id));
-              if (!balance || balance.reserved < item.quantity)
-                throw inventoryIntegrityError();
+              if (!balance || balance.reserved < item.quantity) throw inventoryIntegrityError();
               this.inventory.check(balance, -item.quantity, -item.quantity);
             }
             const movementIds: string[] = [];
@@ -176,23 +115,8 @@ export class FulfillOrderService {
               );
             const updated = await this.repository.orders
               .findOneAndUpdate(
-                {
-                  _id: target,
-                  channel,
-                  status: "CONFIRMED",
-                  reservation_state: "HELD",
-                  version: input.version,
-                },
-                {
-                  $set: {
-                    status: "COMPLETED",
-                    reservation_state: "CONSUMED",
-                    fulfilled_at: now,
-                    fulfilled_by: actor,
-                    updated_at: now,
-                  },
-                  $inc: { version: 1 },
-                },
+                { _id: target, channel, status: "CONFIRMED", reservation_state: "HELD", version: input.version },
+                { $set: { status: "COMPLETED", reservation_state: "CONSUMED", fulfilled_at: now, fulfilled_by: actor, updated_at: now }, $inc: { version: 1 } },
                 { session, returnDocument: "after", runValidators: true },
               )
               .lean()
@@ -242,11 +166,7 @@ export class FulfillOrderService {
               resultIds: { orderId: target },
             };
           } catch (failure) {
-            if (
-              failure instanceof ApplicationError &&
-              failure.code === "DATA_GUARD_NOT_READY"
-            )
-              throw orderIntegrityError();
+            if (failure instanceof ApplicationError && failure.code === "DATA_GUARD_NOT_READY") throw orderIntegrityError();
             throw failure;
           }
         },

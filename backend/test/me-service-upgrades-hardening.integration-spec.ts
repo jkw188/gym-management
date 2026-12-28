@@ -49,27 +49,12 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
   const server = (instance = 0) => started.apps[instance].getHttpServer();
   const plans = () => world.app.get<Model<Plan>>(getModelToken("Plan"));
 
-  async function settledSource(
-    memberId: string,
-    planId = world.plan._id.toHexString(),
-    amount = "300000",
-  ): Promise<Source> {
-    const sale = await api
-      .counterSale(api.counterInput({ memberId, planId }))
-      .expect(201);
+  async function settledSource(memberId: string, planId = world.plan._id.toHexString(), amount = "300000"): Promise<Source> {
+    const sale = await api.counterSale(api.counterInput({ memberId, planId })).expect(201);
     const settled = await confirm(sale.body.transactionId, amount).expect(200);
-    return {
-      saleId: sale.body.saleId,
-      transactionId: sale.body.transactionId,
-      membershipId: settled.body.membershipId,
-    };
+    return { saleId: sale.body.saleId, transactionId: sale.body.transactionId, membershipId: settled.body.membershipId };
   }
-  async function createPlan(
-    code: string,
-    price: string,
-    kind: "GYM" | "PT" = "GYM",
-    quota = 0,
-  ) {
+  async function createPlan(code: string, price: string, kind: "GYM" | "PT" = "GYM", quota = 0) {
     const plan = await plans().create({
       code,
       name: `Gói ${code}`,
@@ -85,13 +70,7 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     return plan._id.toHexString();
   }
   // Gói đích + cạnh policy ACTIVE từ fromPlanId (API Admin US-12).
-  async function targetPlan(
-    code: string,
-    price: string,
-    kind: "GYM" | "PT" = "GYM",
-    quota = 0,
-    fromPlanId = world.plan._id.toHexString(),
-  ) {
+  async function targetPlan(code: string, price: string, kind: "GYM" | "PT" = "GYM", quota = 0, fromPlanId = world.plan._id.toHexString()) {
     const planId = await createPlan(code, price, kind, quota);
     await request(server())
       .post("/api/admin/plan-policies")
@@ -103,12 +82,7 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     return planId;
   }
   const patchPlan = (planId: string, body: Record<string, unknown>) =>
-    request(server())
-      .patch(`/api/admin/plans/${planId}`)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${world.tokens.ADMIN}`)
-      .send(body)
-      .expect(200);
+    request(server()).patch(`/api/admin/plans/${planId}`).set("Origin", origin).set("Authorization", `Bearer ${world.tokens.ADMIN}`).send(body).expect(200);
 
   const selfInput = (extra: Record<string, unknown> = {}) => ({
     sourceMembershipId: source.membershipId,
@@ -128,12 +102,7 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     policyVersion: 0,
     ...extra,
   });
-  const upgrade = (
-    body: Record<string, unknown> = selfInput(),
-    key: string = randomUUID(),
-    instance = 0,
-    token = world.tokens.member,
-  ) =>
+  const upgrade = (body: Record<string, unknown> = selfInput(), key: string = randomUUID(), instance = 0, token = world.tokens.member) =>
     request(server(instance))
       .post("/api/me/service-upgrades")
       .set("Origin", origin)
@@ -160,11 +129,7 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
       .set("Origin", origin)
       .set("Authorization", `Bearer ${world.tokens.STAFF}`)
       .set("Idempotency-Key", randomUUID())
-      .send({
-        method: "CASH",
-        amount,
-        evidenceNote: "Đã đếm đủ tiền mặt thực nhận",
-      });
+      .send({ method: "CASH", amount, evidenceNote: "Đã đếm đủ tiền mặt thực nhận" });
   }
   const cancelSelf = (saleId: string, version = 0, instance = 0) =>
     request(server(instance))
@@ -173,33 +138,13 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
       .set("Authorization", `Bearer ${world.tokens.member}`)
       .set("Idempotency-Key", randomUUID())
       .send({ version, reason: "Muốn đổi kế hoạch nâng cấp" });
-  const countUpgrades = () =>
-    world.connection
-      .collection("service_sales")
-      .countDocuments({ operation: "UPGRADE" });
-  const pendingCount = () =>
-    world.connection
-      .collection("transactions")
-      .countDocuments({ status: "PENDING" });
-  const sourceMembership = () =>
-    api.findById("memberships", source.membershipId);
-  async function assertStillPending(sale: {
-    saleId: string;
-    transactionId: string;
-  }) {
-    expect(
-      (await api.findById("transactions", sale.transactionId))!.status,
-    ).toBe("PENDING");
-    expect(
-      await world.connection
-        .collection("memberships")
-        .countDocuments({ service_sale_id: oid(sale.saleId) }),
-    ).toBe(0);
-    expect(
-      await world.connection
-        .collection("payments")
-        .countDocuments({ transaction_id: oid(sale.transactionId) }),
-    ).toBe(0);
+  const countUpgrades = () => world.connection.collection("service_sales").countDocuments({ operation: "UPGRADE" });
+  const pendingCount = () => world.connection.collection("transactions").countDocuments({ status: "PENDING" });
+  const sourceMembership = () => api.findById("memberships", source.membershipId);
+  async function assertStillPending(sale: { saleId: string; transactionId: string }) {
+    expect((await api.findById("transactions", sale.transactionId))!.status).toBe("PENDING");
+    expect(await world.connection.collection("memberships").countDocuments({ service_sale_id: oid(sale.saleId) })).toBe(0);
+    expect(await world.connection.collection("payments").countDocuments({ transaction_id: oid(sale.transactionId) })).toBe(0);
   }
 
   // ---------- Dữ liệu PT ----------
@@ -208,27 +153,12 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     started.setNow(new Date("2026-11-01T03:00:00Z"));
     const ptPlanId = await createPlan("PT30", "300000", "PT", 10);
     source = await settledSource(world.memberId, ptPlanId);
-    await world.connection
-      .collection("memberships")
-      .updateOne(
-        { _id: oid(source.membershipId) },
-        { $set: { sessions_used: 3 } },
-      );
-    if (targetQuota < 10)
-      await patchPlan(ptPlanId, { version: 0, sessionsQuota: 1 }); // US-12: quota đích không thấp hơn nguồn.
-    targetPlanId = await targetPlan(
-      "PT_VIP",
-      "600000",
-      "PT",
-      targetQuota,
-      ptPlanId,
-    );
+    await world.connection.collection("memberships").updateOne({ _id: oid(source.membershipId) }, { $set: { sessions_used: 3 } });
+    if (targetQuota < 10) await patchPlan(ptPlanId, { version: 0, sessionsQuota: 1 }); // US-12: quota đích không thấp hơn nguồn.
+    targetPlanId = await targetPlan("PT_VIP", "600000", "PT", targetQuota, ptPlanId);
     started.setNow(TODAY);
   }
-  async function booking(
-    status: "BOOKED" | "COMPLETED" | "CANCELLED" = "BOOKED",
-    start = new Date("2026-11-17T03:00:00Z"),
-  ) {
+  async function booking(status: "BOOKED" | "COMPLETED" | "CANCELLED" = "BOOKED", start = new Date("2026-11-17T03:00:00Z")) {
     const trainerId = new Types.ObjectId(),
       shiftId = new Types.ObjectId(),
       id = new Types.ObjectId();
@@ -236,14 +166,7 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
       now = new Date();
     await world.connection
       .collection("trainers")
-      .insertOne({
-        _id: trainerId,
-        id: trainerId,
-        account_id: new Types.ObjectId(),
-        specialty: "PT",
-        status: "ACTIVE",
-        version: 0,
-      });
+      .insertOne({ _id: trainerId, id: trainerId, account_id: new Types.ObjectId(), specialty: "PT", status: "ACTIVE", version: 0 });
     await world.connection
       .collection("work_shifts")
       .insertOne({
@@ -280,18 +203,12 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
         location_snapshot: "Phòng PT",
         completion_revision: status === "COMPLETED" ? 1 : 0,
         ...(status === "COMPLETED"
-          ? {
-              completed_at: end,
-              completed_by: world.adminId,
-              completed_actor_type: "TRAINER",
-              completion_membership_id: oid(source.membershipId),
-            }
+          ? { completed_at: end, completed_by: world.adminId, completed_actor_type: "TRAINER", completion_membership_id: oid(source.membershipId) }
           : {}),
       });
     return id.toHexString();
   }
-  const readBooking = (id: string) =>
-    world.connection.collection("pt_bookings").findOne({ _id: oid(id) });
+  const readBooking = (id: string) => world.connection.collection("pt_bookings").findOne({ _id: oid(id) });
 
   // ---------------- TC05: quầy và self cùng UPGRADE_V1 ----------------
   it("US-20-TC05: preview self của A và preview quầy cho cùng hồ sơ trả giống hệt nhau", async () => {
@@ -305,63 +222,27 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     const other = await settledSource(world.otherMemberId);
     started.setNow(TODAY);
     const self = await upgrade().expect(201);
-    const quay = await counter(
-      "",
-      counterInput({
-        memberId: world.otherMemberId,
-        sourceMembershipId: other.membershipId,
-      }),
-    ).expect(201);
-    const fields = [
-      "operation",
-      "amountDue",
-      "creditAmount",
-      "quote",
-      "transactionStatus",
-    ];
+    const quay = await counter("", counterInput({ memberId: world.otherMemberId, sourceMembershipId: other.membershipId })).expect(201);
+    const fields = ["operation", "amountDue", "creditAmount", "quote", "transactionStatus"];
     // quote chứa id kỳ nguồn của từng hội viên (khác nhau là đúng), nên bỏ hai field đó khi so sánh.
     const pick = (body: Record<string, unknown>) => {
-      const picked = Object.fromEntries(
-        fields.map((field) => [field, body[field]]),
-      );
-      const {
-        previousSaleId: _sale,
-        sourceMembershipId: _membership,
-        ...terms
-      } = picked.quote as Record<string, unknown>;
+      const picked = Object.fromEntries(fields.map((field) => [field, body[field]]));
+      const { previousSaleId: _sale, sourceMembershipId: _membership, ...terms } = picked.quote as Record<string, unknown>;
       return { ...picked, quote: terms };
     };
     expect(pick(self.body)).toEqual(pick(quay.body));
     expect(self.body.channel).toBe("SELF_SERVICE");
     expect(quay.body.channel).not.toBe("SELF_SERVICE");
-    const [selfSale, counterSale] = await Promise.all([
-      api.findById("service_sales", self.body.saleId),
-      api.findById("service_sales", quay.body.saleId),
-    ]);
+    const [selfSale, counterSale] = await Promise.all([api.findById("service_sales", self.body.saleId), api.findById("service_sales", quay.body.saleId)]);
     // policy_snapshot có id kỳ nguồn riêng của từng hội viên: chỉ so quy tắc và các con số của báo giá.
     const snapshotTerms = (raw: string) => {
-      const parsed = JSON.parse(raw) as {
-        rule: string;
-        quote: Record<string, unknown>;
-      };
-      const {
-        previousSaleId: _sale,
-        sourceMembershipId: _membership,
-        ...quote
-      } = parsed.quote;
+      const parsed = JSON.parse(raw) as { rule: string; quote: Record<string, unknown> };
+      const { previousSaleId: _sale, sourceMembershipId: _membership, ...quote } = parsed.quote;
       return { rule: parsed.rule, quote };
     };
     expect(snapshotTerms(selfSale!.policy_snapshot).rule).toBe("UPGRADE_V1");
-    expect(snapshotTerms(selfSale!.policy_snapshot)).toEqual(
-      snapshotTerms(counterSale!.policy_snapshot),
-    );
-    for (const field of [
-      "valuation_date",
-      "quote_expires_at",
-      "raw_credit_snapshot",
-      "excess_credit_snapshot",
-      "credit_amount",
-    ]) {
+    expect(snapshotTerms(selfSale!.policy_snapshot)).toEqual(snapshotTerms(counterSale!.policy_snapshot));
+    for (const field of ["valuation_date", "quote_expires_at", "raw_credit_snapshot", "excess_credit_snapshot", "credit_amount"]) {
       expect(String(selfSale![field])).toBe(String(counterSale![field]));
     }
   });
@@ -379,66 +260,34 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
       .set("Authorization", `Bearer ${world.tokens.otherMember}`)
       .send(selfInput())
       .expect(200);
-    const fromCounter = await counter(
-      "/preview",
-      counterInput({ memberId: world.otherMemberId }),
-    ).expect(200);
-    expect(fromSelf.body).toMatchObject({
-      baseValue: "300015",
-      rawCredit: "150008",
-      appliedCredit: "150008",
-      amountDue: "449992",
-    });
+    const fromCounter = await counter("/preview", counterInput({ memberId: world.otherMemberId })).expect(200);
+    expect(fromSelf.body).toMatchObject({ baseValue: "300015", rawCredit: "150008", appliedCredit: "150008", amountDue: "449992" });
     expect(fromSelf.body).toEqual(fromCounter.body);
   });
 
   it("US-20-TC05: chuỗi credit – nâng cấp tiếp từ gói đã dùng credit lấy base = tiền thu + credit đã áp dụng, không cộng phần dư", async () => {
     // Lần 1 (self, nhánh 0): hạ giá niêm yết GYM30 xuống 100000 để có cạnh tới GYM_LITE 200000; nâng cấp ngay 01/11:
     // raw 300000 → applied 200000, excess 100000 (bị loại), phải thu 0.
-    await patchPlan(world.plan._id.toHexString(), {
-      version: 0,
-      price: "100000",
-    });
+    await patchPlan(world.plan._id.toHexString(), { version: 0, price: "100000" });
     const liteId = await targetPlan("GYM_LITE", "200000");
     started.setNow(new Date("2026-11-01T03:00:00Z"));
-    const first = await upgrade(selfInput({ targetPlanId: liteId })).expect(
-      201,
-    );
-    expect(first.body).toMatchObject({
-      transactionStatus: "SETTLED",
-      amountDue: "0",
-      creditAmount: "200000",
-    });
+    const first = await upgrade(selfInput({ targetPlanId: liteId })).expect(201);
+    expect(first.body).toMatchObject({ transactionStatus: "SETTLED", amountDue: "0", creditAmount: "200000" });
 
     // Lần 2 (self): từ gói GYM_LITE mới sang GYM_NEXT 800000, cùng ngày → còn 30/30; base phải là 0 + 200000.
     const nextId = await targetPlan("GYM_NEXT", "800000", "GYM", 0, liteId);
-    const next = await previewSelf(
-      selfInput({
-        sourceMembershipId: first.body.membershipId,
-        targetPlanId: nextId,
-      }),
-    ).expect(200);
-    expect(next.body).toMatchObject({
-      baseValue: "200000",
-      rawCredit: "200000",
-      appliedCredit: "200000",
-      amountDue: "600000",
-    });
+    const next = await previewSelf(selfInput({ sourceMembershipId: first.body.membershipId, targetPlanId: nextId })).expect(200);
+    expect(next.body).toMatchObject({ baseValue: "200000", rawCredit: "200000", appliedCredit: "200000", amountDue: "600000" });
   });
 
   // ---------------- TC07: quote qua 00:00 VN hoặc nguồn bị thay ----------------
   it("US-20-TC07: đúng 00:00 VN ngày kế tiếp (17:00Z) Staff mới thu → 409 QUOTE_EXPIRED, vẫn PENDING, gói cũ giữ, số phải thu không đổi", async () => {
     const created = await upgrade().expect(201);
     started.setNow(new Date("2026-11-16T17:00:00.000Z"));
-    expect(
-      (await confirm(created.body.transactionId).expect(409)).body.error.code,
-    ).toBe("QUOTE_EXPIRED");
+    expect((await confirm(created.body.transactionId).expect(409)).body.error.code).toBe("QUOTE_EXPIRED");
     await assertStillPending(created.body);
     expect(await sourceMembership()).toMatchObject({ status: "ACTIVE" });
-    const own = await request(server())
-      .get(`/api/me/service-sales/${created.body.saleId}`)
-      .set("Authorization", `Bearer ${world.tokens.member}`)
-      .expect(200);
+    const own = await request(server()).get(`/api/me/service-sales/${created.body.saleId}`).set("Authorization", `Bearer ${world.tokens.member}`).expect(200);
     expect(own.body.amountDue).toBe("450000");
   });
 
@@ -454,35 +303,18 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     started.setNow(new Date("2026-11-17T03:00:00Z"));
     await confirm(created.body.transactionId).expect(409);
     await cancelSelf(created.body.saleId).expect(200);
-    expect(
-      (await api.findById(
-        "transactions",
-        created.body.transactionId,
-      ))!.amount_due.toString(),
-    ).toBe("450000");
+    expect((await api.findById("transactions", created.body.transactionId))!.amount_due.toString()).toBe("450000");
     // Còn 14/30 ngày → raw 140000 → phải thu 460000.
     const fresh = await previewSelf().expect(200);
-    expect(fresh.body).toMatchObject({
-      remainingDays: 14,
-      rawCredit: "140000",
-      amountDue: "460000",
-      asOfDate: "2026-11-17",
-    });
+    expect(fresh.body).toMatchObject({ remainingDays: 14, rawCredit: "140000", amountDue: "460000", asOfDate: "2026-11-17" });
   });
 
   // US-16: sourceVersion chỉ để phát hiện form cũ lúc tạo; lúc thu thì kiểm lại nguồn còn ACTIVE, chưa bị chuyển/hủy.
   // Sinh viên chốt 2026-11-18 (spec bản 1.2): nguồn bị hủy/thay lúc thu → SOURCE_CHANGED hoặc SOURCE_NOT_CURRENT của US-16.
   it("US-20-TC07: nguồn bị hủy sau khi tạo đề nghị → Staff thu 409 SOURCE_CHANGED/SOURCE_NOT_CURRENT, không chuyển gói", async () => {
     const created = await upgrade().expect(201);
-    await world.connection
-      .collection("memberships")
-      .updateOne(
-        { _id: oid(source.membershipId) },
-        { $set: { status: "CANCELLED" }, $inc: { version: 1 } },
-      );
-    expect(["SOURCE_CHANGED", "SOURCE_NOT_CURRENT"]).toContain(
-      (await confirm(created.body.transactionId).expect(409)).body.error.code,
-    );
+    await world.connection.collection("memberships").updateOne({ _id: oid(source.membershipId) }, { $set: { status: "CANCELLED" }, $inc: { version: 1 } });
+    expect(["SOURCE_CHANGED", "SOURCE_NOT_CURRENT"]).toContain((await confirm(created.body.transactionId).expect(409)).body.error.code);
     await assertStillPending(created.body);
   });
 
@@ -492,14 +324,8 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     const first = await booking(),
       second = await booking("BOOKED", new Date("2026-11-18T03:00:00Z"));
     const preview = await previewSelf().expect(200);
-    expect(preview.body).toMatchObject({
-      canProceed: false,
-      blockingCode: "QUOTA_INSUFFICIENT",
-      quotaSummary: { used: 3, reserved: 2 },
-    });
-    expect((await upgrade().expect(409)).body.error.code).toBe(
-      "QUOTA_INSUFFICIENT",
-    );
+    expect(preview.body).toMatchObject({ canProceed: false, blockingCode: "QUOTA_INSUFFICIENT", quotaSummary: { used: 3, reserved: 2 } });
+    expect((await upgrade().expect(409)).body.error.code).toBe("QUOTA_INSUFFICIENT");
     expect((await readBooking(first))!.status).toBe("BOOKED");
     expect((await readBooking(second))!.status).toBe("BOOKED");
     expect(await countUpgrades()).toBe(0);
@@ -510,72 +336,41 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     const created = await upgrade().expect(201);
     await booking();
     await booking("BOOKED", new Date("2026-11-18T03:00:00Z"));
-    expect(
-      (await confirm(created.body.transactionId).expect(409)).body.error.code,
-    ).toBe("QUOTA_INSUFFICIENT");
+    expect((await confirm(created.body.transactionId).expect(409)).body.error.code).toBe("QUOTA_INSUFFICIENT");
     await assertStillPending(created.body);
   });
 
   it.each([
     ["đang diễn ra", () => new Date(TODAY.getTime() - 30 * 60000)],
     ["ngoài kỳ mới", () => new Date("2027-01-01T03:00:00Z")],
-  ])(
-    "US-20-TC08: có BOOKED %s → 409 BOOKING_CONFLICT, buổi vẫn BOOKED và thuộc gói cũ",
-    async (_case, startOf) => {
-      await ptSource();
-      const id = await booking("BOOKED", startOf());
-      const before = await readBooking(id);
-      expect((await upgrade().expect(409)).body.error.code).toBe(
-        "BOOKING_CONFLICT",
-      );
-      expect(await readBooking(id)).toEqual(before);
-    },
-  );
+  ])("US-20-TC08: có BOOKED %s → 409 BOOKING_CONFLICT, buổi vẫn BOOKED và thuộc gói cũ", async (_case, startOf) => {
+    await ptSource();
+    const id = await booking("BOOKED", startOf());
+    const before = await readBooking(id);
+    expect((await upgrade().expect(409)).body.error.code).toBe("BOOKING_CONFLICT");
+    expect(await readBooking(id)).toEqual(before);
+  });
 
   it("US-20-TC08: đủ quota, BOOKED trong kỳ mới → sau khi thu: used 3 mang sang, chỉ BOOKED chuyển gói, COMPLETED/CANCELLED giữ nguyên", async () => {
     await ptSource();
     const booked = await booking(),
       completed = await booking("COMPLETED", new Date("2026-11-10T03:00:00Z"));
-    const cancelled = await booking(
-      "CANCELLED",
-      new Date("2026-11-12T03:00:00Z"),
-    );
-    const [bookedBefore, completedBefore, cancelledBefore] = await Promise.all([
-      readBooking(booked),
-      readBooking(completed),
-      readBooking(cancelled),
-    ]);
+    const cancelled = await booking("CANCELLED", new Date("2026-11-12T03:00:00Z"));
+    const [bookedBefore, completedBefore, cancelledBefore] = await Promise.all([readBooking(booked), readBooking(completed), readBooking(cancelled)]);
     const created = await upgrade().expect(201);
     // Trước khi thu: gói cũ và buổi đã đặt không đổi.
     expect(await readBooking(booked)).toEqual(bookedBefore);
     const settled = await confirm(created.body.transactionId).expect(200);
 
-    expect(
-      (await api.findById("memberships", settled.body.membershipId))!
-        .sessions_used,
-    ).toBe(3);
+    expect((await api.findById("memberships", settled.body.membershipId))!.sessions_used).toBe(3);
     const moved = await readBooking(booked);
     expect(moved!.membership_id.toHexString()).toBe(settled.body.membershipId);
-    expect(moved).toMatchObject({
-      status: "BOOKED",
-      trainer_id: bookedBefore!.trainer_id,
-      shift_id: bookedBefore!.shift_id,
-      start_at: bookedBefore!.start_at,
-    });
+    expect(moved).toMatchObject({ status: "BOOKED", trainer_id: bookedBefore!.trainer_id, shift_id: bookedBefore!.shift_id, start_at: bookedBefore!.start_at });
     expect(await readBooking(completed)).toEqual(completedBefore);
     expect(await readBooking(cancelled)).toEqual(cancelledBefore);
 
-    const own = await request(server())
-      .get("/api/me/memberships?kind=PT")
-      .set("Authorization", `Bearer ${world.tokens.member}`)
-      .expect(200);
-    const fresh = (
-      own.body.items as {
-        id: string;
-        sessionsUsed: number;
-        sessionsQuota: number;
-      }[]
-    ).find((item) => item.id === settled.body.membershipId)!;
+    const own = await request(server()).get("/api/me/memberships?kind=PT").set("Authorization", `Bearer ${world.tokens.member}`).expect(200);
+    const fresh = (own.body.items as { id: string; sessionsUsed: number; sessionsQuota: number }[]).find((item) => item.id === settled.body.membershipId)!;
     expect(fresh).toMatchObject({ sessionsUsed: 3, sessionsQuota: 12 });
   });
 
@@ -584,23 +379,16 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
     const original = ClientSession.prototype.commitTransaction;
     const lost = new MongoServerError({ message: "injected lost reply" });
     lost.addErrorLabel("UnknownTransactionCommitResult");
-    jest
-      .spyOn(ClientSession.prototype, "commitTransaction")
-      .mockImplementation(async function (this: ClientSession, ...args) {
-        await original.apply(this, args);
-        throw lost;
-      });
+    jest.spyOn(ClientSession.prototype, "commitTransaction").mockImplementation(async function (this: ClientSession, ...args) {
+      await original.apply(this, args);
+      throw lost;
+    });
     const key = randomUUID();
-    expect((await upgrade(selfInput(), key)).status).toBeGreaterThanOrEqual(
-      500,
-    );
+    expect((await upgrade(selfInput(), key)).status).toBeGreaterThanOrEqual(500);
     jest.restoreAllMocks();
     jest.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const lookup = await request(server())
-      .get(`/api/operations/SALE_UPGRADE/${key}`)
-      .set("Authorization", `Bearer ${world.tokens.member}`)
-      .expect(200);
+    const lookup = await request(server()).get(`/api/operations/SALE_UPGRADE/${key}`).set("Authorization", `Bearer ${world.tokens.member}`).expect(200);
     const replay = await upgrade(selfInput(), key).expect(201);
     expect(replay.body).toEqual(lookup.body.responseBody);
     expect(await countUpgrades()).toBe(1);
@@ -609,12 +397,7 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
   it("US-20-TC10: gửi lại cùng key sau khi giá gói đích đổi → kết quả cũ với số phải thu cũ, không tạo đề nghị mới", async () => {
     const key = randomUUID();
     const first = await upgrade(selfInput(), key).expect(201);
-    await world.connection
-      .collection("plans")
-      .updateOne(
-        { _id: oid(targetPlanId) },
-        { $set: { price: toVndDecimal("900000") }, $inc: { version: 1 } },
-      );
+    await world.connection.collection("plans").updateOne({ _id: oid(targetPlanId) }, { $set: { price: toVndDecimal("900000") }, $inc: { version: 1 } });
     const replay = await upgrade(selfInput(), key).expect(201);
     expect(replay.body).toEqual(first.body);
     expect(replay.body.amountDue).toBe("450000");
@@ -623,10 +406,7 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
 
   it("US-20-TC10: cùng key gửi đồng thời trên hai instance → một đề nghị, hai response giống nhau", async () => {
     const key = randomUUID();
-    const [a, b] = await Promise.all([
-      upgrade(selfInput(), key, 0),
-      upgrade(selfInput(), key, 1),
-    ]);
+    const [a, b] = await Promise.all([upgrade(selfInput(), key, 0), upgrade(selfInput(), key, 1)]);
     expect([a.status, b.status]).toEqual([201, 201]);
     expect(b.body).toEqual(a.body);
     expect(await countUpgrades()).toBe(1);
@@ -634,14 +414,9 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
   });
 
   it("US-20-TC10: quầy ở A và Member ở B cùng tạo đề nghị (khác key) → chỉ một PENDING", async () => {
-    const results = await Promise.all([
-      counter("", counterInput(), 0),
-      upgrade(selfInput(), randomUUID(), 1),
-    ]);
+    const results = await Promise.all([counter("", counterInput(), 0), upgrade(selfInput(), randomUUID(), 1)]);
     expect(results.map((row) => row.status).sort()).toEqual([201, 409]);
-    expect(results.find((row) => row.status === 409)!.body.error.code).toBe(
-      "PENDING_SALE_EXISTS",
-    );
+    expect(results.find((row) => row.status === 409)!.body.error.code).toBe("PENDING_SALE_EXISTS");
     expect(await countUpgrades()).toBe(1);
     expect(await pendingCount()).toBe(1);
   });
@@ -652,163 +427,84 @@ describe("US-20 bước 4: parity, chuỗi credit, quote, quota/lịch PT, tranh
       .set("Origin", origin)
       .set("Authorization", `Bearer ${world.tokens.member}`)
       .set("Idempotency-Key", randomUUID())
-      .send({
-        previousSaleId: source.saleId,
-        planVersion: 0,
-        preferredPaymentMethod: "CASH",
-      });
-    const results = await Promise.all([
-      upgrade(selfInput(), randomUUID(), 0),
-      renew,
-    ]);
+      .send({ previousSaleId: source.saleId, planVersion: 0, preferredPaymentMethod: "CASH" });
+    const results = await Promise.all([upgrade(selfInput(), randomUUID(), 0), renew]);
     expect(results.map((row) => row.status).sort()).toEqual([201, 409]);
-    expect(results.find((row) => row.status === 409)!.body.error.code).toBe(
-      "PENDING_SALE_EXISTS",
-    );
+    expect(results.find((row) => row.status === 409)!.body.error.code).toBe("PENDING_SALE_EXISTS");
     expect(await pendingCount()).toBe(1);
   });
 
   it("US-20-TC10: hai Staff xác nhận thu cùng đề nghị ở hai instance → một payment, một gói mới, nguồn thay đúng một lần", async () => {
     const created = await upgrade().expect(201);
-    const results = await Promise.all([
-      confirm(created.body.transactionId, "450000", 0),
-      confirm(created.body.transactionId, "450000", 1),
-    ]);
+    const results = await Promise.all([confirm(created.body.transactionId, "450000", 0), confirm(created.body.transactionId, "450000", 1)]);
     expect(results.map((row) => row.status).sort()).toEqual([200, 409]);
-    expect(
-      await world.connection
-        .collection("payments")
-        .countDocuments({ transaction_id: oid(created.body.transactionId) }),
-    ).toBe(1);
-    expect(
-      await world.connection
-        .collection("memberships")
-        .countDocuments({ service_sale_id: oid(created.body.saleId) }),
-    ).toBe(1);
-    expect(await sourceMembership()).toMatchObject({
-      status: "SUPERSEDED",
-      version: 1,
-    });
+    expect(await world.connection.collection("payments").countDocuments({ transaction_id: oid(created.body.transactionId) })).toBe(1);
+    expect(await world.connection.collection("memberships").countDocuments({ service_sale_id: oid(created.body.saleId) })).toBe(1);
+    expect(await sourceMembership()).toMatchObject({ status: "SUPERSEDED", version: 1 });
   });
 
   it("US-20-TC10: Staff tra cứu operation SALE_UPGRADE theo key của Member → 404; Member khác trùng key tạo đề nghị riêng", async () => {
     const key = randomUUID();
     const mine = await upgrade(selfInput(), key).expect(201);
-    await request(server())
-      .get(`/api/operations/SALE_UPGRADE/${key}`)
-      .set("Authorization", `Bearer ${world.tokens.STAFF}`)
-      .expect(404);
+    await request(server()).get(`/api/operations/SALE_UPGRADE/${key}`).set("Authorization", `Bearer ${world.tokens.STAFF}`).expect(404);
     started.setNow(new Date("2026-11-01T03:00:00Z"));
     const other = await settledSource(world.otherMemberId);
     started.setNow(TODAY);
-    const theirs = await upgrade(
-      selfInput({ sourceMembershipId: other.membershipId }),
-      key,
-      0,
-      world.tokens.otherMember,
-    ).expect(201);
+    const theirs = await upgrade(selfInput({ sourceMembershipId: other.membershipId }), key, 0, world.tokens.otherMember).expect(201);
     expect(theirs.body.saleId).not.toBe(mine.body.saleId);
-    expect(
-      (await api.findById(
-        "service_sales",
-        theirs.body.saleId,
-      ))!.member_id.toHexString(),
-    ).toBe(world.otherMemberId);
+    expect((await api.findById("service_sales", theirs.body.saleId))!.member_id.toHexString()).toBe(world.otherMemberId);
   });
 
   // ---------------- TC11: confirm lỗi giữa chừng → rollback như quầy ----------------
-  it.each(["booking", "outbox"] as const)(
-    "US-20-TC11: thu đề nghị self lỗi sau khi ghi %s → rollback thu/gói/lịch, thu lại được",
-    async (stage) => {
-      await ptSource();
-      const bookingId = await booking();
-      const created = await upgrade().expect(201);
-      const membershipBefore = await sourceMembership(),
-        bookingBefore = await readBooking(bookingId);
-      if (stage === "booking") {
-        const adapter = started.apps[0].get(UpgradeBookingsAdapter),
-          original = adapter.moveWithinSession.bind(adapter);
-        jest
-          .spyOn(adapter, "moveWithinSession")
-          .mockImplementationOnce(async (...args) => {
-            await original(...args);
-            throw new Error("Injected booking failure after write");
-          });
-      } else {
-        jest
-          .spyOn(started.apps[0].get(NotificationsRepository), "insertOutbox")
-          .mockRejectedValueOnce(new Error("Injected outbox failure"));
-      }
-      expect(
-        (await confirm(created.body.transactionId)).status,
-      ).toBeGreaterThanOrEqual(500);
-      await assertStillPending(created.body);
-      expect(
-        await world.connection
-          .collection("invoices")
-          .countDocuments({ transaction_id: oid(created.body.transactionId) }),
-      ).toBe(0);
-      expect(await sourceMembership()).toEqual(membershipBefore);
-      expect(await readBooking(bookingId)).toEqual(bookingBefore);
-      await confirm(created.body.transactionId).expect(200);
-    },
-  );
+  it.each(["booking", "outbox"] as const)("US-20-TC11: thu đề nghị self lỗi sau khi ghi %s → rollback thu/gói/lịch, thu lại được", async (stage) => {
+    await ptSource();
+    const bookingId = await booking();
+    const created = await upgrade().expect(201);
+    const membershipBefore = await sourceMembership(),
+      bookingBefore = await readBooking(bookingId);
+    if (stage === "booking") {
+      const adapter = started.apps[0].get(UpgradeBookingsAdapter),
+        original = adapter.moveWithinSession.bind(adapter);
+      jest.spyOn(adapter, "moveWithinSession").mockImplementationOnce(async (...args) => {
+        await original(...args);
+        throw new Error("Injected booking failure after write");
+      });
+    } else {
+      jest.spyOn(started.apps[0].get(NotificationsRepository), "insertOutbox").mockRejectedValueOnce(new Error("Injected outbox failure"));
+    }
+    expect((await confirm(created.body.transactionId)).status).toBeGreaterThanOrEqual(500);
+    await assertStillPending(created.body);
+    expect(await world.connection.collection("invoices").countDocuments({ transaction_id: oid(created.body.transactionId) })).toBe(0);
+    expect(await sourceMembership()).toEqual(membershipBefore);
+    expect(await readBooking(bookingId)).toEqual(bookingBefore);
+    await confirm(created.body.transactionId).expect(200);
+  });
 
   // ---------------- TC12: hủy cạnh tranh thu ----------------
   it("US-20-TC12: Member hủy ở A, Staff thu ở B cùng lúc → một kết quả cuối, dữ liệu khớp", async () => {
     const created = await upgrade().expect(201);
-    const [cancelled, confirmed] = await Promise.all([
-      cancelSelf(created.body.saleId, 0, 0),
-      confirm(created.body.transactionId, "450000", 1),
-    ]);
+    const [cancelled, confirmed] = await Promise.all([cancelSelf(created.body.saleId, 0, 0), confirm(created.body.transactionId, "450000", 1)]);
     expect([cancelled.status, confirmed.status].sort()).toEqual([200, 409]);
-    const transaction = await api.findById(
-      "transactions",
-      created.body.transactionId,
-    );
-    const payments = await world.connection
-      .collection("payments")
-      .countDocuments({ transaction_id: oid(created.body.transactionId) });
-    const memberships = await world.connection
-      .collection("memberships")
-      .countDocuments({ service_sale_id: oid(created.body.saleId) });
+    const transaction = await api.findById("transactions", created.body.transactionId);
+    const payments = await world.connection.collection("payments").countDocuments({ transaction_id: oid(created.body.transactionId) });
+    const memberships = await world.connection.collection("memberships").countDocuments({ service_sale_id: oid(created.body.saleId) });
     const sourceStatus = (await sourceMembership())!.status;
-    if (cancelled.status === 200)
-      expect([
-        transaction!.status,
-        payments,
-        memberships,
-        sourceStatus,
-      ]).toEqual(["CANCELLED", 0, 0, "ACTIVE"]);
-    else
-      expect([
-        transaction!.status,
-        payments,
-        memberships,
-        sourceStatus,
-      ]).toEqual(["SETTLED", 1, 1, "SUPERSEDED"]);
+    if (cancelled.status === 200) expect([transaction!.status, payments, memberships, sourceStatus]).toEqual(["CANCELLED", 0, 0, "ACTIVE"]);
+    else expect([transaction!.status, payments, memberships, sourceStatus]).toEqual(["SETTLED", 1, 1, "SUPERSEDED"]);
   });
 
   it("US-20-TC12: đã hủy thì Staff thu → 409; đã thu thì Member hủy → 409, không refund, lịch sử giữ nguyên", async () => {
     const first = await upgrade().expect(201);
     await cancelSelf(first.body.saleId).expect(200);
     await confirm(first.body.transactionId, "450000", 1).expect(409);
-    expect(
-      await world.connection
-        .collection("payments")
-        .countDocuments({ transaction_id: oid(first.body.transactionId) }),
-    ).toBe(0);
+    expect(await world.connection.collection("payments").countDocuments({ transaction_id: oid(first.body.transactionId) })).toBe(0);
     expect(await sourceMembership()).toMatchObject({ status: "ACTIVE" });
 
     const second = await upgrade().expect(201);
     await confirm(second.body.transactionId).expect(200);
     const late = await cancelSelf(second.body.saleId, 1, 1).expect(409);
     expect(late.body.error.code).toBe("INVALID_TRANSACTION_STATE");
-    expect(await world.connection.collection("refunds").countDocuments()).toBe(
-      0,
-    );
-    expect(
-      await api.findById("service_sales", first.body.saleId),
-    ).not.toBeNull();
+    expect(await world.connection.collection("refunds").countDocuments()).toBe(0);
+    expect(await api.findById("service_sales", first.body.saleId)).not.toBeNull();
   });
 });

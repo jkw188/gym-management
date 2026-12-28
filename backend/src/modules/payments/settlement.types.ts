@@ -5,8 +5,7 @@ import { toVndDecimal } from '../../common/utils/vnd-money';
 import { PaymentMethod } from './schemas/payment.schema';
 
 // Ai xác nhận khoản thu: nhân viên (USER, có id) hoặc cổng thanh toán (SYSTEM, không có người).
-export type SettlementActor =
-  { type: "USER"; id: Types.ObjectId } | { type: "SYSTEM" };
+export type SettlementActor = { type: "USER"; id: Types.ObjectId } | { type: "SYSTEM" };
 
 export interface VerifiedPayment {
   method: PaymentMethod;
@@ -25,11 +24,7 @@ export interface VerifiedPayment {
 }
 
 // Document payment SUCCEEDED + APPLIED để ghi vào MongoDB. verified_by chỉ có khi nhân viên xác nhận.
-export function toAppliedPayment(
-  paymentId: Types.ObjectId,
-  transactionId: Types.ObjectId,
-  payment: VerifiedPayment,
-) {
+export function toAppliedPayment(paymentId: Types.ObjectId, transactionId: Types.ObjectId, payment: VerifiedPayment) {
   return {
     _id: paymentId,
     id: paymentId,
@@ -45,34 +40,16 @@ export function toAppliedPayment(
     paid_at: payment.paidAt,
     created_at: payment.verifiedAt,
     ...(payment.evidenceNote ? { evidence_note: payment.evidenceNote } : {}),
-    ...(payment.receivingAccountCode
-      ? {
-          receiving_account_code: payment.receivingAccountCode,
-          bank_reference: payment.bankReference,
-        }
-      : {}),
-    ...(payment.providerTransactionNo
-      ? { provider_transaction_no: payment.providerTransactionNo }
-      : {}),
-    ...(payment.providerAttemptId
-      ? { provider_attempt_id: payment.providerAttemptId }
-      : {}),
-    ...(payment.providerBankCode
-      ? { provider_bank_code: payment.providerBankCode }
-      : {}),
+    ...(payment.receivingAccountCode ? { receiving_account_code: payment.receivingAccountCode, bank_reference: payment.bankReference } : {}),
+    ...(payment.providerTransactionNo ? { provider_transaction_no: payment.providerTransactionNo } : {}),
+    ...(payment.providerAttemptId ? { provider_attempt_id: payment.providerAttemptId } : {}),
+    ...(payment.providerBankCode ? { provider_bank_code: payment.providerBankCode } : {}),
   };
 }
 
 // US-68-F07, F08 (bước 6): khoản cổng đã thu thật nhưng KHÔNG áp dụng (tiền muộn/thừa) – cùng dữ liệu, chỉ khác allocation_status.
-export function toUnappliedPayment(
-  paymentId: Types.ObjectId,
-  transactionId: Types.ObjectId,
-  payment: VerifiedPayment,
-) {
-  return {
-    ...toAppliedPayment(paymentId, transactionId, payment),
-    allocation_status: "UNAPPLIED" as const,
-  };
+export function toUnappliedPayment(paymentId: Types.ObjectId, transactionId: Types.ObjectId, payment: VerifiedPayment) {
+  return { ...toAppliedPayment(paymentId, transactionId, payment), allocation_status: "UNAPPLIED" as const };
 }
 
 // Người tạo thông báo/sự kiện: id nhân viên, hoặc không có khi cổng xác nhận.

@@ -57,17 +57,8 @@ const documentSchema = new Schema<KnowledgeDocument>(
   { collection: "knowledge_documents", versionKey: false },
 );
 documentSchema.index({ sourceId: 1, version: 1 }, { unique: true });
-documentSchema.index(
-  { sourceId: 1 },
-  { unique: true, partialFilterExpression: { status: "PUBLISHED" } },
-);
-documentSchema.index({
-  status: 1,
-  audience: 1,
-  effectiveAt: 1,
-  embeddingModel: 1,
-  dimension: 1,
-});
+documentSchema.index({ sourceId: 1 }, { unique: true, partialFilterExpression: { status: "PUBLISHED" } });
+documentSchema.index({ status: 1, audience: 1, effectiveAt: 1, embeddingModel: 1, dimension: 1 });
 
 const chunkSchema = new Schema<KnowledgeChunk>(
   {
@@ -86,16 +77,8 @@ const chunkSchema = new Schema<KnowledgeChunk>(
   },
   { collection: "knowledge_chunks", versionKey: false },
 );
-chunkSchema.index(
-  { documentId: 1, documentVersion: 1, chunkIndex: 1 },
-  { unique: true },
-);
-chunkSchema.index({
-  indexedVersion: 1,
-  audience: 1,
-  embeddingModel: 1,
-  dimension: 1,
-});
+chunkSchema.index({ documentId: 1, documentVersion: 1, chunkIndex: 1 }, { unique: true });
+chunkSchema.index({ indexedVersion: 1, audience: 1, embeddingModel: 1, dimension: 1 });
 
 export const KNOWLEDGE_MODELS = [
   { name: "KnowledgeDocument", schema: documentSchema },

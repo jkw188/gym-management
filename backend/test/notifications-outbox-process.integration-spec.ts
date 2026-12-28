@@ -18,24 +18,12 @@ import { UsersRepository } from "../src/modules/users/users.repository";
 // Dùng NODE_ENV=development (không phải test) để worker được phép tự chạy như khi chạy thật.
 const databaseName = "gym_management_en03_process";
 
-type OutboxDoc = {
-  _id: ObjectId;
-  event_key: string;
-  notification_id: ObjectId;
-  status: string;
-  attempts: number;
-  available_at: Date;
-};
+type OutboxDoc = { _id: ObjectId; event_key: string; notification_id: ObjectId; status: string; attempts: number; available_at: Date };
 
 // Chạy một lệnh node đến khi thoát, gom stdout + stderr.
-function runProcess(
-  args: string[],
-): Promise<{ code: number | null; output: string }> {
+function runProcess(args: string[]): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, args, {
-      env: process.env,
-      windowsHide: true,
-    });
+    const child = spawn(process.execPath, args, { env: process.env, windowsHide: true });
     let output = "";
     child.stdout.on("data", (chunk) => {
       output += chunk.toString();
@@ -70,10 +58,7 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "development",
       PORT: String(40000 + Math.floor(Math.random() * 20000)),
@@ -91,24 +76,14 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
     });
     const { AppModule } = await import("../src/app.module");
     // App context (không phải HTTP server), giống cách lệnh CLI khởi động AppModule.
-    context = await NestFactory.createApplicationContext(AppModule, {
-      logger: false,
-      abortOnError: false,
-    });
+    context = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
     connection = context.get<Connection>(getConnectionToken());
     notifications = context.get(NotificationsService);
     transactions = context.get(TransactionRunner);
     const users = context.get(UsersRepository);
     const role = await users.ensureRole("MEMBER", "MEMBER");
-    const passwordHash = await context
-      .get(PasswordService)
-      .hash("MậtKhẩuEN-03-123");
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone: "0916000001",
-      fullName: "EN03 Process",
-      passwordHash,
-    });
+    const passwordHash = await context.get(PasswordService).hash("MậtKhẩuEN-03-123");
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone: "0916000001", fullName: "EN03 Process", passwordHash });
     accountId = account.id.toHexString();
   }, 600000);
 
@@ -124,23 +99,12 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
     process.env = savedEnv;
   });
 
-  const outbox = (eventKey: string) =>
-    connection
-      .db!.collection<OutboxDoc>("notification_outbox")
-      .findOne({ event_key: eventKey });
+  const outbox = (eventKey: string) => connection.db!.collection<OutboxDoc>("notification_outbox").findOne({ event_key: eventKey });
 
   async function createJob(): Promise<string> {
     const eventKey = `SERVICE_SALE_SETTLED:${new ObjectId().toHexString()}`;
     await transactions.run((session) =>
-      notifications.persistBusinessEvent(
-        session,
-        {
-          eventKey,
-          title: "Gói tập đã được kích hoạt",
-          body: "Gói Gym 1 tháng, mã giao dịch GD0001",
-        },
-        [accountId],
-      ),
+      notifications.persistBusinessEvent(session, { eventKey, title: "Gói tập đã được kích hoạt", body: "Gói Gym 1 tháng, mã giao dịch GD0001" }, [accountId]),
     );
     return eventKey;
   }
@@ -149,16 +113,7 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
   async function makeDead(eventKey: string) {
     await connection
       .db!.collection("notification_outbox")
-      .updateOne(
-        { event_key: eventKey },
-        {
-          $set: {
-            status: "DEAD",
-            attempts: 6,
-            last_error_code: "DISPATCH_FAILED",
-          },
-        },
-      );
+      .updateOne({ event_key: eventKey }, { $set: { status: "DEAD", attempts: 6, last_error_code: "DISPATCH_FAILED" } });
   }
 
   // ---------- EN-03-TC18: chỉ HTTP server chạy worker ----------
@@ -175,17 +130,10 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
       const eventKey = await createJob();
       let server: ChildProcess | undefined;
       try {
-        server = spawn(process.execPath, ["dist/main.js"], {
-          env: process.env,
-          windowsHide: true,
-        });
+        server = spawn(process.execPath, ["dist/main.js"], { env: process.env, windowsHide: true });
         // Server cần vài giây để khởi động, cộng 5 giây một tick: chờ tối đa 15 giây, hỏi DB mỗi 250 ms.
         const deadline = Date.now() + 15000;
-        while (
-          Date.now() < deadline &&
-          (await outbox(eventKey))!.status !== "DONE"
-        )
-          await wait(250);
+        while (Date.now() < deadline && (await outbox(eventKey))!.status !== "DONE") await wait(250);
       } finally {
         server?.kill();
       }
@@ -201,28 +149,18 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
       await makeDead(eventKey);
       const before = await outbox(eventKey);
 
-      const result = await runProcess([
-        "scripts/admin.cjs",
-        "retry-notification",
-        eventKey,
-      ]);
+      const result = await runProcess(["scripts/admin.cjs", "retry-notification", eventKey]);
 
       expect(result.code).toBe(0);
       const after = await outbox(eventKey);
       expect(after!.status).toBe("READY");
       expect(after!._id.toHexString()).toBe(before!._id.toHexString());
       expect(after!.event_key).toBe(eventKey);
-      expect(after!.notification_id.toHexString()).toBe(
-        before!.notification_id.toHexString(),
-      );
+      expect(after!.notification_id.toHexString()).toBe(before!.notification_id.toHexString());
     }, 30000);
 
     it("EN-03-TC20: eventKey không tồn tại thì in NOTIFICATION_OUTBOX_NOT_FOUND và thoát mã 1, không lộ URI hay stack", async () => {
-      const result = await runProcess([
-        "scripts/admin.cjs",
-        "retry-notification",
-        `SERVICE_SALE_SETTLED:${new ObjectId().toHexString()}`,
-      ]);
+      const result = await runProcess(["scripts/admin.cjs", "retry-notification", `SERVICE_SALE_SETTLED:${new ObjectId().toHexString()}`]);
 
       expect(result.code).toBe(1);
       expect(result.output).toContain("NOTIFICATION_OUTBOX_NOT_FOUND");
@@ -234,11 +172,7 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
       const eventKey = await createJob();
       const before = await outbox(eventKey);
 
-      const result = await runProcess([
-        "scripts/admin.cjs",
-        "retry-notification",
-        eventKey,
-      ]);
+      const result = await runProcess(["scripts/admin.cjs", "retry-notification", eventKey]);
 
       expect(result.code).toBe(1);
       expect(result.output).toContain("NOTIFICATION_OUTBOX_NOT_DEAD");

@@ -16,9 +16,7 @@ export function toShiftResponse(shift: WorkShift): ShiftResponse {
     updatedAt: shift.updated_at.toISOString(),
   };
   // US-25-TC01, US-25-TC04: chỉ thêm khi ca đã công bố/đã hủy; ca nháp giữ đúng 8 field như US-24.
-  if (shift.confirmed_at)
-    response.confirmedAt = shift.confirmed_at.toISOString();
-  if (shift.cancelled_at)
-    response.cancelledAt = shift.cancelled_at.toISOString();
+  if (shift.confirmed_at) response.confirmedAt = shift.confirmed_at.toISOString();
+  if (shift.cancelled_at) response.cancelledAt = shift.cancelled_at.toISOString();
   return response;
 }

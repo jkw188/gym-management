@@ -48,10 +48,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -69,32 +66,21 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -110,12 +96,8 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
 
   // ---------- Thời gian ----------
   const roundedNow = () => new Date(Math.floor(Date.now() / MINUTE) * MINUTE);
-  const vnDate = (instant: Date) =>
-    new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
-  const freezeClock = (now: Date) =>
-    jest
-      .spyOn(ServerClock.prototype, "now")
-      .mockImplementation(() => new Date(now.getTime()));
+  const vnDate = (instant: Date) => new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+  const freezeClock = (now: Date) => jest.spyOn(ServerClock.prototype, "now").mockImplementation(() => new Date(now.getTime()));
 
   // ---------- Tài khoản ----------
   let phoneSeq = 0;
@@ -125,28 +107,16 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0914700${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: String(created.id), phone };
   }
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
   async function userOf(role: Role): Promise<Auth> {
     const created = await account(role, `${role} US64`);
-    return {
-      accountId: created.accountId,
-      accessToken: await loginAs(created.phone),
-    };
+    return { accountId: created.accountId, accessToken: await loginAs(created.phone) };
   }
 
   // PT mẫu (thay US-23): account TRAINER + hồ sơ trainers; đăng nhập sẵn.
@@ -166,11 +136,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
         created_at: now,
         updated_at: now,
       });
-    return {
-      trainerId,
-      accountId: owner.accountId,
-      accessToken: await loginAs(owner.phone),
-    };
+    return { trainerId, accountId: owner.accountId, accessToken: await loginAs(owner.phone) };
   }
 
   async function linkedMember() {
@@ -196,10 +162,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
 
   // Một gói PT (thay US-14/22): quota 10, used mặc định 2.
   let saleSeq = 0;
-  async function insertPlan(
-    memberId: ObjectId,
-    options: { used?: number; transactionStatus?: string } = {},
-  ) {
+  async function insertPlan(memberId: ObjectId, options: { used?: number; transactionStatus?: string } = {}) {
     saleSeq += 1;
     const planId = new ObjectId();
     const transactionId = new ObjectId();
@@ -209,10 +172,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
     const now = new Date();
     const money = Decimal128.fromString("3000000");
     const today = vnDate(new Date());
-    const shiftDays = (days: number) =>
-      new Date(Date.parse(`${today}T00:00:00Z`) + days * 24 * 60 * MINUTE)
-        .toISOString()
-        .slice(0, 10);
+    const shiftDays = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
     await db()
       .collection("plans")
       .insertOne({
@@ -263,22 +223,11 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       });
     await db()
       .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: options.used ?? 2,
-      });
+      .insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: options.used ?? 2 });
     return membershipId;
   }
 
-  async function insertBooking(
-    memberId: ObjectId,
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    end: Date,
-  ) {
+  async function insertBooking(memberId: ObjectId, membershipId: ObjectId, trainerId: ObjectId, end: Date) {
     const id = new ObjectId();
     await db()
       .collection("pt_bookings")
@@ -304,20 +253,13 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
   }
 
   // Buổi BOOKED đã hết giờ, kèm Admin đăng nhập sẵn.
-  async function ready(
-    options: { end?: Date; plan?: Parameters<typeof insertPlan>[1] } = {},
-  ) {
+  async function ready(options: { end?: Date; plan?: Parameters<typeof insertPlan>[1] } = {}) {
     const end = options.end ?? roundedNow();
     const me = await linkedMember();
     const membershipId = await insertPlan(me.memberId, options.plan);
     const pt = await trainer();
     const admin = await userOf("ADMIN");
-    const bookingId = await insertBooking(
-      me.memberId,
-      membershipId,
-      pt.trainerId,
-      end,
-    );
+    const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, end);
     return { me, membershipId, pt, admin, bookingId, end };
   }
 
@@ -331,12 +273,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
   }
 
   // ---------- Gọi API ----------
-  function correct(
-    auth: Auth | undefined,
-    bookingId: ObjectId | string,
-    body: Record<string, unknown>,
-    key: string | null = randomUUID(),
-  ) {
+  function correct(auth: Auth | undefined, bookingId: ObjectId | string, body: Record<string, unknown>, key: string | null = randomUUID()) {
     let call = http()
       .post(`/api/admin/pt-bookings/${String(bookingId)}/corrections`)
       .set("Origin", origin);
@@ -344,41 +281,18 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
     if (key !== null) call = call.set("Idempotency-Key", key);
     return call.send(body);
   }
-  const reopen = (
-    auth: Auth,
-    bookingId: ObjectId,
-    version: number,
-    key?: string,
-  ) =>
-    correct(
-      auth,
-      bookingId,
-      { version, action: "REOPEN", reason: REASON },
-      key,
-    );
-  const completeAsPt = (
-    auth: Auth,
-    bookingId: ObjectId,
-    version: number,
-    key: string = randomUUID(),
-  ) =>
+  const reopen = (auth: Auth, bookingId: ObjectId, version: number, key?: string) =>
+    correct(auth, bookingId, { version, action: "REOPEN", reason: REASON }, key);
+  const completeAsPt = (auth: Auth, bookingId: ObjectId, version: number, key: string = randomUUID()) =>
     http()
       .post(`/api/me/pt-bookings/${String(bookingId)}/complete`)
       .set("Origin", origin)
       .set("Authorization", `Bearer ${auth.accessToken}`)
       .set("Idempotency-Key", key)
       .send({ version });
-  const get = (path: string, auth: Auth) =>
-    http()
-      .get(path)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${auth.accessToken}`);
+  const get = (path: string, auth: Auth) => http().get(path).set("Origin", origin).set("Authorization", `Bearer ${auth.accessToken}`);
 
-  function expectError(
-    response: request.Response,
-    status: number,
-    code?: string,
-  ) {
+  function expectError(response: request.Response, status: number, code?: string) {
     expect(response.status).toBe(status);
     expect(typeof response.body.error?.code).toBe("string");
     expect(typeof response.body.error?.message).toBe("string");
@@ -387,39 +301,19 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
   }
 
   // ---------- Đọc DB ----------
-  const bookingDoc = (id: ObjectId) =>
-    db().collection("pt_bookings").findOne({ _id: id });
-  const usedOf = async (membershipId: ObjectId) =>
-    (await db().collection("memberships").findOne({ _id: membershipId }))
-      ?.sessions_used as number;
-  const count = (collection: string, filter: Record<string, unknown> = {}) =>
-    db().collection(collection).countDocuments(filter);
-  const bookedOf = (membershipId: ObjectId) =>
-    count("pt_bookings", { membership_id: membershipId, status: "BOOKED" });
-  const eventsOf = (bookingId: ObjectId) =>
-    db()
-      .collection("booking_events")
-      .find({ booking_id: bookingId })
-      .sort({ completion_revision: 1 })
-      .toArray();
+  const bookingDoc = (id: ObjectId) => db().collection("pt_bookings").findOne({ _id: id });
+  const usedOf = async (membershipId: ObjectId) => (await db().collection("memberships").findOne({ _id: membershipId }))?.sessions_used as number;
+  const count = (collection: string, filter: Record<string, unknown> = {}) => db().collection(collection).countDocuments(filter);
+  const bookedOf = (membershipId: ObjectId) => count("pt_bookings", { membership_id: membershipId, status: "BOOKED" });
+  const eventsOf = (bookingId: ObjectId) => db().collection("booking_events").find({ booking_id: bookingId }).sort({ completion_revision: 1 }).toArray();
 
   // Lỗi thì không có gì được ghi: booking, gói và audit giữ nguyên.
-  async function expectNothingWritten(
-    bookingId: ObjectId,
-    membershipId: ObjectId,
-    work: () => Promise<void>,
-  ) {
-    const before = {
-      booking: await bookingDoc(bookingId),
-      used: await usedOf(membershipId),
-      events: await count("booking_events", { booking_id: bookingId }),
-    };
+  async function expectNothingWritten(bookingId: ObjectId, membershipId: ObjectId, work: () => Promise<void>) {
+    const before = { booking: await bookingDoc(bookingId), used: await usedOf(membershipId), events: await count("booking_events", { booking_id: bookingId }) };
     await work();
     expect(await bookingDoc(bookingId)).toEqual(before.booking);
     expect(await usedOf(membershipId)).toEqual(before.used);
-    expect(await count("booking_events", { booking_id: bookingId })).toBe(
-      before.events,
-    );
+    expect(await count("booking_events", { booking_id: bookingId })).toBe(before.events);
   }
 
   // =====================================================================
@@ -430,11 +324,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       const { membershipId, admin, bookingId, end } = await ready();
       freezeClock(end);
 
-      const response = await correct(admin, bookingId, {
-        version: 0,
-        action: "COMPLETE",
-        reason: REASON,
-      }).expect(200);
+      const response = await correct(admin, bookingId, { version: 0, action: "COMPLETE", reason: REASON }).expect(200);
 
       expect(response.body).toMatchObject({
         id: bookingId.toHexString(),
@@ -445,11 +335,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
         sessionsUsed: 3,
       });
       const doc = await bookingDoc(bookingId);
-      expect(doc).toMatchObject({
-        status: "COMPLETED",
-        completed_actor_type: "ADMIN_SUPPORT",
-        completion_revision: 1,
-      });
+      expect(doc).toMatchObject({ status: "COMPLETED", completed_actor_type: "ADMIN_SUPPORT", completion_revision: 1 });
       expect(String(doc!.completed_by)).toBe(admin.accountId);
       expect(await usedOf(membershipId)).toBe(3);
     });
@@ -458,11 +344,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       const { admin, bookingId, end } = await ready();
       freezeClock(end);
 
-      await correct(admin, bookingId, {
-        version: 0,
-        action: "COMPLETE",
-        reason: `   ${REASON}   `,
-      }).expect(200);
+      await correct(admin, bookingId, { version: 0, action: "COMPLETE", reason: `   ${REASON}   ` }).expect(200);
 
       const events = await eventsOf(bookingId);
       expect(events).toHaveLength(1);
@@ -482,11 +364,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
     it("US-64-TC10: lý do đúng 10 ký tự sau trim → 200", async () => {
       const { admin, bookingId, end } = await ready();
       freezeClock(end);
-      await correct(admin, bookingId, {
-        version: 0,
-        action: "COMPLETE",
-        reason: "  0123456789  ",
-      }).expect(200);
+      await correct(admin, bookingId, { version: 0, action: "COMPLETE", reason: "  0123456789  " }).expect(200);
     });
 
     it.each([
@@ -498,135 +376,58 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       const { membershipId, admin, bookingId, end } = await ready();
       freezeClock(end);
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await correct(admin, bookingId, {
-            version: 0,
-            action: "COMPLETE",
-            reason,
-          }),
-          400,
-        );
+        expectError(await correct(admin, bookingId, { version: 0, action: "COMPLETE", reason }), 400);
       });
     });
 
     it.each([
-      [
-        "action ngoài danh sách",
-        { version: 0, action: "DELETE", reason: REASON },
-        "uuid",
-      ],
+      ["action ngoài danh sách", { version: 0, action: "DELETE", reason: REASON }, "uuid"],
       ["thiếu version", { action: "COMPLETE", reason: REASON }, "uuid"],
-      [
-        "field lạ (status)",
-        { version: 0, action: "COMPLETE", reason: REASON, status: "COMPLETED" },
-        "uuid",
-      ],
-      [
-        "thiếu Idempotency-Key",
-        { version: 0, action: "COMPLETE", reason: REASON },
-        null,
-      ],
+      ["field lạ (status)", { version: 0, action: "COMPLETE", reason: REASON, status: "COMPLETED" }, "uuid"],
+      ["thiếu Idempotency-Key", { version: 0, action: "COMPLETE", reason: REASON }, null],
     ])("US-64-TC10: %s → 400, không ghi gì", async (_label, body, keyKind) => {
       const { membershipId, admin, bookingId, end } = await ready();
       freezeClock(end);
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await correct(
-            admin,
-            bookingId,
-            body,
-            keyKind === "uuid" ? randomUUID() : null,
-          ),
-          400,
-        );
+        expectError(await correct(admin, bookingId, body, keyKind === "uuid" ? randomUUID() : null), 400);
       });
     });
 
-    it.each(["STAFF", "TRAINER", "MEMBER"] as const)(
-      "US-64-TC10: %s gọi corrections → 403, không ghi gì",
-      async (role) => {
-        const { membershipId, bookingId, end } = await ready();
-        const actor = await userOf(role);
-        freezeClock(end);
-        await expectNothingWritten(bookingId, membershipId, async () => {
-          expectError(
-            await correct(actor, bookingId, {
-              version: 0,
-              action: "COMPLETE",
-              reason: REASON,
-            }),
-            403,
-          );
-        });
-      },
-    );
+    it.each(["STAFF", "TRAINER", "MEMBER"] as const)("US-64-TC10: %s gọi corrections → 403, không ghi gì", async (role) => {
+      const { membershipId, bookingId, end } = await ready();
+      const actor = await userOf(role);
+      freezeClock(end);
+      await expectNothingWritten(bookingId, membershipId, async () => {
+        expectError(await correct(actor, bookingId, { version: 0, action: "COMPLETE", reason: REASON }), 403);
+      });
+    });
 
     it("US-64-TC10: chưa đăng nhập → 401; booking không tồn tại → 404", async () => {
       const admin = await userOf("ADMIN");
-      expectError(
-        await correct(undefined, new ObjectId(), {
-          version: 0,
-          action: "COMPLETE",
-          reason: REASON,
-        }),
-        401,
-      );
-      expectError(
-        await correct(admin, new ObjectId(), {
-          version: 0,
-          action: "COMPLETE",
-          reason: REASON,
-        }),
-        404,
-      );
+      expectError(await correct(undefined, new ObjectId(), { version: 0, action: "COMPLETE", reason: REASON }), 401);
+      expectError(await correct(admin, new ObjectId(), { version: 0, action: "COMPLETE", reason: REASON }), 404);
     });
 
     it("US-64-TC10 (C01 cùng điều kiện với PT): Admin COMPLETE trước endAt → 409 BOOKING_NOT_ENDED, không ghi gì", async () => {
       const { membershipId, admin, bookingId, end } = await ready();
       freezeClock(new Date(end.getTime() - 1000));
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await correct(admin, bookingId, {
-            version: 0,
-            action: "COMPLETE",
-            reason: REASON,
-          }),
-          409,
-          "BOOKING_NOT_ENDED",
-        );
+        expectError(await correct(admin, bookingId, { version: 0, action: "COMPLETE", reason: REASON }), 409, "BOOKING_NOT_ENDED");
       });
     });
 
     it("US-64-TC10 (C01 cùng điều kiện với PT): gói chưa SETTLED → 409 DATA_INTEGRITY_ERROR, không ghi gì", async () => {
-      const { membershipId, admin, bookingId, end } = await ready({
-        plan: { transactionStatus: "PENDING" },
-      });
+      const { membershipId, admin, bookingId, end } = await ready({ plan: { transactionStatus: "PENDING" } });
       freezeClock(end);
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await correct(admin, bookingId, {
-            version: 0,
-            action: "COMPLETE",
-            reason: REASON,
-          }),
-          409,
-          "DATA_INTEGRITY_ERROR",
-        );
+        expectError(await correct(admin, bookingId, { version: 0, action: "COMPLETE", reason: REASON }), 409, "DATA_INTEGRITY_ERROR");
       });
     });
 
     it("US-64-TC10: Admin COMPLETE buổi đã COMPLETED → 409 BOOKING_ALREADY_COMPLETED, used không tăng lần hai", async () => {
       const { membershipId, admin, bookingId } = await completedByPt();
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await correct(admin, bookingId, {
-            version: 1,
-            action: "COMPLETE",
-            reason: REASON,
-          }),
-          409,
-          "BOOKING_ALREADY_COMPLETED",
-        );
+        expectError(await correct(admin, bookingId, { version: 1, action: "COMPLETE", reason: REASON }), 409, "BOOKING_ALREADY_COMPLETED");
       });
     });
   });
@@ -637,8 +438,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
   describe("US-64-TC11: Admin REOPEN", () => {
     it("US-64-TC11: REOPEN buổi COMPLETED → 200; BOOKED, used−1, BOOKED+1, số buổi còn trống giữ nguyên; revision 2, version+1", async () => {
       const { membershipId, admin, bookingId } = await completedByPt();
-      const availableBefore =
-        10 - (await usedOf(membershipId)) - (await bookedOf(membershipId));
+      const availableBefore = 10 - (await usedOf(membershipId)) - (await bookedOf(membershipId));
 
       const response = await reopen(admin, bookingId, 1).expect(200);
 
@@ -652,14 +452,8 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       });
       expect(await usedOf(membershipId)).toBe(2);
       expect(await bookedOf(membershipId)).toBe(1);
-      expect(
-        10 - (await usedOf(membershipId)) - (await bookedOf(membershipId)),
-      ).toBe(availableBefore);
-      expect(await bookingDoc(bookingId)).toMatchObject({
-        status: "BOOKED",
-        version: 2,
-        completion_revision: 2,
-      });
+      expect(10 - (await usedOf(membershipId)) - (await bookedOf(membershipId))).toBe(availableBefore);
+      expect(await bookingDoc(bookingId)).toMatchObject({ status: "BOOKED", version: 2, completion_revision: 2 });
     });
 
     it("US-64-TC11 (C04): REOPEN bỏ completed_at/completed_by hiện tại; audit REOPEN đủ field; dòng COMPLETE cũ vẫn còn", async () => {
@@ -671,9 +465,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       expect(doc!.completed_at).toBeUndefined();
       expect(doc!.completed_by).toBeUndefined();
       const events = await eventsOf(bookingId);
-      expect(
-        events.map((event) => [event.action, event.completion_revision]),
-      ).toEqual([
+      expect(events.map((event) => [event.action, event.completion_revision])).toEqual([
         ["COMPLETE", 1],
         ["REOPEN", 2],
       ]);
@@ -694,11 +486,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
     it("US-64-TC11: REOPEN buổi đang BOOKED → 409 INVALID_BOOKING_STATE, không ghi gì", async () => {
       const { membershipId, admin, bookingId } = await ready();
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await reopen(admin, bookingId, 0),
-          409,
-          "INVALID_BOOKING_STATE",
-        );
+        expectError(await reopen(admin, bookingId, 0), 409, "INVALID_BOOKING_STATE");
       });
     });
 
@@ -706,16 +494,9 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       const { membershipId, admin, bookingId } = await ready();
       await db()
         .collection("pt_bookings")
-        .updateOne(
-          { _id: bookingId },
-          { $set: { status: "CANCELLED", cancelled_at: new Date() } },
-        );
+        .updateOne({ _id: bookingId }, { $set: { status: "CANCELLED", cancelled_at: new Date() } });
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await reopen(admin, bookingId, 0),
-          409,
-          "INVALID_BOOKING_STATE",
-        );
+        expectError(await reopen(admin, bookingId, 0), 409, "INVALID_BOOKING_STATE");
       });
     });
 
@@ -725,11 +506,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
         .collection("memberships")
         .updateOne({ _id: membershipId }, { $set: { sessions_used: 0 } });
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await reopen(admin, bookingId, 1),
-          409,
-          "DATA_INTEGRITY_ERROR",
-        );
+        expectError(await reopen(admin, bookingId, 1), 409, "DATA_INTEGRITY_ERROR");
       });
     });
 
@@ -749,25 +526,9 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
 
       expect(replay.body).toEqual(first.body);
       expect(await usedOf(membershipId)).toBe(2);
-      expect(
-        await count("booking_events", {
-          booking_id: bookingId,
-          action: "REOPEN",
-        }),
-      ).toBe(1);
-      expect(
-        await count("operation_requests", { operation: "PT_BOOKING_CORRECT" }),
-      ).toBe(1);
-      expectError(
-        await correct(
-          admin,
-          bookingId,
-          { version: 2, action: "REOPEN", reason: REASON },
-          key,
-        ),
-        409,
-        "IDEMPOTENCY_CONFLICT",
-      );
+      expect(await count("booking_events", { booking_id: bookingId, action: "REOPEN" })).toBe(1);
+      expect(await count("operation_requests", { operation: "PT_BOOKING_CORRECT" })).toBe(1);
+      expectError(await correct(admin, bookingId, { version: 2, action: "REOPEN", reason: REASON }, key), 409, "IDEMPOTENCY_CONFLICT");
     });
   });
 
@@ -794,11 +555,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
         });
 
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await reopen(admin, bookingId, 1),
-          409,
-          "COMPLETION_RECONCILIATION_REQUIRED",
-        );
+        expectError(await reopen(admin, bookingId, 1), 409, "COMPLETION_RECONCILIATION_REQUIRED");
       });
       expect(await count("trainer_reviews", { _id: reviewId })).toBe(1);
     });
@@ -809,11 +566,7 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
         .collection("memberships")
         .updateOne({ _id: membershipId }, { $set: { status: "SUPERSEDED" } });
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await reopen(admin, bookingId, 1),
-          409,
-          "COMPLETION_RECONCILIATION_REQUIRED",
-        );
+        expectError(await reopen(admin, bookingId, 1), 409, "COMPLETION_RECONCILIATION_REQUIRED");
       });
     });
 
@@ -825,19 +578,13 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
         .updateOne({ _id: bookingId }, { $set: { membership_id: targetId } });
 
       await expectNothingWritten(bookingId, membershipId, async () => {
-        expectError(
-          await reopen(admin, bookingId, 1),
-          409,
-          "COMPLETION_RECONCILIATION_REQUIRED",
-        );
+        expectError(await reopen(admin, bookingId, 1), 409, "COMPLETION_RECONCILIATION_REQUIRED");
       });
       expect(await usedOf(targetId)).toBe(4);
     });
   });
 
-  it.todo(
-    "US-64-TC13: gửi đánh giá cạnh tranh REOPEN – chờ US-65 có API tạo review",
-  );
+  it.todo("US-64-TC13: gửi đánh giá cạnh tranh REOPEN – chờ US-65 có API tạo review");
 
   // =====================================================================
   // TC14 – Xác nhận lại sau REOPEN hợp lệ (C04)
@@ -850,17 +597,10 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
 
       const response = await completeAsPt(pt, bookingId, 2).expect(200);
 
-      expect(response.body).toMatchObject({
-        status: "COMPLETED",
-        version: 3,
-        completionRevision: 3,
-        sessionsUsed: 3,
-      });
+      expect(response.body).toMatchObject({ status: "COMPLETED", version: 3, completionRevision: 3, sessionsUsed: 3 });
       expect(await usedOf(membershipId)).toBe(3);
       const events = await eventsOf(bookingId);
-      expect(
-        events.map((event) => [event.action, event.completion_revision]),
-      ).toEqual([
+      expect(events.map((event) => [event.action, event.completion_revision])).toEqual([
         ["COMPLETE", 1],
         ["REOPEN", 2],
         ["COMPLETE", 3],
@@ -871,34 +611,16 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       const fixture = await ready();
       const firstKey = randomUUID();
       const clock = freezeClock(fixture.end);
-      const first = await completeAsPt(
-        fixture.pt,
-        fixture.bookingId,
-        0,
-        firstKey,
-      ).expect(200);
+      const first = await completeAsPt(fixture.pt, fixture.bookingId, 0, firstKey).expect(200);
       clock.mockRestore();
       await reopen(fixture.admin, fixture.bookingId, 1).expect(200);
 
-      const replay = await completeAsPt(
-        fixture.pt,
-        fixture.bookingId,
-        0,
-        firstKey,
-      ).expect(200);
+      const replay = await completeAsPt(fixture.pt, fixture.bookingId, 0, firstKey).expect(200);
 
       expect(replay.body).toEqual(first.body);
-      expect(await bookingDoc(fixture.bookingId)).toMatchObject({
-        status: "BOOKED",
-        completion_revision: 2,
-      });
+      expect(await bookingDoc(fixture.bookingId)).toMatchObject({ status: "BOOKED", completion_revision: 2 });
       expect(await usedOf(fixture.membershipId)).toBe(2);
-      expect(
-        await count("booking_events", {
-          booking_id: fixture.bookingId,
-          action: "COMPLETE",
-        }),
-      ).toBe(1);
+      expect(await count("booking_events", { booking_id: fixture.bookingId, action: "COMPLETE" })).toBe(1);
     });
   });
 
@@ -910,39 +632,21 @@ describe("US-64 bước 3: Admin xác nhận hỗ trợ và rút xác nhận", (
       const { admin, bookingId } = await completedByPt();
       await reopen(admin, bookingId, 1).expect(200);
 
-      const response = await get(
-        `/api/admin/pt-bookings/${bookingId.toHexString()}`,
-        admin,
-      ).expect(200);
+      const response = await get(`/api/admin/pt-bookings/${bookingId.toHexString()}`, admin).expect(200);
 
-      expect(response.body).toMatchObject({
-        id: bookingId.toHexString(),
-        status: "BOOKED",
-      });
-      const events = response.body.events as {
-        action: string;
-        completionRevision: number;
-        reason?: string;
-      }[];
-      expect(
-        events.map((event) => [event.action, event.completionRevision]),
-      ).toEqual([
+      expect(response.body).toMatchObject({ id: bookingId.toHexString(), status: "BOOKED" });
+      const events = response.body.events as { action: string; completionRevision: number; reason?: string }[];
+      expect(events.map((event) => [event.action, event.completionRevision])).toEqual([
         ["COMPLETE", 1],
         ["REOPEN", 2],
       ]);
       expect(events[1].reason).toBe(REASON);
     });
 
-    it.each(["STAFF", "TRAINER"] as const)(
-      "US-64-C04: %s xem chi tiết Admin → 403",
-      async (role) => {
-        const { bookingId } = await ready();
-        const actor = await userOf(role);
-        expectError(
-          await get(`/api/admin/pt-bookings/${bookingId.toHexString()}`, actor),
-          403,
-        );
-      },
-    );
+    it.each(["STAFF", "TRAINER"] as const)("US-64-C04: %s xem chi tiết Admin → 403", async (role) => {
+      const { bookingId } = await ready();
+      const actor = await userOf(role);
+      expectError(await get(`/api/admin/pt-bookings/${bookingId.toHexString()}`, actor), 403);
+    });
   });
 });

@@ -39,21 +39,11 @@ export class VnpayReconcileService {
   // US-68-TC16: Staff đối soát thủ công (POST /payment-attempts/:id/reconcile, operation VNPAY_RECONCILE).
   async reconcileByStaff(actorId: string, id: string, key: string) {
     const vnpay = this.config.get<VnpayConfig | null>("vnpay");
-    if (!vnpay)
-      throw new ApplicationError(
-        503,
-        "VNPAY_NOT_CONFIGURED",
-        "Thanh toán VNPAY chưa được cấu hình",
-      );
+    if (!vnpay) throw new ApplicationError(503, "VNPAY_NOT_CONFIGURED", "Thanh toán VNPAY chưa được cấu hình");
     const attemptId = parseAttemptId(id);
     // US-68-TC18: attempt không tồn tại → 404, không gọi cổng.
     const attempt = await this.attempts.findById(attemptId);
-    if (!attempt)
-      throw new ApplicationError(
-        404,
-        "NOT_FOUND",
-        "Không tìm thấy lần thanh toán",
-      );
+    if (!attempt) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy lần thanh toán");
 
     // Hỏi cổng trước, ngoài transaction. QUERYDR chỉ là tra cứu nên gửi lại cùng key có hỏi lại cũng không ghi gì thêm:
     // IdempotencyService thấy key đã có thì trả nguyên kết quả cũ, không chạy phần ghi (TC16).
@@ -61,34 +51,21 @@ export class VnpayReconcileService {
     // Thua cuộc đua với IPN cùng receipt (unique reference) → chạy lại một lần, lúc đó apply thấy receipt đã có → ALREADY_CONFIRMED.
     for (let round = 1; ; round++) {
       try {
+        // Áp kết quả cổng vào giao dịch, rồi đọc lại để trả trạng thái mới nhất cho nhân viên.
         return await this.commands.execute(
-          {
-            actorId,
-            operation: "VNPAY_RECONCILE",
-            clientKey: key,
-            targetId: attemptId.toHexString(),
-            payload: {},
-          },
+          { actorId, operation: "VNPAY_RECONCILE", clientKey: key, targetId: attemptId.toHexString(), payload: {} },
           async (session) => {
-            const result = await this.applyQueryResult(
-              session,
-              attemptId,
-              receipt,
-            );
+            const result = await this.applyQueryResult(session, attemptId, receipt);
             const after = (await this.attempts.findById(attemptId, session))!;
             return {
               status: 200,
               resultIds: { attemptId },
-              body: {
-                attemptId: attemptId.toHexString(),
-                result,
-                status: after.status,
-                reconciliationState: after.reconciliation_state,
-              },
+              body: { attemptId: attemptId.toHexString(), result, status: after.status, reconciliationState: after.reconciliation_state },
             };
           },
         );
       } catch (error) {
+        // Chỉ thử lại đúng một lần, và chỉ khi lỗi là trùng khoản thu; lỗi khác thì ném ra.
         if (round < 2 && isDuplicateReference(error)) continue;
         throw error;
       }
@@ -101,9 +78,7 @@ export class VnpayReconcileService {
     if (!vnpay) return "NO_ANSWER";
     const receipt = await this.querydr.query(vnpay, attempt, this.clock.now());
     try {
-      return await this.transactions.run((session) =>
-        this.applyQueryResult(session, attempt._id, receipt),
-      );
+      return await this.transactions.run((session) => this.applyQueryResult(session, attempt._id, receipt));
     } catch (error) {
       // IPN vừa ghi cùng receipt trước → đã có kết quả.
       if (isDuplicateReference(error)) return "ALREADY_CONFIRMED";
@@ -116,32 +91,22 @@ export class VnpayReconcileService {
   async runDue(): Promise<{ checked: number }> {
     const now = this.clock.now();
     let checked = 0;
-    for (const attempt of await this.attempts.findDueForReconcile(
-      now,
-      WORKER_BATCH,
-    )) {
+    for (const attempt of await this.attempts.findDueForReconcile(now, WORKER_BATCH)) {
+      // Tiến trình khác đã giữ lượt này thì bỏ qua.
       if (!(await this.attempts.claimForReconcile(attempt, now))) continue;
       try {
         await this.reconcileOnce(attempt);
         checked++;
       } catch {
-        this.logger.warn(
-          `attemptId=${attempt._id.toHexString()} code=VNPAY_RECONCILE_FAILED`,
-        );
+        this.logger.warn(`attemptId=${attempt._id.toHexString()} code=VNPAY_RECONCILE_FAILED`);
       }
     }
     return { checked };
   }
 
   // Có receipt thì đi CHUNG GatewayCallbackService (F05); sau đó ghi lại lần hỏi này để tính backoff.
-  private async applyQueryResult(
-    session: ClientSession,
-    attemptId: Types.ObjectId,
-    receipt: GatewayReceipt | null,
-  ): Promise<ReconcileResult> {
-    const result: ReconcileResult = receipt
-      ? await this.callbacks.applyInSession(session, receipt)
-      : "NO_ANSWER";
+  private async applyQueryResult(session: ClientSession, attemptId: Types.ObjectId, receipt: GatewayReceipt | null): Promise<ReconcileResult> {
+    const result: ReconcileResult = receipt ? await this.callbacks.applyInSession(session, receipt) : "NO_ANSWER";
     await this.callbacks.recordQueryRun(session, attemptId, this.clock.now());
     return result;
   }
@@ -149,11 +114,6 @@ export class VnpayReconcileService {
 
 // Kiểm tra mã đúng 24 ký tự hex rồi đổi thành ObjectId.
 export function parseAttemptId(id: string) {
-  if (!/^[a-f0-9]{24}$/i.test(id))
-    throw new ApplicationError(
-      400,
-      "INVALID_ID",
-      "ID phải là ObjectId 24 ký tự hex",
-    );
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw new ApplicationError(400, "INVALID_ID", "ID phải là ObjectId 24 ký tự hex");
   return new Types.ObjectId(id);
 }

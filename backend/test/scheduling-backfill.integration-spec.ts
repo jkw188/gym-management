@@ -31,10 +31,7 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -52,22 +49,15 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
     });
     // Khởi động app trước (tạo collection/index các module đã có) rồi mới chạy lệnh CLI, như scheduling-migration.
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     await db()
       .collection("schedule_guards")
@@ -83,10 +73,7 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
 
   const db = () => connection.db!;
   const bookings = () => db().collection("pt_bookings");
-  const guard = () =>
-    db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .findOne({ _id: "global" }, { promoteLongs: false });
+  const guard = () => db().collection<{ _id: string; revision: Long }>("schedule_guards").findOne({ _id: "global" }, { promoteLongs: false });
   const bookingOf = (id: ObjectId) => bookings().findOne({ _id: id });
 
   // Chạy lệnh thật, BẤT ĐỒNG BỘ (execFile) để Jest vẫn đọc log của mongod (xem scheduling-migration).
@@ -95,15 +82,8 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
       execFile(
         process.execPath,
         ["scripts/admin.cjs", "ensure-indexes"],
-        {
-          cwd: path.resolve(__dirname, ".."),
-          env: process.env,
-          encoding: "utf8",
-          timeout: 60000,
-          windowsHide: true,
-        },
-        (error, stdout, stderr) =>
-          resolve({ ok: !error, output: `${stdout}${stderr}` }),
+        { cwd: path.resolve(__dirname, ".."), env: process.env, encoding: "utf8", timeout: 60000, windowsHide: true },
+        (error, stdout, stderr) => resolve({ ok: !error, output: `${stdout}${stderr}` }),
       );
     });
   }
@@ -134,35 +114,18 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
         policy_snapshot: "Giá niêm yết",
         created_at: new Date(),
       });
-    await db()
-      .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: 0,
-      });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 0 });
     return { memberId, membershipId, saleId };
   }
 
   // PT có account (tên hiển thị) và một ca có địa điểm.
-  async function insertTrainerWithShift(
-    fullName = "PT Trần Văn Bình",
-    location = "Phòng PT 2",
-  ) {
+  async function insertTrainerWithShift(fullName = "PT Trần Văn Bình", location = "Phòng PT 2") {
     const accountId = new ObjectId();
     const trainerId = new ObjectId();
     const shiftId = new ObjectId();
     await db()
       .collection("accounts")
-      .insertOne({
-        _id: accountId,
-        id: accountId,
-        full_name: fullName,
-        phone: `+8490${String(Math.random()).slice(2, 9)}`,
-        status: "ACTIVE",
-      });
+      .insertOne({ _id: accountId, id: accountId, full_name: fullName, phone: `+8490${String(Math.random()).slice(2, 9)}`, status: "ACTIVE" });
     await db()
       .collection("trainers")
       .insertOne({
@@ -179,16 +142,7 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
       });
     await db()
       .collection("work_shifts")
-      .insertOne({
-        _id: shiftId,
-        id: shiftId,
-        trainer_id: trainerId,
-        start_at: at("08:00"),
-        end_at: at("12:00"),
-        location,
-        status: "CONFIRMED",
-        version: 1,
-      });
+      .insertOne({ _id: shiftId, id: shiftId, trainer_id: trainerId, start_at: at("08:00"), end_at: at("12:00"), location, status: "CONFIRMED", version: 1 });
     return { trainerId, shiftId, accountId };
   }
 
@@ -232,20 +186,12 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
     it("US-28-G03: booking cũ thiếu member_id được ghi đúng member của sale", async () => {
       const owner = await insertPtMembership();
       const pt = await insertTrainerWithShift();
-      const id = await insertLegacyBooking(
-        owner.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-      );
+      const id = await insertLegacyBooking(owner.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00");
 
       const result = await ensureIndexes();
 
       expect(result.ok).toBe(true);
-      expect(String((await bookingOf(id))?.member_id)).toBe(
-        owner.memberId.toHexString(),
-      );
+      expect(String((await bookingOf(id))?.member_id)).toBe(owner.memberId.toHexString());
       expect((await guard())?.revision.toString()).toBe("0");
     });
 
@@ -253,72 +199,34 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
       const a = await insertPtMembership();
       const b = await insertPtMembership();
       const pt = await insertTrainerWithShift();
-      const bookingA = await insertLegacyBooking(
-        a.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-      );
-      const bookingB = await insertLegacyBooking(
-        b.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "09:00",
-        "10:00",
-      );
+      const bookingA = await insertLegacyBooking(a.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00");
+      const bookingB = await insertLegacyBooking(b.membershipId, pt.trainerId, pt.shiftId, "09:00", "10:00");
 
       expect((await ensureIndexes()).ok).toBe(true);
 
-      expect(String((await bookingOf(bookingA))?.member_id)).toBe(
-        a.memberId.toHexString(),
-      );
-      expect(String((await bookingOf(bookingB))?.member_id)).toBe(
-        b.memberId.toHexString(),
-      );
+      expect(String((await bookingOf(bookingA))?.member_id)).toBe(a.memberId.toHexString());
+      expect(String((await bookingOf(bookingB))?.member_id)).toBe(b.memberId.toHexString());
     });
 
     it("US-28-G03: booking đã có member_id đúng → giữ nguyên, lệnh thành công", async () => {
       const owner = await insertPtMembership();
       const pt = await insertTrainerWithShift();
-      const id = await insertLegacyBooking(
-        owner.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-        { member_id: owner.memberId },
-      );
+      const id = await insertLegacyBooking(owner.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00", { member_id: owner.memberId });
 
       expect((await ensureIndexes()).ok).toBe(true);
-      expect(String((await bookingOf(id))?.member_id)).toBe(
-        owner.memberId.toHexString(),
-      );
+      expect(String((await bookingOf(id))?.member_id)).toBe(owner.memberId.toHexString());
     });
 
     it("US-28-G03: booking đã có member_id KHÁC member suy ra → SCHEDULE_DATA_INVALID, không ghi đè, không tạo guard", async () => {
       const owner = await insertPtMembership();
       const pt = await insertTrainerWithShift();
-      await insertLegacyBooking(
-        owner.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-        { member_id: new ObjectId() },
-      );
+      await insertLegacyBooking(owner.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00", { member_id: new ObjectId() });
       await expectInvalid(await allBookings());
     });
 
     it("US-28-G03: booking mồ côi (membership không tồn tại) → SCHEDULE_DATA_INVALID, không đoán member", async () => {
       const pt = await insertTrainerWithShift();
-      await insertLegacyBooking(
-        new ObjectId(),
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-      );
+      await insertLegacyBooking(new ObjectId(), pt.trainerId, pt.shiftId, "08:00", "09:00");
       await expectInvalid(await allBookings());
     });
 
@@ -326,33 +234,15 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
       const owner = await insertPtMembership();
       await db().collection("service_sales").deleteOne({ _id: owner.saleId });
       const pt = await insertTrainerWithShift();
-      await insertLegacyBooking(
-        owner.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-      );
+      await insertLegacyBooking(owner.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00");
       await expectInvalid(await allBookings());
     });
 
     it("US-28-G03: có một booking mồ côi thì KHÔNG backfill booking hợp lệ nào (kiểm hết rồi mới ghi)", async () => {
       const owner = await insertPtMembership();
       const pt = await insertTrainerWithShift();
-      const good = await insertLegacyBooking(
-        owner.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-      );
-      await insertLegacyBooking(
-        new ObjectId(),
-        pt.trainerId,
-        pt.shiftId,
-        "10:00",
-        "11:00",
-      );
+      const good = await insertLegacyBooking(owner.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00");
+      await insertLegacyBooking(new ObjectId(), pt.trainerId, pt.shiftId, "10:00", "11:00");
 
       expect((await ensureIndexes()).ok).toBe(false);
       expect((await bookingOf(good))?.member_id).toBeUndefined();
@@ -361,13 +251,7 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
     it("US-28-G03: chạy lại sau khi đã backfill → không đổi gì thêm", async () => {
       const owner = await insertPtMembership();
       const pt = await insertTrainerWithShift();
-      await insertLegacyBooking(
-        owner.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-      );
+      await insertLegacyBooking(owner.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00");
       expect((await ensureIndexes()).ok).toBe(true);
       const afterFirst = await allBookings();
 
@@ -380,51 +264,29 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
     it("US-28-G03: snapshot thiếu → lấy tên PT từ account và địa điểm từ ca", async () => {
       const owner = await insertPtMembership();
       const pt = await insertTrainerWithShift("PT Lê Thị Cúc", "Phòng PT 3");
-      const id = await insertLegacyBooking(
-        owner.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-      );
+      const id = await insertLegacyBooking(owner.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00");
 
       expect((await ensureIndexes()).ok).toBe(true);
 
-      expect(await bookingOf(id)).toMatchObject({
-        trainer_name_snapshot: "PT Lê Thị Cúc",
-        location_snapshot: "Phòng PT 3",
-      });
+      expect(await bookingOf(id)).toMatchObject({ trainer_name_snapshot: "PT Lê Thị Cúc", location_snapshot: "Phòng PT 3" });
     });
 
     it("US-28-G03: snapshot đã có giữ nguyên dù tên PT/địa điểm ca đã đổi (lịch sử không đổi theo dữ liệu mới)", async () => {
       const owner = await insertPtMembership();
       const pt = await insertTrainerWithShift("PT Tên Mới", "Phòng Mới");
-      const id = await insertLegacyBooking(
-        owner.membershipId,
-        pt.trainerId,
-        pt.shiftId,
-        "08:00",
-        "09:00",
-        { trainer_name_snapshot: "PT Tên Cũ", location_snapshot: "Phòng Cũ" },
-      );
-
-      expect((await ensureIndexes()).ok).toBe(true);
-
-      expect(await bookingOf(id)).toMatchObject({
+      const id = await insertLegacyBooking(owner.membershipId, pt.trainerId, pt.shiftId, "08:00", "09:00", {
         trainer_name_snapshot: "PT Tên Cũ",
         location_snapshot: "Phòng Cũ",
       });
+
+      expect((await ensureIndexes()).ok).toBe(true);
+
+      expect(await bookingOf(id)).toMatchObject({ trainer_name_snapshot: "PT Tên Cũ", location_snapshot: "Phòng Cũ" });
     });
 
     it("US-28-G03: không tìm thấy ca/PT để lấy snapshot → để trống (không đoán), lệnh vẫn thành công và member_id vẫn được ghi", async () => {
       const owner = await insertPtMembership();
-      const id = await insertLegacyBooking(
-        owner.membershipId,
-        new ObjectId(),
-        new ObjectId(),
-        "08:00",
-        "09:00",
-      );
+      const id = await insertLegacyBooking(owner.membershipId, new ObjectId(), new ObjectId(), "08:00", "09:00");
 
       expect((await ensureIndexes()).ok).toBe(true);
 
@@ -442,20 +304,8 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
       const second = await insertPtMembership(memberId);
       const ptA = await insertTrainerWithShift("PT A");
       const ptB = await insertTrainerWithShift("PT B");
-      await insertLegacyBooking(
-        first.membershipId,
-        ptA.trainerId,
-        ptA.shiftId,
-        "08:00",
-        "09:00",
-      );
-      await insertLegacyBooking(
-        second.membershipId,
-        ptB.trainerId,
-        ptB.shiftId,
-        "08:30",
-        "09:30",
-      );
+      await insertLegacyBooking(first.membershipId, ptA.trainerId, ptA.shiftId, "08:00", "09:00");
+      await insertLegacyBooking(second.membershipId, ptB.trainerId, ptB.shiftId, "08:30", "09:30");
       await expectInvalid(await allBookings());
     });
 
@@ -463,28 +313,9 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
       const owner = await insertPtMembership();
       const ptA = await insertTrainerWithShift("PT A");
       const ptB = await insertTrainerWithShift("PT B");
-      await insertLegacyBooking(
-        owner.membershipId,
-        ptA.trainerId,
-        ptA.shiftId,
-        "08:00",
-        "09:00",
-      );
-      await insertLegacyBooking(
-        owner.membershipId,
-        ptB.trainerId,
-        ptB.shiftId,
-        "09:00",
-        "10:00",
-      );
-      await insertLegacyBooking(
-        owner.membershipId,
-        ptB.trainerId,
-        ptB.shiftId,
-        "08:00",
-        "09:00",
-        { status: "CANCELLED" },
-      );
+      await insertLegacyBooking(owner.membershipId, ptA.trainerId, ptA.shiftId, "08:00", "09:00");
+      await insertLegacyBooking(owner.membershipId, ptB.trainerId, ptB.shiftId, "09:00", "10:00");
+      await insertLegacyBooking(owner.membershipId, ptB.trainerId, ptB.shiftId, "08:00", "09:00", { status: "CANCELLED" });
 
       expect((await ensureIndexes()).ok).toBe(true);
     });
@@ -494,20 +325,8 @@ describe("US-28 bước 2: backfill member_id/snapshot cho booking cũ", () => {
       const b = await insertPtMembership();
       const ptA = await insertTrainerWithShift("PT A");
       const ptB = await insertTrainerWithShift("PT B");
-      await insertLegacyBooking(
-        a.membershipId,
-        ptA.trainerId,
-        ptA.shiftId,
-        "08:00",
-        "09:00",
-      );
-      await insertLegacyBooking(
-        b.membershipId,
-        ptB.trainerId,
-        ptB.shiftId,
-        "08:00",
-        "09:00",
-      );
+      await insertLegacyBooking(a.membershipId, ptA.trainerId, ptA.shiftId, "08:00", "09:00");
+      await insertLegacyBooking(b.membershipId, ptB.trainerId, ptB.shiftId, "08:00", "09:00");
 
       expect((await ensureIndexes()).ok).toBe(true);
     });

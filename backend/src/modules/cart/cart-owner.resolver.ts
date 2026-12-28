@@ -4,9 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { MemberOwnerReader } from '../members/member-owner.reader';
 
 // Kết quả: đã liên kết thì có memberId; chưa liên kết thì báo lý do để GET trả giỏ rỗng, lệnh ghi trả 409.
-export type CartOwner =
-  | { memberLinked: true; memberId: string }
-  | { memberLinked: false; reason: "MEMBER_PROFILE_REQUIRED" };
+export type CartOwner = { memberLinked: true; memberId: string } | { memberLinked: false; reason: "MEMBER_PROFILE_REQUIRED" };
 
 @Injectable()
 export class CartOwnerResolver {
@@ -17,8 +15,7 @@ export class CartOwnerResolver {
     // Dùng chung resolver của US-17 để mọi chức năng "của tôi" xác định chủ thể giống nhau.
     const memberId = await this.memberOwner.findMemberIdOfAccount(accountId);
     // US-40-TC03: chưa liên kết → memberLinked false, không tạo hồ sơ hay giỏ.
-    if (!memberId)
-      return { memberLinked: false, reason: "MEMBER_PROFILE_REQUIRED" };
+    if (!memberId) return { memberLinked: false, reason: "MEMBER_PROFILE_REQUIRED" };
     // US-40-TC01, TC02: mỗi account chỉ ra Member của chính mình.
     return { memberLinked: true, memberId: memberId.toHexString() };
   }

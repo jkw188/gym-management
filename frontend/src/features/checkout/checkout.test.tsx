@@ -41,23 +41,11 @@ const WHEY_ID = "670000000000000000000002";
 const ORDER_ID = "680000000000000000000001";
 const ASOF = "2026-11-19T03:00:00.000Z";
 const PICKUP = "Quầy lễ tân tầng 1";
-const UUID_V4 =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-const apiError = (code: string, message: string, status: number) =>
-  json({ error: { code, message }, requestId: "req-1" }, status);
-const pageOf = <T,>(items: T[]) => ({
-  items,
-  page: 1,
-  limit: 20,
-  total: items.length,
-  totalPages: items.length ? 1 : 0,
-});
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const apiError = (code: string, message: string, status: number) => json({ error: { code, message }, requestId: "req-1" }, status);
+const pageOf = <T,>(items: T[]) => ({ items, page: 1, limit: 20, total: items.length, totalPages: items.length ? 1 : 0 });
 const failNetwork = () => Promise.reject(new TypeError("Failed to fetch"));
 
 const cartOf = (version: number, empty = false) => ({
@@ -102,36 +90,10 @@ const cartOf = (version: number, empty = false) => ({
 const previewOf = (quoteToken: string, total = "60000") => ({
   items:
     total === "0"
-      ? [
-          {
-            productId: WATER_ID,
-            sku: "WATER_01",
-            name: "Nước suối",
-            quantity: 2,
-            productVersion: 0,
-            unitPrice: "0",
-            lineTotal: "0",
-          },
-        ]
+      ? [{ productId: WATER_ID, sku: "WATER_01", name: "Nước suối", quantity: 2, productVersion: 0, unitPrice: "0", lineTotal: "0" }]
       : [
-          {
-            productId: WATER_ID,
-            sku: "WATER_01",
-            name: "Nước suối",
-            quantity: 2,
-            productVersion: 0,
-            unitPrice: "25000",
-            lineTotal: "50000",
-          },
-          {
-            productId: WHEY_ID,
-            sku: "WHEY_01",
-            name: "Whey 1kg",
-            quantity: 1,
-            productVersion: 0,
-            unitPrice: "10000",
-            lineTotal: "10000",
-          },
+          { productId: WATER_ID, sku: "WATER_01", name: "Nước suối", quantity: 2, productVersion: 0, unitPrice: "25000", lineTotal: "50000" },
+          { productId: WHEY_ID, sku: "WHEY_01", name: "Whey 1kg", quantity: 1, productVersion: 0, unitPrice: "10000", lineTotal: "10000" },
         ],
   total,
   quoteToken,
@@ -155,8 +117,7 @@ const createdOf = (overrides: Record<string, unknown> = {}) => ({
 
 // US-68 (D27): giao dịch của đơn, hướng dẫn thanh toán (me-orders, có transactionId/version/vnpayAvailable) và attempt VNPAY.
 const TX_ID = "690000000000000000000001";
-const PAYMENT_URL =
-  "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc&vnp_SecureHash=xyz";
+const PAYMENT_URL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc&vnp_SecureHash=xyz";
 const instructionsOf = (overrides: Record<string, unknown> = {}) => ({
   transactionCode: `TX-${TX_ID}`,
   amountDue: "60000",
@@ -167,45 +128,22 @@ const instructionsOf = (overrides: Record<string, unknown> = {}) => ({
   vnpayAvailable: true,
   ...overrides,
 });
-const attemptOf = () => ({
-  attemptId: "9".repeat(24),
-  paymentUrl: PAYMENT_URL,
-  expiresAt: "2026-11-19T03:15:00.000Z",
-});
+const attemptOf = () => ({ attemptId: "9".repeat(24), paymentUrl: PAYMENT_URL, expiresAt: "2026-11-19T03:15:00.000Z" });
 
-type Call = {
-  path: string;
-  method: string;
-  body?: Record<string, unknown>;
-  headers: Headers;
-};
+type Call = { path: string; method: string; body?: Record<string, unknown>; headers: Headers };
 type Reply = unknown | Response | (() => Response | Promise<Response>);
 
 // Máy chủ giả: Member đăng nhập sẵn. GET /me/cart, POST preview, POST /me/orders trả lần lượt theo danh sách (hết thì giữ phần tử cuối).
 function fakeServer(
-  options: {
-    carts?: Reply[];
-    previews?: Reply[];
-    creates?: Reply[];
-    instructions?: Reply[];
-    attempts?: Reply[];
-    role?: "MEMBER" | "STAFF";
-  } = {},
+  options: { carts?: Reply[]; previews?: Reply[]; creates?: Reply[]; instructions?: Reply[]; attempts?: Reply[]; role?: "MEMBER" | "STAFF" } = {},
 ) {
   const calls: Call[] = [];
-  const counters = {
-    cart: 0,
-    preview: 0,
-    create: 0,
-    instructions: 0,
-    attempt: 0,
-  };
+  const counters = { cart: 0, preview: 0, create: 0, instructions: 0, attempt: 0 };
   const pick = async (list: Reply[], key: keyof typeof counters) => {
     const next = list[Math.min(counters[key], list.length - 1)];
     counters[key] += 1;
     if (next instanceof Response) return next.clone();
-    if (typeof next === "function")
-      return (next as () => Response | Promise<Response>)();
+    if (typeof next === "function") return (next as () => Response | Promise<Response>)();
     return json(next, key === "create" || key === "attempt" ? 201 : 200);
   };
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
@@ -219,47 +157,24 @@ function fakeServer(
     };
     calls.push(call);
     const role = options.role ?? "MEMBER";
-    const user = {
-      id: "650000000000000000000001",
-      fullName: "Hội viên A",
-      phone: "0901234567",
-      roleCode: role,
-    };
-    if (call.path === "/auth/refresh")
-      return json({
-        accessToken: "token-a",
-        tokenType: "Bearer",
-        expiresIn: 900,
-        user,
-      });
+    const user = { id: "650000000000000000000001", fullName: "Hội viên A", phone: "0901234567", roleCode: role };
+    if (call.path === "/auth/refresh") return json({ accessToken: "token-a", tokenType: "Bearer", expiresIn: 900, user });
     if (call.path === "/auth/me") return json(user);
-    if (call.path === "/me/cart" && method === "GET")
-      return pick(options.carts ?? [cartOf(3)], "cart");
-    if (call.path === "/me/orders/preview" && method === "POST")
-      return pick(options.previews ?? [previewOf("quote-1")], "preview");
-    if (call.path === "/me/orders" && method === "POST")
-      return pick(options.creates ?? [createdOf()], "create");
+    if (call.path === "/me/cart" && method === "GET") return pick(options.carts ?? [cartOf(3)], "cart");
+    if (call.path === "/me/orders/preview" && method === "POST") return pick(options.previews ?? [previewOf("quote-1")], "preview");
+    if (call.path === "/me/orders" && method === "POST") return pick(options.creates ?? [createdOf()], "create");
     // US-68 (D27): hướng dẫn thanh toán của đơn và tạo attempt VNPAY.
-    if (
-      call.path === `/me/orders/${ORDER_ID}/payment-instructions` &&
-      method === "GET"
-    )
+    if (call.path === `/me/orders/${ORDER_ID}/payment-instructions` && method === "GET")
       return pick(options.instructions ?? [instructionsOf()], "instructions");
-    if (
-      call.path === `/me/transactions/${TX_ID}/vnpay-attempts` &&
-      method === "POST"
-    )
-      return pick(options.attempts ?? [attemptOf()], "attempt");
+    if (call.path === `/me/transactions/${TX_ID}/vnpay-attempts` && method === "POST") return pick(options.attempts ?? [attemptOf()], "attempt");
     return json(pageOf([]));
   });
   return { fetcher, calls };
 }
 type Server = ReturnType<typeof fakeServer>;
 
-const previews = (server: Server) =>
-  server.calls.filter((c) => c.path === "/me/orders/preview");
-const creates = (server: Server) =>
-  server.calls.filter((c) => c.path === "/me/orders" && c.method === "POST");
+const previews = (server: Server) => server.calls.filter((c) => c.path === "/me/orders/preview");
+const creates = (server: Server) => server.calls.filter((c) => c.path === "/me/orders" && c.method === "POST");
 
 async function renderApp(server: Server, path = "/member/checkout") {
   vi.resetModules();
@@ -269,10 +184,7 @@ async function renderApp(server: Server, path = "/member/checkout") {
   const { default: App } = await import("../../App");
   render(<App />);
 }
-const confirmButton = () =>
-  screen.findByRole("button", {
-    name: "Xác nhận đặt hàng",
-  }) as Promise<HTMLButtonElement>;
+const confirmButton = () => screen.findByRole("button", { name: "Xác nhận đặt hàng" }) as Promise<HTMLButtonElement>;
 async function fillRecipient(name = "Nguyễn Văn Nhận", phone = "0912345678") {
   const nameBox = await screen.findByLabelText("Tên người nhận");
   await userEvent.clear(nameBox);
@@ -282,12 +194,7 @@ async function fillRecipient(name = "Nguyễn Văn Nhận", phone = "0912345678"
   await userEvent.type(phoneBox, phone);
 }
 const text = () => document.body.textContent ?? "";
-const noPaidClaimButton = () =>
-  expect(
-    screen.queryByRole("button", {
-      name: /tôi đã|đã trả|đã thanh toán|đã chuyển/i,
-    }),
-  ).toBeNull();
+const noPaidClaimButton = () => expect(screen.queryByRole("button", { name: /tôi đã|đã trả|đã thanh toán|đã chuyển/i })).toBeNull();
 
 afterEach(() => {
   cleanup();
@@ -305,71 +212,42 @@ afterEach(() => {
 
 describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
   it('US-41-TC18: đang tải preview hiện "Đang tải", chưa có nút xác nhận', async () => {
-    const server = fakeServer({
-      previews: [() => new Promise<Response>(() => undefined)],
-    });
+    const server = fakeServer({ previews: [() => new Promise<Response>(() => undefined)] });
     await renderApp(server);
     expect(await screen.findByText(/Đang tải/)).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: "Xác nhận đặt hàng" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận đặt hàng" })).toBeNull();
   });
 
   it("US-41-TC18: mở trang gửi preview {cartVersion} của giỏ hiện tại, hiện dòng, tổng, quầy nhận; KHÔNG tự gửi lệnh tạo đơn", async () => {
     const server = fakeServer();
     await renderApp(server);
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Đặt hàng" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Đặt hàng" })).toBeTruthy();
     await confirmButton();
 
     expect(previews(server)).toHaveLength(1);
     expect(previews(server)[0].body).toEqual({ cartVersion: 3 });
-    for (const value of ["Nước suối", "Whey 1kg", PICKUP, "Tổng cộng"])
-      expect(text()).toContain(value);
+    for (const value of ["Nước suối", "Whey 1kg", PICKUP, "Tổng cộng"]) expect(text()).toContain(value);
     expect(text()).toMatch(/60\.000\s?₫/);
     expect(creates(server)).toHaveLength(0);
   });
 
   it.each([
-    [
-      "giỏ trống (canCheckout false)",
-      {
-        carts: [cartOf(5, true)],
-        previews: [apiError("CART_EMPTY", "Giỏ hàng đang trống", 409)],
-      },
-    ],
-    [
-      "preview trả 409 CART_EMPTY",
-      { previews: [apiError("CART_EMPTY", "Giỏ hàng đang trống", 409)] },
-    ],
-  ])(
-    'US-41-TC18: %s → "Giỏ hàng trống", liên kết quay lại giỏ, không có nút xác nhận',
-    async (_case, options) => {
-      const server = fakeServer(options);
-      await renderApp(server);
-      expect(await screen.findByText(/Giỏ hàng trống/)).toBeTruthy();
-      expect(
-        (
-          await screen.findByRole("link", { name: "Quay lại giỏ hàng" })
-        ).getAttribute("href"),
-      ).toBe("/member/cart");
-      expect(
-        screen.queryByRole("button", { name: "Xác nhận đặt hàng" }),
-      ).toBeNull();
-      expect(creates(server)).toHaveLength(0);
-    },
-  );
+    ["giỏ trống (canCheckout false)", { carts: [cartOf(5, true)], previews: [apiError("CART_EMPTY", "Giỏ hàng đang trống", 409)] }],
+    ["preview trả 409 CART_EMPTY", { previews: [apiError("CART_EMPTY", "Giỏ hàng đang trống", 409)] }],
+  ])('US-41-TC18: %s → "Giỏ hàng trống", liên kết quay lại giỏ, không có nút xác nhận', async (_case, options) => {
+    const server = fakeServer(options);
+    await renderApp(server);
+    expect(await screen.findByText(/Giỏ hàng trống/)).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "Quay lại giỏ hàng" })).getAttribute("href")).toBe("/member/cart");
+    expect(screen.queryByRole("button", { name: "Xác nhận đặt hàng" })).toBeNull();
+    expect(creates(server)).toHaveLength(0);
+  });
 
   it('US-41-TC18: preview lỗi mạng → role="alert" + "Thử lại"; bấm thì tải lại được', async () => {
-    const server = fakeServer({
-      previews: [failNetwork, previewOf("quote-1")],
-    });
+    const server = fakeServer({ previews: [failNetwork, previewOf("quote-1")] });
     await renderApp(server);
     expect(await screen.findByRole("alert")).toBeTruthy();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Thử lại" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
     await confirmButton();
     expect(previews(server)).toHaveLength(2);
   });
@@ -378,16 +256,8 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     const server = fakeServer();
     await renderApp(server);
     await confirmButton();
-    expect(
-      (
-        screen.getByRole("radio", {
-          name: "Tiền mặt tại quầy",
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
-    await userEvent.click(
-      screen.getByRole("radio", { name: "Chuyển khoản ngân hàng" }),
-    );
+    expect((screen.getByRole("radio", { name: "Tiền mặt tại quầy" }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole("radio", { name: "Chuyển khoản ngân hàng" }));
     expect(text()).toMatch(/chờ nhân viên xác minh/i);
     noPaidClaimButton();
   });
@@ -395,20 +265,15 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
   it.each([
     ["1 ký tự sau trim", "  A  "],
     ["121 ký tự", "B".repeat(121)],
-  ])(
-    "US-41-TC18: tên người nhận %s → báo lỗi, không gửi",
-    async (_case, name) => {
-      const server = fakeServer();
-      await renderApp(server);
-      await confirmButton();
-      await fillRecipient(name);
-      await userEvent.click(await confirmButton());
-      expect(
-        await screen.findByText("Tên người nhận từ 2 đến 120 ký tự"),
-      ).toBeTruthy();
-      expect(creates(server)).toHaveLength(0);
-    },
-  );
+  ])("US-41-TC18: tên người nhận %s → báo lỗi, không gửi", async (_case, name) => {
+    const server = fakeServer();
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient(name);
+    await userEvent.click(await confirmButton());
+    expect(await screen.findByText("Tên người nhận từ 2 đến 120 ký tự")).toBeTruthy();
+    expect(creates(server)).toHaveLength(0);
+  });
 
   // Sửa lỗi chạy thử: kiểm tra hết các ô rồi mới dừng, một lần bấm thấy đủ lỗi.
   it("Sửa lỗi chạy thử: để trống tên và số điện thoại → hiện CẢ HAI lỗi, không gửi POST", async () => {
@@ -418,12 +283,8 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     await userEvent.clear(screen.getByLabelText("Tên người nhận"));
     await userEvent.clear(screen.getByLabelText("Số điện thoại người nhận"));
     await userEvent.click(await confirmButton());
-    expect(
-      await screen.findByText("Tên người nhận từ 2 đến 120 ký tự"),
-    ).toBeTruthy();
-    expect(
-      screen.getByText("Vui lòng nhập số điện thoại người nhận"),
-    ).toBeTruthy();
+    expect(await screen.findByText("Tên người nhận từ 2 đến 120 ký tự")).toBeTruthy();
+    expect(screen.getByText("Vui lòng nhập số điện thoại người nhận")).toBeTruthy();
     expect(creates(server)).toHaveLength(0);
   });
 
@@ -433,9 +294,7 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     await confirmButton();
     await fillRecipient("Nguyễn Văn Nhận", "abc");
     await userEvent.click(await confirmButton());
-    expect(
-      await screen.findByText("Số điện thoại người nhận không hợp lệ"),
-    ).toBeTruthy();
+    expect(await screen.findByText("Số điện thoại người nhận không hợp lệ")).toBeTruthy();
     expect(screen.queryByText("Tên người nhận từ 2 đến 120 ký tự")).toBeNull();
     expect(creates(server)).toHaveLength(0);
   });
@@ -443,13 +302,8 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
   it("Sửa lỗi chạy thử: tên và số điện thoại được điền sẵn theo tài khoản", async () => {
     await renderApp(fakeServer());
     await confirmButton();
-    expect(
-      (screen.getByLabelText("Tên người nhận") as HTMLInputElement).value,
-    ).toBe("Hội viên A");
-    expect(
-      (screen.getByLabelText("Số điện thoại người nhận") as HTMLInputElement)
-        .value,
-    ).toBe("0901234567");
+    expect((screen.getByLabelText("Tên người nhận") as HTMLInputElement).value).toBe("Hội viên A");
+    expect((screen.getByLabelText("Số điện thoại người nhận") as HTMLInputElement).value).toBe("0901234567");
   });
 
   it("Sửa lỗi chạy thử: số điện thoại thiếu số → báo ngay khi rời ô, gõ đúng thì hết lỗi", async () => {
@@ -458,16 +312,9 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     await confirmButton();
     await fillRecipient("Nguyễn Văn Nhận", "09123");
     await userEvent.tab();
-    expect(
-      await screen.findByText("Số điện thoại người nhận không hợp lệ"),
-    ).toBeTruthy();
-    await userEvent.type(
-      screen.getByLabelText("Số điện thoại người nhận"),
-      "45678",
-    );
-    expect(
-      screen.queryByText("Số điện thoại người nhận không hợp lệ"),
-    ).toBeNull();
+    expect(await screen.findByText("Số điện thoại người nhận không hợp lệ")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Số điện thoại người nhận"), "45678");
+    expect(screen.queryByText("Số điện thoại người nhận không hợp lệ")).toBeNull();
     expect(creates(server)).toHaveLength(0);
   });
 
@@ -475,15 +322,7 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     const server = fakeServer({
       creates: [
         json(
-          {
-            error: {
-              code: "VALIDATION_ERROR",
-              message: "Dữ liệu không hợp lệ",
-              details: [
-                { field: "phone", message: "Số điện thoại không hợp lệ" },
-              ],
-            },
-          },
+          { error: { code: "VALIDATION_ERROR", message: "Dữ liệu không hợp lệ", details: [{ field: "phone", message: "Số điện thoại không hợp lệ" }] } },
           400,
         ),
       ],
@@ -493,11 +332,7 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     await fillRecipient();
     await userEvent.click(await confirmButton());
     expect(await screen.findByText("Số điện thoại không hợp lệ")).toBeTruthy();
-    expect(
-      screen
-        .getByLabelText("Số điện thoại người nhận")
-        .getAttribute("aria-invalid"),
-    ).toBe("true");
+    expect(screen.getByLabelText("Số điện thoại người nhận").getAttribute("aria-invalid")).toBe("true");
     expect(screen.queryByText("Dữ liệu không hợp lệ")).toBeNull();
   });
 
@@ -506,9 +341,7 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     await renderApp(server);
     await confirmButton();
     await fillRecipient("  Nguyễn Văn Nhận  ");
-    await userEvent.click(
-      screen.getByRole("radio", { name: "Chuyển khoản ngân hàng" }),
-    );
+    await userEvent.click(screen.getByRole("radio", { name: "Chuyển khoản ngân hàng" }));
     await userEvent.click(await confirmButton());
 
     expect(await screen.findByText(/Đã tạo đơn/)).toBeTruthy();
@@ -522,20 +355,9 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
       preferredPaymentMethod: "TRANSFER",
     });
     expect(call.headers.get("Idempotency-Key")).toMatch(UUID_V4);
-    for (const value of [
-      `ORD-${ORDER_ID}`,
-      "Chờ xác nhận",
-      "Chưa thanh toán",
-      "20/11/2026",
-      "10:00",
-    ])
-      expect(text()).toContain(value);
+    for (const value of [`ORD-${ORDER_ID}`, "Chờ xác nhận", "Chưa thanh toán", "20/11/2026", "10:00"]) expect(text()).toContain(value);
     expect(text()).not.toMatch(/đã nhận hàng|đã bàn giao/i);
-    expect(
-      (
-        await screen.findByRole("link", { name: "Xem đơn hàng của tôi" })
-      ).getAttribute("href"),
-    ).toBe("/member/orders");
+    expect((await screen.findByRole("link", { name: "Xem đơn hàng của tôi" })).getAttribute("href")).toBe("/member/orders");
   });
 
   it('US-41-TC18: bấm đúp "Xác nhận đặt hàng" khi đang gửi → chỉ một POST (nút khóa khi pending)', async () => {
@@ -574,69 +396,44 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
       await fillRecipient("Trần Thị Giữ", "0987654321");
       await userEvent.click(await confirmButton());
 
-      expect((await screen.findByRole("alert")).textContent).toMatch(
-        /đã thay đổi/i,
-      );
+      expect((await screen.findByRole("alert")).textContent).toMatch(/đã thay đổi/i);
       await waitFor(() => expect(previews(server)).toHaveLength(2));
       expect(previews(server)[1].body).toEqual({ cartVersion: 4 });
-      expect(
-        (screen.getByLabelText("Tên người nhận") as HTMLInputElement).value,
-      ).toBe("Trần Thị Giữ");
-      expect(
-        (screen.getByLabelText("Số điện thoại người nhận") as HTMLInputElement)
-          .value,
-      ).toBe("0987654321");
+      expect((screen.getByLabelText("Tên người nhận") as HTMLInputElement).value).toBe("Trần Thị Giữ");
+      expect((screen.getByLabelText("Số điện thoại người nhận") as HTMLInputElement).value).toBe("0987654321");
       expect(creates(server)).toHaveLength(1);
 
       await userEvent.click(await confirmButton());
       await screen.findByText(/Đã tạo đơn/);
       const [first, second] = creates(server);
-      expect(second.body).toMatchObject({
-        cartVersion: 4,
-        quoteToken: "quote-2",
-      });
-      expect(second.headers.get("Idempotency-Key")).not.toBe(
-        first.headers.get("Idempotency-Key"),
-      );
+      expect(second.body).toMatchObject({ cartVersion: 4, quoteToken: "quote-2" });
+      expect(second.headers.get("Idempotency-Key")).not.toBe(first.headers.get("Idempotency-Key"));
     },
   );
 
   it.each([
     ["lỗi mạng", failNetwork],
     ["503", () => apiError("SERVICE_UNAVAILABLE", "Hệ thống bận", 503)],
-  ])(
-    'US-41-TC18: tạo đơn bị %s → alert + "Thử lại", chưa báo đã tạo đơn; thử lại gửi CÙNG key và cùng body',
-    async (_case, error) => {
-      const server = fakeServer({ creates: [error, createdOf()] });
-      await renderApp(server);
-      await confirmButton();
-      await fillRecipient();
-      await userEvent.click(await confirmButton());
+  ])('US-41-TC18: tạo đơn bị %s → alert + "Thử lại", chưa báo đã tạo đơn; thử lại gửi CÙNG key và cùng body', async (_case, error) => {
+    const server = fakeServer({ creates: [error, createdOf()] });
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient();
+    await userEvent.click(await confirmButton());
 
-      expect(await screen.findByRole("alert")).toBeTruthy();
-      expect(text()).not.toMatch(/Đã tạo đơn/);
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Thử lại" }),
-      );
-      await screen.findByText(/Đã tạo đơn/);
-      const [first, second] = creates(server);
-      expect(second.headers.get("Idempotency-Key")).toBe(
-        first.headers.get("Idempotency-Key"),
-      );
-      expect(second.body).toEqual(first.body);
-    },
-  );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(text()).not.toMatch(/Đã tạo đơn/);
+    await userEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+    await screen.findByText(/Đã tạo đơn/);
+    const [first, second] = creates(server);
+    expect(second.headers.get("Idempotency-Key")).toBe(first.headers.get("Idempotency-Key"));
+    expect(second.body).toEqual(first.body);
+  });
 
   it('US-41-TC18: đơn giá 0 → tổng "0 ₫" (không "Liên hệ"); tạo xong hiện "Đã thanh toán" nhưng đơn vẫn "Chờ xác nhận", không báo đã nhận hàng', async () => {
     const server = fakeServer({
       previews: [previewOf("quote-0", "0")],
-      creates: [
-        createdOf({
-          total: "0",
-          transactionStatus: "SETTLED",
-          invoiceId: "6a0000000000000000000001",
-        }),
-      ],
+      creates: [createdOf({ total: "0", transactionStatus: "SETTLED", invoiceId: "6a0000000000000000000001" })],
     });
     await renderApp(server);
     await confirmButton();
@@ -652,18 +449,13 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
   });
 
   it("US-41-TC18: quoteToken không nằm trên URL, localStorage hay sessionStorage", async () => {
-    const server = fakeServer({
-      previews: [previewOf("quote-secret-token-123")],
-    });
+    const server = fakeServer({ previews: [previewOf("quote-secret-token-123")] });
     await renderApp(server);
     await confirmButton();
     await fillRecipient();
     await userEvent.click(await confirmButton());
     await screen.findByText(/Đã tạo đơn/);
-    const stored =
-      JSON.stringify({ ...window.localStorage }) +
-      JSON.stringify({ ...window.sessionStorage }) +
-      window.location.href;
+    const stored = JSON.stringify({ ...window.localStorage }) + JSON.stringify({ ...window.sessionStorage }) + window.location.href;
     expect(stored).not.toContain("quote-secret-token-123");
   });
 
@@ -671,9 +463,7 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     const server = fakeServer({ role: "STAFF" });
     await renderApp(server);
     expect(await screen.findByText(/Không có quyền truy cập/)).toBeTruthy();
-    expect(server.calls.some((c) => c.path.startsWith("/me/orders"))).toBe(
-      false,
-    );
+    expect(server.calls.some((c) => c.path.startsWith("/me/orders"))).toBe(false);
   });
 });
 
@@ -694,53 +484,27 @@ describe("US-68 (D27): chọn VNPAY ngay khi đặt hàng", () => {
         return typeof value === "function" ? value.bind(realLocation) : value;
       },
     });
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: proxy,
-    });
+    Object.defineProperty(window, "location", { configurable: true, value: proxy });
   });
   afterEach(() => {
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: realLocation,
-    });
+    Object.defineProperty(window, "location", { configurable: true, value: realLocation });
   });
-  const attempts = (server: Server) =>
-    server.calls.filter(
-      (c) =>
-        c.path === `/me/transactions/${TX_ID}/vnpay-attempts` &&
-        c.method === "POST",
-    );
-  const instructionCalls = (server: Server) =>
-    server.calls.filter(
-      (c) => c.path === `/me/orders/${ORDER_ID}/payment-instructions`,
-    );
+  const attempts = (server: Server) => server.calls.filter((c) => c.path === `/me/transactions/${TX_ID}/vnpay-attempts` && c.method === "POST");
+  const instructionCalls = (server: Server) => server.calls.filter((c) => c.path === `/me/orders/${ORDER_ID}/payment-instructions`);
   async function orderWithVnpay(server: Server) {
     await renderApp(server);
     await confirmButton();
     await fillRecipient();
-    await userEvent.click(
-      screen.getByRole("radio", { name: "Chuyển khoản qua VNPAY" }),
-    );
+    await userEvent.click(screen.getByRole("radio", { name: "Chuyển khoản qua VNPAY" }));
     await userEvent.click(await confirmButton());
   }
 
   it('US-68-TC05 (UI, D27): có đủ 3 radio cách trả, "Tiền mặt tại quầy" chọn sẵn', async () => {
     await renderApp(fakeServer());
     await confirmButton();
-    expect(
-      (
-        screen.getByRole("radio", {
-          name: "Tiền mặt tại quầy",
-        }) as HTMLInputElement
-      ).checked,
-    ).toBe(true);
-    expect(
-      screen.getByRole("radio", { name: "Chuyển khoản ngân hàng" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("radio", { name: "Chuyển khoản qua VNPAY" }),
-    ).toBeTruthy();
+    expect((screen.getByRole("radio", { name: "Tiền mặt tại quầy" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("radio", { name: "Chuyển khoản ngân hàng" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Chuyển khoản qua VNPAY" })).toBeTruthy();
   });
 
   it("US-68-TC05 (UI, D27): chọn VNPAY rồi xác nhận → đơn TRANSFER → payment-instructions → attempt {version} + key UUID v4 → chuyển tới paymentUrl", async () => {
@@ -754,20 +518,12 @@ describe("US-68 (D27): chọn VNPAY ngay khi đặt hàng", () => {
     expect(attempt.body).toEqual({ version: 2 });
     expect(attempt.headers.get("Idempotency-Key")).toMatch(UUID_V4);
     const order = server.calls.map((c) => `${c.method} ${c.path}`);
-    expect(order.indexOf("POST /me/orders")).toBeLessThan(
-      order.indexOf(`GET /me/orders/${ORDER_ID}/payment-instructions`),
-    );
-    expect(
-      order.indexOf(`GET /me/orders/${ORDER_ID}/payment-instructions`),
-    ).toBeLessThan(
-      order.indexOf(`POST /me/transactions/${TX_ID}/vnpay-attempts`),
-    );
+    expect(order.indexOf("POST /me/orders")).toBeLessThan(order.indexOf(`GET /me/orders/${ORDER_ID}/payment-instructions`));
+    expect(order.indexOf(`GET /me/orders/${ORDER_ID}/payment-instructions`)).toBeLessThan(order.indexOf(`POST /me/transactions/${TX_ID}/vnpay-attempts`));
   });
 
   it('US-68-TC05 (UI, D27): vnpayAvailable=false → báo "VNPAY hiện không khả dụng", không tạo attempt, đơn vẫn được tạo', async () => {
-    const server = fakeServer({
-      instructions: [instructionsOf({ vnpayAvailable: false })],
-    });
+    const server = fakeServer({ instructions: [instructionsOf({ vnpayAvailable: false })] });
     await orderWithVnpay(server);
     expect(await screen.findByText(/VNPAY hiện không khả dụng/)).toBeTruthy();
     expect(creates(server)).toHaveLength(1);
@@ -778,25 +534,18 @@ describe("US-68 (D27): chọn VNPAY ngay khi đặt hàng", () => {
 
   it("EN-04: đặt hàng xong thì báo biểu tượng giỏ về 0", async () => {
     const quantities: number[] = [];
-    const listen = (event: Event) =>
-      quantities.push((event as CustomEvent<number>).detail);
+    const listen = (event: Event) => quantities.push((event as CustomEvent<number>).detail);
     window.addEventListener(CART_UPDATED, listen);
-    await orderWithVnpay(
-      fakeServer({ instructions: [instructionsOf({ vnpayAvailable: false })] }),
-    );
+    await orderWithVnpay(fakeServer({ instructions: [instructionsOf({ vnpayAvailable: false })] }));
     await screen.findByText(/VNPAY hiện không khả dụng/);
     window.removeEventListener(CART_UPDATED, listen);
     expect(quantities.at(-1)).toBe(0);
   });
 
   it("US-68-TC04 (UI, D27): tạo attempt bị 409 PAYMENT_IN_PROGRESS → báo đang có lần thanh toán VNPAY chờ kết quả, không chuyển trang", async () => {
-    const server = fakeServer({
-      attempts: [apiError("PAYMENT_IN_PROGRESS", "Đang thanh toán", 409)],
-    });
+    const server = fakeServer({ attempts: [apiError("PAYMENT_IN_PROGRESS", "Đang thanh toán", 409)] });
     await orderWithVnpay(server);
-    expect(
-      await screen.findByText(/đang có một lần thanh toán VNPAY chờ kết quả/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/đang có một lần thanh toán VNPAY chờ kết quả/)).toBeTruthy();
     expect(assign).not.toHaveBeenCalled();
   });
 

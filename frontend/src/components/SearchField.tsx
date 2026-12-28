@@ -8,10 +8,7 @@ export function SearchField({
   hideLabel,
   placeholder,
   ...input
-}: Omit<ComponentPropsWithoutRef<"input">, "type"> & {
-  label: string;
-  hideLabel?: boolean;
-}) {
+}: Omit<ComponentPropsWithoutRef<"input">, "type"> & { label: string; hideLabel?: boolean }) {
   return (
     <label className="jk-content-search">
       <span className={hideLabel ? "sr-only" : undefined}>{label}</span>

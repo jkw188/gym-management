@@ -23,12 +23,7 @@ import { RefundGatewayCheckRepository } from './refund-gateway-check.repository'
     ]),
   ],
   controllers: [RefundsController],
-  providers: [
-    RefundsService,
-    RefundPayoutService,
-    ServerClock,
-    RefundGatewayCheckRepository,
-  ],
+  providers: [RefundsService, RefundPayoutService, ServerClock, RefundGatewayCheckRepository],
   exports: [RefundsService],
 })
 export class RefundsModule {}

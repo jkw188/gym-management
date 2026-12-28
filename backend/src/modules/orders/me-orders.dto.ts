@@ -6,9 +6,10 @@ import { IsIn, IsInt, IsString, Length, Matches, Max, Min, ValidateIf } from 'cl
 import { queryInteger } from '../../common/utils/query-integer';
 import { ORDER_STATUSES, OrderStatus } from './order.schema';
 
+// Có gửi thì mới kiểm tra.
 const optional = (_: unknown, value: unknown) => value !== undefined;
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
+// Cắt khoảng trắng hai đầu trước khi kiểm tra.
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
 export class OwnOrderQueryDto {
   // US-42-TC06: q cắt khoảng trắng, dài 1–120 ký tự; quá 120 → 400.
@@ -56,16 +57,13 @@ export class OwnOrderListItemResponseDto {
   @ApiProperty() code!: string;
   @ApiProperty({ enum: ["WEBSITE", "POS"] }) channel!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: string;
-  @ApiProperty({ nullable: true, type: String }) transactionStatus!:
-    string | null;
+  @ApiProperty({ nullable: true, type: String }) transactionStatus!: string | null;
   @ApiProperty({ nullable: true, type: String }) total!: string | null;
   @ApiProperty() reservationExpiresAt!: string;
   @ApiProperty({ enum: ["NONE", "PENDING", "FAILED", "SUCCEEDED"] })
   refundState!: string;
   @ApiProperty() createdAt!: string;
-  @ApiProperty({
-    description: 'Tên hàng tóm tắt, ví dụ "Găng tay tập gym ×1, Whey 1kg ×2"',
-  })
+  @ApiProperty({ description: 'Tên hàng tóm tắt, ví dụ "Găng tay tập gym ×1, Whey 1kg ×2"' })
   itemsSummary!: string;
 }
 export class OwnOrderPageResponseDto {
@@ -96,8 +94,7 @@ export class OwnOrderDetailResponseDto {
   @ApiProperty({ nullable: true, type: String }) confirmedAt!: string | null;
   @ApiProperty({ nullable: true, type: String }) fulfilledAt!: string | null;
   @ApiProperty({ nullable: true, type: String }) cancelledAt!: string | null;
-  @ApiProperty({ nullable: true, type: String }) cancellationReason!:
-    string | null;
+  @ApiProperty({ nullable: true, type: String }) cancellationReason!: string | null;
   @ApiProperty({ enum: ["HELD", "CONSUMED", "RELEASED"] })
   reservationState!: string;
   @ApiProperty() reservationExpiresAt!: string;
@@ -111,8 +108,7 @@ export class OwnOrderDetailResponseDto {
   @ApiProperty({ type: [OwnOrderLineResponseDto] })
   items!: OwnOrderLineResponseDto[];
   @ApiProperty({ nullable: true, type: String }) total!: string | null;
-  @ApiProperty({ nullable: true, type: String }) transactionStatus!:
-    string | null;
+  @ApiProperty({ nullable: true, type: String }) transactionStatus!: string | null;
   @ApiProperty({ enum: ["NONE", "PENDING", "FAILED", "SUCCEEDED"] })
   refundState!: string;
   @ApiProperty() refundAmount!: string;

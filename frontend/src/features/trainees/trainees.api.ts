@@ -69,8 +69,8 @@ export interface TraineeMembershipPage extends TraineePage<TraineeMembership> {
   asOf: string;
 }
 
-const memberPath = (memberId: string) =>
-  `/me/trainees/${encodeURIComponent(memberId)}`;
+// Đường dẫn chung cho mọi API của một học viên.
+const memberPath = (memberId: string) => `/me/trainees/${encodeURIComponent(memberId)}`;
 
 export const traineesApi = {
   // US-30-TC12: danh sách học viên; q gửi nguyên văn (server tìm literal), page bắt đầu từ 1.
@@ -79,28 +79,22 @@ export const traineesApi = {
     if (q) params.set("q", q);
     params.set("page", String(page));
     if (limit !== undefined) params.set("limit", String(limit));
-    return apiClient.request<TraineeListPage>(
-      `/me/trainees?${params.toString()}`,
-    );
+    return apiClient.request<TraineeListPage>(`/me/trainees?${params.toString()}`);
   },
 
+  // Hồ sơ tối thiểu của học viên.
   detail(memberId: string) {
     return apiClient.request<TraineeDetail>(memberPath(memberId));
   },
 
   // Không gửi ngày → server mặc định tuần hiện tại từ thứ Hai (spec mục 2). Gửi range để xem buổi cũ, tối đa 31 ngày mỗi lần.
   bookings(memberId: string, range?: { fromDate: string; toDate: string }) {
-    const query = range
-      ? `?${new URLSearchParams({ ...range, limit: "100" }).toString()}`
-      : "";
-    return apiClient.request<TraineePage<TraineeBooking>>(
-      `${memberPath(memberId)}/bookings${query}`,
-    );
+    const query = range ? `?${new URLSearchParams({ ...range, limit: "100" }).toString()}` : "";
+    return apiClient.request<TraineePage<TraineeBooking>>(`${memberPath(memberId)}/bookings${query}`);
   },
 
+  // Các gói liên quan tới buổi tập với mình.
   memberships(memberId: string) {
-    return apiClient.request<TraineeMembershipPage>(
-      `${memberPath(memberId)}/memberships`,
-    );
+    return apiClient.request<TraineeMembershipPage>(`${memberPath(memberId)}/memberships`);
   },
 };

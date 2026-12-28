@@ -76,42 +76,16 @@ const ptPlan: PublicPlan = {
   version: 2,
 };
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-const apiError = (code: string, message: string, status: number) =>
-  json({ error: { code, message }, requestId: "req-1" }, status);
-const pageOf = (
-  items: PublicPlan[],
-  page = 1,
-  totalPages = items.length ? 1 : 0,
-) => ({ items, page, limit: 20, total: items.length, totalPages });
-const member = {
-  id: "650000000000000000000099",
-  fullName: "Hội Viên A",
-  phone: "0901234567",
-  roleCode: "MEMBER",
-};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const apiError = (code: string, message: string, status: number) => json({ error: { code, message }, requestId: "req-1" }, status);
+const pageOf = (items: PublicPlan[], page = 1, totalPages = items.length ? 1 : 0) => ({ items, page, limit: 20, total: items.length, totalPages });
+const member = { id: "650000000000000000000099", fullName: "Hội Viên A", phone: "0901234567", roleCode: "MEMBER" };
 
-type ListHandler = (
-  query: URLSearchParams,
-  callNo: number,
-) => Response | Promise<Response>;
-type DetailHandler = (
-  id: string,
-  callNo: number,
-) => Response | Promise<Response>;
+type ListHandler = (query: URLSearchParams, callNo: number) => Response | Promise<Response>;
+type DetailHandler = (id: string, callNo: number) => Response | Promise<Response>;
 
 // Máy chủ giả: ghi lại mọi lần gọi. Mặc định Guest (refresh 401), list trả 2 gói, detail trả đúng gói theo id.
-function fakeServer(
-  options: {
-    list?: ListHandler;
-    detail?: DetailHandler;
-    loggedIn?: boolean;
-  } = {},
-) {
+function fakeServer(options: { list?: ListHandler; detail?: DetailHandler; loggedIn?: boolean } = {}) {
   let listCalls = 0;
   let detailCalls = 0;
   return vi.fn<typeof fetch>(async (input) => {
@@ -119,12 +93,7 @@ function fakeServer(
     const path = target.pathname;
     if (path.endsWith("/auth/refresh")) {
       return options.loggedIn
-        ? json({
-            accessToken: "token-member",
-            tokenType: "Bearer",
-            expiresIn: 900,
-            user: member,
-          })
+        ? json({ accessToken: "token-member", tokenType: "Bearer", expiresIn: 900, user: member })
         : apiError("UNAUTHORIZED", "Cần xác thực", 401);
     }
     const detail = path.match(/\/catalog\/plans\/([^/]+)$/);
@@ -132,15 +101,11 @@ function fakeServer(
       detailCalls += 1;
       if (options.detail) return options.detail(detail[1], detailCalls);
       const found = [gymPlan, ptPlan].find((plan) => plan.id === detail[1]);
-      return found
-        ? json(found)
-        : apiError("PLAN_NOT_FOUND", "Dịch vụ không còn khả dụng", 404);
+      return found ? json(found) : apiError("PLAN_NOT_FOUND", "Dịch vụ không còn khả dụng", 404);
     }
     if (path.endsWith("/catalog/plans")) {
       listCalls += 1;
-      return options.list
-        ? options.list(target.searchParams, listCalls)
-        : json(pageOf([gymPlan, ptPlan]));
+      return options.list ? options.list(target.searchParams, listCalls) : json(pageOf([gymPlan, ptPlan]));
     }
     return apiError("NOT_FOUND", "Không có", 404);
   });
@@ -148,23 +113,14 @@ function fakeServer(
 type Fetcher = ReturnType<typeof fakeServer>;
 
 const requestsOf = (fetcher: Fetcher) =>
-  fetcher.mock.calls.map(([input, init]) => ({
-    url: new URL(String(input)),
-    method: (init?.method ?? "GET").toUpperCase(),
-  }));
+  fetcher.mock.calls.map(([input, init]) => ({ url: new URL(String(input)), method: (init?.method ?? "GET").toUpperCase() }));
 const listQueries = (fetcher: Fetcher) =>
   requestsOf(fetcher)
     .filter((r) => r.url.pathname.endsWith("/catalog/plans"))
     .map((r) => r.url.searchParams);
 const lastListQuery = (fetcher: Fetcher) => listQueries(fetcher).at(-1)!;
-const detailCalls = (fetcher: Fetcher) =>
-  requestsOf(fetcher).filter((r) =>
-    /\/catalog\/plans\/[^/]+$/.test(r.url.pathname),
-  );
-const writeRequests = (fetcher: Fetcher) =>
-  requestsOf(fetcher).filter(
-    (r) => r.method !== "GET" && !r.url.pathname.includes("/auth/"),
-  );
+const detailCalls = (fetcher: Fetcher) => requestsOf(fetcher).filter((r) => /\/catalog\/plans\/[^/]+$/.test(r.url.pathname));
+const writeRequests = (fetcher: Fetcher) => requestsOf(fetcher).filter((r) => r.method !== "GET" && !r.url.pathname.includes("/auth/"));
 
 // Nạp lại App với fetch giả (apiClient được tạo một lần lúc import) rồi mở /services.
 async function renderApp(fetcher: Fetcher, path = "/services") {
@@ -196,9 +152,7 @@ async function applyFilter(change: () => Promise<void>) {
   await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
 }
 async function openDetail(name: string) {
-  await userEvent.click(
-    within(await planItem(name)).getByRole("button", { name: "Xem chi tiết" }),
-  );
+  await userEvent.click(within(await planItem(name)).getByRole("button", { name: "Xem chi tiết" }));
   return detailRegion();
 }
 
@@ -227,9 +181,7 @@ describe("US-13 bước 2: trang /services công khai", () => {
     const fetcher = fakeServer();
     await renderApp(fetcher);
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Gói dịch vụ" }),
-    ).toBeDefined();
+    expect(await screen.findByRole("heading", { level: 1, name: "Gói dịch vụ" })).toBeDefined();
     expect(await planItem("Gym 1 tháng")).toBeDefined();
     expect(window.location.pathname).toBe("/services");
     expect(listQueries(fetcher).length).toBeGreaterThanOrEqual(1);
@@ -241,8 +193,7 @@ describe("US-13 bước 2: trang /services công khai", () => {
     await planItem("Gym 1 tháng");
 
     const first = listQueries(fetcher)[0];
-    for (const key of ["kind", "q", "minPrice", "maxPrice"])
-      expect(first.has(key)).toBe(false);
+    for (const key of ["kind", "q", "minPrice", "maxPrice"]) expect(first.has(key)).toBe(false);
     expect(first.get("page") ?? "1").toBe("1");
   });
 
@@ -266,12 +217,8 @@ describe("US-13 bước 2: trang /services công khai", () => {
 
     const detail = await openDetail("PT 10 buổi");
 
-    expect(detailCalls(fetcher).at(-1)!.url.pathname).toBe(
-      `/api/catalog/plans/${PT}`,
-    );
-    expect(
-      within(detail).getByRole("heading", { level: 2, name: "PT 10 buổi" }),
-    ).toBeDefined();
+    expect(detailCalls(fetcher).at(-1)!.url.pathname).toBe(`/api/catalog/plans/${PT}`);
+    expect(within(detail).getByRole("heading", { level: 2, name: "PT 10 buổi" })).toBeDefined();
     expect(within(detail).queryByText("PT10")).toBeNull();
     expect(within(detail).getByText(/3\.000\.000\s*₫/)).toBeDefined();
     expect(within(detail).getByText(/60 ngày/)).toBeDefined();
@@ -303,16 +250,11 @@ describe("US-13 bước 2: trang /services công khai", () => {
 // =====================================================================
 describe("US-13 bước 2: bộ lọc gửi đúng query", () => {
   it('US-13-TC05: chọn "PT" ở "Loại gói" gửi kind=PT và hiện kết quả server trả', async () => {
-    const fetcher = fakeServer({
-      list: (query) =>
-        json(pageOf(query.get("kind") === "PT" ? [ptPlan] : [gymPlan, ptPlan])),
-    });
+    const fetcher = fakeServer({ list: (query) => json(pageOf(query.get("kind") === "PT" ? [ptPlan] : [gymPlan, ptPlan])) });
     await renderApp(fetcher);
     await planItem("Gym 1 tháng");
 
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "PT"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "PT"));
 
     await waitFor(() => expect(lastListQuery(fetcher).get("kind")).toBe("PT"));
     await waitFor(async () => expect(await itemNames()).toHaveLength(1));
@@ -324,14 +266,10 @@ describe("US-13 bước 2: bộ lọc gửi đúng query", () => {
     await renderApp(fetcher);
     await planItem("Gym 1 tháng");
 
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Gym"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Gym"));
     await waitFor(() => expect(lastListQuery(fetcher).get("kind")).toBe("GYM"));
 
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Tất cả"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Tất cả"));
     await waitFor(() => expect(lastListQuery(fetcher).has("kind")).toBe(false));
   });
 
@@ -353,10 +291,7 @@ describe("US-13 bước 2: bộ lọc gửi đúng query", () => {
   });
 
   it('US-13-TC05: gõ từ khóa vào "Tìm dịch vụ" gửi q và hiện kết quả server trả', async () => {
-    const fetcher = fakeServer({
-      list: (query) =>
-        json(pageOf(query.get("q") === "PT10" ? [ptPlan] : [gymPlan, ptPlan])),
-    });
+    const fetcher = fakeServer({ list: (query) => json(pageOf(query.get("q") === "PT10" ? [ptPlan] : [gymPlan, ptPlan])) });
     await renderApp(fetcher);
     await planItem("Gym 1 tháng");
 
@@ -406,22 +341,13 @@ describe("US-13 bước 2: rỗng, thứ tự và phân trang", () => {
   it('US-13-TC07: không có kết quả hiện "Không tìm thấy dịch vụ phù hợp", không có danh sách, không báo lỗi', async () => {
     await renderApp(fakeServer({ list: () => json(pageOf([])) }));
 
-    expect(
-      await screen.findByText("Không tìm thấy dịch vụ phù hợp."),
-    ).toBeDefined();
-    expect(
-      screen.queryByRole("list", { name: "Danh sách dịch vụ" }),
-    ).toBeNull();
+    expect(await screen.findByText("Không tìm thấy dịch vụ phù hợp.")).toBeDefined();
+    expect(screen.queryByRole("list", { name: "Danh sách dịch vụ" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("US-13-TC07: xếp GYM trước PT, rồi thời hạn ngắn trước, rồi giá thấp trước; không theo thứ tự tên của server", async () => {
-    const gym = (
-      id: string,
-      name: string,
-      durationDays: number,
-      price: string,
-    ) => ({ ...gymPlan, id, name, durationDays, price });
+    const gym = (id: string, name: string, durationDays: number, price: string) => ({ ...gymPlan, id, name, durationDays, price });
     // Server trả theo tên: "12 tháng" đứng trước "3 tháng".
     await renderApp(
       fakeServer({
@@ -441,13 +367,7 @@ describe("US-13 bước 2: rỗng, thứ tự và phân trang", () => {
     await waitFor(async () => expect(await itemNames()).toHaveLength(5));
     const names = await itemNames();
     // 95.000 đứng trước 500.000: so sánh giá theo số, không theo chữ.
-    [
-      "Sinh viên",
-      "Gym 1 tháng",
-      "Gym 3 tháng",
-      "Gym 12 tháng",
-      "Combo PT",
-    ].forEach((name, index) => expect(names[index]).toContain(name));
+    ["Sinh viên", "Gym 1 tháng", "Gym 3 tháng", "Gym 12 tháng", "Combo PT"].forEach((name, index) => expect(names[index]).toContain(name));
   });
 
   // 21 gói GYM (mỗi trang 20 gói) để có đúng hai trang; "Gym dài nhất" luôn nằm cuối nên ở trang 2.
@@ -462,9 +382,7 @@ describe("US-13 bước 2: rỗng, thứ tự và phân trang", () => {
     const fetcher = fakeServer({ list: () => json(pageOf(twoPages)) });
     await renderApp(fetcher);
     await planItem("Gym số 1");
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Gym"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Gym"));
     await waitFor(() => expect(lastListQuery(fetcher).get("kind")).toBe("GYM"));
     await planItem("Gym số 1");
     expect(await itemNames()).toHaveLength(20);
@@ -485,17 +403,11 @@ describe("US-13 bước 2: rỗng, thứ tự và phân trang", () => {
     await userEvent.click(screen.getByRole("button", { name: "Trang sau" }));
     await planItem("Gym dài nhất");
 
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Gym"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Gym"));
 
     await waitFor(() => expect(lastListQuery(fetcher).get("kind")).toBe("GYM"));
     expect(await planItem("Gym số 1")).toBeDefined();
-    expect(
-      screen
-        .getByRole("button", { name: "Trang 1" })
-        .getAttribute("aria-current"),
-    ).toBe("page");
+    expect(screen.getByRole("button", { name: "Trang 1" }).getAttribute("aria-current")).toBe("page");
   });
 
   it('US-13-TC07: trang cuối (page = totalPages) không có nút "Trang sau"', async () => {
@@ -511,42 +423,26 @@ describe("US-13 bước 2: rỗng, thứ tự và phân trang", () => {
 // =====================================================================
 describe("US-13 bước 2: an toàn với ký tự đặc biệt", () => {
   it('US-13-TC08: từ khóa ".*(" được gửi nguyên văn trong q, trang không lỗi', async () => {
-    const fetcher = fakeServer({
-      list: (query) => json(pageOf(query.has("q") ? [] : [gymPlan, ptPlan])),
-    });
+    const fetcher = fakeServer({ list: (query) => json(pageOf(query.has("q") ? [] : [gymPlan, ptPlan])) });
     await renderApp(fetcher);
     await planItem("Gym 1 tháng");
 
     await userEvent.type(screen.getByLabelText("Tìm dịch vụ"), ".*(");
 
     await waitFor(() => expect(lastListQuery(fetcher).get("q")).toBe(".*("));
-    expect(
-      await screen.findByText("Không tìm thấy dịch vụ phù hợp."),
-    ).toBeDefined();
+    expect(await screen.findByText("Không tìm thấy dịch vụ phù hợp.")).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("US-13-TC08: benefits và tên có HTML được hiện nguyên văn dạng chữ, không tạo thẻ HTML", async () => {
-    const html = {
-      ...gymPlan,
-      name: "<b>Gym đậm</b>",
-      benefits:
-        '<img src=x onerror="alert(1)"><script>window.hacked=1</script>Tập tự do',
-    };
-    await renderApp(
-      fakeServer({
-        list: () => json(pageOf([html])),
-        detail: () => json(html),
-      }),
-    );
+    const html = { ...gymPlan, name: "<b>Gym đậm</b>", benefits: '<img src=x onerror="alert(1)"><script>window.hacked=1</script>Tập tự do' };
+    await renderApp(fakeServer({ list: () => json(pageOf([html])), detail: () => json(html) }));
 
     const detail = await openDetail("<b>Gym đậm</b>");
 
     expect(within(detail).getByText(html.benefits)).toBeDefined();
     expect(document.querySelector('img[src="x"]')).toBeNull();
-    expect(
-      document.querySelector("main script, section script, li script"),
-    ).toBeNull();
+    expect(document.querySelector("main script, section script, li script")).toBeNull();
     expect(document.querySelector("li b, section b")).toBeNull();
     expect((window as unknown as { hacked?: number }).hacked).toBeUndefined();
   });
@@ -557,12 +453,7 @@ describe("US-13 bước 2: an toàn với ký tự đặc biệt", () => {
 // =====================================================================
 describe("US-13 bước 2: dữ liệu thay đổi sau khi xem", () => {
   it("US-13-TC09: đổi giá sau khi đã xem thì mở lại chi tiết gọi API mới và hiện giá mới (không dùng cache)", async () => {
-    const fetcher = fakeServer({
-      detail: (_id, callNo) =>
-        json(
-          callNo === 1 ? ptPlan : { ...ptPlan, price: "3500000", version: 3 },
-        ),
-    });
+    const fetcher = fakeServer({ detail: (_id, callNo) => json(callNo === 1 ? ptPlan : { ...ptPlan, price: "3500000", version: 3 }) });
     await renderApp(fetcher);
 
     let detail = await openDetail("PT 10 buổi");
@@ -593,36 +484,21 @@ describe("US-13 bước 2: dữ liệu thay đổi sau khi xem", () => {
     const item = await planItem("PT 10 buổi");
     const before = listQueries(fetcher).length;
 
-    await userEvent.click(
-      within(item).getByRole("button", { name: "Xem chi tiết" }),
-    );
+    await userEvent.click(within(item).getByRole("button", { name: "Xem chi tiết" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/không còn khả dụng/i);
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() =>
-      expect(listQueries(fetcher).length).toBeGreaterThan(before),
-    );
-    await waitFor(async () =>
-      expect(within(await planList()).queryByText("PT 10 buổi")).toBeNull(),
-    );
+    await waitFor(() => expect(listQueries(fetcher).length).toBeGreaterThan(before));
+    await waitFor(async () => expect(within(await planList()).queryByText("PT 10 buổi")).toBeNull());
   });
 
   it("US-13-TC09: đang xem chi tiết gói A, mở gói B bị 404 thì không còn hiện dữ liệu cũ của gói A như vẫn mua được", async () => {
-    const fetcher = fakeServer({
-      detail: (id) =>
-        id === PT
-          ? apiError("PLAN_NOT_FOUND", "Dịch vụ không còn khả dụng", 404)
-          : json(gymPlan),
-    });
+    const fetcher = fakeServer({ detail: (id) => (id === PT ? apiError("PLAN_NOT_FOUND", "Dịch vụ không còn khả dụng", 404) : json(gymPlan)) });
     await renderApp(fetcher);
     await openDetail("Gym 1 tháng");
 
-    await userEvent.click(
-      within(await planItem("PT 10 buổi")).getByRole("button", {
-        name: "Xem chi tiết",
-      }),
-    );
+    await userEvent.click(within(await planItem("PT 10 buổi")).getByRole("button", { name: "Xem chi tiết" }));
 
     await screen.findByRole("alert");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -639,33 +515,17 @@ describe("US-13 bước 2: hướng dẫn đăng ký, không tự mua", () => {
     await renderApp(fetcher);
     const detail = await openDetail("PT 10 buổi");
 
-    expect(
-      within(detail)
-        .getByRole("link", { name: "Đăng ký" })
-        .getAttribute("href"),
-    ).toBe(`/member/service-registrations?plan=${PT}`);
+    expect(within(detail).getByRole("link", { name: "Đăng ký" }).getAttribute("href")).toBe(`/member/service-registrations?plan=${PT}`);
     expect(writeRequests(fetcher)).toHaveLength(0);
-    expect(
-      requestsOf(fetcher).some((r) =>
-        /sale|payment|checkout|invoice/i.test(r.url.pathname),
-      ),
-    ).toBe(false);
+    expect(requestsOf(fetcher).some((r) => /sale|payment|checkout|invoice/i.test(r.url.pathname))).toBe(false);
   });
 
   it("US-13-TC10: trang không có nút mua/thanh toán/giỏ hàng", async () => {
     await renderApp(fakeServer());
     const detail = await openDetail("PT 10 buổi");
 
-    expect(
-      within(detail).queryByRole("button", {
-        name: /mua|thanh toán|giỏ hàng|đặt mua/i,
-      }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", {
-        name: /mua ngay|thanh toán|thêm vào giỏ/i,
-      }),
-    ).toBeNull();
+    expect(within(detail).queryByRole("button", { name: /mua|thanh toán|giỏ hàng|đặt mua/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /mua ngay|thanh toán|thêm vào giỏ/i })).toBeNull();
   });
 
   it("US-13-TC10: xem danh sách, lọc, mở chi tiết nhiều lần chỉ gửi GET", async () => {
@@ -674,9 +534,7 @@ describe("US-13 bước 2: hướng dẫn đăng ký, không tự mua", () => {
 
     const detail = await openDetail("Gym 1 tháng");
     await userEvent.click(within(detail).getByRole("button", { name: "Đóng" }));
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "PT"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "PT"));
     await openDetail("PT 10 buổi");
 
     expect(writeRequests(fetcher)).toHaveLength(0);
@@ -688,42 +546,22 @@ describe("US-13 bước 2: hướng dẫn đăng ký, không tự mua", () => {
 // =====================================================================
 describe("US-13 bước 2: lỗi hạ tầng và thử lại", () => {
   it('US-13-TC11: 503 SERVICE_UNAVAILABLE thì báo lỗi + "Thử lại", không hiện danh sách giả hay giá 0', async () => {
-    await renderApp(
-      fakeServer({
-        list: () =>
-          apiError(
-            "SERVICE_UNAVAILABLE",
-            "Dịch vụ tạm thời không khả dụng",
-            503,
-          ),
-      }),
-    );
+    await renderApp(fakeServer({ list: () => apiError("SERVICE_UNAVAILABLE", "Dịch vụ tạm thời không khả dụng", 503) }));
 
     expect(await screen.findByRole("alert")).toBeDefined();
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeDefined();
-    expect(
-      screen.queryByRole("list", { name: "Danh sách dịch vụ" }),
-    ).toBeNull();
+    expect(screen.queryByRole("list", { name: "Danh sách dịch vụ" })).toBeNull();
     expect(screen.queryByText("Không tìm thấy dịch vụ phù hợp.")).toBeNull();
     expect(screen.queryByText(/(^|\s)0\s*₫/)).toBeNull();
   });
 
   it('US-13-TC11: bấm "Thử lại" sau 503 gọi lại đúng query và hiện danh sách', async () => {
     const fetcher = fakeServer({
-      list: (_query, callNo) =>
-        callNo === 1
-          ? apiError(
-              "SERVICE_UNAVAILABLE",
-              "Dịch vụ tạm thời không khả dụng",
-              503,
-            )
-          : json(pageOf([gymPlan, ptPlan])),
+      list: (_query, callNo) => (callNo === 1 ? apiError("SERVICE_UNAVAILABLE", "Dịch vụ tạm thời không khả dụng", 503) : json(pageOf([gymPlan, ptPlan]))),
     });
     await renderApp(fetcher);
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Thử lại" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
 
     expect(await planItem("Gym 1 tháng")).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
@@ -732,9 +570,7 @@ describe("US-13 bước 2: lỗi hạ tầng và thử lại", () => {
   });
 
   it('US-13-TC11: mất mạng cũng báo lỗi + "Thử lại", không coi là danh mục rỗng', async () => {
-    const fetcher = fakeServer({
-      list: () => Promise.reject(new TypeError("Failed to fetch")),
-    });
+    const fetcher = fakeServer({ list: () => Promise.reject(new TypeError("Failed to fetch")) });
     await renderApp(fetcher);
 
     expect(await screen.findByRole("alert")).toBeDefined();
@@ -745,27 +581,18 @@ describe("US-13 bước 2: lỗi hạ tầng và thử lại", () => {
   it('US-13-TC11: lỗi sau khi đã lọc thì giữ bộ lọc; "Thử lại" vẫn gửi kind đang chọn và không hiện danh sách cũ', async () => {
     const fetcher = fakeServer({
       list: (query, callNo) =>
-        callNo === 2
-          ? apiError("SERVICE_UNAVAILABLE", "Lỗi", 503)
-          : json(
-              pageOf(query.get("kind") === "PT" ? [ptPlan] : [gymPlan, ptPlan]),
-            ),
+        callNo === 2 ? apiError("SERVICE_UNAVAILABLE", "Lỗi", 503) : json(pageOf(query.get("kind") === "PT" ? [ptPlan] : [gymPlan, ptPlan])),
     });
     await renderApp(fetcher);
     await planItem("Gym 1 tháng");
 
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "PT"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "PT"));
 
     await screen.findByRole("alert");
     expect(screen.queryByText("Gym 1 tháng")).toBeNull();
     // Mở lại hộp thoại lọc: "Loại gói" vẫn giữ PT.
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
-    expect(
-      (screen.getByLabelText("Loại gói") as HTMLSelectElement)
-        .selectedOptions[0].textContent,
-    ).toBe("PT");
+    expect((screen.getByLabelText("Loại gói") as HTMLSelectElement).selectedOptions[0].textContent).toBe("PT");
     await userEvent.click(screen.getByRole("button", { name: "Quay lại" }));
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     await waitFor(() => expect(lastListQuery(fetcher).get("kind")).toBe("PT"));
@@ -814,13 +641,9 @@ describe("US-13 bước 2: lọc nhanh, đang tải và bàn phím", () => {
     await renderApp(fetcher);
     await planItem("PT 10 buổi");
 
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "PT"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "PT"));
     await waitFor(() => expect(lastListQuery(fetcher).get("kind")).toBe("PT"));
-    await applyFilter(() =>
-      userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Gym"),
-    );
+    await applyFilter(() => userEvent.selectOptions(screen.getByLabelText("Loại gói"), "Gym"));
     await waitFor(async () => expect(await itemNames()).toHaveLength(1));
     slowPt.resolve(json(pageOf([ptPlan])));
     await new Promise((done) => setTimeout(done, 50));
@@ -831,17 +654,13 @@ describe("US-13 bước 2: lọc nhanh, đang tải và bàn phím", () => {
 
   it('US-13-TC12: chỉ dùng bàn phím: focus "Xem chi tiết" rồi Enter mở chi tiết và focus chuyển vào vùng chi tiết', async () => {
     await renderApp(fakeServer());
-    const button = within(await planItem("PT 10 buổi")).getByRole("button", {
-      name: "Xem chi tiết",
-    });
+    const button = within(await planItem("PT 10 buổi")).getByRole("button", { name: "Xem chi tiết" });
 
     button.focus();
     await userEvent.keyboard("{Enter}");
 
     const detail = await detailRegion();
-    await waitFor(() =>
-      expect(detail.contains(document.activeElement)).toBe(true),
-    );
+    await waitFor(() => expect(detail.contains(document.activeElement)).toBe(true));
   });
 
   it('US-13-TC12: "Quay lại danh mục" đóng chi tiết và đưa focus về nút "Xem chi tiết" của gói vừa xem', async () => {
@@ -851,9 +670,7 @@ describe("US-13 bước 2: lọc nhanh, đang tải và bàn phím", () => {
     await userEvent.click(within(detail).getByRole("button", { name: "Đóng" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const back = within(await planItem("PT 10 buổi")).getByRole("button", {
-      name: "Xem chi tiết",
-    });
+    const back = within(await planItem("PT 10 buổi")).getByRole("button", { name: "Xem chi tiết" });
     await waitFor(() => expect(document.activeElement).toBe(back));
   });
 
@@ -872,11 +689,7 @@ describe("US-13 bước 2: lọc nhanh, đang tải và bàn phím", () => {
     const slow = deferred<Response>();
     await renderApp(fakeServer({ detail: () => slow.promise }));
 
-    await userEvent.click(
-      within(await planItem("PT 10 buổi")).getByRole("button", {
-        name: "Xem chi tiết",
-      }),
-    );
+    await userEvent.click(within(await planItem("PT 10 buổi")).getByRole("button", { name: "Xem chi tiết" }));
 
     expect((await screen.findByRole("status")).textContent).toMatch(/Đang tải/);
     slow.resolve(json(ptPlan));
@@ -894,28 +707,14 @@ describe("US-13 bước 3: lỗi 400 khi lọc sai", () => {
   const minOverMax = () =>
     json(
       {
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Dữ liệu không hợp lệ",
-          details: [
-            {
-              field: "minPrice",
-              message: "minPrice không được lớn hơn maxPrice",
-            },
-          ],
-        },
+        error: { code: "VALIDATION_ERROR", message: "Dữ liệu không hợp lệ", details: [{ field: "minPrice", message: "minPrice không được lớn hơn maxPrice" }] },
         requestId: "req-400",
       },
       400,
     );
 
   it('US-13-TC06: nhập "Giá từ" lớn hơn "Giá đến" mà backend trả 400 thì hiện lý do cụ thể trong details', async () => {
-    const fetcher = fakeServer({
-      list: (query) =>
-        query.has("minPrice") && query.has("maxPrice")
-          ? minOverMax()
-          : json(pageOf([gymPlan, ptPlan])),
-    });
+    const fetcher = fakeServer({ list: (query) => (query.has("minPrice") && query.has("maxPrice") ? minOverMax() : json(pageOf([gymPlan, ptPlan]))) });
     await renderApp(fetcher);
     await planItem("Gym 1 tháng");
 
@@ -929,12 +728,7 @@ describe("US-13 bước 3: lỗi 400 khi lọc sai", () => {
   });
 
   it('US-13-TC06: lỗi 400 KHÔNG có nút "Thử lại" và không hiện danh sách cũ hay "Không tìm thấy dịch vụ phù hợp"', async () => {
-    const fetcher = fakeServer({
-      list: (query) =>
-        query.has("minPrice") && query.has("maxPrice")
-          ? minOverMax()
-          : json(pageOf([gymPlan, ptPlan])),
-    });
+    const fetcher = fakeServer({ list: (query) => (query.has("minPrice") && query.has("maxPrice") ? minOverMax() : json(pageOf([gymPlan, ptPlan]))) });
     await renderApp(fetcher);
     await planItem("Gym 1 tháng");
 
@@ -945,18 +739,14 @@ describe("US-13 bước 3: lỗi 400 khi lọc sai", () => {
 
     await screen.findByRole("alert");
     expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
-    expect(
-      screen.queryByRole("list", { name: "Danh sách dịch vụ" }),
-    ).toBeNull();
+    expect(screen.queryByRole("list", { name: "Danh sách dịch vụ" })).toBeNull();
     expect(screen.queryByText("Không tìm thấy dịch vụ phù hợp.")).toBeNull();
   });
 
   it("US-13-TC06: sửa lại giá cho đúng thì lỗi biến mất và danh sách hiện lại", async () => {
     const fetcher = fakeServer({
       list: (query) =>
-        query.has("minPrice") &&
-        query.has("maxPrice") &&
-        BigInt(query.get("minPrice")!) > BigInt(query.get("maxPrice")!)
+        query.has("minPrice") && query.has("maxPrice") && BigInt(query.get("minPrice")!) > BigInt(query.get("maxPrice")!)
           ? minOverMax()
           : json(pageOf([gymPlan])),
     });
@@ -968,9 +758,7 @@ describe("US-13 bước 3: lỗi 400 khi lọc sai", () => {
     });
     await screen.findByRole("alert");
 
-    await applyFilter(() =>
-      userEvent.clear(screen.getByLabelText("Giá từ (VND)")),
-    );
+    await applyFilter(() => userEvent.clear(screen.getByLabelText("Giá từ (VND)")));
 
     expect(await planItem("Gym 1 tháng")).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();

@@ -29,15 +29,9 @@ export function ClassForm({
   const [trainerId, setTrainerId] = useState(initial?.trainerId ?? "");
   const [subjectCode, setSubjectCode] = useState(initial?.subjectCode ?? "");
   const [location, setLocation] = useState(initial?.location ?? "");
-  const [day, setDay] = useState(
-    initial ? vietnamDate(new Date(initial.startAt)) : vietnamDate(new Date()),
-  );
-  const [start, setStart] = useState(
-    initial ? vietnamTime(initial.startAt) : "08:00",
-  );
-  const [end, setEnd] = useState(
-    initial ? vietnamTime(initial.endAt) : "08:45",
-  );
+  const [day, setDay] = useState(initial ? vietnamDate(new Date(initial.startAt)) : vietnamDate(new Date()));
+  const [start, setStart] = useState(initial ? vietnamTime(initial.startAt) : "08:00");
+  const [end, setEnd] = useState(initial ? vietnamTime(initial.endAt) : "08:45");
   const [confirmed, setConfirmed] = useState(false);
   const [preview, setPreview] = useState<string[]>([]);
   const [previewTime, setPreviewTime] = useState("");
@@ -65,15 +59,7 @@ export function ClassForm({
     setAcceptBusy(false);
   }
   // Điền đủ thông tin và ngừng gõ nửa giây thì tự kiểm tra lịch bận, không đợi người dùng bấm "Xem trước".
-  const ready = Boolean(
-    title.trim() &&
-    trainerId &&
-    subjectCode &&
-    location.trim() &&
-    day &&
-    start &&
-    end,
-  );
+  const ready = Boolean(title.trim() && trainerId && subjectCode && location.trim() && day && start && end);
   useEffect(() => {
     if (!ready) return;
     const timer = setTimeout(() => void showPreview(true), 500);
@@ -87,20 +73,14 @@ export function ClassForm({
     setPreviewTime("");
     setPreview([]);
     try {
-      const result = await adminClassesApi.preview({
-        ...input(),
-        ...(initial ? { sessionId: initial.id } : {}),
-      });
+      const result = await adminClassesApi.preview({ ...input(), ...(initial ? { sessionId: initial.id } : {}) });
       if (round !== previewRound.current) return;
       setPreview(result.conflictCodes);
       setPreviewTime(
         `${formatDay(vietnamDate(new Date(result.startAt)))} ${vietnamTime(result.startAt)} – ${formatDay(vietnamDate(new Date(result.endAt)))} ${vietnamTime(result.endAt)} (giờ Việt Nam)`,
       );
     } catch (failure) {
-      if (round === previewRound.current && !automatic)
-        setError(
-          failure instanceof Error ? failure.message : "Không xem trước được.",
-        );
+      if (round === previewRound.current && !automatic) setError(failure instanceof Error ? failure.message : "Không xem trước được.");
     } finally {
       setPreviewing(false);
     }
@@ -108,21 +88,10 @@ export function ClassForm({
   const busyDraft = isDraft && preview.length > 0;
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (
-      disabled ||
-      !title.trim() ||
-      !location.trim() ||
-      (initial?.status === "PUBLISHED" && !confirmed) ||
-      (busyDraft && !acceptBusy)
-    )
-      return;
+    if (disabled || !title.trim() || !location.trim() || (initial?.status === "PUBLISHED" && !confirmed) || (busyDraft && !acceptBusy)) return;
     onSubmit(
       initial
-        ? {
-            operation: "PUBLIC_SESSION_UPDATE",
-            id: initial.id,
-            input: { ...input(), version: initial.version },
-          }
+        ? { operation: "PUBLIC_SESSION_UPDATE", id: initial.id, input: { ...input(), version: initial.version } }
         : { operation: "PUBLIC_SESSION_CREATE", input: input() },
     );
   }
@@ -133,22 +102,11 @@ export function ClassForm({
         <div className="gm-form-grid">
           <div className="gm-form-field gm-form-wide">
             <label htmlFor="class-title">Tên lớp *</label>
-            <input
-              id="class-title"
-              required
-              maxLength={120}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
+            <input id="class-title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div className="gm-form-field">
             <label htmlFor="class-form-subject">Bộ môn *</label>
-            <select
-              id="class-form-subject"
-              required
-              value={subjectCode}
-              onChange={(e) => setSubjectCode(e.target.value)}
-            >
+            <select id="class-form-subject" required value={subjectCode} onChange={(e) => setSubjectCode(e.target.value)}>
               <option value="">Chọn bộ môn</option>
               {subjects.map((subject) => (
                 <option key={subject.code} value={subject.code}>
@@ -159,75 +117,31 @@ export function ClassForm({
           </div>
           <div className="gm-form-field">
             <label htmlFor="class-location">Địa điểm *</label>
-            <input
-              id="class-location"
-              required
-              maxLength={120}
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-            />
+            <input id="class-location" required maxLength={120} value={location} onChange={(e) => setLocation(e.target.value)} />
           </div>
           <div className="gm-form-field gm-form-wide">
-            <ClassTrainerPicker
-              value={trainerId}
-              name={initial?.trainerName}
-              required
-              onChange={setTrainerId}
-            />
+            <ClassTrainerPicker value={trainerId} name={initial?.trainerName} required onChange={setTrainerId} />
           </div>
           <div className="gm-form-field gm-form-wide">
             <label htmlFor="class-day">Ngày (VN) *</label>
-            <input
-              id="class-day"
-              type="date"
-              required
-              value={day}
-              onChange={(e) => setDay(e.target.value)}
-            />
+            <input id="class-day" type="date" required value={day} onChange={(e) => setDay(e.target.value)} />
           </div>
           <div className="gm-form-field">
             <label htmlFor="class-start">Giờ bắt đầu *</label>
-            <input
-              id="class-start"
-              type="time"
-              step="60"
-              required
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
+            <input id="class-start" type="time" step="60" required value={start} onChange={(e) => setStart(e.target.value)} />
           </div>
           <div className="gm-form-field">
             <label htmlFor="class-end">Giờ kết thúc *</label>
-            <input
-              id="class-end"
-              type="time"
-              step="60"
-              required
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-            />
+            <input id="class-end" type="time" step="60" required value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
         </div>
         {subjectCode === "OTHER" && (
           <p className="gm-form-note" style={{ margin: 0 }}>
-            Kiểm tra lại bộ môn trước khi công bố, đặc biệt với lớp được chuyển
-            từ dữ liệu cũ.
+            Kiểm tra lại bộ môn trước khi công bố, đặc biệt với lớp được chuyển từ dữ liệu cũ.
           </p>
         )}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            flexWrap: "wrap",
-          }}
-        >
-          <button
-            type="button"
-            className="secondary"
-            disabled={previewing}
-            onClick={() => void showPreview()}
-          >
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <button type="button" className="secondary" disabled={previewing} onClick={() => void showPreview()}>
             Xem trước lịch bận
           </button>
           {previewing && (
@@ -246,10 +160,7 @@ export function ClassForm({
                 </p>
               ))
             ) : (
-              <p style={{ margin: "4px 0 0" }}>
-                Chưa phát hiện lịch bận. Kết quả sẽ được kiểm tra lại khi
-                lưu/công bố.
-              </p>
+              <p style={{ margin: "4px 0 0" }}>Chưa phát hiện lịch bận. Kết quả sẽ được kiểm tra lại khi lưu/công bố.</p>
             )}
           </div>
         )}
@@ -261,51 +172,23 @@ export function ClassForm({
       </fieldset>
       {initial?.status === "PUBLISHED" && (
         <label style={{ marginTop: 12 }}>
-          <input
-            type="checkbox"
-            checked={confirmed}
-            disabled={disabled}
-            onChange={(e) => setConfirmed(e.target.checked)}
-          />{" "}
-          Tôi xác nhận thay đổi lớp đang công khai, bao gồm thời gian hiển thị
-          cho mọi người.
+          <input type="checkbox" checked={confirmed} disabled={disabled} onChange={(e) => setConfirmed(e.target.checked)} /> Tôi xác nhận thay đổi lớp đang công
+          khai, bao gồm thời gian hiển thị cho mọi người.
         </label>
       )}
       {busyDraft && (
         <div role="alert" className="gm-form-alert" style={{ marginTop: 12 }}>
-          <p>
-            Khung giờ này đang vướng lịch. Lớp nháp vẫn lưu được nhưng chưa công
-            bố được cho tới khi đổi giờ hoặc đổi huấn luyện viên.
-          </p>
+          <p>Khung giờ này đang vướng lịch. Lớp nháp vẫn lưu được nhưng chưa công bố được cho tới khi đổi giờ hoặc đổi huấn luyện viên.</p>
           <label>
-            <input
-              type="checkbox"
-              checked={acceptBusy}
-              disabled={disabled}
-              onChange={(e) => setAcceptBusy(e.target.checked)}
-            />{" "}
-            Tôi vẫn muốn lưu nháp
+            <input type="checkbox" checked={acceptBusy} disabled={disabled} onChange={(e) => setAcceptBusy(e.target.checked)} /> Tôi vẫn muốn lưu nháp
           </label>
         </div>
       )}
       <div className="jk-dialog-actions">
-        <button
-          type="button"
-          className="secondary"
-          disabled={disabled}
-          onClick={onClose}
-        >
+        <button type="button" className="secondary" disabled={disabled} onClick={onClose}>
           Quay lại
         </button>
-        <button
-          type="submit"
-          disabled={
-            disabled ||
-            !subjects.length ||
-            (initial?.status === "PUBLISHED" && !confirmed) ||
-            (busyDraft && !acceptBusy)
-          }
-        >
+        <button type="submit" disabled={disabled || !subjects.length || (initial?.status === "PUBLISHED" && !confirmed) || (busyDraft && !acceptBusy)}>
           Lưu {initial ? "thay đổi lớp" : "lớp nháp"}
         </button>
       </div>

@@ -13,21 +13,10 @@ import { ReconciliationCasesRepository } from './reconciliation-cases.repository
     MongooseModule.forFeature([
       { name: "PaymentAttempt", schema: PaymentAttemptSchema },
       // US-68 bước 5: case đối soát (AMOUNT_MISMATCH, MISSING_PAY_DATE…).
-      {
-        name: "GatewayReconciliationCase",
-        schema: GatewayReconciliationCaseSchema,
-      },
+      { name: "GatewayReconciliationCase", schema: GatewayReconciliationCaseSchema },
     ]),
   ],
-  providers: [
-    PaymentAttemptsRepository,
-    PaymentInProgressService,
-    ReconciliationCasesRepository,
-  ],
-  exports: [
-    PaymentAttemptsRepository,
-    PaymentInProgressService,
-    ReconciliationCasesRepository,
-  ],
+  providers: [PaymentAttemptsRepository, PaymentInProgressService, ReconciliationCasesRepository],
+  exports: [PaymentAttemptsRepository, PaymentInProgressService, ReconciliationCasesRepository],
 })
 export class PaymentAttemptsDataModule {}

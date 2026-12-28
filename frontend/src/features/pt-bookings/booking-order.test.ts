@@ -4,12 +4,7 @@ import { upcomingFirst } from "./booking-order";
 import type { MyPtBooking } from "./pt-bookings.api";
 
 const booking = (id: string, day: string, status: MyPtBooking["status"]) =>
-  ({
-    id,
-    status,
-    startAt: `${day}T01:00:00.000Z`,
-    endAt: `${day}T02:00:00.000Z`,
-  }) as MyPtBooking;
+  ({ id, status, startAt: `${day}T01:00:00.000Z`, endAt: `${day}T02:00:00.000Z` }) as MyPtBooking;
 
 it("buổi sắp tới lên đầu, các buổi còn lại giữ thứ tự server", () => {
   const list = [
@@ -18,9 +13,5 @@ it("buổi sắp tới lên đầu, các buổi còn lại giữ thứ tự serv
     booking("toi1", "2026-12-25", "BOOKED"),
     booking("toi2", "2026-12-26", "BOOKED"),
   ];
-  expect(
-    upcomingFirst(list, Date.parse("2026-12-23T03:00:00.000Z")).map(
-      (item) => item.id,
-    ),
-  ).toEqual(["toi1", "toi2", "qua", "huy"]);
+  expect(upcomingFirst(list, Date.parse("2026-12-23T03:00:00.000Z")).map((item) => item.id)).toEqual(["toi1", "toi2", "qua", "huy"]);
 });

@@ -14,9 +14,7 @@ export const SUBJECTS = [
   { code: "OTHER", label: "Khác" },
 ] as const;
 export type SubjectCode = (typeof SUBJECTS)[number]["code"];
-export const SUBJECT_CODES: SubjectCode[] = SUBJECTS.map(
-  (subject) => subject.code,
-);
+export const SUBJECT_CODES: SubjectCode[] = SUBJECTS.map((subject) => subject.code);
 
 // Một lớp trả về cho Guest/Member. US-26-F03: chỉ các field này, không phone/email/accountId hay audit.
 export interface PublicSessionResponse {

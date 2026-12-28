@@ -1,7 +1,5 @@
 import { spawn, ChildProcess } from "node:child_process";
-const { stopTree } = require("../../scripts/quality-step.cjs") as {
-  stopTree(child: ChildProcess): void;
-};
+const { stopTree } = require("../../scripts/quality-step.cjs") as { stopTree(child: ChildProcess): void };
 
 describe("EN08 process cleanup for bounded quality steps", () => {
   it("stops an owned command and its descendant so timed-out tests cannot run beside the next gate", async () => {
@@ -11,23 +9,14 @@ describe("EN08 process cleanup for bounded quality steps", () => {
         "-e",
         "const{spawn}=require('node:child_process');const c=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});console.log(c.pid);setInterval(()=>{},1000);",
       ],
-      {
-        stdio: ["ignore", "pipe", "pipe"],
-        windowsHide: true,
-        detached: process.platform !== "win32",
-      },
+      { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" },
     );
     let descendant: number | undefined;
     let stopTimer: ReturnType<typeof setTimeout> | undefined;
-    const exited = new Promise<void>((resolve) =>
-      child.once("exit", () => resolve()),
-    );
+    const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
     try {
       descendant = await new Promise<number>((resolve, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error("EN08_PROCESS_PROBE_START_TIMEOUT")),
-          5000,
-        );
+        const timer = setTimeout(() => reject(new Error("EN08_PROCESS_PROBE_START_TIMEOUT")), 5000);
         child.stdout!.once("data", (chunk) => {
           clearTimeout(timer);
           resolve(Number(String(chunk).trim()));
@@ -42,10 +31,7 @@ describe("EN08 process cleanup for bounded quality steps", () => {
       await Promise.race([
         exited,
         new Promise((_, reject) => {
-          stopTimer = setTimeout(
-            () => reject(new Error("EN08_PROCESS_PROBE_STOP_TIMEOUT")),
-            7000,
-          );
+          stopTimer = setTimeout(() => reject(new Error("EN08_PROCESS_PROBE_STOP_TIMEOUT")), 7000);
         }),
       ]);
       const deadline = Date.now() + 3000;

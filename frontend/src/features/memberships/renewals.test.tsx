@@ -32,24 +32,10 @@ import type { AuthSnapshot, AuthUser } from "../auth/auth.types";
 import { MyMembershipsPage } from "./MyMembershipsPage";
 
 // US-68 (D27): ba lựa chọn cách trả; VNPAY gửi preferredPaymentMethod TRANSFER rồi tạo attempt và chuyển sang cổng.
-const PAYMENT_RADIO = {
-  CASH: "Tiền mặt tại quầy",
-  TRANSFER: "Chuyển khoản ngân hàng",
-  VNPAY: "Chuyển khoản qua VNPAY",
-} as const;
+const PAYMENT_RADIO = { CASH: "Tiền mặt tại quầy", TRANSFER: "Chuyển khoản ngân hàng", VNPAY: "Chuyển khoản qua VNPAY" } as const;
 type PayChoice = keyof typeof PAYMENT_RADIO;
-const userA: AuthUser = {
-  id: "a".repeat(24),
-  fullName: "Hội viên A",
-  phone: "+84901234567",
-  roleCode: "MEMBER",
-};
-const userB: AuthUser = {
-  id: "b".repeat(24),
-  fullName: "Hội viên B",
-  phone: "+84907654321",
-  roleCode: "MEMBER",
-};
+const userA: AuthUser = { id: "a".repeat(24), fullName: "Hội viên A", phone: "+84901234567", roleCode: "MEMBER" };
+const userB: AuthUser = { id: "b".repeat(24), fullName: "Hội viên B", phone: "+84907654321", roleCode: "MEMBER" };
 const asOf = "2026-11-01T03:00:00.000Z";
 
 const sourceSaleId = "5".repeat(24);
@@ -79,10 +65,7 @@ const membership = (extra: Record<string, unknown> = {}) => ({
   renewal: { previousSaleId: sourceSaleId, planVersion: 3 },
   ...extra,
 });
-const quote = (
-  body: Record<string, unknown>,
-  extra: Record<string, unknown> = {},
-) => ({
+const quote = (body: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
   previousSaleId: body.previousSaleId,
   sourceEndDate: "2026-11-30",
   amountDue: "300000",
@@ -118,13 +101,7 @@ const page = (items: unknown[], memberLinked = true) => ({
   asOf,
 });
 
-type Call = {
-  path: string;
-  route: string;
-  method: string;
-  body?: Record<string, unknown>;
-  headers: Headers;
-};
+type Call = { path: string; route: string; method: string; body?: Record<string, unknown>; headers: Headers };
 type Handler = (call: Call) => unknown;
 
 // ---------- Server giả ở tầng apiClient ----------
@@ -134,10 +111,7 @@ let calls: Call[];
 let handlers: Record<string, Handler>;
 let memberships: unknown[];
 
-async function fakeServer(
-  path: string,
-  init: RequestInit | AbortSignal = {},
-): Promise<unknown> {
+async function fakeServer(path: string, init: RequestInit | AbortSignal = {}): Promise<unknown> {
   const options = init instanceof AbortSignal ? {} : init;
   const route = path.split("?")[0].replace(/[a-f0-9]{24}/g, ":id");
   const call: Call = {
@@ -149,15 +123,11 @@ async function fakeServer(
   };
   calls.push(call);
   const handler = handlers[`${call.method} ${route}`];
-  if (!handler)
-    throw new Error(
-      `Đường dẫn không có trong hợp đồng US-19: ${call.method} ${path}`,
-    );
+  if (!handler) throw new Error(`Đường dẫn không có trong hợp đồng US-19: ${call.method} ${path}`);
   return handler(call);
 }
 
-const apiError = (status: number, errorCode: string, message = "Lỗi") =>
-  new ApiError(message, status, "req-1", undefined, undefined, errorCode);
+const apiError = (status: number, errorCode: string, message = "Lỗi") => new ApiError(message, status, "req-1", undefined, undefined, errorCode);
 const networkError = () => new ApiError("Không kết nối được máy chủ.");
 
 beforeEach(() => {
@@ -200,8 +170,7 @@ const renderPage = () =>
       <MyMembershipsPage />
     </MemoryRouter>,
   );
-const callsTo = (method: string, route: string) =>
-  calls.filter((call) => call.method === method && call.route === route);
+const callsTo = (method: string, route: string) => calls.filter((call) => call.method === method && call.route === route);
 const switchAccount = (user: AuthUser) =>
   act(() => {
     snapshot = { status: "authenticated", user };
@@ -209,28 +178,18 @@ const switchAccount = (user: AuthUser) =>
   });
 
 // Mở vùng gia hạn từ thẻ gói, chọn cách trả và bấm Xem trước.
-async function openAndPreview(
-  user: ReturnType<typeof userEvent.setup>,
-  method: PayChoice = "CASH",
-) {
+async function openAndPreview(user: ReturnType<typeof userEvent.setup>, method: PayChoice = "CASH") {
   const card = await screen.findByRole("article", { name: planName });
   await user.click(within(card).getByRole("button", { name: "Gia hạn" }));
   const panel = await screen.findByRole("region", { name: "Gia hạn gói" });
-  await user.click(
-    within(panel).getByRole("radio", { name: PAYMENT_RADIO[method] }),
-  );
+  await user.click(within(panel).getByRole("radio", { name: PAYMENT_RADIO[method] }));
   await user.click(within(panel).getByRole("button", { name: "Xem trước" }));
   return panel;
 }
 
-async function previewThenConfirm(
-  user: ReturnType<typeof userEvent.setup>,
-  method: PayChoice = "CASH",
-) {
+async function previewThenConfirm(user: ReturnType<typeof userEvent.setup>, method: PayChoice = "CASH") {
   const panel = await openAndPreview(user, method);
-  await user.click(
-    await within(panel).findByRole("button", { name: "Xác nhận gia hạn" }),
-  );
+  await user.click(await within(panel).findByRole("button", { name: "Xác nhận gia hạn" }));
   return panel;
 }
 
@@ -268,34 +227,21 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     expect(within(panel).getByText(/01\/12\/2026/)).toBeDefined();
     expect(within(panel).getByText(/30\/12\/2026/)).toBeDefined();
     const [sent] = callsTo("POST", "/me/service-renewals/preview");
-    expect(sent.body).toEqual({
-      previousSaleId: sourceSaleId,
-      planVersion: 3,
-      preferredPaymentMethod: "CASH",
-    });
+    expect(sent.body).toEqual({ previousSaleId: sourceSaleId, planVersion: 3, preferredPaymentMethod: "CASH" });
     expect(callsTo("POST", "/me/service-renewals")).toHaveLength(0);
   });
 
-  it.each(["CASH", "TRANSFER"] as const)(
-    "US-19-TC08: chọn %s rồi Xác nhận gia hạn gửi POST có Idempotency-Key và cùng body",
-    async (method) => {
-      const user = userEvent.setup();
-      renderPage();
-      await previewThenConfirm(user, method);
+  it.each(["CASH", "TRANSFER"] as const)("US-19-TC08: chọn %s rồi Xác nhận gia hạn gửi POST có Idempotency-Key và cùng body", async (method) => {
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user, method);
 
-      await screen.findByRole("region", { name: "Kết quả gia hạn" });
-      const [created] = callsTo("POST", "/me/service-renewals");
-      expect(created.body).toEqual({
-        previousSaleId: sourceSaleId,
-        planVersion: 3,
-        preferredPaymentMethod: method,
-      });
-      expect(created.headers.get("Idempotency-Key")).toBeTruthy();
-      expect(calls.some((call) => call.path.includes("confirm-payment"))).toBe(
-        false,
-      );
-    },
-  );
+    await screen.findByRole("region", { name: "Kết quả gia hạn" });
+    const [created] = callsTo("POST", "/me/service-renewals");
+    expect(created.body).toEqual({ previousSaleId: sourceSaleId, planVersion: 3, preferredPaymentMethod: method });
+    expect(created.headers.get("Idempotency-Key")).toBeTruthy();
+    expect(calls.some((call) => call.path.includes("confirm-payment"))).toBe(false);
+  });
 
   // ---------------- TC12: chưa thu thì không hứa quyền mới ----------------
   it('US-19-TC12: kết quả PENDING ghi "Chờ xác nhận thu" và mã giao dịch, không hiện ngày hết hạn mới như quyền đã cấp', async () => {
@@ -303,20 +249,12 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     renderPage();
     await previewThenConfirm(user);
 
-    const result = await screen.findByRole("region", {
-      name: "Kết quả gia hạn",
-    });
+    const result = await screen.findByRole("region", { name: "Kết quả gia hạn" });
     expect(within(result).getByText(/Chờ xác nhận thu/)).toBeDefined();
     expect(within(result).getByText(new RegExp(code))).toBeDefined();
     expect(within(result).queryByText(/30\/12\/2026/)).toBeNull();
-    expect(
-      within(result).queryByText(/đã kích hoạt|đã gia hạn thành công/i),
-    ).toBeNull();
-    await waitFor(() =>
-      expect(
-        callsTo("GET", "/me/transactions/:id/payment-instructions"),
-      ).toHaveLength(1),
-    );
+    expect(within(result).queryByText(/đã kích hoạt|đã gia hạn thành công/i)).toBeNull();
+    await waitFor(() => expect(callsTo("GET", "/me/transactions/:id/payment-instructions")).toHaveLength(1));
   });
 
   // US-68 bước 9: hướng dẫn thanh toán của yêu cầu gia hạn có vnpayAvailable → nút VNPAY (VnpayPayButton).
@@ -332,14 +270,8 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     const user = userEvent.setup();
     renderPage();
     await previewThenConfirm(user);
-    const result = await screen.findByRole("region", {
-      name: "Kết quả gia hạn",
-    });
-    expect(
-      await within(result).findByRole("button", {
-        name: "Thanh toán qua VNPAY",
-      }),
-    ).toBeDefined();
+    const result = await screen.findByRole("region", { name: "Kết quả gia hạn" });
+    expect(await within(result).findByRole("button", { name: "Thanh toán qua VNPAY" })).toBeDefined();
   });
 
   it("US-68-TC05 (UI): gia hạn PENDING, vnpayAvailable=false → không có nút VNPAY", async () => {
@@ -353,76 +285,44 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     const user = userEvent.setup();
     renderPage();
     await previewThenConfirm(user);
-    const result = await screen.findByRole("region", {
-      name: "Kết quả gia hạn",
-    });
-    expect(
-      await within(result).findByText(/Thanh toán tiền mặt tại quầy lễ tân/),
-    ).toBeDefined();
-    expect(
-      within(result).queryByRole("button", { name: "Thanh toán qua VNPAY" }),
-    ).toBeNull();
+    const result = await screen.findByRole("region", { name: "Kết quả gia hạn" });
+    expect(await within(result).findByText(/Thanh toán tiền mặt tại quầy lễ tân/)).toBeDefined();
+    expect(within(result).queryByRole("button", { name: "Thanh toán qua VNPAY" })).toBeNull();
   });
 
   it("US-19-TC12: sau khi tạo PENDING thì tải lại danh sách giao dịch (/me/service-sales) để thấy yêu cầu chờ", async () => {
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() =>
-      expect(callsTo("GET", "/me/service-sales").length).toBeGreaterThan(0),
-    );
+    await waitFor(() => expect(callsTo("GET", "/me/service-sales").length).toBeGreaterThan(0));
     const before = callsTo("GET", "/me/service-sales").length;
     await previewThenConfirm(user);
     await screen.findByRole("region", { name: "Kết quả gia hạn" });
-    await waitFor(() =>
-      expect(callsTo("GET", "/me/service-sales").length).toBeGreaterThan(
-        before,
-      ),
-    );
+    await waitFor(() => expect(callsTo("GET", "/me/service-sales").length).toBeGreaterThan(before));
   });
 
   it('US-19-TC08: gói 0đ → kết quả "hoàn tất", không gọi hướng dẫn thanh toán, tải lại danh sách gói để thấy kỳ mới', async () => {
-    handlers["POST /me/service-renewals/preview"] = (call) =>
-      quote(call.body!, { amountDue: "0" });
-    handlers["POST /me/service-renewals"] = () =>
-      pendingResult({
-        transactionStatus: "SETTLED",
-        amountDue: "0",
-        membershipId: "4".repeat(24),
-      });
+    handlers["POST /me/service-renewals/preview"] = (call) => quote(call.body!, { amountDue: "0" });
+    handlers["POST /me/service-renewals"] = () => pendingResult({ transactionStatus: "SETTLED", amountDue: "0", membershipId: "4".repeat(24) });
     const user = userEvent.setup();
     renderPage();
-    await waitFor(() =>
-      expect(callsTo("GET", "/me/memberships").length).toBeGreaterThan(0),
-    );
+    await waitFor(() => expect(callsTo("GET", "/me/memberships").length).toBeGreaterThan(0));
     const before = callsTo("GET", "/me/memberships").length;
     await previewThenConfirm(user);
 
-    const result = await screen.findByRole("region", {
-      name: "Kết quả gia hạn",
-    });
+    const result = await screen.findByRole("region", { name: "Kết quả gia hạn" });
     expect(within(result).getByText(/hoàn tất/i)).toBeDefined();
-    await waitFor(() =>
-      expect(callsTo("GET", "/me/memberships").length).toBeGreaterThan(before),
-    );
-    expect(
-      callsTo("GET", "/me/transactions/:id/payment-instructions"),
-    ).toHaveLength(0);
+    await waitFor(() => expect(callsTo("GET", "/me/memberships").length).toBeGreaterThan(before));
+    expect(callsTo("GET", "/me/transactions/:id/payment-instructions")).toHaveLength(0);
   });
 
   // ---------------- TC03: không đủ điều kiện thì báo lý do ----------------
   it("US-19-TC03: preview canProceed=false PENDING_SALE_EXISTS → báo đang có yêu cầu chờ, không có nút Xác nhận gia hạn", async () => {
-    handlers["POST /me/service-renewals/preview"] = (call) =>
-      quote(call.body!, {
-        canProceed: false,
-        blockingCode: "PENDING_SALE_EXISTS",
-      });
+    handlers["POST /me/service-renewals/preview"] = (call) => quote(call.body!, { canProceed: false, blockingCode: "PENDING_SALE_EXISTS" });
     const user = userEvent.setup();
     renderPage();
     const panel = await openAndPreview(user);
     expect(await within(panel).findByText(/yêu cầu.*chờ/i)).toBeDefined();
-    expect(
-      within(panel).queryByRole("button", { name: "Xác nhận gia hạn" }),
-    ).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Xác nhận gia hạn" })).toBeNull();
   });
 
   it("US-19-TC03: preview 409 PLAN_NOT_AVAILABLE → báo gói ngừng bán, không có nút Xác nhận gia hạn", async () => {
@@ -433,9 +333,7 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     renderPage();
     await openAndPreview(user);
     expect(await screen.findByText(/ngừng bán/i)).toBeDefined();
-    expect(
-      screen.queryByRole("button", { name: "Xác nhận gia hạn" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận gia hạn" })).toBeNull();
   });
 
   // ---------------- TC12: nguồn cũ → tải lại có xác nhận, không tự tạo ----------------
@@ -454,11 +352,7 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
       expect(callsTo("POST", "/me/service-renewals")).toHaveLength(1);
       const before = callsTo("GET", "/me/memberships").length;
       await user.click(screen.getByRole("button", { name: "Tải lại" }));
-      await waitFor(() =>
-        expect(callsTo("GET", "/me/memberships").length).toBeGreaterThan(
-          before,
-        ),
-      );
+      await waitFor(() => expect(callsTo("GET", "/me/memberships").length).toBeGreaterThan(before));
       expect(callsTo("POST", "/me/service-renewals")).toHaveLength(1);
     },
   );
@@ -470,46 +364,34 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     const user = userEvent.setup();
     renderPage();
     await openAndPreview(user);
-    expect((await screen.findByRole("alert")).textContent).toMatch(
-      /đã thay đổi/,
-    );
+    expect((await screen.findByRole("alert")).textContent).toMatch(/đã thay đổi/);
     expect(screen.getByRole("button", { name: "Tải lại" })).toBeDefined();
-    expect(
-      screen.queryByRole("button", { name: "Xác nhận gia hạn" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận gia hạn" })).toBeNull();
   });
 
   // ---------------- TC12: lỗi mạng giữ key ----------------
   it.each([
     ["mất mạng", networkError],
-    [
-      "503",
-      () => apiError(503, "SERVICE_UNAVAILABLE", "Tạm thời không khả dụng"),
-    ],
-  ] as const)(
-    'US-19-TC12: tạo bị %s → báo lỗi + "Thử lại" gửi lại CÙNG Idempotency-Key',
-    async (_case, makeError) => {
-      let attempt = 0;
-      handlers["POST /me/service-renewals"] = () => {
-        attempt += 1;
-        if (attempt === 1) throw makeError();
-        return pendingResult();
-      };
-      const user = userEvent.setup();
-      renderPage();
-      await previewThenConfirm(user);
+    ["503", () => apiError(503, "SERVICE_UNAVAILABLE", "Tạm thời không khả dụng")],
+  ] as const)('US-19-TC12: tạo bị %s → báo lỗi + "Thử lại" gửi lại CÙNG Idempotency-Key', async (_case, makeError) => {
+    let attempt = 0;
+    handlers["POST /me/service-renewals"] = () => {
+      attempt += 1;
+      if (attempt === 1) throw makeError();
+      return pendingResult();
+    };
+    const user = userEvent.setup();
+    renderPage();
+    await previewThenConfirm(user);
 
-      await screen.findByRole("alert");
-      await user.click(screen.getByRole("button", { name: "Thử lại" }));
-      await screen.findByRole("region", { name: "Kết quả gia hạn" });
-      const sent = callsTo("POST", "/me/service-renewals");
-      expect(sent).toHaveLength(2);
-      expect(sent[1].headers.get("Idempotency-Key")).toBe(
-        sent[0].headers.get("Idempotency-Key"),
-      );
-      expect(sent[1].body).toEqual(sent[0].body);
-    },
-  );
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await screen.findByRole("region", { name: "Kết quả gia hạn" });
+    const sent = callsTo("POST", "/me/service-renewals");
+    expect(sent).toHaveLength(2);
+    expect(sent[1].headers.get("Idempotency-Key")).toBe(sent[0].headers.get("Idempotency-Key"));
+    expect(sent[1].body).toEqual(sent[0].body);
+  });
 
   it("US-19-TC12: lỗi mạng rồi đổi cách trả, xem trước lại và xác nhận → dùng Idempotency-Key mới", async () => {
     let attempt = 0;
@@ -523,20 +405,14 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     const panel = await previewThenConfirm(user, "CASH");
     await screen.findByRole("alert");
 
-    await user.click(
-      within(panel).getByRole("radio", { name: PAYMENT_RADIO.TRANSFER }),
-    );
+    await user.click(within(panel).getByRole("radio", { name: PAYMENT_RADIO.TRANSFER }));
     await user.click(within(panel).getByRole("button", { name: "Xem trước" }));
-    await user.click(
-      await within(panel).findByRole("button", { name: "Xác nhận gia hạn" }),
-    );
+    await user.click(await within(panel).findByRole("button", { name: "Xác nhận gia hạn" }));
     await screen.findByRole("region", { name: "Kết quả gia hạn" });
     const sent = callsTo("POST", "/me/service-renewals");
     expect(sent).toHaveLength(2);
     expect(sent[1].body!.preferredPaymentMethod).toBe("TRANSFER");
-    expect(sent[1].headers.get("Idempotency-Key")).not.toBe(
-      sent[0].headers.get("Idempotency-Key"),
-    );
+    expect(sent[1].headers.get("Idempotency-Key")).not.toBe(sent[0].headers.get("Idempotency-Key"));
   });
 
   it("US-19-TC12: xem trước bị lỗi mạng → báo lỗi, không hiện giá 0/miễn phí, không có nút Xác nhận gia hạn", async () => {
@@ -549,9 +425,7 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     await screen.findByRole("alert");
     expect(within(panel).queryByText(/miễn phí/i)).toBeNull();
     expect(within(panel).queryByText(/(^|\s)0\s*(đ|₫|VND)/)).toBeNull();
-    expect(
-      within(panel).queryByRole("button", { name: "Xác nhận gia hạn" }),
-    ).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Xác nhận gia hạn" })).toBeNull();
   });
 
   // ---------------- TC12: đổi account xóa dữ liệu cũ ----------------
@@ -563,9 +437,7 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
 
     handlers["GET /me/memberships"] = () => page([]);
     switchAccount(userB);
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Gia hạn gói" })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Gia hạn gói" })).toBeNull());
     expect(screen.queryByText(/300\.000/)).toBeNull();
     expect(screen.queryByRole("article", { name: planName })).toBeNull();
   });
@@ -585,12 +457,8 @@ describe("US-19 bước 4: gia hạn dưới React StrictMode", () => {
     );
     const panel = await openAndPreview(user);
     expect(await within(panel).findByText(/300\.000/)).toBeDefined();
-    await user.click(
-      await within(panel).findByRole("button", { name: "Xác nhận gia hạn" }),
-    );
-    const result = await screen.findByRole("region", {
-      name: "Kết quả gia hạn",
-    });
+    await user.click(await within(panel).findByRole("button", { name: "Xác nhận gia hạn" }));
+    const result = await screen.findByRole("region", { name: "Kết quả gia hạn" });
     expect(within(result).getByText(/Chờ xác nhận thu/)).toBeDefined();
     expect(callsTo("POST", "/me/service-renewals")).toHaveLength(1);
   });
@@ -600,10 +468,8 @@ describe("US-19 bước 4: gia hạn dưới React StrictMode", () => {
 // Hợp đồng: radio thứ ba; xác nhận → tạo giao dịch với preferredPaymentMethod TRANSFER → GET payment-instructions
 // → nếu vnpayAvailable thì POST /me/transactions/:id/vnpay-attempts {version} + Idempotency-Key UUID v4 → window.location.assign(paymentUrl).
 describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
-  const paymentUrl =
-    "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc&vnp_SecureHash=xyz";
-  const UUID_V4 =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const paymentUrl = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=abc&vnp_SecureHash=xyz";
+  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const realLocation = window.location;
   let assign: ReturnType<typeof vi.fn>;
   beforeEach(() => {
@@ -617,10 +483,7 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
         return typeof value === "function" ? value.bind(realLocation) : value;
       },
     });
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: proxy,
-    });
+    Object.defineProperty(window, "location", { configurable: true, value: proxy });
     handlers["GET /me/transactions/:id/payment-instructions"] = () => ({
       transactionCode: code,
       amountDue: "300000",
@@ -628,17 +491,10 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
       vnpayAvailable: true,
       transactionVersion: 2,
     });
-    handlers["POST /me/transactions/:id/vnpay-attempts"] = () => ({
-      attemptId: "9".repeat(24),
-      paymentUrl,
-      expiresAt: "2026-11-01T03:15:00.000Z",
-    });
+    handlers["POST /me/transactions/:id/vnpay-attempts"] = () => ({ attemptId: "9".repeat(24), paymentUrl, expiresAt: "2026-11-01T03:15:00.000Z" });
   });
   afterEach(() => {
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: realLocation,
-    });
+    Object.defineProperty(window, "location", { configurable: true, value: realLocation });
   });
   const routeOrder = () => calls.map((call) => `${call.method} ${call.route}`);
 
@@ -648,8 +504,7 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
     const card = await screen.findByRole("article", { name: planName });
     await user.click(within(card).getByRole("button", { name: "Gia hạn" }));
     const scope = await screen.findByRole("region", { name: "Gia hạn gói" });
-    for (const name of Object.values(PAYMENT_RADIO))
-      expect(within(scope).getByRole("radio", { name })).toBeDefined();
+    for (const name of Object.values(PAYMENT_RADIO)) expect(within(scope).getByRole("radio", { name })).toBeDefined();
     void user;
   });
 
@@ -662,18 +517,12 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
     expect(created).toHaveLength(1);
     expect(created[0].body!.preferredPaymentMethod).toBe("TRANSFER");
     const [attempt] = callsTo("POST", "/me/transactions/:id/vnpay-attempts");
-    expect(attempt.path).toBe(
-      `/me/transactions/${transactionId}/vnpay-attempts`,
-    );
+    expect(attempt.path).toBe(`/me/transactions/${transactionId}/vnpay-attempts`);
     expect(attempt.body).toEqual({ version: 2 });
     expect(attempt.headers.get("Idempotency-Key")).toMatch(UUID_V4);
     const order = routeOrder();
-    expect(order.indexOf("POST /me/service-renewals")).toBeLessThan(
-      order.indexOf("GET /me/transactions/:id/payment-instructions"),
-    );
-    expect(
-      order.indexOf("GET /me/transactions/:id/payment-instructions"),
-    ).toBeLessThan(order.indexOf("POST /me/transactions/:id/vnpay-attempts"));
+    expect(order.indexOf("POST /me/service-renewals")).toBeLessThan(order.indexOf("GET /me/transactions/:id/payment-instructions"));
+    expect(order.indexOf("GET /me/transactions/:id/payment-instructions")).toBeLessThan(order.indexOf("POST /me/transactions/:id/vnpay-attempts"));
   });
 
   it('US-68-TC05 (UI, D27): vnpayAvailable=false → báo "VNPAY hiện không khả dụng", không tạo attempt, giao dịch vẫn được tạo', async () => {
@@ -689,9 +538,7 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
     await previewThenConfirm(user, "VNPAY");
     expect(await screen.findByText(/VNPAY hiện không khả dụng/)).toBeDefined();
     expect(callsTo("POST", "/me/service-renewals")).toHaveLength(1);
-    expect(callsTo("POST", "/me/transactions/:id/vnpay-attempts")).toHaveLength(
-      0,
-    );
+    expect(callsTo("POST", "/me/transactions/:id/vnpay-attempts")).toHaveLength(0);
     expect(document.body.textContent).toContain(code);
     expect(assign).not.toHaveBeenCalled();
   });
@@ -703,9 +550,7 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
     const user = userEvent.setup();
     renderPage();
     await previewThenConfirm(user, "VNPAY");
-    expect(
-      await screen.findByText(/đang có một lần thanh toán VNPAY chờ kết quả/),
-    ).toBeDefined();
+    expect(await screen.findByText(/đang có một lần thanh toán VNPAY chờ kết quả/)).toBeDefined();
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -716,11 +561,7 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
         first = false;
         throw networkError();
       }
-      return {
-        attemptId: "9".repeat(24),
-        paymentUrl,
-        expiresAt: "2026-11-01T03:15:00.000Z",
-      };
+      return { attemptId: "9".repeat(24), paymentUrl, expiresAt: "2026-11-01T03:15:00.000Z" };
     };
     const user = userEvent.setup();
     renderPage();
@@ -729,9 +570,7 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
     expect(assign).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Thử lại" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(paymentUrl));
-    const keys = callsTo("POST", "/me/transactions/:id/vnpay-attempts").map(
-      (call) => call.headers.get("Idempotency-Key"),
-    );
+    const keys = callsTo("POST", "/me/transactions/:id/vnpay-attempts").map((call) => call.headers.get("Idempotency-Key"));
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
     expect(callsTo("POST", "/me/service-renewals")).toHaveLength(1);

@@ -91,16 +91,8 @@ export interface AttendanceEvent {
   actorId: string | null;
   occurredAt: string | null;
   reason: string | null;
-  before: {
-    checkInAt: string | null;
-    checkOutAt: string | null;
-    version: number | null;
-  } | null;
-  after: {
-    checkInAt: string | null;
-    checkOutAt: string | null;
-    version: number | null;
-  } | null;
+  before: { checkInAt: string | null; checkOutAt: string | null; version: number | null } | null;
+  after: { checkInAt: string | null; checkOutAt: string | null; version: number | null } | null;
 }
 export interface AttendanceSource {
   asOf: string;
@@ -118,11 +110,7 @@ export interface BookingSource {
   completionRevision: number;
   memberId: string;
   version: number;
-  quotaSource: {
-    membershipId: string;
-    sessionsUsed: number | null;
-    sessionsQuota: number | null;
-  };
+  quotaSource: { membershipId: string; sessionsUsed: number | null; sessionsQuota: number | null };
   events: {
     action: string;
     actorId: string;
@@ -152,43 +140,17 @@ function safeId(id: string): string {
   return id;
 }
 export const trainerActivityApi = {
-  list: (filter: ActivityFilter, signal?: AbortSignal) =>
-    apiClient.request<ActivityList>(
-      `/admin/trainers/activity?${params({ ...filter })}`,
-      { signal },
-    ),
-  detail: (
-    id: string,
-    range: ActivityRange,
-    shiftPage: number,
-    bookingPage: number,
-    signal?: AbortSignal,
-  ) =>
-    apiClient.request<ActivityDetail>(
-      `/admin/trainers/${safeId(id)}/activity?${params({ ...range, shiftPage, bookingPage })}`,
-      { signal },
-    ),
-  attendance: (id: string, signal?: AbortSignal) =>
-    apiClient.request<AttendanceSource>(
-      `/work-shifts/${safeId(id)}/attendance`,
-      { signal },
-    ),
-  booking: (id: string, signal?: AbortSignal) =>
-    apiClient.request<BookingSource>(`/admin/pt-bookings/${safeId(id)}`, {
-      signal,
-    }),
+  list: (filter: ActivityFilter, signal?: AbortSignal) => apiClient.request<ActivityList>(`/admin/trainers/activity?${params({ ...filter })}`, { signal }),
+  detail: (id: string, range: ActivityRange, shiftPage: number, bookingPage: number, signal?: AbortSignal) =>
+    apiClient.request<ActivityDetail>(`/admin/trainers/${safeId(id)}/activity?${params({ ...range, shiftPage, bookingPage })}`, { signal }),
+  attendance: (id: string, signal?: AbortSignal) => apiClient.request<AttendanceSource>(`/work-shifts/${safeId(id)}/attendance`, { signal }),
+  booking: (id: string, signal?: AbortSignal) => apiClient.request<BookingSource>(`/admin/pt-bookings/${safeId(id)}`, { signal }),
   correct(id: string, command: BookingCorrection) {
     return apiClient.request(`/admin/pt-bookings/${safeId(id)}/corrections`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": command.key,
-      },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": command.key },
       body: JSON.stringify(command.body),
     });
   },
-  lookupCorrection: (key: string) =>
-    apiClient.request(
-      `/operations/PT_BOOKING_CORRECT/${encodeURIComponent(key)}`,
-    ),
+  lookupCorrection: (key: string) => apiClient.request(`/operations/PT_BOOKING_CORRECT/${encodeURIComponent(key)}`),
 };

@@ -37,8 +37,7 @@ export interface CartInventoryRow {
 // ---------- Dữ liệu trả về (API) ----------
 
 // US-40-F05: lý do một dòng bị chặn.
-export type CartLineReason =
-  "PRODUCT_UNAVAILABLE" | "INVENTORY_UNAVAILABLE" | "INSUFFICIENT_STOCK";
+export type CartLineReason = "PRODUCT_UNAVAILABLE" | "INVENTORY_UNAVAILABLE" | "INSUFFICIENT_STOCK";
 export type CartLineState = "OK" | "BLOCKED";
 // US-40-F04: OK = tính được tổng; UNAVAILABLE = có dòng thiếu sản phẩm/giá; OVER_LIMIT = vượt trần tiền.
 export type CartTotalsState = "OK" | "UNAVAILABLE" | "OVER_LIMIT";

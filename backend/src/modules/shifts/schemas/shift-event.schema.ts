@@ -54,12 +54,6 @@ export const ShiftEventSchema = new Schema<ShiftEvent>(
 );
 
 // US-24-TC10: cùng request_key chỉ có một audit.
-ShiftEventSchema.index(
-  { request_key: 1 },
-  { unique: true, name: "shift_events_request_key_unique" },
-);
+ShiftEventSchema.index({ request_key: 1 }, { unique: true, name: "shift_events_request_key_unique" });
 // Xem lịch sử một ca theo thời gian.
-ShiftEventSchema.index(
-  { shift_id: 1, occurred_at: 1 },
-  { name: "shift_events_shift_time" },
-);
+ShiftEventSchema.index({ shift_id: 1, occurred_at: 1 }, { name: "shift_events_shift_time" });

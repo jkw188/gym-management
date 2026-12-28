@@ -16,11 +16,7 @@ export interface TrainerProfile {
 }
 
 // Trạng thái ca còn hiệu lực, dùng để kiểm chồng ca; CANCELLED không chặn (US-24-F03).
-const BLOCKING_STATUSES: ShiftStatus[] = [
-  "SCHEDULED",
-  "CONFIRMED",
-  "COMPLETED",
-];
+const BLOCKING_STATUSES: ShiftStatus[] = ["SCHEDULED", "CONFIRMED", "COMPLETED"];
 
 export interface NewShiftEvent {
   shiftId: Types.ObjectId;
@@ -58,51 +54,22 @@ export class ShiftsRepository {
   ) {}
 
   // Lookup owner từ account_id của principal (US-24-F01).
-  findTrainerByAccount(
-    accountId: Types.ObjectId,
-    session?: ClientSession,
-  ): Promise<TrainerProfile | null> {
-    return this.connection
-      .db!.collection<TrainerProfile>("trainers")
-      .findOne({ account_id: accountId }, { session });
+  findTrainerByAccount(accountId: Types.ObjectId, session?: ClientSession): Promise<TrainerProfile | null> {
+    return this.connection.db!.collection<TrainerProfile>("trainers").findOne({ account_id: accountId }, { session });
   }
 
   // US-23-F04: recheck account inside the guarded writer transaction, beyond the HTTP guard.
-  async isEligibleAccount(
-    accountId: Types.ObjectId,
-    session: ClientSession,
-  ): Promise<boolean> {
-    const account = await this.connection
-      .db!.collection("accounts")
-      .findOne(
-        { _id: accountId, status: "ACTIVE" },
-        { session, projection: { role_id: 1 } },
-      );
+  async isEligibleAccount(accountId: Types.ObjectId, session: ClientSession): Promise<boolean> {
+    const account = await this.connection.db!.collection("accounts").findOne({ _id: accountId, status: "ACTIVE" }, { session, projection: { role_id: 1 } });
     if (!account) return false;
-    return (
-      (await this.connection
-        .db!.collection("roles")
-        .findOne(
-          { _id: account.role_id, code: "TRAINER" },
-          { session, projection: { _id: 1 } },
-        )) !== null
-    );
+    return (await this.connection.db!.collection("roles").findOne({ _id: account.role_id, code: "TRAINER" }, { session, projection: { _id: 1 } })) !== null;
   }
 
   // US-27-F02: ca của một PT có trạng thái do service truyền vào, bắt đầu trong [from, to), sắp giờ bắt đầu rồi _id.
   // Ca không qua nửa đêm Việt Nam (US-24) nên luôn nằm gọn trong một ngày.
-  findShiftsByStatus(
-    trainerId: Types.ObjectId,
-    status: ShiftStatus,
-    from: Date,
-    to: Date,
-  ): Promise<WorkShift[]> {
+  findShiftsByStatus(trainerId: Types.ObjectId, status: ShiftStatus, from: Date, to: Date): Promise<WorkShift[]> {
     return this.shifts
-      .find({
-        trainer_id: trainerId,
-        status,
-        start_at: { $gte: from, $lt: to },
-      })
+      .find({ trainer_id: trainerId, status, start_at: { $gte: from, $lt: to } })
       .sort({ start_at: 1, _id: 1 })
       .maxTimeMS(5000)
       .lean()
@@ -110,11 +77,7 @@ export class ShiftsRepository {
   }
 
   // Chỉ tìm trong ca của chính PT: ca của PT khác coi như không tồn tại (404).
-  findOwnShift(
-    shiftId: Types.ObjectId,
-    trainerId: Types.ObjectId,
-    session?: ClientSession,
-  ): Promise<WorkShift | null> {
+  findOwnShift(shiftId: Types.ObjectId, trainerId: Types.ObjectId, session?: ClientSession): Promise<WorkShift | null> {
     return this.shifts
       .findOne({ _id: shiftId, trainer_id: trainerId })
       .session(session ?? null)
@@ -124,12 +87,7 @@ export class ShiftsRepository {
 
   // US-24-TC05, US-24-TC06: có ca còn hiệu lực nào của cùng PT giao [startAt, endAt) không; loại chính id đang sửa.
   // Giao nhau khi ca.start < endAt và startAt < ca.end; hai ca liền nhau không tính.
-  async hasOverlap(
-    trainerId: Types.ObjectId,
-    interval: ValidDraft,
-    excludeId: Types.ObjectId | null,
-    session: ClientSession,
-  ): Promise<boolean> {
+  async hasOverlap(trainerId: Types.ObjectId, interval: ValidDraft, excludeId: Types.ObjectId | null, session: ClientSession): Promise<boolean> {
     const filter: Record<string, unknown> = {
       trainer_id: trainerId,
       status: { $in: BLOCKING_STATUSES },
@@ -141,37 +99,19 @@ export class ShiftsRepository {
   }
 
   // US-24-TC07: ca nháp có lịch đặt BOOKED tham chiếu là dữ liệu bất thường. pt_bookings thuộc US-28; ở đây chỉ đếm.
-  async hasBookedReferences(
-    shiftId: Types.ObjectId,
-    session: ClientSession,
-  ): Promise<boolean> {
+  async hasBookedReferences(shiftId: Types.ObjectId, session: ClientSession): Promise<boolean> {
     return (await this.countBookedReferences(shiftId, session)) > 0;
   }
 
   // Ca này đã có chấm công chưa.
-  async hasAttendance(
-    shiftId: Types.ObjectId,
-    session: ClientSession,
-  ): Promise<boolean> {
-    return (
-      (await this.connection
-        .db!.collection("trainer_attendance")
-        .findOne(
-          { shift_id: shiftId },
-          { session, projection: { _id: 1 } },
-        )) !== null
-    );
+  async hasAttendance(shiftId: Types.ObjectId, session: ClientSession): Promise<boolean> {
+    return (await this.connection.db!.collection("trainer_attendance").findOne({ shift_id: shiftId }, { session, projection: { _id: 1 } })) !== null;
   }
 
   // US-25-TC05: đếm MỌI booking BOOKED tham chiếu ca, không lọc theo giờ (booking giờ bất thường vẫn chặn hủy).
   // Không truyền session khi GET chi tiết ca (chỉ là ảnh chụp cho UI).
-  countBookedReferences(
-    shiftId: Types.ObjectId,
-    session?: ClientSession,
-  ): Promise<number> {
-    return this.connection
-      .db!.collection("pt_bookings")
-      .countDocuments({ shift_id: shiftId, status: "BOOKED" }, { session });
+  countBookedReferences(shiftId: Types.ObjectId, session?: ClientSession): Promise<number> {
+    return this.connection.db!.collection("pt_bookings").countDocuments({ shift_id: shiftId, status: "BOOKED" }, { session });
   }
 
   // US-25-TC01, US-25-TC10: CAS – chỉ ghi khi ca vẫn SCHEDULED và đúng version đã đọc; null nếu đã có người ghi trước.
@@ -186,15 +126,7 @@ export class ShiftsRepository {
     return this.shifts
       .findOneAndUpdate(
         { _id: shiftId, status: "SCHEDULED", version: expectedVersion },
-        {
-          $set: {
-            status: "CONFIRMED",
-            version: change.version,
-            confirmed_at: change.confirmedAt,
-            updated_at: change.updatedAt,
-            updated_by: actorId,
-          },
-        },
+        { $set: { status: "CONFIRMED", version: change.version, confirmed_at: change.confirmedAt, updated_at: change.updatedAt, updated_by: actorId } },
         { session, returnDocument: "after", timestamps: false },
       )
       .lean()
@@ -212,11 +144,7 @@ export class ShiftsRepository {
   ): Promise<WorkShift | null> {
     return this.shifts
       .findOneAndUpdate(
-        {
-          _id: shiftId,
-          status: { $in: ["SCHEDULED", "CONFIRMED"] },
-          version: expectedVersion,
-        },
+        { _id: shiftId, status: { $in: ["SCHEDULED", "CONFIRMED"] }, version: expectedVersion },
         {
           $set: {
             status: "CANCELLED",
@@ -235,12 +163,7 @@ export class ShiftsRepository {
   }
 
   // Lưu ca mới của PT.
-  async insertShift(
-    trainerId: Types.ObjectId,
-    draft: ValidDraft,
-    actorId: Types.ObjectId,
-    session: ClientSession,
-  ): Promise<WorkShift> {
+  async insertShift(trainerId: Types.ObjectId, draft: ValidDraft, actorId: Types.ObjectId, session: ClientSession): Promise<WorkShift> {
     const [created] = await this.shifts.create(
       [
         {
@@ -261,25 +184,11 @@ export class ShiftsRepository {
 
   // US-24-TC10: CAS – chỉ ghi khi ca vẫn SCHEDULED và đúng version client đã xem; ghi xong version + 1.
   // Trả null nếu điều kiện không còn đúng (đã có người sửa trước).
-  updateDraft(
-    shiftId: Types.ObjectId,
-    expectedVersion: number,
-    draft: ValidDraft,
-    actorId: Types.ObjectId,
-    session: ClientSession,
-  ): Promise<WorkShift | null> {
+  updateDraft(shiftId: Types.ObjectId, expectedVersion: number, draft: ValidDraft, actorId: Types.ObjectId, session: ClientSession): Promise<WorkShift | null> {
     return this.shifts
       .findOneAndUpdate(
         { _id: shiftId, status: "SCHEDULED", version: expectedVersion },
-        {
-          $set: {
-            start_at: draft.startAt,
-            end_at: draft.endAt,
-            location: draft.location,
-            updated_by: actorId,
-          },
-          $inc: { version: 1 },
-        },
+        { $set: { start_at: draft.startAt, end_at: draft.endAt, location: draft.location, updated_by: actorId }, $inc: { version: 1 } },
         { session, returnDocument: "after" },
       )
       .lean()
@@ -287,10 +196,7 @@ export class ShiftsRepository {
   }
 
   // US-24-F05: audit ghi cùng transaction với ca; request_key unique nên gửi lại cùng key không thêm audit.
-  async insertEvent(
-    event: NewShiftEvent,
-    session: ClientSession,
-  ): Promise<void> {
+  async insertEvent(event: NewShiftEvent, session: ClientSession): Promise<void> {
     await this.events.create(
       [
         {
@@ -309,18 +215,11 @@ export class ShiftsRepository {
   }
 
   // Danh sách lịch của PT: ca bắt đầu trong khoảng ngày lọc, sắp startAt rồi _id tăng dần.
-  async listOwn(
-    trainerId: Types.ObjectId,
-    range: DateRange,
-    status: ShiftStatus | undefined,
-    page: number,
-    limit: number,
-  ) {
-    const filter: Record<string, unknown> = {
-      trainer_id: trainerId,
-      start_at: { $gte: range.from, $lt: range.to },
-    };
+  async listOwn(trainerId: Types.ObjectId, range: DateRange, status: ShiftStatus | undefined, page: number, limit: number) {
+    // Ca của PT trong khoảng ngày; có chọn trạng thái thì lọc thêm.
+    const filter: Record<string, unknown> = { trainer_id: trainerId, start_at: { $gte: range.from, $lt: range.to } };
     if (status) filter.status = status;
+    // Lấy một trang và đếm tổng số, chạy cùng lúc.
     const [items, total] = await Promise.all([
       this.shifts
         .find(filter)

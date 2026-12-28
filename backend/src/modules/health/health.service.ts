@@ -11,8 +11,7 @@ export class HealthService {
   }
   // Gọi thử MongoDB trong 1,5 giây; không trả lời thì báo chưa sẵn sàng (503).
   async ready() {
-    if (this.connection.readyState !== 1 || !this.connection.db)
-      throw new ServiceUnavailableException();
+    if (this.connection.readyState !== 1 || !this.connection.db) throw new ServiceUnavailableException();
     try {
       await this.connection.db.command({ ping: 1 }, { timeoutMS: 1500 });
     } catch {

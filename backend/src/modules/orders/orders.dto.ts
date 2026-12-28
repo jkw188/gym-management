@@ -43,9 +43,7 @@ export class OrderQueryDto {
   @ApiPropertyOptional() @ValidateIf(optional) @IsMongoId() memberId?: string;
   @ApiPropertyOptional({ maxLength: 120 })
   @ValidateIf(optional)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.trim() : value,
-  )
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
   @MaxLength(120)
   q?: string;
@@ -77,11 +75,9 @@ export class PrepareOrderResponseDto {
 }
 export class OrderActionsResponseDto {
   @ApiProperty() prepare!: boolean;
-  @ApiProperty({ nullable: true, type: String }) prepareBlockedReason!:
-    string | null;
+  @ApiProperty({ nullable: true, type: String }) prepareBlockedReason!: string | null;
   @ApiProperty() fulfill!: boolean;
-  @ApiProperty({ nullable: true, type: String }) fulfillBlockedReason!:
-    string | null;
+  @ApiProperty({ nullable: true, type: String }) fulfillBlockedReason!: string | null;
 }
 export class OrderSummaryResponseDto {
   @ApiProperty() id!: string;
@@ -93,17 +89,14 @@ export class OrderSummaryResponseDto {
   @ApiProperty() transactionId!: string;
   @ApiProperty({ nullable: true, enum: ["PENDING", "SETTLED", "CANCELLED"] })
   transactionStatus!: string | null;
-  @ApiProperty({ nullable: true, type: String, example: "25000" }) total!:
-    string | null;
+  @ApiProperty({ nullable: true, type: String, example: "25000" }) total!: string | null;
   @ApiProperty({ enum: ["HELD", "CONSUMED", "RELEASED"] })
   reservationState!: string;
   @ApiProperty() reservationExpiresAt!: string;
   @ApiProperty() expired!: boolean;
   @ApiProperty() createdAt!: string;
   @ApiProperty() updatedAt!: string;
-  @ApiProperty({
-    description: 'Tên hàng tóm tắt, ví dụ "Găng tay tập gym ×1, Whey 1kg ×2"',
-  })
+  @ApiProperty({ description: 'Tên hàng tóm tắt, ví dụ "Găng tay tập gym ×1, Whey 1kg ×2"' })
   itemsSummary!: string;
   @ApiProperty({ type: OrderActionsResponseDto })
   permittedActions!: OrderActionsResponseDto;
@@ -134,10 +127,8 @@ export class OrderRefundResponseDto {
 }
 export class OrderDetailResponseDto extends OrderSummaryResponseDto {
   @ApiProperty({ nullable: true, type: String }) cancelledAt!: string | null;
-  @ApiProperty({ nullable: true, type: String }) cancellationReason!:
-    string | null;
-  @ApiProperty({ nullable: true, type: String }) cancellationSource!:
-    string | null;
+  @ApiProperty({ nullable: true, type: String }) cancellationReason!: string | null;
+  @ApiProperty({ nullable: true, type: String }) cancellationSource!: string | null;
   @ApiProperty({ type: OrderRecipientResponseDto })
   recipient!: OrderRecipientResponseDto;
   @ApiProperty() pickupLocation!: string;

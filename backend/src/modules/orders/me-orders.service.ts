@@ -23,8 +23,7 @@ import { OrdersRepository } from './orders.repository';
 const CASH_INSTRUCTION =
   "Thanh toán tiền mặt tại quầy nhận hàng, đọc mã giao dịch cho nhân viên trước hạn giữ hàng. " +
   "Đơn chỉ được tính là đã thu sau khi nhân viên xác nhận; đã thu chưa có nghĩa là đã nhận hàng.";
-const notFound = () =>
-  new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đơn hàng");
+const notFound = () => new ApplicationError(404, "NOT_FOUND", "Không tìm thấy đơn hàng");
 
 @Injectable()
 export class MeOrdersService {
@@ -55,35 +54,15 @@ export class MeOrdersService {
     return this.transactions.run(async (session) => {
       const asOf = this.clock.now();
       // US-42-F01, TC03: member lấy từ principal; chưa liên kết → 200 rỗng có cờ, không tự liên kết theo phone.
-      const memberId = await this.owners.findMemberIdOfAccount(
-        accountId,
-        session,
-      );
+      const memberId = await this.owners.findMemberIdOfAccount(accountId, session);
       if (!memberId) {
-        return {
-          memberLinked: false,
-          items: [],
-          page: query.page,
-          limit: query.limit,
-          total: 0,
-          totalPages: 0,
-          asOf: asOf.toISOString(),
-        };
+        return { memberLinked: false, items: [], page: query.page, limit: query.limit, total: 0, totalPages: 0, asOf: asOf.toISOString() };
       }
       // US-42-TC01: lọc member_id ở DB (không theo created_by) nên đơn POS do Staff tạo cho mình vẫn hiện.
       filter.member_id = memberId;
       const text = query.q?.trim();
-      const search = text
-        ? new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")
-        : undefined;
-      const page = await this.repository.page(
-        filter,
-        undefined,
-        query.page,
-        query.limit,
-        session,
-        search,
-      );
+      const search = text ? new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : undefined;
+      const page = await this.repository.page(filter, undefined, query.page, query.limit, session, search);
       // Đọc giao dịch và khoản hoàn của cả trang bằng 2 truy vấn $in, không đọc từng đơn một.
       const transactions = await this.repository.transactionsByIds(
         page.items.map((order) => order.transaction_id),
@@ -98,19 +77,12 @@ export class MeOrdersService {
         page.items.map((order) => order._id),
         session,
       );
-      const transactionById = new Map(
-        transactions.map((transaction) => [
-          String(transaction._id),
-          transaction,
-        ]),
-      );
+      const transactionById = new Map(transactions.map((transaction) => [String(transaction._id), transaction]));
       const items = page.items.map((order) =>
         toOwnListItem(
           order,
           transactionById.get(String(order.transaction_id)) ?? null,
-          this.refundSummary(
-            refunds.filter((refund) => refund.order_id.equals(order._id)),
-          ),
+          this.refundSummary(refunds.filter((refund) => refund.order_id.equals(order._id))),
           lines.filter((line) => line.order_id.equals(order._id)),
         ),
       );
@@ -125,21 +97,14 @@ export class MeOrdersService {
       const memberId = await this.ownerOrNotFound(accountId, session);
       const order = await this.ownOrderOrNotFound(memberId, orderId, session);
       const asOf = this.clock.now();
-      const transaction = await this.repository.transaction(
-        order.transaction_id,
-        session,
-      );
+      const transaction = await this.repository.transaction(order.transaction_id, session);
       const items = await this.repository.lines(order._id, session);
-      const invoice = await this.repository.invoice(
-        order.transaction_id,
-        session,
-      );
+      const invoice = await this.repository.invoice(order.transaction_id, session);
       const flags = {
         // US-42-TC08, S06-H01: đúng mốc hết hạn là đã hết hạn, kể cả khi worker chưa chạy.
         expired: asOf.getTime() >= order.reservation_expires_at.getTime(),
         cancelAllowed: this.cancelAllowed(order, transaction),
-        paymentAllowed:
-          this.paymentBlockedReason(order, transaction, asOf) === null,
+        paymentAllowed: this.paymentBlockedReason(order, transaction, asOf) === null,
       };
       return toOwnDetail(
         order,
@@ -159,27 +124,10 @@ export class MeOrdersService {
     return this.transactions.run(async (session) => {
       const memberId = await this.ownerOrNotFound(accountId, session);
       const order = await this.ownOrderOrNotFound(memberId, orderId, session);
-      const transaction = await this.repository.transaction(
-        order.transaction_id,
-        session,
-      );
-      const blocked = this.paymentBlockedReason(
-        order,
-        transaction,
-        this.clock.now(),
-      );
-      if (blocked === "PAYMENT_NOT_ALLOWED")
-        throw new ApplicationError(
-          409,
-          blocked,
-          "Đơn này không còn cần thanh toán",
-        );
-      if (blocked === "RESERVATION_EXPIRED")
-        throw new ApplicationError(
-          409,
-          blocked,
-          "Đã hết hạn giữ hàng; nếu đã chuyển tiền hãy liên hệ quầy để đối chiếu",
-        );
+      const transaction = await this.repository.transaction(order.transaction_id, session);
+      const blocked = this.paymentBlockedReason(order, transaction, this.clock.now());
+      if (blocked === "PAYMENT_NOT_ALLOWED") throw new ApplicationError(409, blocked, "Đơn này không còn cần thanh toán");
+      if (blocked === "RESERVATION_EXPIRED") throw new ApplicationError(409, blocked, "Đã hết hạn giữ hàng; nếu đã chuyển tiền hãy liên hệ quầy để đối chiếu");
       // Đến đây paymentBlockedReason đã bảo đảm có transaction PENDING.
       const pending = transaction!;
       // US-42-TC07: chỉ dùng tài khoản nhận đã cấu hình thật; thiếu cấu hình thì không có transferOptions, vẫn hướng dẫn tiền mặt.
@@ -217,17 +165,10 @@ export class MeOrdersService {
     return this.transactions.run(async (session) => {
       const memberId = await this.ownerOrNotFound(accountId, session);
       const order = await this.ownOrderOrNotFound(memberId, orderId, session);
-      const invoice = await this.repository.invoice(
-        order.transaction_id,
-        session,
-      );
-      if (!invoice)
-        throw new ApplicationError(404, "NOT_FOUND", "Đơn chưa có hóa đơn");
+      const invoice = await this.repository.invoice(order.transaction_id, session);
+      if (!invoice) throw new ApplicationError(404, "NOT_FOUND", "Đơn chưa có hóa đơn");
       const items = await this.repository.lines(order._id, session);
-      const payment = await this.repository.succeededPayment(
-        order.transaction_id,
-        session,
-      );
+      const payment = await this.repository.succeededPayment(order.transaction_id, session);
       return toOwnInvoice(invoice, items, payment);
     });
   }
@@ -237,22 +178,9 @@ export class MeOrdersService {
     // Ngày theo giờ Việt Nam, bao gồm hai đầu; mặc định 30 ngày gần nhất (hôm nay và 29 ngày trước).
     const to = assertBusinessDate(query.toDate ?? this.clock.today());
     const from = assertBusinessDate(query.fromDate ?? addCalendarDays(to, -29));
-    const days =
-      (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-        86400000 +
-      1;
-    if (days < 1 || days > 366)
-      throw new ApplicationError(
-        400,
-        "VALIDATION_ERROR",
-        "Khoảng ngày phải từ 1 đến 366 ngày",
-      );
-    const filter: Filter<Order> = {
-      created_at: {
-        $gte: new Date(`${from}T00:00:00+07:00`),
-        $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`),
-      },
-    };
+    const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1;
+    if (days < 1 || days > 366) throw new ApplicationError(400, "VALIDATION_ERROR", "Khoảng ngày phải từ 1 đến 366 ngày");
+    const filter: Filter<Order> = { created_at: { $gte: new Date(`${from}T00:00:00+07:00`), $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`) } };
     if (query.status) filter.status = query.status;
     if (query.channel) filter.channel = query.channel;
     return filter;
@@ -260,20 +188,13 @@ export class MeOrdersService {
 
   // US-42-TC03: account chưa liên kết hồ sơ thì mọi route theo id đều 404.
   private async ownerOrNotFound(accountId: string, session: ClientSession) {
-    const memberId = await this.owners.findMemberIdOfAccount(
-      accountId,
-      session,
-    );
+    const memberId = await this.owners.findMemberIdOfAccount(accountId, session);
     if (!memberId) throw notFound();
     return memberId;
   }
 
   // US-42-TC02: đơn của Member khác, POS ẩn danh hoặc id không tồn tại đều 404 giống nhau, không lộ dữ liệu.
-  private async ownOrderOrNotFound(
-    memberId: Types.ObjectId,
-    orderId: Types.ObjectId,
-    session: ClientSession,
-  ) {
+  private async ownOrderOrNotFound(memberId: Types.ObjectId, orderId: Types.ObjectId, session: ClientSession) {
     const order = await this.repository.ownOrder(memberId, orderId, session);
     if (!order) throw notFound();
     return order;
@@ -291,38 +212,22 @@ export class MeOrdersService {
 
   // US-42-F05, TC07: kiểm theo thứ tự spec 1.0.1 – đơn đã kết thúc, giao dịch không còn PENDING hoặc 0 đồng → PAYMENT_NOT_ALLOWED;
   // còn lại mà đã đến hạn giữ hàng → RESERVATION_EXPIRED. null = được hướng dẫn thanh toán.
-  private paymentBlockedReason(
-    order: Order,
-    transaction: Transaction | null,
-    now: Date,
-  ) {
-    if (order.status === "CANCELLED" || order.status === "COMPLETED")
-      return "PAYMENT_NOT_ALLOWED";
-    if (
-      !transaction ||
-      transaction.status !== "PENDING" ||
-      fromVndDecimal(transaction.amount_due) === "0"
-    )
-      return "PAYMENT_NOT_ALLOWED";
+  private paymentBlockedReason(order: Order, transaction: Transaction | null, now: Date) {
+    if (order.status === "CANCELLED" || order.status === "COMPLETED") return "PAYMENT_NOT_ALLOWED";
+    if (!transaction || transaction.status !== "PENDING" || fromVndDecimal(transaction.amount_due) === "0") return "PAYMENT_NOT_ALLOWED";
     if (order.reservation_state !== "HELD") return "PAYMENT_NOT_ALLOWED";
-    if (now.getTime() >= order.reservation_expires_at.getTime())
-      return "RESERVATION_EXPIRED";
+    if (now.getTime() >= order.reservation_expires_at.getTime()) return "RESERVATION_EXPIRED";
     return null;
   }
 
   // US-42-F02, TC05: trạng thái hoàn lấy từ collection refunds thật, cùng quy tắc với kết quả hủy US-45:
   // còn khoản PENDING → PENDING; không có PENDING mà có FAILED → FAILED; tất cả SUCCEEDED → SUCCEEDED; không có → NONE, số tiền "0".
-  private refundSummary(
-    refunds: { amount: Types.Decimal128; status: string }[],
-  ): RefundSummary {
+  private refundSummary(refunds: { amount: Types.Decimal128; status: string }[]): RefundSummary {
     let amount = 0n;
-    for (const refund of refunds)
-      amount += BigInt(fromVndDecimal(refund.amount));
+    for (const refund of refunds) amount += BigInt(fromVndDecimal(refund.amount));
     let refundState: RefundSummary["refundState"] = "NONE";
-    if (refunds.some((refund) => refund.status === "PENDING"))
-      refundState = "PENDING";
-    else if (refunds.some((refund) => refund.status === "FAILED"))
-      refundState = "FAILED";
+    if (refunds.some((refund) => refund.status === "PENDING")) refundState = "PENDING";
+    else if (refunds.some((refund) => refund.status === "FAILED")) refundState = "FAILED";
     else if (refunds.length > 0) refundState = "SUCCEEDED";
     return { refundState, refundAmount: String(amount) };
   }

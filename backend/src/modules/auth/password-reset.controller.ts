@@ -13,11 +13,7 @@ import { PasswordResetService } from "./password-reset.service";
 
 @ApiTags("auth")
 @ApiResponse({ status: 400, type: ErrorResponseDto })
-@ApiResponse({
-  status: 429,
-  type: ErrorResponseDto,
-  headers: { "Retry-After": { schema: { type: "integer" } } },
-})
+@ApiResponse({ status: 429, type: ErrorResponseDto, headers: { "Retry-After": { schema: { type: "integer" } } } })
 @ApiResponse({ status: 503, type: ErrorResponseDto })
 @Controller("auth/password-reset")
 @UseFilters(PasswordErrorFilter)
@@ -33,17 +29,11 @@ export class PasswordResetController {
   @Post("request")
   @HttpCode(202)
   @ApiAcceptedResponse({ type: PasswordResetRequestResponseDto })
-  async request(
-    @Body() dto: PasswordResetRequestDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const { response, deliver } = await this.passwordReset.request(
-      dto.identifier,
-      dto.challenge,
-      clientIp(req),
-    );
+  async request(@Body() dto: PasswordResetRequestDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // deliver chỉ có khi cần gửi thư; phản hồi trả về thì luôn giống nhau.
+    const { response, deliver } = await this.passwordReset.request(dto.identifier, dto.challenge, clientIp(req));
     if (deliver) {
+      // Chỉ gửi thư khi đã trả lời 202 thành công.
       const send = () => {
         if (res.statusCode === 202) void deliver();
       };
@@ -60,25 +50,13 @@ export class PasswordResetController {
   @Post("confirm")
   @HttpCode(200)
   @ApiOkResponse({ type: PasswordResetConfirmResponseDto })
-  async confirm(
-    @Body() dto: PasswordResetConfirmDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const result = await this.passwordReset.confirm(
-      dto.challenge,
-      dto.otp,
-      dto.newPassword,
-      clientIp(req),
-    );
+  async confirm(@Body() dto: PasswordResetConfirmDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const result = await this.passwordReset.confirm(dto.challenge, dto.otp, dto.newPassword, clientIp(req));
 
     // US-05-TC12: chỉ xóa cookie gym_refresh khi đặt lại thành công, cùng flags và path của US-02 (giống US-67).
     const nodeEnv = this.config.getOrThrow<string>("nodeEnv");
     const frontendOrigin = this.config.getOrThrow<string>("frontendOrigin");
-    res.clearCookie(
-      "gym_refresh",
-      refreshCookieOptions(nodeEnv, frontendOrigin),
-    );
+    res.clearCookie("gym_refresh", refreshCookieOptions(nodeEnv, frontendOrigin));
     return result;
   }
 }

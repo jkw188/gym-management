@@ -25,13 +25,7 @@ import { ServerClock } from '../../common/utils/business-date';
     TransactionModule,
   ],
   controllers: [MembersController],
-  providers: [
-    MembersRepository,
-    MembersService,
-    MembersQueryRepository,
-    MembersQueryService,
-    ServerClock,
-  ],
+  providers: [MembersRepository, MembersService, MembersQueryRepository, MembersQueryService, ServerClock],
   exports: [MembersRepository],
 })
 export class MembersModule {}

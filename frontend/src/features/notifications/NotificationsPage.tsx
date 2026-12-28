@@ -22,8 +22,8 @@ const FILTERS: { value: ReadState; label: string }[] = [
   { value: "READ", label: "Đã đọc" },
 ];
 
-const errorMessage = (error: unknown, fallback: string) =>
-  error instanceof ApiError && error.message ? error.message : fallback;
+// Lấy câu lỗi của server, không có thì dùng câu dự phòng.
+const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // Trang hộp thư thông báo, lọc theo đã đọc hoặc chưa đọc.
 export function NotificationsPage() {
@@ -32,10 +32,7 @@ export function NotificationsPage() {
   const navigate = useNavigate();
   const [readState, setReadState] = useState<ReadState>("ALL");
   const [pageNumber, setPageNumber] = useState(1);
-  const { listRef, limit, ready } = useViewportList(() => setPageNumber(1), {
-    rowHeight: 56,
-    headerHeight: 39,
-  });
+  const { listRef, limit, ready } = useViewportList(() => setPageNumber(1), { rowHeight: 56, headerHeight: 39 });
   const [data, setData] = useState<InboxPage | null>(null);
   const [unreadCount, setUnreadCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,6 +45,7 @@ export function NotificationsPage() {
   const currentAccount = useRef(accountId);
   currentAccount.current = accountId;
 
+  // Tải một trang thông báo theo bộ lọc.
   const loadList = useCallback(async () => {
     if (!accountId || !ready) return;
     const loadNumber = ++latestLoad.current;
@@ -55,19 +53,12 @@ export function NotificationsPage() {
     setListError("");
     try {
       // US-47-TC09: luôn đọc lịch sử từ REST (MongoDB), không lấy từ bộ đệm socket.
-      const result = await inboxApi.list({
-        readState,
-        page: pageNumber,
-        limit: limit ?? PAGE_SIZE,
-      });
+      const result = await inboxApi.list({ readState, page: pageNumber, limit: limit ?? PAGE_SIZE });
       if (loadNumber !== latestLoad.current) return;
       setData(result);
       setUnreadCount(result.unreadCount);
     } catch (error) {
-      if (loadNumber === latestLoad.current)
-        setListError(
-          errorMessage(error, "Không tải được danh sách thông báo."),
-        );
+      if (loadNumber === latestLoad.current) setListError(errorMessage(error, "Không tải được danh sách thông báo."));
     } finally {
       if (loadNumber === latestLoad.current) setLoading(false);
     }
@@ -81,6 +72,7 @@ export function NotificationsPage() {
     setActionError("");
   }, [accountId]);
 
+  // Bộ lọc hoặc trang đổi thì tải lại.
   useEffect(() => {
     void loadList();
   }, [loadList]);
@@ -102,8 +94,7 @@ export function NotificationsPage() {
     try {
       detail = await inboxApi.detail(id);
     } catch (error) {
-      if (currentAccount.current === account)
-        setActionError(errorMessage(error, "Không mở được thông báo."));
+      if (currentAccount.current === account) setActionError(errorMessage(error, "Không mở được thông báo."));
       return;
     }
     if (currentAccount.current !== account) return;
@@ -112,15 +103,13 @@ export function NotificationsPage() {
       await inboxApi.markRead(id);
     } catch {
       // US-47-TC12: mark-read lỗi thì giữ nguyên số chưa đọc, không báo thành công giả.
-      if (currentAccount.current === account)
-        setActionError("Chưa đánh dấu đã đọc được, vui lòng thử lại sau.");
+      if (currentAccount.current === account) setActionError("Chưa đánh dấu đã đọc được, vui lòng thử lại sau.");
       return;
     }
     if (currentAccount.current !== account) return;
     try {
       const result = await inboxApi.unreadCount();
-      if (currentAccount.current === account)
-        setUnreadCount(result.unreadCount);
+      if (currentAccount.current === account) setUnreadCount(result.unreadCount);
     } catch {
       // Không lấy được số mới thì giữ số cũ; lần tải lại sau (focus/socket) sẽ cập nhật.
     }
@@ -154,16 +143,9 @@ export function NotificationsPage() {
     <section className="auth-card notification-inbox">
       <div className="jk-screen-bar">
         <h2>Thông báo</h2>
-        {unreadCount !== null && (
-          <p className="sr-only">Chưa đọc: {unreadCount}</p>
-        )}
+        {unreadCount !== null && <p className="sr-only">Chưa đọc: {unreadCount}</p>}
 
-        <WorkspacePills
-          label="Lọc theo trạng thái đọc"
-          options={FILTERS}
-          value={readState}
-          onChange={changeFilter}
-        />
+        <WorkspacePills label="Lọc theo trạng thái đọc" options={FILTERS} value={readState} onChange={changeFilter} />
       </div>
 
       {loading && (
@@ -190,10 +172,7 @@ export function NotificationsPage() {
                   <p>Chưa có thông báo nào.</p>
                 </PuzzlerEmpty>
               )}
-              <table
-                className="puzzler-table puzzler-rows-56"
-                aria-label="Danh sách thông báo"
-              >
+              <table className="puzzler-table puzzler-rows-56" aria-label="Danh sách thông báo">
                 <PuzzlerColGroup widths={["50%", "22%", "16%", "12%"]} />
                 <thead>
                   <tr>
@@ -209,19 +188,13 @@ export function NotificationsPage() {
                       <td className="jk-wrap-cell">
                         {item.title}
                         {/* Dòng xem trước giúp phân biệt các thông báo trùng tiêu đề, ví dụ hai lần đăng ký gói. */}
-                        <small className="notification-preview">
-                          {formatNotificationBody(item.bodyPreview)}
-                        </small>
+                        <small className="notification-preview">{formatNotificationBody(item.bodyPreview)}</small>
                       </td>
                       <td>
-                        <time dateTime={item.createdAt}>
-                          {formatNotificationTime(item.createdAt)}
-                        </time>
+                        <time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time>
                       </td>
                       <td>
-                        <StatusChip tone={item.readAt ? "neutral" : "warn"}>
-                          {item.readAt ? "Đã đọc" : "Chưa đọc"}
-                        </StatusChip>
+                        <StatusChip tone={item.readAt ? "neutral" : "warn"}>{item.readAt ? "Đã đọc" : "Chưa đọc"}</StatusChip>
                       </td>
                       <td>
                         <button
@@ -235,11 +208,7 @@ export function NotificationsPage() {
                       </td>
                     </tr>
                   ))}
-                  <PuzzlerBlanks
-                    columns={4}
-                    count={(limit ?? 5) - (data?.items.length ?? 0)}
-                    loading={loading && !data}
-                  />
+                  <PuzzlerBlanks columns={4} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
                 </tbody>
               </table>
             </div>
@@ -266,11 +235,7 @@ export function NotificationsPage() {
           >
             <div className="modal-head">
               <h3 id="notification-detail-title">{selected.title}</h3>
-              <button
-                type="button"
-                className="close-x"
-                onClick={() => setSelected(null)}
-              >
+              <button type="button" className="close-x" onClick={() => setSelected(null)}>
                 <Icon name="close" label="Đóng" />
               </button>
             </div>
@@ -278,19 +243,10 @@ export function NotificationsPage() {
               <small>{formatNotificationTime(selected.createdAt)}</small>
             </p>
             {/* US-47-F05, TC11: body hiện như chữ thuần; URL trong body không thành link, không tự chuyển trang. */}
-            <p className="notification-body">
-              {formatNotificationBody(selected.body)}
-            </p>
+            <p className="notification-body">{formatNotificationBody(selected.body)}</p>
             <NotificationSourceLink source={selected.source} role="MEMBER" />
-            {!selected.source && selectedPage && (
-              <Link to={selectedPage.to}>{selectedPage.label}</Link>
-            )}
-            {selected.source && (
-              <p>
-                Thông báo lưu tại thời điểm nhắc. Xem trang gói/lịch để biết
-                trạng thái hiện tại.
-              </p>
-            )}
+            {!selected.source && selectedPage && <Link to={selectedPage.to}>{selectedPage.label}</Link>}
+            {selected.source && <p>Thông báo lưu tại thời điểm nhắc. Xem trang gói/lịch để biết trạng thái hiện tại.</p>}
           </article>
         </div>
       )}

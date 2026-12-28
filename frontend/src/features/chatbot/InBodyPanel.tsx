@@ -5,15 +5,7 @@ import { BodyForm } from './ConsultationForm';
 import { previewPages, redactedFile } from './inbody-preview';
 
 // Xem trước phiếu InBody và che phần thông tin riêng trước khi gửi.
-function InBodyPreview({
-  pages,
-  editable,
-  onRedact,
-}: {
-  pages: HTMLCanvasElement[];
-  editable: boolean;
-  onRedact: () => void;
-}) {
+function InBodyPreview({ pages, editable, onRedact }: { pages: HTMLCanvasElement[]; editable: boolean; onRedact: () => void }) {
   const [index, setIndex] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -28,14 +20,8 @@ function InBodyPreview({
   const position = (event: PointerEvent<HTMLCanvasElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return {
-      x: Math.min(
-        page.width,
-        Math.max(0, ((event.clientX - box.left) * page.width) / box.width),
-      ),
-      y: Math.min(
-        page.height,
-        Math.max(0, ((event.clientY - box.top) * page.height) / box.height),
-      ),
+      x: Math.min(page.width, Math.max(0, ((event.clientX - box.left) * page.width) / box.width)),
+      y: Math.min(page.height, Math.max(0, ((event.clientY - box.top) * page.height) / box.height)),
     };
   };
   if (!page) return null;
@@ -44,10 +30,7 @@ function InBodyPreview({
       {pages.length > 1 && (
         <label>
           Trang xem trước
-          <select
-            value={index}
-            onChange={(event) => setIndex(Number(event.target.value))}
-          >
+          <select value={index} onChange={(event) => setIndex(Number(event.target.value))}>
             {pages.map((_, i) => (
               <option key={i} value={i}>
                 {i + 1} / {pages.length}
@@ -56,11 +39,7 @@ function InBodyPreview({
           </select>
         </label>
       )}
-      {editable && (
-        <p>
-          Kéo trên ảnh để tô đen vùng cần che. Để hoàn tác, chọn lại tệp gốc.
-        </p>
-      )}
+      {editable && <p>Kéo trên ảnh để tô đen vùng cần che. Để hoàn tác, chọn lại tệp gốc.</p>}
       <canvas
         ref={canvasRef}
         aria-label={"Bản xem trước InBody trang " + (index + 1)}
@@ -78,18 +57,12 @@ function InBodyPreview({
           const end = position(event);
           const origin = start.current;
           start.current = null;
-          if (Math.abs(end.x - origin.x) < 2 || Math.abs(end.y - origin.y) < 2)
-            return;
+          if (Math.abs(end.x - origin.x) < 2 || Math.abs(end.y - origin.y) < 2) return;
           for (const canvas of [page, event.currentTarget]) {
             const context = canvas.getContext("2d");
             if (!context) continue;
             context.fillStyle = "#151a22";
-            context.fillRect(
-              origin.x,
-              origin.y,
-              end.x - origin.x,
-              end.y - origin.y,
-            );
+            context.fillRect(origin.x, origin.y, end.x - origin.x, end.y - origin.y);
           }
           onRedact();
         }}
@@ -141,8 +114,7 @@ export function InBodyPanel({
       try {
         const item = await chatbotApi.getUpload(id, controller.signal);
         if (controller.signal.aborted) return;
-        if (item.state === "PROCESSING")
-          pollTimer = setTimeout(() => void poll(id), 1300);
+        if (item.state === "PROCESSING") pollTimer = setTimeout(() => void poll(id), 1300);
         else {
           apply(item);
           await reload();
@@ -178,9 +150,7 @@ export function InBodyPanel({
     } catch {
       if (revision === fileRevision.current) {
         setFile(undefined);
-        setError(
-          "Không xem trước được tệp. Hãy chọn JPG, PNG hoặc PDF không có mật khẩu, tối đa 10 MB và 5 trang, hoặc nhập tay.",
-        );
+        setError("Không xem trước được tệp. Hãy chọn JPG, PNG hoặc PDF không có mật khẩu, tối đa 10 MB và 5 trang, hoặc nhập tay.");
       }
     } finally {
       if (revision === fileRevision.current) setPreviewing(false);
@@ -203,10 +173,8 @@ export function InBodyPanel({
     <details className="chatbot-section">
       <summary>Đọc ảnh hoặc PDF InBody</summary>
       <p>
-        JPG, PNG hoặc PDF tối đa 10 MB và 5 trang. Tệp có thể chứa tên, mã hồ sơ
-        hoặc thông tin khác. Bạn có thể che thông tin trên bản xem trước ngay
-        trên thiết bị. Nếu không đọc được, hãy nhập chỉ số trong phần tư vấn cá
-        nhân.
+        JPG, PNG hoặc PDF tối đa 10 MB và 5 trang. Tệp có thể chứa tên, mã hồ sơ hoặc thông tin khác. Bạn có thể che thông tin trên bản xem trước ngay trên
+        thiết bị. Nếu không đọc được, hãy nhập chỉ số trong phần tư vấn cá nhân.
       </p>
       {uploads.length > 0 && (
         <label>
@@ -240,12 +208,7 @@ export function InBodyPanel({
       )}
       <label>
         Chọn tệp InBody
-        <input
-          type="file"
-          accept="image/jpeg,image/png,application/pdf"
-          disabled={busy}
-          onChange={(event) => void pick(event.target.files?.[0])}
-        />
+        <input type="file" accept="image/jpeg,image/png,application/pdf" disabled={busy} onChange={(event) => void pick(event.target.files?.[0])} />
       </label>
       {previewing && <p role="status">Đang tạo bản xem trước trên thiết bị…</p>}
       {pages.length > 0 && !dropPreview && (
@@ -264,28 +227,17 @@ export function InBodyPanel({
       {file && pages.length > 0 && (
         <div className="chatbot-actions">
           <label className="chatbot-check">
-            <input
-              type="checkbox"
-              checked={fileConsent}
-              onChange={(event) => setFileConsent(event.target.checked)}
-            />
-            Tôi đồng ý gửi tệp này cho Gemini để đếm token và trích xuất nếu
-            cần.
+            <input type="checkbox" checked={fileConsent} onChange={(event) => setFileConsent(event.target.checked)} />
+            Tôi đồng ý gửi tệp này cho Gemini để đếm token và trích xuất nếu cần.
           </label>
           <button
             type="button"
             disabled={!fileConsent || busy}
             onClick={() =>
               void action(async () => {
-                const body =
-                  preparedFile.current ??
-                  (redacted ? await redactedFile(file, pages) : file);
+                const body = preparedFile.current ?? (redacted ? await redactedFile(file, pages) : file);
                 preparedFile.current = body;
-                const item = await chatbotApi.upload(
-                  conversationId,
-                  body,
-                  requestKey.current,
-                );
+                const item = await chatbotApi.upload(conversationId, body, requestKey.current);
                 setFile(undefined);
                 setFileConsent(false);
                 setOwnData(false);
@@ -299,21 +251,12 @@ export function InBodyPanel({
           </button>
         </div>
       )}
-      {upload?.state === "PROCESSING" && (
-        <p role="status">Đang đọc tệp InBody…</p>
-      )}
-      {upload?.state === "FAILED" && (
-        <p role="alert">
-          {aiError(upload.errorCode)} Bạn có thể nhập số từ báo cáo bằng tay.
-        </p>
-      )}
+      {upload?.state === "PROCESSING" && <p role="status">Đang đọc tệp InBody…</p>}
+      {upload?.state === "FAILED" && <p role="alert">{aiError(upload.errorCode)} Bạn có thể nhập số từ báo cáo bằng tay.</p>}
       {upload?.state === "NEEDS_CONFIRMATION" && (
         <div className="chatbot-review">
           <h3>Đối chiếu chỉ số trước khi dùng</h3>
-          <p>
-            Chỉ số là ước tính từ thiết bị. Kiểm tra đúng lần đo, đơn vị và dấu
-            thập phân.
-          </p>
+          <p>Chỉ số là ước tính từ thiết bị. Kiểm tra đúng lần đo, đơn vị và dấu thập phân.</p>
           {upload.warnings?.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
@@ -328,11 +271,7 @@ export function InBodyPanel({
           )}
           <BodyForm fields={fields} change={setFields} />
           <label className="chatbot-check">
-            <input
-              type="checkbox"
-              checked={ownData}
-              onChange={(event) => setOwnData(event.target.checked)}
-            />
+            <input type="checkbox" checked={ownData} onChange={(event) => setOwnData(event.target.checked)} />
             Đây là kết quả của tôi và tôi đã đối chiếu các chỉ số.
           </label>
           <button
@@ -340,13 +279,7 @@ export function InBodyPanel({
             disabled={!ownData || busy}
             onClick={() =>
               void action(async () => {
-                apply(
-                  await chatbotApi.confirmUpload(
-                    upload.id,
-                    upload.version,
-                    fields,
-                  ),
-                );
+                apply(await chatbotApi.confirmUpload(upload.id, upload.version, fields));
                 select(upload.id);
                 setPages([]);
                 await reload();
@@ -360,13 +293,7 @@ export function InBodyPanel({
       {upload?.state === "CONFIRMED" && (
         <p role="status">
           Bản InBody đã được xác nhận.
-          <button
-            className="chatbot-link-button"
-            type="button"
-            onClick={() =>
-              select(selected === upload.id ? undefined : upload.id)
-            }
-          >
+          <button className="chatbot-link-button" type="button" onClick={() => select(selected === upload.id ? undefined : upload.id)}>
             {selected === upload.id ? "Bỏ chọn" : "Dùng bản này"}
           </button>
         </p>

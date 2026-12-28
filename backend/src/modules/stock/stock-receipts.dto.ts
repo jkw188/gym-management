@@ -5,8 +5,7 @@ import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsMongoId, IsString, 
 import { queryInteger } from '../../common/utils/query-integer';
 
 const optional = (_: unknown, value: unknown) => value !== undefined;
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 export class EmptyStockQueryDto {}
 export class ReceiptItemDto {
   @ApiProperty() @IsMongoId() productId!: string;
@@ -112,8 +111,7 @@ export class ReceiptResponseDto {
   @ApiProperty() code!: string;
   @ApiProperty({ enum: ["DRAFT", "POSTED"] }) status!: string;
   @ApiProperty() reason!: string;
-  @ApiProperty({ nullable: true, type: String }) sourceReference!:
-    string | null;
+  @ApiProperty({ nullable: true, type: String }) sourceReference!: string | null;
   @ApiProperty() version!: number;
   @ApiProperty() totalCost!: string;
   @ApiProperty() createdAt!: string;
@@ -145,11 +143,7 @@ export class ReceiptMovementResponseDto {
   @ApiProperty() sourceId!: string;
   @ApiProperty() sourceCode!: string;
 }
-export class ReceiptSummaryResponseDto extends OmitType(ReceiptResponseDto, [
-  "items",
-  "movementIds",
-  "movements",
-] as const) {}
+export class ReceiptSummaryResponseDto extends OmitType(ReceiptResponseDto, ["items", "movementIds", "movements"] as const) {}
 export class StockPageResponseDto {
   @ApiProperty() page!: number;
   @ApiProperty() limit!: number;

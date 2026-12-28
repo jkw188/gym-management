@@ -46,24 +46,12 @@ export function OperationsRecordLink({
   children: ReactNode;
 }) {
   const { pathname, search, state } = useLocation();
-  const role = /^\/admin(\/|$)/i.test(pathname)
-    ? "admin"
-    : /^\/staff(\/|$)/i.test(pathname)
-      ? "staff"
-      : null;
-  if (
-    !role ||
-    !isRecordId(id) ||
-    (record === "bookingCorrection" && role !== "admin")
-  )
-    return null;
+  const role = /^\/admin(\/|$)/i.test(pathname) ? "admin" : /^\/staff(\/|$)/i.test(pathname) ? "staff" : null;
+  if (!role || !isRecordId(id) || (record === "bookingCorrection" && role !== "admin")) return null;
   const [page, parameter] = recordRoutes[record];
-  const to = parameter
-    ? `/${role}/${page}?${parameter}=${id}`
-    : `/${role}/${page}/${id}`;
+  const to = parameter ? `/${role}/${page}?${parameter}=${id}` : `/${role}/${page}/${id}`;
   const backSearch = new URLSearchParams(search);
-  for (const [key, value] of Object.entries(backParams ?? {}))
-    backSearch.set(key, value);
+  for (const [key, value] of Object.entries(backParams ?? {})) backSearch.set(key, value);
   const query = backSearch.toString();
   return (
     <Link
@@ -72,10 +60,7 @@ export function OperationsRecordLink({
       to={to}
       target={newTab ? "_blank" : undefined}
       rel={newTab ? "noreferrer" : undefined}
-      state={{
-        operationsBack: query ? `${pathname}?${query}` : pathname,
-        memberListSearch: state?.memberListSearch,
-      }}
+      state={{ operationsBack: query ? `${pathname}?${query}` : pathname, memberListSearch: state?.memberListSearch }}
     >
       {children}
     </Link>
@@ -87,16 +72,8 @@ export function OperationsBackLink() {
   const { pathname, search, state } = useLocation();
   const role = /^\/admin(\/|$)/i.test(pathname) ? "ADMIN" : "STAFF";
   const back = state?.operationsBack;
-  if (
-    typeof back !== "string" ||
-    back === pathname + search ||
-    resolveReturnTo(back, role) !== back
-  )
-    return null;
-  const memberListSearch =
-    typeof state?.memberListSearch === "string"
-      ? state.memberListSearch
-      : undefined;
+  if (typeof back !== "string" || back === pathname + search || resolveReturnTo(back, role) !== back) return null;
+  const memberListSearch = typeof state?.memberListSearch === "string" ? state.memberListSearch : undefined;
   return (
     <div className="gm-ops-back-bar">
       <Link className="gm-ops-back-link" to={back} state={{ memberListSearch }}>

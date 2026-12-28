@@ -8,12 +8,7 @@ import { operationsNavigation } from '../features/auth/operations.routes';
 import { Icon } from './Icon';
 
 // Trang xác thực là thẻ hẹp giữa màn hình, đã có link riêng (Đăng ký, Quên mật khẩu…) nên không cần khung.
-const AUTH_PAGES = [
-  "/login",
-  "/register",
-  "/forgot-password",
-  "/reset-password",
-];
+const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
 
 // Trang của Member/PT nằm trong AccountLayout (có menu trái); khung của chúng do AccountLayout đặt trong cột nội dung.
 const isAccountPage = (path: string) => /^\/(member|trainer)\/./.test(path);
@@ -35,29 +30,20 @@ function BackButton({ home }: { home: string }) {
 }
 
 // scope = 'main': khung trong <main> của App (bỏ qua trang tài khoản); scope = 'account': khung trong AccountLayout.
-export function PageFrame({
-  scope,
-  children,
-}: {
-  scope: "main" | "account";
-  children: ReactNode;
-}) {
+export function PageFrame({ scope, children }: { scope: "main" | "account"; children: ReactNode }) {
   const { pathname, search } = useLocation();
   const { user } = useAuth();
+  // Trang chính theo vai trò; chưa đăng nhập thì là trang chủ.
   const home = user ? rolePaths[user.roleCode] : "/";
   const role = user?.roleCode;
-  const operations =
-    role === "ADMIN" || role === "STAFF"
-      ? operationsNavigation(role, home)
-      : null;
+  const operations = role === "ADMIN" || role === "STAFF" ? operationsNavigation(role, home) : null;
+  // Trang nằm sẵn trên menu của Admin/Nhân viên thì không cần nút Trở về.
   const isOperationsList =
     operations &&
     (!search || pathname === "/admin/reports/cash-flow") &&
     pathname.startsWith(home + "/") &&
-    [
-      ...operations.pinned,
-      ...operations.groups.flatMap((group) => group.items),
-    ].some((item) => item.to === pathname);
+    [...operations.pinned, ...operations.groups.flatMap((group) => group.items)].some((item) => item.to === pathname);
+  // Những trang không có nút Trở về.
   const noFrame =
     pathname === "/" ||
     pathname === home ||

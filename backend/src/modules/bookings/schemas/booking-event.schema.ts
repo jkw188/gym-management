@@ -8,22 +8,11 @@ import { PT_BOOKING_STATUSES, PtBookingStatus } from './pt-booking.schema';
 
 // CANCELLED: hủy buổi (US-29). COMPLETE: xác nhận buổi đã dạy (US-64). REOPEN: Admin rút xác nhận sai (US-64-C02).
 // REVIEW_SUBMITTED: Member gửi đánh giá buổi đã hoàn tất (US-65).
-export type BookingEventAction =
-  "CANCELLED" | "COMPLETE" | "REOPEN" | "REVIEW_SUBMITTED";
-export const BOOKING_EVENT_ACTIONS: BookingEventAction[] = [
-  "CANCELLED",
-  "COMPLETE",
-  "REOPEN",
-  "REVIEW_SUBMITTED",
-];
+export type BookingEventAction = "CANCELLED" | "COMPLETE" | "REOPEN" | "REVIEW_SUBMITTED";
+export const BOOKING_EVENT_ACTIONS: BookingEventAction[] = ["CANCELLED", "COMPLETE", "REOPEN", "REVIEW_SUBMITTED"];
 // Vai trò người thao tác lúc ghi audit: Member tự hủy, Staff/Admin hủy hỗ trợ, PT xác nhận đã dạy (US-64).
 export type BookingEventActorRole = "MEMBER" | "STAFF" | "ADMIN" | "TRAINER";
-export const BOOKING_EVENT_ACTOR_ROLES: BookingEventActorRole[] = [
-  "MEMBER",
-  "STAFF",
-  "ADMIN",
-  "TRAINER",
-];
+export const BOOKING_EVENT_ACTOR_ROLES: BookingEventActorRole[] = ["MEMBER", "STAFF", "ADMIN", "TRAINER"];
 
 export interface BookingEvent {
   _id: Types.ObjectId;
@@ -61,32 +50,15 @@ function isCompletionEvent(this: BookingEvent): boolean {
 }
 
 // Các field số của dòng COMPLETE/REOPEN: bắt buộc với hai loại dòng này, là số nguyên ≥ 0.
-const completionNumber = {
-  type: Number,
-  required: isCompletionEvent,
-  min: 0,
-  validate: Number.isInteger,
-};
+const completionNumber = { type: Number, required: isCompletionEvent, min: 0, validate: Number.isInteger };
 
 export const BookingEventSchema = new Schema<BookingEvent>(
   {
-    booking_id: {
-      type: Schema.Types.ObjectId,
-      ref: "PtBooking",
-      required: true,
-    },
+    booking_id: { type: Schema.Types.ObjectId, ref: "PtBooking", required: true },
     member_id: { type: Schema.Types.ObjectId, ref: "Member", required: true },
-    membership_id: {
-      type: Schema.Types.ObjectId,
-      ref: "Membership",
-      required: true,
-    },
+    membership_id: { type: Schema.Types.ObjectId, ref: "Membership", required: true },
     actor_id: { type: Schema.Types.ObjectId, ref: "Account", required: true },
-    actor_role: {
-      type: String,
-      required: true,
-      enum: BOOKING_EVENT_ACTOR_ROLES,
-    },
+    actor_role: { type: String, required: true, enum: BOOKING_EVENT_ACTOR_ROLES },
     action: { type: String, required: true, enum: BOOKING_EVENT_ACTIONS },
     // US-29-F02: lý do đã trim, tối đa 500 ký tự như cancellation_reason.
     reason: { type: String, required: needsReason, maxlength: 500 },
@@ -104,18 +76,9 @@ export const BookingEventSchema = new Schema<BookingEvent>(
 );
 
 // US-29-TC05 (spec mục 2): cùng request_key chỉ có một audit.
-BookingEventSchema.index(
-  { request_key: 1 },
-  { unique: true, name: "booking_events_request_key_unique" },
-);
+BookingEventSchema.index({ request_key: 1 }, { unique: true, name: "booking_events_request_key_unique" });
 // US-29-TC05: xem lịch sử một buổi theo thời gian.
-BookingEventSchema.index(
-  { booking_id: 1, occurred_at: 1 },
-  { name: "booking_events_booking_time" },
-);
+BookingEventSchema.index({ booking_id: 1, occurred_at: 1 }, { name: "booking_events_booking_time" });
 // US-64-C04 (spec mục 3): mỗi lượt complete/reopen của một booking chỉ có một dòng audit.
 // Dòng CANCELLED không có completion_revision (MongoDB coi là null); booking chỉ hủy được một lần nên không trùng.
-BookingEventSchema.index(
-  { booking_id: 1, completion_revision: 1, action: 1 },
-  { unique: true, name: "booking_events_booking_revision_action_unique" },
-);
+BookingEventSchema.index({ booking_id: 1, completion_revision: 1, action: 1 }, { unique: true, name: "booking_events_booking_revision_action_unique" });

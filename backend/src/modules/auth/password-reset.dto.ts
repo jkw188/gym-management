@@ -12,9 +12,7 @@ export class PasswordResetRequestDto {
   identifier!: string;
 
   // US-05-F02: challenge là 32 byte ngẫu nhiên do server tạo, mã hóa base64url thành đúng 43 ký tự.
-  @ApiPropertyOptional({
-    description: "Challenge của flow đang giữ, gửi kèm khi muốn gửi lại mã",
-  })
+  @ApiPropertyOptional({ description: "Challenge của flow đang giữ, gửi kèm khi muốn gửi lại mã" })
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @Matches(/^[A-Za-z0-9_-]{43}$/)

@@ -7,11 +7,7 @@ import { queryInteger } from '../../common/utils/query-integer';
 import { MEMBERSHIP_KINDS, MembershipKind, TIME_STATES, TimeState } from './me-memberships.types';
 import { MembershipStatus } from './schemas/membership.schema';
 
-const STORED_STATUSES: MembershipStatus[] = [
-  "ACTIVE",
-  "SUPERSEDED",
-  "CANCELLED",
-];
+const STORED_STATUSES: MembershipStatus[] = ["ACTIVE", "SUPERSEDED", "CANCELLED"];
 
 export class MeListQueryDto {
   // Spec US-17 mục 2: page mặc định 1.

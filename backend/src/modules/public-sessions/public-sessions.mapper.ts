@@ -5,11 +5,7 @@ import { PublicSessionResponse, SUBJECTS } from './public-sessions.types';
 
 // US-26-F03, TC08: chỉ 11 field công khai; không trả audit, lý do hủy hay thông tin liên hệ PT.
 // title/location trả nguyên văn dạng text, giao diện tự hiển thị text (không render HTML).
-export function toPublicSessionResponse(
-  session: PublicSession,
-  trainerName: string | null,
-  serverNow: Date,
-): PublicSessionResponse {
+export function toPublicSessionResponse(session: PublicSession, trainerName: string | null, serverNow: Date): PublicSessionResponse {
   const subject = SUBJECTS.find((item) => item.code === session.subject_code);
   return {
     id: session._id.toHexString(),

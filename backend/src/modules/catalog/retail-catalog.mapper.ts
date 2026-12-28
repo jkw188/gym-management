@@ -3,10 +3,7 @@ import { fromVndDecimal } from '../../common/utils/vnd-money';
 import { RetailCategory, RetailProduct } from './retail-catalog.schema';
 
 // Đổi danh mục thành dữ liệu trả về, kèm số sản phẩm đang bán bị ảnh hưởng nếu ngừng danh mục.
-export function mapRetailCategory(
-  row: RetailCategory,
-  affectedActiveProductCount: number,
-) {
+export function mapRetailCategory(row: RetailCategory, affectedActiveProductCount: number) {
   return {
     id: String(row._id),
     name: row.name,

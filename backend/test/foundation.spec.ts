@@ -7,18 +7,11 @@ import { normalizeEmail, normalizeFullName, normalizePhone, validateObjectId } f
 import { readConfiguration } from "../src/config/configuration";
 import { mapAccount } from "../src/modules/users/account.mapper";
 
-const validEnv = {
-  MONGODB_URI: "mongodb://127.0.0.1:27017",
-  MONGODB_DB: "gym_management_test",
-};
+const validEnv = { MONGODB_URI: "mongodb://127.0.0.1:27017", MONGODB_DB: "gym_management_test" };
 
 describe("TC01–02 configuration", () => {
   it("uses documented development defaults and rejects missing/invalid variables without leaking values", () => {
-    expect(readConfiguration(validEnv)).toMatchObject({
-      port: 3000,
-      nodeEnv: "development",
-      frontendOrigin: "http://localhost:5173",
-    });
+    expect(readConfiguration(validEnv)).toMatchObject({ port: 3000, nodeEnv: "development", frontendOrigin: "http://localhost:5173" });
     for (const extra of [
       { MONGODB_URI: "" },
       { MONGODB_DB: "" },
@@ -30,9 +23,7 @@ describe("TC01–02 configuration", () => {
       { FRONTEND_ORIGIN: "https://user:secret@example.com" },
       { NODE_ENV: "invalid" },
     ]) {
-      expect(() => readConfiguration({ ...validEnv, ...extra })).toThrow(
-        "Invalid environment variables",
-      );
+      expect(() => readConfiguration({ ...validEnv, ...extra })).toThrow("Invalid environment variables");
     }
     try {
       readConfiguration({ ...validEnv, MONGODB_URI: "secret-value" });
@@ -42,39 +33,17 @@ describe("TC01–02 configuration", () => {
     }
   });
   it("requires explicit production port/origin and an isolated test database", () => {
-    expect(() =>
-      readConfiguration({ ...validEnv, NODE_ENV: "production" }),
-    ).toThrow("PORT, FRONTEND_ORIGIN");
-    expect(() =>
-      readConfiguration({
-        ...validEnv,
-        NODE_ENV: "test",
-        MONGODB_DB: "gym_management",
-      }),
-    ).toThrow("MONGODB_DB");
-    expect(readConfiguration({ ...validEnv, NODE_ENV: "test" }).mongoDb).toBe(
-      "gym_management_test",
-    );
+    expect(() => readConfiguration({ ...validEnv, NODE_ENV: "production" })).toThrow("PORT, FRONTEND_ORIGIN");
+    expect(() => readConfiguration({ ...validEnv, NODE_ENV: "test", MONGODB_DB: "gym_management" })).toThrow("MONGODB_DB");
+    expect(readConfiguration({ ...validEnv, NODE_ENV: "test" }).mongoDb).toBe("gym_management_test");
   });
 });
 
 describe("TC05 normalization and identifiers", () => {
-  it.each(["0901234567", "84901234567", "+84 901 234 567", "(090) 123-45.67"])(
-    "normalizes %s",
-    (input) => {
-      expect(normalizePhone(input)).toBe("+84901234567");
-    },
-  );
-  it.each([
-    "abc",
-    "090abc4567",
-    "+012345678",
-    "+1234",
-    "++84901234567",
-    "(0901234567",
-    "()0901234567",
-    "((090))1234567",
-  ])("rejects %s", (input) => {
+  it.each(["0901234567", "84901234567", "+84 901 234 567", "(090) 123-45.67"])("normalizes %s", (input) => {
+    expect(normalizePhone(input)).toBe("+84901234567");
+  });
+  it.each(["abc", "090abc4567", "+012345678", "+1234", "++84901234567", "(0901234567", "()0901234567", "((090))1234567"])("rejects %s", (input) => {
     expect(() => normalizePhone(input)).toThrow(ApplicationError);
   });
   it("normalizes names and optional email without modifying passwords", () => {
@@ -102,9 +71,7 @@ describe("TC08 Argon2id", () => {
     expect(await passwords.verify(first, "wrong password")).toBe(false);
     expect(await passwords.verify("invalid-hash", password)).toBe(false);
     expect(await passwords.hash("😀".repeat(128))).toMatch(/^\$argon2id\$/);
-    await expect(passwords.hash("a".repeat(129))).rejects.toThrow(
-      ApplicationError,
-    );
+    await expect(passwords.hash("a".repeat(129))).rejects.toThrow(ApplicationError);
     await expect(passwords.hash("short")).rejects.toThrow(ApplicationError);
   });
 });
@@ -122,24 +89,10 @@ describe("TC13 safe errors and account API mapper", () => {
       expect(mapError(error).status).toBe(status);
       expect(JSON.stringify(mapError(error))).not.toContain("secret");
     }
-    expect(
-      mapError({ code: 11000, keyValue: { password: "secret" } }).status,
-    ).toBe(409);
-    expect(
-      mapError(
-        Object.assign(new Error("mongodb://secret"), {
-          name: "MongoServerSelectionError",
-        }),
-      ).status,
-    ).toBe(503);
-    expect(
-      mapError(Object.assign(new Error("secret"), { name: "CastError" }))
-        .status,
-    ).toBe(400);
-    expect(mapError(new Error("secret"))).toMatchObject({
-      status: 500,
-      code: "INTERNAL_ERROR",
-    });
+    expect(mapError({ code: 11000, keyValue: { password: "secret" } }).status).toBe(409);
+    expect(mapError(Object.assign(new Error("mongodb://secret"), { name: "MongoServerSelectionError" })).status).toBe(503);
+    expect(mapError(Object.assign(new Error("secret"), { name: "CastError" })).status).toBe(400);
+    expect(mapError(new Error("secret"))).toMatchObject({ status: 500, code: "INTERNAL_ERROR" });
   });
   it("maps snake_case to camelCase and never serializes the hash", () => {
     const id = new Types.ObjectId();

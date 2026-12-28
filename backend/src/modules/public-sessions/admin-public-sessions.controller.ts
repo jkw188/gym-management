@@ -23,15 +23,11 @@ import { AdminPublicSessionsService } from './admin-public-sessions.service';
 export class AdminPublicSessionsController {
   constructor(private readonly sessions: AdminPublicSessionsService) {}
   // Danh sách lớp tập cho Admin, gồm cả bản nháp.
-  @Get() @ApiOkResponse({ type: AdminSessionPageDto }) list(
-    @Query() query: AdminSessionQueryDto,
-  ) {
+  @Get() @ApiOkResponse({ type: AdminSessionPageDto }) list(@Query() query: AdminSessionQueryDto) {
     return this.sessions.list(query);
   }
   // Chi tiết một lớp tập.
-  @Get(":id") @ApiOkResponse({ type: AdminSessionResponseDto }) detail(
-    @Param("id") id: string,
-  ) {
+  @Get(":id") @ApiOkResponse({ type: AdminSessionResponseDto }) detail(@Param("id") id: string) {
     return this.sessions.detail(id);
   }
   // Kiểm tra trước lịch PT có bị trùng không, chưa lưu.

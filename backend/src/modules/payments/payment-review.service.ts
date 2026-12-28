@@ -30,35 +30,17 @@ export class PaymentReviewService {
   // This method only reads: no lock, reservation, operation record, payment or event is created.
   async review(id: string, input: PaymentReviewDto, session?: ClientSession) {
     const asOf = this.clock.now();
-    const transaction = await this.repository.transaction(
-      parseTransactionId(id),
-      session,
-    );
-    if (!transaction)
-      throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy giao dịch");
-    if (transaction.kind === "RETAIL")
-      return this.retail.review(transaction._id, input, session);
-    const normalized = normalizePaymentReview(
-      input,
-      transaction.created_at,
-      asOf,
-    );
-    if (normalized.receivingAccountCode)
-      this.accounts.assertTransferAllowed(normalized.receivingAccountCode);
-    const member = transaction.member_id
-      ? await this.repository.member(transaction.member_id, session)
-      : null;
-    if (!member)
-      throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy hội viên");
+    const transaction = await this.repository.transaction(parseTransactionId(id), session);
+    if (!transaction) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy giao dịch");
+    if (transaction.kind === "RETAIL") return this.retail.review(transaction._id, input, session);
+    const normalized = normalizePaymentReview(input, transaction.created_at, asOf);
+    if (normalized.receivingAccountCode) this.accounts.assertTransferAllowed(normalized.receivingAccountCode);
+    const member = transaction.member_id ? await this.repository.member(transaction.member_id, session) : null;
+    if (!member) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy hội viên");
     const amountDue = fromVndDecimal(transaction.amount_due);
     const blockers: string[] = [];
     if (amountDue === "0") blockers.push("ZERO_PAYMENT_NOT_REQUIRED");
-    if (transaction.status !== "PENDING")
-      blockers.push(
-        transaction.status === "SETTLED"
-          ? "TRANSACTION_ALREADY_SETTLED"
-          : "INVALID_TRANSACTION_STATE",
-      );
+    if (transaction.status !== "PENDING") blockers.push(transaction.status === "SETTLED" ? "TRANSACTION_ALREADY_SETTLED" : "INVALID_TRANSACTION_STATE");
     const sale = await this.repository.sale(transaction._id, session);
     if (!sale) blockers.push("SALE_NOT_FOUND");
     else {
@@ -75,26 +57,12 @@ export class PaymentReviewService {
       ) {
         blockers.push("INVALID_SALE_STATE");
       }
-      if (await this.repository.membership(sale._id, session))
-        blockers.push("MEMBERSHIP_ALREADY_EXISTS");
+      if (await this.repository.membership(sale._id, session)) blockers.push("MEMBERSHIP_ALREADY_EXISTS");
       if (sale.operation === "UPGRADE") {
-        const blocked = await this.upgrades.blockingCode(
-          {
-            saleId: sale._id,
-            memberId: member._id,
-            transactionId: transaction._id,
-          },
-          session,
-        );
+        const blocked = await this.upgrades.blockingCode({ saleId: sale._id, memberId: member._id, transactionId: transaction._id }, session);
         if (blocked) blockers.push(blocked);
       } else if (sale.operation === "RENEW") {
-        const source = sale.previous_sale_id
-          ? await this.renewals.source(
-              member._id,
-              sale.previous_sale_id,
-              session,
-            )
-          : null;
+        const source = sale.previous_sale_id ? await this.renewals.source(member._id, sale.previous_sale_id, session) : null;
         if (
           !source ||
           source.transaction?.status !== "SETTLED" ||
@@ -103,53 +71,18 @@ export class PaymentReviewService {
           !source.sale.plan_id.equals(sale.plan_id)
         )
           blockers.push("SOURCE_NOT_ELIGIBLE");
-        else if (
-          !(await this.renewals.isLatest(
-            member._id,
-            transaction.kind,
-            source.sale._id,
-            session,
-          ))
-        )
-          blockers.push("SOURCE_NOT_LATEST");
-        if (
-          await this.renewals.pending(
-            member._id,
-            transaction.kind,
-            session,
-            transaction._id,
-          )
-        )
-          blockers.push("PENDING_SALE_EXISTS");
+        else if (!(await this.renewals.isLatest(member._id, transaction.kind, source.sale._id, session))) blockers.push("SOURCE_NOT_LATEST");
+        if (await this.renewals.pending(member._id, transaction.kind, session, transaction._id)) blockers.push("PENDING_SALE_EXISTS");
       } else {
-        const blocked = await this.sales.blockingCode(
-          member._id,
-          transaction.kind,
-          this.clock.today(),
-          session,
-          transaction._id,
-        );
+        const blocked = await this.sales.blockingCode(member._id, transaction.kind, this.clock.today(), session, transaction._id);
         if (blocked) blockers.push(blocked);
       }
     }
     // US-68-TC14: chỉ khoản đã áp dụng (APPLIED) mới là "đã thu"; khoản cổng UNAPPLIED không chặn Staff thu.
     // Payment cũ chưa có allocation_status vẫn tính là APPLIED.
-    const payments = await this.repository.paymentRows(
-      transaction._id,
-      session,
-    );
-    if (
-      payments.some(
-        (row) =>
-          row.status === "SUCCEEDED" && row.allocation_status !== "UNAPPLIED",
-      )
-    )
-      blockers.push("PAYMENT_ALREADY_SUCCEEDED");
-    if (
-      normalized.reference &&
-      (await this.repository.referenceUsed(normalized.reference, session))
-    )
-      blockers.push("PAYMENT_REFERENCE_USED");
+    const payments = await this.repository.paymentRows(transaction._id, session);
+    if (payments.some((row) => row.status === "SUCCEEDED" && row.allocation_status !== "UNAPPLIED")) blockers.push("PAYMENT_ALREADY_SUCCEEDED");
+    if (normalized.reference && (await this.repository.referenceUsed(normalized.reference, session))) blockers.push("PAYMENT_REFERENCE_USED");
     return paymentReviewResult(amountDue, normalized, blockers, asOf);
   }
 }

@@ -10,8 +10,7 @@ const identifier = "0901234567";
 const challenge = "C".repeat(43);
 const otpWithZero = "012345";
 const newPassword = "MậtKhẩuMớiUS-05-456";
-const publicMessage =
-  "Nếu tài khoản đủ điều kiện, mã xác thực sẽ được gửi đến email đã lưu";
+const publicMessage = "Nếu tài khoản đủ điều kiện, mã xác thực sẽ được gửi đến email đã lưu";
 const successMessage = "Đã cập nhật mật khẩu, vui lòng đăng nhập lại";
 
 // Nhãn và chữ trên giao diện (spec không ghi, tester đặt; cần sinh viên xác nhận).
@@ -26,21 +25,9 @@ const ui = {
   restart: "Bắt đầu lại",
 };
 
-const json = (
-  body: unknown,
-  status = 200,
-  headers: Record<string, string> = {},
-) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...headers },
-  });
-const error = (
-  code: string,
-  message: string,
-  status: number,
-  headers: Record<string, string> = {},
-) => json({ error: { code, message } }, status, headers);
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
+const error = (code: string, message: string, status: number, headers: Record<string, string> = {}) => json({ error: { code, message } }, status, headers);
 
 type Handler = (body: Record<string, unknown>) => Response | Promise<Response>;
 
@@ -48,50 +35,26 @@ type Handler = (body: Record<string, unknown>) => Response | Promise<Response>;
 function fakeServer(handlers: { request?: Handler; confirm?: Handler } = {}) {
   return vi.fn<typeof fetch>(async (input, init) => {
     const path = String(input);
-    const body = init?.body
-      ? (JSON.parse(String(init.body)) as Record<string, unknown>)
-      : {};
-    if (path.endsWith("/auth/refresh"))
-      return error("UNAUTHORIZED", "Cần xác thực", 401);
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    if (path.endsWith("/auth/refresh")) return error("UNAUTHORIZED", "Cần xác thực", 401);
     if (path.endsWith("/auth/password-reset/request")) {
-      return handlers.request
-        ? handlers.request(body)
-        : json(
-            {
-              message: publicMessage,
-              challenge: (body.challenge as string) ?? challenge,
-            },
-            202,
-          );
+      return handlers.request ? handlers.request(body) : json({ message: publicMessage, challenge: (body.challenge as string) ?? challenge }, 202);
     }
     if (path.endsWith("/auth/password-reset/confirm")) {
-      return handlers.confirm
-        ? handlers.confirm(body)
-        : json({ message: successMessage });
+      return handlers.confirm ? handlers.confirm(body) : json({ message: successMessage });
     }
     return error("NOT_FOUND", "Không có", 404);
   });
 }
 
-function callsTo(
-  fetcher: ReturnType<typeof fakeServer>,
-  endpoint: "request" | "confirm",
-) {
+function callsTo(fetcher: ReturnType<typeof fakeServer>, endpoint: "request" | "confirm") {
   return fetcher.mock.calls
-    .filter(([path]) =>
-      String(path).endsWith(`/auth/password-reset/${endpoint}`),
-    )
-    .map(([, init]) => ({
-      method: init?.method,
-      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
-    }));
+    .filter(([path]) => String(path).endsWith(`/auth/password-reset/${endpoint}`))
+    .map(([, init]) => ({ method: init?.method, body: JSON.parse(String(init?.body)) as Record<string, unknown> }));
 }
 
 // Nạp lại App với fetch giả (apiClient được tạo một lần lúc import) rồi mở đúng đường dẫn.
-async function renderApp(
-  fetcher: ReturnType<typeof fakeServer>,
-  path = "/forgot-password",
-) {
+async function renderApp(fetcher: ReturnType<typeof fakeServer>, path = "/forgot-password") {
   vi.resetModules();
   vi.stubEnv("VITE_API_BASE_URL", url);
   vi.stubGlobal("fetch", fetcher);
@@ -118,8 +81,7 @@ async function fillReset(user = userEvent.setup(), otp = otpWithZero) {
 
 // URL và bộ nhớ trình duyệt không được chứa bí mật (challenge, OTP, mật khẩu).
 function expectNoSecretInUrl(...secrets: string[]) {
-  for (const secret of secrets)
-    expect(decodeURIComponent(window.location.href)).not.toContain(secret);
+  for (const secret of secrets) expect(decodeURIComponent(window.location.href)).not.toContain(secret);
 }
 
 describe("US-05 giao diện quên mật khẩu", () => {
@@ -142,9 +104,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
 
     await requestCode();
 
-    expect(callsTo(fetcher, "request")).toEqual([
-      { method: "POST", body: { identifier } },
-    ]);
+    expect(callsTo(fetcher, "request")).toEqual([{ method: "POST", body: { identifier } }]);
     expect(window.location.pathname).toBe("/reset-password");
     expect(screen.getByText(publicMessage)).toBeDefined();
   });
@@ -157,8 +117,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
     await requestCode();
 
     expectNoSecretInUrl(challenge);
-    for (const [, value] of setItem.mock.calls)
-      expect(String(value)).not.toContain(challenge);
+    for (const [, value] of setItem.mock.calls) expect(String(value)).not.toContain(challenge);
   });
 
   it('US-05-TC16: bấm "Gửi mã" nhiều lần khi đang chờ chỉ gửi một request', async () => {
@@ -215,18 +174,13 @@ describe("US-05 giao diện quên mật khẩu", () => {
     await renderApp(fetcher);
     const user = userEvent.setup();
     await requestCode(user);
-    expect((screen.getByLabelText(ui.otp) as HTMLInputElement).type).not.toBe(
-      "number",
-    );
+    expect((screen.getByLabelText(ui.otp) as HTMLInputElement).type).not.toBe("number");
 
     await fillReset(user);
     await user.click(screen.getByRole("button", { name: ui.submit }));
 
     await waitFor(() => expect(callsTo(fetcher, "confirm")).toHaveLength(1));
-    expect(callsTo(fetcher, "confirm")[0]).toEqual({
-      method: "POST",
-      body: { challenge, otp: otpWithZero, newPassword },
-    });
+    expect(callsTo(fetcher, "confirm")[0]).toEqual({ method: "POST", body: { challenge, otp: otpWithZero, newPassword } });
   });
 
   it("US-05-TC16: ô mật khẩu mới mặc định ẩn; URL không chứa challenge, OTP hay mật khẩu", async () => {
@@ -234,9 +188,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
     await renderApp(fetcher);
     const user = userEvent.setup();
     await requestCode(user);
-    expect(
-      (screen.getByLabelText(ui.newPassword) as HTMLInputElement).type,
-    ).toBe("password");
+    expect((screen.getByLabelText(ui.newPassword) as HTMLInputElement).type).toBe("password");
 
     await fillReset(user);
     await user.click(screen.getByRole("button", { name: ui.submit }));
@@ -302,10 +254,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
 
   // Mã sai/hết hạn/bị thay: cần flow mới thì người dùng tự xác nhận bắt đầu lại, giao diện không tự gửi.
   it('US-05-TC16: nhận 400 RESET_INVALID thì báo lỗi; chỉ khi bấm "Bắt đầu lại" mới về bước nhập định danh, không tự gửi request', async () => {
-    const fetcher = fakeServer({
-      confirm: () =>
-        error("RESET_INVALID", "Mã xác thực không hợp lệ hoặc đã hết hạn", 400),
-    });
+    const fetcher = fakeServer({ confirm: () => error("RESET_INVALID", "Mã xác thực không hợp lệ hoặc đã hết hạn", 400) });
     await renderApp(fetcher);
     const user = userEvent.setup();
     await requestCode(user);
@@ -317,9 +266,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
     expect(window.location.pathname).toBe("/reset-password");
     await user.click(screen.getByRole("button", { name: ui.restart }));
     expect(window.location.pathname).toBe("/reset-password");
-    await user.click(
-      screen.getByRole("button", { name: "Xác nhận bắt đầu lại" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Xác nhận bắt đầu lại" }));
     expect(await screen.findByLabelText(ui.identifier)).toBeDefined();
     expect(window.location.pathname).toBe("/forgot-password");
     expect(callsTo(fetcher, "request")).toHaveLength(1);
@@ -335,9 +282,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
     await fillReset(user);
     await user.click(screen.getByRole("button", { name: ui.restart }));
     await user.click(screen.getByRole("button", { name: "Giữ mã hiện tại" }));
-    expect((screen.getByLabelText(ui.otp) as HTMLInputElement).value).toBe(
-      otpWithZero,
-    );
+    expect((screen.getByLabelText(ui.otp) as HTMLInputElement).value).toBe(otpWithZero);
     expect(callsTo(fetcher, "request")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: ui.submit }));
     await waitFor(() => expect(callsTo(fetcher, "confirm")).toHaveLength(1));
@@ -348,21 +293,11 @@ describe("US-05 giao diện quên mật khẩu", () => {
   async function renderWithFakeTimers(fetcher: ReturnType<typeof fakeServer>) {
     await renderApp(fetcher);
     await screen.findByLabelText(ui.identifier);
-    vi.useFakeTimers({
-      toFake: [
-        "setTimeout",
-        "clearTimeout",
-        "setInterval",
-        "clearInterval",
-        "Date",
-      ],
-    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
     // React Testing Library sau mỗi thao tác chờ một setTimeout(0) và chỉ tự đẩy đồng hồ giả khi thấy biến `jest`.
     // Vitest không có biến này nên test sẽ treo; gán `jest` trỏ tới `vi` để thư viện nhận ra đồng hồ giả (gỡ ở afterEach).
     vi.stubGlobal("jest", vi);
-    const user = userEvent.setup({
-      advanceTimers: (ms) => vi.advanceTimersByTime(ms),
-    });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     await user.type(screen.getByLabelText(ui.identifier), identifier);
     await user.click(screen.getByRole("button", { name: ui.sendCode }));
     await act(async () => {
@@ -378,9 +313,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
   }
 
   function resendButton() {
-    return screen.getByRole("button", {
-      name: new RegExp(ui.resend),
-    }) as HTMLButtonElement;
+    return screen.getByRole("button", { name: new RegExp(ui.resend) }) as HTMLButtonElement;
   }
 
   it('US-05-TC16: nút "Gửi lại mã" bị khóa trong 60 giây đếm ngược, hết 60 giây mới bấm được', async () => {
@@ -404,10 +337,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    expect(callsTo(fetcher, "request")[1].body).toEqual({
-      identifier,
-      challenge,
-    });
+    expect(callsTo(fetcher, "request")[1].body).toEqual({ identifier, challenge });
     expect(resendButton().disabled).toBe(true);
     await fillReset(user);
     await user.click(screen.getByRole("button", { name: ui.submit }));
@@ -422,11 +352,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
     const fetcher = fakeServer({
       request: (body) => {
         calls += 1;
-        return calls === 1
-          ? json({ message: publicMessage, challenge }, 202)
-          : error("TOO_MANY_REQUESTS", "Quá nhiều lần thử", 429, {
-              "Retry-After": "120",
-            });
+        return calls === 1 ? json({ message: publicMessage, challenge }, 202) : error("TOO_MANY_REQUESTS", "Quá nhiều lần thử", 429, { "Retry-After": "120" });
       },
     });
     const user = await renderWithFakeTimers(fetcher);
@@ -440,9 +366,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
     await passSeconds(180);
 
     expect(callsTo(fetcher, "request")).toHaveLength(2);
-    expect((screen.getByLabelText(ui.otp) as HTMLInputElement).value).toBe(
-      otpWithZero,
-    );
+    expect((screen.getByLabelText(ui.otp) as HTMLInputElement).value).toBe(otpWithZero);
     await user.type(screen.getByLabelText(ui.newPassword), newPassword);
     const confirmInput = screen.queryByLabelText(ui.confirmPassword);
     if (confirmInput) await user.type(confirmInput, newPassword);
@@ -450,11 +374,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(callsTo(fetcher, "confirm")[0].body).toEqual({
-      challenge,
-      otp: otpWithZero,
-      newPassword,
-    });
+    expect(callsTo(fetcher, "confirm")[0].body).toEqual({ challenge, otp: otpWithZero, newPassword });
   });
 
   it("US-05-TC16: để trang mở lâu (hết giờ) không tự gửi lại request hay confirm nào", async () => {

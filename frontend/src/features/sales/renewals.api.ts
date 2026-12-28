@@ -31,10 +31,5 @@ export const renewalsApi = {
       headers: { "Content-Type": "application/json", "Idempotency-Key": key },
       body: JSON.stringify(input),
     }),
-  operation: (key: string) =>
-    apiClient.request<{
-      status: "COMMITTED";
-      responseStatus: number;
-      responseBody: SaleDetail;
-    }>(`/operations/SALE_RENEW/${key}`),
+  operation: (key: string) => apiClient.request<{ status: "COMMITTED"; responseStatus: number; responseBody: SaleDetail }>(`/operations/SALE_RENEW/${key}`),
 };

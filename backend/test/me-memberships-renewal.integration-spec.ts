@@ -32,24 +32,15 @@ describe("US-19 bước 3: field renewal trong GET /api/me/memberships", () => {
     world = await seedUs18World(started.app, started.connection);
     const sale = await api.counterSale().expect(201);
     const settled = await api.confirmCash(sale.body.transactionId).expect(200);
-    source = {
-      saleId: sale.body.saleId,
-      transactionId: sale.body.transactionId,
-      membershipId: settled.body.membershipId,
-    };
+    source = { saleId: sale.body.saleId, transactionId: sale.body.transactionId, membershipId: settled.body.membershipId };
   });
 
   afterEach(() => jest.restoreAllMocks());
 
   const server = () => world.app.getHttpServer();
   async function itemOf(membershipId: string) {
-    const list = await request(server())
-      .get("/api/me/memberships")
-      .set("Authorization", `Bearer ${world.tokens.member}`)
-      .expect(200);
-    const item = (list.body.items as { id: string; renewal?: unknown }[]).find(
-      (row) => row.id === membershipId,
-    );
+    const list = await request(server()).get("/api/me/memberships").set("Authorization", `Bearer ${world.tokens.member}`).expect(200);
+    const item = (list.body.items as { id: string; renewal?: unknown }[]).find((row) => row.id === membershipId);
     expect(item).toBeDefined();
     return item!;
   }
@@ -59,74 +50,41 @@ describe("US-19 bước 3: field renewal trong GET /api/me/memberships", () => {
       .set("Origin", "http://localhost:5173")
       .set("Authorization", `Bearer ${world.tokens.STAFF}`)
       .set("Idempotency-Key", randomUUID())
-      .send({
-        memberId: world.memberId,
-        previousSaleId: source.saleId,
-        planVersion: 0,
-      });
+      .send({ memberId: world.memberId, previousSaleId: source.saleId, planVersion: 0 });
 
   it("US-19-TC12: kỳ đuôi đã thu -> renewal {previousSaleId của kỳ đó, planVersion hiện hành}", async () => {
-    expect((await itemOf(source.membershipId)).renewal).toEqual({
-      previousSaleId: source.saleId,
-      planVersion: 0,
-    });
+    expect((await itemOf(source.membershipId)).renewal).toEqual({ previousSaleId: source.saleId, planVersion: 0 });
   });
 
   it("US-19-TC12: gói đổi version sau khi mua -> renewal trả version mới để preview không bị PLAN_CHANGED", async () => {
-    await world.connection
-      .collection("plans")
-      .updateOne({ _id: world.plan._id }, { $inc: { version: 1 } });
-    expect((await itemOf(source.membershipId)).renewal).toEqual({
-      previousSaleId: source.saleId,
-      planVersion: 1,
-    });
+    await world.connection.collection("plans").updateOne({ _id: world.plan._id }, { $inc: { version: 1 } });
+    expect((await itemOf(source.membershipId)).renewal).toEqual({ previousSaleId: source.saleId, planVersion: 1 });
   });
 
   it("US-19-TC12: đã có kỳ gia hạn SETTLED phía sau -> kỳ cũ renewal=null, kỳ mới là kỳ đuôi", async () => {
     const renewal = await renewAtCounter().expect(201);
-    const settled = await api
-      .confirmCash(renewal.body.transactionId)
-      .expect(200);
+    const settled = await api.confirmCash(renewal.body.transactionId).expect(200);
     expect((await itemOf(source.membershipId)).renewal).toBeNull();
-    expect((await itemOf(settled.body.membershipId)).renewal).toEqual({
-      previousSaleId: renewal.body.saleId,
-      planVersion: 0,
-    });
+    expect((await itemOf(settled.body.membershipId)).renewal).toEqual({ previousSaleId: renewal.body.saleId, planVersion: 0 });
   });
 
-  it.each(["SUPERSEDED", "CANCELLED"])(
-    "US-19-TC12: membership %s -> renewal=null",
-    async (status) => {
-      await world.connection
-        .collection("memberships")
-        .updateOne({ _id: oid(source.membershipId) }, { $set: { status } });
-      expect((await itemOf(source.membershipId)).renewal).toBeNull();
-    },
-  );
+  it.each(["SUPERSEDED", "CANCELLED"])("US-19-TC12: membership %s -> renewal=null", async (status) => {
+    await world.connection.collection("memberships").updateOne({ _id: oid(source.membershipId) }, { $set: { status } });
+    expect((await itemOf(source.membershipId)).renewal).toBeNull();
+  });
 
   it("US-19-TC12: kỳ đã hết hạn vẫn là kỳ đuôi -> vẫn có renewal", async () => {
     started.setNow(new Date("2026-12-15T03:00:00Z"));
-    expect((await itemOf(source.membershipId)).renewal).toEqual({
-      previousSaleId: source.saleId,
-      planVersion: 0,
-    });
+    expect((await itemOf(source.membershipId)).renewal).toEqual({ previousSaleId: source.saleId, planVersion: 0 });
   });
 
   it("US-19-TC12: đang có yêu cầu gia hạn chờ thu -> vẫn có renewal (preview sẽ báo PENDING_SALE_EXISTS)", async () => {
     await renewAtCounter().expect(201);
-    expect((await itemOf(source.membershipId)).renewal).toEqual({
-      previousSaleId: source.saleId,
-      planVersion: 0,
-    });
+    expect((await itemOf(source.membershipId)).renewal).toEqual({ previousSaleId: source.saleId, planVersion: 0 });
   });
 
   it("US-19-TC12: gói ngừng bán -> vẫn có renewal (preview sẽ báo PLAN_NOT_AVAILABLE)", async () => {
-    await world.connection
-      .collection("plans")
-      .updateOne({ _id: world.plan._id }, { $set: { status: "INACTIVE" } });
-    expect((await itemOf(source.membershipId)).renewal).toEqual({
-      previousSaleId: source.saleId,
-      planVersion: 0,
-    });
+    await world.connection.collection("plans").updateOne({ _id: world.plan._id }, { $set: { status: "INACTIVE" } });
+    expect((await itemOf(source.membershipId)).renewal).toEqual({ previousSaleId: source.saleId, planVersion: 0 });
   });
 });

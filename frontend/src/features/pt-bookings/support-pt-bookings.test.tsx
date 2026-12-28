@@ -23,41 +23,19 @@ import type { AuthUser } from "../auth/auth.types";
 import { SupportPtBookingsPage } from "./SupportPtBookingsPage";
 
 // Không mở socket thật (chuông thông báo dùng socket).
-vi.mock("socket.io-client", () => ({
-  io: vi.fn(() => ({
-    on: vi.fn(),
-    off: vi.fn(),
-    disconnect: vi.fn(),
-    connect: vi.fn(),
-  })),
-  default: vi.fn(),
-}));
+vi.mock("socket.io-client", () => ({ io: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), disconnect: vi.fn(), connect: vi.fn() })), default: vi.fn() }));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const staff: AuthUser = {
-  id: "5".repeat(24),
-  fullName: "Nhân viên Quầy",
-  phone: "+84901234500",
-  roleCode: "STAFF",
-};
+const staff: AuthUser = { id: "5".repeat(24), fullName: "Nhân viên Quầy", phone: "+84901234500", roleCode: "STAFF" };
 const BOOKING_ID = "d".repeat(24);
 const REASON = "Học viên báo ốm, nhân viên hủy hộ";
 // 09:00–10:00 ngày 25/11/2026 giờ VN.
 const START = "2026-11-25T02:00:00.000Z";
 
-type Item = Record<string, unknown> & {
-  id: string;
-  status: string;
-  version: number;
-};
-type PostCall = {
-  path: string;
-  body: Record<string, unknown>;
-  key: string | null;
-};
+type Item = Record<string, unknown> & { id: string; status: string; version: number };
+type PostCall = { path: string; body: Record<string, unknown>; key: string | null };
 
-const plus1h = (startAt: string) =>
-  new Date(Date.parse(startAt) + 3600000).toISOString();
+const plus1h = (startAt: string) => new Date(Date.parse(startAt) + 3600000).toISOString();
 const item = (extra: Partial<Item> = {}): Item => ({
   id: BOOKING_ID,
   memberId: "e".repeat(24),
@@ -78,58 +56,25 @@ let current: Item;
 let posts: PostCall[];
 let onPost: (call: PostCall) => Promise<unknown>;
 let requestSpy: ReturnType<typeof vi.fn>;
-const headerOf = (init: RequestInit, name: string) =>
-  new Headers(init.headers).get(name);
+const headerOf = (init: RequestInit, name: string) => new Headers(init.headers).get(name);
 
-async function fakeServer(
-  path: string,
-  init: RequestInit = {},
-): Promise<unknown> {
+async function fakeServer(path: string, init: RequestInit = {}): Promise<unknown> {
   const [route, queryString] = path.split("?");
   const params = new URLSearchParams(queryString ?? "");
   if (init.method === "POST" && /^\/pt-bookings\/[^/]+\/cancel$/.test(route)) {
-    const call = {
-      path: route,
-      body: JSON.parse(String(init.body)) as Record<string, unknown>,
-      key: headerOf(init, "Idempotency-Key"),
-    };
+    const call = { path: route, body: JSON.parse(String(init.body)) as Record<string, unknown>, key: headerOf(init, "Idempotency-Key") };
     posts.push(call);
     return onPost(call);
   }
-  if (init.method && init.method !== "GET")
-    throw new Error(`Không có trong spec: ${init.method} ${path}`);
+  if (init.method && init.method !== "GET") throw new Error(`Không có trong spec: ${init.method} ${path}`);
   if (route === "/pt-bookings") {
-    const items = [current].filter(
-      (row) => !params.get("status") || row.status === params.get("status"),
-    );
-    return {
-      items,
-      page: 1,
-      limit: Number(params.get("limit") ?? 20),
-      total: items.length,
-      totalPages: items.length ? 1 : 0,
-    };
+    const items = [current].filter((row) => !params.get("status") || row.status === params.get("status"));
+    return { items, page: 1, limit: Number(params.get("limit") ?? 20), total: items.length, totalPages: items.length ? 1 : 0 };
   }
   if (route === `/pt-bookings/${BOOKING_ID}`) return current;
-  if (route === "/work-shifts")
-    return {
-      trainers: [{ id: current.trainerId, displayName: current.trainerName }],
-    };
-  if (route === "/members")
-    return {
-      items: [
-        {
-          id: current.memberId,
-          memberCode: current.memberCode,
-          fullName: current.memberName,
-        },
-      ],
-    };
-  if (
-    route.startsWith("/me/notifications") ||
-    route.startsWith("/notifications")
-  )
-    return { items: [], unreadCount: 0 };
+  if (route === "/work-shifts") return { trainers: [{ id: current.trainerId, displayName: current.trainerName }] };
+  if (route === "/members") return { items: [{ id: current.memberId, memberCode: current.memberCode, fullName: current.memberName }] };
+  if (route.startsWith("/me/notifications") || route.startsWith("/notifications")) return { items: [], unreadCount: 0 };
   throw new Error(`Đường dẫn không có trong spec: ${path}`);
 }
 
@@ -140,8 +85,7 @@ const cancelled = () => ({
   cancelledAt: "2026-11-25T02:30:00.000Z",
   notificationState: "STORED",
 });
-const apiError = (status: number, code: string) =>
-  new ApiError("Lỗi", status, "req-1", undefined, undefined, code);
+const apiError = (status: number, code: string) => new ApiError("Lỗi", status, "req-1", undefined, undefined, code);
 
 beforeEach(() => {
   current = item();
@@ -151,10 +95,7 @@ beforeEach(() => {
     current = { ...current, status: "CANCELLED", version: result.version };
     return result;
   };
-  vi.spyOn(apiClient, "getSnapshot").mockReturnValue({
-    status: "authenticated",
-    user: staff,
-  });
+  vi.spyOn(apiClient, "getSnapshot").mockReturnValue({ status: "authenticated", user: staff });
   vi.spyOn(apiClient, "subscribe").mockImplementation(() => () => {});
   vi.spyOn(apiClient, "restore").mockResolvedValue();
   requestSpy = vi.fn(fakeServer);
@@ -176,11 +117,7 @@ const renderPage = (path = "/staff/pt-bookings") =>
   );
 const getCalls = (prefix: string) =>
   requestSpy.mock.calls
-    .filter(
-      (call) =>
-        !(call[1] as RequestInit | undefined)?.method ||
-        (call[1] as RequestInit).method === "GET",
-    )
+    .filter((call) => !(call[1] as RequestInit | undefined)?.method || (call[1] as RequestInit).method === "GET")
     .map((call) => String(call[0]))
     .filter((path) => path.startsWith(prefix));
 const lastQuery = (route: string) => {
@@ -193,72 +130,40 @@ it("lọc đúng hội viên và PT, mở thẳng booking và giữ quyền củ
   const user = userEvent.setup();
   await screen.findByRole("region", { name: "Chi tiết lịch PT" });
   expect(getCalls(`/pt-bookings/${BOOKING_ID}`)).toHaveLength(1);
-  expect(
-    screen.queryByRole("link", { name: "Mở đối chiếu xác nhận buổi PT" }),
-  ).toBeNull();
+  expect(screen.queryByRole("link", { name: "Mở đối chiếu xác nhận buổi PT" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
   await user.click(screen.getByText("Lọc theo hội viên hoặc PT"));
-  await user.type(
-    screen.getByLabelText("Tìm hội viên theo mã, tên hoặc số điện thoại"),
-    "HV-000123",
-  );
+  await user.type(screen.getByLabelText("Tìm hội viên theo mã, tên hoặc số điện thoại"), "HV-000123");
   await user.click(screen.getByRole("button", { name: "Tìm hội viên" }));
   await screen.findByRole("option", { name: "HV-000123 · Nguyễn Văn An" });
-  await user.selectOptions(
-    screen.getByLabelText("Hội viên"),
-    String(current.memberId),
-  );
-  await user.selectOptions(
-    screen.getByLabelText("Huấn luyện viên"),
-    String(current.trainerId),
-  );
+  await user.selectOptions(screen.getByLabelText("Hội viên"), String(current.memberId));
+  await user.selectOptions(screen.getByLabelText("Huấn luyện viên"), String(current.trainerId));
   await user.click(screen.getByRole("button", { name: "Áp dụng" }));
-  expect(Object.fromEntries(lastQuery("/pt-bookings"))).toMatchObject({
-    memberId: current.memberId,
-    trainerId: current.trainerId,
-    page: "1",
-  });
+  expect(Object.fromEntries(lastQuery("/pt-bookings"))).toMatchObject({ memberId: current.memberId, trainerId: current.trainerId, page: "1" });
 });
 
 // Tra cứu ngày 25/11/2026 rồi mở chi tiết buổi đầu tiên.
 async function search(status?: string) {
   renderPage();
   await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
-  fireEvent.change(await screen.findByLabelText("Từ ngày"), {
-    target: { value: "2026-11-25" },
-  });
-  fireEvent.change(screen.getByLabelText("Đến ngày"), {
-    target: { value: "2026-11-25" },
-  });
-  if (status)
-    await userEvent.selectOptions(screen.getByLabelText("Trạng thái"), status);
+  fireEvent.change(await screen.findByLabelText("Từ ngày"), { target: { value: "2026-11-25" } });
+  fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-11-25" } });
+  if (status) await userEvent.selectOptions(screen.getByLabelText("Trạng thái"), status);
   await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
   return screen.findByRole("region", { name: "Kết quả" });
 }
 async function openDetail() {
   const results = await search();
-  await userEvent.click(
-    within(
-      await within(results).findByRole("row", { name: /^Buổi PT/ }),
-    ).getByRole("button", { name: /^Chi tiết buổi PT/ }),
-  );
+  await userEvent.click(within(await within(results).findByRole("row", { name: /^Buổi PT/ })).getByRole("button", { name: /^Chi tiết buổi PT/ }));
   return screen.findByRole("region", { name: "Chi tiết lịch PT" });
 }
 async function openCancel(reason = REASON) {
   const detail = await openDetail();
-  await userEvent.click(
-    within(detail).getByRole("button", { name: "Hủy hỗ trợ" }),
-  );
-  fireEvent.change(
-    await within(detail).findByLabelText("Lý do hủy (10–500 ký tự) *"),
-    { target: { value: reason } },
-  );
+  await userEvent.click(within(detail).getByRole("button", { name: "Hủy hỗ trợ" }));
+  fireEvent.change(await within(detail).findByLabelText("Lý do hủy (10–500 ký tự) *"), { target: { value: reason } });
   return detail;
 }
-const confirmButton = (scope: HTMLElement) =>
-  within(scope).getByRole("button", {
-    name: "Xác nhận hủy",
-  }) as HTMLButtonElement;
+const confirmButton = (scope: HTMLElement) => within(scope).getByRole("button", { name: "Xác nhận hủy" }) as HTMLButtonElement;
 
 describe("US-29 bước 3: trang hỗ trợ /staff/pt-bookings", () => {
   // ---------- TC05: tra cứu và chi tiết ----------
@@ -288,29 +193,20 @@ describe("US-29 bước 3: trang hỗ trợ /staff/pt-bookings", () => {
     expect(within(detail).getByText(/PT Trần Văn Bình/)).toBeDefined();
     expect(within(detail).getByText(/09:00\s*[–-]\s*10:00/)).toBeDefined();
     expect(within(detail).getByText(/Phòng PT 1/)).toBeDefined();
-    expect(
-      within(detail).getByRole("button", { name: "Hủy hỗ trợ" }),
-    ).toBeDefined();
+    expect(within(detail).getByRole("button", { name: "Hủy hỗ trợ" })).toBeDefined();
     expect(screen.queryByRole("button", { name: /Hoàn tất/i })).toBeNull();
   });
 
   it('US-29-TC05: buổi đã qua giờ (no show) vẫn có nút "Hủy hỗ trợ"; buổi CANCELLED/COMPLETED thì không', async () => {
-    current = item({
-      startAt: "2020-01-01T02:00:00.000Z",
-      endAt: "2020-01-01T03:00:00.000Z",
-    });
+    current = item({ startAt: "2020-01-01T02:00:00.000Z", endAt: "2020-01-01T03:00:00.000Z" });
     let detail = await openDetail();
-    expect(
-      within(detail).getByRole("button", { name: "Hủy hỗ trợ" }),
-    ).toBeDefined();
+    expect(within(detail).getByRole("button", { name: "Hủy hỗ trợ" })).toBeDefined();
     cleanup();
 
     for (const status of ["CANCELLED", "COMPLETED"]) {
       current = item({ status });
       detail = await openDetail();
-      expect(
-        within(detail).queryByRole("button", { name: "Hủy hỗ trợ" }),
-      ).toBeNull();
+      expect(within(detail).queryByRole("button", { name: "Hủy hỗ trợ" })).toBeNull();
       cleanup();
     }
   });
@@ -336,24 +232,10 @@ describe("US-29 bước 3: trang hỗ trợ /staff/pt-bookings", () => {
 
     await userEvent.click(confirmButton(detail));
 
-    expect((await screen.findByRole("status")).textContent).toMatch(
-      /Đã hủy lịch/,
-    );
-    await waitFor(() =>
-      expect(getCalls("/pt-bookings?").length).toBeGreaterThan(listBefore),
-    );
-    await waitFor(() =>
-      expect(getCalls(`/pt-bookings/${BOOKING_ID}`).length).toBeGreaterThan(
-        detailBefore,
-      ),
-    );
-    await waitFor(() =>
-      expect(
-        within(
-          screen.getByRole("region", { name: "Chi tiết lịch PT" }),
-        ).getByText("Đã hủy"),
-      ).toBeDefined(),
-    );
+    expect((await screen.findByRole("status")).textContent).toMatch(/Đã hủy lịch/);
+    await waitFor(() => expect(getCalls("/pt-bookings?").length).toBeGreaterThan(listBefore));
+    await waitFor(() => expect(getCalls(`/pt-bookings/${BOOKING_ID}`).length).toBeGreaterThan(detailBefore));
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "Chi tiết lịch PT" })).getByText("Đã hủy")).toBeDefined());
   });
 
   // ---------- TC06: lý do bắt buộc ----------
@@ -362,16 +244,13 @@ describe("US-29 bước 3: trang hỗ trợ /staff/pt-bookings", () => {
     ["trống", ""],
     ["9 ký tự sau trim", "   123456789   "],
     ["501 ký tự", "a".repeat(501)],
-  ])(
-    'US-29-TC06: lý do %s → nút "Xác nhận hủy" bị khóa, không gửi',
-    async (_name, reason) => {
-      const detail = await openCancel(reason);
+  ])('US-29-TC06: lý do %s → nút "Xác nhận hủy" bị khóa, không gửi', async (_name, reason) => {
+    const detail = await openCancel(reason);
 
-      expect(confirmButton(detail).disabled).toBe(true);
-      fireEvent.click(confirmButton(detail));
-      expect(posts).toHaveLength(0);
-    },
-  );
+    expect(confirmButton(detail).disabled).toBe(true);
+    fireEvent.click(confirmButton(detail));
+    expect(posts).toHaveLength(0);
+  });
 
   it("US-29-TC06: server trả 403 (mất quyền) → báo lỗi, không hiện đã hủy", async () => {
     onPost = async () => {
@@ -417,9 +296,7 @@ describe("US-29 bước 3: trang hỗ trợ /staff/pt-bookings", () => {
     await userEvent.click(confirmButton(detail));
 
     expect(await screen.findByRole("alert")).toBeDefined();
-    expect(
-      within(detail).getByLabelText("Lý do hủy (10–500 ký tự) *"),
-    ).toBeDefined();
+    expect(within(detail).getByLabelText("Lý do hủy (10–500 ký tự) *")).toBeDefined();
     expect(posts).toHaveLength(1);
     await userEvent.click(confirmButton(detail));
     await waitFor(() => expect(posts).toHaveLength(2));
@@ -438,11 +315,7 @@ describe("US-29 bước 3: trang hỗ trợ /staff/pt-bookings", () => {
     await userEvent.click(confirmButton(detail));
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/tải lại/i);
-    await waitFor(() =>
-      expect(getCalls(`/pt-bookings/${BOOKING_ID}`).length).toBeGreaterThan(
-        detailBefore,
-      ),
-    );
+    await waitFor(() => expect(getCalls(`/pt-bookings/${BOOKING_ID}`).length).toBeGreaterThan(detailBefore));
   });
 });
 
@@ -451,32 +324,19 @@ describe("US-29 bước 3: route /staff/pt-bookings", () => {
     window.history.pushState({}, "", "/staff/pt-bookings");
     render(<App />);
 
-    expect(
-      await screen.findByRole("heading", { name: "Tra cứu lịch PT" }),
-    ).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Tra cứu lịch PT" })).toBeDefined();
   });
 
   it.each(["MEMBER", "TRAINER"] as const)(
     'US-29-TC06: %s gõ thẳng /staff/pt-bookings → "Không có quyền truy cập", không gọi API /pt-bookings',
     async (role) => {
-      vi.spyOn(apiClient, "getSnapshot").mockReturnValue({
-        status: "authenticated",
-        user: { ...staff, roleCode: role },
-      });
+      vi.spyOn(apiClient, "getSnapshot").mockReturnValue({ status: "authenticated", user: { ...staff, roleCode: role } });
       window.history.pushState({}, "", "/staff/pt-bookings");
       render(<App />);
 
-      expect(
-        await screen.findByRole("heading", { name: "Không có quyền truy cập" }),
-      ).toBeDefined();
-      expect(
-        screen.queryByRole("heading", { name: "Tra cứu lịch PT" }),
-      ).toBeNull();
-      expect(
-        requestSpy.mock.calls
-          .map((call) => String(call[0]))
-          .filter((path) => path.startsWith("/pt-bookings")),
-      ).toHaveLength(0);
+      expect(await screen.findByRole("heading", { name: "Không có quyền truy cập" })).toBeDefined();
+      expect(screen.queryByRole("heading", { name: "Tra cứu lịch PT" })).toBeNull();
+      expect(requestSpy.mock.calls.map((call) => String(call[0])).filter((path) => path.startsWith("/pt-bookings"))).toHaveLength(0);
     },
   );
 });
@@ -485,16 +345,11 @@ describe("US-64-F03: nhắc buổi quá giờ chưa xác nhận trên trang hỗ
   // START là 25/11/2026, đã qua so với thời điểm chạy test → buổi BOOKED này đã quá giờ.
   it('buổi BOOKED đã hết giờ → hiện nhãn "Quá giờ chưa xác nhận"', async () => {
     const results = await search();
-    expect(
-      await within(results).findByText("Quá giờ chưa xác nhận"),
-    ).toBeTruthy();
+    expect(await within(results).findByText("Quá giờ chưa xác nhận")).toBeTruthy();
   });
 
   it("buổi BOOKED chưa tới giờ → không hiện nhãn", async () => {
-    current = item({
-      startAt: "2099-01-01T02:00:00.000Z",
-      endAt: "2099-01-01T03:00:00.000Z",
-    });
+    current = item({ startAt: "2099-01-01T02:00:00.000Z", endAt: "2099-01-01T03:00:00.000Z" });
     const results = await search();
     await within(results).findByRole("row", { name: /^Buổi PT/ });
     expect(within(results).queryByText("Quá giờ chưa xác nhận")).toBeNull();

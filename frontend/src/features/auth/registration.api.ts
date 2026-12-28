@@ -26,10 +26,7 @@ export interface RegisterResult {
 export const registrationApi = {
   // publicPost gửi đúng một lần; không gắn access token, không khôi phục phiên rồi gửi lại POST (US-01-TC13).
   requestCode(input: RequestCodeInput) {
-    return apiClient.publicPost<RequestCodeResult>(
-      "/auth/register/request-code",
-      input,
-    );
+    return apiClient.publicPost<RequestCodeResult>("/auth/register/request-code", input);
   },
   register(input: RegisterInput) {
     return apiClient.publicPost<RegisterResult>("/auth/register", input);

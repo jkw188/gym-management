@@ -34,8 +34,7 @@ export class RegistrationCodesRepository implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     // US-01-TC20: hỏi MongoDB một lần lúc khởi động xem có transaction không (replica set hoặc mongos).
     this.transactionsSupported = await supportsTransactions(this.connection);
-    if (this.config.get("nodeEnv") !== "production")
-      await this.codes.createIndexes();
+    if (this.config.get("nodeEnv") !== "production") await this.codes.createIndexes();
     const actual = await this.codes.collection.listIndexes().toArray();
     for (const [key, options] of this.codes.schema.indexes()) {
       const found = actual.some(
@@ -44,13 +43,11 @@ export class RegistrationCodesRepository implements OnModuleInit {
           Boolean(index.unique) === Boolean(options.unique) &&
           index.expireAfterSeconds === options.expireAfterSeconds,
       );
-      if (!found)
-        throw new Error(
-          "DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes",
-        );
+      if (!found) throw new Error("DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes");
     }
   }
 
+  // Database có dùng được transaction không (đã hỏi lúc khởi động).
   supportsTransactions(): boolean {
     return this.transactionsSupported;
   }
@@ -73,18 +70,10 @@ export class RegistrationCodesRepository implements OnModuleInit {
   }
 
   // US-01-TC18: gửi lại mã thì mọi mã chưa dùng, chưa bị vô hiệu của email này không dùng được nữa.
-  async invalidateActive(
-    email: string,
-    now: Date,
-    session: ClientSession,
-  ): Promise<void> {
+  async invalidateActive(email: string, now: Date, session: ClientSession): Promise<void> {
     await this.codes
       .updateMany(
-        {
-          email,
-          used_at: { $exists: false },
-          invalidated_at: { $exists: false },
-        },
+        { email, used_at: { $exists: false }, invalidated_at: { $exists: false } },
         { $set: { invalidated_at: now } },
         { session, runValidators: true },
       )
@@ -94,38 +83,22 @@ export class RegistrationCodesRepository implements OnModuleInit {
 
   // US-01-F04: tìm mã theo challenge_hash (bước kiểm mã sơ bộ, ngoài transaction).
   findByChallengeHash(challengeHash: string) {
-    return this.codes
-      .findOne({ challenge_hash: challengeHash })
-      .maxTimeMS(5000)
-      .lean()
-      .exec();
+    return this.codes.findOne({ challenge_hash: challengeHash }).maxTimeMS(5000).lean().exec();
   }
 
   // US-01-TC15: nhập sai mã thì attempts+1; lần sai thứ maxAttempts thì vô hiệu hóa mã luôn trong CÙNG một lệnh.
   // Điều kiện lọc bảo đảm chỉ tăng trên mã còn dùng được, kể cả khi nhiều lần nhập sai đến cùng lúc.
-  async recordWrongAttempt(
-    id: Types.ObjectId,
-    maxAttempts: number,
-    now: Date,
-  ): Promise<void> {
+  async recordWrongAttempt(id: Types.ObjectId, maxAttempts: number, now: Date): Promise<void> {
     const nextAttempts = { $add: ["$attempts", 1] };
     await this.codes
       .updateOne(
-        {
-          _id: id,
-          used_at: { $exists: false },
-          invalidated_at: { $exists: false },
-          attempts: { $lt: maxAttempts },
-          expires_at: { $gt: now },
-        },
+        { _id: id, used_at: { $exists: false }, invalidated_at: { $exists: false }, attempts: { $lt: maxAttempts }, expires_at: { $gt: now } },
         [
           {
             $set: {
               attempts: nextAttempts,
               // $$REMOVE: chưa tới lần cuối thì không tạo field invalidated_at.
-              invalidated_at: {
-                $cond: [{ $gte: [nextAttempts, maxAttempts] }, now, "$$REMOVE"],
-              },
+              invalidated_at: { $cond: [{ $gte: [nextAttempts, maxAttempts] }, now, "$$REMOVE"] },
             },
           },
         ],
@@ -137,21 +110,10 @@ export class RegistrationCodesRepository implements OnModuleInit {
 
   // US-01-F05: đánh dấu mã đã dùng trong transaction tạo account. Chỉ thành công khi mã vẫn còn dùng được,
   // nên hai xác nhận cùng một mã thì chỉ một bên đánh dấu được (US-01-TC07). Trả false nếu không đánh dấu được.
-  async markUsed(
-    id: Types.ObjectId,
-    maxAttempts: number,
-    now: Date,
-    session: ClientSession,
-  ): Promise<boolean> {
+  async markUsed(id: Types.ObjectId, maxAttempts: number, now: Date, session: ClientSession): Promise<boolean> {
     const result = await this.codes
       .updateOne(
-        {
-          _id: id,
-          used_at: { $exists: false },
-          invalidated_at: { $exists: false },
-          attempts: { $lt: maxAttempts },
-          expires_at: { $gt: now },
-        },
+        { _id: id, used_at: { $exists: false }, invalidated_at: { $exists: false }, attempts: { $lt: maxAttempts }, expires_at: { $gt: now } },
         { $set: { used_at: now } },
         { session, runValidators: true },
       )
@@ -161,10 +123,7 @@ export class RegistrationCodesRepository implements OnModuleInit {
   }
 
   // US-01-F03: lưu mã mới, chỉ có hash; attempts bắt đầu từ 0.
-  async create(
-    input: NewRegistrationCode,
-    session: ClientSession,
-  ): Promise<Types.ObjectId> {
+  async create(input: NewRegistrationCode, session: ClientSession): Promise<Types.ObjectId> {
     const [code] = await this.codes.create(
       [
         {

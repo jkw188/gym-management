@@ -23,35 +23,21 @@ export class CartController {
   // US-40-TC01: 201 (mặc định của POST trong Nest).
   @Post("items")
   @FixedPermission("cart.writeOwn")
-  add(
-    @CurrentUser() user: AuthPrincipal,
-    @IdempotencyKey() key: string,
-    @Body() dto: AddCartItemDto,
-  ) {
+  add(@CurrentUser() user: AuthPrincipal, @IdempotencyKey() key: string, @Body() dto: AddCartItemDto) {
     return this.cart.addItem(user.id, key, dto);
   }
 
   // Đặt số lượng một sản phẩm trong giỏ của chính mình.
   @Put("items/:productId")
   @FixedPermission("cart.writeOwn")
-  set(
-    @CurrentUser() user: AuthPrincipal,
-    @Param() params: CartItemParamDto,
-    @IdempotencyKey() key: string,
-    @Body() dto: SetCartItemDto,
-  ) {
+  set(@CurrentUser() user: AuthPrincipal, @Param() params: CartItemParamDto, @IdempotencyKey() key: string, @Body() dto: SetCartItemDto) {
     return this.cart.setItem(user.id, key, params.productId, dto);
   }
 
   // Bỏ một sản phẩm khỏi giỏ của chính mình.
   @Delete("items/:productId")
   @FixedPermission("cart.writeOwn")
-  remove(
-    @CurrentUser() user: AuthPrincipal,
-    @Param() params: CartItemParamDto,
-    @IdempotencyKey() key: string,
-    @Query() query: RemoveCartItemQueryDto,
-  ) {
+  remove(@CurrentUser() user: AuthPrincipal, @Param() params: CartItemParamDto, @IdempotencyKey() key: string, @Query() query: RemoveCartItemQueryDto) {
     return this.cart.removeItem(user.id, key, params.productId, query.version);
   }
 }

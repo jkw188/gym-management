@@ -16,19 +16,8 @@ export const AuthRateLimitSchema = new Schema<AuthRateLimit>(
     window_start: { type: Date, required: true },
     expires_at: { type: Date, required: true },
   },
-  {
-    collection: "auth_rate_limits",
-    id: false,
-    versionKey: false,
-    strict: "throw",
-  },
+  { collection: "auth_rate_limits", id: false, versionKey: false, strict: "throw" },
 );
 
-AuthRateLimitSchema.index(
-  { key: 1 },
-  { unique: true, name: "auth_rate_limits_key_unique" },
-);
-AuthRateLimitSchema.index(
-  { expires_at: 1 },
-  { expireAfterSeconds: 0, name: "auth_rate_limits_expiry_ttl" },
-);
+AuthRateLimitSchema.index({ key: 1 }, { unique: true, name: "auth_rate_limits_key_unique" });
+AuthRateLimitSchema.index({ expires_at: 1 }, { expireAfterSeconds: 0, name: "auth_rate_limits_expiry_ttl" });

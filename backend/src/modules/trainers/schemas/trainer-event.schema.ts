@@ -29,11 +29,7 @@ export const TrainerEventSchema = new Schema<TrainerEvent>(
   {
     trainer_id: { type: Schema.Types.ObjectId, required: true },
     actor_id: { type: Schema.Types.ObjectId, required: true },
-    action: {
-      type: String,
-      required: true,
-      enum: ["CREATED", "UPDATED", "DEACTIVATED", "REACTIVATED"],
-    },
+    action: { type: String, required: true, enum: ["CREATED", "UPDATED", "DEACTIVATED", "REACTIVATED"] },
     before: { type: snapshot },
     after: { type: snapshot, required: true },
     occurred_at: { type: Date, required: true },
@@ -41,11 +37,5 @@ export const TrainerEventSchema = new Schema<TrainerEvent>(
   },
   { collection: "trainer_events", versionKey: false, strict: "throw" },
 );
-TrainerEventSchema.index(
-  { request_key: 1 },
-  { unique: true, name: "trainer_events_request_unique" },
-);
-TrainerEventSchema.index(
-  { trainer_id: 1, occurred_at: 1, _id: 1 },
-  { name: "trainer_events_history" },
-);
+TrainerEventSchema.index({ request_key: 1 }, { unique: true, name: "trainer_events_request_unique" });
+TrainerEventSchema.index({ trainer_id: 1, occurred_at: 1, _id: 1 }, { name: "trainer_events_history" });

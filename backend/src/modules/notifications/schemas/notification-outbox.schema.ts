@@ -21,11 +21,7 @@ export interface NotificationOutbox {
 export const NotificationOutboxSchema = new Schema<NotificationOutbox>(
   {
     event_key: { type: String, required: true, maxlength: 120 },
-    notification_id: {
-      type: Schema.Types.ObjectId,
-      ref: "Notification",
-      required: true,
-    },
+    notification_id: { type: Schema.Types.ObjectId, ref: "Notification", required: true },
     status: { type: String, required: true, enum: OUTBOX_STATUSES },
     attempts: { type: Schema.Types.Int32, required: true },
     available_at: { type: Date, required: true },
@@ -38,12 +34,6 @@ export const NotificationOutboxSchema = new Schema<NotificationOutbox>(
 );
 
 // EN-03-TC02, EN-03-TC03: mỗi sự kiện chỉ có một job; trùng thì insert lỗi và transaction rollback.
-NotificationOutboxSchema.index(
-  { event_key: 1 },
-  { unique: true, name: "notification_outbox_event_key_unique" },
-);
+NotificationOutboxSchema.index({ event_key: 1 }, { unique: true, name: "notification_outbox_event_key_unique" });
 // Chỉ mục để worker tìm job đến hạn (bước 2).
-NotificationOutboxSchema.index(
-  { status: 1, available_at: 1, lease_until: 1 },
-  { name: "notification_outbox_worker" },
-);
+NotificationOutboxSchema.index({ status: 1, available_at: 1, lease_until: 1 }, { name: "notification_outbox_worker" });

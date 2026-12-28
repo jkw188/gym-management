@@ -49,42 +49,23 @@ export interface ProductInput extends CategoryInput {
   price?: string;
 }
 export const retailApi = {
-  list<T extends Category | Product>(
-    kind: CatalogKind,
-    query: RetailQuery,
-    signal?: AbortSignal,
-  ) {
+  list<T extends Category | Product>(kind: CatalogKind, query: RetailQuery, signal?: AbortSignal) {
     const params = new URLSearchParams();
-    for (const [field, value] of Object.entries(query))
-      if (value !== undefined && value !== "") params.set(field, String(value));
-    return apiClient.request<RetailPage<T>>(`/admin/${kind}?${params}`, {
-      signal,
-    });
+    for (const [field, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(field, String(value));
+    return apiClient.request<RetailPage<T>>(`/admin/${kind}?${params}`, { signal });
   },
-  detail<T extends Category | Product>(
-    kind: CatalogKind,
-    id: string,
-    signal?: AbortSignal,
-  ) {
-    return apiClient.request<T>(`/admin/${kind}/${encodeURIComponent(id)}`, {
-      signal,
-    });
+  detail<T extends Category | Product>(kind: CatalogKind, id: string, signal?: AbortSignal) {
+    return apiClient.request<T>(`/admin/${kind}/${encodeURIComponent(id)}`, { signal });
   },
   save(kind: CatalogKind, input: ProductInput, key: string, id?: string) {
-    return apiClient.request<Category | Product>(
-      `/admin/${kind}${id ? `/${encodeURIComponent(id)}` : ""}`,
-      {
-        method: id ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify(input),
-      },
-    );
+    return apiClient.request<Category | Product>(`/admin/${kind}${id ? `/${encodeURIComponent(id)}` : ""}`, {
+      method: id ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify(input),
+    });
   },
   lookup(kind: CatalogKind, key: string, update: boolean) {
     const operation = `${kind === "categories" ? "CATEGORY" : "PRODUCT"}_${update ? "UPDATE" : "CREATE"}`;
-    return apiClient.request<{
-      status: "COMMITTED";
-      responseBody: Category | Product;
-    }>(`/operations/${operation}/${encodeURIComponent(key)}`);
+    return apiClient.request<{ status: "COMMITTED"; responseBody: Category | Product }>(`/operations/${operation}/${encodeURIComponent(key)}`);
   },
 };

@@ -12,11 +12,7 @@ export interface NotificationRecipient {
 
 export const NotificationRecipientSchema = new Schema<NotificationRecipient>(
   {
-    notification_id: {
-      type: Schema.Types.ObjectId,
-      ref: "Notification",
-      required: true,
-    },
+    notification_id: { type: Schema.Types.ObjectId, ref: "Notification", required: true },
     account_id: { type: Schema.Types.ObjectId, ref: "Account", required: true },
     read_at: { type: Date },
     delivered_at: { type: Date },
@@ -25,17 +21,8 @@ export const NotificationRecipientSchema = new Schema<NotificationRecipient>(
 );
 
 // EN-03-TC02: một account chỉ nhận một lần cho mỗi thông báo.
-NotificationRecipientSchema.index(
-  { notification_id: 1, account_id: 1 },
-  { unique: true, name: "notification_recipients_notification_account_unique" },
-);
+NotificationRecipientSchema.index({ notification_id: 1, account_id: 1 }, { unique: true, name: "notification_recipients_notification_account_unique" });
 // Tìm thông báo của một account (REST sync ở bước 3).
-NotificationRecipientSchema.index(
-  { account_id: 1, notification_id: 1 },
-  { name: "notification_recipients_account_notification" },
-);
+NotificationRecipientSchema.index({ account_id: 1, notification_id: 1 }, { name: "notification_recipients_account_notification" });
 // US-47-TC08: inbox lọc theo account và trạng thái đọc (read_at) rồi nối sang notification.
-NotificationRecipientSchema.index(
-  { account_id: 1, read_at: 1, notification_id: 1 },
-  { name: "notification_recipients_account_read_notification" },
-);
+NotificationRecipientSchema.index({ account_id: 1, read_at: 1, notification_id: 1 }, { name: "notification_recipients_account_read_notification" });

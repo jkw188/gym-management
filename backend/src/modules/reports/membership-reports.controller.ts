@@ -11,20 +11,13 @@ const string: SchemaObject = { type: "string", nullable: true };
 const timestamp: SchemaObject = { ...string, format: "date-time" };
 const codes: SchemaObject = { type: "array", items: { type: "string" } };
 // Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
-const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
-  type: "object",
-  required: Object.keys(properties),
-  properties,
-});
+const object = (properties: Record<string, SchemaObject>): SchemaObject => ({ type: "object", required: Object.keys(properties), properties });
 const kind = object({ activeMembers: number, activeMemberships: number });
 const summary = {
   asOfAt: timestamp,
   observedAt: timestamp,
   metricVersion: { type: "string", enum: ["S08-V1"] } as SchemaObject,
-  dataQuality: {
-    type: "string",
-    enum: ["COMPLETE", "PARTIAL", "UNAVAILABLE"],
-  } as SchemaObject,
+  dataQuality: { type: "string", enum: ["COMPLETE", "PARTIAL", "UNAVAILABLE"] } as SchemaObject,
   totalMembers: number,
   activeMembers: number,
   inactiveMembers: number,
@@ -33,18 +26,10 @@ const summary = {
   byKind: object({ GYM: kind, PT: kind }),
   invalidRecordCount: { type: "integer", minimum: 0 } as SchemaObject,
   warningCodes: codes,
-  knownTotals: object({
-    totalMembers: number,
-    activeMembers: number,
-    activeMemberships: number,
-  }),
+  knownTotals: object({ totalMembers: number, activeMembers: number, activeMemberships: number }),
   filter: {
     type: "object",
-    properties: {
-      kind: { type: "string", enum: ["ALL", "GYM", "PT"] },
-      activity: { type: "string" },
-      q: { type: "string" },
-    },
+    properties: { kind: { type: "string", enum: ["ALL", "GYM", "PT"] }, activity: { type: "string" }, q: { type: "string" } },
   } as SchemaObject,
 };
 const member = object({
@@ -103,8 +88,7 @@ export class MembershipReportsController {
   @Header("Cache-Control", "no-store")
   @ApiOperation({
     summary: "US-50: bảng distinct hội viên và KPI cùng snapshot",
-    description:
-      "activity/q/page chỉ lọc bảng. UNKNOWN nằm trong ALL, không gán thành INACTIVE. Mỗi trang kèm KPI mới và observedAt riêng.",
+    description: "activity/q/page chỉ lọc bảng. UNKNOWN nằm trong ALL, không gán thành INACTIVE. Mỗi trang kèm KPI mới và observedAt riêng.",
   })
   @ApiOkResponse({
     schema: object({
@@ -123,21 +107,9 @@ export class MembershipReportsController {
   // Các gói làm căn cứ tính cho một hội viên.
   @Get("members/:id")
   @Header("Cache-Control", "no-store")
-  @ApiOperation({
-    summary:
-      "US-50: giải thích từng quyền nguồn, trạng thái hiện tại có nhãn riêng",
-  })
-  @ApiOkResponse({
-    schema: object({
-      ...summary,
-      member,
-      memberships: { type: "array", items: source },
-    }),
-  })
-  detail(
-    @Param() params: MembershipReportIdDto,
-    @Query() query: MembershipReportTimeDto,
-  ) {
+  @ApiOperation({ summary: "US-50: giải thích từng quyền nguồn, trạng thái hiện tại có nhãn riêng" })
+  @ApiOkResponse({ schema: object({ ...summary, member, memberships: { type: "array", items: source } }) })
+  detail(@Param() params: MembershipReportIdDto, @Query() query: MembershipReportTimeDto) {
     return this.reports.detail(params.id, query);
   }
 }

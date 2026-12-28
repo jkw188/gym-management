@@ -15,9 +15,7 @@ it("đặt tiêu đề theo trang; trang con dùng tên trang cha; đường d�
   expect(pageTitle("/")).toBe("Trang chủ · JiKang");
   expect(pageTitle("/services")).toBe("Gói dịch vụ · JiKang");
   expect(pageTitle("/shop/670000000000000000000001")).toBe("Cửa hàng · JiKang");
-  expect(pageTitle("/admin/reports/cash-flow")).toBe(
-    "Báo cáo thu & hoàn · JiKang",
-  );
+  expect(pageTitle("/admin/reports/cash-flow")).toBe("Báo cáo thu & hoàn · JiKang");
   expect(pageTitle("/staff/members/123")).toBe("Tra cứu hội viên · JiKang");
   expect(pageTitle("/khong-co-trang")).toBe("JiKang");
 });

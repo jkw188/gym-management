@@ -17,19 +17,9 @@ import { MemberSchema } from './schemas/member.schema';
       { name: "MemberLinkEvent", schema: MemberLinkEventSchema },
     ]),
   ],
-  providers: [
-    MembersRepository,
-    MemberRegistrationReader,
-    MemberRegistrationWriter,
-    MemberOwnerReader,
-  ],
+  providers: [MembersRepository, MemberRegistrationReader, MemberRegistrationWriter, MemberOwnerReader],
   // MembersRepository chỉ dành cho MembersModule; module khác chỉ dùng reader/writer: UsersModule dùng MemberRegistrationReader (US-01),
   // AuthModule dùng MemberRegistrationWriter trong RegistrationCodeService.confirm (US-01-F05), MembershipsModule (US-17) dùng MemberOwnerReader.
-  exports: [
-    MembersRepository,
-    MemberRegistrationReader,
-    MemberRegistrationWriter,
-    MemberOwnerReader,
-  ],
+  exports: [MembersRepository, MemberRegistrationReader, MemberRegistrationWriter, MemberOwnerReader],
 })
 export class MembersDataModule {}

@@ -8,14 +8,7 @@ import type { AuthSnapshot } from "../auth/auth.types";
 import { TrainerPerformancePage } from "./TrainerPerformancePage";
 import { trainerPerformanceApi, type PerformanceDetail, type PerformanceList, type PerformanceMetrics, type PerformanceSource } from "./trainer-performance.api";
 
-vi.mock("socket.io-client", () => ({
-  io: vi.fn(() => ({
-    on: vi.fn(),
-    off: vi.fn(),
-    disconnect: vi.fn(),
-    connect: vi.fn(),
-  })),
-}));
+vi.mock("socket.io-client", () => ({ io: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), disconnect: vi.fn(), connect: vi.fn() })) }));
 const id = "a".repeat(24),
   shiftId = "b".repeat(24),
   at = "2026-11-18T05:00:00Z";
@@ -102,10 +95,7 @@ const detail: PerformanceDetail = {
 };
 let snapshot: AuthSnapshot, paths: string[], subscribers: Set<() => void>;
 beforeEach(() => {
-  snapshot = {
-    status: "authenticated",
-    user: { id, fullName: "Admin", phone: "0900000000", roleCode: "ADMIN" },
-  };
+  snapshot = { status: "authenticated", user: { id, fullName: "Admin", phone: "0900000000", roleCode: "ADMIN" } };
   paths = [];
   subscribers = new Set();
   vi.spyOn(apiClient, "getSnapshot").mockImplementation(() => snapshot);
@@ -117,13 +107,10 @@ beforeEach(() => {
   vi.spyOn(apiClient, "request").mockImplementation(async (path, init) => {
     paths.push(path);
     expect(init?.method ?? "GET").toBe("GET");
-    if (path.startsWith(`/reports/trainers/${id}/performance?`))
-      return structuredClone(detail);
-    if (path.startsWith("/reports/trainers/performance?"))
-      return structuredClone(list);
+    if (path.startsWith(`/reports/trainers/${id}/performance?`)) return structuredClone(detail);
+    if (path.startsWith("/reports/trainers/performance?")) return structuredClone(list);
     if (path.startsWith("/me/notifications")) return { count: 0 };
-    if (path.startsWith("/work-shifts/"))
-      throw new ApiError("Không có quyền xem nguồn", 403);
+    if (path.startsWith("/work-shifts/")) throw new ApiError("Không có quyền xem nguồn", 403);
     throw new Error(`Unexpected request ${path}`);
   });
 });
@@ -135,9 +122,7 @@ afterEach(() => {
 const loaded = () => screen.findByRole("button", { name: "Chi tiết PT An" });
 // Chi tiết một PT mở trong hộp thoại; chờ tới khi đã có số liệu chi tiết.
 async function detailDialog() {
-  const dialog = await screen.findByRole("dialog", {
-    name: "Chi tiết hiệu suất · PT An",
-  });
+  const dialog = await screen.findByRole("dialog", { name: "Chi tiết hiệu suất · PT An" });
   await within(dialog).findByRole("table", { name: "Ca công bố" });
   return dialog;
 }
@@ -152,23 +137,17 @@ describe("US52 reporting UI", () => {
     // Giao diện mới: tổng chi tiết của kỳ nằm trong hộp thoại "Số liệu kỳ".
     await loaded();
     await userEvent.click(screen.getByRole("button", { name: "Số liệu kỳ" }));
-    const info = screen.getByRole("dialog", {
-      name: "Thời điểm và cách tính hiệu suất",
-    });
+    const info = screen.getByRole("dialog", { name: "Thời điểm và cách tính hiệu suất" });
     const summary = within(info).getByLabelText("Chỉ số hiệu suất");
     expect(summary.textContent).toContain("4,00 giờ (2 ca)");
     expect(summary.textContent).toContain("0,00 giờ (0 ca)");
     expect(summary.textContent).toContain("2,33 giờ; thiếu 0 ca, đang mở 1 ca");
     expect(summary.textContent).toContain("Chưa đủ dữ liệu");
     expect(summary.textContent).toContain("PARTIAL");
-    expect(within(summary).getByText("50%").title).toContain(
-      "7200000 ms; mẫu số 14400000 ms",
-    );
+    expect(within(summary).getByText("50%").title).toContain("7200000 ms; mẫu số 14400000 ms");
     expect(within(info).getByText(/Kỳ chưa kết thúc/)).toBeTruthy();
     await userEvent.click(within(info).getByRole("button", { name: "Đóng" }));
-    const row = screen
-      .getByRole("button", { name: "Chi tiết PT An" })
-      .closest("tr")!;
+    const row = screen.getByRole("button", { name: "Chi tiết PT An" }).closest("tr")!;
     expect(within(row).getByText("PT An")).toBeTruthy();
     expect(within(row).getByText("Ngừng hoạt động")).toBeTruthy();
   });
@@ -180,12 +159,8 @@ describe("US52 reporting UI", () => {
     );
     await loaded();
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
-    fireEvent.change(screen.getByLabelText("Từ ngày (VN)"), {
-      target: { value: "2026-11-02" },
-    });
-    fireEvent.change(screen.getByLabelText("Mã PT (để trống xem tất cả)"), {
-      target: { value: id },
-    });
+    fireEvent.change(screen.getByLabelText("Từ ngày (VN)"), { target: { value: "2026-11-02" } });
+    fireEvent.change(screen.getByLabelText("Mã PT (để trống xem tất cả)"), { target: { value: id } });
     // Chưa bấm "Áp dụng" thì chưa gửi request mới (kỳ đang hiển thị giữ nguyên).
     expect(paths).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
@@ -203,30 +178,19 @@ describe("US52 reporting UI", () => {
       </MemoryRouter>,
     );
     await loaded();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Chi tiết PT An" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Chi tiết PT An" }));
     const region = await detailDialog();
     expect(region.textContent).toContain("12:01");
     expect(region.textContent).toContain("7200000 ms");
     expect(region.textContent).toContain("3600000 ms");
-    expect(
-      within(region).getByRole("table", { name: "Ca công bố" }),
-    ).toBeTruthy();
-    await userEvent.click(
-      within(region).getByRole("button", { name: "Trang sau" }),
-    );
+    expect(within(region).getByRole("table", { name: "Ca công bố" })).toBeTruthy();
+    await userEvent.click(within(region).getByRole("button", { name: "Trang sau" }));
     await waitFor(() => expect(paths.at(-1)).toContain("shiftPage=2"));
     expect(paths.at(-1)).toContain("attendancePage=1");
     expect(paths.at(-1)).toContain("reviewPage=1");
     await detailDialog();
-    await userEvent.click(
-      await screen.findByRole("button", { name: `Xem nguồn ${shiftId}` }),
-    );
-    expect(await screen.findByRole("alert")).toHaveProperty(
-      "textContent",
-      "Không có quyền xem nguồn",
-    );
+    await userEvent.click(await screen.findByRole("button", { name: `Xem nguồn ${shiftId}` }));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Không có quyền xem nguồn");
     expect(paths.at(-1)).toBe(`/work-shifts/${shiftId}/attendance`);
   });
   it("shows zero denominator as not applicable and rejects arbitrary source links", async () => {
@@ -239,15 +203,8 @@ describe("US52 reporting UI", () => {
         <TrainerPerformancePage />
       </MemoryRouter>,
     );
-    expect(
-      (await screen.findAllByText("Không áp dụng")).length,
-    ).toBeGreaterThan(0);
-    expect(() =>
-      trainerPerformanceApi.source({
-        ...source,
-        sourceLink: "https://outside.test",
-      }),
-    ).toThrow("Liên kết nguồn không hợp lệ");
+    expect((await screen.findAllByText("Không áp dụng")).length).toBeGreaterThan(0);
+    expect(() => trainerPerformanceApi.source({ ...source, sourceLink: "https://outside.test" })).toThrow("Liên kết nguồn không hợp lệ");
   });
   it("opens the original review by ID even when the booking is outside the report period", async () => {
     const reviewId = "c".repeat(24),
@@ -271,8 +228,7 @@ describe("US52 reporting UI", () => {
     };
     const original = vi.mocked(apiClient.request).getMockImplementation()!;
     vi.mocked(apiClient.request).mockImplementation(async (path, init) => {
-      if (path.startsWith(`/reports/trainers/${id}/performance?`))
-        return reviewDetail;
+      if (path.startsWith(`/reports/trainers/${id}/performance?`)) return reviewDetail;
       if (path === `/admin/trainer-reviews/${reviewId}`)
         return {
           id: reviewId,
@@ -282,11 +238,7 @@ describe("US52 reporting UI", () => {
           rating: 4,
           comment: "<script>text only</script>",
           createdAt: at,
-          booking: {
-            id: "d".repeat(24),
-            startAt: "2026-10-20T01:00:00Z",
-            endAt: "2026-10-20T02:00:00Z",
-          },
+          booking: { id: "d".repeat(24), startAt: "2026-10-20T01:00:00Z", endAt: "2026-10-20T02:00:00Z" },
         };
       return original(path, init);
     });
@@ -296,27 +248,14 @@ describe("US52 reporting UI", () => {
       </MemoryRouter>,
     );
     await loaded();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Chi tiết PT An" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Chi tiết PT An" }));
     await detailDialog();
     // Đánh giá nằm ở nhóm "Đánh giá đã gửi".
-    await userEvent.click(
-      screen.getByRole("button", { name: /^Đánh giá đã gửi/ }),
-    );
-    await userEvent.click(
-      await screen.findByRole("button", { name: `Xem nguồn ${reviewId}` }),
-    );
-    const audit = await screen.findByRole("dialog", {
-      name: `Nguồn đối chiếu · ${reviewId}`,
-    });
-    expect(
-      (await within(audit).findByText("Nhận xét")).nextElementSibling
-        ?.textContent,
-    ).toBe("<script>text only</script>");
-    expect(
-      within(audit).getByText("Học viên").nextElementSibling?.textContent,
-    ).toBe("Hội viên");
+    await userEvent.click(screen.getByRole("button", { name: /^Đánh giá đã gửi/ }));
+    await userEvent.click(await screen.findByRole("button", { name: `Xem nguồn ${reviewId}` }));
+    const audit = await screen.findByRole("dialog", { name: `Nguồn đối chiếu · ${reviewId}` });
+    expect((await within(audit).findByText("Nhận xét")).nextElementSibling?.textContent).toBe("<script>text only</script>");
+    expect(within(audit).getByText("Học viên").nextElementSibling?.textContent).toBe("Hội viên");
     expect(audit.textContent).toContain("20/10/2026");
     expect(document.querySelector("script")).toBeNull();
   });
@@ -334,26 +273,13 @@ describe("US52 reporting UI", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("Đang tải báo cáo…")).toBeTruthy();
-    await act(async () =>
-      resolve({ ...list, items: [], total: 0, totalPages: 0 }),
-    );
-    expect(
-      await screen.findByText("Chưa có dữ liệu hiệu suất trong kỳ này."),
-    ).toBeTruthy();
-    vi.mocked(apiClient.request).mockRejectedValueOnce(
-      new ApiError("DB chưa sẵn sàng", 503),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại nguồn" }),
-    );
-    expect(await screen.findByRole("alert")).toHaveProperty(
-      "textContent",
-      "DB chưa sẵn sàng",
-    );
+    await act(async () => resolve({ ...list, items: [], total: 0, totalPages: 0 }));
+    expect(await screen.findByText("Chưa có dữ liệu hiệu suất trong kỳ này.")).toBeTruthy();
+    vi.mocked(apiClient.request).mockRejectedValueOnce(new ApiError("DB chưa sẵn sàng", 503));
+    await userEvent.click(screen.getByRole("button", { name: "Tải lại nguồn" }));
+    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "DB chưa sẵn sàng");
     expect(screen.queryByLabelText("Tổng toàn tập báo cáo")).toBeNull();
-    expect(
-      screen.queryByText("Chưa có dữ liệu hiệu suất trong kỳ này."),
-    ).toBeNull();
+    expect(screen.queryByText("Chưa có dữ liệu hiệu suất trong kỳ này.")).toBeNull();
     await act(async () => window.dispatchEvent(new Event("online")));
     await loaded();
   });
@@ -373,9 +299,7 @@ describe("US52 reporting UI", () => {
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
     await loaded();
-    await act(async () =>
-      resolve({ ...list, observedAt: "2000-01-01T00:00:00Z" }),
-    );
+    await act(async () => resolve({ ...list, observedAt: "2000-01-01T00:00:00Z" }));
     expect(screen.queryByText(/2000/)).toBeNull();
     await act(async () => {
       snapshot = { status: "anonymous", user: null };
@@ -383,19 +307,14 @@ describe("US52 reporting UI", () => {
     });
     expect(screen.queryByLabelText("Tổng toàn tập báo cáo")).toBeNull();
   });
-  it.each(["ADMIN", "STAFF", "TRAINER", "MEMBER"] as const)(
-    "protects report route for %s",
-    async (role) => {
-      snapshot = { ...snapshot, user: { ...snapshot.user!, roleCode: role } };
-      window.history.replaceState(null, "", "/admin/reports/trainers");
-      render(<App />);
-      if (role === "ADMIN") await loaded();
-      else {
-        await screen.findByRole("heading", { name: "Không có quyền truy cập" });
-        expect(paths.some((p) => p.startsWith("/reports/trainers"))).toBe(
-          false,
-        );
-      }
-    },
-  );
+  it.each(["ADMIN", "STAFF", "TRAINER", "MEMBER"] as const)("protects report route for %s", async (role) => {
+    snapshot = { ...snapshot, user: { ...snapshot.user!, roleCode: role } };
+    window.history.replaceState(null, "", "/admin/reports/trainers");
+    render(<App />);
+    if (role === "ADMIN") await loaded();
+    else {
+      await screen.findByRole("heading", { name: "Không có quyền truy cập" });
+      expect(paths.some((p) => p.startsWith("/reports/trainers"))).toBe(false);
+    }
+  });
 });

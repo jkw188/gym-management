@@ -24,10 +24,7 @@ describe("US-24 bước 1: schema và index của ca làm việc", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -45,29 +42,20 @@ describe("US-24 bước 1: schema và index của ca làm việc", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
     // Chờ Mongoose tạo xong index của mọi model trước khi kiểm.
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     // Chỉ xóa dữ liệu, giữ index (unique index phải còn để test có ý nghĩa).
-    for (const collection of await connection.db!.collections())
-      await collection.deleteMany({});
+    for (const collection of await connection.db!.collections()) await collection.deleteMany({});
     // US-28-G02: writer ca (US-24/25) lấy khóa lịch schedule_guards; môi trường thật do lệnh ensure-indexes tạo sẵn.
-    await connection
-      .db!.collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await connection.db!.collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterAll(async () => {
@@ -80,32 +68,16 @@ describe("US-24 bước 1: schema và index của ca làm việc", () => {
 
   // Tìm model Mongoose theo tên collection, không phụ thuộc tên class Builder đặt.
   function modelOf(collectionName: string): Model<any> {
-    const found = Object.values(connection.models).find(
-      (model) => model.collection.collectionName === collectionName,
-    );
-    if (!found)
-      throw new Error(
-        `Chưa có model Mongoose cho collection ${collectionName}`,
-      );
+    const found = Object.values(connection.models).find((model) => model.collection.collectionName === collectionName);
+    if (!found) throw new Error(`Chưa có model Mongoose cho collection ${collectionName}`);
     return found;
   }
 
   async function indexes(name: string): Promise<IndexInfo[]> {
-    return (await db()
-      .collection(name)
-      .listIndexes()
-      .toArray()) as unknown as IndexInfo[];
+    return (await db().collection(name).listIndexes().toArray()) as unknown as IndexInfo[];
   }
-  const hasIndex = (
-    list: IndexInfo[],
-    key: Record<string, number>,
-    unique: boolean,
-  ) =>
-    list.some(
-      (index) =>
-        JSON.stringify(index.key) === JSON.stringify(key) &&
-        Boolean(index.unique) === unique,
-    );
+  const hasIndex = (list: IndexInfo[], key: Record<string, number>, unique: boolean) =>
+    list.some((index) => JSON.stringify(index.key) === JSON.stringify(key) && Boolean(index.unique) === unique);
 
   function validShift(overrides: Record<string, unknown> = {}) {
     const trainerAccount = new ObjectId();
@@ -144,14 +116,8 @@ describe("US-24 bước 1: schema và index của ca làm việc", () => {
   describe("work_shifts", () => {
     it("US-24-TC01: lưu được ca SCHEDULED version 0 với đủ field, có created_at và updated_at", async () => {
       const saved = await modelOf("work_shifts").create(validShift());
-      const raw = await db()
-        .collection("work_shifts")
-        .findOne({ _id: saved._id });
-      expect(raw).toMatchObject({
-        location: "Phòng PT 1",
-        status: "SCHEDULED",
-        version: 0,
-      });
+      const raw = await db().collection("work_shifts").findOne({ _id: saved._id });
+      expect(raw).toMatchObject({ location: "Phòng PT 1", status: "SCHEDULED", version: 0 });
       expect(raw!.trainer_id).toBeInstanceOf(ObjectId);
       expect(raw!.start_at).toBeInstanceOf(Date);
       expect(raw!.end_at).toBeInstanceOf(Date);
@@ -162,30 +128,15 @@ describe("US-24 bước 1: schema và index của ca làm việc", () => {
     });
 
     it("US-24-TC07: status chỉ nhận SCHEDULED/CONFIRMED/COMPLETED/CANCELLED", async () => {
-      for (const status of [
-        "SCHEDULED",
-        "CONFIRMED",
-        "COMPLETED",
-        "CANCELLED",
-      ]) {
-        await expect(
-          modelOf("work_shifts").create(validShift({ status })),
-        ).resolves.toBeDefined();
+      for (const status of ["SCHEDULED", "CONFIRMED", "COMPLETED", "CANCELLED"]) {
+        await expect(modelOf("work_shifts").create(validShift({ status }))).resolves.toBeDefined();
       }
-      await expect(
-        modelOf("work_shifts").create(validShift({ status: "DRAFT" })),
-      ).rejects.toThrow();
-      expect(
-        await db()
-          .collection("work_shifts")
-          .countDocuments({ status: "DRAFT" }),
-      ).toBe(0);
+      await expect(modelOf("work_shifts").create(validShift({ status: "DRAFT" }))).rejects.toThrow();
+      expect(await db().collection("work_shifts").countDocuments({ status: "DRAFT" })).toBe(0);
     });
 
     it("US-24-TC10: version không được âm (dùng cho kiểm version khi sửa)", async () => {
-      await expect(
-        modelOf("work_shifts").create(validShift({ version: -1 })),
-      ).rejects.toThrow();
+      await expect(modelOf("work_shifts").create(validShift({ version: -1 }))).rejects.toThrow();
       expect(await db().collection("work_shifts").countDocuments()).toBe(0);
     });
 
@@ -199,23 +150,11 @@ describe("US-24 bước 1: schema và index của ca làm việc", () => {
     });
 
     it("US-24-TC05: có index (trainer_id, status, start_at, end_at) để kiểm chồng ca của cùng PT", async () => {
-      expect(
-        hasIndex(
-          await indexes("work_shifts"),
-          { trainer_id: 1, status: 1, start_at: 1, end_at: 1 },
-          false,
-        ),
-      ).toBe(true);
+      expect(hasIndex(await indexes("work_shifts"), { trainer_id: 1, status: 1, start_at: 1, end_at: 1 }, false)).toBe(true);
     });
 
     it("US-24-TC05: có index (trainer_id, start_at, _id) để liệt kê lịch theo startAt rồi id", async () => {
-      expect(
-        hasIndex(
-          await indexes("work_shifts"),
-          { trainer_id: 1, start_at: 1, _id: 1 },
-          false,
-        ),
-      ).toBe(true);
+      expect(hasIndex(await indexes("work_shifts"), { trainer_id: 1, start_at: 1, _id: 1 }, false)).toBe(true);
     });
   });
 
@@ -223,35 +162,23 @@ describe("US-24 bước 1: schema và index của ca làm việc", () => {
   describe("shift_events", () => {
     it("US-24-TC10: lưu được audit CREATED với actor, after, occurred_at, request_key", async () => {
       const saved = await modelOf("shift_events").create(validEvent());
-      const raw = await db()
-        .collection("shift_events")
-        .findOne({ _id: saved._id });
+      const raw = await db().collection("shift_events").findOne({ _id: saved._id });
       expect(raw).toMatchObject({ action: "CREATED" });
       expect(raw!.shift_id).toBeInstanceOf(ObjectId);
       expect(raw!.actor_id).toBeInstanceOf(ObjectId);
       expect(raw!.occurred_at).toBeInstanceOf(Date);
-      expect(raw!.after).toMatchObject({
-        location: "Phòng PT 1",
-        status: "SCHEDULED",
-        version: 0,
-      });
+      expect(raw!.after).toMatchObject({ location: "Phòng PT 1", status: "SCHEDULED", version: 0 });
     });
 
     it("US-24-TC10: action chỉ nhận CREATED/UPDATED/CONFIRMED/CANCELLED", async () => {
       for (const action of ["CREATED", "UPDATED", "CONFIRMED", "CANCELLED"]) {
-        await expect(
-          modelOf("shift_events").create(validEvent({ action })),
-        ).resolves.toBeDefined();
+        await expect(modelOf("shift_events").create(validEvent({ action }))).resolves.toBeDefined();
       }
-      await expect(
-        modelOf("shift_events").create(validEvent({ action: "DELETED" })),
-      ).rejects.toThrow();
+      await expect(modelOf("shift_events").create(validEvent({ action: "DELETED" }))).rejects.toThrow();
     });
 
     it("US-24-TC10: request_key unique, gửi lại cùng key không thêm audit thứ hai", async () => {
-      expect(
-        hasIndex(await indexes("shift_events"), { request_key: 1 }, true),
-      ).toBe(true);
+      expect(hasIndex(await indexes("shift_events"), { request_key: 1 }, true)).toBe(true);
       await db()
         .collection("shift_events")
         .insertOne(validEvent({ request_key: "same-key" }));
@@ -260,21 +187,11 @@ describe("US-24 bước 1: schema và index của ca làm việc", () => {
           .collection("shift_events")
           .insertOne(validEvent({ request_key: "same-key" })),
       ).rejects.toMatchObject({ code: 11000 });
-      expect(
-        await db()
-          .collection("shift_events")
-          .countDocuments({ request_key: "same-key" }),
-      ).toBe(1);
+      expect(await db().collection("shift_events").countDocuments({ request_key: "same-key" })).toBe(1);
     });
 
     it("US-24-TC10: có index (shift_id, occurred_at) để xem lịch sử một ca", async () => {
-      expect(
-        hasIndex(
-          await indexes("shift_events"),
-          { shift_id: 1, occurred_at: 1 },
-          false,
-        ),
-      ).toBe(true);
+      expect(hasIndex(await indexes("shift_events"), { shift_id: 1, occurred_at: 1 }, false)).toBe(true);
     });
   });
 });

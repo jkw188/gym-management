@@ -12,9 +12,7 @@ export function toMemberResponse(member: Member): MemberDto {
     version: Number(member.version),
     ...(member.birth_date ? { birthDate: member.birth_date } : {}),
     ...(member.address ? { address: member.address } : {}),
-    ...(member.account_id
-      ? { accountId: member.account_id.toHexString() }
-      : {}),
+    ...(member.account_id ? { accountId: member.account_id.toHexString() } : {}),
     createdAt: member.created_at.toISOString(),
     updatedAt: member.updated_at.toISOString(),
   };

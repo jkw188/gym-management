@@ -32,15 +32,7 @@ export function formatDelta(value: number): string {
 }
 
 // Hộp chi tiết tồn kho của một sản phẩm.
-export function InventoryDetail({
-  productId,
-  revision,
-  onClose,
-}: {
-  productId: string;
-  revision: number;
-  onClose: () => void;
-}) {
+export function InventoryDetail({ productId, revision, onClose }: { productId: string; revision: number; onClose: () => void }) {
   const [balance, setBalance] = useState<InventoryBalance>(),
     [balanceError, setBalanceError] = useState(""),
     [balanceLoading, setBalanceLoading] = useState(true);
@@ -63,21 +55,17 @@ export function InventoryDetail({
         if (!controller.signal.aborted) setBalance(result);
       })
       .catch((failure) => {
-        if (!controller.signal.aborted)
-          setBalanceError(inventoryError(failure));
+        if (!controller.signal.aborted) setBalanceError(inventoryError(failure));
       })
       .finally(() => {
         if (!controller.signal.aborted) setBalanceLoading(false);
       });
     return () => controller.abort();
   }, [productId, revision, reload]);
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setQuery((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 42, headerHeight: 39 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setQuery((current) => (current.page === 1 ? current : { ...current, page: 1 })), {
+    rowHeight: 42,
+    headerHeight: 39,
+  });
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -105,18 +93,10 @@ export function InventoryDetail({
     <section aria-label="Chi tiết kho" className="gm-desk-list">
       <div className="gm-movement-summary">
         <div>
-          <strong>
-            {balance
-              ? `${balance.sku} · ${balance.name}`
-              : "Số dư hiện tại và sổ biến động"}
-          </strong>
+          <strong>{balance ? `${balance.sku} · ${balance.name}` : "Số dư hiện tại và sổ biến động"}</strong>
           {balance && (
             <span className="gm-movement-metrics">
-              <StatusChip
-                tone={balance.inventoryState === "VALID" ? "good" : "bad"}
-              >
-                {inventoryState(balance.inventoryState)}
-              </StatusChip>
+              <StatusChip tone={balance.inventoryState === "VALID" ? "good" : "bad"}>{inventoryState(balance.inventoryState)}</StatusChip>
               <span>
                 Tồn thực: <b>{inventoryNumber(balance.onHand)}</b>
               </span>
@@ -141,12 +121,7 @@ export function InventoryDetail({
         </p>
       )}
       {balanceError && <p role="alert">{balanceError}</p>}
-      {balance && balance.inventoryState !== "VALID" && (
-        <p role="alert">
-          Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư
-          thiếu về 0.
-        </p>
-      )}
+      {balance && balance.inventoryState !== "VALID" && <p role="alert">Dữ liệu kho cần đối chiếu. Chưa xác định khả dụng; không quy số dư thiếu về 0.</p>}
       <FilterBar
         actions={
           <button
@@ -168,26 +143,15 @@ export function InventoryDetail({
       >
         <label>
           Từ ngày biến động
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(event) => setFromDate(event.target.value)}
-          />
+          <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
         </label>
         <label>
           Đến ngày biến động
-          <input
-            type="date"
-            value={toDate}
-            onChange={(event) => setToDate(event.target.value)}
-          />
+          <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
         </label>
         <label>
           Loại biến động
-          <select
-            value={kind}
-            onChange={(event) => setKind(event.target.value)}
-          >
+          <select value={kind} onChange={(event) => setKind(event.target.value)}>
             <option value="">Tất cả</option>
             {MOVEMENT_KINDS.map(([value, label]) => (
               <option key={value} value={value}>
@@ -196,15 +160,9 @@ export function InventoryDetail({
             ))}
           </select>
         </label>
-        <small>
-          Để trống dùng 30 ngày gần nhất; tối đa 366 ngày, theo giờ Việt Nam.
-        </small>
+        <small>Để trống dùng 30 ngày gần nhất; tối đa 366 ngày, theo giờ Việt Nam.</small>
       </FilterBar>
-      <div
-        className="gm-viewport-list"
-        ref={listRef}
-        aria-busy={loading || undefined}
-      >
+      <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
         {loading && (
           <p className="sr-only" role="status">
             Đang tải sổ biến động…
@@ -220,9 +178,7 @@ export function InventoryDetail({
                 </PuzzlerEmpty>
               )}
               <table className="puzzler-table">
-                <PuzzlerColGroup
-                  widths={["9%", "12%", "17%", "18%", "14%", "20%", "10%"]}
-                />
+                <PuzzlerColGroup widths={["9%", "12%", "17%", "18%", "14%", "20%", "10%"]} />
                 <thead>
                   <tr>
                     <th>Biến động</th>
@@ -243,28 +199,17 @@ export function InventoryDetail({
                       <td>{movementKindLabel(row.kind)}</td>
                       <td>
                         {formatDelta(row.onHandDelta)}
-                        {row.reservedDelta !== 0
-                          ? ` (giữ ${formatDelta(row.reservedDelta)})`
-                          : ""}
+                        {row.reservedDelta !== 0 ? ` (giữ ${formatDelta(row.reservedDelta)})` : ""}
                       </td>
                       <td>{row.sourceCode ?? row.sourceId}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="gm-row-link"
-                          aria-label={`Xem biến động ${row.sequence}`}
-                          onClick={() => setMovementId(row.id)}
-                        >
+                        <button type="button" className="gm-row-link" aria-label={`Xem biến động ${row.sequence}`} onClick={() => setMovementId(row.id)}>
                           Xem <Icon name="next" />
                         </button>
                       </td>
                     </tr>
                   ))}
-                  <PuzzlerBlanks
-                    columns={7}
-                    count={(limit ?? 5) - (history?.items.length ?? 0)}
-                    loading={loading && !history}
-                  />
+                  <PuzzlerBlanks columns={7} count={(limit ?? 5) - (history?.items.length ?? 0)} loading={loading && !history} />
                 </tbody>
               </table>
             </div>
@@ -278,25 +223,13 @@ export function InventoryDetail({
           </>
         )}
       </div>
-      {movementId && (
-        <MovementDetailDialog
-          key={movementId}
-          id={movementId}
-          onClose={() => setMovementId(null)}
-        />
-      )}
+      {movementId && <MovementDetailDialog key={movementId} id={movementId} onClose={() => setMovementId(null)} />}
     </section>
   );
 }
 
 // Hộp chi tiết một lần biến động kho, có liên kết tới phiếu gốc.
-export function MovementDetailDialog({
-  id,
-  onClose,
-}: {
-  id: string;
-  onClose: () => void;
-}) {
+export function MovementDetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [row, setRow] = useState<Movement>(),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
@@ -322,14 +255,9 @@ export function MovementDetailDialog({
   const home = location.pathname.startsWith("/admin/") ? "/admin" : "/staff";
   // Never navigate to an arbitrary server/client URL. The source endpoint checks its own permission.
   const source =
-    row?.sourceType === "STOCK_RECEIPT" &&
-    /^[a-f\d]{24}$/i.test(row.sourceId) &&
-    row.sourcePath === `/stock-receipts/${row.sourceId}`
+    row?.sourceType === "STOCK_RECEIPT" && /^[a-f\d]{24}$/i.test(row.sourceId) && row.sourcePath === `/stock-receipts/${row.sourceId}`
       ? `${home}/stock-receipts?documentId=${row.sourceId}`
-      : home === "/admin" &&
-          row?.sourceType === "STOCK_ISSUE" &&
-          /^[a-f\d]{24}$/i.test(row.sourceId) &&
-          row.sourcePath === `/stock-issues/${row.sourceId}`
+      : home === "/admin" && row?.sourceType === "STOCK_ISSUE" && /^[a-f\d]{24}$/i.test(row.sourceId) && row.sourcePath === `/stock-issues/${row.sourceId}`
         ? `/admin/stock-issues?documentId=${row.sourceId}`
         : home === "/admin" &&
             row?.sourceType === "STOCK_ADJUST" &&
@@ -338,19 +266,12 @@ export function MovementDetailDialog({
           ? `/admin/stock-adjustments?documentId=${row.sourceId}`
           : null;
   return (
-    <WorkspaceDialog
-      title={row ? `Chi tiết · #${row.sequence}` : "Chi tiết biến động"}
-      onClose={onClose}
-    >
+    <WorkspaceDialog title={row ? `Chi tiết · #${row.sequence}` : "Chi tiết biến động"} onClose={onClose}>
       {loading && <p role="status">Đang tải biến động…</p>}
       {error && (
         <p role="alert">
           {error}{" "}
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setRevision((value) => value + 1)}
-          >
+          <button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>
             Thử lại
           </button>
         </p>
@@ -382,9 +303,7 @@ export function MovementDetailDialog({
               <dt>Thay đổi</dt>
               <dd>
                 {formatDelta(row.onHandDelta)}
-                {row.reservedDelta !== 0
-                  ? ` (giữ ${formatDelta(row.reservedDelta)})`
-                  : ""}
+                {row.reservedDelta !== 0 ? ` (giữ ${formatDelta(row.reservedDelta)})` : ""}
               </dd>
             </div>
             <div>
@@ -394,15 +313,13 @@ export function MovementDetailDialog({
             <div>
               <dt>Tồn trước</dt>
               <dd>
-                {inventoryNumber(row.beforeOnHand)} (giữ{" "}
-                {inventoryNumber(row.beforeReserved)})
+                {inventoryNumber(row.beforeOnHand)} (giữ {inventoryNumber(row.beforeReserved)})
               </dd>
             </div>
             <div>
               <dt>Tồn sau</dt>
               <dd>
-                {inventoryNumber(row.afterOnHand)} (giữ{" "}
-                {inventoryNumber(row.afterReserved)})
+                {inventoryNumber(row.afterOnHand)} (giữ {inventoryNumber(row.afterReserved)})
               </dd>
             </div>
           </dl>

@@ -4,25 +4,14 @@ import { MembershipReportSources, ReportMembershipSource, ReportSaleSource } fro
 
 export type ReportKind = "ALL" | "GYM" | "PT";
 export const sourceId = (value: unknown): string | null =>
-  value &&
-  typeof value === "object" &&
-  "toHexString" in value &&
-  typeof value.toHexString === "function"
-    ? (value.toHexString() as string)
-    : null;
-const instant = (value: unknown): number | null =>
-  value instanceof Date && Number.isFinite(value.getTime())
-    ? value.getTime()
-    : null;
-const iso = (value: number | null) =>
-  value === null ? null : new Date(value).toISOString();
+  value && typeof value === "object" && "toHexString" in value && typeof value.toHexString === "function" ? (value.toHexString() as string) : null;
+const instant = (value: unknown): number | null => (value instanceof Date && Number.isFinite(value.getTime()) ? value.getTime() : null);
+const iso = (value: number | null) => (value === null ? null : new Date(value).toISOString());
 // Đổi ngày thành mốc 0 giờ Việt Nam (tính bằng mili giây). next = true thì lấy ngày kế tiếp.
 const day = (value: unknown, next = false): number | null => {
   try {
     const date = assertBusinessDate(value);
-    return Date.parse(
-      `${next ? addCalendarDays(date, 1) : date}T00:00:00+07:00`,
-    );
+    return Date.parse(`${next ? addCalendarDays(date, 1) : date}T00:00:00+07:00`);
   } catch {
     return null;
   }
@@ -46,18 +35,10 @@ export interface MembershipSourceView {
 }
 
 // Ghép hội viên, lần bán, giao dịch và gói để biết ai có gói hiệu lực tại thời điểm at, kèm cảnh báo dữ liệu thiếu.
-export function resolveMemberships(
-  source: MembershipReportSources,
-  at: number,
-  selectedKind: ReportKind,
-) {
-  const members = new Map(
-    source.members.map((row) => [sourceId(row._id), row]),
-  );
+export function resolveMemberships(source: MembershipReportSources, at: number, selectedKind: ReportKind) {
+  const members = new Map(source.members.map((row) => [sourceId(row._id), row]));
   const sales = new Map(source.sales.map((row) => [sourceId(row._id), row]));
-  const transactions = new Map(
-    source.transactions.map((row) => [sourceId(row._id), row]),
-  );
+  const transactions = new Map(source.transactions.map((row) => [sourceId(row._id), row]));
   const bySale = new Map<string | null, ReportMembershipSource[]>();
   for (const row of source.memberships) {
     const key = sourceId(row.service_sale_id);
@@ -71,39 +52,26 @@ export function resolveMemberships(
   const active = { GYM: new Set<string>(), PT: new Set<string>() };
   const counts = { GYM: 0, PT: 0 };
   const unknownOwnerKinds = new Set<string>();
-  const totalUnknown = source.members.some(
-    (row) => instant(row.created_at) === null,
-  );
+  const totalUnknown = source.members.some((row) => instant(row.created_at) === null);
   for (const row of source.members)
     if (instant(row.created_at) === null) {
       issues.add(`member:${sourceId(row._id)}`);
       warnings.add("MEMBER_CREATED_AT_MISSING");
     }
-  const evaluate = (
-    membership: ReportMembershipSource | undefined,
-    sale: ReportSaleSource | undefined,
-  ) => {
+  const evaluate = (membership: ReportMembershipSource | undefined, sale: ReportSaleSource | undefined) => {
     const tx = transactions.get(sourceId(sale?.transaction_id));
     const memberId = sourceId(sale?.member_id);
     const member = members.get(memberId);
-    const kind =
-      tx?.kind === "GYM" || tx?.kind === "PT"
-        ? (tx.kind as "GYM" | "PT")
-        : null;
+    const kind = tx?.kind === "GYM" || tx?.kind === "PT" ? (tx.kind as "GYM" | "PT") : null;
     const created = instant(membership?.created_at),
       settled = instant(tx?.settled_at);
     const startDay = day(sale?.start_date),
       endDay = day(sale?.end_date, true);
     const superseded = instant(membership?.superseded_at),
       cancelled = instant(membership?.cancelled_at);
-    const invalidSuperseded =
-      membership?.superseded_at != null && superseded === null;
-    const invalidCancelled =
-      membership?.cancelled_at != null && cancelled === null;
-    const start =
-      startDay !== null && created !== null && settled !== null
-        ? Math.max(startDay, created, settled)
-        : null;
+    const invalidSuperseded = membership?.superseded_at != null && superseded === null;
+    const invalidCancelled = membership?.cancelled_at != null && cancelled === null;
+    const start = startDay !== null && created !== null && settled !== null ? Math.max(startDay, created, settled) : null;
     const end =
       endDay === null ||
       invalidSuperseded ||
@@ -117,50 +85,29 @@ export function resolveMemberships(
     if (!tx) reasons.push("TRANSACTION_MISSING");
     if (!member) reasons.push("MEMBER_MISSING");
     if (!membership) reasons.push("SETTLED_MEMBERSHIP_MISSING");
-    if (!kind || (sale?.kind_snapshot && sale.kind_snapshot !== kind))
-      reasons.push("KIND_INVALID");
-    if (tx && sourceId(tx.member_id) !== memberId)
-      reasons.push("MEMBER_REFERENCE_MISMATCH");
+    if (!kind || (sale?.kind_snapshot && sale.kind_snapshot !== kind)) reasons.push("KIND_INVALID");
+    if (tx && sourceId(tx.member_id) !== memberId) reasons.push("MEMBER_REFERENCE_MISMATCH");
     if (created === null) reasons.push("MEMBERSHIP_CREATED_AT_MISSING");
     if (settled === null) reasons.push("SETTLED_AT_MISSING");
-    if (startDay === null || endDay === null || startDay >= endDay)
-      reasons.push("PERIOD_INVALID");
-    if (
-      membership?.status === "SUPERSEDED" &&
-      (superseded === null || !sourceId(membership.superseded_by_membership_id))
-    )
+    if (startDay === null || endDay === null || startDay >= endDay) reasons.push("PERIOD_INVALID");
+    if (membership?.status === "SUPERSEDED" && (superseded === null || !sourceId(membership.superseded_by_membership_id)))
       reasons.push("SUPERSESSION_HISTORY_MISSING");
-    if (membership?.status === "CANCELLED" && cancelled === null)
-      reasons.push("CANCELLATION_HISTORY_MISSING");
+    if (membership?.status === "CANCELLED" && cancelled === null) reasons.push("CANCELLATION_HISTORY_MISSING");
     if (invalidSuperseded) reasons.push("SUPERSESSION_HISTORY_INVALID");
     if (invalidCancelled) reasons.push("CANCELLATION_HISTORY_INVALID");
-    if (
-      membership &&
-      !["ACTIVE", "SUPERSEDED", "CANCELLED"].includes(membership.status ?? "")
-    )
-      reasons.push("MEMBERSHIP_STATUS_INVALID");
+    if (membership && !["ACTIVE", "SUPERSEDED", "CANCELLED"].includes(membership.status ?? "")) reasons.push("MEMBERSHIP_STATUS_INVALID");
     if (tx && tx.status !== "SETTLED") reasons.push("SETTLEMENT_NOT_PROVEN");
-    if (sale && (bySale.get(sourceId(sale._id))?.length ?? 0) > 1)
-      reasons.push("DUPLICATE_MEMBERSHIP_SALE");
-    if (member && instant(member.created_at) === null)
-      reasons.push("MEMBER_CREATED_AT_MISSING");
+    if (sale && (bySale.get(sourceId(sale._id))?.length ?? 0) > 1) reasons.push("DUPLICATE_MEMBERSHIP_SALE");
+    if (member && instant(member.created_at) === null) reasons.push("MEMBER_CREATED_AT_MISSING");
     // Known bounds can prove an invalid historical row irrelevant to this instant.
     const outside =
-      [startDay, created, settled, instant(member?.created_at)].some(
-        (t) => t !== null && t > at,
-      ) || [endDay, superseded, cancelled].some((t) => t !== null && t <= at);
-    const qualifies = outside
-      ? false
-      : reasons.length
-        ? null
-        : start! <= at && at < end!;
+      [startDay, created, settled, instant(member?.created_at)].some((t) => t !== null && t > at) ||
+      [endDay, superseded, cancelled].some((t) => t !== null && t <= at);
+    const qualifies = outside ? false : reasons.length ? null : start! <= at && at < end!;
     if (qualifies === null) {
-      issues.add(
-        `${membership ? "membership" : "sale"}:${sourceId(membership?._id ?? sale?._id)}`,
-      );
+      issues.add(`${membership ? "membership" : "sale"}:${sourceId(membership?._id ?? sale?._id)}`);
       reasons.forEach((reason) => warnings.add(reason));
-      const affected =
-        kind && !reasons.includes("KIND_INVALID") ? [kind] : ["GYM", "PT"];
+      const affected = kind && !reasons.includes("KIND_INVALID") ? [kind] : ["GYM", "PT"];
       affected.forEach((k) => uncertainKinds.add(k));
       if (memberId && member) {
         const set = uncertainMembers.get(memberId) ?? new Set<string>();
@@ -187,43 +134,23 @@ export function resolveMemberships(
       createdAt: iso(created),
       currentTransactionStatus: tx?.status ?? null,
       qualifies,
-      reasonCodes:
-        qualifies === null
-          ? reasons
-          : [qualifies ? "EFFECTIVE_AT_AS_OF" : "OUTSIDE_EFFECTIVE_INTERVAL"],
+      reasonCodes: qualifies === null ? reasons : [qualifies ? "EFFECTIVE_AT_AS_OF" : "OUTSIDE_EFFECTIVE_INTERVAL"],
     };
     if (memberId) views.set(memberId, [...(views.get(memberId) ?? []), view]);
   };
-  for (const membership of source.memberships)
-    evaluate(membership, sales.get(sourceId(membership.service_sale_id)));
+  for (const membership of source.memberships) evaluate(membership, sales.get(sourceId(membership.service_sale_id)));
   for (const sale of source.sales) {
-    if (
-      !bySale.has(sourceId(sale._id)) &&
-      transactions.get(sourceId(sale.transaction_id))?.status === "SETTLED"
-    )
-      evaluate(undefined, sale);
+    if (!bySale.has(sourceId(sale._id)) && transactions.get(sourceId(sale.transaction_id))?.status === "SETTLED") evaluate(undefined, sale);
   }
   const knownMembers = source.members
-    .filter(
-      (row) =>
-        instant(row.created_at) !== null && instant(row.created_at)! <= at,
-    )
-    .sort(
-      (a, b) =>
-        instant(b.created_at)! - instant(a.created_at)! ||
-        sourceId(b._id)!.localeCompare(sourceId(a._id)!),
-    );
-  const kinds: ("GYM" | "PT")[] =
-    selectedKind === "ALL" ? ["GYM", "PT"] : [selectedKind];
-  const affected = (set: Set<string> | undefined) =>
-    kinds.some((k) => set?.has(k));
+    .filter((row) => instant(row.created_at) !== null && instant(row.created_at)! <= at)
+    .sort((a, b) => instant(b.created_at)! - instant(a.created_at)! || sourceId(b._id)!.localeCompare(sourceId(a._id)!));
+  const kinds: ("GYM" | "PT")[] = selectedKind === "ALL" ? ["GYM", "PT"] : [selectedKind];
+  const affected = (set: Set<string> | undefined) => kinds.some((k) => set?.has(k));
   const rows = knownMembers.map((row) => {
     const id = sourceId(row._id)!;
-    const qualifying = (views.get(id) ?? []).filter(
-      (view) => view.qualifies && view.kind && kinds.includes(view.kind),
-    );
-    const unknown =
-      affected(unknownOwnerKinds) || affected(uncertainMembers.get(id));
+    const qualifying = (views.get(id) ?? []).filter((view) => view.qualifies && view.kind && kinds.includes(view.kind));
+    const unknown = affected(unknownOwnerKinds) || affected(uncertainMembers.get(id));
     return {
       memberId: id,
       code: row.member_code ?? null,
@@ -239,10 +166,8 @@ export function resolveMemberships(
     (["GYM", "PT"] as const).map((k) => [
       k,
       {
-        activeMembers:
-          totalUnknown || uncertainKinds.has(k) ? null : active[k].size,
-        activeMemberships:
-          totalUnknown || uncertainKinds.has(k) ? null : counts[k],
+        activeMembers: totalUnknown || uncertainKinds.has(k) ? null : active[k].size,
+        activeMemberships: totalUnknown || uncertainKinds.has(k) ? null : counts[k],
       },
     ]),
   );
@@ -250,29 +175,16 @@ export function resolveMemberships(
     rows,
     views,
     summary: {
-      dataQuality: totalUnknown
-        ? ("UNAVAILABLE" as const)
-        : issues.size
-          ? ("PARTIAL" as const)
-          : ("COMPLETE" as const),
+      dataQuality: totalUnknown ? ("UNAVAILABLE" as const) : issues.size ? ("PARTIAL" as const) : ("COMPLETE" as const),
       totalMembers: totalUnknown ? null : knownMembers.length,
       activeMembers: uncertain ? null : knownActive,
       inactiveMembers: uncertain ? null : knownMembers.length - knownActive,
-      activeRate:
-        uncertain || !knownMembers.length
-          ? null
-          : (100 * knownActive) / knownMembers.length,
-      activeMemberships: uncertain
-        ? null
-        : kinds.reduce((sum, k) => sum + counts[k], 0),
+      activeRate: uncertain || !knownMembers.length ? null : (100 * knownActive) / knownMembers.length,
+      activeMemberships: uncertain ? null : kinds.reduce((sum, k) => sum + counts[k], 0),
       byKind,
       invalidRecordCount: issues.size,
       warningCodes: [...warnings].sort(),
-      knownTotals: {
-        totalMembers: knownMembers.length,
-        activeMembers: knownActive,
-        activeMemberships: kinds.reduce((sum, k) => sum + counts[k], 0),
-      },
+      knownTotals: { totalMembers: knownMembers.length, activeMembers: knownActive, activeMemberships: kinds.reduce((sum, k) => sum + counts[k], 0) },
     },
   };
 }

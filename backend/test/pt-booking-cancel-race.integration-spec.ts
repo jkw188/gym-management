@@ -43,12 +43,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
       // enableTestCommands=1 để dùng failpoint failCommand giả lập lỗi tạm thời buộc transaction retry (TC02).
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -67,23 +62,13 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     // Instance thứ hai (kết nối DB riêng) mô phỏng hai app server chạy song song (TC09–TC11).
-    second = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    second = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(second);
     await second.init();
   }, 600000);
@@ -92,23 +77,16 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     for (const instance of [app, second]) {
       const limiter = new LoginLimiter();
-      jest
-        .spyOn(instance.get(LoginLimiter), "consume")
-        .mockImplementation(limiter.consume.bind(limiter));
+      jest.spyOn(instance.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     }
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(async () => {
-    await db()
-      .admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     jest.restoreAllMocks();
   });
 
@@ -120,26 +98,18 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
   });
 
   const db = () => connection.db!;
-  const http = (instance: INestApplication = app) =>
-    request(instance.getHttpServer());
+  const http = (instance: INestApplication = app) => request(instance.getHttpServer());
 
   // ---------- Thời gian ----------
   const VN_OFFSET_MS = 7 * 60 * MINUTE;
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * MINUTE)
-      .toISOString()
-      .slice(0, 10);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
   const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
   // Mốc buổi tập cho test đồng hồ giả: giờ thật làm tròn phút + 2 giờ, để giờ server giả chỉ lệch giờ thật vài giây
   // (phiên đăng nhập, token vẫn hợp lệ). Tính lại ở mỗi test.
-  const fixedStart = () =>
-    new Date(Math.floor(Date.now() / MINUTE) * MINUTE + 120 * MINUTE);
+  const fixedStart = () => new Date(Math.floor(Date.now() / MINUTE) * MINUTE + 120 * MINUTE);
 
   // Đồng hồ server giả: mọi instance ServerClock trả giờ do test quyết định.
-  const freezeClock = (now: Date) =>
-    jest
-      .spyOn(ServerClock.prototype, "now")
-      .mockImplementation(() => new Date(now.getTime()));
+  const freezeClock = (now: Date) => jest.spyOn(ServerClock.prototype, "now").mockImplementation(() => new Date(now.getTime()));
 
   // ---------- Tài khoản và dữ liệu mẫu (khuôn US-28) ----------
   let phoneSeq = 0;
@@ -149,22 +119,9 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0916900${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
-    return {
-      accountId: String(created.id),
-      phone,
-      accessToken: response.body.accessToken as string,
-    };
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
+    return { accountId: String(created.id), phone, accessToken: response.body.accessToken as string };
   }
 
   async function trainer(fullName = "PT Lê Văn Cường") {
@@ -265,24 +222,11 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
         policy_snapshot: "Giá niêm yết",
         created_at: now,
       });
-    await db()
-      .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: 2,
-      });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 2 });
     return membershipId;
   }
 
-  async function insertBooking(
-    memberId: ObjectId,
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    start: Date,
-  ) {
+  async function insertBooking(memberId: ObjectId, membershipId: ObjectId, trainerId: ObjectId, start: Date) {
     const id = new ObjectId();
     await db()
       .collection("pt_bookings")
@@ -310,12 +254,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
     const me = await linkedMember("Hội viên US29 B4");
     const membershipId = await insertPlan(me.memberId);
     const pt = await trainer();
-    const bookingId = await insertBooking(
-      me.memberId,
-      membershipId,
-      pt.trainerId,
-      start,
-    );
+    const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, start);
     return { me, membershipId, pt, bookingId };
   }
 
@@ -343,74 +282,22 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
   }
 
   // ---------- Gọi API ----------
-  function post(
-    instance: INestApplication,
-    path: string,
-    auth: Auth,
-    body: Record<string, unknown>,
-    key: string,
-  ) {
-    return http(instance)
-      .post(path)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${auth.accessToken}`)
-      .set("Idempotency-Key", key)
-      .send(body);
+  function post(instance: INestApplication, path: string, auth: Auth, body: Record<string, unknown>, key: string) {
+    return http(instance).post(path).set("Origin", origin).set("Authorization", `Bearer ${auth.accessToken}`).set("Idempotency-Key", key).send(body);
   }
-  const cancelOwn = (
-    auth: Auth,
-    bookingId: ObjectId,
-    version = 0,
-    key: string = randomUUID(),
-    instance = app,
-  ) =>
-    post(
-      instance,
-      `/api/me/pt-bookings/${bookingId.toHexString()}/cancel`,
-      auth,
-      { version, reason: REASON },
-      key,
-    );
-  const cancelSupport = (
-    auth: Auth,
-    bookingId: ObjectId,
-    version = 0,
-    key: string = randomUUID(),
-    instance = app,
-  ) =>
-    post(
-      instance,
-      `/api/pt-bookings/${bookingId.toHexString()}/cancel`,
-      auth,
-      { version, reason: REASON },
-      key,
-    );
-  const book = (
-    auth: Auth,
-    body: Record<string, unknown>,
-    key: string = randomUUID(),
-    instance = app,
-  ) => post(instance, "/api/me/pt-bookings", auth, body, key);
+  const cancelOwn = (auth: Auth, bookingId: ObjectId, version = 0, key: string = randomUUID(), instance = app) =>
+    post(instance, `/api/me/pt-bookings/${bookingId.toHexString()}/cancel`, auth, { version, reason: REASON }, key);
+  const cancelSupport = (auth: Auth, bookingId: ObjectId, version = 0, key: string = randomUUID(), instance = app) =>
+    post(instance, `/api/pt-bookings/${bookingId.toHexString()}/cancel`, auth, { version, reason: REASON }, key);
+  const book = (auth: Auth, body: Record<string, unknown>, key: string = randomUUID(), instance = app) =>
+    post(instance, "/api/me/pt-bookings", auth, body, key);
 
-  const bookingDoc = (id: ObjectId) =>
-    db().collection("pt_bookings").findOne({ _id: id });
-  const count = (collection: string, filter: Record<string, unknown> = {}) =>
-    db().collection(collection).countDocuments(filter);
+  const bookingDoc = (id: ObjectId) => db().collection("pt_bookings").findOne({ _id: id });
+  const count = (collection: string, filter: Record<string, unknown> = {}) => db().collection(collection).countDocuments(filter);
   const memberRevision = async (memberId: ObjectId) =>
-    Number(
-      String(
-        (
-          await db()
-            .collection("members")
-            .findOne({ _id: memberId }, { promoteLongs: false })
-        )?.service_revision,
-      ),
-    );
-  const usedOf = async (membershipId: ObjectId) =>
-    (await db().collection("memberships").findOne({ _id: membershipId }))
-      ?.sessions_used as number;
-  const reservedOf = (membershipId: ObjectId) =>
-    count("pt_bookings", { membership_id: membershipId, status: "BOOKED" });
+    Number(String((await db().collection("members").findOne({ _id: memberId }, { promoteLongs: false }))?.service_revision));
+  const usedOf = async (membershipId: ObjectId) => (await db().collection("memberships").findOne({ _id: membershipId }))?.sessions_used as number;
+  const reservedOf = (membershipId: ObjectId) => count("pt_bookings", { membership_id: membershipId, status: "BOOKED" });
 
   // =====================================================================
   // AC01 – Ngưỡng 2 giờ theo đồng hồ server giả (TC01, TC02)
@@ -427,12 +314,8 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
 
       expect(response.status).toBe(200);
       expect(response.body.status).toBe("CANCELLED");
-      expect(new Date(response.body.cancelledAt).getTime()).toBe(
-        serverNow.getTime(),
-      );
-      expect(
-        ((await bookingDoc(bookingId))?.cancelled_at as Date).getTime(),
-      ).toBe(serverNow.getTime());
+      expect(new Date(response.body.cancelledAt).getTime()).toBe(serverNow.getTime());
+      expect(((await bookingDoc(bookingId))?.cancelled_at as Date).getTime()).toBe(serverNow.getTime());
     });
 
     it("US-29-TC01: giờ server = startAt − 120 phút 1 giây (trên 2 giờ) → 200 CANCELLED", async () => {
@@ -468,10 +351,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
         .set("Origin", origin)
         .set("Authorization", `Bearer ${me.accessToken}`)
         .set("Idempotency-Key", randomUUID())
-        .set(
-          "Date",
-          new Date(FIXED_START.getTime() - 24 * 60 * MINUTE).toUTCString(),
-        )
+        .set("Date", new Date(FIXED_START.getTime() - 24 * 60 * MINUTE).toUTCString())
         .send({ version: 0, reason: REASON });
 
       expect(response.status).toBe(409);
@@ -485,9 +365,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
       // Lần ghi audit đầu bị giữ 3 giây rồi báo lỗi tạm thời (TransientTransactionError) → driver chạy lại callback
       // khi đồng hồ giả đã qua mốc khoảng 2 giây. Service phải đọc lại giờ trong lần retry.
       const offset = FIXED_START.getTime() - 120 * MINUTE - 1000 - Date.now();
-      jest
-        .spyOn(ServerClock.prototype, "now")
-        .mockImplementation(() => new Date(Date.now() + offset));
+      jest.spyOn(ServerClock.prototype, "now").mockImplementation(() => new Date(Date.now() + offset));
       await db()
         .admin()
         .command({
@@ -519,9 +397,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
 
   describe("US-29-TC09: 20 lệnh hủy cùng/khác key và actor trên hai instance", () => {
     it("US-29-TC09: một booking BOOKED nhận 20 lệnh hủy đồng thời → một transition, một audit, một thông báo; used giữ, reserved giảm đúng 1", async () => {
-      const { me, membershipId, bookingId } = await ready(
-        at(vnDay(10), "09:00"),
-      );
+      const { me, membershipId, bookingId } = await ready(at(vnDay(10), "09:00"));
       const staff = await user("STAFF", "Nhân viên Quầy");
       const admin = await user("ADMIN", "Quản trị viên");
       const memberKey = randomUUID();
@@ -530,44 +406,17 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
       const reservedBefore = await reservedOf(membershipId);
 
       // 20 lệnh chia đều hai instance: Member cùng key (6), Member khác key (4), Staff cùng key (5), Admin khác key (5).
-      const calls: {
-        send: () => request.Test;
-        key: string;
-        kind: "own" | "support";
-        auth: Auth;
-      }[] = [];
+      const calls: { send: () => request.Test; key: string; kind: "own" | "support"; auth: Auth }[] = [];
       for (let i = 0; i < 20; i += 1) {
         const instance = i % 2 === 0 ? app : second;
-        if (i < 6)
-          calls.push({
-            send: () => cancelOwn(me, bookingId, 0, memberKey, instance),
-            key: memberKey,
-            kind: "own",
-            auth: me,
-          });
+        if (i < 6) calls.push({ send: () => cancelOwn(me, bookingId, 0, memberKey, instance), key: memberKey, kind: "own", auth: me });
         else if (i < 10) {
           const key = randomUUID();
-          calls.push({
-            send: () => cancelOwn(me, bookingId, 0, key, instance),
-            key,
-            kind: "own",
-            auth: me,
-          });
-        } else if (i < 15)
-          calls.push({
-            send: () => cancelSupport(staff, bookingId, 0, staffKey, instance),
-            key: staffKey,
-            kind: "support",
-            auth: staff,
-          });
+          calls.push({ send: () => cancelOwn(me, bookingId, 0, key, instance), key, kind: "own", auth: me });
+        } else if (i < 15) calls.push({ send: () => cancelSupport(staff, bookingId, 0, staffKey, instance), key: staffKey, kind: "support", auth: staff });
         else {
           const key = randomUUID();
-          calls.push({
-            send: () => cancelSupport(admin, bookingId, 0, key, instance),
-            key,
-            kind: "support",
-            auth: admin,
-          });
+          calls.push({ send: () => cancelSupport(admin, bookingId, 0, key, instance), key, kind: "support", auth: admin });
         }
       }
 
@@ -578,29 +427,19 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
         responses.map(async (response, index) => {
           if (response.status !== 503) return response;
           const call = calls[index];
-          return call.kind === "own"
-            ? cancelOwn(call.auth, bookingId, 0, call.key)
-            : cancelSupport(call.auth, bookingId, 0, call.key);
+          return call.kind === "own" ? cancelOwn(call.auth, bookingId, 0, call.key) : cancelSupport(call.auth, bookingId, 0, call.key);
         }),
       );
-      for (const response of finals)
-        expect([200, 409]).toContain(response.status);
+      for (const response of finals) expect([200, 409]).toContain(response.status);
       const successes = finals.filter((response) => response.status === 200);
       expect(successes.length).toBeGreaterThanOrEqual(1);
-      for (const response of successes)
-        expect(response.body).toEqual(successes[0].body);
+      for (const response of successes) expect(response.body).toEqual(successes[0].body);
       for (const response of finals.filter((item) => item.status === 409)) {
-        expect(["VERSION_CONFLICT", "INVALID_BOOKING_STATE"]).toContain(
-          response.body.error.code,
-        );
+        expect(["VERSION_CONFLICT", "INVALID_BOOKING_STATE"]).toContain(response.body.error.code);
       }
       expect((await bookingDoc(bookingId))?.version).toBe(1);
       expect(await count("booking_events", { booking_id: bookingId })).toBe(1);
-      expect(
-        await count("notifications", {
-          event_key: `BOOKING_CANCELLED:${bookingId.toHexString()}`,
-        }),
-      ).toBe(1);
+      expect(await count("notifications", { event_key: `BOOKING_CANCELLED:${bookingId.toHexString()}` })).toBe(1);
       expect(await usedOf(membershipId)).toBe(usedBefore);
       expect(await reservedOf(membershipId)).toBe(reservedBefore - 1);
     }, 120000);
@@ -617,10 +456,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
     }
 
     // Mỗi vòng một ngày riêng: ca mới của PT, gói mới cho A và B, A đặt slot 09:00 qua API US-28.
-    async function slotRound(
-      actors: Awaited<ReturnType<typeof slotActors>>,
-      day: string,
-    ) {
+    async function slotRound(actors: Awaited<ReturnType<typeof slotActors>>, day: string) {
       const { pt, memberA, memberB } = actors;
       const shiftId = await insertShift(pt.trainerId, day);
       const membershipA = await insertPlan(memberA.memberId);
@@ -633,13 +469,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
         startAt,
       });
       const created = await book(memberA, bodyFor(membershipA)).expect(201);
-      return {
-        membershipA,
-        membershipB,
-        bookingA: new ObjectId(created.body.id as string),
-        bodyB: bodyFor(membershipB),
-        start: at(day, "09:00"),
-      };
+      return { membershipA, membershipB, bookingA: new ObjectId(created.body.id as string), bodyB: bodyFor(membershipB), start: at(day, "09:00") };
     }
 
     it("US-29-TC10: hủy xong rồi Member B đặt đúng slot đó (ý định mới, kiểm đủ điều kiện US-28) → 201", async () => {
@@ -658,44 +488,21 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
       const actors = await slotActors();
       const { pt, memberA, memberB } = actors;
       for (let round = 0; round < ROUNDS; round += 1) {
-        const { membershipA, membershipB, bookingA, bodyB, start } =
-          await slotRound(actors, vnDay(10 + round));
+        const { membershipA, membershipB, bookingA, bodyB, start } = await slotRound(actors, vnDay(10 + round));
         const usedA = await usedOf(membershipA);
         const usedB = await usedOf(membershipB);
 
-        const cancelCall = () =>
-          cancelOwn(
-            memberA,
-            bookingA,
-            0,
-            randomUUID(),
-            round % 2 === 0 ? app : second,
-          );
-        const bookCall = () =>
-          book(memberB, bodyB, randomUUID(), round % 2 === 0 ? second : app);
+        const cancelCall = () => cancelOwn(memberA, bookingA, 0, randomUUID(), round % 2 === 0 ? app : second);
+        const bookCall = () => book(memberB, bodyB, randomUUID(), round % 2 === 0 ? second : app);
         const [cancelResponse, bookResponse] =
-          round % 2 === 0
-            ? await Promise.all([cancelCall(), bookCall()])
-            : await Promise.all([bookCall(), cancelCall()]).then(([b, c]) => [
-                c,
-                b,
-              ]);
+          round % 2 === 0 ? await Promise.all([cancelCall(), bookCall()]) : await Promise.all([bookCall(), cancelCall()]).then(([b, c]) => [c, b]);
 
         expect(cancelResponse.status).toBe(200);
         expect([201, 409]).toContain(bookResponse.status);
-        if (bookResponse.status === 409)
-          expect(bookResponse.body.error.code).toBe("SLOT_UNAVAILABLE");
-        expect(
-          await count("pt_bookings", {
-            trainer_id: pt.trainerId,
-            start_at: start,
-            status: "BOOKED",
-          }),
-        ).toBe(bookResponse.status === 201 ? 1 : 0);
+        if (bookResponse.status === 409) expect(bookResponse.body.error.code).toBe("SLOT_UNAVAILABLE");
+        expect(await count("pt_bookings", { trainer_id: pt.trainerId, start_at: start, status: "BOOKED" })).toBe(bookResponse.status === 201 ? 1 : 0);
         expect(await reservedOf(membershipA)).toBe(0);
-        expect(await reservedOf(membershipB)).toBe(
-          bookResponse.status === 201 ? 1 : 0,
-        );
+        expect(await reservedOf(membershipB)).toBe(bookResponse.status === 201 ? 1 : 0);
         expect(await usedOf(membershipA)).toBe(usedA);
         expect(await usedOf(membershipB)).toBe(usedB);
       }
@@ -704,11 +511,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
 
   describe("US-29-TC11: hủy cạnh tranh với nâng cấp hoặc fixture hoàn tất S07, giữ khóa member", () => {
     // Fixture writer S07 (chưa có): trong transaction lấy khóa member rồi CAS BOOKED → COMPLETED và tăng used đúng 1.
-    async function completeFixture(
-      memberId: ObjectId,
-      bookingId: ObjectId,
-      membershipId: ObjectId,
-    ) {
+    async function completeFixture(memberId: ObjectId, bookingId: ObjectId, membershipId: ObjectId) {
       const session = connection.getClient().startSession();
       try {
         let completed = false;
@@ -716,33 +519,18 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
           completed = false;
           await db()
             .collection("members")
-            .updateOne(
-              { _id: memberId },
-              { $inc: { service_revision: Long.ONE } },
-              { session },
-            );
+            .updateOne({ _id: memberId }, { $inc: { service_revision: Long.ONE } }, { session });
           const result = await db()
             .collection("pt_bookings")
             .updateOne(
               { _id: bookingId, status: "BOOKED" },
-              {
-                $set: {
-                  status: "COMPLETED",
-                  completed_at: new Date(),
-                  updated_at: new Date(),
-                },
-                $inc: { version: 1 },
-              },
+              { $set: { status: "COMPLETED", completed_at: new Date(), updated_at: new Date() }, $inc: { version: 1 } },
               { session },
             );
           if (result.modifiedCount === 1) {
             await db()
               .collection("memberships")
-              .updateOne(
-                { _id: membershipId },
-                { $inc: { sessions_used: 1 } },
-                { session },
-              );
+              .updateOne({ _id: membershipId }, { $inc: { sessions_used: 1 } }, { session });
             completed = true;
           }
         });
@@ -753,11 +541,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
     }
 
     // Fixture writer US-16 (chưa có): trong transaction lấy khóa member rồi chuyển booking BOOKED version 0 sang gói mới, version+1.
-    async function upgradeFixture(
-      memberId: ObjectId,
-      bookingId: ObjectId,
-      newMembershipId: ObjectId,
-    ) {
+    async function upgradeFixture(memberId: ObjectId, bookingId: ObjectId, newMembershipId: ObjectId) {
       const session = connection.getClient().startSession();
       try {
         let moved = false;
@@ -765,22 +549,12 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
           moved = false;
           await db()
             .collection("members")
-            .updateOne(
-              { _id: memberId },
-              { $inc: { service_revision: Long.ONE } },
-              { session },
-            );
+            .updateOne({ _id: memberId }, { $inc: { service_revision: Long.ONE } }, { session });
           const result = await db()
             .collection("pt_bookings")
             .updateOne(
               { _id: bookingId, status: "BOOKED", version: 0 },
-              {
-                $set: {
-                  membership_id: newMembershipId,
-                  updated_at: new Date(),
-                },
-                $inc: { version: 1 },
-              },
+              { $set: { membership_id: newMembershipId, updated_at: new Date() }, $inc: { version: 1 } },
               { session },
             );
           moved = result.modifiedCount === 1;
@@ -798,59 +572,33 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
       const staff = await user("STAFF", "Nhân viên Quầy");
       for (let round = 0; round < ROUNDS; round += 1) {
         const membershipId = await insertPlan(me.memberId);
-        const bookingId = await insertBooking(
-          me.memberId,
-          membershipId,
-          pt.trainerId,
-          at(vnDay(10 + round), "09:00"),
-        );
+        const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, at(vnDay(10 + round), "09:00"));
         const usedBefore = await usedOf(membershipId);
         const revisionBefore = await memberRevision(me.memberId);
 
-        const cancelCall = () =>
-          cancelSupport(
-            staff,
-            bookingId,
-            0,
-            randomUUID(),
-            round % 2 === 0 ? app : second,
-          );
+        const cancelCall = () => cancelSupport(staff, bookingId, 0, randomUUID(), round % 2 === 0 ? app : second);
         const [cancelResponse, completed] =
           round % 2 === 0
-            ? await Promise.all([
-                cancelCall(),
-                completeFixture(me.memberId, bookingId, membershipId),
-              ])
-            : await Promise.all([
-                completeFixture(me.memberId, bookingId, membershipId),
-                cancelCall(),
-              ]).then(([c, r]) => [r, c] as const);
+            ? await Promise.all([cancelCall(), completeFixture(me.memberId, bookingId, membershipId)])
+            : await Promise.all([completeFixture(me.memberId, bookingId, membershipId), cancelCall()]).then(([c, r]) => [r, c] as const);
 
         const final = await bookingDoc(bookingId);
         if (cancelResponse.status === 200) {
           expect(completed).toBe(false);
           expect(final?.status).toBe("CANCELLED");
           expect(await usedOf(membershipId)).toBe(usedBefore);
-          expect(await count("booking_events", { booking_id: bookingId })).toBe(
-            1,
-          );
+          expect(await count("booking_events", { booking_id: bookingId })).toBe(1);
         } else {
           expect(cancelResponse.status).toBe(409);
-          expect(["INVALID_BOOKING_STATE", "VERSION_CONFLICT"]).toContain(
-            cancelResponse.body.error.code,
-          );
+          expect(["INVALID_BOOKING_STATE", "VERSION_CONFLICT"]).toContain(cancelResponse.body.error.code);
           expect(completed).toBe(true);
           expect(final?.status).toBe("COMPLETED");
           expect(await usedOf(membershipId)).toBe(usedBefore + 1);
-          expect(await count("booking_events", { booking_id: bookingId })).toBe(
-            0,
-          );
+          expect(await count("booking_events", { booking_id: bookingId })).toBe(0);
         }
         expect(final?.version).toBe(1);
         // Khóa member: fixture luôn tăng 1; lệnh hủy chỉ tăng khi thành công.
-        expect(await memberRevision(me.memberId)).toBe(
-          revisionBefore + 1 + (cancelResponse.status === 200 ? 1 : 0),
-        );
+        expect(await memberRevision(me.memberId)).toBe(revisionBefore + 1 + (cancelResponse.status === 200 ? 1 : 0));
       }
     }, 300000);
 
@@ -860,32 +608,14 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
       const pt = await trainer();
       for (let round = 0; round < ROUNDS; round += 1) {
         const membershipId = await insertPlan(me.memberId);
-        const bookingId = await insertBooking(
-          me.memberId,
-          membershipId,
-          pt.trainerId,
-          at(vnDay(10 + round), "09:00"),
-        );
+        const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, at(vnDay(10 + round), "09:00"));
         const newMembershipId = await insertPlan(me.memberId);
 
-        const cancelCall = () =>
-          cancelOwn(
-            me,
-            bookingId,
-            0,
-            randomUUID(),
-            round % 2 === 0 ? app : second,
-          );
+        const cancelCall = () => cancelOwn(me, bookingId, 0, randomUUID(), round % 2 === 0 ? app : second);
         const [cancelResponse, moved] =
           round % 2 === 0
-            ? await Promise.all([
-                cancelCall(),
-                upgradeFixture(me.memberId, bookingId, newMembershipId),
-              ])
-            : await Promise.all([
-                upgradeFixture(me.memberId, bookingId, newMembershipId),
-                cancelCall(),
-              ]).then(([m, r]) => [r, m] as const);
+            ? await Promise.all([cancelCall(), upgradeFixture(me.memberId, bookingId, newMembershipId)])
+            : await Promise.all([upgradeFixture(me.memberId, bookingId, newMembershipId), cancelCall()]).then(([m, r]) => [r, m] as const);
 
         const final = await bookingDoc(bookingId);
         expect(String(final?.member_id)).toBe(me.memberId.toHexString());
@@ -893,9 +623,7 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
           expect(moved).toBe(false);
           expect(final?.status).toBe("CANCELLED");
           expect(String(final?.membership_id)).toBe(membershipId.toHexString());
-          const event = await db()
-            .collection("booking_events")
-            .findOne({ booking_id: bookingId });
+          const event = await db().collection("booking_events").findOne({ booking_id: bookingId });
           expect(String(event?.membership_id)).toBe(membershipId.toHexString());
           expect(await reservedOf(membershipId)).toBe(0);
           expect(await reservedOf(newMembershipId)).toBe(0);
@@ -904,14 +632,10 @@ describe("US-29 bước 4: ngưỡng 2 giờ theo đồng hồ giả và race th
           expect(cancelResponse.body.error.code).toBe("VERSION_CONFLICT");
           expect(moved).toBe(true);
           expect(final?.status).toBe("BOOKED");
-          expect(String(final?.membership_id)).toBe(
-            newMembershipId.toHexString(),
-          );
+          expect(String(final?.membership_id)).toBe(newMembershipId.toHexString());
           expect(await reservedOf(membershipId)).toBe(0);
           expect(await reservedOf(newMembershipId)).toBe(1);
-          expect(await count("booking_events", { booking_id: bookingId })).toBe(
-            0,
-          );
+          expect(await count("booking_events", { booking_id: bookingId })).toBe(0);
         }
       }
     }, 300000);

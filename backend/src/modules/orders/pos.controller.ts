@@ -31,11 +31,7 @@ export class PosController {
   @Post("orders/preview")
   @HttpCode(200)
   @FixedPermission("pos.create")
-  preview(
-    @CurrentUser() actor: AuthPrincipal,
-    @Body() input: PosPreviewDto,
-    @Query() _query: EmptyOrderQueryDto,
-  ) {
+  preview(@CurrentUser() actor: AuthPrincipal, @Body() input: PosPreviewDto, @Query() _query: EmptyOrderQueryDto) {
     return this.quotes.preview(actor.id, input);
   }
   // Tạo đơn tại quầy. Idempotency-Key giúp bấm hai lần không tạo hai đơn.
@@ -66,13 +62,7 @@ export class PosController {
     @Query() _query: EmptyOrderQueryDto,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.fulfillment.fulfill(
-      actor.id,
-      id,
-      input,
-      key,
-      "POS",
-    );
+    const result = await this.fulfillment.fulfill(actor.id, id, input, key, "POS");
     response.status(result.status);
     return result.body;
   }

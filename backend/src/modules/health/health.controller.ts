@@ -20,20 +20,14 @@ export class HealthController {
   constructor(private readonly health: HealthService) {}
   // Kiểm tra server còn chạy.
   @Get("live")
-  @ApiOkResponse({
-    type: LiveResponseDto,
-    headers: { "X-Request-Id": { schema: { type: "string", format: "uuid" } } },
-  })
+  @ApiOkResponse({ type: LiveResponseDto, headers: { "X-Request-Id": { schema: { type: "string", format: "uuid" } } } })
   live() {
     return this.health.live();
   }
 
   // Kiểm tra server đã kết nối được database, sẵn sàng nhận request.
   @Get("ready")
-  @ApiOkResponse({
-    type: ReadyResponseDto,
-    headers: { "X-Request-Id": { schema: { type: "string", format: "uuid" } } },
-  })
+  @ApiOkResponse({ type: ReadyResponseDto, headers: { "X-Request-Id": { schema: { type: "string", format: "uuid" } } } })
   @ApiResponse({ status: 503, type: ErrorResponseDto })
   ready() {
     return this.health.ready();

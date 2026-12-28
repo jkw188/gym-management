@@ -21,6 +21,7 @@ export function PasswordResetFlow() {
   return <Outlet context={{ flow, setFlow } satisfies FlowContext} />;
 }
 
+// Hai trang con dùng hàm này để đọc và ghi flow đang giữ ở trang cha.
 export function useResetFlow() {
   return useOutletContext<FlowContext>();
 }

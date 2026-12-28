@@ -20,10 +20,7 @@ export class RemindersWorker implements OnModuleDestroy {
   // Bật hẹn giờ quét và quét ngay một lượt; gọi lại lần nữa thì không bật thêm.
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(
-      () => void this.tick(),
-      this.config.getOrThrow<number>("reminderTickMs"),
-    );
+    this.timer = setInterval(() => void this.tick(), this.config.getOrThrow<number>("reminderTickMs"));
     void this.tick();
   }
   stop(): void {
@@ -41,12 +38,7 @@ export class RemindersWorker implements OnModuleDestroy {
     try {
       await this.runOnce();
     } catch {
-      console.error(
-        JSON.stringify({
-          code: "REMINDER_SCAN_FAILED",
-          requestId: randomUUID(),
-        }),
-      );
+      console.error(JSON.stringify({ code: "REMINDER_SCAN_FAILED", requestId: randomUUID() }));
     } finally {
       this.ticking = false;
     }
@@ -55,18 +47,11 @@ export class RemindersWorker implements OnModuleDestroy {
   async runOnce() {
     const requestId = randomUUID();
     const stats = { stored: 0, skipped: 0, failed: 0, existing: 0, lagMs: 0 };
-    const candidates = await this.repository.candidates(
-      this.clock.now(),
-      this.config.getOrThrow<number>("reminderBatchSize"),
-    );
+    const candidates = await this.repository.candidates(this.clock.now(), this.config.getOrThrow<number>("reminderBatchSize"));
     for (const candidate of candidates) {
       const context = {
         requestId,
-        eventKey: reminderEventKey(
-          candidate.sourceType,
-          candidate.sourceId.toHexString(),
-          candidate.milestone,
-        ),
+        eventKey: reminderEventKey(candidate.sourceType, candidate.sourceId.toHexString(), candidate.milestone),
         sourceId: candidate.sourceId.toHexString(),
         dueAt: candidate.dueAt.toISOString(),
       };
@@ -84,9 +69,7 @@ export class RemindersWorker implements OnModuleDestroy {
       }
     }
     // Bootstrap tắt Nest logger; dùng structured console như log vận hành main/filter.
-    console.info(
-      JSON.stringify({ requestId, code: "REMINDER_BATCH", ...stats }),
-    );
+    console.info(JSON.stringify({ requestId, code: "REMINDER_BATCH", ...stats }));
     return stats;
   }
 }

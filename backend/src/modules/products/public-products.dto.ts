@@ -10,8 +10,7 @@ import { AVAILABILITY_FILTERS, AvailabilityFilter, PRODUCT_SORTS, ProductSort } 
 const VND_INTEGER = /^\d{1,12}$/;
 
 // Bỏ khoảng trắng đầu/cuối của từ khóa trước khi kiểm độ dài 120 ký tự.
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
 export class PublicCategoryQueryDto {
   @ApiPropertyOptional({ maxLength: 120 })

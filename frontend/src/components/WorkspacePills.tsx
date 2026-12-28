@@ -18,40 +18,25 @@ export function WorkspacePills<Value extends string>({
   useLayoutEffect(() => {
     const track = group.current;
     const indicator = marker.current;
-    const active = track?.querySelector<HTMLButtonElement>(
-      '[aria-pressed="true"]',
-    );
+    const active = track?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
     if (!track || !indicator || !active) return;
     const place = () => {
       const button = active.getBoundingClientRect();
       const bounds = track.getBoundingClientRect();
       indicator.style.width = button.width + "px";
-      indicator.style.transform =
-        "translateX(" + (button.left - bounds.left + track.scrollLeft) + "px)";
+      indicator.style.transform = "translateX(" + (button.left - bounds.left + track.scrollLeft) + "px)";
     };
     place();
-    const observer =
-      typeof ResizeObserver === "function"
-        ? new ResizeObserver(place)
-        : undefined;
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(place) : undefined;
     observer?.observe(track);
     observer?.observe(active);
     return () => observer?.disconnect();
   }, [value]);
   return (
     <div ref={group} className="jk-pill-tabs" role="group" aria-label={label}>
-      <span
-        ref={marker}
-        className="jk-workspace-highlight"
-        aria-hidden="true"
-      />
+      <span ref={marker} className="jk-workspace-highlight" aria-hidden="true" />
       {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
-        >
+        <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
           {option.label}
         </button>
       ))}

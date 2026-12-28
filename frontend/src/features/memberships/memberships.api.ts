@@ -75,24 +75,20 @@ export interface MyListPage<T> {
 const LIST_QUERY = "page=1&limit=100";
 
 export const membershipsApi = {
+  // Các gói của mình.
   listMemberships() {
-    return apiClient.request<MyListPage<MyMembership>>(
-      `/me/memberships?${LIST_QUERY}`,
-    );
+    return apiClient.request<MyListPage<MyMembership>>(`/me/memberships?${LIST_QUERY}`);
   },
+  // Các lần mua gói của mình.
   listServiceSales() {
-    return apiClient.request<MyListPage<MyServiceSale>>(
-      `/me/service-sales?${LIST_QUERY}`,
-    );
+    return apiClient.request<MyListPage<MyServiceSale>>(`/me/service-sales?${LIST_QUERY}`);
   },
+  // Chi tiết một giao dịch.
   transaction(id: string) {
-    return apiClient.request<MyTransaction>(
-      `/me/transactions/${encodeURIComponent(id)}`,
-    );
+    return apiClient.request<MyTransaction>(`/me/transactions/${encodeURIComponent(id)}`);
   },
+  // Chứng từ của giao dịch đã thu tiền.
   invoice(id: string) {
-    return apiClient.request<MyInvoice>(
-      `/me/invoices/${encodeURIComponent(id)}`,
-    );
+    return apiClient.request<MyInvoice>(`/me/invoices/${encodeURIComponent(id)}`);
   },
 };

@@ -47,37 +47,19 @@ export interface CashEvent {
   allocationStatus?: "APPLIED" | "UNAPPLIED" | null;
 }
 export interface CashFlowSummary extends CashMetrics {
-  range: {
-    fromDate: string;
-    toDate: string;
-    timezone: string;
-    start: string;
-    endExclusive: string;
-    effectiveTo: string;
-    isOngoing: boolean;
-  };
+  range: { fromDate: string; toDate: string; timezone: string; start: string; endExclusive: string; effectiveTo: string; isOngoing: boolean };
   observedAt: string;
   metricVersion: string;
   dataQuality: "COMPLETE" | "PARTIAL" | "UNAVAILABLE";
   invalidRecordCount: number;
   warningCodes: string[];
-  filter: {
-    kind: CashKind;
-    paymentMethod: CashMethod;
-    payoutMethod: CashMethod;
-    paymentMethodScope: string;
-    payoutMethodScope: string;
-  };
+  filter: { kind: CashKind; paymentMethod: CashMethod; payoutMethod: CashMethod; paymentMethodScope: string; payoutMethodScope: string };
   byKind: Record<"GYM" | "PT" | "RETAIL" | "UNKNOWN", CashMetrics>;
   byDate: (CashMetrics & { date: string; isComplete: boolean })[];
   // US-68-TC19: VNPAY là nhóm phương thức thu mới; tổng UNAPPLIED hiện riêng (vẫn nằm trong tổng thu).
   byMethod: {
-    receipts: Record<"CASH" | "TRANSFER" | "UNKNOWN", CashMetrics> & {
-      VNPAY?: CashMetrics;
-    };
-    refunds: Record<"CASH" | "TRANSFER" | "UNKNOWN", CashMetrics> & {
-      VNPAY?: CashMetrics;
-    };
+    receipts: Record<"CASH" | "TRANSFER" | "UNKNOWN", CashMetrics> & { VNPAY?: CashMetrics };
+    refunds: Record<"CASH" | "TRANSFER" | "UNKNOWN", CashMetrics> & { VNPAY?: CashMetrics };
   };
   unappliedReceipts?: { amount: string; count: number };
   currentOutstandingRefunds: {
@@ -106,11 +88,7 @@ export interface CashFlowDetail extends CashFlowSummary {
 }
 // Đổi bộ lọc thành chuỗi query gửi lên API.
 function params(filter: CashFlowFilter, list: boolean) {
-  const query = new URLSearchParams({
-    kind: filter.kind,
-    paymentMethod: filter.paymentMethod,
-    payoutMethod: filter.payoutMethod,
-  });
+  const query = new URLSearchParams({ kind: filter.kind, paymentMethod: filter.paymentMethod, payoutMethod: filter.payoutMethod });
   if (filter.fromDate) query.set("fromDate", filter.fromDate);
   if (filter.toDate) query.set("toDate", filter.toDate);
   if (list) {
@@ -123,15 +101,9 @@ function params(filter: CashFlowFilter, list: boolean) {
 }
 export const cashFlowApi = {
   events(filter: CashFlowFilter, signal?: AbortSignal) {
-    return apiClient.request<CashFlowPage>(
-      `/reports/cash-flow/events?${params(filter, true)}`,
-      { signal },
-    );
+    return apiClient.request<CashFlowPage>(`/reports/cash-flow/events?${params(filter, true)}`, { signal });
   },
   detail(event: CashEvent, filter: CashFlowFilter, signal?: AbortSignal) {
-    return apiClient.request<CashFlowDetail>(
-      `/reports/cash-flow/events/${event.eventType}/${event.id}?${params(filter, false)}`,
-      { signal },
-    );
+    return apiClient.request<CashFlowDetail>(`/reports/cash-flow/events/${event.eventType}/${event.id}?${params(filter, false)}`, { signal });
   },
 };

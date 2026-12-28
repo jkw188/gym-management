@@ -11,18 +11,14 @@ export {
   ReceiptQueryDto,
 } from "./stock-receipts.dto";
 
-export class IssueItemDto extends OmitType(ReceiptItemDto, [
-  "quantity",
-] as const) {
+export class IssueItemDto extends OmitType(ReceiptItemDto, ["quantity"] as const) {
   @ApiProperty({ minimum: 1, maximum: 999 })
   @IsInt()
   @Min(1)
   @Max(999)
   quantity!: number;
 }
-export class CreateIssueDto extends OmitType(CreateReceiptDto, [
-  "items",
-] as const) {
+export class CreateIssueDto extends OmitType(CreateReceiptDto, ["items"] as const) {
   @ApiProperty({ type: [IssueItemDto], minItems: 1, maxItems: 100 })
   @IsArray()
   @ArrayMinSize(1)
@@ -43,10 +39,7 @@ export class IssueAuditResponseDto {
   @ApiProperty({ enum: ["CREATED", "UPDATED", "POSTED"] }) action!: string;
   @ApiProperty() actorId!: string;
   @ApiProperty() occurredAt!: string;
-  @ApiProperty({ type: Object, nullable: true }) before!: Record<
-    string,
-    unknown
-  > | null;
+  @ApiProperty({ type: Object, nullable: true }) before!: Record<string, unknown> | null;
   @ApiProperty({ type: Object }) after!: Record<string, unknown>;
 }
 export class IssueResponseDto extends ReceiptResponseDto {

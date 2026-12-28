@@ -10,30 +10,13 @@ import { ConsultationForm } from './ConsultationForm';
 import { InBodyPanel } from './InBodyPanel';
 import './chatbot.css';
 
-const initialConsent: ChatConsent = {
-  version: CONSENT_VERSION,
-  history: true,
-  personalData: false,
-  saveProfile: false,
-};
-const dateFormat = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Ho_Chi_Minh",
-});
+const initialConsent: ChatConsent = { version: CONSENT_VERSION, history: true, personalData: false, saveProfile: false };
+const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 const uuid = /^[a-f0-9-]{36}$/i;
-const prompts = [
-  "Lập lịch tập tăng cơ",
-  "Gói gym nào hợp người mới?",
-  "Ăn uống khi tập gym thế nào?",
-];
+const prompts = ["Lập lịch tập tăng cơ", "Gói gym nào hợp người mới?", "Ăn uống khi tập gym thế nào?"];
 
 // Các biểu tượng nhỏ của khung chat.
-function Icon({
-  name,
-}: {
-  name: "chat" | "close" | "send" | "history" | "plus" | "sliders";
-}) {
+function Icon({ name }: { name: "chat" | "close" | "send" | "history" | "plus" | "sliders" }) {
   const paths = {
     chat: "M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3.5A7.5 7.5 0 1 1 20 11.5Z M9 11.5h.01 M12.5 11.5h.01 M16 11.5h.01",
     close: "m6 6 12 12M18 6 6 18",
@@ -62,11 +45,7 @@ function Icon({
 // Ba chấm báo trợ lý đang soạn câu trả lời.
 function TypingIndicator() {
   return (
-    <div
-      className="chatbot-reply chatbot-typing"
-      role="status"
-      aria-label="Trợ lý Gym đang soạn tin nhắn"
-    >
+    <div className="chatbot-reply chatbot-typing" role="status" aria-label="Trợ lý Gym đang soạn tin nhắn">
       <i aria-hidden="true" />
       <i aria-hidden="true" />
       <i aria-hidden="true" />
@@ -75,27 +54,13 @@ function TypingIndicator() {
 }
 
 // Lời chào và câu hỏi gợi ý; bấm gợi ý là gửi luôn.
-function Welcome({
-  disabled,
-  onAsk,
-}: {
-  disabled: boolean;
-  onAsk: (question: string) => void;
-}) {
+function Welcome({ disabled, onAsk }: { disabled: boolean; onAsk: (question: string) => void }) {
   return (
     <div className="chatbot-welcome">
-      <p className="chatbot-reply">
-        Chào bạn! Mình có thể giúp bạn lên lịch tập, chọn gói hoặc tìm hiểu về
-        dinh dưỡng.
-      </p>
+      <p className="chatbot-reply">Chào bạn! Mình có thể giúp bạn lên lịch tập, chọn gói hoặc tìm hiểu về dinh dưỡng.</p>
       <div className="chatbot-prompts">
         {prompts.map((prompt) => (
-          <button
-            type="button"
-            key={prompt}
-            disabled={disabled}
-            onClick={() => onAsk(prompt)}
-          >
+          <button type="button" key={prompt} disabled={disabled} onClick={() => onAsk(prompt)}>
             {prompt}
           </button>
         ))}
@@ -105,28 +70,14 @@ function Welcome({
 }
 
 // Enter để gửi, Shift+Enter để xuống dòng; đang gõ dấu tiếng Việt (isComposing) thì không gửi.
-function submitOnEnter(
-  event: KeyboardEvent<HTMLTextAreaElement>,
-  canSend: boolean,
-) {
-  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
-    return;
+function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, canSend: boolean) {
+  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
   event.preventDefault();
   if (canSend) event.currentTarget.form?.requestSubmit();
 }
 
 // Màn hình chat mới: chưa có gì trên máy chủ, hội thoại chỉ được tạo khi gửi câu đầu hoặc mở hồ sơ tư vấn.
-function NewChat({
-  busy,
-  paused,
-  onAsk,
-  onOpenTools,
-}: {
-  busy: boolean;
-  paused: boolean;
-  onAsk: (question: string) => void;
-  onOpenTools: () => void;
-}) {
+function NewChat({ busy, paused, onAsk, onOpenTools }: { busy: boolean; paused: boolean; onAsk: (question: string) => void; onOpenTools: () => void }) {
   const [message, setMessage] = useState("");
   const [pendingMessage, setPendingMessage] = useState("");
   const locked = busy || paused;
@@ -145,12 +96,7 @@ function NewChat({
           </article>
         )}
       </div>
-      {!paused && (
-        <p className="chatbot-note chatbot-consent">
-          Khi bắt đầu trò chuyện, bạn đồng ý lưu hội thoại trên máy chủ tối đa
-          30 ngày.
-        </p>
-      )}
+      {!paused && <p className="chatbot-note chatbot-consent">Khi bắt đầu trò chuyện, bạn đồng ý lưu hội thoại trên máy chủ tối đa 30 ngày.</p>}
       <form
         className="chatbot-compose"
         onSubmit={(event) => {
@@ -180,16 +126,9 @@ function NewChat({
           disabled={paused}
           placeholder={paused ? "Trợ lý đang tạm ngưng" : "Nhập tin nhắn…"}
           onChange={(event) => setMessage(event.target.value)}
-          onKeyDown={(event) =>
-            submitOnEnter(event, !locked && Boolean(message.trim()))
-          }
+          onKeyDown={(event) => submitOnEnter(event, !locked && Boolean(message.trim()))}
         />
-        <button
-          type="submit"
-          className="chatbot-send"
-          aria-label="Gửi câu hỏi"
-          disabled={locked || !message.trim()}
-        >
+        <button type="submit" className="chatbot-send" aria-label="Gửi câu hỏi" disabled={locked || !message.trim()}>
           <Icon name="send" />
         </button>
       </form>
@@ -198,15 +137,7 @@ function NewChat({
 }
 
 // Một lượt chat: câu hỏi của người dùng và câu trả lời (hoặc lỗi).
-function ChatTurn({
-  turn,
-  paused,
-  ask,
-}: {
-  turn: Turn;
-  paused: boolean;
-  ask: (question: string) => void;
-}) {
+function ChatTurn({ turn, paused, ask }: { turn: Turn; paused: boolean; ask: (question: string) => void }) {
   const reply = turn.result;
   return (
     <article className="chatbot-turn">
@@ -215,27 +146,18 @@ function ChatTurn({
         <TypingIndicator />
       ) : (
         <div className="chatbot-reply">
-          {turn.state === "FAILED" && (
-            <p role="status">{aiError(turn.errorCode)}</p>
-          )}
-          {turn.state === "UNKNOWN" && (
-            <p role="status">
-              Chưa xác định được kết quả. Lượt này sẽ không được gửi lại tự
-              động.
-            </p>
-          )}
+          {turn.state === "FAILED" && <p role="status">{aiError(turn.errorCode)}</p>}
+          {turn.state === "UNKNOWN" && <p role="status">Chưa xác định được kết quả. Lượt này sẽ không được gửi lại tự động.</p>}
           {reply && (
             <>
               <p>{reply.answer}</p>
               {reply.trainingPlan && (
                 <div className="chatbot-training">
                   <h3>
-                    {reply.trainingPlan.goal} · {reply.trainingPlan.daysPerWeek}{" "}
-                    buổi/tuần
+                    {reply.trainingPlan.goal} · {reply.trainingPlan.daysPerWeek} buổi/tuần
                   </h3>
                   <p>
-                    {reply.trainingPlan.equipment}{" "}
-                    {reply.trainingPlan.assumptions.join(" ")}
+                    {reply.trainingPlan.equipment} {reply.trainingPlan.assumptions.join(" ")}
                   </p>
                   {reply.trainingPlan.schedule.map((session, index) => (
                     <details key={index} open={index === 0}>
@@ -244,16 +166,11 @@ function ChatTurn({
                       </summary>
                       <ul>
                         {session.exercises.map((exercise) => {
-                          const [reps, perSide] =
-                            exercise.reps.split(" mỗi bên");
-                          const repetitionLabel =
-                            perSide === undefined
-                              ? reps + " lần"
-                              : reps + " lần mỗi bên";
+                          const [reps, perSide] = exercise.reps.split(" mỗi bên");
+                          const repetitionLabel = perSide === undefined ? reps + " lần" : reps + " lần mỗi bên";
                           return (
                             <li key={exercise.name}>
-                              {exercise.name} · {exercise.sets} hiệp ×{" "}
-                              {repetitionLabel}
+                              {exercise.name} · {exercise.sets} hiệp × {repetitionLabel}
                             </li>
                           );
                         })}
@@ -275,12 +192,9 @@ function ChatTurn({
                   <h3>{name} · trên 100 g</h3>
                   <p>{state}</p>
                   <p>
-                    {per100g.energyKcal.toLocaleString("vi-VN")} kcal ·{" "}
-                    {per100g.proteinG.toLocaleString("vi-VN")} g đạm ·{" "}
-                    {per100g.carbohydrateG.toLocaleString("vi-VN")} g
-                    carbohydrate · {per100g.fatG.toLocaleString("vi-VN")} g béo
-                    {per100g.fiberG !== undefined &&
-                      " · " + per100g.fiberG.toLocaleString("vi-VN") + " g xơ"}
+                    {per100g.energyKcal.toLocaleString("vi-VN")} kcal · {per100g.proteinG.toLocaleString("vi-VN")} g đạm ·{" "}
+                    {per100g.carbohydrateG.toLocaleString("vi-VN")} g carbohydrate · {per100g.fatG.toLocaleString("vi-VN")} g béo
+                    {per100g.fiberG !== undefined && " · " + per100g.fiberG.toLocaleString("vi-VN") + " g xơ"}
                   </p>
                 </div>
               ))}
@@ -291,8 +205,7 @@ function ChatTurn({
                       <h3>{plan.name}</h3>
                       <p>
                         {formatVnd(plan.price)} · {plan.durationDays} ngày
-                        {plan.kind === "PT" &&
-                          " · " + plan.sessionsQuota + " buổi PT"}
+                        {plan.kind === "PT" && " · " + plan.sessionsQuota + " buổi PT"}
                       </p>
                       <p>{plan.benefits}</p>
                       <p>{plan.reason}</p>
@@ -304,21 +217,11 @@ function ChatTurn({
               )}
               {reply.nutritionEstimate && (
                 <div className="chatbot-estimate">
-                  <strong>
-                    Năng lượng nghỉ ước tính{" "}
-                    {reply.nutritionEstimate.restingEnergyKcal.toLocaleString(
-                      "vi-VN",
-                    )}{" "}
-                    kcal/ngày
-                  </strong>
+                  <strong>Năng lượng nghỉ ước tính {reply.nutritionEstimate.restingEnergyKcal.toLocaleString("vi-VN")} kcal/ngày</strong>
                   {reply.nutritionEstimate.assumptions.map((item) => (
                     <p key={item}>{item}</p>
                   ))}
-                  <Link
-                    to="https://pubmed.ncbi.nlm.nih.gov/2305711/"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <Link to="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noreferrer">
                     Nghiên cứu Mifflin–St Jeor
                   </Link>
                 </div>
@@ -334,15 +237,10 @@ function ChatTurn({
                   <ul>
                     {reply.sources.map((source) => (
                       <li key={source.chunkId}>
-                        <strong>{source.title}</strong> · {source.author} ·
-                        phiên bản {source.version}
+                        <strong>{source.title}</strong> · {source.author} · phiên bản {source.version}
                         <blockquote>{source.excerpt}</blockquote>
                         {/^https:\/\//i.test(source.sourceUri) ? (
-                          <a
-                            href={source.sourceUri}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
+                          <a href={source.sourceUri} target="_blank" rel="noreferrer">
                             Mở tài liệu
                           </a>
                         ) : (
@@ -365,11 +263,7 @@ function ChatTurn({
         </div>
       )}
       {turn.state === "FAILED" && !paused && (
-        <button
-          type="button"
-          className="chatbot-link-button"
-          onClick={() => ask(turn.message)}
-        >
+        <button type="button" className="chatbot-link-button" onClick={() => ask(turn.message)}>
           Sửa và gửi lượt mới
         </button>
       )}
@@ -430,10 +324,7 @@ function ChatConversation({
         }
       } catch (failure) {
         if (signal?.aborted || requestOrder.current !== order) return;
-        if (
-          failure instanceof ApiError &&
-          (failure.status === 404 || failure.status === 401)
-        ) {
+        if (failure instanceof ApiError && (failure.status === 404 || failure.status === 401)) {
           setNotFound(true);
           setData(undefined);
         }
@@ -449,26 +340,18 @@ function ChatConversation({
     return () => controller.abort();
   }, [reload]);
 
-  const processing =
-    data?.messages.some((turn) => turn.state === "PROCESSING") ?? false;
+  const processing = data?.messages.some((turn) => turn.state === "PROCESSING") ?? false;
   const lastTurn = data?.messages.at(-1);
-  const justDisabled =
-    lastTurn?.errorCode === "CHATBOT_DISABLED" &&
-    lastTurn.id === sentTurnId.current;
+  const justDisabled = lastTurn?.errorCode === "CHATBOT_DISABLED" && lastTurn.id === sentTurnId.current;
   useEffect(() => {
     if (justDisabled) onPaused();
   }, [justDisabled, onPaused]);
   useEffect(() => {
     const feed = messageFeed.current;
     if (!feed || !nearBottom.current || toolsOpen) return;
-    const latestReply = feed.querySelector<HTMLElement>(
-      ".chatbot-turn:last-child .chatbot-reply",
-    );
+    const latestReply = feed.querySelector<HTMLElement>(".chatbot-turn:last-child .chatbot-reply");
     if (latestReply && latestReply.offsetHeight > feed.clientHeight * 0.85) {
-      feed.scrollTop +=
-        latestReply.getBoundingClientRect().top -
-        feed.getBoundingClientRect().top -
-        10;
+      feed.scrollTop += latestReply.getBoundingClientRect().top - feed.getBoundingClientRect().top - 10;
     } else {
       feed.scrollTop = feed.scrollHeight;
     }
@@ -476,10 +359,7 @@ function ChatConversation({
   useEffect(() => {
     if (!processing) return;
     const controller = new AbortController();
-    const timer = setInterval(
-      () => void reload(false, controller.signal),
-      1400,
-    );
+    const timer = setInterval(() => void reload(false, controller.signal), 1400);
     return () => {
       clearInterval(timer);
       controller.abort();
@@ -507,8 +387,7 @@ function ChatConversation({
       confirmedUploadId: consent.personalData ? selectedUpload : undefined,
     };
     const signature = JSON.stringify(draft);
-    if (retryKey.current?.signature !== signature)
-      retryKey.current = { signature, id: crypto.randomUUID() };
+    if (retryKey.current?.signature !== signature) retryKey.current = { signature, id: crypto.randomUUID() };
     const clientTurnId = retryKey.current.id;
     await perform(async () => {
       nearBottom.current = true;
@@ -517,26 +396,13 @@ function ChatConversation({
       if (question === message) setMessage("");
       setToolsOpen(false);
       try {
-        const result = await chatbotApi.send(id, {
-          ...draft,
-          clientTurnId,
-          conversationVersion: data.version,
-        });
+        const result = await chatbotApi.send(id, { ...draft, clientTurnId, conversationVersion: data.version });
         setPendingMessage("");
         sentTurnId.current = result.turn.id;
         retryKey.current = undefined;
         setData(
           (current) =>
-            current && {
-              ...current,
-              version: result.version,
-              messages: [
-                ...current.messages.filter(
-                  (turn) => turn.id !== result.turn.id,
-                ),
-                result.turn,
-              ],
-            },
+            current && { ...current, version: result.version, messages: [...current.messages.filter((turn) => turn.id !== result.turn.id), result.turn] },
         );
         await Promise.all([reload(), refreshList()]);
       } catch (failure) {
@@ -583,11 +449,7 @@ function ChatConversation({
   if (!data)
     return (
       <div className="chatbot-main" aria-busy={!error}>
-        {error ? (
-          <p role="alert">{error}</p>
-        ) : (
-          <p role="status">Đang tải hội thoại…</p>
-        )}
+        {error ? <p role="alert">{error}</p> : <p role="status">Đang tải hội thoại…</p>}
         {!guest && fromGuest && notFound && (
           <button
             type="button"
@@ -603,22 +465,14 @@ function ChatConversation({
           </button>
         )}
         {error && (
-          <button
-            type="button"
-            className="chatbot-link-button"
-            onClick={() => void reload(true)}
-          >
+          <button type="button" className="chatbot-link-button" onClick={() => void reload(true)}>
             Tải lại
           </button>
         )}
       </div>
     );
 
-  const turns = [
-    ...new Map(
-      [...previous, ...data.messages].map((turn) => [turn.id, turn]),
-    ).values(),
-  ];
+  const turns = [...new Map([...previous, ...data.messages].map((turn) => [turn.id, turn])).values()];
   const allowClaim = guest && !processing;
   const returnTo = "/chatbot?id=" + encodeURIComponent(id) + "&fromGuest=1";
   // "Sửa và gửi lượt mới": chỉ điền lại câu hỏi để người dùng sửa.
@@ -632,32 +486,16 @@ function ChatConversation({
       <details className="chatbot-menu">
         <summary>Tùy chọn hội thoại</summary>
         <div className="chatbot-actions">
-          {allowClaim && (
-            <Link to={"/login?returnTo=" + encodeURIComponent(returnTo)}>
-              Đăng nhập để nhận hội thoại này
-            </Link>
-          )}
+          {allowClaim && <Link to={"/login?returnTo=" + encodeURIComponent(returnTo)}>Đăng nhập để nhận hội thoại này</Link>}
           {data.profile && (
-            <button
-              type="button"
-              className="chatbot-link-button"
-              onClick={() => setAction("profile")}
-            >
+            <button type="button" className="chatbot-link-button" onClick={() => setAction("profile")}>
               Xóa hồ sơ đã lưu
             </button>
           )}
-          <button
-            type="button"
-            className="chatbot-link-button"
-            onClick={() => setAction("revoke")}
-          >
+          <button type="button" className="chatbot-link-button" onClick={() => setAction("revoke")}>
             Thu hồi đồng ý
           </button>
-          <button
-            type="button"
-            className="chatbot-link-button"
-            onClick={() => setAction("delete")}
-          >
+          <button type="button" className="chatbot-link-button" onClick={() => setAction("delete")}>
             Xóa hội thoại
           </button>
         </div>
@@ -672,18 +510,10 @@ function ChatConversation({
                 : "Xóa hồ sơ nhập tay cùng các lượt tư vấn đã dùng dữ liệu cá nhân?"}
           </p>
           <div className="chatbot-actions">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void applyAction()}
-            >
+            <button type="button" disabled={busy} onClick={() => void applyAction()}>
               Xác nhận
             </button>
-            <button
-              type="button"
-              className="chatbot-link-button"
-              onClick={() => setAction(undefined)}
-            >
+            <button type="button" className="chatbot-link-button" onClick={() => setAction(undefined)}>
               Hủy
             </button>
           </div>
@@ -698,33 +528,17 @@ function ChatConversation({
         aria-label="Tin nhắn"
         onScroll={(event) => {
           const el = event.currentTarget;
-          nearBottom.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < 55;
+          nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 55;
         }}
       >
         {(pageOffset === undefined ? data.nextOffset : pageOffset) !== null && (
-          <button
-            type="button"
-            disabled={busy}
-            className="chatbot-link-button"
-            onClick={() => void loadPrevious()}
-          >
+          <button type="button" disabled={busy} className="chatbot-link-button" onClick={() => void loadPrevious()}>
             Xem lượt cũ hơn
           </button>
         )}
-        {turns.length === 0 && !pendingMessage && (
-          <Welcome
-            disabled={busy || processing || paused}
-            onAsk={(question) => void send(question)}
-          />
-        )}
+        {turns.length === 0 && !pendingMessage && <Welcome disabled={busy || processing || paused} onAsk={(question) => void send(question)} />}
         {turns.map((turn) => (
-          <ChatTurn
-            key={turn.id}
-            turn={turn}
-            paused={paused}
-            ask={editQuestion}
-          />
+          <ChatTurn key={turn.id} turn={turn} paused={paused} ask={editQuestion} />
         ))}
         {pendingMessage && (
           <article className="chatbot-turn">
@@ -749,24 +563,9 @@ function ChatConversation({
           profile={profile}
           setProfile={setProfile}
           confirmed={Boolean(selectedUpload)}
-          requestRevoke={() =>
-            data.consent.personalData
-              ? setAction("revoke")
-              : setConsent({
-                  ...consent,
-                  personalData: false,
-                  saveProfile: false,
-                })
-          }
+          requestRevoke={() => (data.consent.personalData ? setAction("revoke") : setConsent({ ...consent, personalData: false, saveProfile: false }))}
         />
-        <InBodyPanel
-          key={inBodyRevision}
-          conversationId={id}
-          uploads={data.uploads}
-          selected={selectedUpload}
-          select={setSelectedUpload}
-          reload={reload}
-        />
+        <InBodyPanel key={inBodyRevision} conversationId={id} uploads={data.uploads} selected={selectedUpload} select={setSelectedUpload} reload={reload} />
       </form>
       <div className="chatbot-compose">
         <button
@@ -791,20 +590,9 @@ function ChatConversation({
           disabled={paused}
           placeholder={paused ? "Trợ lý đang tạm ngưng" : "Nhập tin nhắn…"}
           onChange={(event) => setMessage(event.target.value)}
-          onKeyDown={(event) =>
-            submitOnEnter(
-              event,
-              !busy && !processing && !paused && Boolean(message.trim()),
-            )
-          }
+          onKeyDown={(event) => submitOnEnter(event, !busy && !processing && !paused && Boolean(message.trim()))}
         />
-        <button
-          type="submit"
-          form="chatbot-send"
-          className="chatbot-send"
-          aria-label="Gửi câu hỏi"
-          disabled={busy || processing || paused || !message.trim()}
-        >
+        <button type="submit" form="chatbot-send" className="chatbot-send" aria-label="Gửi câu hỏi" disabled={busy || processing || paused || !message.trim()}>
           <Icon name="send" />
         </button>
       </div>
@@ -854,9 +642,7 @@ function ChatWorkspace({ guest }: { guest: boolean }) {
   useEffect(() => {
     if (deepLinkId && uuid.test(deepLinkId)) {
       // Hội thoại vừa tạo cũng ghi id lên URL; giữ nguyên draft/sentTurnId của nó.
-      setSelection((current) =>
-        current?.id === deepLinkId ? current : { id: deepLinkId, fromGuest },
-      );
+      setSelection((current) => (current?.id === deepLinkId ? current : { id: deepLinkId, fromGuest }));
       setHistoryOpen(false);
     }
   }, [deepLinkId, fromGuest]);
@@ -922,11 +708,7 @@ function ChatWorkspace({ guest }: { guest: boolean }) {
       )}
       <div className="chatbot-toolbar">
         {!paused && (
-          <button
-            type="button"
-            aria-expanded={historyOpen}
-            onClick={() => setHistoryOpen((value) => !value)}
-          >
+          <button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((value) => !value)}>
             <Icon name="history" /> Lịch sử
           </button>
         )}
@@ -938,19 +720,13 @@ function ChatWorkspace({ guest }: { guest: boolean }) {
       </div>
       {historyOpen && !paused && (
         <aside className="chatbot-history" aria-label="Lịch sử tư vấn">
-          {items === undefined && !error && (
-            <p role="status">Đang tải lịch sử…</p>
-          )}
+          {items === undefined && !error && <p role="status">Đang tải lịch sử…</p>}
           {items?.length === 0 && <p>Chưa có hội thoại.</p>}
           {!!items?.length && (
             <ul>
               {items.map((item) => (
                 <li key={item.id}>
-                  <button
-                    type="button"
-                    aria-current={id === item.id ? "true" : undefined}
-                    onClick={() => select({ id: item.id })}
-                  >
+                  <button type="button" aria-current={id === item.id ? "true" : undefined} onClick={() => select({ id: item.id })}>
                     {dateFormat.format(new Date(item.updatedAt))}
                   </button>
                 </li>
@@ -974,12 +750,7 @@ function ChatWorkspace({ guest }: { guest: boolean }) {
             refreshList={refresh}
           />
         ) : (
-          <NewChat
-            busy={busy}
-            paused={paused}
-            onAsk={(question) => void start(question)}
-            onOpenTools={() => void start()}
-          />
+          <NewChat busy={busy} paused={paused} onAsk={(question) => void start(question)} onOpenTools={() => void start()} />
         )}
       </div>
     </div>
@@ -1003,12 +774,8 @@ export function ChatbotPage() {
     if (open) closeButton.current?.focus();
   }, [open]);
   const allowed = !auth.user || auth.user.roleCode === "MEMBER";
-  if (!allowed)
-    return direct ? (
-      <p role="alert">Tính năng tư vấn dành cho khách và hội viên.</p>
-    ) : null;
-  if (!direct && (auth.status === "checking" || auth.status === "loggingOut"))
-    return null;
+  if (!allowed) return direct ? <p role="alert">Tính năng tư vấn dành cho khách và hội viên.</p> : null;
+  if (!direct && (auth.status === "checking" || auth.status === "loggingOut")) return null;
 
   function close() {
     setOpen(false);
@@ -1023,8 +790,7 @@ export function ChatbotPage() {
           hidden={!open}
           aria-labelledby="chatbot-title"
           onKeyDown={(event) => {
-            if (!direct && event.key === "Escape" && !event.defaultPrevented)
-              close();
+            if (!direct && event.key === "Escape" && !event.defaultPrevented) close();
           }}
         >
           <header className="chatbot-heading">
@@ -1036,13 +802,7 @@ export function ChatbotPage() {
               <p>Tập luyện · Gói tập · Dinh dưỡng</p>
             </div>
             {!direct && (
-              <button
-                type="button"
-                className="chatbot-close"
-                ref={closeButton}
-                aria-label="Thu gọn chat"
-                onClick={close}
-              >
+              <button type="button" className="chatbot-close" ref={closeButton} aria-label="Thu gọn chat" onClick={close}>
                 <Icon name="close" />
               </button>
             )}

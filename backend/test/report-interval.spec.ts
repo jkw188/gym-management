@@ -20,24 +20,14 @@ describe("US52 owns S08-P01 interval contract (independent literal expectations)
       overlappingCount: 2,
       milliseconds: 120001n,
     });
-    expect(durationFields("planned", 120001n)).toEqual({
-      plannedMilliseconds: "120001",
-      plannedMinutes: "2",
-      plannedHours: "0.0333",
-    });
+    expect(durationFields("planned", 120001n)).toEqual({ plannedMilliseconds: "120001", plannedMinutes: "2", plannedHours: "0.0333" });
     expect(decimalRatio(100n, 3n)).toBe("33.3333");
-    expect(durationFields("actualTotal", null)).toEqual({
-      actualTotalMilliseconds: null,
-      actualTotalMinutes: null,
-      actualTotalHours: null,
-    });
+    expect(durationFields("actualTotal", null)).toEqual({ actualTotalMilliseconds: null, actualTotalMinutes: null, actualTotalHours: null });
     expect(interval(new Date(1), new Date(1))).toBeNull();
     expect(interval("2026-11-01", new Date())).toBeNull();
   });
   it("keeps all milliseconds until final division; large aggregate precision is retained", () => {
-    expect(
-      durationFields("planned", 36000000000000001n).plannedMilliseconds,
-    ).toBe("36000000000000001");
+    expect(durationFields("planned", 36000000000000001n).plannedMilliseconds).toBe("36000000000000001");
     expect(
       unionIntervals([
         [0, 1],
@@ -56,9 +46,7 @@ describe("US52 owns S08-P01 interval contract (independent literal expectations)
     });
     expect(() => reportRange({ fromDate: "2026-02-30" }, now)).toThrow();
     expect(() => reportRange({ toDate: "2026-11-19" }, now)).toThrow();
-    expect(() =>
-      reportRange({ fromDate: "2026-11-18", toDate: "2026-11-17" }, now),
-    ).toThrow();
+    expect(() => reportRange({ fromDate: "2026-11-18", toDate: "2026-11-17" }, now)).toThrow();
     expect(() => reportRange({ fromDate: "2025-11-18" }, now)).not.toThrow();
     expect(() => reportRange({ fromDate: "2025-11-17" }, now)).toThrow();
   });

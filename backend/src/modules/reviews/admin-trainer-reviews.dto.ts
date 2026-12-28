@@ -12,30 +12,19 @@ export class ReviewMetricsDto {
   @ApiProperty() reviewCount!: number;
   @ApiProperty() ratingSum!: number;
   @ApiProperty({ type: Number, nullable: true }) averageRating!: number | null;
-  @ApiProperty({
-    example: { "1": 0, "2": 0, "3": 0, "4": 1, "5": 2 },
-    additionalProperties: { type: "number" },
-  })
+  @ApiProperty({ example: { "1": 0, "2": 0, "3": 0, "4": 1, "5": 2 }, additionalProperties: { type: "number" } })
   distribution!: Record<string, number>;
 }
 export class AdminTrainerReviewDto {
   @ApiProperty() id!: string;
   @ApiProperty() trainerId!: string;
-  @ApiProperty({
-    description: "Tên PT chụp lúc gửi, không thay bằng tên hiện tại",
-  })
+  @ApiProperty({ description: "Tên PT chụp lúc gửi, không thay bằng tên hiện tại" })
   trainerNameSnapshot!: string;
   @ApiProperty() memberDisplayName!: string;
   @ApiProperty({ minimum: 1, maximum: 5 }) rating!: number;
   @ApiProperty() comment!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
-  @ApiProperty({
-    example: {
-      id: "6740f1a2b3c4d5e6f7a8b9c0",
-      startAt: "2026-11-01T02:00:00.000Z",
-      endAt: "2026-11-01T03:00:00.000Z",
-    },
-  })
+  @ApiProperty({ example: { id: "6740f1a2b3c4d5e6f7a8b9c0", startAt: "2026-11-01T02:00:00.000Z", endAt: "2026-11-01T03:00:00.000Z" } })
   booking!: { id: string; startAt: string; endAt: string };
 }
 export class AdminTrainerReviewDetailDto extends AdminTrainerReviewDto {

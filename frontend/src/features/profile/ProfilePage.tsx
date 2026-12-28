@@ -8,6 +8,7 @@ import { profileApi, type Profile } from './profile.api';
 import { Icon } from '../../components/Icon';
 import { localPhone } from '../../utils/phone';
 
+// Dữ liệu đang gõ trong form, luôn là chuỗi (ô trống là chuỗi rỗng).
 interface Draft {
   fullName: string;
   phone: string;
@@ -16,6 +17,7 @@ interface Draft {
   address: string;
 }
 
+// Đổi hồ sơ server trả thành dữ liệu cho form.
 const toDraft = (profile: Profile): Draft => ({
   fullName: profile.fullName,
   phone: localPhone(profile.phone),
@@ -23,43 +25,28 @@ const toDraft = (profile: Profile): Draft => ({
   birthDate: profile.birthDate ?? "",
   address: profile.address ?? "",
 });
-const todayInVietnam = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
-    new Date(),
-  );
+// Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD.
+const todayInVietnam = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
 // Kiểm tra các ô nhập trước khi gửi, để báo lỗi ngay dưới ô.
 function validate(draft: Draft): Record<string, string> {
   const errors: Record<string, string> = {};
+  // Bỏ khoảng trắng thừa rồi mới đếm độ dài tên.
   const name = draft.fullName.trim().replace(/\s+/g, " ");
-  if (Array.from(name).length < 2 || Array.from(name).length > 120)
-    errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
-  if (!draft.phone.trim() || draft.phone.length > 32)
-    errors.phone = "Nhập số điện thoại hợp lệ, tối đa 32 ký tự.";
-  if (
-    draft.email.trim() &&
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())
-  )
-    errors.email = "Email không hợp lệ.";
-  if (draft.birthDate && draft.birthDate > todayInVietnam())
-    errors.birthDate = "Ngày sinh không được sau ngày hiện tại.";
-  if (draft.address.trim().length > 255)
-    errors.address = "Địa chỉ tối đa 255 ký tự.";
+  if (Array.from(name).length < 2 || Array.from(name).length > 120) errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
+  if (!draft.phone.trim() || draft.phone.length > 32) errors.phone = "Nhập số điện thoại hợp lệ, tối đa 32 ký tự.";
+  if (draft.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email.trim())) errors.email = "Email không hợp lệ.";
+  // Cả hai đều dạng YYYY-MM-DD nên so chuỗi cũng đúng thứ tự ngày.
+  if (draft.birthDate && draft.birthDate > todayInVietnam()) errors.birthDate = "Ngày sinh không được sau ngày hiện tại.";
+  if (draft.address.trim().length > 255) errors.address = "Địa chỉ tối đa 255 ký tự.";
   return errors;
 }
 
 // Email/số điện thoại đã có người dùng: báo trung tính để không lộ dữ liệu của tài khoản khác,
 // giống cách trang đăng nhập và đăng ký đang làm.
 const IDENTIFIER_TAKEN: Record<string, { field: string; message: string }> = {
-  PHONE_ALREADY_EXISTS: {
-    field: "phone",
-    message:
-      "Không thể dùng số điện thoại này. Hãy kiểm tra lại hoặc liên hệ quầy.",
-  },
-  EMAIL_ALREADY_EXISTS: {
-    field: "email",
-    message: "Không thể dùng email này. Hãy kiểm tra lại hoặc liên hệ quầy.",
-  },
+  PHONE_ALREADY_EXISTS: { field: "phone", message: "Không thể dùng số điện thoại này. Hãy kiểm tra lại hoặc liên hệ quầy." },
+  EMAIL_ALREADY_EXISTS: { field: "email", message: "Không thể dùng email này. Hãy kiểm tra lại hoặc liên hệ quầy." },
 };
 
 // Trang xem và sửa hồ sơ cá nhân.
@@ -79,7 +66,9 @@ export function ProfilePage({ role }: { role: RoleCode }) {
   const sending = useRef(false);
   const request = useRef<AbortController | null>(null);
 
+  // Tải hồ sơ và đưa vào form.
   const load = useCallback(async () => {
+    // Hủy lần tải trước nếu còn đang chạy, để kết quả cũ không ghi đè.
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -94,15 +83,11 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       setProfile(current);
       setDraft(toDraft(current));
     } catch (failure) {
-      if (!controller.signal.aborted)
-        setLoadError(
-          failure instanceof ApiError
-            ? failure
-            : new ApiError("Không thể tải thông tin tài khoản."),
-        );
+      if (!controller.signal.aborted) setLoadError(failure instanceof ApiError ? failure : new ApiError("Không thể tải thông tin tài khoản."));
     }
   }, []);
 
+  // Mở trang thì tải hồ sơ; rời trang thì hủy lần tải đang chạy.
   useEffect(() => {
     void load();
     return () => request.current?.abort();
@@ -114,34 +99,35 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     if (first) document.getElementById(`profile-${first}`)?.focus();
   }, [errorRound]);
 
+  // Hiện lỗi dưới từng ô và báo là vừa có lượt kiểm tra mới.
   function showFieldErrors(errors: Record<string, string>) {
     setFields(errors);
     setErrorRound((round) => round + 1);
   }
 
+  // Người dùng gõ vào một ô.
   function change(field: keyof Draft, value: string) {
     setDraft((current) => current && { ...current, [field]: value });
     setNotice("");
     setConfirming(false);
     // Sửa ô nào thì bỏ lỗi cũ của ô đó.
     if (fields[field]) {
-      setFields(
-        Object.fromEntries(
-          Object.entries(fields).filter(([name]) => name !== field),
-        ),
-      );
+      setFields(Object.fromEntries(Object.entries(fields).filter(([name]) => name !== field)));
       setError(null);
     }
   }
 
+  // Bấm "Lưu": kiểm tra xong mới hiện bước xác nhận, chưa gửi gì.
   function review(event: FormEvent) {
     event.preventDefault();
+    // Hồ sơ vừa bị sửa ở nơi khác thì phải tải lại trước.
     if (!draft || error?.code === "VERSION_CONFLICT") return;
     const errors = validate(draft);
     showFieldErrors(errors);
     if (!Object.keys(errors).length) setConfirming(true);
   }
 
+  // Bấm xác nhận: gửi hồ sơ mới lên server.
   async function save() {
     if (!profile || !draft || sending.current) return;
     sending.current = true;
@@ -150,17 +136,17 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     setNotice("");
     try {
       const result = await profileApi.update({
+        // version cho server biết mình đang sửa trên bản nào; bản đã cũ thì server từ chối.
         version: profile.version,
         fullName: draft.fullName,
         // Không sửa số thì gửi lại đúng số server đang lưu.
-        phone:
-          draft.phone === localPhone(profile.phone)
-            ? profile.phone
-            : draft.phone,
+        phone: draft.phone === localPhone(profile.phone) ? profile.phone : draft.phone,
+        // Ô để trống thì gửi null, nghĩa là xóa giá trị.
         email: draft.email.trim() ? draft.email : null,
         birthDate: draft.birthDate || null,
         address: draft.address.trim() ? draft.address : null,
       });
+      // Đổi số điện thoại hoặc email là đổi thông tin đăng nhập, nên phải đăng nhập lại.
       if (result.reauthenticationRequired) {
         // Kèm lý do để trang đăng nhập vẫn hiện thông báo khi ProtectedRoute chuyển trang trước.
         apiClient.requireLogin("identity-changed");
@@ -170,6 +156,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       setProfile(result.profile);
       setDraft(toDraft(result.profile));
       setFields({});
+      // Cập nhật người đang đăng nhập để tên trên đầu trang đổi theo.
       apiClient.updateCurrentUser({
         id: result.profile.id,
         fullName: result.profile.fullName,
@@ -179,18 +166,12 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       });
       setNotice("Đã lưu thông tin tài khoản.");
     } catch (failure) {
-      const problem =
-        failure instanceof ApiError
-          ? failure
-          : new ApiError("Không thể lưu thông tin tài khoản.");
+      const problem = failure instanceof ApiError ? failure : new ApiError("Không thể lưu thông tin tài khoản.");
       setError(problem);
+      // Lỗi trùng số/email dùng câu báo trung tính ở trên; lỗi khác dùng chi tiết của server.
       const taken = IDENTIFIER_TAKEN[problem.code ?? ""];
       const details = taken ? [taken] : (problem.details ?? []);
-      showFieldErrors(
-        Object.fromEntries(
-          details.map((detail) => [detail.field, detail.message]),
-        ),
-      );
+      showFieldErrors(Object.fromEntries(details.map((detail) => [detail.field, detail.message])));
     } finally {
       sending.current = false;
       setPending(false);
@@ -198,17 +179,18 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     }
   }
 
+  // Dòng lỗi màu đỏ dưới một ô, không có lỗi thì không vẽ gì.
   const fieldError = (name: string) =>
     fields[name] && (
       <p id={`profile-${name}-error`} className="field-error" role="alert">
         {fields[name]}
       </p>
     );
+  // Các thuộc tính giống nhau của mọi ô nhập, gom lại để khỏi viết lặp.
   const attributes = (name: keyof Draft) => ({
     id: `profile-${name}`,
     value: draft?.[name] ?? "",
-    onChange: (event: { target: { value: string } }) =>
-      change(name, event.target.value),
+    onChange: (event: { target: { value: string } }) => change(name, event.target.value),
     "aria-invalid": !!fields[name],
     "aria-describedby": fields[name] ? `profile-${name}-error` : undefined,
   });
@@ -231,10 +213,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     );
 
   return (
-    <section
-      className="auth-card jk-personal-profile"
-      aria-labelledby="profile-title"
-    >
+    <section className="auth-card jk-personal-profile" aria-labelledby="profile-title">
       <h2 id="profile-title">Thông tin cá nhân</h2>
       {notice && (
         <p role="status" className="user-notice">
@@ -250,12 +229,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
           </div>
           <div>
             <label htmlFor="profile-phone">Số điện thoại</label>
-            <input
-              {...attributes("phone")}
-              type="tel"
-              maxLength={32}
-              autoComplete="tel"
-            />
+            <input {...attributes("phone")} type="tel" maxLength={32} autoComplete="tel" />
             {fieldError("phone")}
           </div>
           <div>
@@ -263,28 +237,16 @@ export function ProfilePage({ role }: { role: RoleCode }) {
             <input {...attributes("email")} type="email" autoComplete="email" />
             {fieldError("email")}
           </div>
-          <details
-            className="form-grid-wide jk-profile-extra"
-            open={fields.birthDate || fields.address ? true : undefined}
-          >
+          <details className="form-grid-wide jk-profile-extra" open={fields.birthDate || fields.address ? true : undefined}>
             <summary>Ngày sinh và địa chỉ</summary>
             <div>
               <label htmlFor="profile-birthDate">Ngày sinh (tùy chọn)</label>
-              <input
-                {...attributes("birthDate")}
-                type="date"
-                max={todayInVietnam()}
-                autoComplete="bday"
-              />
+              <input {...attributes("birthDate")} type="date" max={todayInVietnam()} autoComplete="bday" />
               {fieldError("birthDate")}
             </div>
             <div>
               <label htmlFor="profile-address">Địa chỉ (tùy chọn)</label>
-              <input
-                {...attributes("address")}
-                maxLength={255}
-                autoComplete="street-address"
-              />
+              <input {...attributes("address")} maxLength={255} autoComplete="street-address" />
               {fieldError("address")}
             </div>
           </details>
@@ -295,10 +257,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
             <p>{error.message}</p>
             {error.status === undefined && (
               <>
-                <p>
-                  Chưa xác nhận được kết quả lưu. Hãy tải lại để xem dữ liệu
-                  thực tế trước khi sửa tiếp.
-                </p>
+                <p>Chưa xác nhận được kết quả lưu. Hãy tải lại để xem dữ liệu thực tế trước khi sửa tiếp.</p>
                 <button type="button" onClick={() => void load()}>
                   <Icon name="retry" label="Tải lại" />
                 </button>
@@ -306,10 +265,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
             )}
             {error.code === "VERSION_CONFLICT" && (
               <>
-                <p>
-                  Bản nháp đang được giữ lại. Tải bản mới sẽ thay toàn bộ dữ
-                  liệu chưa lưu.
-                </p>
+                <p>Bản nháp đang được giữ lại. Tải bản mới sẽ thay toàn bộ dữ liệu chưa lưu.</p>
                 {!confirmReload ? (
                   <button type="button" onClick={() => setConfirmReload(true)}>
                     Tải bản mới
@@ -320,11 +276,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
                     <button type="button" onClick={() => void load()}>
                       Xác nhận tải lại
                     </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => setConfirmReload(false)}
-                    >
+                    <button type="button" className="secondary" onClick={() => setConfirmReload(false)}>
                       Giữ bản nháp
                     </button>
                   </>
@@ -336,36 +288,19 @@ export function ProfilePage({ role }: { role: RoleCode }) {
         {confirming ? (
           <div className="user-actions" role="group" aria-label="Xác nhận lưu">
             <p>Lưu các thay đổi này?</p>
-            {(draft.phone.trim() !== localPhone(profile.phone) ||
-              draft.email.trim() !== (profile.email ?? "")) && (
-              <p>
-                Nếu số điện thoại hoặc email thay đổi, bạn sẽ cần đăng nhập lại
-                sau khi lưu.
-              </p>
+            {(draft.phone.trim() !== localPhone(profile.phone) || draft.email.trim() !== (profile.email ?? "")) && (
+              <p>Nếu số điện thoại hoặc email thay đổi, bạn sẽ cần đăng nhập lại sau khi lưu.</p>
             )}
-            <button
-              type="button"
-              onClick={() => void save()}
-              disabled={pending}
-              autoFocus
-            >
+            <button type="button" onClick={() => void save()} disabled={pending} autoFocus>
               {pending ? "Đang lưu…" : "Xác nhận lưu"}
             </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setConfirming(false)}
-              disabled={pending}
-            >
+            <button type="button" className="secondary" onClick={() => setConfirming(false)} disabled={pending}>
               Hủy
             </button>
           </div>
         ) : (
           <div className="user-actions">
-            <button
-              type="submit"
-              disabled={pending || error?.code === "VERSION_CONFLICT"}
-            >
+            <button type="submit" disabled={pending || error?.code === "VERSION_CONFLICT"}>
               Lưu thay đổi
             </button>
           </div>

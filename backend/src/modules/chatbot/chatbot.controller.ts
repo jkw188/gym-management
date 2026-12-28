@@ -40,25 +40,13 @@ export class ChatbotController {
   // Tạo cuộc trò chuyện mới sau khi người dùng đồng ý điều khoản.
   @Post("conversations")
   async create(@Req() req: Request, @Body() input: StartConversationDto) {
-    return this.chat.create(
-      await this.principals.principal(req),
-      input.consent,
-    );
+    return this.chat.create(await this.principals.principal(req), input.consent);
   }
 
   // Xem nội dung một cuộc trò chuyện, tải dần tin nhắn cũ bằng offset.
   @Get("conversations/:id")
-  async get(
-    @Req() req: Request,
-    @Param("id", uuid) id: string,
-    @Query("offset", new DefaultValuePipe(0), ParseIntPipe) offset: number,
-  ) {
-    if (offset < 0 || offset > 120)
-      throw new ApplicationError(
-        400,
-        "VALIDATION_ERROR",
-        "Vị trí phân trang không hợp lệ",
-      );
+  async get(@Req() req: Request, @Param("id", uuid) id: string, @Query("offset", new DefaultValuePipe(0), ParseIntPipe) offset: number) {
+    if (offset < 0 || offset > 120) throw new ApplicationError(400, "VALIDATION_ERROR", "Vị trí phân trang không hợp lệ");
     return this.chat.get(await this.principals.principal(req), id, offset);
   }
 
@@ -86,22 +74,14 @@ export class ChatbotController {
   // Chuyển cuộc trò chuyện lúc còn là khách sang tài khoản vừa đăng nhập.
   @Post("conversations/:id/claim")
   @HttpCode(200)
-  claim(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-    @Param("id", uuid) id: string,
-  ) {
+  claim(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Param("id", uuid) id: string) {
     return this.principals.claim(id, req, res);
   }
 
   // Gửi một câu hỏi. Trả 202 ngay, câu trả lời được xử lý sau.
   @Post("conversations/:id/messages")
   @HttpCode(202)
-  async message(
-    @Req() req: Request,
-    @Param("id", uuid) id: string,
-    @Body() input: ChatMessageDto,
-  ) {
+  async message(@Req() req: Request, @Param("id", uuid) id: string, @Body() input: ChatMessageDto) {
     return this.chat.post(await this.principals.principal(req), id, input);
   }
 
@@ -113,13 +93,7 @@ export class ChatbotController {
   @ApiBody({
     schema: {
       type: "object",
-      required: [
-        "file",
-        "conversationId",
-        "requestId",
-        "consentVersion",
-        "fileConsent",
-      ],
+      required: ["file", "conversationId", "requestId", "consentVersion", "fileConsent"],
       properties: {
         file: { type: "string", format: "binary" },
         conversationId: { type: "string", format: "uuid" },
@@ -129,27 +103,9 @@ export class ChatbotController {
       },
     },
   })
-  @UseInterceptors(
-    FileInterceptor("file", {
-      limits: {
-        fileSize: MAX_FILE_BYTES,
-        files: 1,
-        fields: 4,
-        fieldSize: 200,
-        parts: 6,
-      },
-    }),
-  )
-  async upload(
-    @Req() req: Request,
-    @Body() input: UploadInBodyDto,
-    @UploadedFile() file?: { buffer: Buffer; mimetype: string; size: number },
-  ) {
-    return this.inbody.upload(
-      await this.principals.principal(req),
-      input,
-      file,
-    );
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 4, fieldSize: 200, parts: 6 } }))
+  async upload(@Req() req: Request, @Body() input: UploadInBodyDto, @UploadedFile() file?: { buffer: Buffer; mimetype: string; size: number }) {
+    return this.inbody.upload(await this.principals.principal(req), input, file);
   }
 
   // Xem tiến độ và chỉ số đọc được của phiếu InBody.
@@ -161,11 +117,7 @@ export class ChatbotController {
   // Người dùng xác nhận (hoặc sửa) chỉ số InBody trước khi dùng để tư vấn.
   @Post("inbody-uploads/:id/confirm")
   @HttpCode(200)
-  async confirm(
-    @Req() req: Request,
-    @Param("id", uuid) id: string,
-    @Body() input: ConfirmInBodyDto,
-  ) {
+  async confirm(@Req() req: Request, @Param("id", uuid) id: string, @Body() input: ConfirmInBodyDto) {
     return this.inbody.confirm(await this.principals.principal(req), id, input);
   }
 

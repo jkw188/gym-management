@@ -19,18 +19,9 @@ import { membershipReportsApi, type MembershipReportDetail, type MembershipRepor
 function readFilter(search: URLSearchParams): MembershipReportFilter {
   const asOfAt = search.get("asOfAt") ?? "";
   return {
-    asOfAt:
-      /^\d{4}-\d{2}-\d{2}T.*Z$/.test(asOfAt) &&
-      Number.isFinite(Date.parse(asOfAt))
-        ? new Date(asOfAt).toISOString()
-        : "",
+    asOfAt: /^\d{4}-\d{2}-\d{2}T.*Z$/.test(asOfAt) && Number.isFinite(Date.parse(asOfAt)) ? new Date(asOfAt).toISOString() : "",
     kind: reportChoice(search, "kind", ["ALL", "GYM", "PT"], "ALL"),
-    activity: reportChoice(
-      search,
-      "activity",
-      ["ALL", "ACTIVE", "INACTIVE"],
-      "ALL",
-    ),
+    activity: reportChoice(search, "activity", ["ALL", "ACTIVE", "INACTIVE"], "ALL"),
     q: (search.get("q") ?? "").slice(0, 120),
     page: reportPage(search),
   };
@@ -46,53 +37,29 @@ const vnTimestamp = new Intl.DateTimeFormat("vi-VN", {
   fractionalSecondDigits: 3,
   hour12: false,
 });
-const time = (value: string | null) =>
-  value ? `${vnTimestamp.format(new Date(value))} (VN)` : "Không đủ dữ liệu";
-const value = (number: number | null) =>
-  number === null ? "Không xác định" : number.toLocaleString("vi-VN");
-const errorText = (error: unknown) =>
-  error instanceof ApiError
-    ? error.message
-    : "Không tải được báo cáo. Vui lòng thử lại.";
+const time = (value: string | null) => (value ? `${vnTimestamp.format(new Date(value))} (VN)` : "Không đủ dữ liệu");
+const value = (number: number | null) => (number === null ? "Không xác định" : number.toLocaleString("vi-VN"));
+const errorText = (error: unknown) => (error instanceof ApiError ? error.message : "Không tải được báo cáo. Vui lòng thử lại.");
 // Cho biết mốc thời gian của báo cáo và cảnh báo nếu dữ liệu chưa đủ.
-function Quality({
-  data,
-  showTime = true,
-}: {
-  data: MembershipReportSummary;
-  showTime?: boolean;
-}) {
+function Quality({ data, showTime = true }: { data: MembershipReportSummary; showTime?: boolean }) {
   return (
     <>
       {showTime && (
         <p>
-          Mốc nghiệp vụ (VN): {time(data.asOfAt)}; đọc dữ liệu (observedAt):{" "}
-          {time(data.observedAt)}; {data.metricVersion}.
+          Mốc nghiệp vụ (VN): {time(data.asOfAt)}; đọc dữ liệu (observedAt): {time(data.observedAt)}; {data.metricVersion}.
         </p>
       )}
       {data.dataQuality !== "COMPLETE" && (
         <div role="alert">
-          <strong>
-            {data.dataQuality === "PARTIAL"
-              ? "Dữ liệu một phần (PARTIAL)"
-              : "Chưa đủ căn cứ báo cáo (UNAVAILABLE)"}
-          </strong>
+          <strong>{data.dataQuality === "PARTIAL" ? "Dữ liệu một phần (PARTIAL)" : "Chưa đủ căn cứ báo cáo (UNAVAILABLE)"}</strong>
           <p>
-            {data.invalidRecordCount} bản ghi cần đối chiếu:{" "}
-            {data.warningCodes.join(", ")}
+            {data.invalidRecordCount} bản ghi cần đối chiếu: {data.warningCodes.join(", ")}
           </p>
           <p>
-            Phần đã biết, chưa phải tổng đầy đủ: {data.knownTotals.totalMembers}{" "}
-            hồ sơ, {data.knownTotals.activeMembers} hội viên có gói hiệu lực,{" "}
+            Phần đã biết, chưa phải tổng đầy đủ: {data.knownTotals.totalMembers} hồ sơ, {data.knownTotals.activeMembers} hội viên có gói hiệu lực,{" "}
             {data.knownTotals.activeMemberships} quyền gói.
           </p>
-          <p>
-            Phạm vi lịch sử đủ căn cứ:{" "}
-            {data.historyCoverageFrom
-              ? time(data.historyCoverageFrom)
-              : "Chưa xác định"}
-            .
-          </p>
+          <p>Phạm vi lịch sử đủ căn cứ: {data.historyCoverageFrom ? time(data.historyCoverageFrom) : "Chưa xác định"}.</p>
         </div>
       )}
     </>
@@ -104,11 +71,7 @@ export function MembershipReportsPage() {
   return (
     <section className="auth-card gm-report">
       <h2>Báo cáo hội viên và membership</h2>
-      {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? (
-        <ReportContent key={auth.user.id} />
-      ) : (
-        <p>Không có quyền truy cập.</p>
-      )}
+      {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? <ReportContent key={auth.user.id} /> : <p>Không có quyền truy cập.</p>}
     </section>
   );
 }
@@ -117,21 +80,12 @@ function ReportContent() {
   const [filter, setFilter] = useReportQuery(readFilter);
   const [form, setForm] = useState(() => ({
     ...filter,
-    asOfAt: filter.asOfAt
-      ? new Date(Date.parse(filter.asOfAt) + 7 * 3600000)
-          .toISOString()
-          .slice(0, 23)
-      : "",
+    asOfAt: filter.asOfAt ? new Date(Date.parse(filter.asOfAt) + 7 * 3600000).toISOString().slice(0, 23) : "",
   }));
   const [data, setData] = useState<MembershipReportPage | null>(null);
   const { listRef, limit, ready } = useViewportList(
     () => {
-      if (filter.page !== 1)
-        setFilter({
-          ...filter,
-          asOfAt: data?.asOfAt ?? filter.asOfAt,
-          page: 1,
-        });
+      if (filter.page !== 1) setFilter({ ...filter, asOfAt: data?.asOfAt ?? filter.asOfAt, page: 1 });
     },
     { rowHeight: 42, headerHeight: 39 },
   );
@@ -202,12 +156,7 @@ function ReportContent() {
   }, [selected, data]);
   function submit(event: FormEvent) {
     event.preventDefault();
-    setFilter({
-      ...form,
-      asOfAt: form.asOfAt ? new Date(`${form.asOfAt}+07:00`).toISOString() : "",
-      q: form.q.trim(),
-      page: 1,
-    });
+    setFilter({ ...form, asOfAt: form.asOfAt ? new Date(`${form.asOfAt}+07:00`).toISOString() : "", q: form.q.trim(), page: 1 });
   }
   return (
     <>
@@ -216,11 +165,7 @@ function ReportContent() {
           loading={loading || !data}
           label="KPI hội viên"
           metrics={[
-            {
-              label: "Tổng hồ sơ hội viên",
-              value: data ? value(data.totalMembers) : "—",
-              icon: "users",
-            },
+            { label: "Tổng hồ sơ hội viên", value: data ? value(data.totalMembers) : "—", icon: "users" },
             {
               label: "Hội viên có gói hiệu lực",
               value: data ? value(data.activeMembers) : "—",
@@ -233,11 +178,7 @@ function ReportContent() {
                     : "Không xác định"
                   : `${value(data.activeRate)}%`,
             },
-            {
-              label: "Hội viên không có gói hiệu lực",
-              value: data ? value(data.inactiveMembers) : "—",
-              icon: "user",
-            },
+            { label: "Hội viên không có gói hiệu lực", value: data ? value(data.inactiveMembers) : "—", icon: "user" },
           ]}
         />
       )}
@@ -255,21 +196,11 @@ function ReportContent() {
           }
           actions={
             <>
-              <button
-                type="button"
-                className="secondary"
-                disabled={!data}
-                onClick={() => setInfoOpen(true)}
-              >
+              <button type="button" className="secondary" disabled={!data} onClick={() => setInfoOpen(true)}>
                 <Icon name="document" />
                 Số liệu kỳ
               </button>
-              <button
-                type="button"
-                className="secondary"
-                title="Tải lại dữ liệu nguồn"
-                onClick={() => setRevision((v) => v + 1)}
-              >
+              <button type="button" className="secondary" title="Tải lại dữ liệu nguồn" onClick={() => setRevision((v) => v + 1)}>
                 <Icon name="retry" label="Tải lại dữ liệu nguồn" />
               </button>
             </>
@@ -277,25 +208,12 @@ function ReportContent() {
         >
           <label>
             Thời điểm theo giờ Việt Nam (UTC+07:00)
-            <input
-              type="datetime-local"
-              step="1"
-              value={form.asOfAt}
-              onChange={(e) => setForm({ ...form, asOfAt: e.target.value })}
-            />
+            <input type="datetime-local" step="1" value={form.asOfAt} onChange={(e) => setForm({ ...form, asOfAt: e.target.value })} />
           </label>
           <small>Để trống để dùng giờ server hiện tại.</small>
           <label>
             Loại quyền
-            <select
-              value={form.kind}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  kind: e.target.value as MembershipReportFilter["kind"],
-                })
-              }
-            >
+            <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as MembershipReportFilter["kind"] })}>
               <option value="ALL">Tất cả GYM và PT</option>
               <option value="GYM">GYM</option>
               <option value="PT">PT</option>
@@ -303,16 +221,7 @@ function ReportContent() {
           </label>
           <label>
             Lọc bảng hội viên
-            <select
-              value={form.activity}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  activity: e.target
-                    .value as MembershipReportFilter["activity"],
-                })
-              }
-            >
+            <select value={form.activity} onChange={(e) => setForm({ ...form, activity: e.target.value as MembershipReportFilter["activity"] })}>
               <option value="ALL">Tất cả</option>
               <option value="ACTIVE">Có gói hiệu lực</option>
               <option value="INACTIVE">Không có gói hiệu lực</option>
@@ -326,10 +235,7 @@ function ReportContent() {
         )}
         {error && <p role="alert">{error}</p>}
         {infoOpen && data && (
-          <WorkspaceDialog
-            title="Thời điểm và cách tính hội viên"
-            onClose={() => setInfoOpen(false)}
-          >
+          <WorkspaceDialog title="Thời điểm và cách tính hội viên" onClose={() => setInfoOpen(false)}>
             <dl className="gm-facts">
               <div>
                 <dt>Mốc nghiệp vụ (VN)</dt>
@@ -356,32 +262,21 @@ function ReportContent() {
               <div>
                 <dt>Hội viên GYM / Quyền GYM</dt>
                 <dd>
-                  {value(data.byKind.GYM.activeMembers)} /{" "}
-                  {value(data.byKind.GYM.activeMemberships)}
+                  {value(data.byKind.GYM.activeMembers)} / {value(data.byKind.GYM.activeMemberships)}
                 </dd>
               </div>
               <div className="gm-facts-wide">
                 <dt>Hội viên PT / Quyền PT</dt>
                 <dd>
-                  {value(data.byKind.PT.activeMembers)} /{" "}
-                  {value(data.byKind.PT.activeMemberships)}
+                  {value(data.byKind.PT.activeMembers)} / {value(data.byKind.PT.activeMemberships)}
                 </dd>
               </div>
             </dl>
-            <p
-              className="gm-form-note"
-              style={{ marginTop: 12, marginBottom: 0 }}
-            >
-              “Có gói hiệu lực” là quyền sử dụng GYM/PT, không phải số người đã
-              check-in. Hai nhóm GYM/PT có thể giao nhau, không cộng để suy tổng
-              hội viên.
+            <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
+              “Có gói hiệu lực” là quyền sử dụng GYM/PT, không phải số người đã check-in. Hai nhóm GYM/PT có thể giao nhau, không cộng để suy tổng hội viên.
             </p>
             <div className="jk-dialog-actions">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setInfoOpen(false)}
-              >
+              <button type="button" className="secondary" onClick={() => setInfoOpen(false)}>
                 Đóng
               </button>
             </div>
@@ -392,11 +287,7 @@ function ReportContent() {
             <Quality data={data} showTime={false} />
           </div>
         )}
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || (!data && !error) || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || (!data && !error) || undefined}>
           {!error && (
             <>
               <h3 className="sr-only">Danh sách hội viên</h3>
@@ -407,9 +298,7 @@ function ReportContent() {
                   </PuzzlerEmpty>
                 )}
                 <table className="puzzler-table">
-                  <PuzzlerColGroup
-                    widths={["13%", "22%", "17%", "26%", "22%"]}
-                  />
+                  <PuzzlerColGroup widths={["13%", "22%", "17%", "26%", "22%"]} />
                   <thead>
                     <tr>
                       <th>Mã</th>
@@ -422,34 +311,15 @@ function ReportContent() {
                   <tbody>
                     {data?.items.map((member) => (
                       <tr key={member.memberId}>
-                        <td title={member.code ?? undefined}>
-                          {member.code &&
-                            `HV-${shortId(member.code.replace("HV-", ""))}`}
-                        </td>
+                        <td title={member.code ?? undefined}>{member.code && `HV-${shortId(member.code.replace("HV-", ""))}`}</td>
                         <td>{member.displayName}</td>
                         <td>
-                          <StatusChip
-                            tone={member.linkedAccount ? "info" : "neutral"}
-                          >
-                            {member.linkedAccount ? "Có" : "Chưa liên kết"}
-                          </StatusChip>
+                          <StatusChip tone={member.linkedAccount ? "info" : "neutral"}>{member.linkedAccount ? "Có" : "Chưa liên kết"}</StatusChip>
                         </td>
                         <td>
                           {value(member.qualifyingMembershipCount)}{" "}
-                          <StatusChip
-                            tone={
-                              member.activity === "ACTIVE"
-                                ? "good"
-                                : member.activity === "INACTIVE"
-                                  ? "neutral"
-                                  : "warn"
-                            }
-                          >
-                            {member.activity === "ACTIVE"
-                              ? "Có gói hiệu lực"
-                              : member.activity === "INACTIVE"
-                                ? "Không có gói hiệu lực"
-                                : "Chưa xác định"}
+                          <StatusChip tone={member.activity === "ACTIVE" ? "good" : member.activity === "INACTIVE" ? "neutral" : "warn"}>
+                            {member.activity === "ACTIVE" ? "Có gói hiệu lực" : member.activity === "INACTIVE" ? "Không có gói hiệu lực" : "Chưa xác định"}
                           </StatusChip>
                         </td>
                         <td>
@@ -462,23 +332,14 @@ function ReportContent() {
                             >
                               Quyền nguồn <Icon name="next" />
                             </button>
-                            <OperationsRecordLink
-                              className="gm-row-link"
-                              ariaLabel={`Mở hồ sơ ${member.displayName}`}
-                              record="member"
-                              id={member.memberId}
-                            >
+                            <OperationsRecordLink className="gm-row-link" ariaLabel={`Mở hồ sơ ${member.displayName}`} record="member" id={member.memberId}>
                               Hồ sơ <Icon name="next" />
                             </OperationsRecordLink>
                           </div>
                         </td>
                       </tr>
                     ))}
-                    <PuzzlerBlanks
-                      columns={5}
-                      count={(limit ?? 5) - (data?.items.length ?? 0)}
-                      loading={loading || !data}
-                    />
+                    <PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading || !data} />
                   </tbody>
                 </table>
               </div>
@@ -487,24 +348,14 @@ function ReportContent() {
                 totalPages={data?.totalPages ?? 1}
                 busy={loading || !data}
                 label="Phân trang báo cáo hội viên"
-                onPage={(page) =>
-                  data && setFilter({ ...filter, asOfAt: data.asOfAt, page })
-                }
+                onPage={(page) => data && setFilter({ ...filter, asOfAt: data.asOfAt, page })}
               />
             </>
           )}
         </div>
       </div>
       {selected && (
-        <WorkspaceDialog
-          wide
-          title={
-            detail
-              ? `Quyền nguồn · ${detail.member.displayName}`
-              : "Quyền nguồn hội viên"
-          }
-          onClose={() => setSelected("")}
-        >
+        <WorkspaceDialog wide title={detail ? `Quyền nguồn · ${detail.member.displayName}` : "Quyền nguồn hội viên"} onClose={() => setSelected("")}>
           {detailLoading && <p role="status">Đang tải quyền nguồn…</p>}
           {detailError && (
             <p role="alert" className="gm-form-alert">
@@ -515,35 +366,19 @@ function ReportContent() {
             <>
               <Quality data={detail} />
               {/* US-50: chi tiết là một lần đọc riêng, không coi là cùng snapshot với bảng. */}
-              <p className="gm-form-note">
-                Chi tiết được đọc bằng request riêng, có observedAt riêng; không
-                coi là cùng snapshot với bảng.
-              </p>
+              <p className="gm-form-note">Chi tiết được đọc bằng request riêng, có observedAt riêng; không coi là cùng snapshot với bảng.</p>
               {!detail.memberships.length ? (
-                <p className="gm-form-note">
-                  Hội viên chưa có quyền gói được cấp.
-                </p>
+                <p className="gm-form-note">Hội viên chưa có quyền gói được cấp.</p>
               ) : (
                 (() => {
-                  const totalDetailPages = Math.max(
-                    1,
-                    Math.ceil(detail.memberships.length / 5),
-                  );
+                  const totalDetailPages = Math.max(1, Math.ceil(detail.memberships.length / 5));
                   const safeDetailPage = Math.min(detailPage, totalDetailPages);
-                  const visibleSources = detail.memberships.slice(
-                    (safeDetailPage - 1) * 5,
-                    safeDetailPage * 5,
-                  );
+                  const visibleSources = detail.memberships.slice((safeDetailPage - 1) * 5, safeDetailPage * 5);
                   return (
                     <div className="gm-dialog-table-wrap">
                       <div className="puzzler-scroll">
-                        <table
-                          className="puzzler-table"
-                          aria-label="Quyền gói nguồn"
-                        >
-                          <PuzzlerColGroup
-                            widths={["24%", "22%", "18%", "22%", "14%"]}
-                          />
+                        <table className="puzzler-table" aria-label="Quyền gói nguồn">
+                          <PuzzlerColGroup widths={["24%", "22%", "18%", "22%", "14%"]} />
                           <thead>
                             <tr>
                               <th>Gói tập</th>
@@ -555,55 +390,27 @@ function ReportContent() {
                           </thead>
                           <tbody key={safeDetailPage}>
                             {visibleSources.map((source, index) => (
-                              <tr
-                                key={source.membershipId ?? `missing-${index}`}
-                              >
+                              <tr key={source.membershipId ?? `missing-${index}`}>
                                 <td>
-                                  <strong>
-                                    {source.planNameSnapshot ??
-                                      "Thiếu snapshot"}
-                                  </strong>
-                                  <small className="jk-table-date">
-                                    {source.kind ?? "—"}
-                                  </small>
+                                  <strong>{source.planNameSnapshot ?? "Thiếu snapshot"}</strong>
+                                  <small className="jk-table-date">{source.kind ?? "—"}</small>
                                 </td>
                                 <td>
                                   {source.startDate} – {source.endDate}
                                 </td>
                                 {/* US-50: ghi rõ vì sao nguồn được/không được tính tại mốc chọn (mã lý do từ server). */}
                                 <td>
-                                  <StatusChip
-                                    tone={
-                                      source.qualifies
-                                        ? "good"
-                                        : source.qualifies === false
-                                          ? "neutral"
-                                          : "warn"
-                                    }
-                                  >
-                                    {source.qualifies === null
-                                      ? "Không đủ căn cứ"
-                                      : source.qualifies
-                                        ? "Được tính"
-                                        : "Không được tính"}
+                                  <StatusChip tone={source.qualifies ? "good" : source.qualifies === false ? "neutral" : "warn"}>
+                                    {source.qualifies === null ? "Không đủ căn cứ" : source.qualifies ? "Được tính" : "Không được tính"}
                                   </StatusChip>
-                                  {source.reasonCodes.length > 0 && (
-                                    <small className="jk-table-date">
-                                      {source.reasonCodes.join(", ")}
-                                    </small>
-                                  )}
+                                  {source.reasonCodes.length > 0 && <small className="jk-table-date">{source.reasonCodes.join(", ")}</small>}
                                 </td>
                                 <td>
-                                  {source.currentStatus ?? "Thiếu"} ·{" "}
-                                  {source.currentTransactionStatus ?? "Thiếu"}
+                                  {source.currentStatus ?? "Thiếu"} · {source.currentTransactionStatus ?? "Thiếu"}
                                 </td>
                                 <td>
                                   {source.transactionId ? (
-                                    <OperationsRecordLink
-                                      className="gm-row-link"
-                                      record="transaction"
-                                      id={source.transactionId}
-                                    >
+                                    <OperationsRecordLink className="gm-row-link" record="transaction" id={source.transactionId}>
                                       Giao dịch <Icon name="next" />
                                     </OperationsRecordLink>
                                   ) : (
@@ -612,39 +419,22 @@ function ReportContent() {
                                 </td>
                               </tr>
                             ))}
-                            {totalDetailPages > 1 && (
-                              <PuzzlerBlanks
-                                columns={5}
-                                count={5 - visibleSources.length}
-                              />
-                            )}
+                            {totalDetailPages > 1 && <PuzzlerBlanks columns={5} count={5 - visibleSources.length} />}
                           </tbody>
                         </table>
                       </div>
                       {totalDetailPages > 1 && (
-                        <PuzzlerPagination
-                          page={safeDetailPage}
-                          totalPages={totalDetailPages}
-                          label="Phân trang quyền nguồn"
-                          onPage={setDetailPage}
-                        />
+                        <PuzzlerPagination page={safeDetailPage} totalPages={totalDetailPages} label="Phân trang quyền nguồn" onPage={setDetailPage} />
                       )}
                     </div>
                   );
                 })()
               )}
               <div className="jk-dialog-actions">
-                <OperationsRecordLink
-                  record="member"
-                  id={detail.member.memberId}
-                >
+                <OperationsRecordLink record="member" id={detail.member.memberId}>
                   Mở hồ sơ hội viên
                 </OperationsRecordLink>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setSelected("")}
-                >
+                <button type="button" className="secondary" onClick={() => setSelected("")}>
                   Đóng
                 </button>
               </div>

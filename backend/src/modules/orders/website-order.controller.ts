@@ -25,11 +25,7 @@ export class WebsiteOrderController {
   @Post("preview")
   @HttpCode(200)
   @FixedPermission("orders.createOwn")
-  preview(
-    @CurrentUser() actor: AuthPrincipal,
-    @Body() input: WebsitePreviewDto,
-    @Query() _query: EmptyOrderQueryDto,
-  ) {
+  preview(@CurrentUser() actor: AuthPrincipal, @Body() input: WebsitePreviewDto, @Query() _query: EmptyOrderQueryDto) {
     return this.quotes.previewWebsite(actor.id, input);
   }
 

@@ -20,31 +20,16 @@ export class InvoicesService {
   // Chi tiết hóa đơn: hóa đơn bán lẻ kèm dòng hàng, hóa đơn gói kèm thông tin gói.
   async detail(id: string) {
     const invoice = await this.repository.invoice(parseTransactionId(id));
-    if (!invoice)
-      throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy chứng từ");
+    if (!invoice) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy chứng từ");
     const transaction = await this.query.transaction(invoice.transaction_id);
-    if (!transaction)
-      throw new ApplicationError(
-        404,
-        "NOT_FOUND",
-        "Không tìm thấy giao dịch của chứng từ",
-      );
+    if (!transaction) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy giao dịch của chứng từ");
     if (transaction.kind === "RETAIL")
       return this.transactions.run(async (session) => {
-        const order = await this.orders.connection
-          .db!.collection<Order>("orders")
-          .findOne({ transaction_id: transaction._id }, { session });
-        if (!order)
-          throw new ApplicationError(
-            409,
-            "ORDER_INTEGRITY_ERROR",
-            "Không tìm thấy đơn của chứng từ",
-          );
+        const order = await this.orders.connection.db!.collection<Order>("orders").findOne({ transaction_id: transaction._id }, { session });
+        if (!order) throw new ApplicationError(409, "ORDER_INTEGRITY_ERROR", "Không tìm thấy đơn của chứng từ");
         const lines = await this.orders.lines(order._id, session),
           refunds = await this.orders.refunds(order._id, session);
-        const payment = (
-          await this.query.paymentRows(transaction._id, session)
-        ).find((row) => row.status === "SUCCEEDED");
+        const payment = (await this.query.paymentRows(transaction._id, session)).find((row) => row.status === "SUCCEEDED");
         return {
           id: String(invoice._id),
           invoiceNo: invoice.invoice_no,
@@ -65,11 +50,7 @@ export class InvoicesService {
             unitPrice: fromVndDecimal(line.unit_price),
             lineTotal: fromVndDecimal(line.line_total),
           })),
-          refunds: refunds.map((refund) => ({
-            id: String(refund._id),
-            status: refund.status,
-            amount: fromVndDecimal(refund.amount),
-          })),
+          refunds: refunds.map((refund) => ({ id: String(refund._id), status: refund.status, amount: fromVndDecimal(refund.amount) })),
           ...(payment
             ? {
                 payment: {
@@ -85,9 +66,7 @@ export class InvoicesService {
         };
       });
     const sale = await this.query.sale(transaction._id);
-    const payment = (await this.query.paymentRows(transaction._id)).find(
-      (row) => row.status === "SUCCEEDED",
-    );
+    const payment = (await this.query.paymentRows(transaction._id)).find((row) => row.status === "SUCCEEDED");
     return {
       id: invoice._id.toHexString(),
       invoiceNo: invoice.invoice_no,

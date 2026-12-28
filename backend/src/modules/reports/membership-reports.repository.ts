@@ -57,21 +57,7 @@ export class MembershipReportsRepository {
   members(session: ClientSession): Promise<ReportMemberSource[]> {
     return this.connection
       .db!.collection<ReportMemberSource>("members")
-      .find(
-        {},
-        {
-          session,
-          maxTimeMS: 5000,
-          batchSize: REPORT_BATCH_SIZE,
-          projection: {
-            _id: 1,
-            member_code: 1,
-            full_name: 1,
-            account_id: 1,
-            created_at: 1,
-          },
-        },
-      )
+      .find({}, { session, maxTimeMS: 5000, batchSize: REPORT_BATCH_SIZE, projection: { _id: 1, member_code: 1, full_name: 1, account_id: 1, created_at: 1 } })
       .toArray();
   }
 
@@ -79,18 +65,7 @@ export class MembershipReportsRepository {
   // invoices or live plans; these joins would multiply rows or change historical meaning.
   async sources(session: ClientSession): Promise<MembershipReportSources> {
     const read = <T extends Document>(name: string, projection: Document) =>
-      this.connection
-        .db!.collection<T>(name)
-        .find(
-          {},
-          {
-            session,
-            projection,
-            maxTimeMS: 5000,
-            batchSize: REPORT_BATCH_SIZE,
-          },
-        )
-        .toArray();
+      this.connection.db!.collection<T>(name).find({}, { session, projection, maxTimeMS: 5000, batchSize: REPORT_BATCH_SIZE }).toArray();
     const members = await this.members(session);
     const sales = await read<ReportSaleSource>("service_sales", {
       _id: 1,
@@ -112,13 +87,7 @@ export class MembershipReportsRepository {
       superseded_by_membership_id: 1,
       cancelled_at: 1,
     });
-    const transactions = await read<ReportTransactionSource>("transactions", {
-      _id: 1,
-      member_id: 1,
-      kind: 1,
-      status: 1,
-      settled_at: 1,
-    });
+    const transactions = await read<ReportTransactionSource>("transactions", { _id: 1, member_id: 1, kind: 1, status: 1, settled_at: 1 });
     return { members, sales, memberships, transactions };
   }
 }

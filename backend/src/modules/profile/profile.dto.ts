@@ -4,9 +4,10 @@ import { IsInt, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validato
 import { ROLE_CODES, RoleCode } from '../users/schemas/role.schema';
 import { AccountStatus } from '../users/schemas/account.schema';
 
+// Có gửi field thì mới kiểm tra; không gửi thì bỏ qua (nghĩa là không sửa).
 const present = (_object: unknown, value: unknown) => value !== undefined;
-const presentAndNotNull = (_object: unknown, value: unknown) =>
-  value !== undefined && value !== null;
+// Giống trên, nhưng cho phép gửi null để xóa giá trị.
+const presentAndNotNull = (_object: unknown, value: unknown) => value !== undefined && value !== null;
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({ minLength: 2, maxLength: 120 })

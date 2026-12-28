@@ -29,16 +29,19 @@ export class NotificationFeed {
     this.onAuthChange();
   }
 
+  // Ngừng theo dõi và đóng kết nối.
   stop(): void {
     this.unsubscribeAuth?.();
     this.unsubscribeAuth = null;
     this.switchAccount(null);
   }
 
+  // Các thông báo đang giữ trong bộ nhớ.
   getItems(): NotificationItem[] {
     return [...this.items.values()];
   }
 
+  // Đăng ký nghe khi có thông báo mới; hàm trả về dùng để ngừng nghe.
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => {
@@ -77,8 +80,7 @@ export class NotificationFeed {
     const socket = io(`${origin}/notifications`, {
       transports: ["websocket"],
       // EN-03-TC14: token gửi trong auth của handshake, lấy từ bộ nhớ mỗi lần (kết nối lại dùng token mới nhất).
-      auth: (callback) =>
-        callback({ accessToken: this.client.getAccessToken() }),
+      auth: (callback) => callback({ accessToken: this.client.getAccessToken() }),
       // Kết nối lại có backoff: chờ từ 1 giây, tăng dần tới tối đa 30 giây.
       reconnectionDelay: 1000,
       reconnectionDelayMax: 30000,
@@ -101,8 +103,7 @@ export class NotificationFeed {
     });
     // Server chủ động ngắt (phiên hết hạn/bị thu hồi): refresh qua HTTP rồi kết nối lại bằng access token mới (EN-03-F06).
     socket.on("disconnect", (reason: string) => {
-      if (reason === "io server disconnect")
-        void this.reconnectAfterRefresh(socket, accountId);
+      if (reason === "io server disconnect") void this.reconnectAfterRefresh(socket, accountId);
     });
     this.socket = socket;
   }
@@ -115,10 +116,7 @@ export class NotificationFeed {
   // Hẹn lần refresh + kết nối lại tiếp theo, chờ lâu dần (backoff); chỉ giữ một lịch hẹn.
   private scheduleReconnect(socket: Socket, accountId: string): void {
     if (this.retryTimer || !this.isCurrent(socket, accountId)) return;
-    const delay = Math.min(
-      RETRY_BASE_MS * 2 ** this.retryAttempt,
-      RETRY_MAX_MS,
-    );
+    const delay = Math.min(RETRY_BASE_MS * 2 ** this.retryAttempt, RETRY_MAX_MS);
     this.retryAttempt++;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
@@ -127,17 +125,13 @@ export class NotificationFeed {
   }
 
   // Token hết hạn thì làm mới token rồi nối lại socket.
-  private async reconnectAfterRefresh(
-    socket: Socket,
-    accountId: string,
-  ): Promise<void> {
+  private async reconnectAfterRefresh(socket: Socket, accountId: string): Promise<void> {
     if (!this.isCurrent(socket, accountId)) return;
     try {
       await this.client.refreshSession();
     } catch {
       // 401: ApiClient đã về anonymous, onAuthChange tự đóng feed. Lỗi khác (503, mạng): còn đăng nhập thì thử lại sau.
-      if (this.client.getSnapshot().status === "authenticated")
-        this.scheduleReconnect(socket, accountId);
+      if (this.client.getSnapshot().status === "authenticated") this.scheduleReconnect(socket, accountId);
       return;
     }
     // Kết nối lại mà vẫn bị từ chối thì connect_error hẹn lần sau với thời gian chờ dài hơn.
@@ -153,18 +147,14 @@ export class NotificationFeed {
         // Bỏ kết quả về muộn của account cũ.
         if (this.accountId !== accountId) return;
         this.merge(page.items);
+        // Nhớ vị trí đã đọc tới, lần sau tải tiếp từ đây.
         if (page.nextCursor) this.cursor = page.nextCursor;
         hasMore = page.hasMore && page.items.length > 0;
       }
     } catch (error) {
       // 400: cursor không còn hợp lệ (vd. đổi secret ký cursor) → bỏ cursor, sync lại từ đầu; gộp theo id nên không nhân đôi.
       // Chỉ làm khi đang có cursor nên không lặp vô hạn.
-      if (
-        error instanceof ApiError &&
-        error.status === 400 &&
-        this.cursor !== null &&
-        this.accountId === accountId
-      ) {
+      if (error instanceof ApiError && error.status === 400 && this.cursor !== null && this.accountId === accountId) {
         this.cursor = null;
         await this.syncMissed(accountId);
       }
@@ -174,11 +164,11 @@ export class NotificationFeed {
 
   // EN-03-TC06, EN-03-TC14: gộp theo id nên emit lại hoặc sync trùng không nhân đôi thông báo.
   private merge(incoming: NotificationItem[]): void {
-    for (const item of incoming)
-      this.items.set(item.id, { ...this.items.get(item.id), ...item });
+    for (const item of incoming) this.items.set(item.id, { ...this.items.get(item.id), ...item });
     if (incoming.length > 0) this.publish();
   }
 
+  // Báo cho chuông và hộp thư biết danh sách vừa đổi.
   private publish(): void {
     for (const listener of this.listeners) listener();
   }

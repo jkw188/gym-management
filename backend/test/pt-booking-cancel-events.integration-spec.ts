@@ -38,15 +38,7 @@ const REASON = "Học viên báo ốm, nhân viên hủy hộ";
 const MINUTE = 60 * 1000;
 
 type Role = "MEMBER" | "TRAINER" | "STAFF" | "ADMIN";
-type CancelInput = {
-  policy: "OWN" | "SUPPORT";
-  actorId: string;
-  actorRole: Role;
-  bookingId: string;
-  version: number;
-  reason?: string;
-  idempotencyKey: string;
-};
+type CancelInput = { policy: "OWN" | "SUPPORT"; actorId: string; actorRole: Role; bookingId: string; version: number; reason?: string; idempotencyKey: string };
 type Auth = { accessToken: string };
 type SyncBody = { items: { eventKey: string }[] };
 
@@ -60,12 +52,7 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
       // enableTestCommands=1 để dùng failpoint failCommand giả lập lỗi insert trước commit (TC12), giống US-28-TC12.
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -84,40 +71,27 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     // Server HTTP thật đang lắng nghe để worker EN-03 phát socket được (TC13), giống US-28-TC13.
     await app.listen(0, "127.0.0.1");
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // Khóa lịch global (lệnh ensure-indexes tạo trong môi trường thật).
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(async () => {
-    await db()
-      .admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     jest.restoreAllMocks();
   });
 
@@ -129,19 +103,13 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
 
   const db = () => connection.db!;
   const http = () => request(app.getHttpServer());
-  const cancel = (input: CancelInput) =>
-    app.get(CancelBookingService).cancel(input);
+  const cancel = (input: CancelInput) => app.get(CancelBookingService).cancel(input);
 
   // ---------- Thời gian ----------
-  const minutesAhead = (minutes: number) =>
-    new Date(Math.ceil((Date.now() + minutes * MINUTE) / MINUTE) * MINUTE);
-  const minutesAgo = (minutes: number) =>
-    new Date(Math.floor((Date.now() - minutes * MINUTE) / MINUTE) * MINUTE);
+  const minutesAhead = (minutes: number) => new Date(Math.ceil((Date.now() + minutes * MINUTE) / MINUTE) * MINUTE);
+  const minutesAgo = (minutes: number) => new Date(Math.floor((Date.now() - minutes * MINUTE) / MINUTE) * MINUTE);
   const VN_OFFSET_MS = 7 * 60 * MINUTE;
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * MINUTE)
-      .toISOString()
-      .slice(0, 10);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
   const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
 
   // ---------- Tài khoản và dữ liệu mẫu (khuôn US-28) ----------
@@ -152,21 +120,12 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0914900${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     // accountId dạng chuỗi hex (giống id trong JWT) để truyền vào actorId.
     return { accountId: String(created.id), phone };
   }
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -268,24 +227,11 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
         policy_snapshot: "Giá niêm yết",
         created_at: now,
       });
-    await db()
-      .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: 2,
-      });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 2 });
     return membershipId;
   }
 
-  async function insertBooking(
-    memberId: ObjectId,
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    start: Date,
-  ) {
+  async function insertBooking(memberId: ObjectId, membershipId: ObjectId, trainerId: ObjectId, start: Date) {
     const id = new ObjectId();
     await db()
       .collection("pt_bookings")
@@ -314,21 +260,11 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
     const me = await linkedMember();
     const membershipId = await insertPlan(me.memberId);
     const pt = await trainer();
-    const bookingId = await insertBooking(
-      me.memberId,
-      membershipId,
-      pt.trainerId,
-      start,
-    );
+    const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, start);
     return { me, membershipId, pt, bookingId };
   }
 
-  const ownInput = (
-    me: { accountId: string },
-    bookingId: ObjectId,
-    key: string = randomUUID(),
-    version = 0,
-  ): CancelInput => ({
+  const ownInput = (me: { accountId: string }, bookingId: ObjectId, key: string = randomUUID(), version = 0): CancelInput => ({
     policy: "OWN",
     actorId: me.accountId,
     actorRole: "MEMBER",
@@ -337,13 +273,7 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
     reason: REASON,
     idempotencyKey: key,
   });
-  const supportInput = (
-    actor: { accountId: string },
-    role: Role,
-    bookingId: ObjectId,
-    key: string = randomUUID(),
-    version = 0,
-  ): CancelInput => ({
+  const supportInput = (actor: { accountId: string }, role: Role, bookingId: ObjectId, key: string = randomUUID(), version = 0): CancelInput => ({
     policy: "SUPPORT",
     actorId: actor.accountId,
     actorRole: role,
@@ -354,14 +284,10 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
   });
 
   // ---------- Đọc kết quả ----------
-  const count = (collection: string, filter: Record<string, unknown> = {}) =>
-    db().collection(collection).countDocuments(filter);
-  const cancelKeyOf = (bookingId: ObjectId | string) =>
-    `BOOKING_CANCELLED:${String(bookingId)}`;
-  const createdKeyOf = (bookingId: ObjectId | string) =>
-    `BOOKING_CREATED:${String(bookingId)}`;
-  const eventsOf = (bookingId: ObjectId) =>
-    db().collection("booking_events").find({ booking_id: bookingId }).toArray();
+  const count = (collection: string, filter: Record<string, unknown> = {}) => db().collection(collection).countDocuments(filter);
+  const cancelKeyOf = (bookingId: ObjectId | string) => `BOOKING_CANCELLED:${String(bookingId)}`;
+  const createdKeyOf = (bookingId: ObjectId | string) => `BOOKING_CREATED:${String(bookingId)}`;
+  const eventsOf = (bookingId: ObjectId) => db().collection("booking_events").find({ booking_id: bookingId }).toArray();
   const cancelNotificationOf = (bookingId: ObjectId) =>
     db()
       .collection("notifications")
@@ -376,49 +302,24 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
         (
           await db()
             .collection("schedule_guards")
-            .findOne(
-              { _id: "global" as unknown as ObjectId },
-              { promoteLongs: false },
-            )
+            .findOne({ _id: "global" as unknown as ObjectId }, { promoteLongs: false })
         )?.revision,
       ),
     );
   const memberRevision = async (memberId: ObjectId) =>
-    Number(
-      String(
-        (
-          await db()
-            .collection("members")
-            .findOne({ _id: memberId }, { promoteLongs: false })
-        )?.service_revision,
-      ),
-    );
+    Number(String((await db().collection("members").findOne({ _id: memberId }, { promoteLongs: false }))?.service_revision));
   async function recipientAccounts(notificationId: ObjectId) {
-    const rows = await db()
-      .collection("notification_recipients")
-      .find({ notification_id: notificationId })
-      .toArray();
+    const rows = await db().collection("notification_recipients").find({ notification_id: notificationId }).toArray();
     return rows.map((row) => String(row.account_id)).sort();
   }
-  const sync = (accessToken: string) =>
-    http()
-      .get("/api/notifications/sync")
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${accessToken}`);
-  const syncEventKeys = async (accessToken: string) =>
-    ((await sync(accessToken).expect(200)).body as SyncBody).items.map(
-      (item) => item.eventKey,
-    );
+  const sync = (accessToken: string) => http().get("/api/notifications/sync").set("Origin", origin).set("Authorization", `Bearer ${accessToken}`);
+  const syncEventKeys = async (accessToken: string) => ((await sync(accessToken).expect(200)).body as SyncBody).items.map((item) => item.eventKey);
 
   // Không có dấu vết hủy nào được ghi: không event, không thông báo hủy, không outbox hủy.
   async function expectNoCancelTrace(bookingId: ObjectId) {
     expect(await count("booking_events")).toBe(0);
-    expect(
-      await count("notifications", { event_key: cancelKeyOf(bookingId) }),
-    ).toBe(0);
-    expect(
-      await count("notification_outbox", { event_key: cancelKeyOf(bookingId) }),
-    ).toBe(0);
+    expect(await count("notifications", { event_key: cancelKeyOf(bookingId) })).toBe(0);
+    expect(await count("notification_outbox", { event_key: cancelKeyOf(bookingId) })).toBe(0);
   }
 
   // Bật lỗi giả lập khi insert vào một collection, chạy work, rồi tắt (giống US-28-TC12).
@@ -428,19 +329,12 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       .command({
         configureFailPoint: "failCommand",
         mode: "alwaysOn",
-        data: {
-          failCommands: ["insert"],
-          namespace: `${databaseName}.${collection}`,
-          errorCode: 1,
-          errmsg: "Giả lập DB lỗi US-29-TC12",
-        },
+        data: { failCommands: ["insert"], namespace: `${databaseName}.${collection}`, errorCode: 1, errmsg: "Giả lập DB lỗi US-29-TC12" },
       });
     try {
       await work();
     } finally {
-      await db()
-        .admin()
-        .command({ configureFailPoint: "failCommand", mode: "off" });
+      await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     }
   }
 
@@ -459,23 +353,13 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       const events = await eventsOf(bookingId);
       expect(events).toHaveLength(1);
       const [event] = events;
-      expect(event).toMatchObject({
-        action: "CANCELLED",
-        actor_role: "STAFF",
-        reason: REASON,
-        before_status: "BOOKED",
-        after_status: "CANCELLED",
-      });
+      expect(event).toMatchObject({ action: "CANCELLED", actor_role: "STAFF", reason: REASON, before_status: "BOOKED", after_status: "CANCELLED" });
       expect(String(event.member_id)).toBe(me.memberId.toHexString());
       expect(String(event.membership_id)).toBe(membershipId.toHexString());
       expect(String(event.actor_id)).toBe(staff.accountId);
-      const booking = await db()
-        .collection("pt_bookings")
-        .findOne({ _id: bookingId });
+      const booking = await db().collection("pt_bookings").findOne({ _id: bookingId });
       expect(event.occurred_at).toBeInstanceOf(Date);
-      expect((event.occurred_at as Date).getTime()).toBe(
-        (booking!.cancelled_at as Date).getTime(),
-      );
+      expect((event.occurred_at as Date).getTime()).toBe((booking!.cancelled_at as Date).getTime());
     });
 
     it("US-29-TC05: request_key của event là bản băm hex 64 ký tự, không lưu Idempotency-Key thô", async () => {
@@ -505,20 +389,8 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
     it("US-29-TC05: booking_events có index (booking_id, occurred_at) và index unique request_key", async () => {
       const indexes = await db().collection("booking_events").indexes();
 
-      expect(
-        indexes.some(
-          (index) =>
-            JSON.stringify(index.key) ===
-            JSON.stringify({ booking_id: 1, occurred_at: 1 }),
-        ),
-      ).toBe(true);
-      expect(
-        indexes.some(
-          (index) =>
-            JSON.stringify(index.key) === JSON.stringify({ request_key: 1 }) &&
-            index.unique === true,
-        ),
-      ).toBe(true);
+      expect(indexes.some((index) => JSON.stringify(index.key) === JSON.stringify({ booking_id: 1, occurred_at: 1 }))).toBe(true);
+      expect(indexes.some((index) => JSON.stringify(index.key) === JSON.stringify({ request_key: 1 }) && index.unique === true)).toBe(true);
     });
   });
 
@@ -528,19 +400,12 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       const newMembershipId = await insertPlan(me.memberId);
       await db()
         .collection("pt_bookings")
-        .updateOne(
-          { _id: bookingId },
-          { $set: { membership_id: newMembershipId, version: 1 } },
-        );
+        .updateOne({ _id: bookingId }, { $set: { membership_id: newMembershipId, version: 1 } });
 
       await cancel(ownInput(me, bookingId, randomUUID(), 1));
 
       const [event] = await eventsOf(bookingId);
-      expect(event).toMatchObject({
-        actor_role: "MEMBER",
-        before_status: "BOOKED",
-        after_status: "CANCELLED",
-      });
+      expect(event).toMatchObject({ actor_role: "MEMBER", before_status: "BOOKED", after_status: "CANCELLED" });
       expect(String(event.member_id)).toBe(me.memberId.toHexString());
       expect(String(event.membership_id)).toBe(newMembershipId.toHexString());
       expect(String(event.actor_id)).toBe(me.accountId);
@@ -560,14 +425,8 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       expect(error).toBeInstanceOf(ApplicationError);
       expect((error as ApplicationError).code).toBe("INVALID_BOOKING_STATE");
       expect(await eventsOf(bookingId)).toHaveLength(1);
-      expect(
-        await count("notifications", { event_key: cancelKeyOf(bookingId) }),
-      ).toBe(1);
-      expect(
-        await count("notification_outbox", {
-          event_key: cancelKeyOf(bookingId),
-        }),
-      ).toBe(1);
+      expect(await count("notifications", { event_key: cancelKeyOf(bookingId) })).toBe(1);
+      expect(await count("notification_outbox", { event_key: cancelKeyOf(bookingId) })).toBe(1);
     });
   });
 
@@ -580,14 +439,7 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       const { me, pt, bookingId } = await ready(minutesAhead(30));
       await db()
         .collection("accounts")
-        .updateMany(
-          {
-            _id: {
-              $in: [new ObjectId(me.accountId), new ObjectId(pt.accountId)],
-            },
-          },
-          { $set: { status: "LOCKED" } },
-        );
+        .updateMany({ _id: { $in: [new ObjectId(me.accountId), new ObjectId(pt.accountId)] } }, { $set: { status: "LOCKED" } });
       await db()
         .collection("trainers")
         .updateOne({ _id: pt.trainerId }, { $set: { status: "INACTIVE" } });
@@ -595,15 +447,10 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
 
       const result = await cancel(supportInput(staff, "STAFF", bookingId));
 
-      expect(result).toMatchObject({
-        status: "CANCELLED",
-        notificationState: "STORED",
-      });
+      expect(result).toMatchObject({ status: "CANCELLED", notificationState: "STORED" });
       const notification = await cancelNotificationOf(bookingId);
       expect(notification).not.toBeNull();
-      expect(await recipientAccounts(notification!._id as ObjectId)).toEqual(
-        [me.accountId, pt.accountId].sort(),
-      );
+      expect(await recipientAccounts(notification!._id as ObjectId)).toEqual([me.accountId, pt.accountId].sort());
     });
   });
 
@@ -613,12 +460,8 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
 
       const result = await cancel(ownInput(me, bookingId));
 
-      expect((result as { notificationState?: string }).notificationState).toBe(
-        "STORED",
-      );
-      expect(
-        await count("notifications", { event_key: cancelKeyOf(bookingId) }),
-      ).toBe(1);
+      expect((result as { notificationState?: string }).notificationState).toBe("STORED");
+      expect(await count("notifications", { event_key: cancelKeyOf(bookingId) })).toBe(1);
       const notification = await cancelNotificationOf(bookingId);
       expect(String(notification!.member_id)).toBe(me.memberId.toHexString());
       expect(notification!.sequence).toBeDefined();
@@ -633,23 +476,14 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       await cancel(ownInput(me, bookingId));
 
       const notification = await cancelNotificationOf(bookingId);
-      expect(await recipientAccounts(notification!._id as ObjectId)).toEqual(
-        [me.accountId, pt.accountId].sort(),
-      );
-      const rows = await db()
-        .collection("notification_recipients")
-        .find({ notification_id: notification!._id })
-        .toArray();
+      expect(await recipientAccounts(notification!._id as ObjectId)).toEqual([me.accountId, pt.accountId].sort());
+      const rows = await db().collection("notification_recipients").find({ notification_id: notification!._id }).toArray();
       for (const row of rows) {
         expect(row.read_at).toBeUndefined();
         expect(row.delivered_at).toBeUndefined();
       }
       const outbox = await cancelOutboxOf(bookingId);
-      expect(
-        await count("notification_outbox", {
-          event_key: cancelKeyOf(bookingId),
-        }),
-      ).toBe(1);
+      expect(await count("notification_outbox", { event_key: cancelKeyOf(bookingId) })).toBe(1);
       expect(outbox!.status).toBe("READY");
       expect(String(outbox!.notification_id)).toBe(String(notification!._id));
     });
@@ -693,13 +527,7 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
           startAt: `${day}T09:00:00+07:00`,
         })
         .expect(201);
-      return {
-        me,
-        pt,
-        member,
-        trainerAuth,
-        bookingId: new ObjectId(response.body.id as string),
-      };
+      return { me, pt, member, trainerAuth, bookingId: new ObjectId(response.body.id as string) };
     }
 
     it("US-29-TC13: không ai mở socket → worker chạy xong job hủy DONE; Member và PT đọc qua REST sync thấy cả BOOKING_CREATED và BOOKING_CANCELLED", async () => {
@@ -711,12 +539,8 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       await worker.runOnce();
 
       expect((await cancelOutboxOf(bookingId))!.status).toBe("DONE");
-      expect((await syncEventKeys(member.accessToken)).sort()).toEqual(
-        [cancelKeyOf(bookingId), createdKeyOf(bookingId)].sort(),
-      );
-      expect((await syncEventKeys(trainerAuth.accessToken)).sort()).toEqual(
-        [cancelKeyOf(bookingId), createdKeyOf(bookingId)].sort(),
-      );
+      expect((await syncEventKeys(member.accessToken)).sort()).toEqual([cancelKeyOf(bookingId), createdKeyOf(bookingId)].sort());
+      expect((await syncEventKeys(trainerAuth.accessToken)).sort()).toEqual([cancelKeyOf(bookingId), createdKeyOf(bookingId)].sort());
     });
 
     it("US-29-TC13: thông báo BOOKING_CREATED cũ vẫn còn, không bị đánh dấu đã đọc; đọc REST không tự mark-read thông báo hủy", async () => {
@@ -729,9 +553,7 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       await cancel(ownInput(me, bookingId));
       await syncEventKeys(member.accessToken);
 
-      expect(
-        await count("notifications", { event_key: createdKeyOf(bookingId) }),
-      ).toBe(1);
+      expect(await count("notifications", { event_key: createdKeyOf(bookingId) })).toBe(1);
       const cancelled = await cancelNotificationOf(bookingId);
       const rows = await db()
         .collection("notification_recipients")
@@ -753,37 +575,18 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
       const guardBefore = await guardRevision();
       const memberBefore = await memberRevision(me.memberId);
 
-      const results = await Promise.allSettled([
-        cancel(ownInput(me, bookingId)),
-        cancel(supportInput(staff, "STAFF", bookingId)),
-      ]);
+      const results = await Promise.allSettled([cancel(ownInput(me, bookingId)), cancel(supportInput(staff, "STAFF", bookingId))]);
 
-      expect(
-        results.filter((result) => result.status === "fulfilled"),
-      ).toHaveLength(1);
-      const rejected = results.filter(
-        (result): result is PromiseRejectedResult =>
-          result.status === "rejected",
-      );
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const rejected = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
       expect(rejected).toHaveLength(1);
       expect(rejected[0].reason).toBeInstanceOf(ApplicationError);
       expect((rejected[0].reason as ApplicationError).status).toBe(409);
-      expect(["VERSION_CONFLICT", "INVALID_BOOKING_STATE"]).toContain(
-        (rejected[0].reason as ApplicationError).code,
-      );
-      expect(
-        (await db().collection("pt_bookings").findOne({ _id: bookingId }))!
-          .version,
-      ).toBe(1);
+      expect(["VERSION_CONFLICT", "INVALID_BOOKING_STATE"]).toContain((rejected[0].reason as ApplicationError).code);
+      expect((await db().collection("pt_bookings").findOne({ _id: bookingId }))!.version).toBe(1);
       expect(await eventsOf(bookingId)).toHaveLength(1);
-      expect(
-        await count("notifications", { event_key: cancelKeyOf(bookingId) }),
-      ).toBe(1);
-      expect(
-        await count("notification_outbox", {
-          event_key: cancelKeyOf(bookingId),
-        }),
-      ).toBe(1);
+      expect(await count("notifications", { event_key: cancelKeyOf(bookingId) })).toBe(1);
+      expect(await count("notification_outbox", { event_key: cancelKeyOf(bookingId) })).toBe(1);
       expect(await guardRevision()).toBe(guardBefore + 1);
       expect(await memberRevision(me.memberId)).toBe(memberBefore + 1);
     });
@@ -825,18 +628,11 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
   });
 
   describe("US-29-TC12: lỗi audit/outbox trước commit → rollback toàn bộ, không hủy nửa chừng", () => {
-    it.each([
-      "booking_events",
-      "notifications",
-      "notification_recipients",
-      "notification_outbox",
-    ])(
+    it.each(["booking_events", "notifications", "notification_recipients", "notification_outbox"])(
       "US-29-TC12: insert vào %s lỗi → lệnh hủy báo lỗi; booking vẫn BOOKED version 0, không event/thông báo/outbox, khóa không tăng",
       async (collection) => {
         const { me, bookingId } = await ready();
-        const before = await db()
-          .collection("pt_bookings")
-          .findOne({ _id: bookingId });
+        const before = await db().collection("pt_bookings").findOne({ _id: bookingId });
         const guardBefore = await guardRevision();
         const memberBefore = await memberRevision(me.memberId);
 
@@ -848,9 +644,7 @@ describe("US-29 bước 2: audit booking_events, thông báo BOOKING_CANCELLED, 
         });
 
         expect(failed).toBe(true);
-        expect(
-          await db().collection("pt_bookings").findOne({ _id: bookingId }),
-        ).toEqual(before);
+        expect(await db().collection("pt_bookings").findOne({ _id: bookingId })).toEqual(before);
         await expectNoCancelTrace(bookingId);
         expect(await count("notification_recipients")).toBe(0);
         expect(await guardRevision()).toBe(guardBefore);

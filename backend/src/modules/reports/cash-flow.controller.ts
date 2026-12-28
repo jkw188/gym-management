@@ -7,38 +7,14 @@ import { CashFlowEventParamsDto, CashFlowEventsQueryDto, CashFlowQueryDto } from
 import { CashFlowService } from './cash-flow.service';
 
 // Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
-const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
-  type: "object",
-  required: Object.keys(properties),
-  properties,
-});
+const object = (properties: Record<string, SchemaObject>): SchemaObject => ({ type: "object", required: Object.keys(properties), properties });
 const text: SchemaObject = { type: "string", nullable: true };
 const timestamp: SchemaObject = { type: "string", format: "date-time" };
-const money: SchemaObject = {
-  type: "string",
-  pattern: "^-?\\d+$",
-  nullable: true,
-  description: "Chuỗi nguyên VND, net có thể âm; null nếu không chắc chắn",
-};
-const totals = object({
-  grossReceipts: money,
-  refundPaid: money,
-  netCash: money,
-});
-const quality: SchemaObject = {
-  type: "string",
-  enum: ["COMPLETE", "PARTIAL", "UNAVAILABLE"],
-};
+const money: SchemaObject = { type: "string", pattern: "^-?\\d+$", nullable: true, description: "Chuỗi nguyên VND, net có thể âm; null nếu không chắc chắn" };
+const totals = object({ grossReceipts: money, refundPaid: money, netCash: money });
+const quality: SchemaObject = { type: "string", enum: ["COMPLETE", "PARTIAL", "UNAVAILABLE"] };
 const codes: SchemaObject = { type: "array", items: { type: "string" } };
-const metrics = object({
-  totals,
-  knownTotals: object({
-    label: quality,
-    grossReceipts: money,
-    refundPaid: money,
-    netCash: money,
-  }),
-});
+const metrics = object({ totals, knownTotals: object({ label: quality, grossReceipts: money, refundPaid: money, netCash: money }) });
 const event = object({
   eventId: text,
   id: text,
@@ -76,27 +52,9 @@ const summary = {
   invalidRecordCount: { type: "integer", minimum: 0 } as SchemaObject,
   warningCodes: codes,
   ...metrics.properties,
-  filter: object({
-    kind: text,
-    paymentMethod: text,
-    payoutMethod: text,
-    paymentMethodScope: text,
-    payoutMethodScope: text,
-  }),
-  byKind: object({
-    GYM: metrics,
-    PT: metrics,
-    RETAIL: metrics,
-    UNKNOWN: metrics,
-  }),
-  byDate: {
-    type: "array",
-    items: object({
-      date: text,
-      isComplete: { type: "boolean" },
-      ...metrics.properties,
-    }),
-  } as SchemaObject,
+  filter: object({ kind: text, paymentMethod: text, payoutMethod: text, paymentMethodScope: text, payoutMethodScope: text }),
+  byKind: object({ GYM: metrics, PT: metrics, RETAIL: metrics, UNKNOWN: metrics }),
+  byDate: { type: "array", items: object({ date: text, isComplete: { type: "boolean" }, ...metrics.properties }) } as SchemaObject,
   byMethod: object({
     receipts: object({ CASH: metrics, TRANSFER: metrics, UNKNOWN: metrics }),
     refunds: object({ CASH: metrics, TRANSFER: metrics, UNKNOWN: metrics }),
@@ -132,8 +90,7 @@ export class CashFlowController {
   @Get("summary")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
-    summary:
-      "US-51 / UC-38 / S08-C01: Thu, đã hoàn, thu trừ hoàn theo dòng tiền",
+    summary: "US-51 / UC-38 / S08-C01: Thu, đã hoàn, thu trừ hoàn theo dòng tiền",
     description:
       "Một snapshot primary/request. payments SUCCEEDED theo paid_at, refunds SUCCEEDED theo refunded_at, không lọc transaction SETTLED. Ngày VN bao gồm hai đầu, timestamp <=observedAt. paymentMethod chỉ thu, payoutMethod chỉ đã chi. Nghĩa vụ hiện tại chỉ lọc kind, không phải số dư lịch sử. Tổng tiền nguyên VND chính xác không giới hạn trần một giao dịch; net có dấu. GET không ghi nguồn.",
   })
@@ -167,16 +124,11 @@ export class CashFlowController {
   @Get("events/:eventType/:id")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
-    summary:
-      "US-51: đối chiếu một nguồn thu/hoàn; khoản muộn không bắt buộc invoice",
-    description:
-      "Request riêng có observedAt riêng. Link chứng từ vẫn yêu cầu quyền nguồn độc lập; không cấp quyền sửa nguồn.",
+    summary: "US-51: đối chiếu một nguồn thu/hoàn; khoản muộn không bắt buộc invoice",
+    description: "Request riêng có observedAt riêng. Link chứng từ vẫn yêu cầu quyền nguồn độc lập; không cấp quyền sửa nguồn.",
   })
   @ApiOkResponse({ schema: object({ ...summary, event }) })
-  detail(
-    @Param() params: CashFlowEventParamsDto,
-    @Query() query: CashFlowQueryDto,
-  ) {
+  detail(@Param() params: CashFlowEventParamsDto, @Query() query: CashFlowQueryDto) {
     return this.reports.detail(params.eventType, params.id, query);
   }
 }

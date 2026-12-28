@@ -17,11 +17,7 @@ export function AuthChecking() {
   const auth = useAuth();
   return (
     <section className="auth-card" aria-live="polite" aria-busy={!auth.error}>
-      <h2>
-        {auth.error
-          ? "Chưa thể khôi phục phiên"
-          : "Đang kiểm tra phiên đăng nhập…"}
-      </h2>
+      <h2>{auth.error ? "Chưa thể khôi phục phiên" : "Đang kiểm tra phiên đăng nhập…"}</h2>
       {auth.error && (
         <>
           <p role="alert">{auth.error}</p>
@@ -51,11 +47,7 @@ export function LogoutButton({ className }: { className?: string }) {
   const logout = useLogoutAction();
   if (auth.status !== "authenticated") return null;
   return (
-    <button
-      type="button"
-      className={className ?? "logout-button"}
-      onClick={() => void logout()}
-    >
+    <button type="button" className={className ?? "logout-button"} onClick={() => void logout()}>
       <Icon name="logout" label="Đăng xuất" showLabel />
     </button>
   );
@@ -100,21 +92,11 @@ export function ProtectedRoute({ role }: { role: RoleCode }) {
   const location = useLocation();
   if (auth.status === "checking") return <AuthChecking />;
   if (auth.status === "loggingOut") return <LogoutPending />;
-  const returnTo = encodeURIComponent(
-    location.pathname + location.search + location.hash,
-  );
+  const returnTo = encodeURIComponent(location.pathname + location.search + location.hash);
   // US-42-TC11: phiên hết hiệu lực giữa chừng → báo lý do và vẫn quay lại đúng trang sau khi đăng nhập.
-  if (!auth.user && auth.loginReason === SESSION_EXPIRED)
-    return (
-      <Navigate
-        to={`/login?reason=${SESSION_EXPIRED}&returnTo=${returnTo}`}
-        replace
-      />
-    );
-  if (!auth.user && auth.loginReason)
-    return <Navigate to={`/login?reason=${auth.loginReason}`} replace />;
-  if (!auth.user)
-    return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
+  if (!auth.user && auth.loginReason === SESSION_EXPIRED) return <Navigate to={`/login?reason=${SESSION_EXPIRED}&returnTo=${returnTo}`} replace />;
+  if (!auth.user && auth.loginReason) return <Navigate to={`/login?reason=${auth.loginReason}`} replace />;
+  if (!auth.user) return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
   if (auth.user.roleCode !== role) return <AccessDenied />;
   return (
     <>
@@ -162,10 +144,7 @@ export function RoleShell({ role }: { role: RoleCode }) {
         <p className="sr-only" role="status">
           Đăng nhập thành công.
         </p>
-        <TrainerDashboard
-          key={user.id}
-          name={user.fullName.trim().split(/\s+/).slice(-2).join(" ")}
-        />
+        <TrainerDashboard key={user.id} name={user.fullName.trim().split(/\s+/).slice(-2).join(" ")} />
       </>
     );
   // Đăng nhập xong vào thẳng trang chủ; phía trên chỉ có một dòng chào. Các chức năng nằm ở menu bên trái (AppLayout).
@@ -193,10 +172,7 @@ export function AccountInfoPage({ role }: { role: RoleCode }) {
     .join("")
     .toUpperCase();
   return (
-    <section
-      className="gm-panel gm-account-profile"
-      aria-label="Thông tin tài khoản"
-    >
+    <section className="gm-panel gm-account-profile" aria-label="Thông tin tài khoản">
       <header>
         <span className="gm-avatar" aria-hidden="true">
           {initials}

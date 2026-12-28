@@ -22,53 +22,23 @@ import type { AuthSnapshot, AuthUser } from "../auth/auth.types";
 import { PtBookingsPage } from "./PtBookingsPage";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const member: AuthUser = {
-  id: "a".repeat(24),
-  fullName: "Hội viên A",
-  phone: "+84901234567",
-  roleCode: "MEMBER",
-};
+const member: AuthUser = { id: "a".repeat(24), fullName: "Hội viên A", phone: "+84901234567", roleCode: "MEMBER" };
 const asOf = "2026-11-20T03:05:00.000Z";
 const DAY = "2026-11-25";
 const MEMBERSHIP_ID = "b".repeat(24);
 const SHIFT_ID = "c".repeat(24);
-const trainerA = {
-  id: "1".repeat(24),
-  displayName: "PT Trần Văn Bình",
-  specialty: "Thể hình",
-};
-const trainerB = {
-  id: "2".repeat(24),
-  displayName: "PT Lê Thị Cúc",
-  specialty: "Yoga",
-};
+const trainerA = { id: "1".repeat(24), displayName: "PT Trần Văn Bình", specialty: "Thể hình" };
+const trainerB = { id: "2".repeat(24), displayName: "PT Lê Thị Cúc", specialty: "Yoga" };
 // 08:00–09:00 và 09:00–10:00 ngày 25/11/2026 giờ VN.
 const SLOT_8 = "2026-11-25T01:00:00.000Z";
 const SLOT_9 = "2026-11-25T02:00:00.000Z";
 
-type Membership = Record<string, unknown> & {
-  id: string;
-  sessionsAvailable: number;
-};
-type Slot = {
-  shiftId: string;
-  startAt: string;
-  endAt: string;
-  location: string;
-  bookable: boolean;
-  reason?: string;
-};
+type Membership = Record<string, unknown> & { id: string; sessionsAvailable: number };
+type Slot = { shiftId: string; startAt: string; endAt: string; location: string; bookable: boolean; reason?: string };
 type PostCall = { body: Record<string, unknown>; key: string | null };
 
-const plus1h = (startAt: string) =>
-  new Date(Date.parse(startAt) + 3600000).toISOString();
-const slot = (startAt: string): Slot => ({
-  shiftId: SHIFT_ID,
-  startAt,
-  endAt: plus1h(startAt),
-  location: "Phòng PT 2",
-  bookable: true,
-});
+const plus1h = (startAt: string) => new Date(Date.parse(startAt) + 3600000).toISOString();
+const slot = (startAt: string): Slot => ({ shiftId: SHIFT_ID, startAt, endAt: plus1h(startAt), location: "Phòng PT 2", bookable: true });
 const ptMembership = (available: number): Membership => ({
   id: MEMBERSHIP_ID,
   planName: "PT 10 buổi",
@@ -91,35 +61,21 @@ let posts: PostCall[];
 let onPost: (call: PostCall) => Promise<unknown>;
 let requestSpy: ReturnType<typeof vi.fn>;
 
-const page = <T,>(items: T[]) => ({
-  items,
-  page: 1,
-  limit: 20,
-  total: items.length,
-  totalPages: items.length ? 1 : 0,
-  asOf,
-});
+const page = <T,>(items: T[]) => ({ items, page: 1, limit: 20, total: items.length, totalPages: items.length ? 1 : 0, asOf });
 
 function headerOf(init: RequestInit, name: string): string | null {
   return new Headers(init.headers).get(name);
 }
 
-async function fakeServer(
-  path: string,
-  init: RequestInit = {},
-): Promise<unknown> {
+async function fakeServer(path: string, init: RequestInit = {}): Promise<unknown> {
   const [route, queryString] = path.split("?");
   const params = new URLSearchParams(queryString ?? "");
   if (init.method === "POST" && route === "/me/pt-bookings") {
-    const call = {
-      body: JSON.parse(String(init.body)) as Record<string, unknown>,
-      key: headerOf(init, "Idempotency-Key"),
-    };
+    const call = { body: JSON.parse(String(init.body)) as Record<string, unknown>, key: headerOf(init, "Idempotency-Key") };
     posts.push(call);
     return onPost(call);
   }
-  if (init.method && init.method !== "GET")
-    throw new Error(`Không có trong spec: ${init.method} ${path}`);
+  if (init.method && init.method !== "GET") throw new Error(`Không có trong spec: ${init.method} ${path}`);
   if (route === "/me/pt-bookings") return { memberLinked: true, ...page([]) };
   if (route === "/me/pt-trainers") return page([trainerA, trainerB]);
   const match = /^\/me\/pt-trainers\/([^/]+)\/availability$/.exec(route);
@@ -128,14 +84,11 @@ async function fakeServer(
     // Lọc theo query như server thật (US-17): kind, storedStatus, timeState.
     const matches =
       (!params.get("kind") || membership.kind === params.get("kind")) &&
-      (!params.get("storedStatus") ||
-        membership.storedStatus === params.get("storedStatus")) &&
-      (!params.get("timeState") ||
-        membership.timeState === params.get("timeState"));
+      (!params.get("storedStatus") || membership.storedStatus === params.get("storedStatus")) &&
+      (!params.get("timeState") || membership.timeState === params.get("timeState"));
     return { memberLinked: true, ...page(matches ? [membership] : []) };
   }
-  if (route.startsWith("/me/notifications"))
-    return { items: [], unreadCount: 0, asOf };
+  if (route.startsWith("/me/notifications")) return { items: [], unreadCount: 0, asOf };
   throw new Error(`Đường dẫn không có trong spec: ${path}`);
 }
 
@@ -152,8 +105,7 @@ const created = (call: PostCall) => ({
   version: 0,
   notificationState: "STORED",
 });
-const conflict = (code: string) =>
-  new ApiError("Xung đột", 409, "req-1", undefined, undefined, code);
+const conflict = (code: string) => new ApiError("Xung đột", 409, "req-1", undefined, undefined, code);
 
 beforeEach(() => {
   snapshot = { status: "authenticated", user: member };
@@ -186,17 +138,11 @@ const renderPage = () =>
   );
 const getCalls = (prefix: string) =>
   requestSpy.mock.calls
-    .filter(
-      (call) =>
-        !(call[1] as RequestInit | undefined)?.method ||
-        (call[1] as RequestInit).method === "GET",
-    )
+    .filter((call) => !(call[1] as RequestInit | undefined)?.method || (call[1] as RequestInit).method === "GET")
     .map((call) => String(call[0]))
     .filter((path) => path.startsWith(prefix));
-const slotButton = (from: string, to: string) =>
-  screen.findByRole("button", { name: new RegExp(`${from}\\s*[–-]\\s*${to}`) });
-const confirmRegion = () =>
-  screen.findByRole("region", { name: "Xác nhận đặt lịch" });
+const slotButton = (from: string, to: string) => screen.findByRole("button", { name: new RegExp(`${from}\\s*[–-]\\s*${to}`) });
+const confirmRegion = () => screen.findByRole("region", { name: "Xác nhận đặt lịch" });
 
 // Chọn PT, ngày, gói trong vùng "Đặt lịch PT" (giống test US-27 bước 3).
 async function choose(trainerName = trainerA.displayName) {
@@ -204,9 +150,7 @@ async function choose(trainerName = trainerA.displayName) {
   const trainerSelect = await within(panel).findByLabelText("Chọn PT");
   await within(trainerSelect).findByRole("option", { name: trainerName });
   await userEvent.selectOptions(trainerSelect, trainerName);
-  fireEvent.change(within(panel).getByLabelText("Ngày"), {
-    target: { value: DAY },
-  });
+  fireEvent.change(within(panel).getByLabelText("Ngày"), { target: { value: DAY } });
   const planSelect = within(panel).getByLabelText("Gói PT");
   await within(planSelect).findByRole("option", { name: "PT 10 buổi" });
   await userEvent.selectOptions(planSelect, "PT 10 buổi");
@@ -226,9 +170,7 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
 
   it("US-28-TC01: bấm slot mở bảng xác nhận có PT, ngày, giờ VN, địa điểm, gói và số buổi còn đặt được (số server)", async () => {
     const dialog = await openConfirm();
-    expect(
-      within(dialog).getByText(new RegExp(trainerA.displayName)),
-    ).toBeDefined();
+    expect(within(dialog).getByText(new RegExp(trainerA.displayName))).toBeDefined();
     expect(within(dialog).getByText(/25\/11\/2026/)).toBeDefined();
     expect(within(dialog).getByText(/08:00\s*[–-]\s*09:00/)).toBeDefined();
     expect(within(dialog).getByText(/Phòng PT 2/)).toBeDefined();
@@ -240,11 +182,7 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
   it('US-28-TC01: "Đóng" bảng xác nhận thì không gửi yêu cầu đặt nào', async () => {
     const dialog = await openConfirm();
     await userEvent.click(within(dialog).getByRole("button", { name: "Đóng" }));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("region", { name: "Xác nhận đặt lịch" }),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Xác nhận đặt lịch" })).toBeNull());
     expect(posts).toHaveLength(0);
   });
 
@@ -252,17 +190,10 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
 
   it('US-28-TC01: "Xác nhận đặt" gửi POST /me/pt-bookings chỉ với membershipId, trainerId, shiftId, startAt và Idempotency-Key UUID', async () => {
     const dialog = await openConfirm();
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Xác nhận đặt" }),
-    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đặt" }));
     await waitFor(() => expect(posts).toHaveLength(1));
 
-    expect(posts[0].body).toEqual({
-      membershipId: MEMBERSHIP_ID,
-      trainerId: trainerA.id,
-      shiftId: SHIFT_ID,
-      startAt: SLOT_8,
-    });
+    expect(posts[0].body).toEqual({ membershipId: MEMBERSHIP_ID, trainerId: trainerA.id, shiftId: SHIFT_ID, startAt: SLOT_8 });
     expect(posts[0].key).toMatch(UUID);
   });
 
@@ -273,33 +204,17 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
       memberships: getCalls("/me/memberships").length,
       slots: getCalls(`/me/pt-trainers/${trainerA.id}/availability`).length,
     };
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Xác nhận đặt" }),
-    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đặt" }));
 
-    expect((await screen.findByRole("status")).textContent).toMatch(
-      /Đã đặt lịch/,
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("region", { name: "Xác nhận đặt lịch" }),
-      ).toBeNull(),
-    );
+    expect((await screen.findByRole("status")).textContent).toMatch(/Đã đặt lịch/);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Xác nhận đặt lịch" })).toBeNull());
     await waitFor(() => {
-      expect(getCalls("/me/pt-bookings").length).toBeGreaterThan(
-        before.bookings,
-      );
-      expect(getCalls("/me/memberships").length).toBeGreaterThan(
-        before.memberships,
-      );
-      expect(
-        getCalls(`/me/pt-trainers/${trainerA.id}/availability`).length,
-      ).toBeGreaterThan(before.slots);
+      expect(getCalls("/me/pt-bookings").length).toBeGreaterThan(before.bookings);
+      expect(getCalls("/me/memberships").length).toBeGreaterThan(before.memberships);
+      expect(getCalls(`/me/pt-trainers/${trainerA.id}/availability`).length).toBeGreaterThan(before.slots);
     });
     const panel = screen.getByRole("region", { name: "Đặt lịch PT" });
-    expect(
-      await within(panel).findByText(/Còn đặt được: 6 buổi/),
-    ).toBeDefined();
+    expect(await within(panel).findByText(/Còn đặt được: 6 buổi/)).toBeDefined();
   });
 
   // ---------- TC10: giữ key khi pending / mất phản hồi ----------
@@ -319,93 +234,47 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
     await waitFor(() => expect(posts).toHaveLength(1));
     // Không giảm quota hiển thị trước khi server commit.
     expect(screen.queryByText(/Còn đặt được: 6 buổi/)).toBeNull();
-    expect(screen.getAllByText(/Còn đặt được: 7 buổi/).length).toBeGreaterThan(
-      0,
-    );
+    expect(screen.getAllByText(/Còn đặt được: 7 buổi/).length).toBeGreaterThan(0);
     finish(undefined);
-    expect((await screen.findByRole("status")).textContent).toMatch(
-      /Đã đặt lịch/,
-    );
+    expect((await screen.findByRole("status")).textContent).toMatch(/Đã đặt lịch/);
     expect(posts).toHaveLength(1);
   });
 
   it.each([
     ["mất kết nối", () => new ApiError("Không kết nối được máy chủ")],
-    [
-      "503 OPERATION_OUTCOME_UNKNOWN",
-      () =>
-        new ApiError(
-          "Chưa xác định được kết quả",
-          503,
-          "req-9",
-          undefined,
-          undefined,
-          "OPERATION_OUTCOME_UNKNOWN",
-        ),
-    ],
-    [
-      "503 DB lỗi",
-      () =>
-        new ApiError(
-          "Dịch vụ tạm thời không khả dụng",
-          503,
-          "req-8",
-          undefined,
-          undefined,
-          "SERVICE_UNAVAILABLE",
-        ),
-    ],
-  ])(
-    "US-28-TC10: %s → báo lỗi, giữ bảng xác nhận, không tự gửi lại; bấm lại dùng đúng key cũ",
-    async (_label, makeError) => {
-      const error = makeError();
-      let failed = false;
-      onPost = async (call) => {
-        if (!failed) {
-          failed = true;
-          throw error;
-        }
-        membership = ptMembership(6);
-        return created(call);
-      };
-      const dialog = await openConfirm();
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Xác nhận đặt" }),
-      );
+    ["503 OPERATION_OUTCOME_UNKNOWN", () => new ApiError("Chưa xác định được kết quả", 503, "req-9", undefined, undefined, "OPERATION_OUTCOME_UNKNOWN")],
+    ["503 DB lỗi", () => new ApiError("Dịch vụ tạm thời không khả dụng", 503, "req-8", undefined, undefined, "SERVICE_UNAVAILABLE")],
+  ])("US-28-TC10: %s → báo lỗi, giữ bảng xác nhận, không tự gửi lại; bấm lại dùng đúng key cũ", async (_label, makeError) => {
+    const error = makeError();
+    let failed = false;
+    onPost = async (call) => {
+      if (!failed) {
+        failed = true;
+        throw error;
+      }
+      membership = ptMembership(6);
+      return created(call);
+    };
+    const dialog = await openConfirm();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đặt" }));
 
-      expect(await screen.findByRole("alert")).toBeDefined();
-      expect(
-        screen.getByRole("region", { name: "Xác nhận đặt lịch" }),
-      ).toBeDefined();
-      expect(screen.queryByText(/Còn đặt được: 6 buổi/)).toBeNull();
-      // Không tự gửi lại.
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(posts).toHaveLength(1);
+    expect(await screen.findByRole("alert")).toBeDefined();
+    expect(screen.getByRole("region", { name: "Xác nhận đặt lịch" })).toBeDefined();
+    expect(screen.queryByText(/Còn đặt được: 6 buổi/)).toBeNull();
+    // Không tự gửi lại.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(posts).toHaveLength(1);
 
-      await userEvent.click(
-        within(await confirmRegion()).getByRole("button", {
-          name: "Xác nhận đặt",
-        }),
-      );
-      await waitFor(() => expect(posts).toHaveLength(2));
-      expect(posts[1].key).toBe(posts[0].key);
-      expect(posts[1].body).toEqual(posts[0].body);
-      expect((await screen.findByRole("status")).textContent).toMatch(
-        /Đã đặt lịch/,
-      );
-    },
-  );
+    await userEvent.click(within(await confirmRegion()).getByRole("button", { name: "Xác nhận đặt" }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1].key).toBe(posts[0].key);
+    expect(posts[1].body).toEqual(posts[0].body);
+    expect((await screen.findByRole("status")).textContent).toMatch(/Đã đặt lịch/);
+  });
 
   // ---------- TC05–TC07: conflict tải lại và yêu cầu chọn lại ----------
 
-  it.each([
-    "SLOT_UNAVAILABLE",
-    "MEMBER_TIME_CONFLICT",
-    "QUOTA_EXHAUSTED",
-    "SHIFT_UNAVAILABLE",
-    "TRAINER_UNAVAILABLE",
-    "MEMBERSHIP_NOT_ELIGIBLE",
-  ])(
+  it.each(["SLOT_UNAVAILABLE", "MEMBER_TIME_CONFLICT", "QUOTA_EXHAUSTED", "SHIFT_UNAVAILABLE", "TRAINER_UNAVAILABLE", "MEMBERSHIP_NOT_ELIGIBLE"])(
     'US-28-TC05: 409 %s → báo "chọn lại", đóng bảng xác nhận, tải lại giờ trống và gói; không tự gửi slot khác, giữ PT đang chọn',
     async (code) => {
       onPost = async () => {
@@ -415,40 +284,19 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
         throw conflict(code);
       };
       const dialog = await openConfirm();
-      const before = {
-        memberships: getCalls("/me/memberships").length,
-        slots: getCalls(`/me/pt-trainers/${trainerA.id}/availability`).length,
-      };
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Xác nhận đặt" }),
-      );
+      const before = { memberships: getCalls("/me/memberships").length, slots: getCalls(`/me/pt-trainers/${trainerA.id}/availability`).length };
+      await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đặt" }));
 
-      expect((await screen.findByRole("alert")).textContent).toMatch(
-        /chọn lại/i,
-      );
-      await waitFor(() =>
-        expect(
-          screen.queryByRole("region", { name: "Xác nhận đặt lịch" }),
-        ).toBeNull(),
-      );
+      expect((await screen.findByRole("alert")).textContent).toMatch(/chọn lại/i);
+      await waitFor(() => expect(screen.queryByRole("region", { name: "Xác nhận đặt lịch" })).toBeNull());
       await waitFor(() => {
-        expect(getCalls("/me/memberships").length).toBeGreaterThan(
-          before.memberships,
-        );
-        expect(
-          getCalls(`/me/pt-trainers/${trainerA.id}/availability`).length,
-        ).toBeGreaterThan(before.slots);
+        expect(getCalls("/me/memberships").length).toBeGreaterThan(before.memberships);
+        expect(getCalls(`/me/pt-trainers/${trainerA.id}/availability`).length).toBeGreaterThan(before.slots);
       });
       const panel = screen.getByRole("region", { name: "Đặt lịch PT" });
-      expect(
-        await within(panel).findByText(/Còn đặt được: 5 buổi/),
-      ).toBeDefined();
-      expect(
-        within(panel).queryByRole("button", { name: /08:00\s*[–-]\s*09:00/ }),
-      ).toBeNull();
-      expect(
-        (within(panel).getByLabelText("Chọn PT") as HTMLSelectElement).value,
-      ).toBe(trainerA.id);
+      expect(await within(panel).findByText(/Còn đặt được: 5 buổi/)).toBeDefined();
+      expect(within(panel).queryByRole("button", { name: /08:00\s*[–-]\s*09:00/ })).toBeNull();
+      expect((within(panel).getByLabelText("Chọn PT") as HTMLSelectElement).value).toBe(trainerA.id);
       expect(posts).toHaveLength(1);
     },
   );
@@ -464,17 +312,11 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
       return created(call);
     };
     const dialog = await openConfirm();
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Xác nhận đặt" }),
-    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đặt" }));
     await screen.findByRole("alert");
 
     await userEvent.click(await slotButton("09:00", "10:00"));
-    await userEvent.click(
-      within(await confirmRegion()).getByRole("button", {
-        name: "Xác nhận đặt",
-      }),
-    );
+    await userEvent.click(within(await confirmRegion()).getByRole("button", { name: "Xác nhận đặt" }));
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts[1].body.startAt).toBe(SLOT_9);
     expect(posts[1].key).toMatch(UUID);
@@ -483,17 +325,11 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
 
   it("US-28-TC01: đặt thành công rồi đặt slot khác là ý định mới → dùng key mới", async () => {
     const dialog = await openConfirm();
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Xác nhận đặt" }),
-    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đặt" }));
     await screen.findByRole("status");
 
     await userEvent.click(await slotButton("09:00", "10:00"));
-    await userEvent.click(
-      within(await confirmRegion()).getByRole("button", {
-        name: "Xác nhận đặt",
-      }),
-    );
+    await userEvent.click(within(await confirmRegion()).getByRole("button", { name: "Xác nhận đặt" }));
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts[1].key).not.toBe(posts[0].key);
   });
@@ -501,27 +337,13 @@ describe("US-28 bước 4: Member đặt slot PT trên trang /member/pt-bookings
   // EN-04: giờ đang chọn được tô rõ, câu kết quả không còn khi chuyển sang PT khác.
   it('EN-04: giờ đang chọn có aria-pressed; đổi PT thì bỏ câu "Đã đặt lịch"', async () => {
     const dialog = await openConfirm();
-    expect(
-      (await slotButton("08:00", "09:00")).getAttribute("aria-pressed"),
-    ).toBe("true");
-    expect(
-      (await slotButton("09:00", "10:00")).getAttribute("aria-pressed"),
-    ).toBe("false");
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Xác nhận đặt" }),
-    );
+    expect((await slotButton("08:00", "09:00")).getAttribute("aria-pressed")).toBe("true");
+    expect((await slotButton("09:00", "10:00")).getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đặt" }));
     expect(await screen.findByText(/Đã đặt lịch/)).toBeDefined();
-    await waitFor(() =>
-      expect(screen.getByLabelText("Chọn PT")).toHaveProperty(
-        "disabled",
-        false,
-      ),
-    );
+    await waitFor(() => expect(screen.getByLabelText("Chọn PT")).toHaveProperty("disabled", false));
 
-    await userEvent.selectOptions(
-      screen.getByLabelText("Chọn PT"),
-      trainerB.displayName,
-    );
+    await userEvent.selectOptions(screen.getByLabelText("Chọn PT"), trainerB.displayName);
 
     await waitFor(() => expect(screen.queryByText(/Đã đặt lịch/)).toBeNull());
   });

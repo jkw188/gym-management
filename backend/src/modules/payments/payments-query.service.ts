@@ -18,45 +18,24 @@ export class PaymentsQueryService {
 
   // Danh sách giao dịch theo loại, trạng thái, hội viên, mã.
   async list(query: TransactionQueryDto) {
-    const filter: Record<string, unknown> = {
-      kind: query.kind ?? { $in: ["GYM", "PT", "RETAIL"] },
-    };
+    const filter: Record<string, unknown> = { kind: query.kind ?? { $in: ["GYM", "PT", "RETAIL"] } };
     if (query.status) filter.status = query.status;
     if (query.memberId) {
       filter.member_id = parseTransactionId(query.memberId);
-      if (!(await this.repository.member(filter.member_id as Types.ObjectId)))
-        throw notFound("hội viên");
+      if (!(await this.repository.member(filter.member_id as Types.ObjectId))) throw notFound("hội viên");
     }
     // Literal code search only. Escape every regex metacharacter rather than executing client regex.
-    if (query.q)
-      filter.code = { $regex: query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") };
-    const from = query.createdFrom
-      ? assertBusinessDate(query.createdFrom)
-      : undefined;
-    const to = query.createdTo
-      ? assertBusinessDate(query.createdTo)
-      : undefined;
-    if (from && to && from > to)
-      throw new ApplicationError(
-        400,
-        "VALIDATION_ERROR",
-        "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc",
-      );
+    if (query.q) filter.code = { $regex: query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") };
+    const from = query.createdFrom ? assertBusinessDate(query.createdFrom) : undefined;
+    const to = query.createdTo ? assertBusinessDate(query.createdTo) : undefined;
+    if (from && to && from > to) throw new ApplicationError(400, "VALIDATION_ERROR", "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
     if (from || to)
       filter.created_at = {
         ...(from ? { $gte: new Date(`${from}T00:00:00+07:00`) } : {}),
-        ...(to
-          ? { $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`) }
-          : {}),
+        ...(to ? { $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`) } : {}),
       };
-    const { rows, total } = await this.repository.page(
-      filter,
-      query.page,
-      query.limit,
-    );
-    const members = await this.repository.memberRows(
-      rows.flatMap((row) => (row.member_id ? [row.member_id] : [])),
-    );
+    const { rows, total } = await this.repository.page(filter, query.page, query.limit);
+    const members = await this.repository.memberRows(rows.flatMap((row) => (row.member_id ? [row.member_id] : [])));
     return {
       items: rows.map((row) => ({
         ...transactionDto(
@@ -76,9 +55,7 @@ export class PaymentsQueryService {
   async detail(id: string) {
     const asOf = this.clock.now();
     const transaction = await this.requireTransaction(id);
-    const member = transaction.member_id
-      ? await this.repository.member(transaction.member_id)
-      : null;
+    const member = transaction.member_id ? await this.repository.member(transaction.member_id) : null;
     if (!member && transaction.kind !== "RETAIL") throw notFound("hội viên");
     const sale = await this.repository.sale(transaction._id);
     const payments = await this.repository.paymentRows(transaction._id);
@@ -150,14 +127,7 @@ function transactionDto(row: Transaction, member?: Member | null) {
     amountDue: fromVndDecimal(row.amount_due),
     status: row.status,
     memberId: row.member_id?.toHexString(),
-    member: member
-      ? {
-          id: member._id.toHexString(),
-          memberCode: member.member_code,
-          fullName: member.full_name,
-          phone: member.phone,
-        }
-      : null,
+    member: member ? { id: member._id.toHexString(), memberCode: member.member_code, fullName: member.full_name, phone: member.phone } : null,
     version: row.version ?? 0,
     createdAt: row.created_at.toISOString(),
     settledAt: row.settled_at?.toISOString(),
@@ -168,12 +138,7 @@ function transactionDto(row: Transaction, member?: Member | null) {
 
 // Kiểm tra mã đúng 24 ký tự hex rồi đổi thành ObjectId.
 export function parseTransactionId(id: string) {
-  if (!/^[a-f0-9]{24}$/i.test(id))
-    throw new ApplicationError(
-      400,
-      "INVALID_ID",
-      "ID phải là ObjectId 24 ký tự hex",
-    );
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw new ApplicationError(400, "INVALID_ID", "ID phải là ObjectId 24 ký tự hex");
   return new Types.ObjectId(id);
 }
 function notFound(entity: string) {

@@ -28,31 +28,15 @@ export class OperationRequestsRepository implements OnModuleInit {
 
   // Dev/test tự tạo index; production chỉ kiểm tra index đã có (giống các repository khác).
   async onModuleInit(): Promise<void> {
-    if (this.config.get("nodeEnv") !== "production")
-      await this.requests.createIndexes();
-    const expected = FINANCIAL_INDEXES.find(
-      (item) => item.collection === "operation_requests",
-    )!.index;
-    if (
-      !(await hasFinancialIndex(
-        this.requests.db,
-        "operation_requests",
-        expected,
-      ))
-    ) {
-      throw new Error(
-        "DATABASE_INDEXES_REQUIRED: operation_requests must have a full unique index and no TTL; run npm run ensure-indexes",
-      );
+    if (this.config.get("nodeEnv") !== "production") await this.requests.createIndexes();
+    const expected = FINANCIAL_INDEXES.find((item) => item.collection === "operation_requests")!.index;
+    if (!(await hasFinancialIndex(this.requests.db, "operation_requests", expected))) {
+      throw new Error("DATABASE_INDEXES_REQUIRED: operation_requests must have a full unique index and no TTL; run npm run ensure-indexes");
     }
   }
 
   // Không truyền session thì đọc dữ liệu đã commit (API lookup).
-  findByKey(
-    actorId: Types.ObjectId,
-    operation: Operation,
-    clientKey: string,
-    session?: ClientSession,
-  ) {
+  findByKey(actorId: Types.ObjectId, operation: Operation, clientKey: string, session?: ClientSession) {
     return this.requests
       .findOne({ actor_id: actorId, operation, client_key: clientKey })
       .session(session ?? null)
@@ -63,35 +47,19 @@ export class OperationRequestsRepository implements OnModuleInit {
 
   // Kiểm tra đơn hàng có thuộc tài khoản này không, trước khi cho xem kết quả lệnh.
   async ownsOrder(accountId: string, orderId: unknown): Promise<boolean> {
-    if (
-      !(orderId instanceof Types.ObjectId) &&
-      !(typeof orderId === "string" && /^[a-f\d]{24}$/i.test(orderId))
-    )
-      return false;
-    const member = await this.requests.db
-      .collection("members")
-      .findOne(
-        { account_id: new Types.ObjectId(accountId) },
-        { projection: { _id: 1 } },
-      );
+    // Mã đơn sai dạng thì chắc chắn không phải của họ.
+    if (!(orderId instanceof Types.ObjectId) && !(typeof orderId === "string" && /^[a-f\d]{24}$/i.test(orderId))) return false;
+    // Tìm hồ sơ hội viên của tài khoản, rồi tìm đơn có đúng mã và đúng hội viên đó.
+    const member = await this.requests.db.collection("members").findOne({ account_id: new Types.ObjectId(accountId) }, { projection: { _id: 1 } });
     return Boolean(
       member &&
-      (await this.requests.db
-        .collection("orders")
-        .findOne(
-          { _id: new Types.ObjectId(String(orderId)), member_id: member._id },
-          { projection: { _id: 1 } },
-        )),
+      (await this.requests.db.collection("orders").findOne({ _id: new Types.ObjectId(String(orderId)), member_id: member._id }, { projection: { _id: 1 } })),
     );
   }
 
   // EN-02-D01: chỉ insert trong transaction của lệnh, nên lệnh lỗi rollback thì cũng không còn record.
-  async insert(
-    record: NewOperationRequest,
-    session: ClientSession,
-  ): Promise<void> {
-    if (!session.inTransaction())
-      throw new Error("OPERATION_REQUEST_TRANSACTION_REQUIRED");
+  async insert(record: NewOperationRequest, session: ClientSession): Promise<void> {
+    if (!session.inTransaction()) throw new Error("OPERATION_REQUEST_TRANSACTION_REQUIRED");
     await this.requests.create(
       [
         {

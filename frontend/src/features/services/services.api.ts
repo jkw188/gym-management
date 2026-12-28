@@ -34,6 +34,7 @@ export interface ServicesQuery {
 }
 
 export const servicesApi = {
+  // Danh sách gói đang bán; chỉ gửi điều kiện có chọn.
   list(query: ServicesQuery) {
     // US-13-TC01: chỉ gửi tham số có giá trị, vì backend trả 400 cho "kind=" hay "minPrice=" rỗng.
     const params = new URLSearchParams();
@@ -44,10 +45,9 @@ export const servicesApi = {
     if (query.page > 1) params.set("page", String(query.page));
     if (query.limit !== undefined) params.set("limit", String(query.limit));
     const text = params.toString();
-    return apiGet<PublicPlanPage>(
-      text ? `/catalog/plans?${text}` : "/catalog/plans",
-    );
+    return apiGet<PublicPlanPage>(text ? `/catalog/plans?${text}` : "/catalog/plans");
   },
+  // Chi tiết một gói.
   detail(id: string) {
     return apiGet<PublicPlan>(`/catalog/plans/${encodeURIComponent(id)}`);
   },

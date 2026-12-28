@@ -23,7 +23,5 @@ export class RateLimitedError extends ApplicationError {
 }
 
 export function invalidField(field: string, message: string): never {
-  throw new ApplicationError(400, "VALIDATION_ERROR", "Dữ liệu không hợp lệ", [
-    { field, message },
-  ]);
+  throw new ApplicationError(400, "VALIDATION_ERROR", "Dữ liệu không hợp lệ", [{ field, message }]);
 }
