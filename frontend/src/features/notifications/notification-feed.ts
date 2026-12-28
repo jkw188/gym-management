@@ -1,9 +1,9 @@
 // Tầng giao diện – dữ liệu realtime (EN-03 bước 3, EN-03-F07): mở socket /notifications sau khi đăng nhập,
 // đồng bộ REST từ cursor cuối mỗi lần kết nối, gộp thông báo theo id và ack; logout/đổi account thì xóa sạch.
-import { io, type Socket } from 'socket.io-client';
-import { ApiError, apiClient, type ApiClient } from '../../api/client';
-import { fetchSync } from './notifications.api';
-import type { NotificationItem } from './notifications.types';
+import { io, type Socket } from "socket.io-client";
+import { ApiError, apiClient, type ApiClient } from "../../api/client";
+import { fetchSync } from "./notifications.api";
+import type { NotificationItem } from "./notifications.types";
 
 // Backoff khi phải refresh rồi kết nối lại: 1s, 2s, 4s… tối đa 30s (EN-03-F07).
 const RETRY_BASE_MS = 1000;
@@ -41,13 +41,15 @@ export class NotificationFeed {
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   // US-48: bốn vai trò nhận qua socket/sync; đổi account hoặc logout thì đóng socket cũ.
   private onAuthChange(): void {
     const snapshot = this.client.getSnapshot();
-    const user = snapshot.status === 'authenticated' ? snapshot.user : null;
+    const user = snapshot.status === "authenticated" ? snapshot.user : null;
     const nextAccountId = user?.id ?? null;
     if (nextAccountId !== this.accountId) this.switchAccount(nextAccountId);
   }
@@ -72,32 +74,34 @@ export class NotificationFeed {
   private openSocket(accountId: string): void {
     const origin = new URL(this.client.getBaseUrl()).origin;
     const socket = io(`${origin}/notifications`, {
-      transports: ['websocket'],
+      transports: ["websocket"],
       // EN-03-TC14: token gửi trong auth của handshake, lấy từ bộ nhớ mỗi lần (kết nối lại dùng token mới nhất).
-      auth: callback => callback({ accessToken: this.client.getAccessToken() }),
+      auth: (callback) =>
+        callback({ accessToken: this.client.getAccessToken() }),
       // Kết nối lại có backoff: chờ từ 1 giây, tăng dần tới tối đa 30 giây.
       reconnectionDelay: 1000,
       reconnectionDelayMax: 30000,
     });
     // EN-03-TC07: mỗi lần kết nối (cả kết nối lại) thì sync từ cursor cuối để lấy thông báo đã lỡ.
-    socket.on('connect', () => {
+    socket.on("connect", () => {
       this.retryAttempt = 0;
       void this.syncMissed(accountId);
     });
     // Handshake bị server từ chối (vd. access token hết hạn sau khi mất mạng): socket.active = false nghĩa là
     // Socket.IO KHÔNG tự thử lại, nên feed tự refresh HTTP rồi kết nối lại (EN-03-F06). Lỗi mạng thì Socket.IO tự thử.
-    socket.on('connect_error', () => {
+    socket.on("connect_error", () => {
       if (!socket.active) this.scheduleReconnect(socket, accountId);
     });
-    socket.on('notification.created', (payload: NotificationItem) => {
+    socket.on("notification.created", (payload: NotificationItem) => {
       if (this.accountId !== accountId) return;
       this.merge([payload]);
       // EN-03-TC13: báo server đã nhận (delivered_at); KHÔNG đánh dấu đã đọc (EN-03-TC15).
-      socket.emit('notification.ack', { notificationId: payload.id });
+      socket.emit("notification.ack", { notificationId: payload.id });
     });
     // Server chủ động ngắt (phiên hết hạn/bị thu hồi): refresh qua HTTP rồi kết nối lại bằng access token mới (EN-03-F06).
-    socket.on('disconnect', (reason: string) => {
-      if (reason === 'io server disconnect') void this.reconnectAfterRefresh(socket, accountId);
+    socket.on("disconnect", (reason: string) => {
+      if (reason === "io server disconnect")
+        void this.reconnectAfterRefresh(socket, accountId);
     });
     this.socket = socket;
   }
@@ -110,7 +114,10 @@ export class NotificationFeed {
   // Hẹn lần refresh + kết nối lại tiếp theo, chờ lâu dần (backoff); chỉ giữ một lịch hẹn.
   private scheduleReconnect(socket: Socket, accountId: string): void {
     if (this.retryTimer || !this.isCurrent(socket, accountId)) return;
-    const delay = Math.min(RETRY_BASE_MS * 2 ** this.retryAttempt, RETRY_MAX_MS);
+    const delay = Math.min(
+      RETRY_BASE_MS * 2 ** this.retryAttempt,
+      RETRY_MAX_MS,
+    );
     this.retryAttempt++;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
@@ -118,13 +125,17 @@ export class NotificationFeed {
     }, delay);
   }
 
-  private async reconnectAfterRefresh(socket: Socket, accountId: string): Promise<void> {
+  private async reconnectAfterRefresh(
+    socket: Socket,
+    accountId: string,
+  ): Promise<void> {
     if (!this.isCurrent(socket, accountId)) return;
     try {
       await this.client.refreshSession();
     } catch {
       // 401: ApiClient đã về anonymous, onAuthChange tự đóng feed. Lỗi khác (503, mạng): còn đăng nhập thì thử lại sau.
-      if (this.client.getSnapshot().status === 'authenticated') this.scheduleReconnect(socket, accountId);
+      if (this.client.getSnapshot().status === "authenticated")
+        this.scheduleReconnect(socket, accountId);
       return;
     }
     // Kết nối lại mà vẫn bị từ chối thì connect_error hẹn lần sau với thời gian chờ dài hơn.
@@ -145,7 +156,12 @@ export class NotificationFeed {
     } catch (error) {
       // 400: cursor không còn hợp lệ (vd. đổi secret ký cursor) → bỏ cursor, sync lại từ đầu; gộp theo id nên không nhân đôi.
       // Chỉ làm khi đang có cursor nên không lặp vô hạn.
-      if (error instanceof ApiError && error.status === 400 && this.cursor !== null && this.accountId === accountId) {
+      if (
+        error instanceof ApiError &&
+        error.status === 400 &&
+        this.cursor !== null &&
+        this.accountId === accountId
+      ) {
         this.cursor = null;
         await this.syncMissed(accountId);
       }
@@ -155,7 +171,8 @@ export class NotificationFeed {
 
   // EN-03-TC06, EN-03-TC14: gộp theo id nên emit lại hoặc sync trùng không nhân đôi thông báo.
   private merge(incoming: NotificationItem[]): void {
-    for (const item of incoming) this.items.set(item.id, { ...this.items.get(item.id), ...item });
+    for (const item of incoming)
+      this.items.set(item.id, { ...this.items.get(item.id), ...item });
     if (incoming.length > 0) this.publish();
   }
 

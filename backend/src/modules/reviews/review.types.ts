@@ -1,6 +1,6 @@
 // Tầng kiểu dữ liệu (US-65 bước 2): type dùng chung giữa service, repository và mapper của đánh giá buổi PT.
-import { Types } from 'mongoose';
-import { PtBookingStatus } from '../bookings/schemas/pt-booking.schema';
+import { Types } from "mongoose";
+import { PtBookingStatus } from "../bookings/schemas/pt-booking.schema";
 
 // Dữ liệu một đánh giá mới; service đã kiểm luật, repository chỉ ghi (US-65-F04).
 export interface NewTrainerReview {

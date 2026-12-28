@@ -15,15 +15,15 @@ Nguồn: `Requirement_US-12.docx`, phiên bản 1.0, 27/10/2026, được cung c
 
 ## API
 
-| Endpoint | Input / output |
-| --- | --- |
-| `GET /api/admin/plans` | page=1, limit=20 (tối đa 100), q?, kind?, status? → page PlanDto, gồm INACTIVE nếu không lọc |
-| `GET /api/admin/plans/:id` | PlanDto |
-| `POST /api/admin/plans` | code,name,kind,durationDays,sessionsQuota,price,benefits → 201 PlanDto |
-| `PATCH /api/admin/plans/:id` | version bắt buộc; name?,durationDays?,sessionsQuota?,price?,benefits?,status? → `{plan,changed}` |
-| `GET /api/admin/plan-policies` | page,limit,fromPlanId? → page PolicyDto |
-| `POST /api/admin/plan-policies` | fromPlanId,toPlanId,status,note? → 201 PolicyDto |
-| `PATCH /api/admin/plan-policies/:id` | version,status,note? → `{policy,changed}` |
+| Endpoint                             | Input / output                                                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `GET /api/admin/plans`               | page=1, limit=20 (tối đa 100), q?, kind?, status? → page PlanDto, gồm INACTIVE nếu không lọc     |
+| `GET /api/admin/plans/:id`           | PlanDto                                                                                          |
+| `POST /api/admin/plans`              | code,name,kind,durationDays,sessionsQuota,price,benefits → 201 PlanDto                           |
+| `PATCH /api/admin/plans/:id`         | version bắt buộc; name?,durationDays?,sessionsQuota?,price?,benefits?,status? → `{plan,changed}` |
+| `GET /api/admin/plan-policies`       | page,limit,fromPlanId? → page PolicyDto                                                          |
+| `POST /api/admin/plan-policies`      | fromPlanId,toPlanId,status,note? → 201 PolicyDto                                                 |
+| `PATCH /api/admin/plan-policies/:id` | version,status,note? → `{policy,changed}`                                                        |
 
 Page là `{items,page,limit,total,totalPages}`, rỗng totalPages=0; sort created_at DESC, _id DESC. q tìm literal trên code/name (escape regex); query ngoài allowlist hoặc sai kiểu trả 400, kể cả query ở endpoint chi tiết/ghi. Không có DELETE. ID là ObjectId 24 hex; API camelCase, DB snake_case.
 
@@ -35,12 +35,12 @@ POST không bắt buộc Idempotency-Key. FE không tự replay ghi; sau respons
 
 ## Mục 4.2: MongoDB
 
-| Collection | Trường / index |
-| --- | --- |
-| `plans` | `_id=id` ObjectId; code unique; name,kind,duration_days Int32,session_quota Int32,price Decimal128,benefits,status; version Int32=0; guard_revision Int64=0; created_at,updated_at Date; created_by,updated_by ObjectId |
-| `plan_conversion_policies` | `_id=id`; from_plan_id,to_plan_id ObjectId; status,rule_code,note; version Int32=0; created_at,updated_at Date; created_by,updated_by ObjectId |
-| `plans` indexes | unique id; unique code (simple collation); created_at DESC + _id DESC |
-| Policy indexes | unique id; unique (from_plan_id,to_plan_id); (to_plan_id,status); created_at DESC + _id DESC |
+| Collection                 | Trường / index                                                                                                                                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plans`                    | `_id=id` ObjectId; code unique; name,kind,duration_days Int32,session_quota Int32,price Decimal128,benefits,status; version Int32=0; guard_revision Int64=0; created_at,updated_at Date; created_by,updated_by ObjectId |
+| `plan_conversion_policies` | `_id=id`; from_plan_id,to_plan_id ObjectId; status,rule_code,note; version Int32=0; created_at,updated_at Date; created_by,updated_by ObjectId                                                                          |
+| `plans` indexes            | unique id; unique code (simple collation); created_at DESC + _id DESC                                                                                                                                                   |
+| Policy indexes             | unique id; unique (from_plan_id,to_plan_id); (to_plan_id,status); created_at DESC + _id DESC                                                                                                                            |
 
 `PlansModule` sở hữu duy nhất hai schema. Khởi tạo dev/test tạo và kiểm index; production chỉ kiểm, thiếu thì dừng. `npm run ensure-indexes` tạo thêm index, không drop/sync/xóa dữ liệu. Không thêm env/dependency. MongoDB replica set bắt buộc cho sửa gói và mutation policy; standalone trả 503, không ghi rời. Nếu đã có dữ liệu plans ngoài schema đầy đủ, cần rà/chuẩn hóa thủ công trước khi tạo unique index; không tự suy ra code, kind, giá hoặc audit cho dữ liệu cũ.
 
@@ -81,12 +81,12 @@ Hiện source chưa có nghiệp vụ/API bán gói US-14. Test dùng contract p
 
 ## Kiểm chứng và truy vết
 
-| Requirement / AC / TC | Bằng chứng tự động |
-| --- | --- |
-| F01–F02 / AC01 / TC01–04 | plans.integration: login thật, toàn bộ 7 endpoint × Guest/STAFF/TRAINER/MEMBER, DTO, mã unique chuẩn hóa, field bất biến, BSON types |
-| F03–F04 / AC02 / TC05–08 | hai Nest app/kết nối cùng replica set, CAS, stale/no-op, sale-reader vs ngừng/giá, lịch sử snapshot/amountDue |
-| F05 / AC03 / TC09–12 | nháp/bật policy, self/cross-kind/giá/quota, unique race, policy vs giá, ngừng policy trước sửa gói |
-| AC04 / TC13–15 | lịch sử không đổi, GET khôi phục response mất, validation/query/projection/OpenAPI; plans.test.tsx: filter, quota theo kind, pending, field/version/conflict, tra cứu sau lỗi |
+| Requirement / AC / TC    | Bằng chứng tự động                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F01–F02 / AC01 / TC01–04 | plans.integration: login thật, toàn bộ 7 endpoint × Guest/STAFF/TRAINER/MEMBER, DTO, mã unique chuẩn hóa, field bất biến, BSON types                                          |
+| F03–F04 / AC02 / TC05–08 | hai Nest app/kết nối cùng replica set, CAS, stale/no-op, sale-reader vs ngừng/giá, lịch sử snapshot/amountDue                                                                 |
+| F05 / AC03 / TC09–12     | nháp/bật policy, self/cross-kind/giá/quota, unique race, policy vs giá, ngừng policy trước sửa gói                                                                            |
+| AC04 / TC13–15           | lịch sử không đổi, GET khôi phục response mất, validation/query/projection/OpenAPI; plans.test.tsx: filter, quota theo kind, pending, field/version/conflict, tra cứu sau lỗi |
 
 Lệnh sau khi cài dependencies hiện có:
 

@@ -20,12 +20,12 @@ Admin có quyền được xem lịch sử/chi tiết của các broadcast; ch�
 
 DTO và Swagger nằm trong `backend/src/modules/notifications/notification-broadcast.dto.ts` và controller cùng module.
 
-| Endpoint | Input | Kết quả |
-|---|---|---|
-| POST `/api/admin/notification-broadcasts/preview` | `{audience,roles?,title,body}` | 201 `{previewId,version,expiresAt,snapshotAt,recipientCount,audienceSummary,title,body}` |
-| POST `/api/admin/notification-broadcasts/:id/send` | `{version}`, UUID v4 Idempotency-Key | 200 `{broadcastId,notificationId,status:"SENT",recipientCount,dispatchStatus:"READY"}` |
-| GET `/api/admin/notification-broadcasts` | status?, fromDate?, toDate?, page=1, limit=20 (tối đa 100) | `{items,page,limit,total,totalPages,asOf}` |
-| GET `/api/admin/notification-broadcasts/:id` | ObjectId | Nội dung, snapshot, counts, dispatchStatus, asOf; không có account/contact |
+| Endpoint                                           | Input                                                      | Kết quả                                                                                  |
+| -------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| POST `/api/admin/notification-broadcasts/preview`  | `{audience,roles?,title,body}`                             | 201 `{previewId,version,expiresAt,snapshotAt,recipientCount,audienceSummary,title,body}` |
+| POST `/api/admin/notification-broadcasts/:id/send` | `{version}`, UUID v4 Idempotency-Key                       | 200 `{broadcastId,notificationId,status:"SENT",recipientCount,dispatchStatus:"READY"}`   |
+| GET `/api/admin/notification-broadcasts`           | status?, fromDate?, toDate?, page=1, limit=20 (tối đa 100) | `{items,page,limit,total,totalPages,asOf}`                                               |
+| GET `/api/admin/notification-broadcasts/:id`       | ObjectId                                                   | Nội dung, snapshot, counts, dispatchStatus, asOf; không có account/contact               |
 
 Khoảng ngày Việt Nam mặc định 30 ngày đến hôm nay, tối đa 366 ngày, bao gồm hai đầu; truy vấn MongoDB dùng `[đầu ngày đầu, đầu ngày sau ngày cuối)` theo UTC+07:00. Sắp createdAt DESC, id DESC; trang rỗng totalPages=0. Các số liệu trong một response được đọc cùng snapshot transaction.
 
@@ -70,11 +70,11 @@ cùng key tại màn soạn theo EN-02.
 
 ## Truy vết kiểm thử
 
-| Yêu cầu | Bằng chứng tự động |
-|---|---|
-| AC01 / TC01–04 | `backend/test/notification-broadcast.integration-spec.ts`: DTO, nhóm ACTIVE, dedupe, foreign/role/session, expiry/status/role/new-account/content/version drift |
-| AC02 / TC05–08 | Cùng suite: 20 request trên hai instance, replay/conflict/lookup, lỗi sau ghi recipients/counter/outbox rollback toàn bộ |
+| Yêu cầu        | Bằng chứng tự động                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC01 / TC01–04 | `backend/test/notification-broadcast.integration-spec.ts`: DTO, nhóm ACTIVE, dedupe, foreign/role/session, expiry/status/role/new-account/content/version drift           |
+| AC02 / TC05–08 | Cùng suite: 20 request trên hai instance, replay/conflict/lookup, lỗi sau ghi recipients/counter/outbox rollback toàn bộ                                                  |
 | AC03 / TC09–12 | Cùng suite: offline DONE/sync, ack/read counts, giữ lịch sử, sync Admin/Staff/inbox 403; hồi quy `notifications-realtime`, `notifications-outbox*`, `notification-inbox*` |
-| UI / TC12 | `frontend/src/features/notifications/broadcasts.test.tsx`: text HTML, sửa cần preview lại, stale/empty/expired, unknown/lookup/retry cùng key, đổi account |
+| UI / TC12      | `frontend/src/features/notifications/broadcasts.test.tsx`: text HTML, sửa cần preview lại, stale/empty/expired, unknown/lookup/retry cùng key, đổi account                |
 
 Sequence: `notification-broadcasts-sequence.mmd`. Không suy kết quả pass từ bảng truy vết; dùng output thực tế của lệnh test. Không tự commit/merge/deploy để đóng DoD.

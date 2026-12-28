@@ -1,8 +1,8 @@
 // Tầng phân phối (EN-03 bước 2–3): nhận một thông báo đã commit từ worker và giao cho gateway gửi tới socket người nhận.
 // Ném lỗi nghĩa là lượt dispatch thất bại (worker hẹn retry); người nhận offline vẫn là thành công.
-import { Injectable } from '@nestjs/common';
-import { NotificationsGateway } from './notifications.gateway';
-import { DispatchMessage } from './notifications.types';
+import { Injectable } from "@nestjs/common";
+import { NotificationsGateway } from "./notifications.gateway";
+import { DispatchMessage } from "./notifications.types";
 
 @Injectable()
 export class NotificationDispatcher {

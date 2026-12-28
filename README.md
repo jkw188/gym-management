@@ -26,18 +26,18 @@ US-09 bổ sung tạo hồ sơ hội viên tại quầy và bước liên kết 
 - Sao chép `.env.example` thành `.env` trong từng ứng dụng **nếu chưa có file**. PowerShell: `Copy-Item .env.example .env`; macOS/Linux: `cp .env.example .env`. Với `.env` đã có, bổ sung các biến còn thiếu, không ghi đè cấu hình cá nhân.
 - `.env`, credentials, `node_modules`, build và cache không được đưa vào Git. Không đặt secret vào `VITE_*`.
 
-| Biến backend | Quy tắc |
-| --- | --- |
-| `NODE_ENV` | `development`, `test` hoặc `production`; mặc định development |
-| `PORT` | Số nguyên 1–65535; mặc định 3000 cho dev/test; production phải khai báo |
-| `FRONTEND_ORIGIN` | Chính xác một HTTP(S) origin, không path/query/credentials/dấu `/` cuối; mặc định dev/test `http://localhost:5173`; production phải khai báo |
-| `MONGODB_URI` | Bắt buộc; `.env.example` dùng local `mongodb://127.0.0.1:27017`; URI có credentials chỉ lưu trong `.env` |
-| `MONGODB_DB` | Bắt buộc; dev minh họa `gym_management`; test chấp nhận `gym_test_…` cho EN-04 và tên `gym_management_test`/`gym_management_test_…` của các test cũ. Runner EN-04 chỉ cấp database `gym_test_…` có suffix run/worker/suite và kiểm quyền sở hữu trước cleanup |
-| `SEED_ADMIN_PHONE`, `SEED_ADMIN_NAME`, `SEED_ADMIN_PASSWORD` | Chỉ bắt buộc khi seed; không có mật khẩu mặc định |
-| `SEED_ADMIN_EMAIL` | Tùy chọn; trim/lowercase, rỗng thì bỏ field |
-| `JWT_ACCESS_SECRET` | Bắt buộc; sinh từ ít nhất 32 byte ngẫu nhiên, không có mặc định và không đưa vào frontend |
-| `JWT_ACCESS_TTL_SECONDS`, `REFRESH_TTL_SECONDS` | Mặc định và chỉ chấp nhận `900`, `604800`; access không vượt hạn tuyệt đối phiên |
-| `JWT_ISSUER`, `JWT_AUDIENCE` | Mặc định và chỉ chấp nhận `gym-api`, `gym-web` |
+| Biến backend                                                 | Quy tắc                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                                   | `development`, `test` hoặc `production`; mặc định development                                                                                                                                                                                                 |
+| `PORT`                                                       | Số nguyên 1–65535; mặc định 3000 cho dev/test; production phải khai báo                                                                                                                                                                                       |
+| `FRONTEND_ORIGIN`                                            | Chính xác một HTTP(S) origin, không path/query/credentials/dấu `/` cuối; mặc định dev/test `http://localhost:5173`; production phải khai báo                                                                                                                  |
+| `MONGODB_URI`                                                | Bắt buộc; `.env.example` dùng local `mongodb://127.0.0.1:27017`; URI có credentials chỉ lưu trong `.env`                                                                                                                                                      |
+| `MONGODB_DB`                                                 | Bắt buộc; dev minh họa `gym_management`; test chấp nhận `gym_test_…` cho EN-04 và tên `gym_management_test`/`gym_management_test_…` của các test cũ. Runner EN-04 chỉ cấp database `gym_test_…` có suffix run/worker/suite và kiểm quyền sở hữu trước cleanup |
+| `SEED_ADMIN_PHONE`, `SEED_ADMIN_NAME`, `SEED_ADMIN_PASSWORD` | Chỉ bắt buộc khi seed; không có mật khẩu mặc định                                                                                                                                                                                                             |
+| `SEED_ADMIN_EMAIL`                                           | Tùy chọn; trim/lowercase, rỗng thì bỏ field                                                                                                                                                                                                                   |
+| `JWT_ACCESS_SECRET`                                          | Bắt buộc; sinh từ ít nhất 32 byte ngẫu nhiên, không có mặc định và không đưa vào frontend                                                                                                                                                                     |
+| `JWT_ACCESS_TTL_SECONDS`, `REFRESH_TTL_SECONDS`              | Mặc định và chỉ chấp nhận `900`, `604800`; access không vượt hạn tuyệt đối phiên                                                                                                                                                                              |
+| `JWT_ISSUER`, `JWT_AUDIENCE`                                 | Mặc định và chỉ chấp nhận `gym-api`, `gym-web`                                                                                                                                                                                                                |
 
 Tên biến sai/thiếu được báo khi startup, không in giá trị. Chọn server MongoDB timeout 10 giây, không retry startup nhiều lần; thất bại thoát khác 0. Kết nối đóng khi shutdown.
 
@@ -85,11 +85,11 @@ npm run dev
 
 `frontend/.env` dùng `VITE_API_BASE_URL=http://localhost:3000/api`. Mở `http://localhost:5173/login` để đăng nhập hoặc `/health` để kiểm tra nền tảng. Màn hình health gọi riêng live và ready qua fetch dùng chung, có loading, thông báo lỗi và nút **Thử lại**; live thành công chưa đồng nghĩa DB sẵn sàng.
 
-| Endpoint public | Phản hồi |
-| --- | --- |
-| `GET /api/health/live` | 200 `{ "status": "ok" }` khi tiến trình phục vụ |
-| `GET /api/health/ready` | 200 `{ "status": "ready" }` sau khi ping DB; 503 nếu mất kết nối/ping thất bại |
-| `/api/docs`, `/api/docs-json` | Swagger UI/OpenAPI ở development/test; không mở ở production |
+| Endpoint public               | Phản hồi                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `GET /api/health/live`        | 200 `{ "status": "ok" }` khi tiến trình phục vụ                                |
+| `GET /api/health/ready`       | 200 `{ "status": "ready" }` sau khi ping DB; 503 nếu mất kết nối/ping thất bại |
+| `/api/docs`, `/api/docs-json` | Swagger UI/OpenAPI ở development/test; không mở ở production                   |
 
 Mỗi HTTP response có `X-Request-Id` do server sinh. Lỗi dạng `{ "error": { "code": "...", "message": "...", "details": [{ "field": "...", "message": "..." }] }, "requestId": "<uuid>" }`; `details` là tùy chọn. Validation/ID sai 400, trùng index 409, DB unavailable 503; giữ 401/403/404/429. Không trả raw database error, stack, URI hoặc dữ liệu nhạy cảm. Log lỗi chỉ ghi allowlist timestamp/requestId/code/status, không serialize headers/body/exception.
 
@@ -99,15 +99,15 @@ Global ValidationPipe bật transform/whitelist/forbidNonWhitelisted, tắt impl
 
 Đối chiếu `[GM]Requirement_US-01.docx` phiên bản 1.0: khách chưa đăng nhập tạo danh tính truy cập, không tự nhận hồ sơ hội viên hoặc gói tập. Phone là bắt buộc, email tùy chọn; quy định này thay phần “SĐT/Email” trong UC-03 cũ. Đã đăng nhập mở `/register` sẽ chuyển về trang theo vai trò; đang kiểm tra phiên phải chờ khôi phục xong.
 
-| API công khai | Kết quả |
-| --- | --- |
-| `POST /api/auth/register` | JSON `{fullName,phone,password,email?}`; `201 {id,nextAction:"LOGIN"}` sau khi insert được xác nhận; không cookie/token |
-| `400 VALIDATION_ERROR` | Thiếu/sai/thừa trường; details chỉ có tên trường và lỗi an toàn |
-| `409 REGISTRATION_CONFLICT` | Phone/email trùng accounts; thông báo chung, không phân biệt vai trò/trạng thái hoặc trường đã tồn tại |
-| `409 REGISTRATION_NEEDS_HELP` | Phone trùng members chưa liên kết; hướng dẫn liên hệ quầy, không tiết lộ hồ sơ |
-| `409 ROLE_NOT_CONFIGURED` | Chưa seed MEMBER; không tạo role trong request |
-| `429 TOO_MANY_REQUESTS` | Tối đa 5 yêu cầu đăng ký/IP/60 giây, có Retry-After, không khóa tài khoản |
-| `503 SERVICE_UNAVAILABLE` | Không đọc được nguồn cần kiểm tra hoặc ghi thất bại; không báo thành công giả |
+| API công khai                 | Kết quả                                                                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/auth/register`     | JSON `{fullName,phone,password,email?}`; `201 {id,nextAction:"LOGIN"}` sau khi insert được xác nhận; không cookie/token |
+| `400 VALIDATION_ERROR`        | Thiếu/sai/thừa trường; details chỉ có tên trường và lỗi an toàn                                                         |
+| `409 REGISTRATION_CONFLICT`   | Phone/email trùng accounts; thông báo chung, không phân biệt vai trò/trạng thái hoặc trường đã tồn tại                  |
+| `409 REGISTRATION_NEEDS_HELP` | Phone trùng members chưa liên kết; hướng dẫn liên hệ quầy, không tiết lộ hồ sơ                                          |
+| `409 ROLE_NOT_CONFIGURED`     | Chưa seed MEMBER; không tạo role trong request                                                                          |
+| `429 TOO_MANY_REQUESTS`       | Tối đa 5 yêu cầu đăng ký/IP/60 giây, có Retry-After, không khóa tài khoản                                               |
+| `503 SERVICE_UNAVAILABLE`     | Không đọc được nguồn cần kiểm tra hoặc ghi thất bại; không báo thành công giả                                           |
 
 `fullName` 2–120 ký tự Unicode sau trim/gộp khoảng trắng; phone raw string tối đa 32 và chuẩn EN01-D01; email trim/lowercase tối đa 190, rỗng/omit bỏ field, null bị 400. Password 12–128 ký tự Unicode, không trim, dùng PasswordService Argon2id EN-01. Chỉ chấp nhận bốn field DTO; confirm chỉ kiểm frontend, role/status/ID/version do server quản lý.
 
@@ -121,11 +121,11 @@ UI có nhãn, hiện/ẩn password và confirm, focus trường lỗi/thông bá
 
 Truy vết nghiệm thu giữ nguyên mã US-01:
 
-| AC | TC và bằng chứng tự động |
-| --- | --- |
+| AC         | TC và bằng chứng tự động                                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | US-01-AC01 | TC01–02: `backend/test/registration-request-code.integration-spec.ts`, `backend/test/registration-confirm.integration-spec.ts`, tạo đúng account, không sinh hồ sơ/phiên; login/me thật qua US-02 |
-| US-01-AC02 | TC03–05: DTO/field cấm, Unicode, email rỗng/null, hash Argon2id/giữ khoảng trắng, response/log an toàn |
-| US-01-AC03 | TC06–09: phone/email chuẩn hóa, hai POST đồng thời, hồ sơ ngoại tuyến thiếu/null account_id, quầy ghi sau bước kiểm tra không tự liên kết |
+| US-01-AC02 | TC03–05: DTO/field cấm, Unicode, email rỗng/null, hash Argon2id/giữ khoảng trắng, response/log an toàn                                                                                            |
+| US-01-AC03 | TC06–09: phone/email chuẩn hóa, hai POST đồng thời, hồ sơ ngoại tuyến thiếu/null account_id, quầy ghi sau bước kiểm tra không tự liên kết                                                         |
 | US-01-AC04 | TC10–13: role thiếu, lỗi insert MongoDB và mất kết nối thật, limiter riêng/Retry-After; `frontend/src/features/auth/registration.test.tsx` kiểm form/focus/bàn phím/pending/lỗi mạng/chuyển login |
 
 Backend chạy MongoDB 8.0.17 thật do mongodb-memory-server quản lý, database riêng `gym_management_test_us01`; test không thay MongoDB bằng dữ liệu giả. TC09 dùng hàng rào tại bước hash để đặt thao tác ghi hồ sơ thật đúng sau bước đọc. Frontend dùng jsdom/HTTP giả lập; vẫn cần kiểm tra trình duyệt thật và review trước khi ghi Done toàn bộ US-01.
@@ -134,11 +134,11 @@ Kiểm tra nhanh: sau ensure-indexes và seed:admin, chạy backend/frontend, m�
 
 ## Xác thực US-02
 
-| API | Hợp đồng |
-| --- | --- |
-| `POST /api/auth/login` | `{phone,password}`; Origin bằng FRONTEND_ORIGIN, Content-Type application/json; 200 `{accessToken,tokenType,expiresIn,user}` và cookie refresh |
+| API                      | Hợp đồng                                                                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/auth/login`   | `{phone,password}`; Origin bằng FRONTEND_ORIGIN, Content-Type application/json; 200 `{accessToken,tokenType,expiresIn,user}` và cookie refresh     |
 | `POST /api/auth/refresh` | Body `{}`, cùng Origin/Content-Type; cookie `gym_refresh`; 200 cùng cấu trúc login, rotate cookie; token cũ 401 không xóa cookie hoặc revoke phiên |
-| `GET /api/auth/me` | Bearer access token; 200 `{id,fullName,phone,email?,roleCode}` lấy từ account/role hiện tại |
+| `GET /api/auth/me`       | Bearer access token; 200 `{id,fullName,phone,email?,roleCode}` lấy từ account/role hiện tại                                                        |
 
 Ví dụ trong PowerShell (nhập password thật trong terminal riêng; không ghi vào script được commit):
 
@@ -170,13 +170,13 @@ Báo cáo DOCX trong `docs` được cập nhật UC-04 (bao gồm Staff), mục
 
 Admin đăng nhập, chọn **Quản lý tài khoản** hoặc vào `/admin/users`. Màn hình có danh sách, tìm tên/email/phone, lọc vai trò/trạng thái, phân trang và form **Thông tin tài khoản**. Vai trò khác bị chặn cả route UI lẫn toàn bộ API; Guard dùng session, account, role hiện hành trong MongoDB.
 
-| API (Bearer Admin) | Input / kết quả |
-| --- | --- |
-| `GET /api/users` | `page=1`, `limit=20` (tối đa 100), `q` tối đa 120 ký tự, `roleCode`, `status`; `{items,page,limit,total,totalPages}` |
-| `GET /api/users/roles` | `{items:[{code,name}]}` từ role seed theo ADMIN, STAFF, TRAINER, MEMBER; không tự seed |
-| `GET /api/users/:id` | UserDto có version; ID sai `400 INVALID_ID`, không có `404 USER_NOT_FOUND` |
-| `POST /api/users` | `{fullName,phone,email?,password,roleCode}`; 201 ACTIVE, version=0; không nhận confirm/version/status/id |
-| `PATCH /api/users/:id` | `{version,fullName?,phone?,email?}`; bắt buộc ít nhất một trường dữ liệu; 200 bản hiện tại/mới |
+| API (Bearer Admin)     | Input / kết quả                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/users`       | `page=1`, `limit=20` (tối đa 100), `q` tối đa 120 ký tự, `roleCode`, `status`; `{items,page,limit,total,totalPages}` |
+| `GET /api/users/roles` | `{items:[{code,name}]}` từ role seed theo ADMIN, STAFF, TRAINER, MEMBER; không tự seed                               |
+| `GET /api/users/:id`   | UserDto có version; ID sai `400 INVALID_ID`, không có `404 USER_NOT_FOUND`                                           |
+| `POST /api/users`      | `{fullName,phone,email?,password,roleCode}`; 201 ACTIVE, version=0; không nhận confirm/version/status/id             |
+| `PATCH /api/users/:id` | `{version,fullName?,phone?,email?}`; bắt buộc ít nhất một trường dữ liệu; 200 bản hiện tại/mới                       |
 
 UserDto chỉ chứa `id,fullName,phone,email?,roleCode,roleName,status,version,createdAt,updatedAt`; không trả model thô, hash, auth_version hoặc token. Tìm kiếm literal (escape regex), chuẩn hóa khoảng trắng tên, email và phone; hỗ trợ cả tiền tố phone nội địa khi tìm một phần. Sort `created_at DESC, _id DESC`; items/total dùng cùng filter, không cam kết snapshot giữa các request. Không có kết quả trả `items=[]`, `totalPages=0`.
 
@@ -216,14 +216,14 @@ Kiểm tra US-07: `npm run build` rồi `npm test -- --runTestsByPath test/accou
 
 `UsersModule` sở hữu duy nhất AccountSchema/RoleSchema và repository; `UsersService` xuất tra cứu nội bộ. `AuthModule` gọi UsersService, không tạo AccountSchema khác. Các trường MongoDB dùng snake_case; mapper API dùng camelCase. ID public là chuỗi ObjectId 24 hex; `_id` không xuất qua mapper; không nhận id/_id từ DTO client.
 
-| Collection | Trường/ràng buộc |
-| --- | --- |
-| `roles` | `_id`, `id` ObjectId bằng nhau, id unique; `code` enum ADMIN/STAFF/TRAINER/MEMBER unique; `name` ≤120; `created_at`, `updated_at` Date UTC |
-| `accounts` | `_id`, `id` bằng nhau, id unique; `role_id` tham chiếu roles.id; `full_name` 2–120 Unicode, trim/gộp khoảng trắng |
-| `accounts` định danh | `phone` chuẩn hóa bắt buộc unique; `email` tùy chọn ≤190, bỏ field nếu rỗng; partial unique `{email: {$type: 'string', $gt: ''}}` |
-| `accounts` bảo mật | `password_hash` ≤255, select false, xóa khỏi document JSON kể cả đã select; Argon2id m=19456 KiB/t=2/p=1, salt thư viện sinh; helper hash/verify chung |
-| `accounts` trạng thái | `status` ACTIVE/LOCKED, mặc định ACTIVE; `version`, `auth_version` BSON Int32 không âm, mặc định 0; hai phiên bản có mục đích khác nhau |
-| `accounts` thời điểm | `created_at`, `updated_at` Date UTC do server quản lý |
+| Collection            | Trường/ràng buộc                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `roles`               | `_id`, `id` ObjectId bằng nhau, id unique; `code` enum ADMIN/STAFF/TRAINER/MEMBER unique; `name` ≤120; `created_at`, `updated_at` Date UTC             |
+| `accounts`            | `_id`, `id` bằng nhau, id unique; `role_id` tham chiếu roles.id; `full_name` 2–120 Unicode, trim/gộp khoảng trắng                                      |
+| `accounts` định danh  | `phone` chuẩn hóa bắt buộc unique; `email` tùy chọn ≤190, bỏ field nếu rỗng; partial unique `{email: {$type: 'string', $gt: ''}}`                      |
+| `accounts` bảo mật    | `password_hash` ≤255, select false, xóa khỏi document JSON kể cả đã select; Argon2id m=19456 KiB/t=2/p=1, salt thư viện sinh; helper hash/verify chung |
+| `accounts` trạng thái | `status` ACTIVE/LOCKED, mặc định ACTIVE; `version`, `auth_version` BSON Int32 không âm, mặc định 0; hai phiên bản có mục đích khác nhau                |
+| `accounts` thời điểm  | `created_at`, `updated_at` Date UTC do server quản lý                                                                                                  |
 
 Index tường minh: roles_id_unique, roles_code_unique, accounts_id_unique, accounts_phone_unique, accounts_email_unique (partial). `_id` có unique index mặc định MongoDB. Mongoose 9 được chọn vì hỗ trợ Int32 trực tiếp, tương thích peer dependencies của @nestjs/mongoose 11.0.4.
 
@@ -253,10 +253,10 @@ US-06 có `backend/test/users.spec.ts`, `backend/test/users.integration-spec.ts`
 
 Trong `backend`, chạy `npm run ensure-indexes`, sau đó `npm run seed:access` để upsert bốn role, catalog quyền S01/S02 và mapping cố định. EN-02 bổ sung 12 quyền S02 vào 9 quyền S01. Lệnh seed chỉ cần cấu hình MongoDB; chạy lại giữ ID permission/mapping và không sửa account. Mapping dư bị báo lỗi để người vận hành rà soát, không tự xóa. API không seed hoặc sửa mapping; seed Admin vẫn dùng `npm run seed:admin` riêng.
 
-| Endpoint dành cho Admin ACTIVE | Hợp đồng |
-| --- | --- |
-| `GET /api/access/roles` | `{items:[{code,name,permissions:[{code,name}]}]}`, thứ tự ADMIN/STAFF/TRAINER/MEMBER, permission theo code |
-| `PATCH /api/users/:id/role` | `{roleCode,version,reason}`, reason trim 10–500; trả `{user,changed,reauthenticationRequired}` |
+| Endpoint dành cho Admin ACTIVE | Hợp đồng                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `GET /api/access/roles`        | `{items:[{code,name,permissions:[{code,name}]}]}`, thứ tự ADMIN/STAFF/TRAINER/MEMBER, permission theo code |
+| `PATCH /api/users/:id/role`    | `{roleCode,version,reason}`, reason trim 10–500; trả `{user,changed,reauthenticationRequired}`             |
 
 `GET /api/users/roles` giữ hợp đồng code/name cho tạo account. `access.policy.ts` là nguồn duy nhất cho decorator phân quyền và seed catalog S01: accounts.read/create/update/changeStatus/changeRole dành cho Admin; profile.readOwn/updateOwn dành cho Member/PT; auth.me/logout dành cho bốn role. RolesGuard dùng principal đọc từ account/session/role hiện hành trong DB, không cấp quyền tùy ý từ role_permissions hoặc claims client. Logout giữ policy US-02: public ở HTTP, kiểm phiên/ownership bằng access hoặc refresh và idempotent sau khi hết hạn. Register/login/refresh và health giữ policy riêng; các quyền module ở sprint khác không nằm trong catalog S01.
 
@@ -270,15 +270,15 @@ US-09/US-23 khi thêm luồng tạo/link hồ sơ phải ghi cùng khóa `accoun
 
 Kiểm thử US-08: `npm run build` rồi `npm test -- --runTestsByPath test/access-roles.integration-spec.ts test/account-security.integration-spec.ts` ở backend; `npm test -- --pool=threads --maxWorkers=1 src/features/users/account-role.test.tsx` ở frontend. Integration dùng replica set/standalone mongod thật, Guard/session/JWT thật và hai Nest app/connection; kiểm matrix/catalog, hai request cùng version, hai Admin hạ quyền lẫn nhau, khóa/role, actor mất quyền khi request đang chờ, rollback, transient retry và unknown commit deadline. Frontend dùng HTTP giả lập/jsdom; bố cục, focus trap và cookie trên trình duyệt/hosting thật cần kiểm tra thủ công trước nghiệm thu đầy đủ.
 
-| Requirement | Kiểm tra tương ứng |
-| --- | --- |
-| TC01–03 | Unit env và subprocess startup: thiếu URI, sai PORT/origin, URI không kết nối, exit khác 0 và không lộ secret |
-| TC04 | Dừng mongod, live 200/ready 503, khởi động lại và ready trở về 200 |
-| TC05–07 | Chuẩn hóa; ghi phone đồng thời; optional email; email chuẩn hóa trùng; BSON Int32 và id=_id |
-| TC08 | Salt khác nhau, verify đúng/sai, mật khẩu Unicode/khoảng trắng, hash không ra JSON |
-| TC09–11 | Seed lặp giữ dữ liệu; Member/LOCKED xung đột; seed song song; gián đoạn sau role rồi retry; CLI thật |
-| TC12–13 | DTO field thừa/sai kiểu, JSON lỗi, requestId/log an toàn, HTTP status và OpenAPI |
-| TC14 | Build/typecheck hai phía và hướng dẫn chạy; kiểm tra UI/browser bằng tay riêng |
+| Requirement | Kiểm tra tương ứng                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| TC01–03     | Unit env và subprocess startup: thiếu URI, sai PORT/origin, URI không kết nối, exit khác 0 và không lộ secret |
+| TC04        | Dừng mongod, live 200/ready 503, khởi động lại và ready trở về 200                                            |
+| TC05–07     | Chuẩn hóa; ghi phone đồng thời; optional email; email chuẩn hóa trùng; BSON Int32 và id=_id                   |
+| TC08        | Salt khác nhau, verify đúng/sai, mật khẩu Unicode/khoảng trắng, hash không ra JSON                            |
+| TC09–11     | Seed lặp giữ dữ liệu; Member/LOCKED xung đột; seed song song; gián đoạn sau role rồi retry; CLI thật          |
+| TC12–13     | DTO field thừa/sai kiểu, JSON lỗi, requestId/log an toàn, HTTP status và OpenAPI                              |
+| TC14        | Build/typecheck hai phía và hướng dẫn chạy; kiểm tra UI/browser bằng tay riêng                                |
 
 Kiểm tra thủ công: cấu hình JWT secret và MongoDB, chạy ensure-indexes/seed:admin, khởi động hai app; mở `/login` và nhập phone/password Admin đã seed, kết quả `/admin`. Fixture ba role khác được tạo trong integration test; US-02 không mở CRUD để tạo tài khoản ngoài phạm vi. Khi có dữ liệu ACTIVE STAFF/TRAINER/MEMBER, thử lần lượt trong profile browser riêng để đến đúng shell. Reload trang phải restore không chớp nội dung bảo vệ; Member mở `/admin` phải báo thiếu quyền. Kiểm cookie trong DevTools: HttpOnly/Lax/path, không có token ở Local/Session Storage; thử password sai và tắt backend để xem lỗi/thử lại. Mở `/health`: live/ready vẫn dùng được khi anonymous. Kiểm tra HTTPS/cookie Secure cùng site trên hosting production vẫn cần môi trường triển khai thật.
 
@@ -371,14 +371,14 @@ Trên Windows, đóng dev server/test watcher trong checkout trước khi chạy
 
 Có thể chạy từng nhóm sau `npm ci`:
 
-| Thư mục | Lệnh | Điều kiện |
-| --- | --- | --- |
-| backend | `npm run typecheck` / `npm run typecheck:test` / `npm run build` | Source và test đều phải kiểm kiểu |
-| backend | `npm run test:unit` | Unit thuần; không cần MongoDB hoặc secret |
-| backend | `npm run test:integration` | Build trước; các suite cũ tự tạo mongod riêng |
-| backend | `npm run test:e2e` | NODE_ENV=test; `.env.test` hoặc biến môi trường riêng |
-| frontend | `npm run typecheck` / `npm run build` | TypeScript và Vite |
-| frontend | `npm test -- --pool=threads --maxWorkers=1` | Vitest/jsdom, không thay nghiệm thu browser |
+| Thư mục  | Lệnh                                                             | Điều kiện                                             |
+| -------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
+| backend  | `npm run typecheck` / `npm run typecheck:test` / `npm run build` | Source và test đều phải kiểm kiểu                     |
+| backend  | `npm run test:unit`                                              | Unit thuần; không cần MongoDB hoặc secret             |
+| backend  | `npm run test:integration`                                       | Build trước; các suite cũ tự tạo mongod riêng         |
+| backend  | `npm run test:e2e`                                               | NODE_ENV=test; `.env.test` hoặc biến môi trường riêng |
+| frontend | `npm run typecheck` / `npm run build`                            | TypeScript và Vite                                    |
+| frontend | `npm test -- --pool=threads --maxWorkers=1`                      | Vitest/jsdom, không thay nghiệm thu browser           |
 
 ### MongoDB, fixture và an toàn cleanup
 
@@ -401,14 +401,14 @@ Fixture E2E dùng Nest TestingModule và configureHttp chung với main (Validat
 
 ### Truy vết hồi quy S01
 
-| Nhóm | Bằng chứng tự động |
-| --- | --- |
-| EN-01 / US-01 | foundation.spec/integration và registration.integration: env/index/hash/seed, đăng ký không nâng quyền/auto-link; S01 E2E kiểm luồng register/login |
-| US-02 / US-03 | auth/logout.integration: bốn role, JWT/cookie/session, refresh CAS, revoke, DB lỗi; S01 E2E race refresh và logout |
-| US-04 / US-06 | profile/users.integration và unit mapper/DTO: ownership, định danh unique, version CAS, identity thu hồi phiên; S01 E2E qua hai connection |
-| US-07 / US-08 | account-security/access-roles.integration: khóa/role/Admin cuối cùng, rollback/retry, hai instance; S01 E2E kiểm HTTP cạnh tranh status/role, audit rollback |
+| Nhóm                    | Bằng chứng tự động                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EN-01 / US-01           | foundation.spec/integration và registration.integration: env/index/hash/seed, đăng ký không nâng quyền/auto-link; S01 E2E kiểm luồng register/login           |
+| US-02 / US-03           | auth/logout.integration: bốn role, JWT/cookie/session, refresh CAS, revoke, DB lỗi; S01 E2E race refresh và logout                                            |
+| US-04 / US-06           | profile/users.integration và unit mapper/DTO: ownership, định danh unique, version CAS, identity thu hồi phiên; S01 E2E qua hai connection                    |
+| US-07 / US-08           | account-security/access-roles.integration: khóa/role/Admin cuối cùng, rollback/retry, hai instance; S01 E2E kiểm HTTP cạnh tranh status/role, audit rollback  |
 | Ma trận endpoint × role | s01.e2e-spec.ts: 11 endpoint, anonymous 401 và ADMIN/STAFF/TRAINER/MEMBER với expected role độc lập ACCESS_POLICY; logout public theo policy US-03 kiểm riêng |
-| An toàn test | test-database.spec.ts không cần DB; database-safety.e2e-spec.ts kiểm lease song song, marker sai và cleanup không ảnh hưởng DB khác |
+| An toàn test            | test-database.spec.ts không cần DB; database-safety.e2e-spec.ts kiểm lease song song, marker sai và cleanup không ảnh hưởng DB khác                           |
 
 TC03/08/11 là kiểm tra phá lỗi có chủ đích: trong checkout thử riêng, thêm lỗi TS vào source FE/BE rồi chạy typecheck tương ứng; đổi RolesGuard thành allow-all rồi chạy ma trận E2E; thêm một unit assertion sai rồi chạy unit/gate. Mỗi trường hợp phải exit khác 0, sau đó khôi phục chính thay đổi thử. Không sửa hoặc bỏ assertion để che lỗi. TC05 thử URI dev/sai prefix; TC07 dùng standalone test riêng. TC06/12 chạy E2E hai lần hoặc hai tiến trình với cùng replica set, bảo đảm không treo hay đụng fixture. Không làm probe trên source đang review hoặc DB dev.
 

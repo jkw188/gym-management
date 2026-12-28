@@ -64,22 +64,22 @@ với `full_acceptance=true` để dùng cổng này trên GitHub. Không dùng
 
 ## Truy vết và giới hạn hiện tại
 
-| TC | Phạm vi | Trạng thái phụ thuộc |
-| --- | --- | --- |
-| TC01–TC05 | Slot/quota/member, idempotency/replay/payload khác | Writer hiện có |
-| TC06 | Create/update ca chồng, tự sửa, tiếp giáp, giữ bản cũ khi thất bại | Writer US24 |
-| TC07 | Publish hai lớp/sửa PUBLISHED chồng, replay và rollback audit lớp | Writer US66 thật, batch20/hai process/10 vòng |
-| TC08 | Publish lớp cạnh tranh booking; hủy lớp giải phóng giờ | Writer US66/28 thật, batch20/hai process/10 vòng |
-| TC09 | Cancel ca cạnh tranh booking | Writer US25/28 |
-| TC10 | Tạo PT/CAS; deactivate cạnh tranh create/confirm ca, booking, publish lớp; account lock trước publish | Writer US23/24/25/28/66 và US07 thật trên hai process |
-| TC11–TC12 | Hủy 20 lệnh/actor/key, hủy cạnh tranh đặt quota1 | Writer US29/28 |
-| TC13 | US16 tạo nâng cấp/settlement cạnh tranh đặt/hủy, replay settlement | PARTIAL: US20 chưa có ownership adapter/API self-service |
-| TC14 | 120 phút, 119 phút 59 giây, retry qua mốc | Server clock trong callback |
-| TC15–TC16 | Rollback sau từng insert, mất response sau commit | Hook executable test-only |
-| TC17 | Offline, worker crash sau emit, inbox/DB/client dedupe | Worker/socket thật + Vitest client |
-| TC18 | Lớp phủ một phần, tiếp giáp, slot60, kỳ tương lai/ngày cuối VN | Lớp là fixture hợp lệ, không thay writer US66 |
-| TC19 | Session/role thu hồi, foreign id, projection public/private | HTTP/JWT/session thật |
-| TC20 | Completion/cancel/upgrade, used tăng tối đa một | Endpoint US64 thật |
+| TC        | Phạm vi                                                                                               | Trạng thái phụ thuộc                                     |
+| --------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| TC01–TC05 | Slot/quota/member, idempotency/replay/payload khác                                                    | Writer hiện có                                           |
+| TC06      | Create/update ca chồng, tự sửa, tiếp giáp, giữ bản cũ khi thất bại                                    | Writer US24                                              |
+| TC07      | Publish hai lớp/sửa PUBLISHED chồng, replay và rollback audit lớp                                     | Writer US66 thật, batch20/hai process/10 vòng            |
+| TC08      | Publish lớp cạnh tranh booking; hủy lớp giải phóng giờ                                                | Writer US66/28 thật, batch20/hai process/10 vòng         |
+| TC09      | Cancel ca cạnh tranh booking                                                                          | Writer US25/28                                           |
+| TC10      | Tạo PT/CAS; deactivate cạnh tranh create/confirm ca, booking, publish lớp; account lock trước publish | Writer US23/24/25/28/66 và US07 thật trên hai process    |
+| TC11–TC12 | Hủy 20 lệnh/actor/key, hủy cạnh tranh đặt quota1                                                      | Writer US29/28                                           |
+| TC13      | US16 tạo nâng cấp/settlement cạnh tranh đặt/hủy, replay settlement                                    | PARTIAL: US20 chưa có ownership adapter/API self-service |
+| TC14      | 120 phút, 119 phút 59 giây, retry qua mốc                                                             | Server clock trong callback                              |
+| TC15–TC16 | Rollback sau từng insert, mất response sau commit                                                     | Hook executable test-only                                |
+| TC17      | Offline, worker crash sau emit, inbox/DB/client dedupe                                                | Worker/socket thật + Vitest client                       |
+| TC18      | Lớp phủ một phần, tiếp giáp, slot60, kỳ tương lai/ngày cuối VN                                        | Lớp là fixture hợp lệ, không thay writer US66            |
+| TC19      | Session/role thu hồi, foreign id, projection public/private                                           | HTTP/JWT/session thật                                    |
+| TC20      | Completion/cancel/upgrade, used tăng tối đa một                                                       | Endpoint US64 thật                                       |
 
 TC07/08/10 có writer thật; regression không chấp nhận BLOCKED/PARTIAL cho ba TC này.
 TC13 giữ PARTIAL vì thiếu self-service US20. Mỗi TC thực thi phải đủ 10 vòng và DB evidence.

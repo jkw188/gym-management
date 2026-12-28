@@ -4,18 +4,18 @@
 
 Kết nối repo GitHub với một Render Web Service. Chọn nhánh đã chứa [Dockerfile cho Render](render.Dockerfile) và dùng các giá trị sau. [Tài liệu Docker trên Render](https://render.com/docs/docker)
 
-| Mục | Giá trị |
-| --- | --- |
-| Name | `gym-management` hoặc tên còn trống |
-| Language | `Docker` |
-| Branch | Nhánh đã push cấu hình Render |
-| Region | `Singapore` nếu người dùng chủ yếu ở Việt Nam |
-| Root Directory | Để trống |
-| Dockerfile Path | `./deploy/render.Dockerfile` |
-| Docker Build Context Directory | `.` nếu form hiển thị mục này |
-| Docker Command | Để trống |
-| Health Check Path | `/api/health/ready` |
-| Instance Type | `Free` cho demo thao tác trực tiếp |
+| Mục                            | Giá trị                                       |
+| ------------------------------ | --------------------------------------------- |
+| Name                           | `gym-management` hoặc tên còn trống           |
+| Language                       | `Docker`                                      |
+| Branch                         | Nhánh đã push cấu hình Render                 |
+| Region                         | `Singapore` nếu người dùng chủ yếu ở Việt Nam |
+| Root Directory                 | Để trống                                      |
+| Dockerfile Path                | `./deploy/render.Dockerfile`                  |
+| Docker Build Context Directory | `.` nếu form hiển thị mục này                 |
+| Docker Command                 | Để trống                                      |
+| Health Check Path              | `/api/health/ready`                           |
+| Instance Type                  | `Free` cho demo thao tác trực tiếp            |
 
 Render cấp URL HTTPS `*.onrender.com`. Giao diện gọi `/api` và WebSocket trên cùng domain. Khi gói Free ngủ, worker nhắc hạn và các tác vụ nền cũng tạm dừng. [Dịch vụ web](https://render.com/docs/web-services) · [Giới hạn gói Free](https://render.com/docs/free#spinning-down-on-idle)
 
@@ -25,16 +25,16 @@ Tạo cluster MongoDB Atlas dành cho demo. Dùng một database user có quyề
 
 Điền các biến sau trong **Environment Variables** của Render. Dùng URI và mật khẩu mới dành riêng cho demo, lưu trực tiếp trong Render.
 
-| Biến | Giá trị |
-| --- | --- |
-| `MONGODB_URI` | Chuỗi kết nối `mongodb+srv://` của database user demo |
-| `MONGODB_DB` | `gym_uat_demo` |
-| `JWT_ACCESS_SECRET` | Chuỗi ngẫu nhiên ít nhất 32 byte |
-| `RETAIL_QUOTE_SECRET` | Chuỗi ngẫu nhiên độc lập, ít nhất 32 byte |
-| `RENDER_UAT_BOOTSTRAP` | `1` trong lần khởi tạo DB demo mới |
-| `SEED_ADMIN_PHONE` | Số điện thoại hợp lệ của tài khoản Admin demo |
-| `SEED_ADMIN_NAME` | Ví dụ `Admin Demo` |
-| `SEED_ADMIN_PASSWORD` | Mật khẩu mới từ 12 đến 128 ký tự |
+| Biến                   | Giá trị                                               |
+| ---------------------- | ----------------------------------------------------- |
+| `MONGODB_URI`          | Chuỗi kết nối `mongodb+srv://` của database user demo |
+| `MONGODB_DB`           | `gym_uat_demo`                                        |
+| `JWT_ACCESS_SECRET`    | Chuỗi ngẫu nhiên ít nhất 32 byte                      |
+| `RETAIL_QUOTE_SECRET`  | Chuỗi ngẫu nhiên độc lập, ít nhất 32 byte             |
+| `RENDER_UAT_BOOTSTRAP` | `1` trong lần khởi tạo DB demo mới                    |
+| `SEED_ADMIN_PHONE`     | Số điện thoại hợp lệ của tài khoản Admin demo         |
+| `SEED_ADMIN_NAME`      | Ví dụ `Admin Demo`                                    |
+| `SEED_ADMIN_PASSWORD`  | Mật khẩu mới từ 12 đến 128 ký tự                      |
 
 Chạy lệnh dưới đây hai lần để tạo hai secret độc lập. `FRONTEND_ORIGIN` mặc định dùng URL public do Render cấp. [Biến mặc định của Render](https://render.com/docs/environment-variables)
 

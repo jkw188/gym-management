@@ -11,7 +11,8 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
   const auth = useAuth();
   const [params] = useSearchParams();
   // Vừa đăng ký xong thì trang đăng ký chuyển sang kèm số điện thoại (trong state, không đưa lên URL).
-  const registeredPhone = (useLocation().state as { phone?: string } | null)?.phone;
+  const registeredPhone = (useLocation().state as { phone?: string } | null)
+    ?.phone;
   const [phone, setPhone] = useState(registeredPhone ?? "");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -72,8 +73,16 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
 
   return (
     <section className="auth-card" aria-labelledby="login-title">
-      {embedded ? <h1 id="login-title">Chào mừng trở lại</h1> : <h2 id="login-title">Đăng nhập</h2>}
-      <p>{embedded ? "Đăng nhập để xem lịch tập và gói của bạn." : "Dùng số điện thoại và mật khẩu của tài khoản phòng Gym."}</p>
+      {embedded ? (
+        <h1 id="login-title">Chào mừng trở lại</h1>
+      ) : (
+        <h2 id="login-title">Đăng nhập</h2>
+      )}
+      <p>
+        {embedded
+          ? "Đăng nhập để xem lịch tập và gói của bạn."
+          : "Dùng số điện thoại và mật khẩu của tài khoản phòng Gym."}
+      </p>
       {/* US-42-TC11: phiên bị thu hồi/hết hiệu lực khi đang thao tác. */}
       {reason === SESSION_EXPIRED && (
         <p role="status">
@@ -159,10 +168,14 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
             aria-pressed={visible}
             disabled={pending}
           >
-            {embedded ? <span aria-hidden="true">{visible ? "Ẩn" : "Hiện"}</span> : <Icon
-              name={visible ? "eyeOff" : "eye"}
-              label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-            />}
+            {embedded ? (
+              <span aria-hidden="true">{visible ? "Ẩn" : "Hiện"}</span>
+            ) : (
+              <Icon
+                name={visible ? "eyeOff" : "eye"}
+                label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              />
+            )}
           </button>
         </div>
         {fields.password && (
@@ -175,15 +188,24 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
             <p>{error}</p>
           </div>
         )}
-        {embedded && <Link className="jk-auth-forgot" to="/forgot-password">Quên mật khẩu?</Link>}
+        {embedded && (
+          <Link className="jk-auth-forgot" to="/forgot-password">
+            Quên mật khẩu?
+          </Link>
+        )}
         <button type="submit" disabled={pending}>
-          {pending ? "Đang đăng nhập…" : "Đăng nhập"}{embedded && <span aria-hidden="true">↗</span>}
+          {pending ? "Đang đăng nhập…" : "Đăng nhập"}
+          {embedded && <span aria-hidden="true">↗</span>}
         </button>
       </form>
-      {!embedded && <>
-        <Link to="/forgot-password">Quên mật khẩu?</Link>
-        <p>Chưa có tài khoản? <Link to="/register">Đăng ký tài khoản</Link></p>
-      </>}
+      {!embedded && (
+        <>
+          <Link to="/forgot-password">Quên mật khẩu?</Link>
+          <p>
+            Chưa có tài khoản? <Link to="/register">Đăng ký tài khoản</Link>
+          </p>
+        </>
+      )}
     </section>
   );
 }

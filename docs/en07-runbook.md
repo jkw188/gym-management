@@ -115,15 +115,15 @@ Nếu backend không ready hoặc smoke fail: bật/giữ maintenance, dừng ti
 
 ## 7. Ma trận nghiệm thu và kiểm tra source
 
-| TC | Công cụ/bằng chứng cần có | Trạng thái ban đầu |
-| --- | --- | --- |
-| 01 | Checkout sạch, quality gate, Docker build, commit/runtime/lock hash và image digest | Chưa chạy trên host UAT |
-| 02–05 | Guard config/DB, secret audit, replica/index, Admin seed 2 lần + demo sai DB | Có test source; còn kiểm trên UAT |
-| 06–08 | HTTPS/SPA/API, 4 browser role auth, socket reconnect/revoke | Chưa chạy UAT |
-| 09–10 | Restart/catch-up, ngắt DB, đối chiếu nguồn và lỗi UI | Chưa chạy UAT |
-| 11 | Archive hash + restore JSON + nguồn/ledger/payment/refund + report | Chưa chạy tools; report bị chặn |
-| 12–14 | Rollback thực, người khác tái tạo, Swagger/test hook không public | Chưa chạy UAT |
-| 15 | EN-08 trên đúng commit/URL, evidence đạt | Có runner; chưa đạt và chưa chạy trên UAT |
+| TC    | Công cụ/bằng chứng cần có                                                           | Trạng thái ban đầu                        |
+| ----- | ----------------------------------------------------------------------------------- | ----------------------------------------- |
+| 01    | Checkout sạch, quality gate, Docker build, commit/runtime/lock hash và image digest | Chưa chạy trên host UAT                   |
+| 02–05 | Guard config/DB, secret audit, replica/index, Admin seed 2 lần + demo sai DB        | Có test source; còn kiểm trên UAT         |
+| 06–08 | HTTPS/SPA/API, 4 browser role auth, socket reconnect/revoke                         | Chưa chạy UAT                             |
+| 09–10 | Restart/catch-up, ngắt DB, đối chiếu nguồn và lỗi UI                                | Chưa chạy UAT                             |
+| 11    | Archive hash + restore JSON + nguồn/ledger/payment/refund + report                  | Chưa chạy tools; report bị chặn           |
+| 12–14 | Rollback thực, người khác tái tạo, Swagger/test hook không public                   | Chưa chạy UAT                             |
+| 15    | EN-08 trên đúng commit/URL, evidence đạt                                            | Có runner; chưa đạt và chưa chạy trên UAT |
 
 Lệnh kiểm phát triển (build trước integration vì CLI dùng dist): backend `npm run typecheck`, `npm run typecheck:test`, `npm run build`, `npm run test:unit -- --runTestsByPath test/en07.spec.ts test/foundation.spec.ts`, `npm test -- --runTestsByPath test/en07.integration-spec.ts test/environment-check.integration-spec.ts`; frontend `npm run build`, auth/logout/notifications tests. Test EN07 dùng MongoMemoryReplSet thật, credentials ngẫu nhiên, mô phỏng copy BSON chỉ để kiểm oracle — **không phải** bằng chứng `mongodump/mongorestore` hay UAT.
 

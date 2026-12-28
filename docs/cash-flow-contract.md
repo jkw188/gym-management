@@ -16,10 +16,10 @@ Actor ADMIN có `reports.cashFlow.read` mở `/admin/reports/cash-flow`, chọn 
 
 Cả ba API dùng JWT/session/account ACTIVE/auth_version/role hiện hành của US-02 và `FixedPermission('reports.cashFlow.read')` theo catalog cố định. STAFF/TRAINER/MEMBER 403, phiên không hợp lệ 401. Seed access chỉ đồng bộ catalog giải thích, không dùng mapping DB để cấp thêm quyền ngoài policy.
 
-| API | Input và output |
-| --- | --- |
-| `GET /api/reports/cash-flow/summary` | `fromDate?`, `toDate?`, `kind=ALL/GYM/PT/RETAIL`, `paymentMethod=ALL/CASH/TRANSFER`, `payoutMethod=ALL/CASH/TRANSFER`; summary bên dưới |
-| `GET /api/reports/cash-flow/events` | Cùng filter; thêm `eventType=ALL/RECEIPT/REFUND`, `q?`, `page=1`, `limit=20` (max100); summary + `{eventFilter,items,page,limit,total,totalPages}` |
+| API                                                | Input và output                                                                                                                                                                                      |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/reports/cash-flow/summary`               | `fromDate?`, `toDate?`, `kind=ALL/GYM/PT/RETAIL`, `paymentMethod=ALL/CASH/TRANSFER`, `payoutMethod=ALL/CASH/TRANSFER`; summary bên dưới                                                              |
+| `GET /api/reports/cash-flow/events`                | Cùng filter; thêm `eventType=ALL/RECEIPT/REFUND`, `q?`, `page=1`, `limit=20` (max100); summary + `{eventFilter,items,page,limit,total,totalPages}`                                                   |
 | `GET /api/reports/cash-flow/events/:eventType/:id` | RECEIPT/REFUND và ObjectId hợp lệ; cùng filter kỳ tùy chọn; summary + event. Không truyền kỳ thì dùng ngày thực tế của event để mở được nguồn cũ; nguồn thiếu timestamp dùng kỳ mặc định và cảnh báo |
 
 Ngày YYYY-MM-DD hợp lệ và gồm cả hai đầu. Mặc định fromDate=đầu tháng hiện tại, toDate=hôm nay VN; mỗi giá trị thiếu dùng mặc định tương ứng. `W=[00:00 VN fromDate,00:00 VN sau toDate)`, tối đa366 ngày, toDate≤hôm nay VN; `occurredAt<=observedAt`. `range` trả ngày, timezone, `start`, `endExclusive`, `effectiveTo=min(end,observedAt)`, `isOngoing`. Group ngày VN, trả tất cả ngày trong kỳ kể cả0; ngày hiện tại `isComplete=false`.
@@ -38,11 +38,11 @@ Mỗi request mở `ClientSession({snapshot:true})`, đọc tuần tự trên pr
 
 Repository đọc riêng tập payments SUCCEEDED, refunds SUCCEEDED/PENDING/FAILED và projection transactions/orders/invoices, map theo ID; tổng thu và chi độc lập trước khi hợp nhất theo ngày. Phải đọc cả nguồn thiếu ngày để không âm thầm làm mất bản ghi lỗi. Theo quy mô dự án sinh viên và convention US50, hiện đọc các tập projection vào bộ nhớ; chưa phân trang nguồn ở DB hoặc benchmark tải lớn. Index hỗ trợ tra cứu nguồn nhưng không tuyên bố toàn bộ báo cáo tránh scan.
 
-| Collection | Index bổ sung/giữ nguyên |
-| --- | --- |
-| payments | Thêm `payments_status_paid(status:1,paid_at:-1,_id:-1)`; giữ unique reference và partial unique transaction SUCCEEDED EN02 |
-| refunds | Thêm `refunds_status_refunded(status:1,refunded_at:-1,_id:-1)`; giữ payment_id/order_id, unique obligation_key/reference và partial unique payout_reference_key |
-| transactions/invoices | Dùng `_id`/transaction_id hiện có; invoice chỉ phục vụ drill-down |
+| Collection            | Index bổ sung/giữ nguyên                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| payments              | Thêm `payments_status_paid(status:1,paid_at:-1,_id:-1)`; giữ unique reference và partial unique transaction SUCCEEDED EN02                                      |
+| refunds               | Thêm `refunds_status_refunded(status:1,refunded_at:-1,_id:-1)`; giữ payment_id/order_id, unique obligation_key/reference và partial unique payout_reference_key |
+| transactions/invoices | Dùng `_id`/transaction_id hiện có; invoice chỉ phục vụ drill-down                                                                                               |
 
 Chạy `npm run ensure-indexes` và `npm run seed:access` ở backend trước triển khai. Không thêm collection/schema field/env/dependency; không backfill timestamp/method, không sửa/xóa dữ liệu qua GET.
 
@@ -52,12 +52,12 @@ Thiếu phương thức vẫn nhóm UNKNOWN và cảnh báo; không lọc method
 
 ## Kiểm thử và nghiệm thu
 
-| Truy vết | Suite/assert chính |
-| --- | --- |
+| Truy vết                  | Suite/assert chính                                                                                                                                                                                                                                                       |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | AC01 / TC01–05 / EN08-O03 | `cash-flow.integration-spec.ts`: nạp fixture EN08 vào MongoDB replica set, JWT thật, so API với oracle độc lập trên nguồn committed; 2.000.000/100.000/1.900.000; GYM1.000.000/PT500.000/RETAIL400.000; nghĩa vụ70.000. Child records và invoice0/credit không nhân tiền |
-| AC02 / TC06–10 | Net âm, ngày VN/verification khác kỳ, observedAt bao gồm đúng timestamp nhưng loại tương lai, ngày trống0; filter thu/chi độc lập; 10.000 payment hợp lệ tổng9.999.999.999.990.000; orphan/NaN/thiếu ngày/method |
-| AC03 / TC11–14 | JWT bốn role/revoked/locked, không lộ evidence/bank; late receipt không invoice; commit payout xen giữa reads vẫn giữ cùng snapshot; 400/404/503/no-write/index explain |
-| AC03 / TC15 | `cash-flow.test.tsx`: bộ lọc và dữ liệu hiển thị, tiền âm/chính xác, VN, nghĩa vụ hiện tại, nguồn chi tiết/snapshot riêng, PARTIAL/null, loading/empty/503, online refresh, stale response/logout, route bốn role |
+| AC02 / TC06–10            | Net âm, ngày VN/verification khác kỳ, observedAt bao gồm đúng timestamp nhưng loại tương lai, ngày trống0; filter thu/chi độc lập; 10.000 payment hợp lệ tổng9.999.999.999.990.000; orphan/NaN/thiếu ngày/method                                                         |
+| AC03 / TC11–14            | JWT bốn role/revoked/locked, không lộ evidence/bank; late receipt không invoice; commit payout xen giữa reads vẫn giữ cùng snapshot; 400/404/503/no-write/index explain                                                                                                  |
+| AC03 / TC15               | `cash-flow.test.tsx`: bộ lọc và dữ liệu hiển thị, tiền âm/chính xác, VN, nghĩa vụ hiện tại, nguồn chi tiết/snapshot riêng, PARTIAL/null, loading/empty/503, online refresh, stale response/logout, route bốn role                                                        |
 
 Lệnh từ backend: `npm run test:integration -- --runTestsByPath test/cash-flow.integration-spec.ts`.
 Từ frontend: `npm test -- src/features/reports/cash-flow.test.tsx`.

@@ -25,14 +25,14 @@ vẫn giữ lịch sử; Admin được hiệu chỉnh lịch sử mà không c�
 
 ## API và phân quyền
 
-| Endpoint `/api` | Quyền / input / kết quả |
-| --- | --- |
-| GET `/work-shifts` | attendance.read STAFF/ADMIN; fromDate?,toDate?,trainerId?,status?,page=1,limit=20≤100. Tuần hiện tại mặc định, tối đa 31 ngày VN; sort start_at ASC,_id ASC; `{items,trainers,page,limit,total,totalPages,asOf}`. Picker trainers chỉ có id/displayName; không trả booking hoặc summary quản trị. |
-| GET `/work-shifts/:id/attendance` | attendance.read STAFF/ADMIN; `{asOf,state,shift,note,events?}`. shift có trainerId, giờ ca, attendance hiện tại, version, người ghi/sửa và dataIssue. Chỉ Admin nhận events; Staff không đọc audit. |
-| POST `/work-shifts/:id/attendance/check-in` | attendance.record STAFF/ADMIN; key ATTENDANCE_CHECK_IN; `{note?}`; 201 OPEN version=0. |
-| POST `/work-shifts/:id/attendance/check-out` | attendance.record STAFF/ADMIN; key ATTENDANCE_CHECK_OUT; `{version,note?}`; 200 CLOSED version+1. |
-| POST `/work-shifts/:id/attendance/corrections` | attendance.correct ADMIN; key ATTENDANCE_CORRECT; `{version?,checkInAt,checkOutAt?,reason,note?}`; 200 khi sửa, 201 khi bổ sung. |
-| GET `/operations/:operation/:key` | Actor sở hữu và role hiện hành được phép ghi; 200 COMMITTED hoặc 404 OPERATION_UNKNOWN. |
+| Endpoint `/api`                                | Quyền / input / kết quả                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET `/work-shifts`                             | attendance.read STAFF/ADMIN; fromDate?,toDate?,trainerId?,status?,page=1,limit=20≤100. Tuần hiện tại mặc định, tối đa 31 ngày VN; sort start_at ASC,_id ASC; `{items,trainers,page,limit,total,totalPages,asOf}`. Picker trainers chỉ có id/displayName; không trả booking hoặc summary quản trị. |
+| GET `/work-shifts/:id/attendance`              | attendance.read STAFF/ADMIN; `{asOf,state,shift,note,events?}`. shift có trainerId, giờ ca, attendance hiện tại, version, người ghi/sửa và dataIssue. Chỉ Admin nhận events; Staff không đọc audit.                                                                                               |
+| POST `/work-shifts/:id/attendance/check-in`    | attendance.record STAFF/ADMIN; key ATTENDANCE_CHECK_IN; `{note?}`; 201 OPEN version=0.                                                                                                                                                                                                            |
+| POST `/work-shifts/:id/attendance/check-out`   | attendance.record STAFF/ADMIN; key ATTENDANCE_CHECK_OUT; `{version,note?}`; 200 CLOSED version+1.                                                                                                                                                                                                 |
+| POST `/work-shifts/:id/attendance/corrections` | attendance.correct ADMIN; key ATTENDANCE_CORRECT; `{version?,checkInAt,checkOutAt?,reason,note?}`; 200 khi sửa, 201 khi bổ sung.                                                                                                                                                                  |
+| GET `/operations/:operation/:key`              | Actor sở hữu và role hiện hành được phép ghi; 200 COMMITTED hoặc 404 OPERATION_UNKNOWN.                                                                                                                                                                                                           |
 
 Response lệnh ghi: id,shiftId,trainerId,state,checkInAt,checkOutAt,recordedBy,
 checkedOutBy,version,note,createdAt,updatedAt,lastCorrectedBy,lastCorrectedAt.
@@ -100,13 +100,13 @@ cá nhân; integration test chạy bằng MongoDB 8.0.17 replica set tạm riên
 
 ## Truy vết kiểm thử
 
-| AC / TC | Kiểm thử |
-| --- | --- |
-| AC01 / TC01–04 | attendance.integration-spec.ts: JWT thật, role/session/status/auth_version trước replay, ca hợp lệ/hết giờ, whitelist DTO, giờ server. |
-| AC02 / TC05–08 | Hai instance Nest/connection cùng replica set; key giống/khác, unique shift, checkout, correction/missed, CAS và dữ liệu bất hợp lệ. |
+| AC / TC        | Kiểm thử                                                                                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC01 / TC01–04 | attendance.integration-spec.ts: JWT thật, role/session/status/auth_version trước replay, ca hợp lệ/hết giờ, whitelist DTO, giờ server.               |
+| AC02 / TC05–08 | Hai instance Nest/connection cùng replica set; key giống/khác, unique shift, checkout, correction/missed, CAS và dữ liệu bất hợp lệ.                 |
 | AC03 / TC09–11 | Race check-in với API cancel thật, blocker sửa ca, fault audit rollback, replay/lookup, US-32 đọc sau checkout/correction, booking/quota giữ nguyên. |
-| AC03 / TC12 | attendance.test.tsx: MISSING/OPEN, không nhập timestamp Staff, dialog Admin, lỗi DB/retry, unknown outcome cùng key, đổi account. |
-| Migration | Legacy backfill chạy lại, nguồn sai dừng không ghi, không bịa event. |
+| AC03 / TC12    | attendance.test.tsx: MISSING/OPEN, không nhập timestamp Staff, dialog Admin, lỗi DB/retry, unknown outcome cùng key, đổi account.                    |
+| Migration      | Legacy backfill chạy lại, nguồn sai dừng không ghi, không bịa event.                                                                                 |
 
 Lệnh kiểm tra tại backend: `npm run typecheck`, `npm run typecheck:test`,
 `npm run build`, `npm run test:unit`,

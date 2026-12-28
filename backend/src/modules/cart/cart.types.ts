@@ -1,6 +1,6 @@
 // Tầng kiểu dữ liệu (US-40 bước 2): type dùng chung của module giỏ – dữ liệu đọc từ DB và dữ liệu trả về cho Member.
 // Không có field giá vốn/on_hand/reserved trong response (US-40-TC07).
-import { Types } from 'mongoose';
+import { Types } from "mongoose";
 
 // ---------- Dữ liệu đọc từ DB (repository trả về) ----------
 
@@ -37,10 +37,11 @@ export interface CartInventoryRow {
 // ---------- Dữ liệu trả về (API) ----------
 
 // US-40-F05: lý do một dòng bị chặn.
-export type CartLineReason = 'PRODUCT_UNAVAILABLE' | 'INVENTORY_UNAVAILABLE' | 'INSUFFICIENT_STOCK';
-export type CartLineState = 'OK' | 'BLOCKED';
+export type CartLineReason =
+  "PRODUCT_UNAVAILABLE" | "INVENTORY_UNAVAILABLE" | "INSUFFICIENT_STOCK";
+export type CartLineState = "OK" | "BLOCKED";
 // US-40-F04: OK = tính được tổng; UNAVAILABLE = có dòng thiếu sản phẩm/giá; OVER_LIMIT = vượt trần tiền.
-export type CartTotalsState = 'OK' | 'UNAVAILABLE' | 'OVER_LIMIT';
+export type CartTotalsState = "OK" | "UNAVAILABLE" | "OVER_LIMIT";
 
 export interface CartItemResponse {
   productId: string;
@@ -60,7 +61,7 @@ export interface CartItemResponse {
 export interface CartResponse {
   memberLinked: boolean;
   // Chỉ có khi chưa liên kết hồ sơ (US-40-F01).
-  reason?: 'MEMBER_PROFILE_REQUIRED';
+  reason?: "MEMBER_PROFILE_REQUIRED";
   version: number;
   items: CartItemResponse[];
   subtotal: string | null;

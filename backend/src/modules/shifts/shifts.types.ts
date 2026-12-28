@@ -2,11 +2,21 @@
 // Trạng thái ca, hành động audit và khoảng thời gian [startAt, endAt).
 
 // work_shifts.status (mục 4.2.14). SCHEDULED là ca nháp, chưa mở booking.
-export const SHIFT_STATUSES = ['SCHEDULED', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const;
+export const SHIFT_STATUSES = [
+  "SCHEDULED",
+  "CONFIRMED",
+  "COMPLETED",
+  "CANCELLED",
+] as const;
 export type ShiftStatus = (typeof SHIFT_STATUSES)[number];
 
 // shift_events.action: mỗi lần tạo/sửa/công bố/hủy ca ghi một dòng audit.
-export const SHIFT_ACTIONS = ['CREATED', 'UPDATED', 'CONFIRMED', 'CANCELLED'] as const;
+export const SHIFT_ACTIONS = [
+  "CREATED",
+  "UPDATED",
+  "CONFIRMED",
+  "CANCELLED",
+] as const;
 export type ShiftAction = (typeof SHIFT_ACTIONS)[number];
 
 // Khoảng thời gian nửa mở [startAt, endAt): điểm cuối không thuộc khoảng.

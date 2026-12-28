@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 class ErrorDetailDto {
   @ApiProperty() field!: string;
@@ -11,5 +11,5 @@ class ErrorBodyDto {
 }
 export class ErrorResponseDto {
   @ApiProperty({ type: ErrorBodyDto }) error!: ErrorBodyDto;
-  @ApiProperty({ format: 'uuid' }) requestId!: string;
+  @ApiProperty({ format: "uuid" }) requestId!: string;
 }

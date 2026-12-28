@@ -6,14 +6,14 @@ AC01–04, TC01–20. Không sửa requirement sprint cũ.
 
 ## API
 
-| API | Quyền STAFF/ADMIN | Nội dung |
-| --- | --- | --- |
-| `GET /api/orders/:id/return-eligibility` | `returns.manage` | Adapter UI: version, giá snapshot, lượng còn trả/hạn trả; command vẫn tái kiểm dưới khóa |
-| `POST /api/orders/:id/returns` | `returns.manage` | `RETURN_RECEIVE`, 201: returnId, refundId nếu amount>0, refundState, amount, movementIds, orderVersion |
-| `GET /api/returns`, `GET /api/returns/:id` | `returns.manage` | Phiếu bất biến, snapshot/tình trạng/actor/giờ nhận và refund link |
-| `GET /api/refunds`, `GET /api/refunds/:id` | `refunds.read` | Mở US45: version, obligation, payout, attemptCount ở list, attempts/evidence ở detail nội bộ |
-| `POST /api/refunds/:id/confirm` | `refunds.confirmPayout` | `REFUND_CONFIRM`, 200: SUCCEEDED, amount, version, refundedAt/verifiedAt |
-| `POST /api/refunds/:id/fail` | `refunds.confirmPayout` | `REFUND_FAIL`, 200: FAILED, không refundedAt, giữ nghĩa vụ |
+| API                                        | Quyền STAFF/ADMIN       | Nội dung                                                                                               |
+| ------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /api/orders/:id/return-eligibility`   | `returns.manage`        | Adapter UI: version, giá snapshot, lượng còn trả/hạn trả; command vẫn tái kiểm dưới khóa               |
+| `POST /api/orders/:id/returns`             | `returns.manage`        | `RETURN_RECEIVE`, 201: returnId, refundId nếu amount>0, refundState, amount, movementIds, orderVersion |
+| `GET /api/returns`, `GET /api/returns/:id` | `returns.manage`        | Phiếu bất biến, snapshot/tình trạng/actor/giờ nhận và refund link                                      |
+| `GET /api/refunds`, `GET /api/refunds/:id` | `refunds.read`          | Mở US45: version, obligation, payout, attemptCount ở list, attempts/evidence ở detail nội bộ           |
+| `POST /api/refunds/:id/confirm`            | `refunds.confirmPayout` | `REFUND_CONFIRM`, 200: SUCCEEDED, amount, version, refundedAt/verifiedAt                               |
+| `POST /api/refunds/:id/fail`               | `refunds.confirmPayout` | `REFUND_FAIL`, 200: FAILED, không refundedAt, giữ nghĩa vụ                                             |
 
 DTO/response có trong Swagger. Filter returns: orderId/fromDate/toDate/page/limit; refunds thêm status.
 Ngày VN, mặc định30 ngày tới hôm nay/max366 ngày, limit20/max100; sort createdAt DESC/id DESC,

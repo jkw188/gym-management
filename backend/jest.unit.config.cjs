@@ -1,4 +1,4 @@
 module.exports = {
-  ...require('./jest.config.cjs'),
-  testRegex: '(?:test|src)/.*\\.spec\\.ts$',
+  ...require("./jest.config.cjs"),
+  testRegex: "(?:test|src)/.*\\.spec\\.ts$",
 };

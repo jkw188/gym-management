@@ -1,13 +1,21 @@
 // Tầng kiểu dữ liệu (US-35 bước 1): đổi dòng MongoDB (snake_case) thành dữ liệu công khai (camelCase).
 // Chỉ chép field trong allowlist nên field nội bộ không thể lọt ra ngoài (US-35-TC01).
-import { fromVndDecimal } from '../../common/utils/vnd-money';
-import { CategoryRow, ProductRow, PublicCategoryDto, PublicProductDto } from './products.types';
+import { fromVndDecimal } from "../../common/utils/vnd-money";
+import {
+  CategoryRow,
+  ProductRow,
+  PublicCategoryDto,
+  PublicProductDto,
+} from "./products.types";
 
 export function toPublicCategory(row: CategoryRow): PublicCategoryDto {
   return { id: row._id.toHexString(), name: row.name };
 }
 
-export function toPublicProduct(row: ProductRow, asOf: string): PublicProductDto {
+export function toPublicProduct(
+  row: ProductRow,
+  asOf: string,
+): PublicProductDto {
   const product: PublicProductDto = {
     id: row._id.toHexString(),
     sku: row.sku,

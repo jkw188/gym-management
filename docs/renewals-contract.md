@@ -6,14 +6,14 @@ Nguồn: `docs/PM/SPRINT3/[GM]Requirement_US-15.docx` v1.0 ngày 27/10/2026; Q05
 
 Staff/Admin chọn kỳ từ lịch sử hội viên, xem điều khoản hiện hành của **cùng plan**, preview rồi xác nhận tạo gia hạn. Giá có phí chỉ tạo ý định PENDING; thu tiền dùng API US-21/22 hiện có. Hoàn tất cấp một kỳ riêng, không sửa kỳ nguồn. Không có API gia hạn quầy dành cho Member/PT.
 
-| Endpoint | Hợp đồng |
-| --- | --- |
-| `POST /api/service-renewals/preview` | STAFF/ADMIN; `{memberId,previousSaleId,planVersion}` → 200 `{previousSaleId,sourceEndDate,amountDue,expectedStartDate,expectedEndDate,planVersion,asOf,canProceed,blockingCode?}`. Đọc snapshot transaction, không ghi/giữ giá |
-| `POST /api/service-renewals` | Cùng input; UUIDv4 Idempotency-Key → 201 SaleResult US-14, thêm operation RENEW, previousSaleId, channel COUNTER |
-| `GET /api/service-sales/:id` | Snapshot/kỳ dự kiến hoặc thực tế, trạng thái thu, previousSaleId/channel và IDs membership/chứng từ |
-| `GET /api/operations/SALE_RENEW/:key` | Chỉ actor của lệnh còn quyền xem kết quả; 404 chưa thấy không có nghĩa thất bại |
-| `POST /api/transactions/:id/payment-preview`, `confirm-payment` | Tái sử dụng US-21/22, không tạo endpoint thu riêng |
-| `POST /api/service-sales/:id/cancel` | SALE_CANCEL, chỉ PENDING/version đúng và chưa có payment SUCCEEDED |
+| Endpoint                                                        | Hợp đồng                                                                                                                                                                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/service-renewals/preview`                            | STAFF/ADMIN; `{memberId,previousSaleId,planVersion}` → 200 `{previousSaleId,sourceEndDate,amountDue,expectedStartDate,expectedEndDate,planVersion,asOf,canProceed,blockingCode?}`. Đọc snapshot transaction, không ghi/giữ giá |
+| `POST /api/service-renewals`                                    | Cùng input; UUIDv4 Idempotency-Key → 201 SaleResult US-14, thêm operation RENEW, previousSaleId, channel COUNTER                                                                                                               |
+| `GET /api/service-sales/:id`                                    | Snapshot/kỳ dự kiến hoặc thực tế, trạng thái thu, previousSaleId/channel và IDs membership/chứng từ                                                                                                                            |
+| `GET /api/operations/SALE_RENEW/:key`                           | Chỉ actor của lệnh còn quyền xem kết quả; 404 chưa thấy không có nghĩa thất bại                                                                                                                                                |
+| `POST /api/transactions/:id/payment-preview`, `confirm-payment` | Tái sử dụng US-21/22, không tạo endpoint thu riêng                                                                                                                                                                             |
+| `POST /api/service-sales/:id/cancel`                            | SALE_CANCEL, chỉ PENDING/version đúng và chưa có payment SUCCEEDED                                                                                                                                                             |
 
 Không nhận startDate, giá, duration, planId, channel hoặc preferredPaymentMethod trong DTO quầy. Không nhận actorId từ client. Input/key sai400, thiếu phiên401, sai vai trò403, nguồn không tồn tại/khác member404; xung đột409, hạ tầng503; envelope EN01-D03. Quyền API quầy dùng `serviceSales.create` (ADMIN/STAFF).
 
@@ -49,11 +49,11 @@ Từ chi tiết hội viên → Lịch sử gói → Gia hạn kỳ được ch�
 
 409 nguồn/plan yêu cầu tải lại lịch sử/điều khoản và preview/xác nhận lại; không tự thay nguồn. Submit kép bị chặn. Mất response/503/401/403/idempotency conflict giữ input+key trong memory/sessionStorage theo actor/member; tra cứu SALE_RENEW trước hoặc gửi lại đúng key. Lookup404 không tạo key mới. Browser chặn storage thì cảnh báo giữ trang mở. Không có form nhập khoản thu0.
 
-| AC/TC | Kiểm tra |
-| --- | --- |
-| AC01, TC01–04 | `backend/test/service-renewals.integration-spec.ts`: API, JWT/Guard/RBAC thật, ownership, nguồn/đuôi/plan/version/snapshot |
-| AC02, TC05–08 | Ngày VN/ngày cuối/kỳ tương lai/năm nhuận/thu chậm; kỳ cũ, quota và fixture BOOKED bất biến; US-11/17 đọc nhiều kỳ |
+| AC/TC         | Kiểm tra                                                                                                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC01, TC01–04 | `backend/test/service-renewals.integration-spec.ts`: API, JWT/Guard/RBAC thật, ownership, nguồn/đuôi/plan/version/snapshot                                                        |
+| AC02, TC05–08 | Ngày VN/ngày cuối/kỳ tương lai/năm nhuận/thu chậm; kỳ cũ, quota và fixture BOOKED bất biến; US-11/17 đọc nhiều kỳ                                                                 |
 | AC03, TC09–12 | Hai Nest instance và MongoDB replica set thật; quầy/quầy và quầy/SELF_SERVICE port; shared pending, hai confirm, rollback activation/outbox, mất commit reply/replay, cancel race |
-| AC04, TC13–14 | Free completion thật; `frontend/src/features/sales/renewals.test.tsx` cho pending, stale, lookup/retry/remount, bấm kép và history. Frontend dùng API mock/jsdom |
+| AC04, TC13–14 | Free completion thật; `frontend/src/features/sales/renewals.test.tsx` cho pending, stale, lookup/retry/remount, bấm kép và history. Frontend dùng API mock/jsdom                  |
 
 Backend: `npm run test:integration -- --runTestsByPath test/service-renewals.integration-spec.ts`. Frontend: `npm test -- --pool=threads --maxWorkers=1 src/features/sales/renewals.test.tsx`. Sequence: [renewals-sequence.mmd](renewals-sequence.mmd). Kết quả chạy được báo riêng; test tự động không thay nghiệm thu trình duyệt/HTTPS trên môi trường triển khai.

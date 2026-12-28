@@ -42,9 +42,9 @@ Cả hai API có `reports.trainers.read`, cố định chỉ ADMIN. US-02 kiểm
 account ACTIVE, session và auth_version hiện hành mỗi request. STAFF/TRAINER/
 MEMBER403; không có/expired/revoked token401. Catalog dùng `npm run seed:access`.
 
-| GET `/api` | Query / kết quả |
-| --- | --- |
-| `/reports/trainers/performance` | trainerId?, fromDate?, toDate?, q?, page=1, limit=20≤100; `{items,page,limit,total,totalPages,totals,filter,range,observedAt,metricVersion,dataQuality,warningCodes,invalidRecordCount}` |
+| GET `/api`                          | Query / kết quả                                                                                                                                                                                                                           |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/reports/trainers/performance`     | trainerId?, fromDate?, toDate?, q?, page=1, limit=20≤100; `{items,page,limit,total,totalPages,totals,filter,range,observedAt,metricVersion,dataQuality,warningCodes,invalidRecordCount}`                                                  |
 | `/reports/trainers/:id/performance` | fromDate?, toDate?, shiftPage?, attendancePage?, bookingPage?, reviewPage?, limit=20≤100; `{trainer,summary,sourcePages:{shifts,attendance,bookings,reviews},range,observedAt,metricVersion,dataQuality,warningCodes,invalidRecordCount}` |
 
 Mỗi sourcePage có `{items,page,limit,total,totalPages}` độc lập. Trang rỗng có
@@ -83,12 +83,12 @@ không đọc contact, sức khỏe, evidence ngân hàng hoặc payload audit t
 
 Tái sử dụng index hiện có, không đổi schema hoặc migration:
 
-| Collection | Index |
-| --- | --- |
-| work_shifts | `work_shifts_trainer_status_time (trainer_id,status,start_at,end_at)` |
-| pt_bookings | `pt_bookings_trainer_status_time (trainer_id,status,start_at,end_at)` |
+| Collection         | Index                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| work_shifts        | `work_shifts_trainer_status_time (trainer_id,status,start_at,end_at)`                                         |
+| pt_bookings        | `pt_bookings_trainer_status_time (trainer_id,status,start_at,end_at)`                                         |
 | trainer_attendance | `trainer_attendance_shift_unique (shift_id)` unique; `trainer_attendance_trainer_in (trainer_id,check_in_at)` |
-| trainer_reviews | `trainer_reviews_trainer_time (trainer_id,created_at,_id)`; `trainer_reviews_time (created_at,_id)` |
+| trainer_reviews    | `trainer_reviews_trainer_time (trainer_id,created_at,_id)`; `trainer_reviews_time (created_at,_id)`           |
 
 Chi tiết giữ từng sourceID, thời gian raw/clipped, raw/clippedMilliseconds/Minutes/Hours,
 completedAt/recordedAt/actorId, dataIssue. Bản ghi chồng nhau có mã lỗi ngay từng
@@ -104,12 +104,12 @@ thu EN-08; cảnh báo không thay việc giải quyết sai lệch có căn c�
 
 ## Truy vết kiểm thử và giới hạn
 
-| AC / TC | Kiểm thử |
-| --- | --- |
+| AC / TC        | Kiểm thử                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | AC01 / TC01–05 | `trainer-performance.integration-spec.ts`: fixture240/120, BOOKED và carried usage, completion muộn, review ngoài kỳ buổi; đối chiếu committed MongoDB với oracle EN08 độc lập |
-| AC02 / TC06–10 | `report-interval.spec.ts` và integration: half-open, giao kỳ, union, overlap có lỗi, weighted25%, overtime, missing/open/closed, cap observedAt |
-| AC03 / TC11–15 | Integration: JWT/role/ACTIVE/auth_version/revoked, allowlist400/404, bốn trang, projection, nguồn có quyền riêng, snapshot khi concurrent commit, GET không ghi,503 sạch |
-| UI / TC12–15 | `trainer-performance.test.tsx`: null/partial, tooltip, range/observedAt, nguồn qua biên kỳ, trang độc lập,503/loading/empty/refresh, stale/logout và bốn role |
+| AC02 / TC06–10 | `report-interval.spec.ts` và integration: half-open, giao kỳ, union, overlap có lỗi, weighted25%, overtime, missing/open/closed, cap observedAt                                |
+| AC03 / TC11–15 | Integration: JWT/role/ACTIVE/auth_version/revoked, allowlist400/404, bốn trang, projection, nguồn có quyền riêng, snapshot khi concurrent commit, GET không ghi,503 sạch       |
+| UI / TC12–15   | `trainer-performance.test.tsx`: null/partial, tooltip, range/observedAt, nguồn qua biên kỳ, trang độc lập,503/loading/empty/refresh, stale/logout và bốn role                  |
 
 Fixture nghiệp vụ lỗi được ghi trực tiếp **chỉ trong MongoDB test dùng riêng** để
 kiểm báo cáo không che lỗi; không phải demo data hoặc nguồn thật đã được làm sạch.

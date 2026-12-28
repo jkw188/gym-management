@@ -1,14 +1,19 @@
 // Tầng giao diện – thành phần dùng chung: khung trang (PageFrame) có nút "Trở về" ở góc trên trái, nội dung trang nằm ngay dưới.
 // Mọi trang dùng chung một khung nên nút luôn cùng chỗ, cùng kiểu. Không có khung ở trang chủ, trang chính theo vai trò và trang đăng nhập/đăng ký.
-import type { ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../features/auth/AuthProvider';
-import { rolePaths } from '../features/auth/auth.routes';
-import { operationsNavigation } from '../features/auth/operations.routes';
-import { Icon } from './Icon';
+import type { ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../features/auth/AuthProvider";
+import { rolePaths } from "../features/auth/auth.routes";
+import { operationsNavigation } from "../features/auth/operations.routes";
+import { Icon } from "./Icon";
 
 // Trang xác thực là thẻ hẹp giữa màn hình, đã có link riêng (Đăng ký, Quên mật khẩu…) nên không cần khung.
-const AUTH_PAGES = ['/login', '/register', '/forgot-password', '/reset-password'];
+const AUTH_PAGES = [
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+];
 
 // Trang của Member/PT nằm trong AccountLayout (có menu trái); khung của chúng do AccountLayout đặt trong cột nội dung.
 const isAccountPage = (path: string) => /^\/(member|trainer)\/./.test(path);
@@ -21,26 +26,52 @@ function BackButton({ home }: { home: string }) {
     if (index > 0) navigate(-1);
     else navigate(home);
   }
-  return <button type="button" className="back-button" onClick={goBack}><Icon name="back" label="Trở về" showLabel /></button>;
+  return (
+    <button type="button" className="back-button" onClick={goBack}>
+      <Icon name="back" label="Trở về" showLabel />
+    </button>
+  );
 }
 
 // scope = 'main': khung trong <main> của App (bỏ qua trang tài khoản); scope = 'account': khung trong AccountLayout.
-export function PageFrame({ scope, children }: { scope: 'main' | 'account'; children: ReactNode }) {
+export function PageFrame({
+  scope,
+  children,
+}: {
+  scope: "main" | "account";
+  children: ReactNode;
+}) {
   const { pathname, search } = useLocation();
   const { user } = useAuth();
-  const home = user ? rolePaths[user.roleCode] : '/';
+  const home = user ? rolePaths[user.roleCode] : "/";
   const role = user?.roleCode;
-  const operations = role === 'ADMIN' || role === 'STAFF' ? operationsNavigation(role, home) : null;
-  const isOperationsList = operations && (!search || pathname === '/admin/reports/cash-flow') && pathname.startsWith(home + '/') &&
-    [...operations.pinned, ...operations.groups.flatMap(group => group.items)].some(item => item.to === pathname);
-  const noFrame = pathname === '/' || pathname === home || AUTH_PAGES.includes(pathname)
-    || /^\/(admin|staff)\/members(?:\/(?!new\/?$)[^/]+)?\/?$/i.test(pathname)
-    || /^\/admin\/notifications\/[^/]+\/?$/i.test(pathname)
-    || /^\/shop\/[^/]+\/?$/i.test(pathname)
-    || (scope === 'main' && (isAccountPage(pathname) || isOperationsList));
+  const operations =
+    role === "ADMIN" || role === "STAFF"
+      ? operationsNavigation(role, home)
+      : null;
+  const isOperationsList =
+    operations &&
+    (!search || pathname === "/admin/reports/cash-flow") &&
+    pathname.startsWith(home + "/") &&
+    [
+      ...operations.pinned,
+      ...operations.groups.flatMap((group) => group.items),
+    ].some((item) => item.to === pathname);
+  const noFrame =
+    pathname === "/" ||
+    pathname === home ||
+    AUTH_PAGES.includes(pathname) ||
+    /^\/(admin|staff)\/members(?:\/(?!new\/?$)[^/]+)?\/?$/i.test(pathname) ||
+    /^\/admin\/notifications\/[^/]+\/?$/i.test(pathname) ||
+    /^\/shop\/[^/]+\/?$/i.test(pathname) ||
+    (scope === "main" && (isAccountPage(pathname) || isOperationsList));
   if (noFrame) return <>{children}</>;
-  return <div className="page-frame">
-    <div className="page-frame-bar"><BackButton home={home} /></div>
-    {children}
-  </div>;
+  return (
+    <div className="page-frame">
+      <div className="page-frame-bar">
+        <BackButton home={home} />
+      </div>
+      {children}
+    </div>
+  );
 }

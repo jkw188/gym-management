@@ -6,10 +6,10 @@ Nguồn: `docs/PM/SPRINT3/[GM]Requirement_US-05.docx`, phiên bản 1.0 ngày 27
 
 Người quên mật khẩu ở cả bốn vai trò nhập phone hoặc email. Chỉ account ACTIVE có email đã lưu được nhận OTP qua SMTP. Account không tồn tại, không có email hoặc LOCKED nhận cùng phản hồi; **không thông báo công khai tài khoản không tồn tại**, không trả email che một phần, accountId hay trạng thái gửi. Không thay vai trò, không mở khóa và không tự đăng nhập.
 
-| Endpoint | Input | Kết quả |
-| --- | --- | --- |
-| `POST /api/auth/password-reset/request` | `{identifier,challenge?}` | 202 `{message:"Nếu tài khoản đủ điều kiện, mã xác thực sẽ được gửi đến email đã lưu",challenge}` |
-| `POST /api/auth/password-reset/confirm` | `{challenge,otp,newPassword}` | 200 `{message:"Đã cập nhật mật khẩu, vui lòng đăng nhập lại"}` |
+| Endpoint                                | Input                         | Kết quả                                                                                          |
+| --------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `POST /api/auth/password-reset/request` | `{identifier,challenge?}`     | 202 `{message:"Nếu tài khoản đủ điều kiện, mã xác thực sẽ được gửi đến email đã lưu",challenge}` |
+| `POST /api/auth/password-reset/confirm` | `{challenge,otp,newPassword}` | 200 `{message:"Đã cập nhật mật khẩu, vui lòng đăng nhập lại"}`                                   |
 
 Field thừa/sai kiểu (kể cả challenge null) trả 400 VALIDATION_ERROR. Mã sai, hết hạn, bị thay, đã dùng, cạn lượt hoặc snapshot không khớp cùng trả 400 RESET_INVALID. Giới hạn IP trả 429 có Retry-After; DB/cấu hình recovery không sẵn sàng trả 503 SERVICE_UNAVAILABLE. Cả hai route có Cache-Control: no-store. Confirm thành công xóa cookie gym_refresh bằng flags/path US-02, không cấp phiên mới.
 
@@ -33,11 +33,11 @@ Sau backup, dừng writer cũ và chạy `cd backend; npm run ensure-indexes`. M
 
 `/forgot-password` → `/reset-password` dùng React state giữ challenge; countdown 60 giây, resend gửi lại chính challenge và giữ mã đang nhập khi bị giới hạn. Người dùng phải xác nhận bắt đầu lại; có thể hủy và giữ flow. Chặn submit kép, không tự retry khi lỗi. Mất phản hồi confirm hướng dẫn thử đăng nhập bằng mật khẩu mới vì thao tác có thể đã commit. Thành công xóa access/cache và về login.
 
-| AC/TC | Bằng chứng tự động |
-| --- | --- |
-| AC01, TC01–04, TC15 | `backend/test/password-reset.integration-spec.ts`, `password-reset-standalone.integration-spec.ts` |
+| AC/TC                 | Bằng chứng tự động                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| AC01, TC01–04, TC15   | `backend/test/password-reset.integration-spec.ts`, `password-reset-standalone.integration-spec.ts`                                        |
 | AC02/AC03, TC06–13/15 | `backend/test/password-reset-confirm.integration-spec.ts`, `password-reset-race.integration-spec.ts`; MongoDB replica set và hai app thật |
-| AC04, TC01/02/05/14 | `backend/test/password-reset-email.integration-spec.ts`; thư thật qua SMTP sandbox, kiểm HTTP finish, log và lỗi SMTP |
-| AC04, TC05/16 | `frontend/src/features/auth/password-reset.test.tsx`; jsdom/HTTP giả lập, không thay thế nghiệm thu trình duyệt thật |
+| AC04, TC01/02/05/14   | `backend/test/password-reset-email.integration-spec.ts`; thư thật qua SMTP sandbox, kiểm HTTP finish, log và lỗi SMTP                     |
+| AC04, TC05/16         | `frontend/src/features/auth/password-reset.test.tsx`; jsdom/HTTP giả lập, không thay thế nghiệm thu trình duyệt thật                      |
 
 Lệnh kiểm tra: backend `npm run test:integration -- --testPathPatterns=password-reset`, frontend `npm test -- --pool=threads --maxWorkers=1 src/features/auth/password-reset.test.tsx`. Tham chiếu sequence: [password-reset-sequence.mmd](password-reset-sequence.mmd). Kiểm tra bố cục/cookie HTTPS và SMTP triển khai thật riêng trước khi đánh dấu Done toàn bộ.

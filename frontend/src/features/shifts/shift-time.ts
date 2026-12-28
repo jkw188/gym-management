@@ -4,20 +4,32 @@
 // Việt Nam dùng UTC+7 cố định, không có giờ mùa hè.
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DAY_NAMES = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+const DAY_NAMES = [
+  "Thứ Hai",
+  "Thứ Ba",
+  "Thứ Tư",
+  "Thứ Năm",
+  "Thứ Sáu",
+  "Thứ Bảy",
+  "Chủ nhật",
+];
 
 // Cộng 7 giờ rồi đọc theo UTC thì được ngày/giờ Việt Nam.
-const vietnamClock = (date: Date) => new Date(date.getTime() + VIETNAM_OFFSET_MS).toISOString();
+const vietnamClock = (date: Date) =>
+  new Date(date.getTime() + VIETNAM_OFFSET_MS).toISOString();
 
 // Ngày Việt Nam dạng YYYY-MM-DD của một thời điểm.
 export const vietnamDate = (date: Date) => vietnamClock(date).slice(0, 10);
 
 // Giờ Việt Nam dạng HH:mm của một chuỗi ISO.
-export const vietnamTime = (iso: string) => vietnamClock(new Date(iso)).slice(11, 16);
+export const vietnamTime = (iso: string) =>
+  vietnamClock(new Date(iso)).slice(11, 16);
 
 // Cộng n ngày vào ngày YYYY-MM-DD.
 export function addDays(day: string, n: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 }
 
 // Thứ Hai của tuần chứa ngày Việt Nam hiện tại.
@@ -34,24 +46,34 @@ export function dayLabel(day: string, index: number): string {
 }
 
 // Ghép ngày + giờ nhập ở form thành chuỗi ISO có offset +07:00 để gửi backend.
-export const toVietnamIso = (day: string, time: string) => `${day}T${time}:00+07:00`;
+export const toVietnamIso = (day: string, time: string) =>
+  `${day}T${time}:00+07:00`;
 
 // "HH:mm" → số phút tính từ 00:00.
-const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-const fromMinutes = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const toMinutes = (time: string) =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const fromMinutes = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 // Giờ kết thúc 00:00 nghĩa là 00:00 ngày kế tiếp (biên kết thúc hợp lệ của ca, US-24-F02).
-export const endMinutes = (to: string) => (to === '00:00' ? 24 * 60 : toMinutes(to));
+export const endMinutes = (to: string) =>
+  to === "00:00" ? 24 * 60 : toMinutes(to);
 
 // Xem trước slot 60 phút bắt đầu từ giờ bắt đầu ca; phần dư dưới 60 phút không thành slot (US-24-TC01).
-export function previewSlots(from: string, to: string): { slots: { from: string; to: string }[]; remainderMinutes: number } {
+export function previewSlots(
+  from: string,
+  to: string,
+): { slots: { from: string; to: string }[]; remainderMinutes: number } {
   const start = toMinutes(from);
   const end = endMinutes(to);
   if (end <= start) return { slots: [], remainderMinutes: 0 };
   const slots: { from: string; to: string }[] = [];
   let slotStart = start;
   while (slotStart + 60 <= end) {
-    slots.push({ from: fromMinutes(slotStart), to: fromMinutes((slotStart + 60) % (24 * 60)) });
+    slots.push({
+      from: fromMinutes(slotStart),
+      to: fromMinutes((slotStart + 60) % (24 * 60)),
+    });
     slotStart += 60;
   }
   return { slots, remainderMinutes: end - slotStart };

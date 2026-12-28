@@ -1,7 +1,11 @@
 // Tầng kiểu dữ liệu (US-65 bước 2, US-31 bước 1): đổi document trainer_reviews thành dữ liệu trả về cho Member và cho PT.
 // Chỉ các field công khai; không trả member_id, created_by, điện thoại hay email (US-65-TC08, US-31-F03).
-import { TrainerReview } from './schemas/trainer-review.schema';
-import { ReviewResponse, TrainerReviewRow, TrainerReviewView } from './review.types';
+import { TrainerReview } from "./schemas/trainer-review.schema";
+import {
+  ReviewResponse,
+  TrainerReviewRow,
+  TrainerReviewView,
+} from "./review.types";
 
 // US-31-TC01: dữ liệu PT thấy – điểm, nhận xét, thời điểm gửi, giờ buổi và tên hội viên lấy từ snapshot lúc gửi.
 export function toTrainerReviewView(row: TrainerReviewRow): TrainerReviewView {
@@ -16,7 +20,7 @@ export function toTrainerReviewView(row: TrainerReviewRow): TrainerReviewView {
       endAt: row.booking.end_at.toISOString(),
     },
     // Review cũ có thể thiếu snapshot → chuỗi rỗng; không tra lại bảng members (US-31-F03).
-    memberDisplayName: row.member_display_name_snapshot ?? '',
+    memberDisplayName: row.member_display_name_snapshot ?? "",
   };
 }
 
