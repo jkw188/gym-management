@@ -15,9 +15,7 @@ describe("US-18 bước 2: thiếu cấu hình tài khoản nhận chuyển kho�
 
   beforeAll(async () => {
     delete process.env.RECEIVING_ACCOUNT_DETAILS;
-    started = await startUs18App("gym_management_test_us18_no_transfer", {
-      RECEIVING_ACCOUNTS: "[]",
-    });
+    started = await startUs18App("gym_management_test_us18_no_transfer", { RECEIVING_ACCOUNTS: "[]" });
   }, 600000);
 
   afterAll(async () => stopUs18App(started));
@@ -31,23 +29,17 @@ describe("US-18 bước 2: thiếu cấu hình tài khoản nhận chuyển kho�
   afterEach(() => jest.restoreAllMocks());
 
   it("US-18-TC08: xem trước với TRANSFER -> 503 RECEIVING_ACCOUNTS_NOT_CONFIGURED", async () => {
-    const response = await api
-      .preview(api.selfInput({ preferredPaymentMethod: "TRANSFER" }))
-      .expect(503);
+    const response = await api.preview(api.selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(503);
     expect(response.body.error.code).toBe("RECEIVING_ACCOUNTS_NOT_CONFIGURED");
   });
 
   it("US-18-TC08: tạo với TRANSFER -> 503, không tạo sale; chọn CASH thì tạo được", async () => {
-    const response = await api
-      .register(api.selfInput({ preferredPaymentMethod: "TRANSFER" }))
-      .expect(503);
+    const response = await api.register(api.selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(503);
     expect(response.body.error.code).toBe("RECEIVING_ACCOUNTS_NOT_CONFIGURED");
     expect(await api.count("service_sales")).toBe(0);
     expect(await api.count("transactions")).toBe(0);
 
-    const cash = await api
-      .register(api.selfInput({ preferredPaymentMethod: "CASH" }))
-      .expect(201);
+    const cash = await api.register(api.selfInput({ preferredPaymentMethod: "CASH" })).expect(201);
     expect(cash.body.transactionStatus).toBe("PENDING");
   });
 
@@ -56,18 +48,9 @@ describe("US-18 bước 2: thiếu cấu hình tài khoản nhận chuyển kho�
     const sale = await api.register().expect(201);
     await world.connection
       .collection("service_sales")
-      .updateOne(
-        { _id: (await api.findById("service_sales", sale.body.saleId))!._id },
-        { $set: { preferred_payment_method: "TRANSFER" } },
-      );
-    const response = await api
-      .instructions(sale.body.transactionId)
-      .expect(200);
-    expect(response.body).toMatchObject({
-      transactionCode: `TX-${sale.body.transactionId}`,
-      amountDue: "300000",
-      preferredPaymentMethod: "TRANSFER",
-    });
+      .updateOne({ _id: (await api.findById("service_sales", sale.body.saleId))!._id }, { $set: { preferred_payment_method: "TRANSFER" } });
+    const response = await api.instructions(sale.body.transactionId).expect(200);
+    expect(response.body).toMatchObject({ transactionCode: `TX-${sale.body.transactionId}`, amountDue: "300000", preferredPaymentMethod: "TRANSFER" });
     expect(typeof response.body.cashInstruction).toBe("string");
     expect(response.body.cashInstruction.length).toBeGreaterThan(0);
     expect(response.body.transferOptions ?? []).toEqual([]);

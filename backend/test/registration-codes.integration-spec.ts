@@ -20,16 +20,9 @@ const modelName = "RegistrationCode";
 const otp = "123456";
 
 // Chạy một lệnh node con (dùng cho build và lệnh ensure-indexes), trả về mã thoát và toàn bộ output.
-function runProcess(
-  args: string[],
-  env: NodeJS.ProcessEnv,
-): Promise<{ code: number | null; output: string }> {
+function runProcess(args: string[], env: NodeJS.ProcessEnv): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, args, {
-      cwd: path.join(__dirname, ".."),
-      env: { ...process.env, ...env },
-      windowsHide: true,
-    });
+    const child = spawn(process.execPath, args, { cwd: path.join(__dirname, ".."), env: { ...process.env, ...env }, windowsHide: true });
     let output = "";
     child.stdout.on("data", (chunk) => {
       output += chunk.toString();
@@ -67,10 +60,7 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
 
   beforeAll(async () => {
     await smtp.start();
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -82,11 +72,7 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
       ...smtp.env(),
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     codes = app.get<Model<unknown>>(getModelToken(modelName));
@@ -98,9 +84,7 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Xóa dữ liệu mọi collection để các test không ảnh hưởng nhau. Index vẫn giữ.
     const collections = await codes.db.db!.collections();
-    await Promise.all(
-      collections.map((collection) => collection.deleteMany({})),
-    );
+    await Promise.all(collections.map((collection) => collection.deleteMany({})));
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -142,13 +126,8 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
     return codes.db.collection(collectionName).indexes();
   }
 
-  function findIndex(
-    indexes: Awaited<ReturnType<typeof readIndexes>>,
-    key: object,
-  ) {
-    return indexes.find(
-      (index) => JSON.stringify(index.key) === JSON.stringify(key),
-    );
+  function findIndex(indexes: Awaited<ReturnType<typeof readIndexes>>, key: object) {
+    return indexes.find((index) => JSON.stringify(index.key) === JSON.stringify(key));
   }
 
   // ---------- US-01-TC14 (phần lưu trữ): chỉ lưu hash, không lưu OTP thô ----------
@@ -161,22 +140,8 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
     await codes.create(validCode());
 
     const [stored] = await readRaw();
-    const allowed = [
-      "_id",
-      "id",
-      "email",
-      "phone",
-      "challenge_hash",
-      "token_hash",
-      "attempts",
-      "expires_at",
-      "used_at",
-      "invalidated_at",
-      "created_at",
-    ];
-    expect(Object.keys(stored).every((key) => allowed.includes(key))).toBe(
-      true,
-    );
+    const allowed = ["_id", "id", "email", "phone", "challenge_hash", "token_hash", "attempts", "expires_at", "used_at", "invalidated_at", "created_at"];
+    expect(Object.keys(stored).every((key) => allowed.includes(key))).toBe(true);
     expect(stored.challenge_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored.token_hash).toMatch(/^[0-9a-f]{64}$/);
     // Không có field nào tên otp / code, và không giá trị nào bằng mã 6 số thô.
@@ -192,11 +157,7 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
 
     const stored = await readRaw();
     expect(stored.every((document) => !("otp" in document))).toBe(true);
-    expect(
-      stored.every(
-        (document) => !Object.values(document).map(String).includes(otp),
-      ),
-    ).toBe(true);
+    expect(stored.every((document) => !Object.values(document).map(String).includes(otp))).toBe(true);
   });
 
   it("US-01-TC14: attempts lưu kiểu Int32 (BSON int)", async () => {
@@ -212,38 +173,17 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
   // Bảng ràng buộc: mỗi dòng là một ca dữ liệu sai phải bị schema từ chối, không ghi được vào DB.
   describe("US-01-TC14: dữ liệu sai ràng buộc bị từ chối, không ghi", () => {
     const cases: { name: string; overrides: Record<string, unknown> }[] = [
-      {
-        name: "challenge_hash không phải hex 64 ký tự",
-        overrides: { challenge_hash: "abc123" },
-      },
-      {
-        name: "challenge_hash có ký tự ngoài hex",
-        overrides: { challenge_hash: "Z".repeat(64) },
-      },
+      { name: "challenge_hash không phải hex 64 ký tự", overrides: { challenge_hash: "abc123" } },
+      { name: "challenge_hash có ký tự ngoài hex", overrides: { challenge_hash: "Z".repeat(64) } },
       // Spec 1.1a: hex64 chữ thường.
-      {
-        name: "challenge_hash hex chữ hoa",
-        overrides: { challenge_hash: "A".repeat(64) },
-      },
-      {
-        name: "token_hash không phải hex 64 ký tự",
-        overrides: { token_hash: "abc123" },
-      },
-      {
-        name: "token_hash hex chữ hoa",
-        overrides: { token_hash: "B".repeat(64) },
-      },
+      { name: "challenge_hash hex chữ hoa", overrides: { challenge_hash: "A".repeat(64) } },
+      { name: "token_hash không phải hex 64 ký tự", overrides: { token_hash: "abc123" } },
+      { name: "token_hash hex chữ hoa", overrides: { token_hash: "B".repeat(64) } },
       { name: "attempts âm", overrides: { attempts: -1 } },
       { name: "attempts không phải số nguyên", overrides: { attempts: 1.5 } },
-      {
-        name: "email dài hơn 190 ký tự",
-        overrides: { email: `${"a".repeat(180)}@example.com` },
-      },
+      { name: "email dài hơn 190 ký tự", overrides: { email: `${"a".repeat(180)}@example.com` } },
       { name: "phone dài hơn 20 ký tự", overrides: { phone: "0".repeat(21) } },
-      {
-        name: "thiếu challenge_hash",
-        overrides: { challenge_hash: undefined },
-      },
+      { name: "thiếu challenge_hash", overrides: { challenge_hash: undefined } },
       { name: "thiếu token_hash", overrides: { token_hash: undefined } },
       { name: "thiếu expires_at", overrides: { expires_at: undefined } },
       { name: "thiếu email", overrides: { email: undefined } },
@@ -260,9 +200,7 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
     const first = validCode();
     await codes.create(first);
 
-    await expect(
-      codes.create(validCode({ challenge_hash: first.challenge_hash })),
-    ).rejects.toThrow();
+    await expect(codes.create(validCode({ challenge_hash: first.challenge_hash }))).rejects.toThrow();
     expect(await readRaw()).toHaveLength(1);
   });
 
@@ -271,9 +209,7 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
     const first = validCode();
     await codes.create(first);
 
-    await expect(
-      codes.create(validCode({ token_hash: first.token_hash })),
-    ).rejects.toThrow();
+    await expect(codes.create(validCode({ token_hash: first.token_hash }))).rejects.toThrow();
     expect(await readRaw()).toHaveLength(1);
   });
 
@@ -291,18 +227,13 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
     expect(findIndex(indexes, { challenge_hash: 1 })?.unique).toBe(true);
     expect(findIndex(indexes, { email: 1, created_at: 1 })).toBeDefined();
     // "TTL expires_at +1 ngày (chỉ dọn rác, hạn do service kiểm)".
-    expect(findIndex(indexes, { expires_at: 1 })?.expireAfterSeconds).toBe(
-      24 * 60 * 60,
-    );
+    expect(findIndex(indexes, { expires_at: 1 })?.expireAfterSeconds).toBe(24 * 60 * 60);
   });
 
   // Đầu ra bước 1: "schema + repository registration_codes và index; ensure-indexes".
   // Lệnh ensure-indexes đọc code trong dist nên test build trước. Chạy 2 lần để chắc lệnh chạy lại được.
   it("US-01-TC14: lệnh ensure-indexes tạo đủ index registration_codes và chạy lại lần 2 vẫn thành công", async () => {
-    const build = await runProcess(
-      [require.resolve("@nestjs/cli/bin/nest.js"), "build"],
-      {},
-    );
+    const build = await runProcess([require.resolve("@nestjs/cli/bin/nest.js"), "build"], {});
     expect(build).toMatchObject({ code: 0 });
     await codes.db
       .collection(collectionName)
@@ -310,10 +241,7 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
       .catch(() => undefined);
 
     const first = await runProcess(["scripts/admin.cjs", "ensure-indexes"], {});
-    const second = await runProcess(
-      ["scripts/admin.cjs", "ensure-indexes"],
-      {},
-    );
+    const second = await runProcess(["scripts/admin.cjs", "ensure-indexes"], {});
 
     expect(first.code).toBe(0);
     expect(second.code).toBe(0);
@@ -322,8 +250,6 @@ describe("US-01 đăng ký có OTP – bước 1: lưu trữ registration_codes"
     expect(findIndex(indexes, { token_hash: 1 })?.unique).toBe(true);
     expect(findIndex(indexes, { id: 1 })?.unique).toBe(true);
     expect(findIndex(indexes, { email: 1, created_at: 1 })).toBeDefined();
-    expect(findIndex(indexes, { expires_at: 1 })?.expireAfterSeconds).toBe(
-      24 * 60 * 60,
-    );
+    expect(findIndex(indexes, { expires_at: 1 })?.expireAfterSeconds).toBe(24 * 60 * 60);
   }, 240000);
 });

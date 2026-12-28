@@ -10,17 +10,9 @@ import { FixedPermission } from '../users/access.policy';
 import { AttendanceCheckoutDto, AttendanceCorrectionDto, AttendanceIdDto, AttendanceListDto, AttendanceNoteDto, EmptyAttendanceQueryDto } from './attendance.dto';
 import { AttendanceService } from './attendance.service';
 
-const nullableTime: SchemaObject = {
-  type: "string",
-  format: "date-time",
-  nullable: true,
-};
+const nullableTime: SchemaObject = { type: "string", format: "date-time", nullable: true };
 // Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
-const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
-  type: "object",
-  required: Object.keys(properties),
-  properties,
-});
+const object = (properties: Record<string, SchemaObject>): SchemaObject => ({ type: "object", required: Object.keys(properties), properties });
 const recordSchema = object({
   id: { type: "string" },
   shiftId: { type: "string" },
@@ -60,11 +52,7 @@ const shiftSchema = object({
   attendance: attendanceSchema,
 });
 const eventSnapshot: SchemaObject = {
-  ...object({
-    checkInAt: nullableTime,
-    checkOutAt: nullableTime,
-    version: { type: "integer", nullable: true },
-  }),
+  ...object({ checkInAt: nullableTime, checkOutAt: nullableTime, version: { type: "integer", nullable: true } }),
   nullable: true,
 };
 const detailSchema: SchemaObject = {
@@ -105,21 +93,12 @@ export class AttendanceController {
   // Danh sách ca dạy kèm tình trạng chấm công.
   @Get()
   @FixedPermission("attendance.read")
-  @ApiOperation({
-    summary:
-      "US-63: chọn ngày/PT/ca để chấm công; khoảng tối đa 31 ngày, không gồm dữ liệu booking",
-  })
+  @ApiOperation({ summary: "US-63: chọn ngày/PT/ca để chấm công; khoảng tối đa 31 ngày, không gồm dữ liệu booking" })
   @ApiResponse({
     status: 200,
     schema: object({
       items: { type: "array", items: shiftSchema },
-      trainers: {
-        type: "array",
-        items: object({
-          id: { type: "string" },
-          displayName: { type: "string", nullable: true },
-        }),
-      },
+      trainers: { type: "array", items: object({ id: { type: "string" }, displayName: { type: "string", nullable: true } }) },
       page: { type: "integer" },
       limit: { type: "integer" },
       total: { type: "integer" },
@@ -134,33 +113,17 @@ export class AttendanceController {
   // Chi tiết chấm công của một ca, để đối chiếu.
   @Get(":id/attendance")
   @FixedPermission("attendance.read")
-  @ApiOperation({
-    summary: "US-63: MISSING/OPEN/CLOSED và nguồn ca; chỉ Admin được xem audit",
-  })
+  @ApiOperation({ summary: "US-63: MISSING/OPEN/CLOSED và nguồn ca; chỉ Admin được xem audit" })
   @ApiResponse({ status: 200, schema: detailSchema })
-  detail(
-    @CurrentUser() user: AuthPrincipal,
-    @Param() params: AttendanceIdDto,
-    @Query() _query: EmptyAttendanceQueryDto,
-  ) {
+  detail(@CurrentUser() user: AuthPrincipal, @Param() params: AttendanceIdDto, @Query() _query: EmptyAttendanceQueryDto) {
     return this.attendance.detail(params.id, user.roleCode === "ADMIN");
   }
   // Ghi nhận PT đã bắt đầu ca.
   @Post(":id/attendance/check-in")
   @FixedPermission("attendance.record")
-  @ApiHeader({
-    name: "Idempotency-Key",
-    required: true,
-    description: "UUID v4, ATTENDANCE_CHECK_IN; replay giữ HTTP/body gốc",
-  })
-  @ApiOperation({
-    summary: "Ghi vào bằng giờ server, cho đến sớm, phải trước giờ kết thúc ca",
-  })
-  @ApiResponse({
-    status: 201,
-    description: "Attendance OPEN, version=0, ca/PT, giờ vào và người ghi",
-    schema: recordSchema,
-  })
+  @ApiHeader({ name: "Idempotency-Key", required: true, description: "UUID v4, ATTENDANCE_CHECK_IN; replay giữ HTTP/body gốc" })
+  @ApiOperation({ summary: "Ghi vào bằng giờ server, cho đến sớm, phải trước giờ kết thúc ca" })
+  @ApiResponse({ status: 201, description: "Attendance OPEN, version=0, ca/PT, giờ vào và người ghi", schema: recordSchema })
   async checkIn(
     @CurrentUser() user: AuthPrincipal,
     @Param() params: AttendanceIdDto,
@@ -175,20 +138,9 @@ export class AttendanceController {
   // Ghi nhận PT đã kết thúc ca.
   @Post(":id/attendance/check-out")
   @FixedPermission("attendance.record")
-  @ApiHeader({
-    name: "Idempotency-Key",
-    required: true,
-    description: "UUID v4, ATTENDANCE_CHECK_OUT",
-  })
-  @ApiOperation({
-    summary:
-      "Ghi ra bằng giờ server với version hiện tại, cho phép ra trễ, không hoàn tất ca/booking",
-  })
-  @ApiResponse({
-    status: 200,
-    description: "Attendance CLOSED, giờ ra thực tế, version+1",
-    schema: recordSchema,
-  })
+  @ApiHeader({ name: "Idempotency-Key", required: true, description: "UUID v4, ATTENDANCE_CHECK_OUT" })
+  @ApiOperation({ summary: "Ghi ra bằng giờ server với version hiện tại, cho phép ra trễ, không hoàn tất ca/booking" })
+  @ApiResponse({ status: 200, description: "Attendance CLOSED, giờ ra thực tế, version+1", schema: recordSchema })
   async checkOut(
     @CurrentUser() user: AuthPrincipal,
     @Param() params: AttendanceIdDto,
@@ -203,27 +155,13 @@ export class AttendanceController {
   // Sửa lại giờ chấm công đã ghi sai; cần quyền attendance.correct.
   @Post(":id/attendance/corrections")
   @FixedPermission("attendance.correct")
-  @ApiHeader({
-    name: "Idempotency-Key",
-    required: true,
-    description: "UUID v4, ATTENDANCE_CORRECT",
-  })
+  @ApiHeader({ name: "Idempotency-Key", required: true, description: "UUID v4, ATTENDANCE_CORRECT" })
   @ApiOperation({
-    summary:
-      "Admin sửa sai hoặc bổ sung công bỏ sót; reason 10–500, timestamp có timezone; audit append-only",
-    description:
-      "Bản ghi hiện có bắt buộc version. Bổ sung mới phải bỏ version. Bỏ checkOutAt sẽ mở lại bản ghi.",
+    summary: "Admin sửa sai hoặc bổ sung công bỏ sót; reason 10–500, timestamp có timezone; audit append-only",
+    description: "Bản ghi hiện có bắt buộc version. Bổ sung mới phải bỏ version. Bỏ checkOutAt sẽ mở lại bản ghi.",
   })
-  @ApiResponse({
-    status: 200,
-    description: "Đã sửa với version+1 và audit before/after",
-    schema: recordSchema,
-  })
-  @ApiResponse({
-    status: 201,
-    description: "Đã bổ sung chấm công bỏ sót, version=0",
-    schema: recordSchema,
-  })
+  @ApiResponse({ status: 200, description: "Đã sửa với version+1 và audit before/after", schema: recordSchema })
+  @ApiResponse({ status: 201, description: "Đã bổ sung chấm công bỏ sót, version=0", schema: recordSchema })
   async correct(
     @CurrentUser() user: AuthPrincipal,
     @Param() params: AttendanceIdDto,

@@ -31,14 +31,7 @@ const databaseName = "gym_management_test_us17_api";
 const password = "MậtKhẩuUS-17-123";
 
 type Auth = { accessToken: string };
-type Owned = {
-  memberId: ObjectId;
-  planId: ObjectId;
-  transactionId: ObjectId;
-  saleId: ObjectId;
-  membershipId: ObjectId;
-  invoiceId: ObjectId;
-};
+type Owned = { memberId: ObjectId; planId: ObjectId; transactionId: ObjectId; saleId: ObjectId; membershipId: ObjectId; invoiceId: ObjectId };
 
 describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
   let mongo: MongoMemoryReplSet;
@@ -47,10 +40,7 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -68,31 +58,22 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429 khi đăng nhập nhiều lần.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     // Chỉ xóa dữ liệu, giữ index.
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
@@ -118,22 +99,9 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `09117000${String(phoneSeq).padStart(2, "0")}`;
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `US17 ${roleCode} ${phoneSeq}`,
-      passwordHash,
-    });
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
-    return {
-      accountId: account.id,
-      phone,
-      accessToken: response.body.accessToken as string,
-    };
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `US17 ${roleCode} ${phoneSeq}`, passwordHash });
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
+    return { accountId: account.id, phone, accessToken: response.body.accessToken as string };
   }
 
   // Hồ sơ hội viên mẫu (thay cho US-09). accountId = null nghĩa là hội viên ngoại tuyến, chưa liên kết tài khoản.
@@ -161,10 +129,7 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
 
   // Một lần mua gói đã thu tiền xong (thay cho US-14/22): plan → transaction SETTLED → sale → membership ACTIVE → payment → invoice.
   let saleSeq = 0;
-  async function insertPurchase(
-    memberId: ObjectId,
-    amount = 1500000,
-  ): Promise<Owned> {
+  async function insertPurchase(memberId: ObjectId, amount = 1500000): Promise<Owned> {
     saleSeq += 1;
     const planId = new ObjectId();
     const transactionId = new ObjectId();
@@ -221,13 +186,7 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
         policy_snapshot: "Giá niêm yết, 30 ngày",
         created_at: now,
       });
-    await db().collection("memberships").insertOne({
-      _id: membershipId,
-      id: membershipId,
-      service_sale_id: saleId,
-      status: "ACTIVE",
-      sessions_used: 0,
-    });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 0 });
     await db()
       .collection("payments")
       .insertOne({
@@ -263,15 +222,9 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
     return { ...account, ...owned };
   }
 
-  function get(
-    user: Auth | undefined,
-    path: string,
-    query: Record<string, string | number> = {},
-  ) {
+  function get(user: Auth | undefined, path: string, query: Record<string, string | number> = {}) {
     const call = http().get(path).query(query).set("Origin", origin);
-    return user
-      ? call.set("Authorization", `Bearer ${user.accessToken}`)
-      : call;
+    return user ? call.set("Authorization", `Bearer ${user.accessToken}`) : call;
   }
 
   // Sáu endpoint của bước 1 ứng với dữ liệu của một Member (dùng cho các test kiểm tra quyền).
@@ -295,21 +248,9 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
 
   // Ảnh chụp các collection dữ liệu gói, để chứng minh GET không ghi gì.
   async function snapshot() {
-    const names = [
-      "members",
-      "transactions",
-      "service_sales",
-      "memberships",
-      "payments",
-      "invoices",
-    ];
+    const names = ["members", "transactions", "service_sales", "memberships", "payments", "invoices"];
     const result: Record<string, unknown[]> = {};
-    for (const name of names)
-      result[name] = await db()
-        .collection(name)
-        .find({})
-        .sort({ _id: 1 })
-        .toArray();
+    for (const name of names) result[name] = await db().collection(name).find({}).sort({ _id: 1 }).toArray();
     return result;
   }
 
@@ -325,31 +266,17 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
       const response = await get(me, "/api/me/memberships").expect(200);
 
       expect(response.body.memberLinked).toBe(true);
-      expect(
-        response.body.items.map((item: { id: string }) => item.id),
-      ).toEqual([me.membershipId.toHexString()]);
-      expect(response.body).toMatchObject({
-        page: 1,
-        limit: 20,
-        total: 1,
-        totalPages: 1,
-      });
+      expect(response.body.items.map((item: { id: string }) => item.id)).toEqual([me.membershipId.toHexString()]);
+      expect(response.body).toMatchObject({ page: 1, limit: 20, total: 1, totalPages: 1 });
       expect(Number.isNaN(Date.parse(response.body.asOf))).toBe(false);
-      expect(JSON.stringify(response.body)).not.toContain(
-        other.membershipId.toHexString(),
-      );
-      expect(JSON.stringify(response.body)).not.toContain(
-        other.memberId.toHexString(),
-      );
+      expect(JSON.stringify(response.body)).not.toContain(other.membershipId.toHexString());
+      expect(JSON.stringify(response.body)).not.toContain(other.memberId.toHexString());
     });
 
     it("US-17-TC01: Member có link xem chi tiết gói của mình → 200 đúng gói, có id sale nguồn", async () => {
       const me = await linkedMember();
 
-      const response = await get(
-        me,
-        `/api/me/memberships/${me.membershipId.toHexString()}`,
-      ).expect(200);
+      const response = await get(me, `/api/me/memberships/${me.membershipId.toHexString()}`).expect(200);
 
       expect(response.body.id).toBe(me.membershipId.toHexString());
       expect(JSON.stringify(response.body)).toContain(me.saleId.toHexString());
@@ -361,49 +288,27 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
 
       const list = await get(me, "/api/me/service-sales").expect(200);
       expect(list.body.memberLinked).toBe(true);
-      expect(list.body.items.map((item: { id: string }) => item.id)).toEqual([
-        me.saleId.toHexString(),
-      ]);
-      expect(list.body).toMatchObject({
-        page: 1,
-        limit: 20,
-        total: 1,
-        totalPages: 1,
-      });
-      expect(JSON.stringify(list.body)).not.toContain(
-        other.saleId.toHexString(),
-      );
+      expect(list.body.items.map((item: { id: string }) => item.id)).toEqual([me.saleId.toHexString()]);
+      expect(list.body).toMatchObject({ page: 1, limit: 20, total: 1, totalPages: 1 });
+      expect(JSON.stringify(list.body)).not.toContain(other.saleId.toHexString());
 
-      const detail = await get(
-        me,
-        `/api/me/service-sales/${me.saleId.toHexString()}`,
-      ).expect(200);
+      const detail = await get(me, `/api/me/service-sales/${me.saleId.toHexString()}`).expect(200);
       expect(detail.body.id).toBe(me.saleId.toHexString());
     });
 
     it("US-17-TC01: Member có link xem giao dịch của mình → 200 code/status/amountDue dạng chuỗi VND", async () => {
       const me = await linkedMember(1500000);
 
-      const response = await get(
-        me,
-        `/api/me/transactions/${me.transactionId.toHexString()}`,
-      ).expect(200);
+      const response = await get(me, `/api/me/transactions/${me.transactionId.toHexString()}`).expect(200);
 
-      expect(response.body).toMatchObject({
-        id: me.transactionId.toHexString(),
-        status: "SETTLED",
-        amountDue: "1500000",
-      });
+      expect(response.body).toMatchObject({ id: me.transactionId.toHexString(), status: "SETTLED", amountDue: "1500000" });
       expect(typeof response.body.code).toBe("string");
     });
 
     it("US-17-TC01: Member có link xem chứng từ của mình → 200 đúng chứng từ", async () => {
       const me = await linkedMember();
 
-      const response = await get(
-        me,
-        `/api/me/invoices/${me.invoiceId.toHexString()}`,
-      ).expect(200);
+      const response = await get(me, `/api/me/invoices/${me.invoiceId.toHexString()}`).expect(200);
 
       expect(response.body.id).toBe(me.invoiceId.toHexString());
     });
@@ -420,8 +325,7 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
       ];
 
       // Đối chứng: tài nguyên của chính mình phải 200, để chắc 404 bên dưới không phải do route chưa tồn tại.
-      for (const path of allPaths(me))
-        expect((await get(me, path)).status).toBe(200);
+      for (const path of allPaths(me)) expect((await get(me, path)).status).toBe(200);
 
       for (const [base, foreignId] of cases) {
         const foreign = await get(me, `${base}/${foreignId.toHexString()}`);
@@ -432,9 +336,7 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
         // Cùng mã lỗi và thông điệp: người gọi không phân biệt được "của người khác" với "không tồn tại".
         expect(foreign.body.error.code).toBe(notFound.body.error.code);
         expect(foreign.body.error.message).toBe(notFound.body.error.message);
-        expect(JSON.stringify(foreign.body)).not.toContain(
-          other.memberId.toHexString(),
-        );
+        expect(JSON.stringify(foreign.body)).not.toContain(other.memberId.toHexString());
       }
     });
 
@@ -442,23 +344,12 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
       const me = await linkedMember();
       const other = await linkedMember();
       // Chứng từ của người khác nhưng giao dịch gốc của mình đã có chứng từ riêng: vẫn chỉ thấy đúng chứng từ của mình.
-      const mine = await get(
-        me,
-        `/api/me/invoices/${me.invoiceId.toHexString()}`,
-      ).expect(200);
-      expect(JSON.stringify(mine.body)).not.toContain(
-        other.transactionId.toHexString(),
-      );
+      const mine = await get(me, `/api/me/invoices/${me.invoiceId.toHexString()}`).expect(200);
+      expect(JSON.stringify(mine.body)).not.toContain(other.transactionId.toHexString());
 
-      const foreignInvoice = await get(
-        me,
-        `/api/me/invoices/${other.invoiceId.toHexString()}`,
-      );
+      const foreignInvoice = await get(me, `/api/me/invoices/${other.invoiceId.toHexString()}`);
       expect(foreignInvoice.status).toBe(404);
-      const foreignTransaction = await get(
-        me,
-        `/api/me/transactions/${other.transactionId.toHexString()}`,
-      );
+      const foreignTransaction = await get(me, `/api/me/transactions/${other.transactionId.toHexString()}`);
       expect(foreignTransaction.status).toBe(404);
     });
 
@@ -466,21 +357,14 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
       const me = await linkedMember();
       const other = await linkedMember();
 
-      const queries: Array<Record<string, string>> = [
-        { memberId: other.memberId.toHexString() },
-        { accountId: other.accountId.toHexString() },
-      ];
+      const queries: Array<Record<string, string>> = [{ memberId: other.memberId.toHexString() }, { accountId: other.accountId.toHexString() }];
       for (const query of queries) {
         for (const path of ["/api/me/memberships", "/api/me/service-sales"]) {
           const response = await get(me, path, query);
           expect(response.status).toBe(400);
           expectErrorShape(response.body);
-          expect(JSON.stringify(response.body)).not.toContain(
-            other.membershipId.toHexString(),
-          );
-          expect(JSON.stringify(response.body)).not.toContain(
-            other.saleId.toHexString(),
-          );
+          expect(JSON.stringify(response.body)).not.toContain(other.membershipId.toHexString());
+          expect(JSON.stringify(response.body)).not.toContain(other.saleId.toHexString());
         }
       }
     });
@@ -493,12 +377,7 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
 
       for (const path of ["/api/me/memberships", "/api/me/service-sales"]) {
         const response = await get(account, path).expect(200);
-        expect(response.body).toMatchObject({
-          memberLinked: false,
-          items: [],
-          total: 0,
-          totalPages: 0,
-        });
+        expect(response.body).toMatchObject({ memberLinked: false, items: [], total: 0, totalPages: 0 });
         const text = JSON.stringify(response.body);
         expect(text).not.toContain(offlineMemberId.toHexString());
         expect(text).not.toContain(offline.saleId.toHexString());
@@ -512,12 +391,9 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
       const offline = await insertPurchase(offlineMemberId);
       // Đối chứng: một Member có link xem chi tiết của mình được 200, để chắc 404 bên dưới không phải do route chưa tồn tại.
       const linked = await linkedMember();
-      for (const path of allPaths(linked))
-        expect((await get(linked, path)).status).toBe(200);
+      for (const path of allPaths(linked)) expect((await get(linked, path)).status).toBe(200);
 
-      for (const path of allPaths(offline).filter((path) =>
-        /\/[0-9a-f]{24}$/.test(path),
-      )) {
+      for (const path of allPaths(offline).filter((path) => /\/[0-9a-f]{24}$/.test(path))) {
         const response = await get(account, path);
         expect(response.status).toBe(404);
         expectErrorShape(response.body);
@@ -532,39 +408,25 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
 
       for (const path of allPaths(offline)) await get(account, path);
       // Đối chứng: API đã thực sự trả lời trạng thái "chưa link", không phải route chưa tồn tại.
-      expect(
-        (await get(account, "/api/me/memberships").expect(200)).body
-          .memberLinked,
-      ).toBe(false);
+      expect((await get(account, "/api/me/memberships").expect(200)).body.memberLinked).toBe(false);
 
-      const member = await db()
-        .collection("members")
-        .findOne({ _id: offlineMemberId });
+      const member = await db().collection("members").findOne({ _id: offlineMemberId });
       expect(member?.account_id).toBeUndefined();
-      expect(
-        await db()
-          .collection("members")
-          .countDocuments({ account_id: account.accountId }),
-      ).toBe(0);
+      expect(await db().collection("members").countDocuments({ account_id: account.accountId })).toBe(0);
       expect(await snapshot()).toEqual(before);
     });
 
-    it.each(["TRAINER", "STAFF", "ADMIN"] as const)(
-      "US-17-TC04: role %s gọi API cá nhân → 403, không lộ dữ liệu",
-      async (roleCode) => {
-        const owner = await linkedMember();
-        const user = await login(roleCode);
+    it.each(["TRAINER", "STAFF", "ADMIN"] as const)("US-17-TC04: role %s gọi API cá nhân → 403, không lộ dữ liệu", async (roleCode) => {
+      const owner = await linkedMember();
+      const user = await login(roleCode);
 
-        for (const path of allPaths(owner)) {
-          const response = await get(user, path);
-          expect(response.status).toBe(403);
-          expectErrorShape(response.body);
-          expect(JSON.stringify(response.body)).not.toContain(
-            owner.memberId.toHexString(),
-          );
-        }
-      },
-    );
+      for (const path of allPaths(owner)) {
+        const response = await get(user, path);
+        expect(response.status).toBe(403);
+        expectErrorShape(response.body);
+        expect(JSON.stringify(response.body)).not.toContain(owner.memberId.toHexString());
+      }
+    });
 
     it("US-17-TC04: không gửi token → 401 ở mọi endpoint", async () => {
       const owner = await linkedMember();
@@ -593,10 +455,7 @@ describe("US-17 bước 1: API cá nhân /api/me/* của Member", () => {
       const me = await linkedMember();
       await db()
         .collection("auth_sessions")
-        .updateMany(
-          { account_id: me.accountId },
-          { $set: { revoked_at: new Date() } },
-        );
+        .updateMany({ account_id: me.accountId }, { $set: { revoked_at: new Date() } });
 
       for (const path of allPaths(me)) {
         const response = await get(me, path);

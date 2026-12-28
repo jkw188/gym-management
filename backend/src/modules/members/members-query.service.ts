@@ -30,11 +30,7 @@ export class MembersQueryService {
         /* Không phải phone đầy đủ: tìm literal. */
       }
     }
-    const data = await this.repository.list(
-      query,
-      time.businessDate,
-      literal ? { literal, phone } : undefined,
-    );
+    const data = await this.repository.list(query, time.businessDate, literal ? { literal, phone } : undefined);
     const page = this.page(
       data.items.map((member) => ({
         id: member._id.toHexString(),
@@ -48,11 +44,7 @@ export class MembersQueryService {
       query,
       time,
     );
-    return {
-      ...page,
-      activeTotal: data.active?.[0]?.total ?? 0,
-      linkedTotal: data.linked?.[0]?.total ?? 0,
-    };
+    return { ...page, activeTotal: data.active?.[0]?.total ?? 0, linkedTotal: data.linked?.[0]?.total ?? 0 };
   }
   // Chi tiết hội viên kèm tóm tắt quyền sử dụng gói.
   async detail(memberId: string) {
@@ -60,11 +52,7 @@ export class MembersQueryService {
     const time = this.readTime();
     const member = await this.repository.detail(id, time.businessDate);
     if (!member) throw this.notFound();
-    return {
-      member: toMemberResponse(member),
-      entitlementSummary: this.summary(member.entitlement),
-      ...time,
-    };
+    return { member: toMemberResponse(member), entitlementSummary: this.summary(member.entitlement), ...time };
   }
   // Các gói của hội viên, đã đổi sang dữ liệu trả về.
   async memberships(memberId: string, query: MemberPaginationDto) {
@@ -80,13 +68,7 @@ export class MembersQueryService {
       startDate: item.start_date,
       endDate: item.end_date,
       storedStatus: item.stored_status,
-      timeState: membershipTimeState(
-        item.stored_status,
-        item.transaction_status,
-        item.start_date,
-        item.end_date,
-        time.businessDate,
-      ),
+      timeState: membershipTimeState(item.stored_status, item.transaction_status, item.start_date, item.end_date, time.businessDate),
       sessionsQuota: Number(item.sessions_quota),
       sessionsUsed: Number(item.sessions_used),
       transactionStatus: item.transaction_status,
@@ -106,12 +88,8 @@ export class MembersQueryService {
       status: item.status,
       amountDue: fromVndDecimal(item.amount_due),
       createdAt: item.created_at.toISOString(),
-      ...(item.payments[0]
-        ? { paymentId: item.payments[0]._id.toHexString() }
-        : {}),
-      ...(item.invoices[0]
-        ? { invoiceId: item.invoices[0]._id.toHexString() }
-        : {}),
+      ...(item.payments[0] ? { paymentId: item.payments[0]._id.toHexString() } : {}),
+      ...(item.invoices[0] ? { invoiceId: item.invoices[0]._id.toHexString() } : {}),
     }));
     return this.page(items, data.count, query, time);
   }
@@ -123,39 +101,19 @@ export class MembersQueryService {
   private summary(groups: StateGroup[]): EntitlementSummaryDto {
     const states = (kind: "GYM" | "PT") => {
       const group = groups.find((item) => item._id === kind);
-      return group
-        ? (["CURRENT", "SCHEDULED", "EXPIRED"] as const).filter((state) =>
-            group.states.includes(state),
-          )
-        : (["NONE"] as const);
+      return group ? (["CURRENT", "SCHEDULED", "EXPIRED"] as const).filter((state) => group.states.includes(state)) : (["NONE"] as const);
     };
     return { GYM: [...states("GYM")], PT: [...states("PT")] };
   }
   // Dựng khuôn phân trang chung cho kết quả.
-  private page<T>(
-    items: T[],
-    count: { total: number }[],
-    query: MemberPaginationDto,
-    time: ReturnType<MembersQueryService["readTime"]>,
-  ) {
+  private page<T>(items: T[], count: { total: number }[], query: MemberPaginationDto, time: ReturnType<MembersQueryService["readTime"]>) {
     const total = count[0]?.total ?? 0;
-    return {
-      items,
-      page: query.page,
-      limit: query.limit,
-      total,
-      totalPages: Math.ceil(total / query.limit),
-      ...time,
-    };
+    return { items, page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit), ...time };
   }
   // Từ chối số trang quá lớn.
   private checkPage(query: MemberPaginationDto) {
     if (!Number.isSafeInteger((query.page - 1) * query.limit)) {
-      throw new ApplicationError(
-        400,
-        "VALIDATION_ERROR",
-        "Trang vượt giới hạn cho phép",
-      );
+      throw new ApplicationError(400, "VALIDATION_ERROR", "Trang vượt giới hạn cho phép");
     }
   }
   private async memberId(value: string) {
@@ -164,10 +122,6 @@ export class MembersQueryService {
     return id;
   }
   private notFound() {
-    return new ApplicationError(
-      404,
-      "MEMBER_NOT_FOUND",
-      "Không tìm thấy hồ sơ hội viên",
-    );
+    return new ApplicationError(404, "MEMBER_NOT_FOUND", "Không tìm thấy hồ sơ hội viên");
   }
 }

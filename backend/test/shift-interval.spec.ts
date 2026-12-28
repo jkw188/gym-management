@@ -15,19 +15,8 @@ describe("US-24 bước 1: ShiftIntervalService kiểm thời gian ca nháp", ()
   // "Bây giờ" của server cố định: 10:00 ngày 06/11/2026 giờ Việt Nam.
   const serverNow = new Date("2026-11-06T03:00:00.000Z");
 
-  function draft(
-    overrides: Partial<{
-      startAt: unknown;
-      endAt: unknown;
-      location: unknown;
-    }> = {},
-  ) {
-    return {
-      startAt: "2026-12-01T08:10:00+07:00",
-      endAt: "2026-12-01T10:40:00+07:00",
-      location: "Phòng PT 1",
-      ...overrides,
-    };
+  function draft(overrides: Partial<{ startAt: unknown; endAt: unknown; location: unknown }> = {}) {
+    return { startAt: "2026-12-01T08:10:00+07:00", endAt: "2026-12-01T10:40:00+07:00", location: "Phòng PT 1", ...overrides };
   }
 
   // Gọi validateDraft và trả về lỗi ném ra (để kiểm status, code, field).
@@ -58,16 +47,8 @@ describe("US-24 bước 1: ShiftIntervalService kiểm thời gian ca nháp", ()
     });
 
     it("US-24-TC01: preview slot là 08:10 và 09:10, dư 30 phút", () => {
-      const preview = service.previewSlots(
-        new Date("2026-12-01T01:10:00.000Z"),
-        new Date("2026-12-01T03:40:00.000Z"),
-      );
-      expect(
-        preview.slots.map((slot) => [
-          slot.startAt.toISOString(),
-          slot.endAt.toISOString(),
-        ]),
-      ).toEqual([
+      const preview = service.previewSlots(new Date("2026-12-01T01:10:00.000Z"), new Date("2026-12-01T03:40:00.000Z"));
+      expect(preview.slots.map((slot) => [slot.startAt.toISOString(), slot.endAt.toISOString()])).toEqual([
         ["2026-12-01T01:10:00.000Z", "2026-12-01T02:10:00.000Z"],
         ["2026-12-01T02:10:00.000Z", "2026-12-01T03:10:00.000Z"],
       ]);
@@ -75,22 +56,13 @@ describe("US-24 bước 1: ShiftIntervalService kiểm thời gian ca nháp", ()
     });
 
     it("US-24-TC01: ca đúng 60 phút cho 1 slot, dư 0 phút", () => {
-      const preview = service.previewSlots(
-        new Date("2026-12-01T01:00:00.000Z"),
-        new Date("2026-12-01T02:00:00.000Z"),
-      );
+      const preview = service.previewSlots(new Date("2026-12-01T01:00:00.000Z"), new Date("2026-12-01T02:00:00.000Z"));
       expect(preview.slots).toHaveLength(1);
       expect(preview.remainderMinutes).toBe(0);
     });
 
     it("US-24-TC01: chấp nhận thời điểm dạng Z (UTC)", () => {
-      const result = service.validateDraft(
-        draft({
-          startAt: "2026-12-01T01:10:00Z",
-          endAt: "2026-12-01T03:40:00Z",
-        }),
-        serverNow,
-      );
+      const result = service.validateDraft(draft({ startAt: "2026-12-01T01:10:00Z", endAt: "2026-12-01T03:40:00Z" }), serverNow);
       expect(result.startAt.toISOString()).toBe("2026-12-01T01:10:00.000Z");
       expect(result.endAt.toISOString()).toBe("2026-12-01T03:40:00.000Z");
     });
@@ -111,23 +83,11 @@ describe("US-24 bước 1: ShiftIntervalService kiểm thời gian ca nháp", ()
     });
 
     it("US-24-TC03: startAt ở quá khứ → 400", () => {
-      expectInvalid(
-        draft({
-          startAt: "2026-11-05T08:00:00+07:00",
-          endAt: "2026-11-05T09:00:00+07:00",
-        }),
-        "startAt",
-      );
+      expectInvalid(draft({ startAt: "2026-11-05T08:00:00+07:00", endAt: "2026-11-05T09:00:00+07:00" }), "startAt");
     });
 
     it("US-24-TC03: startAt đúng bằng thời điểm server hiện tại (không lớn hơn) → 400", () => {
-      expectInvalid(
-        draft({
-          startAt: "2026-11-06T10:00:00+07:00",
-          endAt: "2026-11-06T11:00:00+07:00",
-        }),
-        "startAt",
-      );
+      expectInvalid(draft({ startAt: "2026-11-06T10:00:00+07:00", endAt: "2026-11-06T11:00:00+07:00" }), "startAt");
     });
 
     it("US-24-TC03: startAt thiếu timezone (không có Z hoặc offset) → 400", () => {
@@ -162,70 +122,34 @@ describe("US-24 bước 1: ShiftIntervalService kiểm thời gian ca nháp", ()
     });
 
     it("US-24-TC03: location dài 120 ký tự được chấp nhận, khoảng trắng hai đầu bị trim", () => {
-      expect(
-        service.validateDraft(draft({ location: "a".repeat(120) }), serverNow)
-          .location,
-      ).toBe("a".repeat(120));
-      expect(
-        service.validateDraft(draft({ location: "  Phòng PT 1  " }), serverNow)
-          .location,
-      ).toBe("Phòng PT 1");
+      expect(service.validateDraft(draft({ location: "a".repeat(120) }), serverNow).location).toBe("a".repeat(120));
+      expect(service.validateDraft(draft({ location: "  Phòng PT 1  " }), serverNow).location).toBe("Phòng PT 1");
     });
   });
 
   // ---------- TC04: không qua nửa đêm Việt Nam; 00:00 ngày kế tiếp là biên kết thúc hợp lệ ----------
   describe("US-24-TC04: ranh giới nửa đêm giờ Việt Nam", () => {
     it("US-24-TC04: ca 22:30–00:30 qua nửa đêm → 400", () => {
-      expectInvalid(
-        draft({
-          startAt: "2026-12-01T22:30:00+07:00",
-          endAt: "2026-12-02T00:30:00+07:00",
-        }),
-        "endAt",
-      );
+      expectInvalid(draft({ startAt: "2026-12-01T22:30:00+07:00", endAt: "2026-12-02T00:30:00+07:00" }), "endAt");
     });
 
     it("US-24-TC04: ca 23:00–00:00 ngày kế tiếp (đủ 60 phút) được phép", () => {
-      const result = service.validateDraft(
-        draft({
-          startAt: "2026-12-01T23:00:00+07:00",
-          endAt: "2026-12-02T00:00:00+07:00",
-        }),
-        serverNow,
-      );
+      const result = service.validateDraft(draft({ startAt: "2026-12-01T23:00:00+07:00", endAt: "2026-12-02T00:00:00+07:00" }), serverNow);
       expect(result.endAt.toISOString()).toBe("2026-12-01T17:00:00.000Z");
     });
 
     it("US-24-TC04: ca 23:30–00:00 kết thúc đúng biên nhưng chỉ 30 phút → 400", () => {
-      expectInvalid(
-        draft({
-          startAt: "2026-12-01T23:30:00+07:00",
-          endAt: "2026-12-02T00:00:00+07:00",
-        }),
-        "endAt",
-      );
+      expectInvalid(draft({ startAt: "2026-12-01T23:30:00+07:00", endAt: "2026-12-02T00:00:00+07:00" }), "endAt");
     });
 
     it("US-24-TC04: nửa đêm tính theo giờ Việt Nam, không theo UTC (nhập dạng Z vẫn bị chặn)", () => {
       // 16:30Z–18:30Z = 23:30–01:30 giờ Việt Nam: cùng ngày UTC nhưng qua nửa đêm Việt Nam.
-      expectInvalid(
-        draft({
-          startAt: "2026-12-01T16:30:00Z",
-          endAt: "2026-12-01T18:30:00Z",
-        }),
-        "endAt",
-      );
+      expectInvalid(draft({ startAt: "2026-12-01T16:30:00Z", endAt: "2026-12-01T18:30:00Z" }), "endAt");
     });
 
     it("US-24-TC04: ca qua nửa đêm UTC nhưng cùng ngày Việt Nam được phép", () => {
       // 23:00Z–01:00Z = 06:00–08:00 giờ Việt Nam ngày 02/12.
-      const result = service.validateDraft(
-        draft({
-          startAt: "2026-12-01T23:00:00Z",
-          endAt: "2026-12-02T01:00:00Z",
-        }),
-        serverNow,
-      );
+      const result = service.validateDraft(draft({ startAt: "2026-12-01T23:00:00Z", endAt: "2026-12-02T01:00:00Z" }), serverNow);
       expect(result.startAt.toISOString()).toBe("2026-12-01T23:00:00.000Z");
     });
   });
@@ -233,45 +157,26 @@ describe("US-24 bước 1: ShiftIntervalService kiểm thời gian ca nháp", ()
   // ---------- TC05 (phần quy tắc dùng chung): khoảng [start, end), tiếp giáp không tính là chồng ----------
   describe("US-24-TC05: quy tắc chồng khoảng thời gian", () => {
     const at = (hhmm: string) => new Date(`2026-12-01T${hhmm}:00+07:00`);
-    const shift = (from: string, to: string) => ({
-      startAt: at(from),
-      endAt: at(to),
-    });
+    const shift = (from: string, to: string) => ({ startAt: at(from), endAt: at(to) });
 
     it("US-24-TC05: hai ca liền nhau 08:00–09:00 và 09:00–10:00 không chồng (cả hai chiều)", () => {
-      expect(
-        service.overlaps(shift("08:00", "09:00"), shift("09:00", "10:00")),
-      ).toBe(false);
-      expect(
-        service.overlaps(shift("09:00", "10:00"), shift("08:00", "09:00")),
-      ).toBe(false);
+      expect(service.overlaps(shift("08:00", "09:00"), shift("09:00", "10:00"))).toBe(false);
+      expect(service.overlaps(shift("09:00", "10:00"), shift("08:00", "09:00"))).toBe(false);
     });
 
     it("US-24-TC05: giao một phần 08:00–09:30 và 09:00–10:00 là chồng", () => {
-      expect(
-        service.overlaps(shift("08:00", "09:30"), shift("09:00", "10:00")),
-      ).toBe(true);
-      expect(
-        service.overlaps(shift("09:00", "10:00"), shift("08:00", "09:30")),
-      ).toBe(true);
+      expect(service.overlaps(shift("08:00", "09:30"), shift("09:00", "10:00"))).toBe(true);
+      expect(service.overlaps(shift("09:00", "10:00"), shift("08:00", "09:30"))).toBe(true);
     });
 
     it("US-24-TC05: ca này nằm trọn trong ca kia, hoặc trùng hẳn, là chồng", () => {
-      expect(
-        service.overlaps(shift("08:00", "12:00"), shift("09:00", "10:00")),
-      ).toBe(true);
-      expect(
-        service.overlaps(shift("09:00", "10:00"), shift("08:00", "12:00")),
-      ).toBe(true);
-      expect(
-        service.overlaps(shift("08:00", "09:00"), shift("08:00", "09:00")),
-      ).toBe(true);
+      expect(service.overlaps(shift("08:00", "12:00"), shift("09:00", "10:00"))).toBe(true);
+      expect(service.overlaps(shift("09:00", "10:00"), shift("08:00", "12:00"))).toBe(true);
+      expect(service.overlaps(shift("08:00", "09:00"), shift("08:00", "09:00"))).toBe(true);
     });
 
     it("US-24-TC05: hai ca cách nhau không chồng", () => {
-      expect(
-        service.overlaps(shift("08:00", "09:00"), shift("10:00", "11:00")),
-      ).toBe(false);
+      expect(service.overlaps(shift("08:00", "09:00"), shift("10:00", "11:00"))).toBe(false);
     });
   });
 });

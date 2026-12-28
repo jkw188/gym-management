@@ -41,10 +41,7 @@ describe("US-02 authentication against an isolated real mongod", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryServer.create({
-      binary: { version: "8.0.17" },
-      instance: { dbName: "gym_management_test_us02" },
-    });
+    mongo = await MongoMemoryServer.create({ binary: { version: "8.0.17" }, instance: { dbName: "gym_management_test_us02" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -56,11 +53,7 @@ describe("US-02 authentication against an isolated real mongod", () => {
     const { AppModule } = await import("../src/app.module");
     @Module({ imports: [AppModule], controllers: [AuthProbeController] })
     class HarnessModule {}
-    app = await NestFactory.create(HarnessModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(HarnessModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
@@ -74,14 +67,8 @@ describe("US-02 authentication against an isolated real mongod", () => {
   beforeEach(async () => {
     log = jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
-    await Promise.all([
-      accounts.deleteMany({}),
-      roles.deleteMany({}),
-      sessions.deleteMany({}),
-    ]);
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
+    await Promise.all([accounts.deleteMany({}), roles.deleteMany({}), sessions.deleteMany({})]);
   });
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => {
@@ -92,26 +79,16 @@ describe("US-02 authentication against an isolated real mongod", () => {
 
   async function fixture(code: RoleCode = "MEMBER") {
     const role = await repository.ensureRole(code, code);
-    return repository.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: "US02 Test",
-      passwordHash: hash,
-    });
+    return repository.createAccount({ roleId: role.id.toHexString(), phone, fullName: "US02 Test", passwordHash: hash });
   }
   function login(input: object = { phone, password }) {
-    return request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send(input);
+    return request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send(input);
   }
   function cookie(response: { headers: Record<string, unknown> }): string {
     return (response.headers["set-cookie"] as string[])[0].split(";")[0];
   }
   function refresh(value?: string) {
-    const call = request(app.getHttpServer())
-      .post("/api/auth/refresh")
-      .set("Origin", origin);
+    const call = request(app.getHttpServer()).post("/api/auth/refresh").set("Origin", origin);
     if (value) call.set("Cookie", value);
     return call.send({});
   }
@@ -120,100 +97,48 @@ describe("US-02 authentication against an isolated real mongod", () => {
     return token ? call.set("Authorization", `Bearer ${token}`) : call;
   }
 
-  it.each(ROLE_CODES)(
-    "TC01/07–08: %s login creates a private hashed session and minimal HS256 JWT",
-    async (code) => {
-      const account = await fixture(code);
-      const response = await login().expect(200);
-      expect(response.body.user).toEqual({
-        id: account.id.toHexString(),
-        fullName: "US02 Test",
-        phone: "+84901234567",
-        roleCode: code,
-      });
-      expect(response.body).toMatchObject({
-        accessToken: expect.any(String),
-        tokenType: "Bearer",
-        expiresIn: 900,
-      });
-      expect(response.headers["cache-control"]).toBe("no-store");
-      const rawCookie = (
-        response.headers["set-cookie"] as unknown as string[]
-      )[0];
-      expect(rawCookie).toMatch(/Path=\/api\/auth/);
-      expect(rawCookie).toMatch(/HttpOnly/);
-      expect(rawCookie).toMatch(/SameSite=Lax/);
-      expect(rawCookie).not.toMatch(/Secure|Domain=/);
-      const token = cookie(response).split("=")[1];
-      expect(Buffer.from(token, "base64url")).toHaveLength(32);
-      const session = await sessions.findOne().select("+refresh_hash").orFail();
-      expect(session.id.equals(session._id)).toBe(true);
-      expect(session.refresh_hash).toBe(
-        createHash("sha256").update(token).digest("hex"),
-      );
-      expect(JSON.stringify(session)).not.toContain(session.refresh_hash);
-      expect((await sessions.findOne().orFail()).refresh_hash).toBeUndefined();
-      expect(
-        session.expires_at.getTime() - session.created_at.getTime(),
-      ).toBeLessThanOrEqual(604800000);
-      const payload = app
-        .get(JwtService)
-        .decode(response.body.accessToken) as Record<string, unknown>;
-      expect(Object.keys(payload).sort()).toEqual([
-        "aud",
-        "av",
-        "exp",
-        "iat",
-        "iss",
-        "sid",
-        "sub",
-      ]);
-      expect(payload).toMatchObject({
-        sub: account.id.toHexString(),
-        sid: session.id.toHexString(),
-        av: 0,
-        iss: "gym-api",
-        aud: "gym-web",
-      });
-      expect(
-        JSON.parse(
-          Buffer.from(
-            response.body.accessToken.split(".")[0],
-            "base64url",
-          ).toString(),
-        ).alg,
-      ).toBe("HS256");
-      expect(Number(payload.exp) - Number(payload.iat)).toBe(900);
-      expect(JSON.stringify(response.body)).not.toMatch(
-        /refreshToken|password|refresh_hash/,
-      );
-      await me(response.body.accessToken).expect(200, response.body.user);
-      const [bson] = await sessions.aggregate([
-        { $project: { authType: { $type: "$auth_version" } } },
-      ]);
-      expect(bson.authType).toBe("int");
-    },
-  );
+  it.each(ROLE_CODES)("TC01/07–08: %s login creates a private hashed session and minimal HS256 JWT", async (code) => {
+    const account = await fixture(code);
+    const response = await login().expect(200);
+    expect(response.body.user).toEqual({ id: account.id.toHexString(), fullName: "US02 Test", phone: "+84901234567", roleCode: code });
+    expect(response.body).toMatchObject({ accessToken: expect.any(String), tokenType: "Bearer", expiresIn: 900 });
+    expect(response.headers["cache-control"]).toBe("no-store");
+    const rawCookie = (response.headers["set-cookie"] as unknown as string[])[0];
+    expect(rawCookie).toMatch(/Path=\/api\/auth/);
+    expect(rawCookie).toMatch(/HttpOnly/);
+    expect(rawCookie).toMatch(/SameSite=Lax/);
+    expect(rawCookie).not.toMatch(/Secure|Domain=/);
+    const token = cookie(response).split("=")[1];
+    expect(Buffer.from(token, "base64url")).toHaveLength(32);
+    const session = await sessions.findOne().select("+refresh_hash").orFail();
+    expect(session.id.equals(session._id)).toBe(true);
+    expect(session.refresh_hash).toBe(createHash("sha256").update(token).digest("hex"));
+    expect(JSON.stringify(session)).not.toContain(session.refresh_hash);
+    expect((await sessions.findOne().orFail()).refresh_hash).toBeUndefined();
+    expect(session.expires_at.getTime() - session.created_at.getTime()).toBeLessThanOrEqual(604800000);
+    const payload = app.get(JwtService).decode(response.body.accessToken) as Record<string, unknown>;
+    expect(Object.keys(payload).sort()).toEqual(["aud", "av", "exp", "iat", "iss", "sid", "sub"]);
+    expect(payload).toMatchObject({ sub: account.id.toHexString(), sid: session.id.toHexString(), av: 0, iss: "gym-api", aud: "gym-web" });
+    expect(JSON.parse(Buffer.from(response.body.accessToken.split(".")[0], "base64url").toString()).alg).toBe("HS256");
+    expect(Number(payload.exp) - Number(payload.iat)).toBe(900);
+    expect(JSON.stringify(response.body)).not.toMatch(/refreshToken|password|refresh_hash/);
+    await me(response.body.accessToken).expect(200, response.body.user);
+    const [bson] = await sessions.aggregate([{ $project: { authType: { $type: "$auth_version" } } }]);
+    expect(bson.authType).toBe("int");
+  });
 
   it("TC03: wrong/unknown/locked/broken-role credentials share the same failure, with dummy verify", async () => {
     await fixture();
     const wrong = await login({ phone, password: password.trim() }).expect(401);
     const verify = jest.spyOn(app.get(PasswordService), "verify");
     const absent = await login({ phone: "0901234568", password }).expect(401);
-    expect(verify).toHaveBeenCalledWith(
-      expect.stringMatching(/^\$argon2id\$/),
-      password,
-    );
+    expect(verify).toHaveBeenCalledWith(expect.stringMatching(/^\$argon2id\$/), password);
     await accounts.updateOne({}, { status: "LOCKED" });
     const locked = await login().expect(401);
-    await accounts.updateOne(
-      {},
-      { status: "ACTIVE", role_id: new Types.ObjectId() },
-    );
+    await accounts.updateOne({}, { status: "ACTIVE", role_id: new Types.ObjectId() });
     const missingRole = await login().expect(401);
     expect(wrong.body.error.code).toBe("INVALID_CREDENTIALS");
-    for (const result of [absent, locked, missingRole])
-      expect(result.body.error).toEqual(wrong.body.error);
+    for (const result of [absent, locked, missingRole]) expect(result.body.error).toEqual(wrong.body.error);
     expect(await sessions.countDocuments()).toBe(0);
   });
 
@@ -235,18 +160,9 @@ describe("US-02 authentication against an isolated real mongod", () => {
         expect(result.headers["set-cookie"]).toBeUndefined();
         expect(result.headers["cache-control"]).toBe("no-store");
       }
-      await request(app.getHttpServer())
-        .post(`/api/auth/${path}`)
-        .set("Origin", origin)
-        .type("form")
-        .send({})
-        .expect(400);
+      await request(app.getHttpServer()).post(`/api/auth/${path}`).set("Origin", origin).type("form").send({}).expect(400);
     }
-    await request(app.getHttpServer())
-      .post("/api/auth/refresh")
-      .set("Origin", origin)
-      .send({ token: "untrusted" })
-      .expect(400);
+    await request(app.getHttpServer()).post("/api/auth/refresh").set("Origin", origin).send({ token: "untrusted" }).expect(400);
     await refresh().expect(401);
     await request(app.getHttpServer())
       .options("/api/auth/login")
@@ -259,19 +175,11 @@ describe("US-02 authentication against an isolated real mongod", () => {
 
   it("TC05–06: enforces normalized pair and IP limits without locking accounts", async () => {
     await fixture();
-    for (let i = 0; i < 5; i++)
-      await login({
-        phone: i % 2 ? "+84 901 234 567" : phone,
-        password: "wrong password",
-      }).expect(401);
+    for (let i = 0; i < 5; i++) await login({ phone: i % 2 ? "+84 901 234 567" : phone, password: "wrong password" }).expect(401);
     const blocked = await login().expect(429);
     expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
     expect((await accounts.findOne().orFail()).status).toBe("ACTIVE");
-    for (let i = 0; i < 15; i++)
-      await login({
-        phone: `09012345${String(68 + i).padStart(2, "0")}`,
-        password,
-      }).expect(401);
+    for (let i = 0; i < 15; i++) await login({ phone: `09012345${String(68 + i).padStart(2, "0")}`, password }).expect(401);
     await login({ phone: "0909999999", password }).expect(429);
   });
 
@@ -279,11 +187,7 @@ describe("US-02 authentication against an isolated real mongod", () => {
     await fixture();
     jest
       .spyOn(app.get(AuthSessionsRepository), "create")
-      .mockRejectedValueOnce(
-        Object.assign(new Error("private database detail"), {
-          name: "MongoNetworkError",
-        }),
-      );
+      .mockRejectedValueOnce(Object.assign(new Error("private database detail"), { name: "MongoNetworkError" }));
     const result = await login().expect(503);
     expect(result.body.error.code).toBe("DATABASE_UNAVAILABLE");
     expect(result.headers["set-cookie"]).toBeUndefined();
@@ -294,30 +198,14 @@ describe("US-02 authentication against an isolated real mongod", () => {
   it("TC10: rejects missing/tampered/expired/incorrect algorithm, issuer, audience or claims", async () => {
     await fixture();
     const signed = await login().expect(200);
-    const jwt = new JwtService({
-      secret: process.env.JWT_ACCESS_SECRET,
-      signOptions: { algorithm: "HS256" },
-    });
-    const payload = jwt.decode(signed.body.accessToken) as Record<
-      string,
-      unknown
-    >;
+    const jwt = new JwtService({ secret: process.env.JWT_ACCESS_SECRET, signOptions: { algorithm: "HS256" } });
+    const payload = jwt.decode(signed.body.accessToken) as Record<string, unknown>;
     await me().expect(401);
     await me("bad.token.value").expect(401);
-    for (const options of [
-      { secret: randomBytes(32).toString("base64url") },
-      { algorithm: "HS384" as const },
-    ]) {
+    for (const options of [{ secret: randomBytes(32).toString("base64url") }, { algorithm: "HS384" as const }]) {
       await me(await jwt.signAsync(payload, options)).expect(401);
     }
-    for (const extra of [
-      { iss: "wrong" },
-      { aud: "wrong" },
-      { exp: Number(payload.iat) - 1 },
-      { sub: "not-object-id" },
-      { av: -1 },
-      { exp: undefined },
-    ]) {
+    for (const extra of [{ iss: "wrong" }, { aud: "wrong" }, { exp: Number(payload.iat) - 1 }, { sub: "not-object-id" }, { av: -1 }, { exp: undefined }]) {
       const invalid = { ...payload, ...extra };
       if (invalid.exp === undefined) delete invalid.exp;
       await me(await jwt.signAsync(invalid)).expect(401);
@@ -329,43 +217,21 @@ describe("US-02 authentication against an isolated real mongod", () => {
     const result = await login().expect(200);
     const token = result.body.accessToken;
     await request(app.getHttpServer()).get("/api/auth-probe/admin").expect(401);
-    await request(app.getHttpServer())
-      .get("/api/auth-probe/admin")
-      .set("Authorization", `Bearer ${token}`)
-      .expect(403);
+    await request(app.getHttpServer()).get("/api/auth-probe/admin").set("Authorization", `Bearer ${token}`).expect(403);
     const session = await sessions.findOne().orFail();
     // Raw fixture writes intentionally bypass immutable schema fields to simulate invalid historical records.
-    for (const values of [
-      { revoked_at: new Date() },
-      { expires_at: new Date(Date.now() - 1000) },
-      { account_id: new Types.ObjectId() },
-    ]) {
-      await sessions.collection.updateOne(
-        { _id: session._id },
-        { $set: values },
-      );
+    for (const values of [{ revoked_at: new Date() }, { expires_at: new Date(Date.now() - 1000) }, { account_id: new Types.ObjectId() }]) {
+      await sessions.collection.updateOne({ _id: session._id }, { $set: values });
       await me(token).expect(401);
       await sessions.collection.updateOne(
         { _id: session._id },
-        {
-          $set: {
-            account_id: session.account_id,
-            expires_at: session.expires_at,
-          },
-          $unset: { revoked_at: "" },
-        },
+        { $set: { account_id: session.account_id, expires_at: session.expires_at }, $unset: { revoked_at: "" } },
       );
     }
     const adminRole = await repository.ensureRole("ADMIN", "Admin");
     await accounts.updateOne({}, { role_id: adminRole.id });
-    await request(app.getHttpServer())
-      .get("/api/auth-probe/admin")
-      .set("Authorization", `Bearer ${token}`)
-      .expect(200);
-    await roles.collection.updateOne(
-      { _id: adminRole._id },
-      { $set: { code: "BROKEN" } },
-    );
+    await request(app.getHttpServer()).get("/api/auth-probe/admin").set("Authorization", `Bearer ${token}`).expect(200);
+    await roles.collection.updateOne({ _id: adminRole._id }, { $set: { code: "BROKEN" } });
     await me(token).expect(401);
   });
 
@@ -390,25 +256,13 @@ describe("US-02 authentication against an isolated real mongod", () => {
     await fixture();
     const result = await login().expect(200);
     const expiresAt = new Date(Date.now() + 61000);
-    await sessions.collection.updateOne(
-      {},
-      { $set: { expires_at: expiresAt } },
-    );
+    await sessions.collection.updateOne({}, { $set: { expires_at: expiresAt } });
     const next = await refresh(cookie(result)).expect(200);
-    const claims = app.get(JwtService).decode(next.body.accessToken) as {
-      exp: number;
-    };
-    expect(claims.exp).toBeLessThanOrEqual(
-      Math.floor(expiresAt.getTime() / 1000),
-    );
+    const claims = app.get(JwtService).decode(next.body.accessToken) as { exp: number };
+    expect(claims.exp).toBeLessThanOrEqual(Math.floor(expiresAt.getTime() / 1000));
     expect(next.body.expiresIn).toBeLessThanOrEqual(61);
-    expect((await sessions.findOne().orFail()).expires_at.getTime()).toBe(
-      expiresAt.getTime(),
-    );
-    await sessions.collection.updateOne(
-      {},
-      { $set: { expires_at: new Date(Date.now() - 1000) } },
-    );
+    expect((await sessions.findOne().orFail()).expires_at.getTime()).toBe(expiresAt.getTime());
+    await sessions.collection.updateOne({}, { $set: { expires_at: new Date(Date.now() - 1000) } });
     await refresh(cookie(next)).expect(401);
     await me(next.body.accessToken).expect(401);
   });
@@ -416,13 +270,8 @@ describe("US-02 authentication against an isolated real mongod", () => {
   it("TC16: profile changes remain valid; current status and auth_version invalidate access and refresh immediately", async () => {
     await fixture();
     const first = await login().expect(200);
-    await accounts.updateOne(
-      {},
-      { $set: { full_name: "Tên mới" }, $inc: { version: 1 } },
-    );
-    expect((await me(first.body.accessToken).expect(200)).body.fullName).toBe(
-      "Tên mới",
-    );
+    await accounts.updateOne({}, { $set: { full_name: "Tên mới" }, $inc: { version: 1 } });
+    expect((await me(first.body.accessToken).expect(200)).body.fullName).toBe("Tên mới");
     await accounts.updateOne({}, { $inc: { auth_version: 1 } });
     await me(first.body.accessToken).expect(401);
     await refresh(cookie(first)).expect(401);
@@ -439,29 +288,14 @@ describe("US-02 authentication against an isolated real mongod", () => {
     const unauthorized = await me("sensitive-access-token").expect(401);
     expect(unauthorized.headers["cache-control"]).toBe("no-store");
     for (const [line] of log.mock.calls) {
-      expect(Object.keys(JSON.parse(line as string)).sort()).toEqual([
-        "code",
-        "requestId",
-        "status",
-        "timestamp",
-      ]);
-      expect(line).not.toMatch(
-        /sensitive|password|Cookie|Authorization|refresh/,
-      );
+      expect(Object.keys(JSON.parse(line as string)).sort()).toEqual(["code", "requestId", "status", "timestamp"]);
+      expect(line).not.toMatch(/sensitive|password|Cookie|Authorization|refresh/);
     }
     await request(app.getHttpServer()).get("/api/health/live").expect(200);
-    const spec = await request(app.getHttpServer())
-      .get("/api/docs-json")
-      .expect(200);
-    expect(spec.body.paths["/api/auth/me"].get.security).toEqual([
-      { bearer: [] },
-    ]);
-    expect(
-      spec.body.paths["/api/auth/login"].post.responses["429"],
-    ).toBeDefined();
-    expect(
-      (await me(result.body.accessToken).expect(200)).body,
-    ).not.toHaveProperty("authVersion");
+    const spec = await request(app.getHttpServer()).get("/api/docs-json").expect(200);
+    expect(spec.body.paths["/api/auth/me"].get.security).toEqual([{ bearer: [] }]);
+    expect(spec.body.paths["/api/auth/login"].post.responses["429"]).toBeDefined();
+    expect((await me(result.body.accessToken).expect(200)).body).not.toHaveProperty("authVersion");
   });
 
   it("TC21: actual database outage yields safe 503 for login, me and refresh, then recovers", async () => {
@@ -471,25 +305,18 @@ describe("US-02 authentication against an isolated real mongod", () => {
     await connection.db!.admin().command({ fsync: 1 });
     await mongo.stop({ doCleanup: false });
     try {
-      const responses = await Promise.all([
-        login(),
-        me(result.body.accessToken),
-        refresh(cookie(result)),
-      ]);
+      const responses = await Promise.all([login(), me(result.body.accessToken), refresh(cookie(result))]);
       for (const response of responses) {
         expect(response.status).toBe(503);
         expect(response.body.error.code).toBe("DATABASE_UNAVAILABLE");
         expect(response.body.requestId).toEqual(expect.any(String));
-        expect(JSON.stringify(response.body)).not.toMatch(
-          /mongodb|127\.0\.0\.1|password|refresh_hash/,
-        );
+        expect(JSON.stringify(response.body)).not.toMatch(/mongodb|127\.0\.0\.1|password|refresh_hash/);
         expect(response.headers["set-cookie"]).toBeUndefined();
       }
     } finally {
       await mongo.start(true);
       const deadline = Date.now() + 20000;
-      while (connection.readyState !== 1 && Date.now() < deadline)
-        await new Promise((resolve) => setTimeout(resolve, 200));
+      while (connection.readyState !== 1 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 200));
     }
     expect(await accounts.countDocuments()).toBe(1);
     expect(await sessions.countDocuments()).toBe(1);

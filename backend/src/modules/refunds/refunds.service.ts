@@ -14,12 +14,7 @@ import { Refund } from './refund.schema';
 import { RefundQueryDto } from './refunds.dto';
 import { RefundAttempt } from './refund-attempt.schema';
 
-const inconsistent = () =>
-  new ApplicationError(
-    409,
-    "REFUND_INTEGRITY_ERROR",
-    "Nghĩa vụ hoàn cần được đối chiếu với khoản thu gốc",
-  );
+const inconsistent = () => new ApplicationError(409, "REFUND_INTEGRITY_ERROR", "Nghĩa vụ hoàn cần được đối chiếu với khoản thu gốc");
 @Injectable()
 export class RefundsService {
   constructor(
@@ -31,19 +26,10 @@ export class RefundsService {
   ) {}
 
   // The caller owns the transaction gate. FAILED remains an outstanding obligation; it is never replaced.
-  async cancellation(
-    orderId: Types.ObjectId,
-    payment: Payment,
-    now: Date,
-    actorId: Types.ObjectId | undefined,
-    session: ClientSession,
-  ) {
+  async cancellation(orderId: Types.ObjectId, payment: Payment, now: Date, actorId: Types.ObjectId | undefined, session: ClientSession) {
     const amount = this.amount(payment.amount);
     if (payment.status !== "SUCCEEDED") throw inconsistent();
-    const rows = await this.connection
-      .db!.collection<Refund>("refunds")
-      .find({ payment_id: payment._id }, { session })
-      .toArray();
+    const rows = await this.connection.db!.collection<Refund>("refunds").find({ payment_id: payment._id }, { session }).toArray();
     let accounted = 0n;
     for (const row of rows) {
       const value = this.amount(row.amount);
@@ -55,9 +41,7 @@ export class RefundsService {
         !["PENDING", "FAILED", "SUCCEEDED"].includes(row.status) ||
         !row.obligation_key ||
         !row.reference ||
-        (row.status === "SUCCEEDED"
-          ? !Number.isFinite(row.refunded_at?.getTime())
-          : row.refunded_at !== undefined)
+        (row.status === "SUCCEEDED" ? !Number.isFinite(row.refunded_at?.getTime()) : row.refunded_at !== undefined)
       )
         throw inconsistent();
       accounted += value;
@@ -66,11 +50,7 @@ export class RefundsService {
     const key = `CANCELLATION:${payment._id}`,
       existing = rows.find((row) => row.obligation_key === key);
     if (existing) {
-      if (
-        existing.reason !== "CANCELLATION" ||
-        existing.reference !== `RF:${existing._id}`
-      )
-        throw inconsistent();
+      if (existing.reason !== "CANCELLATION" || existing.reference !== `RF:${existing._id}`) throw inconsistent();
       if (accounted !== amount) throw inconsistent();
       return existing;
     }
@@ -99,17 +79,8 @@ export class RefundsService {
   }
   // US-68-F07, F08 (bước 6): nghĩa vụ hoàn cho khoản cổng muộn/thừa vừa ghi UNAPPLIED. GYM/PT không có đơn nên gắn transaction_id.
   // Payment mới tạo trong cùng session nên chưa có refund nào: hoàn đúng toàn bộ số tiền (≤ amount, spec F08). Người gọi giữ khóa transaction.
-  async gatewayPayment(
-    payment: Payment,
-    reason: "LATE_GATEWAY_PAYMENT" | "EXCESS_GATEWAY_PAYMENT",
-    now: Date,
-    session: ClientSession,
-  ) {
-    if (
-      payment.status !== "SUCCEEDED" ||
-      payment.allocation_status !== "UNAPPLIED"
-    )
-      throw inconsistent();
+  async gatewayPayment(payment: Payment, reason: "LATE_GATEWAY_PAYMENT" | "EXCESS_GATEWAY_PAYMENT", now: Date, session: ClientSession) {
+    if (payment.status !== "SUCCEEDED" || payment.allocation_status !== "UNAPPLIED") throw inconsistent();
     const id = new Types.ObjectId();
     await this.refunds.create(
       [
@@ -133,11 +104,7 @@ export class RefundsService {
 
   // US-68 bước 7: trạng thái nghĩa vụ hoàn của một khoản thu cổng UNAPPLIED (null nếu chưa có), cho màn kết quả của Member.
   async gatewayRefundStatus(paymentId: Types.ObjectId): Promise<string | null> {
-    const row = await this.refunds
-      .findOne({ payment_id: paymentId }, { status: 1 })
-      .sort({ created_at: -1, _id: -1 })
-      .lean<Refund>()
-      .exec();
+    const row = await this.refunds.findOne({ payment_id: paymentId }, { status: 1 }).sort({ created_at: -1, _id: -1 }).lean<Refund>().exec();
     return row?.status ?? null;
   }
 
@@ -156,24 +123,10 @@ export class RefundsService {
   async list(query: RefundQueryDto) {
     const to = assertBusinessDate(query.toDate ?? this.clock.today()),
       from = assertBusinessDate(query.fromDate ?? addCalendarDays(to, -29));
-    const days =
-      (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-        86400000 +
-      1;
-    if (days < 1 || days > 366)
-      throw new ApplicationError(
-        400,
-        "VALIDATION_ERROR",
-        "Khoảng ngày phải từ 1 đến 366 ngày",
-      );
-    const filter: Filter<Refund> = {
-      created_at: {
-        $gte: new Date(`${from}T00:00:00+07:00`),
-        $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`),
-      },
-    };
-    if (query.orderId)
-      filter.order_id = new Types.ObjectId(validateObjectId(query.orderId));
+    const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1;
+    if (days < 1 || days > 366) throw new ApplicationError(400, "VALIDATION_ERROR", "Khoảng ngày phải từ 1 đến 366 ngày");
+    const filter: Filter<Refund> = { created_at: { $gte: new Date(`${from}T00:00:00+07:00`), $lt: new Date(`${addCalendarDays(to, 1)}T00:00:00+07:00`) } };
+    if (query.orderId) filter.order_id = new Types.ObjectId(validateObjectId(query.orderId));
     if (query.status) filter.status = query.status;
     return this.transactions.run(async (session) => {
       const collection = this.connection.db!.collection<Refund>("refunds");
@@ -188,50 +141,26 @@ export class RefundsService {
       for (const row of rows)
         items.push({
           ...this.map(row),
-          attemptCount: await this.connection
-            .db!.collection("refund_attempts")
-            .countDocuments({ refund_id: row._id }, { session }),
+          attemptCount: await this.connection.db!.collection("refund_attempts").countDocuments({ refund_id: row._id }, { session }),
         });
-      return {
-        items,
-        page: query.page,
-        limit: query.limit,
-        total,
-        totalPages: Math.ceil(total / query.limit),
-        asOf: this.clock.now().toISOString(),
-      };
+      return { items, page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit), asOf: this.clock.now().toISOString() };
     });
   }
   // Chi tiết khoản hoàn kèm khoản thu gốc và các lần chi.
   async detail(id: string) {
     const target = new Types.ObjectId(validateObjectId(id));
     return this.transactions.run(async (session) => {
-      const row = await this.connection
-        .db!.collection<Refund>("refunds")
-        .findOne({ _id: target }, { session });
-      if (!row)
-        throw new ApplicationError(
-          404,
-          "NOT_FOUND",
-          "Không tìm thấy nghĩa vụ hoàn",
-        );
-      const payment = await this.connection
-        .db!.collection<Payment>("payments")
-        .findOne({ _id: row.payment_id }, { session });
+      const row = await this.connection.db!.collection<Refund>("refunds").findOne({ _id: target }, { session });
+      if (!row) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy nghĩa vụ hoàn");
+      const payment = await this.connection.db!.collection<Payment>("payments").findOne({ _id: row.payment_id }, { session });
       // US-68-D04, D13, TC10: refund GYM/PT không có order_id thì không tra bảng orders.
-      const order = row.order_id
-        ? await this.connection
-            .db!.collection("orders")
-            .findOne({ _id: row.order_id }, { session })
-        : null;
+      const order = row.order_id ? await this.connection.db!.collection("orders").findOne({ _id: row.order_id }, { session }) : null;
       const attempts = await this.connection
         .db!.collection<RefundAttempt>("refund_attempts")
         .find({ refund_id: row._id }, { session })
         .sort({ occurred_at: -1, _id: -1 })
         .toArray();
-      const vnpay = usesVnpayRefund(row.reason, payment?.method)
-        ? await this.gatewayChecks.summary(target, session)
-        : null;
+      const vnpay = usesVnpayRefund(row.reason, payment?.method) ? await this.gatewayChecks.summary(target, session) : null;
       return {
         ...this.map(row),
         createdBy: row.created_by ? String(row.created_by) : null,
@@ -291,10 +220,8 @@ export class RefundsService {
       version: row.version ?? 0,
       method: row.method ?? null,
       refundAmount: fromVndDecimal(row.amount),
-      refundedAmount:
-        row.status === "SUCCEEDED" ? fromVndDecimal(row.amount) : "0",
-      outstandingRefundAmount:
-        row.status === "SUCCEEDED" ? "0" : fromVndDecimal(row.amount),
+      refundedAmount: row.status === "SUCCEEDED" ? fromVndDecimal(row.amount) : "0",
+      outstandingRefundAmount: row.status === "SUCCEEDED" ? "0" : fromVndDecimal(row.amount),
       createdAt: row.created_at.toISOString(),
       refundedAt: row.refunded_at?.toISOString() ?? null,
     };

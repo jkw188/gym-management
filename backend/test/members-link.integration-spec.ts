@@ -44,10 +44,7 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -65,37 +62,25 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429 khi đăng nhập nhiều lần.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     // Chỉ xóa dữ liệu, giữ index.
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // Khóa quản trị US-07 (lệnh ensure-indexes tạo sẵn trong môi trường thật): revision Int64 = 0.
-    await securityState().insertOne({
-      _id: ACCOUNT_ADMINISTRATION,
-      revision: Long.fromNumber(0),
-    });
+    await securityState().insertOne({ _id: ACCOUNT_ADMINISTRATION, revision: Long.fromNumber(0) });
   });
 
   afterEach(() => {
@@ -110,32 +95,17 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
 
   const db = () => connection.db!;
   const http = () => request(app.getHttpServer());
-  const count = (name: string, filter: Record<string, unknown> = {}) =>
-    db().collection(name).countDocuments(filter);
-  const securityState = () =>
-    db().collection<{ _id: string; revision: Long }>("security_state");
-  const revision = async () =>
-    Number(
-      (await securityState().findOne({ _id: ACCOUNT_ADMINISTRATION }))!
-        .revision,
-    );
+  const count = (name: string, filter: Record<string, unknown> = {}) => db().collection(name).countDocuments(filter);
+  const securityState = () => db().collection<{ _id: string; revision: Long }>("security_state");
+  const revision = async () => Number((await securityState().findOne({ _id: ACCOUNT_ADMINISTRATION }))!.revision);
 
   // ---------- Chuẩn bị ----------
   // Account thật (không đăng nhập), phone lưu dạng chuẩn hóa +84… như US-06.
-  async function createAccount(
-    roleCode: RoleCode,
-    phone: string,
-    fullName = `US09 ${roleCode} ${phone}`,
-  ) {
+  async function createAccount(roleCode: RoleCode, phone: string, fullName = `US09 ${roleCode} ${phone}`) {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: account.id as ObjectId, phone, fullName };
   }
 
@@ -145,20 +115,12 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
     staffSeq += 1;
     const phone = `+8491080${String(staffSeq).padStart(4, "0")}`;
     const account = await createAccount(roleCode, phone);
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return { ...account, accessToken: response.body.accessToken as string };
   }
 
   // Hồ sơ hội viên tạo qua API bước 1.
-  async function createMember(
-    staff: Auth,
-    phone: string,
-    fullName = "Hội viên tại quầy",
-  ) {
+  async function createMember(staff: Auth, phone: string, fullName = "Hội viên tại quầy") {
     const response = await http()
       .post("/api/members")
       .set("Origin", origin)
@@ -166,32 +128,18 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       .set("Idempotency-Key", randomUUID())
       .send({ fullName, phone })
       .expect(201);
-    return {
-      memberId: response.body.id as string,
-      version: response.body.version as number,
-    };
+    return { memberId: response.body.id as string, version: response.body.version as number };
   }
 
-  function link(
-    user: Auth | undefined,
-    memberId: string,
-    body: Record<string, unknown>,
-    key: string | null = randomUUID(),
-  ) {
-    let call = http()
-      .post(`/api/members/${memberId}/link`)
-      .set("Origin", origin);
+  function link(user: Auth | undefined, memberId: string, body: Record<string, unknown>, key: string | null = randomUUID()) {
+    let call = http().post(`/api/members/${memberId}/link`).set("Origin", origin);
     if (user) call = call.set("Authorization", `Bearer ${user.accessToken}`);
     if (key !== null) call = call.set("Idempotency-Key", key);
     return call.send(body);
   }
 
-  const linkBody = (
-    accountId: ObjectId | string,
-    overrides: Record<string, unknown> = {},
-  ) => ({
-    accountId:
-      typeof accountId === "string" ? accountId : accountId.toHexString(),
+  const linkBody = (accountId: ObjectId | string, overrides: Record<string, unknown> = {}) => ({
+    accountId: typeof accountId === "string" ? accountId : accountId.toHexString(),
     version: 0,
     verificationMethod: "IN_PERSON_ACCOUNT",
     verificationNote: note,
@@ -201,11 +149,7 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
   // Tình huống chuẩn: Staff, account MEMBER ACTIVE và hồ sơ cùng số điện thoại.
   async function readyToLink(roleCode: "STAFF" | "ADMIN" = "STAFF") {
     const staff = await login(roleCode);
-    const account = await createAccount(
-      "MEMBER",
-      "+84901234567",
-      "Lê Thị Khách",
-    );
+    const account = await createAccount("MEMBER", "+84901234567", "Lê Thị Khách");
     const member = await createMember(staff, "0901234567");
     return { staff, account, ...member };
   }
@@ -237,32 +181,21 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
   // =====================================================================
 
   describe("US-09-TC02 (liên kết)", () => {
-    it.each(["MEMBER", "TRAINER"] as const)(
-      "US-09-TC02: role %s gọi liên kết → 403, không ghi",
-      async (roleCode) => {
-        const { account, memberId } = await readyToLink();
-        const user = await login(roleCode);
+    it.each(["MEMBER", "TRAINER"] as const)("US-09-TC02: role %s gọi liên kết → 403, không ghi", async (roleCode) => {
+      const { account, memberId } = await readyToLink();
+      const user = await login(roleCode);
 
-        const response = await link(
-          user,
-          memberId,
-          linkBody(account.accountId),
-        );
+      const response = await link(user, memberId, linkBody(account.accountId));
 
-        expect(response.status).toBe(403);
-        expectErrorShape(response.body);
-        await expectNotLinked(memberId);
-      },
-    );
+      expect(response.status).toBe(403);
+      expectErrorShape(response.body);
+      await expectNotLinked(memberId);
+    });
 
     it("US-09-TC02: không có token → 401, không ghi", async () => {
       const { account, memberId } = await readyToLink();
 
-      const response = await link(
-        undefined,
-        memberId,
-        linkBody(account.accountId),
-      );
+      const response = await link(undefined, memberId, linkBody(account.accountId));
 
       expect(response.status).toBe(401);
       expectErrorShape(response.body);
@@ -273,10 +206,7 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const { staff, account, memberId } = await readyToLink();
       await db()
         .collection("auth_sessions")
-        .updateMany(
-          { account_id: staff.accountId },
-          { $set: { revoked_at: new Date() } },
-        );
+        .updateMany({ account_id: staff.accountId }, { $set: { revoked_at: new Date() } });
 
       const response = await link(staff, memberId, linkBody(account.accountId));
 
@@ -296,19 +226,10 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       async (roleCode) => {
         const { staff, account, memberId } = await readyToLink(roleCode);
 
-        const response = await link(
-          staff,
-          memberId,
-          linkBody(account.accountId),
-        ).expect(200);
+        const response = await link(staff, memberId, linkBody(account.accountId)).expect(200);
 
         expect(response.body.linked).toBe(true);
-        expect(response.body.member).toMatchObject({
-          id: memberId,
-          accountId: account.accountId.toHexString(),
-          version: 1,
-          phone: "+84901234567",
-        });
+        expect(response.body.member).toMatchObject({ id: memberId, accountId: account.accountId.toHexString(), version: 1, phone: "+84901234567" });
       },
     );
 
@@ -316,42 +237,21 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const { staff, account, memberId } = await readyToLink();
       const before = await memberDoc(memberId);
 
-      await link(
-        staff,
-        memberId,
-        linkBody(account.accountId, {
-          verificationMethod: "IN_PERSON_DOCUMENT",
-        }),
-      ).expect(200);
+      await link(staff, memberId, linkBody(account.accountId, { verificationMethod: "IN_PERSON_DOCUMENT" })).expect(200);
 
       const after = await memberDoc(memberId);
-      expect(after!.account_id.toHexString()).toBe(
-        account.accountId.toHexString(),
-      );
+      expect(after!.account_id.toHexString()).toBe(account.accountId.toHexString());
       expect(after!.version).toBe(1);
-      expect(after!.updated_by.toHexString()).toBe(
-        staff.accountId.toHexString(),
-      );
-      expect(after!.updated_at.getTime()).toBeGreaterThanOrEqual(
-        before!.updated_at.getTime(),
-      );
+      expect(after!.updated_by.toHexString()).toBe(staff.accountId.toHexString());
+      expect(after!.updated_at.getTime()).toBeGreaterThanOrEqual(before!.updated_at.getTime());
       // Khóa bán gói/link của hồ sơ: service_revision phải được ghi (tăng).
-      expect(Number(after!.service_revision)).toBeGreaterThan(
-        Number(before!.service_revision),
-      );
+      expect(Number(after!.service_revision)).toBeGreaterThan(Number(before!.service_revision));
 
-      const events = await db()
-        .collection("member_link_events")
-        .find({})
-        .toArray();
+      const events = await db().collection("member_link_events").find({}).toArray();
       expect(events).toHaveLength(1);
       expect(events[0].member_id.toHexString()).toBe(memberId);
-      expect(events[0].account_id.toHexString()).toBe(
-        account.accountId.toHexString(),
-      );
-      expect(events[0].verified_by.toHexString()).toBe(
-        staff.accountId.toHexString(),
-      );
+      expect(events[0].account_id.toHexString()).toBe(account.accountId.toHexString());
+      expect(events[0].verified_by.toHexString()).toBe(staff.accountId.toHexString());
       expect(events[0].verified_at).toBeInstanceOf(Date);
       expect(events[0].verification_method).toBe("IN_PERSON_DOCUMENT");
       expect(events[0].verification_note).toBe(note);
@@ -370,15 +270,11 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
 
     it("US-09-TC08: liên kết không sửa document accounts (không đồng bộ tên/phone, không đổi auth_version)", async () => {
       const { staff, account, memberId } = await readyToLink();
-      const before = await db()
-        .collection("accounts")
-        .findOne({ _id: account.accountId });
+      const before = await db().collection("accounts").findOne({ _id: account.accountId });
 
       await link(staff, memberId, linkBody(account.accountId)).expect(200);
 
-      expect(
-        await db().collection("accounts").findOne({ _id: account.accountId }),
-      ).toEqual(before);
+      expect(await db().collection("accounts").findOne({ _id: account.accountId })).toEqual(before);
     });
 
     it("US-09-TC08: verification_note đúng biên 10 và 500 ký tự → 200", async () => {
@@ -388,16 +284,8 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const memberA = await createMember(staff, "0901111111");
       const memberB = await createMember(staff, "0902222222");
 
-      await link(
-        staff,
-        memberA.memberId,
-        linkBody(first.accountId, { verificationNote: "a".repeat(10) }),
-      ).expect(200);
-      await link(
-        staff,
-        memberB.memberId,
-        linkBody(second.accountId, { verificationNote: "b".repeat(500) }),
-      ).expect(200);
+      await link(staff, memberA.memberId, linkBody(first.accountId, { verificationNote: "a".repeat(10) })).expect(200);
+      await link(staff, memberB.memberId, linkBody(second.accountId, { verificationNote: "b".repeat(500) })).expect(200);
 
       expect(await count("member_link_events")).toBe(2);
     });
@@ -406,15 +294,8 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const { staff, account, memberId } = await readyToLink();
       const other = new ObjectId().toHexString();
 
-      for (const extra of [
-        { verifiedBy: other },
-        { verifiedAt: "2026-01-01T00:00:00.000Z" },
-      ]) {
-        const response = await link(
-          staff,
-          memberId,
-          linkBody(account.accountId, extra),
-        );
+      for (const extra of [{ verifiedBy: other }, { verifiedAt: "2026-01-01T00:00:00.000Z" }]) {
+        const response = await link(staff, memberId, linkBody(account.accountId, extra));
         expect(response.status).toBe(400);
         expectErrorShape(response.body, "VALIDATION_ERROR");
       }
@@ -425,18 +306,8 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const { staff, account, memberId } = await readyToLink();
       const key = randomUUID();
 
-      const first = await link(
-        staff,
-        memberId,
-        linkBody(account.accountId),
-        key,
-      ).expect(200);
-      const retry = await link(
-        staff,
-        memberId,
-        linkBody(account.accountId),
-        key,
-      );
+      const first = await link(staff, memberId, linkBody(account.accountId), key).expect(200);
+      const retry = await link(staff, memberId, linkBody(account.accountId), key);
 
       expect(retry.status).toBe(200);
       expect(retry.body).toEqual(first.body);
@@ -455,10 +326,7 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
         .set("Authorization", `Bearer ${staff.accessToken}`)
         .expect(200);
 
-      expect(lookup.body).toMatchObject({
-        status: "COMMITTED",
-        responseStatus: 200,
-      });
+      expect(lookup.body).toMatchObject({ status: "COMMITTED", responseStatus: 200 });
       expect(lookup.body.responseBody.member.id).toBe(memberId);
     });
 
@@ -467,14 +335,7 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const key = randomUUID();
       await link(staff, memberId, linkBody(account.accountId), key).expect(200);
 
-      const changed = await link(
-        staff,
-        memberId,
-        linkBody(account.accountId, {
-          verificationNote: "Ghi nhận khác hẳn lần đầu",
-        }),
-        key,
-      );
+      const changed = await link(staff, memberId, linkBody(account.accountId, { verificationNote: "Ghi nhận khác hẳn lần đầu" }), key);
 
       expect(changed.status).toBe(409);
       expectErrorShape(changed.body, "IDEMPOTENCY_CONFLICT");
@@ -485,11 +346,7 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const { staff, account, memberId } = await readyToLink();
       await link(staff, memberId, linkBody(account.accountId)).expect(200);
 
-      const again = await link(
-        staff,
-        memberId,
-        linkBody(account.accountId, { version: 1 }),
-      );
+      const again = await link(staff, memberId, linkBody(account.accountId, { version: 1 }));
 
       expect(again.status).toBe(409);
       expectErrorShape(again.body, "MEMBER_ALREADY_LINKED");
@@ -501,14 +358,8 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const { staff, account, memberId } = await readyToLink();
       await link(staff, memberId, linkBody(account.accountId)).expect(200);
 
-      const indexes = (await db()
-        .collection("member_link_events")
-        .indexes()) as Array<{ key: Record<string, number>; unique?: boolean }>;
-      const uniqueOn = (field: string) =>
-        indexes.find(
-          (index) =>
-            JSON.stringify(index.key) === JSON.stringify({ [field]: 1 }),
-        )?.unique;
+      const indexes = (await db().collection("member_link_events").indexes()) as Array<{ key: Record<string, number>; unique?: boolean }>;
+      const uniqueOn = (field: string) => indexes.find((index) => JSON.stringify(index.key) === JSON.stringify({ [field]: 1 }))?.unique;
       expect(uniqueOn("member_id")).toBe(true);
       expect(uniqueOn("request_key")).toBe(true);
     });
@@ -531,24 +382,17 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       await expectNotLinked(memberId);
     });
 
-    it.each(["TRAINER", "STAFF", "ADMIN"] as const)(
-      "US-09-TC09: account role %s → 409 ACCOUNT_NOT_ELIGIBLE, không liên kết",
-      async (roleCode) => {
-        const staff = await login("STAFF");
-        const account = await createAccount(roleCode, "+84901234567");
-        const { memberId } = await createMember(staff, "0901234567");
+    it.each(["TRAINER", "STAFF", "ADMIN"] as const)("US-09-TC09: account role %s → 409 ACCOUNT_NOT_ELIGIBLE, không liên kết", async (roleCode) => {
+      const staff = await login("STAFF");
+      const account = await createAccount(roleCode, "+84901234567");
+      const { memberId } = await createMember(staff, "0901234567");
 
-        const response = await link(
-          staff,
-          memberId,
-          linkBody(account.accountId),
-        );
+      const response = await link(staff, memberId, linkBody(account.accountId));
 
-        expect(response.status).toBe(409);
-        expectErrorShape(response.body, "ACCOUNT_NOT_ELIGIBLE");
-        await expectNotLinked(memberId);
-      },
-    );
+      expect(response.status).toBe(409);
+      expectErrorShape(response.body, "ACCOUNT_NOT_ELIGIBLE");
+      await expectNotLinked(memberId);
+    });
 
     it("US-09-TC09: account MEMBER bị khóa (LOCKED) → 409 ACCOUNT_NOT_ELIGIBLE, không liên kết", async () => {
       const { staff, account, memberId } = await readyToLink();
@@ -567,16 +411,18 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const { staff, account, memberId } = await readyToLink();
       const trainerId = new ObjectId();
       const now = new Date();
-      await db().collection("trainers").insertOne({
-        _id: trainerId,
-        id: trainerId,
-        account_id: account.accountId,
-        specialty: "Thể hình",
-        status: "ACTIVE",
-        version: 0,
-        created_at: now,
-        updated_at: now,
-      });
+      await db()
+        .collection("trainers")
+        .insertOne({
+          _id: trainerId,
+          id: trainerId,
+          account_id: account.accountId,
+          specialty: "Thể hình",
+          status: "ACTIVE",
+          version: 0,
+          created_at: now,
+          updated_at: now,
+        });
 
       const response = await link(staff, memberId, linkBody(account.accountId));
 
@@ -589,23 +435,14 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const staff = await login("STAFF");
       const account = await createAccount("MEMBER", "+84901234567");
       const first = await createMember(staff, "0901234567");
-      await link(staff, first.memberId, linkBody(account.accountId)).expect(
-        200,
-      );
+      await link(staff, first.memberId, linkBody(account.accountId)).expect(200);
       // Hồ sơ thứ hai: phone khác nên cần sửa phone account cho khớp để chỉ còn lý do "đã gắn hồ sơ khác".
       const second = await createMember(staff, "0902222222");
       await db()
         .collection("accounts")
-        .updateOne(
-          { _id: account.accountId },
-          { $set: { phone: "+84902222222" } },
-        );
+        .updateOne({ _id: account.accountId }, { $set: { phone: "+84902222222" } });
 
-      const response = await link(
-        staff,
-        second.memberId,
-        linkBody(account.accountId),
-      );
+      const response = await link(staff, second.memberId, linkBody(account.accountId));
 
       expect(response.status).toBe(409);
       expectErrorShape(response.body, "ACCOUNT_ALREADY_LINKED");
@@ -616,11 +453,7 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
     it("US-09-TC09: version hồ sơ đã cũ → 409 VERSION_CONFLICT, không liên kết", async () => {
       const { staff, account, memberId } = await readyToLink();
 
-      const response = await link(
-        staff,
-        memberId,
-        linkBody(account.accountId, { version: 3 }),
-      );
+      const response = await link(staff, memberId, linkBody(account.accountId, { version: 3 }));
 
       expect(response.status).toBe(409);
       expectErrorShape(response.body, "VERSION_CONFLICT");
@@ -629,20 +462,14 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
 
     // Đối chứng cho các ca 404: route phải tồn tại (body sai vào hồ sơ có thật → 400, không phải 404).
     async function expectRouteExists(staff: Auth, memberId: string) {
-      expect((await link(staff, memberId, { accountId: "abc" })).status).toBe(
-        400,
-      );
+      expect((await link(staff, memberId, { accountId: "abc" })).status).toBe(400);
     }
 
     it("US-09-TC09: hồ sơ không tồn tại → 404", async () => {
       const { staff, account, memberId } = await readyToLink();
       await expectRouteExists(staff, memberId);
 
-      const response = await link(
-        staff,
-        new ObjectId().toHexString(),
-        linkBody(account.accountId),
-      );
+      const response = await link(staff, new ObjectId().toHexString(), linkBody(account.accountId));
 
       expect(response.status).toBe(404);
       expectErrorShape(response.body);
@@ -656,72 +483,38 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const response = await link(staff, memberId, linkBody(new ObjectId()));
 
       expect([404, 409]).toContain(response.status);
-      if (response.status === 409)
-        expectErrorShape(response.body, "ACCOUNT_NOT_ELIGIBLE");
+      if (response.status === 409) expectErrorShape(response.body, "ACCOUNT_NOT_ELIGIBLE");
       else expectErrorShape(response.body);
       await expectNotLinked(memberId);
     });
 
     const invalidBodies: Array<[string, Record<string, unknown>, string]> = [
-      [
-        "thiếu verificationMethod",
-        { verificationMethod: undefined },
-        "verificationMethod",
-      ],
-      [
-        "verificationMethod không thuộc enum (tự xác minh)",
-        { verificationMethod: "SELF" },
-        "verificationMethod",
-      ],
-      [
-        "thiếu verificationNote",
-        { verificationNote: undefined },
-        "verificationNote",
-      ],
-      [
-        "verificationNote 9 ký tự",
-        { verificationNote: "a".repeat(9) },
-        "verificationNote",
-      ],
-      [
-        "verificationNote 501 ký tự",
-        { verificationNote: "a".repeat(501) },
-        "verificationNote",
-      ],
+      ["thiếu verificationMethod", { verificationMethod: undefined }, "verificationMethod"],
+      ["verificationMethod không thuộc enum (tự xác minh)", { verificationMethod: "SELF" }, "verificationMethod"],
+      ["thiếu verificationNote", { verificationNote: undefined }, "verificationNote"],
+      ["verificationNote 9 ký tự", { verificationNote: "a".repeat(9) }, "verificationNote"],
+      ["verificationNote 501 ký tự", { verificationNote: "a".repeat(501) }, "verificationNote"],
       ["thiếu accountId", { accountId: undefined }, "accountId"],
       ["accountId không phải ObjectId", { accountId: "abc" }, "accountId"],
       ["thiếu version", { version: undefined }, "version"],
       ["version âm", { version: -1 }, "version"],
     ];
 
-    it.each(invalidBodies)(
-      "US-09-TC09: %s → 400 VALIDATION_ERROR đúng field, không liên kết",
-      async (_name, overrides, field) => {
-        const { staff, account, memberId } = await readyToLink();
+    it.each(invalidBodies)("US-09-TC09: %s → 400 VALIDATION_ERROR đúng field, không liên kết", async (_name, overrides, field) => {
+      const { staff, account, memberId } = await readyToLink();
 
-        const response = await link(
-          staff,
-          memberId,
-          linkBody(account.accountId, overrides),
-        );
+      const response = await link(staff, memberId, linkBody(account.accountId, overrides));
 
-        expect(response.status).toBe(400);
-        expectErrorShape(response.body, "VALIDATION_ERROR");
-        expect(JSON.stringify(response.body.error.details ?? [])).toContain(
-          field,
-        );
-        await expectNotLinked(memberId);
-      },
-    );
+      expect(response.status).toBe(400);
+      expectErrorShape(response.body, "VALIDATION_ERROR");
+      expect(JSON.stringify(response.body.error.details ?? [])).toContain(field);
+      await expectNotLinked(memberId);
+    });
 
     it("US-09-TC09: id hồ sơ trên URL không phải ObjectId → 400", async () => {
       const { staff, account } = await readyToLink();
 
-      const response = await link(
-        staff,
-        "khong-phai-id",
-        linkBody(account.accountId),
-      );
+      const response = await link(staff, "khong-phai-id", linkBody(account.accountId));
 
       expect(response.status).toBe(400);
       expectErrorShape(response.body);
@@ -730,12 +523,7 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
     it("US-09-TC09: thiếu Idempotency-Key → 400, không liên kết", async () => {
       const { staff, account, memberId } = await readyToLink();
 
-      const response = await link(
-        staff,
-        memberId,
-        linkBody(account.accountId),
-        null,
-      );
+      const response = await link(staff, memberId, linkBody(account.accountId), null);
 
       expect(response.status).toBe(400);
       expectErrorShape(response.body);
@@ -752,27 +540,19 @@ describe("US-09 bước 3: liên kết hồ sơ hội viên với tài khoản",
       const { staff, account, memberId } = await readyToLink();
       await link(staff, memberId, linkBody(account.accountId)).expect(200);
       const admin = await login("ADMIN");
-      const accountVersion = (await db()
-        .collection("accounts")
-        .findOne({ _id: account.accountId }))!.version;
+      const accountVersion = (await db().collection("accounts").findOne({ _id: account.accountId }))!.version;
 
       await http()
         .patch(`/api/users/${account.accountId.toHexString()}`)
         .set("Origin", origin)
         .set("Authorization", `Bearer ${admin.accessToken}`)
-        .send({
-          version: accountVersion,
-          fullName: "Tên Mới Trên Tài Khoản",
-          phone: "0908888888",
-        })
+        .send({ version: accountVersion, fullName: "Tên Mới Trên Tài Khoản", phone: "0908888888" })
         .expect(200);
 
       const member = await memberDoc(memberId);
       expect(member!.full_name).toBe("Hội viên tại quầy");
       expect(member!.phone).toBe("+84901234567");
-      expect(member!.account_id.toHexString()).toBe(
-        account.accountId.toHexString(),
-      );
+      expect(member!.account_id.toHexString()).toBe(account.accountId.toHexString());
       expect(member!.version).toBe(1);
     });
   });

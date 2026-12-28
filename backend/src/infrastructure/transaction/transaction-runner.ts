@@ -11,11 +11,7 @@ import { supportsTransactions } from '../environment/environment-check';
 const TRANSACTION_DEADLINE_MS = 10_000;
 
 // EN-02-F03: đọc snapshot, ghi majority, chỉ đọc từ primary.
-const TRANSACTION_OPTIONS: TransactionOptions = {
-  readConcern: { level: "snapshot" },
-  writeConcern: { w: "majority" },
-  readPreference: "primary",
-};
+const TRANSACTION_OPTIONS: TransactionOptions = { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" }, readPreference: "primary" };
 
 @Injectable()
 export class TransactionRunner {
@@ -35,18 +31,11 @@ export class TransactionRunner {
       // EN-02-TC01: withTransaction tự commit khi work xong, tự abort (rollback) khi work ném lỗi.
       // EN-02-TC03: driver tự chạy lại khi lỗi có nhãn TransientTransactionError/UnknownTransactionCommitResult;
       // lỗi nghiệp vụ (ApplicationError) không có nhãn nên được ném ra ngay, không retry.
-      return await session.withTransaction(() => work(session), {
-        ...TRANSACTION_OPTIONS,
-        timeoutMS: TRANSACTION_DEADLINE_MS,
-      });
+      return await session.withTransaction(() => work(session), { ...TRANSACTION_OPTIONS, timeoutMS: TRANSACTION_DEADLINE_MS });
     } catch (error) {
       // EN-02-TC03: hết hạn mà vẫn không biết commit thành công hay chưa thì báo 503, client giữ nguyên key để hỏi lại.
       if (isOutcomeUnknown(error)) {
-        throw new ApplicationError(
-          503,
-          "OPERATION_OUTCOME_UNKNOWN",
-          "Chưa xác định được kết quả thao tác. Vui lòng kiểm tra lại sau",
-        );
+        throw new ApplicationError(503, "OPERATION_OUTCOME_UNKNOWN", "Chưa xác định được kết quả thao tác. Vui lòng kiểm tra lại sau");
       }
       throw error;
     } finally {
@@ -61,11 +50,7 @@ export class TransactionRunner {
       this.transactionsSupported = await supportsTransactions(this.connection);
     }
     if (!this.transactionsSupported) {
-      throw new ApplicationError(
-        503,
-        "SERVICE_UNAVAILABLE",
-        "TRANSACTIONS_NOT_SUPPORTED: MongoDB phải chạy replica set để dùng transaction",
-      );
+      throw new ApplicationError(503, "SERVICE_UNAVAILABLE", "TRANSACTIONS_NOT_SUPPORTED: MongoDB phải chạy replica set để dùng transaction");
     }
   }
 }
@@ -74,8 +59,5 @@ export class TransactionRunner {
 // hoặc hết hạn 10 giây trong lúc đang retry (MongoOperationTimeoutError).
 function isOutcomeUnknown(error: unknown): boolean {
   if (error instanceof MongoOperationTimeoutError) return true;
-  return (
-    error instanceof MongoError &&
-    error.hasErrorLabel("UnknownTransactionCommitResult")
-  );
+  return error instanceof MongoError && error.hasErrorLabel("UnknownTransactionCommitResult");
 }

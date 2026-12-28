@@ -28,12 +28,7 @@ export class ShiftsController {
 
   // passthrough: tự đặt mã HTTP nhưng vẫn để Nest gửi body. Gửi lại cùng key trả đúng mã gốc (201) đã lưu (EN-02).
   @Post()
-  async create(
-    @CurrentUser() user: AuthPrincipal,
-    @IdempotencyKey() key: string,
-    @Body() dto: CreateShiftDto,
-    @Res({ passthrough: true }) response: Response,
-  ) {
+  async create(@CurrentUser() user: AuthPrincipal, @IdempotencyKey() key: string, @Body() dto: CreateShiftDto, @Res({ passthrough: true }) response: Response) {
     const result = await this.shifts.create(user.id, dto, key);
     response.status(result.status);
     return result.body;

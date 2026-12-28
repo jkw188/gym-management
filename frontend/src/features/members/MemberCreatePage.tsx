@@ -7,10 +7,8 @@ import { Icon } from '../../components/Icon';
 import { localPhone } from '../../utils/phone';
 
 // Lỗi mạng (không có status) hoặc server báo chưa rõ kết quả: chưa biết lệnh đã chạy hay chưa, phải gửi lại cùng key.
-const isOutcomeUnknown = (error: ApiError) =>
-  error.status === undefined || error.code === "OPERATION_OUTCOME_UNKNOWN";
-const asApiError = (error: unknown, fallback: string) =>
-  error instanceof ApiError ? error : new ApiError(fallback);
+const isOutcomeUnknown = (error: ApiError) => error.status === undefined || error.code === "OPERATION_OUTCOME_UNKNOWN";
+const asApiError = (error: unknown, fallback: string) => (error instanceof ApiError ? error : new ApiError(fallback));
 
 const EMPTY_FORM = { fullName: "", phone: "", birthDate: "", address: "" };
 type FormField = keyof typeof EMPTY_FORM;
@@ -21,25 +19,17 @@ const FIELD_ORDER: FormField[] = ["fullName", "phone", "birthDate", "address"];
 // Cùng quy tắc với trang Đăng ký (US-01); server vẫn kiểm tra lại và là nơi quyết định cuối cùng.
 function validateForm(form: typeof EMPTY_FORM): FieldErrors {
   const errors: FieldErrors = {};
-  const nameLength = Array.from(
-    form.fullName.trim().replace(/\s+/g, " "),
-  ).length;
+  const nameLength = Array.from(form.fullName.trim().replace(/\s+/g, " ")).length;
   if (nameLength === 0) errors.fullName = "Vui lòng nhập họ tên.";
-  else if (nameLength < 2 || nameLength > 120)
-    errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
+  else if (nameLength < 2 || nameLength > 120) errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
   // Bỏ dấu cách/chấm/ngoặc/gạch rồi đổi 0… hoặc 84… thành +84… như EN01-D01.
   const digits = form.phone
     .replace(/[\s.()\-]/g, "")
     .replace(/^0/, "+84")
     .replace(/^84/, "+84");
   if (!form.phone.trim()) errors.phone = "Vui lòng nhập số điện thoại.";
-  else if (
-    !/^[+\d\s.()\-]+$/.test(form.phone) ||
-    !/^\+[1-9]\d{7,14}$/.test(digits)
-  )
-    errors.phone = "Số điện thoại không hợp lệ.";
-  if (form.address.trim().length > 255)
-    errors.address = "Địa chỉ tối đa 255 ký tự.";
+  else if (!/^[+\d\s.()\-]+$/.test(form.phone) || !/^\+[1-9]\d{7,14}$/.test(digits)) errors.phone = "Số điện thoại không hợp lệ.";
+  if (form.address.trim().length > 255) errors.address = "Địa chỉ tối đa 255 ký tự.";
   return errors;
 }
 
@@ -106,8 +96,7 @@ export function MemberCreatePage() {
       // Server trả lỗi theo field (400 details) thì cũng hiện ngay dưới ô tương ứng.
       const serverErrors: FieldErrors = {};
       for (const detail of apiError.details ?? []) {
-        if ((FIELD_ORDER as string[]).includes(detail.field))
-          serverErrors[detail.field as FormField] = detail.message;
+        if ((FIELD_ORDER as string[]).includes(detail.field)) serverErrors[detail.field as FormField] = detail.message;
       }
       setFieldErrors(serverErrors);
       setCreateError(apiError);
@@ -120,10 +109,7 @@ export function MemberCreatePage() {
   // Đưa con trỏ tới ô lỗi đầu tiên để nhân viên sửa ngay.
   function focusFirstError(errors: FieldErrors) {
     const first = FIELD_ORDER.find((field) => errors[field]);
-    if (first)
-      (
-        formRef.current?.elements.namedItem(first) as HTMLInputElement | null
-      )?.focus();
+    if (first) (formRef.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus();
   }
 
   // Thuộc tính chung cho mỗi ô: đánh dấu ô lỗi và nối ô với dòng lỗi bên dưới (cho trình đọc màn hình).
@@ -131,12 +117,9 @@ export function MemberCreatePage() {
     id: `member-${field}`,
     name: field,
     value: form[field],
-    onChange: (event: { target: { value: string } }) =>
-      changeField(field, event.target.value),
+    onChange: (event: { target: { value: string } }) => changeField(field, event.target.value),
     "aria-invalid": !!fieldErrors[field],
-    "aria-describedby": fieldErrors[field]
-      ? `member-${field}-error`
-      : undefined,
+    "aria-describedby": fieldErrors[field] ? `member-${field}-error` : undefined,
   });
   const fieldError = (field: FormField) =>
     fieldErrors[field] && (
@@ -177,13 +160,7 @@ export function MemberCreatePage() {
 
   const noteLength = note.trim().length;
   // US-09-TC15: chỉ bật khi đã chọn cách đối chiếu và ghi nhận 10–500 ký tự (server vẫn kiểm lại).
-  const canConfirm =
-    !!member &&
-    !!selected &&
-    !!method &&
-    noteLength >= 10 &&
-    noteLength <= 500 &&
-    !linking;
+  const canConfirm = !!member && !!selected && !!method && noteLength >= 10 && noteLength <= 500 && !linking;
 
   async function confirmLink() {
     if (!member || !selected || !method || sending.current) return;
@@ -195,12 +172,7 @@ export function MemberCreatePage() {
       // Gửi version hồ sơ đang xem để server kiểm "đúng version".
       const result = await membersApi.link(
         member.id,
-        {
-          accountId: selected.id,
-          version: member.version,
-          verificationMethod: method,
-          verificationNote: note.trim(),
-        },
+        { accountId: selected.id, version: member.version, verificationMethod: method, verificationNote: note.trim() },
         linkKey.current,
       );
       linkKey.current = null;
@@ -240,25 +212,12 @@ export function MemberCreatePage() {
           </button>
         </form>
       )}
-      {createError && (
-        <ErrorAlert
-          error={createError}
-          onRetry={
-            isOutcomeUnknown(createError)
-              ? () => void createMember()
-              : undefined
-          }
-        />
-      )}
+      {createError && <ErrorAlert error={createError} onRetry={isOutcomeUnknown(createError) ? () => void createMember() : undefined} />}
 
       {member && (
         <>
           {/* Mã hội viên chỉ hiện ở một chỗ; khi liên kết xong thông báo đổi thành "Đã liên kết tài khoản". */}
-          <p role="status">
-            {linked
-              ? `Đã liên kết tài khoản cho hồ sơ ${member.memberCode}.`
-              : `Đã tạo hồ sơ. Mã hội viên: ${member.memberCode}`}
-          </p>
+          <p role="status">{linked ? `Đã liên kết tài khoản cho hồ sơ ${member.memberCode}.` : `Đã tạo hồ sơ. Mã hội viên: ${member.memberCode}`}</p>
           <h3>Liên kết tài khoản</h3>
           <p>
             Trạng thái: <span>{linked ? "Đã liên kết" : "Chưa liên kết"}</span>
@@ -266,15 +225,8 @@ export function MemberCreatePage() {
           {!linked && (
             <>
               <form onSubmit={searchAccounts} noValidate>
-                <label htmlFor="link-account-phone">
-                  Số điện thoại tài khoản
-                </label>
-                <input
-                  id="link-account-phone"
-                  type="tel"
-                  value={accountPhone}
-                  onChange={(event) => setAccountPhone(event.target.value)}
-                />
+                <label htmlFor="link-account-phone">Số điện thoại tài khoản</label>
+                <input id="link-account-phone" type="tel" value={accountPhone} onChange={(event) => setAccountPhone(event.target.value)} />
                 <button type="submit">
                   <Icon name="search" label="Tìm tài khoản" />
                 </button>
@@ -286,14 +238,9 @@ export function MemberCreatePage() {
                   {candidates.map((candidate) => (
                     <li key={candidate.id}>
                       {candidate.fullName} – {localPhone(candidate.phone)}
-                      {!candidate.canLink &&
-                        " (đã gắn hồ sơ khác hoặc là PT)"}{" "}
+                      {!candidate.canLink && " (đã gắn hồ sơ khác hoặc là PT)"}{" "}
                       {/* Không chọn sẵn dù khớp: nhân viên phải tự bấm sau khi đối chiếu đúng người. */}
-                      <button
-                        type="button"
-                        disabled={!candidate.canLink}
-                        onClick={() => chooseAccount(candidate)}
-                      >
+                      <button type="button" disabled={!candidate.canLink} onClick={() => chooseAccount(candidate)}>
                         Chọn tài khoản này
                       </button>
                     </li>
@@ -303,8 +250,7 @@ export function MemberCreatePage() {
               {selected && (
                 <div>
                   <p>
-                    Tài khoản đã chọn: {selected.fullName} –{" "}
-                    {localPhone(selected.phone)}
+                    Tài khoản đã chọn: {selected.fullName} – {localPhone(selected.phone)}
                   </p>
                   <fieldset>
                     <legend>Cách đối chiếu</legend>
@@ -328,34 +274,14 @@ export function MemberCreatePage() {
                     </label>
                   </fieldset>
                   <label htmlFor="link-note">Ghi nhận đối chiếu</label>
-                  <textarea
-                    id="link-note"
-                    value={note}
-                    onChange={(event) => changeNote(event.target.value)}
-                    maxLength={500}
-                  />
-                  <p>
-                    Ghi cách đã đối chiếu, 10–500 ký tự; không ghi số giấy tờ.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={!canConfirm}
-                    onClick={() => void confirmLink()}
-                  >
+                  <textarea id="link-note" value={note} onChange={(event) => changeNote(event.target.value)} maxLength={500} />
+                  <p>Ghi cách đã đối chiếu, 10–500 ký tự; không ghi số giấy tờ.</p>
+                  <button type="button" disabled={!canConfirm} onClick={() => void confirmLink()}>
                     Xác nhận liên kết
                   </button>
                 </div>
               )}
-              {linkError && (
-                <ErrorAlert
-                  error={linkError}
-                  onRetry={
-                    isOutcomeUnknown(linkError)
-                      ? () => void confirmLink()
-                      : undefined
-                  }
-                />
-              )}
+              {linkError && <ErrorAlert error={linkError} onRetry={isOutcomeUnknown(linkError) ? () => void confirmLink() : undefined} />}
             </>
           )}
         </>
@@ -365,13 +291,7 @@ export function MemberCreatePage() {
 }
 
 // Hiện thông điệp lỗi (kèm lỗi từng field nếu có). onRetry chỉ có khi chưa rõ kết quả: gửi lại cùng key.
-function ErrorAlert({
-  error,
-  onRetry,
-}: {
-  error: ApiError;
-  onRetry?: () => void;
-}) {
+function ErrorAlert({ error, onRetry }: { error: ApiError; onRetry?: () => void }) {
   return (
     <div role="alert">
       <p>{error.message}</p>

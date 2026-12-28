@@ -25,11 +25,7 @@ const databaseName = "gym_management_test_en02_idem";
 const password = "MậtKhẩuEN-02-123";
 
 // Kết quả giả của một lệnh nghiệp vụ: ghi một payment trong cùng session rồi trả về status/body.
-type WorkResult = {
-  status: number;
-  body: Record<string, unknown>;
-  resultIds: Record<string, unknown>;
-};
+type WorkResult = { status: number; body: Record<string, unknown>; resultIds: Record<string, unknown> };
 
 describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
   let mongo: MongoMemoryReplSet;
@@ -41,10 +37,7 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -54,11 +47,7 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
       JWT_ACCESS_SECRET: randomBytes(32).toString("base64url"),
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     idempotency = app.get(IdempotencyService);
@@ -70,9 +59,7 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     // Chỉ xóa dữ liệu, giữ index (unique index operation_requests phải còn để test có ý nghĩa).
     const collections = await accounts.db.db!.collections();
     for (const collection of collections) await collection.deleteMany({});
@@ -90,27 +77,13 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
   async function createAndLogin(code: RoleCode, phone: string) {
     const role = await repository.ensureRole(code, code);
     const passwordHash = await passwords.hash(password);
-    const account = await repository.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `EN02 ${code}`,
-      passwordHash,
-    });
-    const login = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
-    return {
-      id: account.id.toHexString(),
-      token: login.body.accessToken as string,
-    };
+    const account = await repository.createAccount({ roleId: role.id.toHexString(), phone, fullName: `EN02 ${code}`, passwordHash });
+    const login = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
+    return { id: account.id.toHexString(), token: login.body.accessToken as string };
   }
 
   function lookup(token: string | undefined, operation: string, key: string) {
-    const call = request(app.getHttpServer())
-      .get(`/api/operations/${operation}/${key}`)
-      .set("Origin", origin);
+    const call = request(app.getHttpServer()).get(`/api/operations/${operation}/${key}`).set("Origin", origin);
     return token ? call.set("Authorization", `Bearer ${token}`) : call;
   }
 
@@ -118,37 +91,18 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
   function paymentWork(counter: { calls: number }) {
     return async (session: ClientSession): Promise<WorkResult> => {
       counter.calls += 1;
-      const inserted = await accounts.db
-        .collection("payments")
-        .insertOne({ amount: "150000" }, { session });
+      const inserted = await accounts.db.collection("payments").insertOne({ amount: "150000" }, { session });
       const paymentId = inserted.insertedId.toHexString();
-      return {
-        status: 201,
-        body: { paymentId, amount: "150000" },
-        resultIds: { paymentId },
-      };
+      return { status: 201, body: { paymentId, amount: "150000" }, resultIds: { paymentId } };
     };
   }
 
-  function command(
-    actorId: string,
-    clientKey: string,
-    payload: Record<string, unknown>,
-    targetId = "tx-001",
-  ) {
-    return {
-      actorId,
-      operation: "PAYMENT_CONFIRM" as const,
-      clientKey,
-      payload,
-      targetId,
-    };
+  function command(actorId: string, clientKey: string, payload: Record<string, unknown>, targetId = "tx-001") {
+    return { actorId, operation: "PAYMENT_CONFIRM" as const, clientKey, payload, targetId };
   }
 
-  const countPayments = () =>
-    accounts.db.collection("payments").countDocuments();
-  const countRecords = () =>
-    accounts.db.collection("operation_requests").countDocuments();
+  const countPayments = () => accounts.db.collection("payments").countDocuments();
+  const countRecords = () => accounts.db.collection("operation_requests").countDocuments();
 
   // ---------- EN-02-TC04: cùng actor/operation/key/payload gửi hai lần ----------
   it("EN-02-TC04: gửi hai lần cùng key và payload trả cùng status/body gốc, chỉ ghi một kết quả", async () => {
@@ -156,14 +110,8 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const key = randomUUID();
     const counter = { calls: 0 };
 
-    const first = await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      paymentWork(counter),
-    );
-    const second = await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      paymentWork(counter),
-    );
+    const first = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), paymentWork(counter));
+    const second = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), paymentWork(counter));
 
     expect(first.status).toBe(201);
     expect(second).toEqual(first);
@@ -177,14 +125,8 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const key = randomUUID();
     const counter = { calls: 0 };
 
-    const first = await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      paymentWork(counter),
-    );
-    const second = await idempotency.execute(
-      command(staff.id, key, { amount: "150000", method: "CASH" }),
-      paymentWork(counter),
-    );
+    const first = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), paymentWork(counter));
+    const second = await idempotency.execute(command(staff.id, key, { amount: "150000", method: "CASH" }), paymentWork(counter));
 
     expect(second).toEqual(first);
     expect(counter.calls).toBe(1);
@@ -196,20 +138,12 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const staff = await createAndLogin("STAFF", "0901000001");
     const key = randomUUID();
     const counter = { calls: 0 };
-    await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      paymentWork(counter),
-    );
+    await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), paymentWork(counter));
 
-    const failure = await idempotency
-      .execute(
-        command(staff.id, key, { method: "CASH", amount: "200000" }),
-        paymentWork(counter),
-      )
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
+    const failure = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "200000" }), paymentWork(counter)).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
 
     expect(failure).toBeInstanceOf(ApplicationError);
     expect((failure as ApplicationError).status).toBe(409);
@@ -223,20 +157,12 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const staff = await createAndLogin("STAFF", "0901000001");
     const key = randomUUID();
     const counter = { calls: 0 };
-    await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }, "tx-001"),
-      paymentWork(counter),
-    );
+    await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }, "tx-001"), paymentWork(counter));
 
-    const failure = await idempotency
-      .execute(
-        command(staff.id, key, { method: "CASH", amount: "150000" }, "tx-002"),
-        paymentWork(counter),
-      )
-      .then(
-        () => undefined,
-        (error: unknown) => error,
-      );
+    const failure = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }, "tx-002"), paymentWork(counter)).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
 
     expect((failure as ApplicationError).status).toBe(409);
     expect((failure as ApplicationError).code).toBe("IDEMPOTENCY_CONFLICT");
@@ -249,22 +175,10 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const staff = await createAndLogin("STAFF", "0901000001");
     const key = randomUUID();
     const counter = { calls: 0 };
-    await idempotency.execute(
-      command(staff.id, key, {
-        amount: "150000",
-        startDate: new Date("2026-11-05T00:00:00.000Z"),
-      }),
-      paymentWork(counter),
-    );
+    await idempotency.execute(command(staff.id, key, { amount: "150000", startDate: new Date("2026-11-05T00:00:00.000Z") }), paymentWork(counter));
 
     const failure = await idempotency
-      .execute(
-        command(staff.id, key, {
-          amount: "150000",
-          startDate: new Date("2026-12-01T00:00:00.000Z"),
-        }),
-        paymentWork(counter),
-      )
+      .execute(command(staff.id, key, { amount: "150000", startDate: new Date("2026-12-01T00:00:00.000Z") }), paymentWork(counter))
       .then(
         () => undefined,
         (error: unknown) => error,
@@ -285,17 +199,11 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const counter = { calls: 0 };
 
     const first = await idempotency.execute(
-      command(staff.id, key, {
-        amount: "150000",
-        startDate: new Date("2026-11-05T00:00:00.000Z"),
-      }),
+      command(staff.id, key, { amount: "150000", startDate: new Date("2026-11-05T00:00:00.000Z") }),
       paymentWork(counter),
     );
     const second = await idempotency.execute(
-      command(staff.id, key, {
-        amount: "150000",
-        startDate: new Date("2026-11-05T00:00:00.000Z"),
-      }),
+      command(staff.id, key, { amount: "150000", startDate: new Date("2026-11-05T00:00:00.000Z") }),
       paymentWork(counter),
     );
 
@@ -309,34 +217,21 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const staff = await createAndLogin("STAFF", "0901000001");
     const key = randomUUID();
     // Coi như client không nhận được kết quả này.
-    const lost = await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      paymentWork({ calls: 0 }),
-    );
+    const lost = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), paymentWork({ calls: 0 }));
 
     const response = await lookup(staff.token, "PAYMENT_CONFIRM", key);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      status: "COMMITTED",
-      responseStatus: lost.status,
-      responseBody: lost.body,
-    });
+    expect(response.body).toEqual({ status: "COMMITTED", responseStatus: lost.status, responseBody: lost.body });
   });
 
   it("EN-02-TC07: mất response sau commit rồi gửi lại cùng key thì khôi phục kết quả cũ, không thu tiền lần hai", async () => {
     const staff = await createAndLogin("STAFF", "0901000001");
     const key = randomUUID();
     const counter = { calls: 0 };
-    const lost = await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      paymentWork(counter),
-    );
+    const lost = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), paymentWork(counter));
 
-    const resent = await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      paymentWork(counter),
-    );
+    const resent = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), paymentWork(counter));
 
     expect(resent).toEqual(lost);
     expect(counter.calls).toBe(1);
@@ -347,25 +242,15 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const staff = await createAndLogin("STAFF", "0901000001");
     const key = randomUUID();
     const failing = async (session: ClientSession): Promise<WorkResult> => {
-      await accounts.db
-        .collection("payments")
-        .insertOne({ amount: "150000" }, { session });
+      await accounts.db.collection("payments").insertOne({ amount: "150000" }, { session });
       throw new Error("lỗi giữa chừng");
     };
-    await idempotency
-      .execute(
-        command(staff.id, key, { method: "CASH", amount: "150000" }),
-        failing,
-      )
-      .catch(() => undefined);
+    await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), failing).catch(() => undefined);
     expect(await countRecords()).toBe(0);
     expect(await countPayments()).toBe(0);
 
     const counter = { calls: 0 };
-    const retried = await idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      paymentWork(counter),
-    );
+    const retried = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), paymentWork(counter));
 
     expect(retried.status).toBe(201);
     expect(counter.calls).toBe(1);
@@ -385,21 +270,12 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
       started = resolve;
     });
 
-    const running = idempotency.execute(
-      command(staff.id, key, { method: "CASH", amount: "150000" }),
-      async (session) => {
-        const inserted = await accounts.db
-          .collection("payments")
-          .insertOne({ amount: "150000" }, { session });
-        started();
-        await gate;
-        return {
-          status: 201,
-          body: { paymentId: inserted.insertedId.toHexString() },
-          resultIds: {},
-        };
-      },
-    );
+    const running = idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000" }), async (session) => {
+      const inserted = await accounts.db.collection("payments").insertOne({ amount: "150000" }, { session });
+      started();
+      await gate;
+      return { status: 201, body: { paymentId: inserted.insertedId.toHexString() }, resultIds: {} };
+    });
     await workStarted;
 
     const during = await lookup(staff.token, "PAYMENT_CONFIRM", key);
@@ -430,10 +306,7 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     beforeEach(async () => {
       owner = await createAndLogin("STAFF", "0901000001");
       key = randomUUID();
-      await idempotency.execute(
-        command(owner.id, key, { method: "CASH", amount: "150000" }),
-        paymentWork({ calls: 0 }),
-      );
+      await idempotency.execute(command(owner.id, key, { method: "CASH", amount: "150000" }), paymentWork({ calls: 0 }));
     });
 
     it("EN-02-TC15: không có token trả 401", async () => {
@@ -444,9 +317,7 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     });
 
     it("EN-02-TC15: token tự ký giả role ADMIN trả 401, không lộ kết quả", async () => {
-      const forged = new JwtService({
-        secret: randomBytes(32).toString("base64url"),
-      }).sign(
+      const forged = new JwtService({ secret: randomBytes(32).toString("base64url") }).sign(
         { sub: owner.id, role: "ADMIN" },
         { issuer: "gym-api", audience: "gym-web", expiresIn: 900 },
       );
@@ -469,9 +340,7 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     it("EN-02-TC15: non-owner thêm query actorId của chủ sở hữu vẫn trả 404", async () => {
       const other = await createAndLogin("STAFF", "0901000002");
 
-      const response = await lookup(other.token, "PAYMENT_CONFIRM", key).query({
-        actorId: owner.id,
-      });
+      const response = await lookup(other.token, "PAYMENT_CONFIRM", key).query({ actorId: owner.id });
 
       expect(response.status).toBe(404);
       expect(response.body.responseBody).toBeUndefined();
@@ -488,10 +357,7 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
 
     it("EN-02-TC15: chủ sở hữu bị đổi role sang MEMBER (mất quyền) thì lookup bị từ chối 401/403", async () => {
       const memberRole = await repository.ensureRole("MEMBER", "MEMBER");
-      await accounts.updateOne(
-        { _id: owner.id },
-        { $set: { role_id: memberRole.id } },
-      );
+      await accounts.updateOne({ _id: owner.id }, { $set: { role_id: memberRole.id } });
 
       const response = await lookup(owner.token, "PAYMENT_CONFIRM", key);
 
@@ -506,32 +372,13 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const key = randomUUID();
     const secret = "MậtKhẩuBíMật-EN02-999";
 
-    await idempotency.execute(
-      command(staff.id, key, {
-        method: "CASH",
-        amount: "150000",
-        password: secret,
-      }),
-      paymentWork({ calls: 0 }),
-    );
+    await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000", password: secret }), paymentWork({ calls: 0 }));
 
-    const record = await accounts.db
-      .collection("operation_requests")
-      .findOne({});
+    const record = await accounts.db.collection("operation_requests").findOne({});
     expect(record).not.toBeNull();
     expect(JSON.stringify(record)).not.toContain(secret);
     expect(Object.keys(record!).sort()).toEqual(
-      [
-        "_id",
-        "actor_id",
-        "client_key",
-        "committed_at",
-        "operation",
-        "request_hash",
-        "response_body",
-        "response_status",
-        "result_ids",
-      ].sort(),
+      ["_id", "actor_id", "client_key", "committed_at", "operation", "request_hash", "response_body", "response_status", "result_ids"].sort(),
     );
     expect(record!.request_hash).toMatch(/^[a-f0-9]{64}$/);
   });
@@ -540,14 +387,7 @@ describe("EN-02 bước 3: IdempotencyService và API lookup", () => {
     const staff = await createAndLogin("STAFF", "0901000001");
     const key = randomUUID();
     const secret = "MậtKhẩuBíMật-EN02-999";
-    const original = await idempotency.execute(
-      command(staff.id, key, {
-        method: "CASH",
-        amount: "150000",
-        password: secret,
-      }),
-      paymentWork({ calls: 0 }),
-    );
+    const original = await idempotency.execute(command(staff.id, key, { method: "CASH", amount: "150000", password: secret }), paymentWork({ calls: 0 }));
 
     const response = await lookup(staff.token, "PAYMENT_CONFIRM", key);
 

@@ -40,8 +40,7 @@ export class SmtpSandbox {
       disabledCommands: ["STARTTLS"],
       logger: false,
       onAuth: (auth, _session, callback) => {
-        if (auth.username === this.user && auth.password === this.pass)
-          return callback(null, { user: auth.username });
+        if (auth.username === this.user && auth.password === this.pass) return callback(null, { user: auth.username });
         return callback(new Error("Sai tài khoản SMTP"));
       },
       onData: (stream, session, callback) => {
@@ -52,14 +51,11 @@ export class SmtpSandbox {
           const mail = await this.toMail(raw, session);
           if (this.mode === "reject") {
             this.rejected.push(mail);
-            const error = new Error("Hộp thư sandbox từ chối thư") as Error & {
-              responseCode: number;
-            };
+            const error = new Error("Hộp thư sandbox từ chối thư") as Error & { responseCode: number };
             error.responseCode = 550;
             return callback(error);
           }
-          if (this.mode === "slow")
-            await new Promise((resolve) => setTimeout(resolve, this.slowMs));
+          if (this.mode === "slow") await new Promise((resolve) => setTimeout(resolve, this.slowMs));
           this.messages.push(mail);
           return callback();
         });
@@ -77,8 +73,7 @@ export class SmtpSandbox {
   async stop(): Promise<void> {
     const server = this.server;
     this.server = undefined;
-    if (server)
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
   get running(): boolean {
@@ -87,14 +82,7 @@ export class SmtpSandbox {
 
   // Biến môi trường để backend kết nối tới hộp thư sandbox (tên biến theo spec US-05).
   env(): Record<string, string> {
-    return {
-      SMTP_HOST: "127.0.0.1",
-      SMTP_PORT: String(this.port),
-      SMTP_SECURE: "false",
-      SMTP_USER: this.user,
-      SMTP_PASS: this.pass,
-      SMTP_FROM: this.from,
-    };
+    return { SMTP_HOST: "127.0.0.1", SMTP_PORT: String(this.port), SMTP_SECURE: "false", SMTP_USER: this.user, SMTP_PASS: this.pass, SMTP_FROM: this.from };
   }
 
   clear(): void {
@@ -104,10 +92,7 @@ export class SmtpSandbox {
   }
 
   // Chờ tới khi hộp thư có đủ `count` thư (thư gửi sau phản hồi 202 nên có thể đến trễ một chút).
-  async waitForMessages(
-    count: number,
-    timeoutMs = 5000,
-  ): Promise<SandboxMail[]> {
+  async waitForMessages(count: number, timeoutMs = 5000): Promise<SandboxMail[]> {
     return this.waitFor(
       () => this.messages.length >= count,
       timeoutMs,
@@ -115,10 +100,7 @@ export class SmtpSandbox {
     ).then(() => this.messages);
   }
 
-  async waitForRejected(
-    count: number,
-    timeoutMs = 5000,
-  ): Promise<SandboxMail[]> {
+  async waitForRejected(count: number, timeoutMs = 5000): Promise<SandboxMail[]> {
     return this.waitFor(
       () => this.rejected.length >= count,
       timeoutMs,
@@ -126,11 +108,7 @@ export class SmtpSandbox {
     ).then(() => this.rejected);
   }
 
-  private async waitFor(
-    done: () => boolean,
-    timeoutMs: number,
-    message: () => string,
-  ): Promise<void> {
+  private async waitFor(done: () => boolean, timeoutMs: number, message: () => string): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     while (!done()) {
       if (Date.now() > deadline) throw new Error(message());
@@ -138,33 +116,18 @@ export class SmtpSandbox {
     }
   }
 
-  private async toMail(
-    raw: string,
-    session: {
-      user?: unknown;
-      envelope: {
-        mailFrom: false | { address: string };
-        rcptTo: { address: string }[];
-      };
-    },
-  ) {
+  private async toMail(raw: string, session: { user?: unknown; envelope: { mailFrom: false | { address: string }; rcptTo: { address: string }[] } }) {
     const parsed = await simpleParser(raw);
-    const headerTo = (
-      Array.isArray(parsed.to) ? parsed.to : parsed.to ? [parsed.to] : []
-    ).flatMap((group) => group.value.map((address) => address.address ?? ""));
+    const headerTo = (Array.isArray(parsed.to) ? parsed.to : parsed.to ? [parsed.to] : []).flatMap((group) =>
+      group.value.map((address) => address.address ?? ""),
+    );
     return {
       authUser: typeof session.user === "string" ? session.user : undefined,
-      envelopeFrom: session.envelope.mailFrom
-        ? session.envelope.mailFrom.address
-        : "",
+      envelopeFrom: session.envelope.mailFrom ? session.envelope.mailFrom.address : "",
       envelopeTo: session.envelope.rcptTo.map((recipient) => recipient.address),
       headerTo,
       subject: parsed.subject ?? "",
-      text:
-        parsed.text ??
-        (typeof parsed.html === "string"
-          ? parsed.html.replace(/<[^>]+>/g, " ")
-          : ""),
+      text: parsed.text ?? (typeof parsed.html === "string" ? parsed.html.replace(/<[^>]+>/g, " ") : ""),
       raw,
     };
   }

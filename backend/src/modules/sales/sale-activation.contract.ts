@@ -15,17 +15,9 @@ export interface ActivationResult {
 }
 
 export abstract class SaleActivation {
-  abstract activateSaleWithinSession(
-    session: ClientSession,
-    target: ActivationTarget,
-    prepareSettlement?: () => Promise<void>,
-  ): Promise<ActivationResult>;
+  abstract activateSaleWithinSession(session: ClientSession, target: ActivationTarget, prepareSettlement?: () => Promise<void>): Promise<ActivationResult>;
 }
 
 export function invalidState() {
-  return new ApplicationError(
-    409,
-    "INVALID_TRANSACTION_STATE",
-    "Trạng thái giao dịch không cho phép thao tác",
-  );
+  return new ApplicationError(409, "INVALID_TRANSACTION_STATE", "Trạng thái giao dịch không cho phép thao tác");
 }

@@ -13,17 +13,9 @@ import { ApiError, apiClient } from '../../api/client';
 import { formatAsOf } from '../pt-bookings/pt-booking-format';
 import { adminTrainerReviewsApi as api, type AdminReview, type AdminReviewFilter, type AdminReviewPage, type AdminTrainerSummary, type ReviewMetrics } from './admin-trainer-reviews.api';
 
-const INITIAL: AdminReviewFilter = {
-  q: "",
-  trainerId: "",
-  fromDate: "",
-  toDate: "",
-  rating: "",
-};
+const INITIAL: AdminReviewFilter = { q: "", trainerId: "", fromDate: "", toDate: "", rating: "" };
 const errorText = (error: unknown) =>
-  error instanceof ApiError
-    ? error.details?.map((item) => item.message).join(" ") || error.message
-    : "Không tải được dữ liệu. Vui lòng thử lại.";
+  error instanceof ApiError ? error.details?.map((item) => item.message).join(" ") || error.message : "Không tải được dữ liệu. Vui lòng thử lại.";
 
 // Vỏ ngoài: chỉ hiện nội dung khi đã đăng nhập.
 export function AdminTrainerReviewsPage() {
@@ -31,11 +23,7 @@ export function AdminTrainerReviewsPage() {
   return (
     <section className="auth-card trainer-reviews gm-report">
       <h2>Tổng hợp đánh giá PT</h2>
-      {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? (
-        <ReviewContent key={auth.user.id} />
-      ) : (
-        <p>Không có quyền truy cập.</p>
-      )}
+      {auth.status === "authenticated" && auth.user?.roleCode === "ADMIN" ? <ReviewContent key={auth.user.id} /> : <p>Không có quyền truy cập.</p>}
     </section>
   );
 }
@@ -45,37 +33,14 @@ function Metrics({ value }: { value: ReviewMetrics }) {
   return (
     <>
       <p>Số lượt: {value.reviewCount}</p>
-      <p>
-        Điểm trung bình:{" "}
-        {value.averageRating === null
-          ? "— (Chưa có đánh giá)"
-          : value.averageRating.toFixed(2)}
-      </p>
-      <p>
-        Phân bố:{" "}
-        {[1, 2, 3, 4, 5]
-          .map((star) => `${star} sao: ${value.distribution[String(star)]}`)
-          .join(" · ")}
-      </p>
+      <p>Điểm trung bình: {value.averageRating === null ? "— (Chưa có đánh giá)" : value.averageRating.toFixed(2)}</p>
+      <p>Phân bố: {[1, 2, 3, 4, 5].map((star) => `${star} sao: ${value.distribution[String(star)]}`).join(" · ")}</p>
     </>
   );
 }
 // Nút chuyển trang cho các bảng đánh giá.
-function Pagination({
-  data,
-  change,
-}: {
-  data: AdminReviewPage<unknown>;
-  change: (page: number) => void;
-}) {
-  return (
-    <PuzzlerPagination
-      page={data.page}
-      totalPages={data.totalPages}
-      label="Phân trang đánh giá PT"
-      onPage={change}
-    />
-  );
+function Pagination({ data, change }: { data: AdminReviewPage<unknown>; change: (page: number) => void }) {
+  return <PuzzlerPagination page={data.page} totalPages={data.totalPages} label="Phân trang đánh giá PT" onPage={change} />;
 }
 // Thông tin gốc của một đánh giá.
 function ReviewSource({ review }: { review: AdminReview }) {
@@ -109,15 +74,12 @@ function ReviewSource({ review }: { review: AdminReview }) {
       <div>
         <dt>Thời gian buổi tập</dt>
         <dd>
-          {formatAsOf(review.booking.startAt)} –{" "}
-          {formatAsOf(review.booking.endAt)}
+          {formatAsOf(review.booking.startAt)} – {formatAsOf(review.booking.endAt)}
         </dd>
       </div>
       <div className="gm-facts-wide">
         <dt>Nhận xét</dt>
-        <dd style={{ whiteSpace: "pre-wrap", fontWeight: 500 }}>
-          {review.comment || "Không có nhận xét."}
-        </dd>
+        <dd style={{ whiteSpace: "pre-wrap", fontWeight: 500 }}>{review.comment || "Không có nhận xét."}</dd>
       </div>
     </dl>
   );
@@ -130,17 +92,10 @@ function ReviewContent() {
   const [view, setView] = useState<"trainers" | "reviews">("trainers");
   const [summaryPage, setSummaryPage] = useState(1);
   const [reviewPage, setReviewPage] = useState(1);
-  const summaryViewport = useViewportList(() => setSummaryPage(1), {
-    rowHeight: 56,
-    headerHeight: 39,
-  });
-  const reviewViewport = useViewportList(() => setReviewPage(1), {
-    rowHeight: 42,
-    headerHeight: 39,
-  });
+  const summaryViewport = useViewportList(() => setSummaryPage(1), { rowHeight: 56, headerHeight: 39 });
+  const reviewViewport = useViewportList(() => setReviewPage(1), { rowHeight: 42, headerHeight: 39 });
   const [reload, setReload] = useState(0);
-  const [summary, setSummary] =
-    useState<AdminReviewPage<AdminTrainerSummary> | null>(null);
+  const [summary, setSummary] = useState<AdminReviewPage<AdminTrainerSummary> | null>(null);
   const [list, setList] = useState<AdminReviewPage<AdminReview> | null>(null);
   const [summaryError, setSummaryError] = useState("");
   const [listError, setListError] = useState("");
@@ -155,57 +110,32 @@ function ReviewContent() {
     const controller = new AbortController();
     setSummary(null);
     setSummaryError("");
-    api
-      .summary(
-        withListLimit(filter, summaryViewport.limit),
-        summaryPage,
-        controller.signal,
-      )
-      .then(
-        (data) => {
-          if (!controller.signal.aborted) setSummary(data);
-        },
-        (error) => {
-          if (!controller.signal.aborted) setSummaryError(errorText(error));
-        },
-      );
+    api.summary(withListLimit(filter, summaryViewport.limit), summaryPage, controller.signal).then(
+      (data) => {
+        if (!controller.signal.aborted) setSummary(data);
+      },
+      (error) => {
+        if (!controller.signal.aborted) setSummaryError(errorText(error));
+      },
+    );
     return () => controller.abort();
-  }, [
-    filter,
-    summaryPage,
-    reload,
-    summaryViewport.ready,
-    summaryViewport.limit,
-  ]);
+  }, [filter, summaryPage, reload, summaryViewport.ready, summaryViewport.limit]);
 
   useEffect(() => {
     if (view !== "reviews" || !reviewViewport.ready) return;
     const controller = new AbortController();
     setList(null);
     setListError("");
-    api
-      .list(
-        withListLimit(filter, reviewViewport.limit),
-        reviewPage,
-        controller.signal,
-      )
-      .then(
-        (data) => {
-          if (!controller.signal.aborted) setList(data);
-        },
-        (error) => {
-          if (!controller.signal.aborted) setListError(errorText(error));
-        },
-      );
+    api.list(withListLimit(filter, reviewViewport.limit), reviewPage, controller.signal).then(
+      (data) => {
+        if (!controller.signal.aborted) setList(data);
+      },
+      (error) => {
+        if (!controller.signal.aborted) setListError(errorText(error));
+      },
+    );
     return () => controller.abort();
-  }, [
-    view,
-    filter,
-    reviewPage,
-    reload,
-    reviewViewport.ready,
-    reviewViewport.limit,
-  ]);
+  }, [view, filter, reviewPage, reload, reviewViewport.ready, reviewViewport.limit]);
 
   useEffect(() => {
     const refresh = () => {
@@ -253,23 +183,11 @@ function ReviewContent() {
   return (
     <>
       <div className="gm-report-toolbar">
-        <div
-          className="jk-desk-tabs"
-          role="group"
-          aria-label="Nội dung đánh giá"
-        >
-          <button
-            type="button"
-            aria-pressed={view === "trainers"}
-            onClick={() => setView("trainers")}
-          >
+        <div className="jk-desk-tabs" role="group" aria-label="Nội dung đánh giá">
+          <button type="button" aria-pressed={view === "trainers"} onClick={() => setView("trainers")}>
             Theo PT
           </button>
-          <button
-            type="button"
-            aria-pressed={view === "reviews"}
-            onClick={() => setView("reviews")}
-          >
+          <button type="button" aria-pressed={view === "reviews"} onClick={() => setView("reviews")}>
             Đánh giá
           </button>
         </div>
@@ -282,19 +200,12 @@ function ReviewContent() {
               placeholder="Tên PT, học viên hoặc nhận xét"
               maxLength={120}
               value={draft.q ?? ""}
-              onChange={(event) =>
-                setDraft({ ...draft, q: event.target.value })
-              }
+              onChange={(event) => setDraft({ ...draft, q: event.target.value })}
             />
           }
           actions={
             <>
-              <button
-                type="button"
-                className="secondary"
-                disabled={!summary}
-                onClick={() => setInfoOpen(true)}
-              >
+              <button type="button" className="secondary" disabled={!summary} onClick={() => setInfoOpen(true)}>
                 <Icon name="document" />
                 Phân bố điểm
               </button>
@@ -314,42 +225,19 @@ function ReviewContent() {
         >
           <label>
             Mã PT (để trống xem toàn phòng)
-            <input
-              value={draft.trainerId}
-              maxLength={24}
-              onChange={(event) =>
-                setDraft({ ...draft, trainerId: event.target.value })
-              }
-            />
+            <input value={draft.trainerId} maxLength={24} onChange={(event) => setDraft({ ...draft, trainerId: event.target.value })} />
           </label>
           <label>
             Từ ngày gửi
-            <input
-              type="date"
-              value={draft.fromDate}
-              onChange={(event) =>
-                setDraft({ ...draft, fromDate: event.target.value })
-              }
-            />
+            <input type="date" value={draft.fromDate} onChange={(event) => setDraft({ ...draft, fromDate: event.target.value })} />
           </label>
           <label>
             Đến ngày gửi
-            <input
-              type="date"
-              value={draft.toDate}
-              onChange={(event) =>
-                setDraft({ ...draft, toDate: event.target.value })
-              }
-            />
+            <input type="date" value={draft.toDate} onChange={(event) => setDraft({ ...draft, toDate: event.target.value })} />
           </label>
           <label>
             Điểm
-            <select
-              value={draft.rating}
-              onChange={(event) =>
-                setDraft({ ...draft, rating: event.target.value })
-              }
-            >
+            <select value={draft.rating} onChange={(event) => setDraft({ ...draft, rating: event.target.value })}>
               <option value="">Tất cả</option>
               {[1, 2, 3, 4, 5].map((star) => (
                 <option key={star} value={star}>
@@ -368,10 +256,7 @@ function ReviewContent() {
           </h3>
           {summaryError && (
             <p role="alert">
-              {summaryError}{" "}
-              <button onClick={() => setReload((value) => value + 1)}>
-                Thử lại
-              </button>
+              {summaryError} <button onClick={() => setReload((value) => value + 1)}>Thử lại</button>
             </p>
           )}
           {!summary && !summaryError && (
@@ -385,39 +270,21 @@ function ReviewContent() {
                 loading={!summary}
                 label="Tổng toàn tập lọc"
                 metrics={[
-                  {
-                    label: "Huấn luyện viên",
-                    value: summary?.total ?? "—",
-                    icon: "users",
-                  },
-                  {
-                    label: "Lượt đánh giá",
-                    value: summary?.totals.reviewCount ?? "—",
-                    icon: "document",
-                  },
+                  { label: "Huấn luyện viên", value: summary?.total ?? "—", icon: "users" },
+                  { label: "Lượt đánh giá", value: summary?.totals.reviewCount ?? "—", icon: "document" },
                   {
                     label: "Điểm trung bình",
-                    value:
-                      !summary || summary.totals.averageRating === null
-                        ? "Chưa có đánh giá"
-                        : summary.totals.averageRating.toFixed(2),
+                    value: !summary || summary.totals.averageRating === null ? "Chưa có đánh giá" : summary.totals.averageRating.toFixed(2),
                     icon: "star",
                   },
                 ]}
               />
               {summary && summary.invalidReviewCount > 0 && (
-                <p role="status">
-                  Có {summary.invalidReviewCount} đánh giá không hợp lệ đã loại
-                  khỏi điểm; xem log ID để đối soát.
-                </p>
+                <p role="status">Có {summary.invalidReviewCount} đánh giá không hợp lệ đã loại khỏi điểm; xem log ID để đối soát.</p>
               )}
             </>
           )}
-          <div
-            ref={summaryViewport.listRef}
-            className="gm-viewport-list gm-desk-list"
-            aria-busy={(!summary && !summaryError) || undefined}
-          >
+          <div ref={summaryViewport.listRef} className="gm-viewport-list gm-desk-list" aria-busy={(!summary && !summaryError) || undefined}>
             {!summaryError && (
               <>
                 <div className="puzzler-scroll">
@@ -427,9 +294,7 @@ function ReviewContent() {
                     </PuzzlerEmpty>
                   )}
                   <table className="puzzler-table puzzler-rows-56">
-                    <PuzzlerColGroup
-                      widths={["32%", "20%", "14%", "20%", "14%"]}
-                    />
+                    <PuzzlerColGroup widths={["32%", "20%", "14%", "20%", "14%"]} />
                     <thead>
                       <tr>
                         <th>Huấn luyện viên</th>
@@ -441,38 +306,20 @@ function ReviewContent() {
                     </thead>
                     <tbody>
                       {summary?.items.map((trainer) => (
-                        <tr
-                          key={trainer.trainerId}
-                          aria-label={`PT ${trainer.trainerId}`}
-                        >
+                        <tr key={trainer.trainerId} aria-label={`PT ${trainer.trainerId}`}>
                           <td>
-                            {trainer.currentTrainerName ||
-                              "Chưa có tên PT hiện tại"}
-                            <small
-                              className="gm-table-code"
-                              title={trainer.trainerId}
-                            >
+                            {trainer.currentTrainerName || "Chưa có tên PT hiện tại"}
+                            <small className="gm-table-code" title={trainer.trainerId}>
                               Mã {shortId(trainer.trainerId)}
                             </small>
                           </td>
                           <td>
-                            <StatusChip
-                              tone={
-                                trainer.status === "ACTIVE" ? "good" : "neutral"
-                              }
-                            >
-                              {trainer.status === "INACTIVE"
-                                ? "Ngừng hoạt động"
-                                : trainer.status === "ACTIVE"
-                                  ? "Đang hoạt động"
-                                  : "Chưa có trạng thái"}
+                            <StatusChip tone={trainer.status === "ACTIVE" ? "good" : "neutral"}>
+                              {trainer.status === "INACTIVE" ? "Ngừng hoạt động" : trainer.status === "ACTIVE" ? "Đang hoạt động" : "Chưa có trạng thái"}
                             </StatusChip>
                           </td>
                           <td>{trainer.reviewCount}</td>
-                          <td>
-                            {trainer.averageRating?.toFixed(2) ??
-                              "Chưa có đánh giá"}
-                          </td>
+                          <td>{trainer.averageRating?.toFixed(2) ?? "Chưa có đánh giá"}</td>
                           <td>
                             <button
                               type="button"
@@ -485,14 +332,7 @@ function ReviewContent() {
                           </td>
                         </tr>
                       ))}
-                      <PuzzlerBlanks
-                        columns={5}
-                        count={
-                          (summaryViewport.limit ?? 5) -
-                          (summary?.items.length ?? 0)
-                        }
-                        loading={!summary}
-                      />
+                      <PuzzlerBlanks columns={5} count={(summaryViewport.limit ?? 5) - (summary?.items.length ?? 0)} loading={!summary} />
                     </tbody>
                   </table>
                 </div>
@@ -516,10 +356,7 @@ function ReviewContent() {
           </h3>
           {listError && (
             <p role="alert">
-              {listError}{" "}
-              <button onClick={() => setReload((value) => value + 1)}>
-                Thử lại
-              </button>
+              {listError} <button onClick={() => setReload((value) => value + 1)}>Thử lại</button>
             </p>
           )}
           {!list && !listError && (
@@ -527,11 +364,7 @@ function ReviewContent() {
               Đang tải nhận xét...
             </p>
           )}
-          <div
-            ref={reviewViewport.listRef}
-            className="gm-viewport-list gm-desk-list"
-            aria-busy={(!list && !listError) || undefined}
-          >
+          <div ref={reviewViewport.listRef} className="gm-viewport-list gm-desk-list" aria-busy={(!list && !listError) || undefined}>
             {!listError && (
               <>
                 <div className="puzzler-scroll">
@@ -541,9 +374,7 @@ function ReviewContent() {
                     </PuzzlerEmpty>
                   )}
                   <table className="puzzler-table">
-                    <PuzzlerColGroup
-                      widths={["26%", "26%", "12%", "24%", "12%"]}
-                    />
+                    <PuzzlerColGroup widths={["26%", "26%", "12%", "24%", "12%"]} />
                     <thead>
                       <tr>
                         <th>Huấn luyện viên</th>
@@ -555,17 +386,9 @@ function ReviewContent() {
                     </thead>
                     <tbody>
                       {list?.items.map((review) => (
-                        <tr
-                          key={review.id}
-                          aria-label={`Đánh giá ${review.id}`}
-                        >
-                          <td>
-                            {review.trainerNameSnapshot ||
-                              "Chưa có tên snapshot"}
-                          </td>
-                          <td>
-                            {review.memberDisplayName || "Chưa có tên snapshot"}
-                          </td>
+                        <tr key={review.id} aria-label={`Đánh giá ${review.id}`}>
+                          <td>{review.trainerNameSnapshot || "Chưa có tên snapshot"}</td>
+                          <td>{review.memberDisplayName || "Chưa có tên snapshot"}</td>
                           <td>{review.rating}/5</td>
                           <td>{formatAsOf(review.createdAt)}</td>
                           <td>
@@ -584,14 +407,7 @@ function ReviewContent() {
                           </td>
                         </tr>
                       ))}
-                      <PuzzlerBlanks
-                        columns={5}
-                        count={
-                          (reviewViewport.limit ?? 5) -
-                          (list?.items.length ?? 0)
-                        }
-                        loading={!list}
-                      />
+                      <PuzzlerBlanks columns={5} count={(reviewViewport.limit ?? 5) - (list?.items.length ?? 0)} loading={!list} />
                     </tbody>
                   </table>
                 </div>
@@ -609,10 +425,7 @@ function ReviewContent() {
       )}
 
       {infoOpen && summary && (
-        <WorkspaceDialog
-          title="Kỳ gửi và phân bố điểm"
-          onClose={() => setInfoOpen(false)}
-        >
+        <WorkspaceDialog title="Kỳ gửi và phân bố điểm" onClose={() => setInfoOpen(false)}>
           <dl className="gm-facts">
             <div>
               <dt>Kỳ gửi (VN)</dt>
@@ -627,25 +440,18 @@ function ReviewContent() {
             <div>
               <dt>Bộ lọc PT / Điểm</dt>
               <dd>
-                {filter.trainerId || "Toàn phòng"} ·{" "}
-                {filter.rating ? `${filter.rating} sao` : "Tất cả"}
+                {filter.trainerId || "Toàn phòng"} · {filter.rating ? `${filter.rating} sao` : "Tất cả"}
               </dd>
             </div>
             <div>
               <dt>Tổng lượt / Trung bình</dt>
               <dd>
-                {summary.totals.reviewCount} lượt ·{" "}
-                {summary.totals.averageRating === null
-                  ? "—"
-                  : summary.totals.averageRating.toFixed(2)}
+                {summary.totals.reviewCount} lượt · {summary.totals.averageRating === null ? "—" : summary.totals.averageRating.toFixed(2)}
                 /5
               </dd>
             </div>
           </dl>
-          <div
-            className="gm-form-meta"
-            style={{ marginTop: 12, marginBottom: 0 }}
-          >
+          <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}>
             <dl className="gm-facts gm-facts-3">
               {[5, 4, 3, 2, 1].map((star) => (
                 <div key={star}>
@@ -656,29 +462,18 @@ function ReviewContent() {
             </dl>
           </div>
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setInfoOpen(false)}
-            >
+            <button type="button" className="secondary" onClick={() => setInfoOpen(false)}>
               Đóng
             </button>
           </div>
         </WorkspaceDialog>
       )}
       {selectedId && (
-        <WorkspaceDialog
-          title={detail ? `Đánh giá · ${detail.id}` : "Chi tiết đánh giá"}
-          onClose={() => setSelectedId(null)}
-        >
+        <WorkspaceDialog title={detail ? `Đánh giá · ${detail.id}` : "Chi tiết đánh giá"} onClose={() => setSelectedId(null)}>
           {detailError && (
             <div role="alert" className="gm-form-alert">
               <p>{detailError}</p>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setDetailReload((value) => value + 1)}
-              >
+              <button type="button" className="secondary" onClick={() => setDetailReload((value) => value + 1)}>
                 Thử lại
               </button>
             </div>
@@ -686,11 +481,7 @@ function ReviewContent() {
           {!detail && !detailError && <p role="status">Đang tải chi tiết…</p>}
           {detail && <ReviewSource review={detail} />}
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setSelectedId(null)}
-            >
+            <button type="button" className="secondary" onClick={() => setSelectedId(null)}>
               Đóng
             </button>
           </div>

@@ -4,8 +4,7 @@ import { Transform } from 'class-transformer';
 import { IsInt, IsISO8601, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { ShiftListQueryDto } from '../shifts/shifts.dto';
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 export class AttendanceIdDto {
   @ApiProperty() @Matches(/^[a-f\d]{24}$/i) id!: string;
 }

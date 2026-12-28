@@ -44,11 +44,7 @@ for (const { role, home } of [
   { role: "STAFF", home: "/staff" },
 ] as const) {
   const { pinned, groups, account } = operationsNavigation(role, home);
-  for (const item of [
-    ...pinned,
-    ...groups.flatMap((group) => group.items),
-    account,
-  ]) {
+  for (const item of [...pinned, ...groups.flatMap((group) => group.items), account]) {
     if (item.to.startsWith(home)) PAGE_TITLES[item.to] = item.label;
   }
 }
@@ -56,8 +52,7 @@ for (const { role, home } of [
 // Trang con không có tên riêng thì dùng tên của trang cha, ví dụ /shop/123 → /shop.
 export function pageTitle(pathname: string): string {
   let path = pathname.toLowerCase().replace(/\/+$/, "") || "/";
-  while (path && !PAGE_TITLES[path])
-    path = path.slice(0, path.lastIndexOf("/"));
+  while (path && !PAGE_TITLES[path]) path = path.slice(0, path.lastIndexOf("/"));
   return path ? `${PAGE_TITLES[path]} · ${BRAND}` : BRAND;
 }
 

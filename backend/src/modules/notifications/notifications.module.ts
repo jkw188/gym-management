@@ -36,11 +36,7 @@ import { NotificationSchema } from './schemas/notification.schema';
       { name: "NotificationCounter", schema: NotificationCounterSchema },
     ]),
   ],
-  controllers: [
-    NotificationBroadcastController,
-    NotificationsController,
-    NotificationInboxController,
-  ],
+  controllers: [NotificationBroadcastController, NotificationsController, NotificationInboxController],
   providers: [
     NotificationBroadcastService,
     NotificationBroadcastRepository,

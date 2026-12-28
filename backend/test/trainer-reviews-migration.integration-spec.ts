@@ -31,10 +31,7 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -52,23 +49,16 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
     });
     // Khởi động app trước như test US-64 bước 1: app tạo collection/index của các module đã có, rồi mới chạy lệnh CLI.
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     // Chỉ xóa dữ liệu; xóa index trainer_reviews để kiểm lệnh CLI tự tạo lại (app có thể đã tạo sẵn lúc khởi động).
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     await reviews()
       .dropIndexes()
@@ -86,11 +76,8 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
 
   // Tìm model theo tên collection để test không phụ thuộc tên class Builder đặt.
   function reviewModel(): Model<unknown> {
-    const model = Object.values(connection.models).find(
-      (item) => item.collection.collectionName === "trainer_reviews",
-    );
-    if (!model)
-      throw new Error("Chưa có Mongoose model cho collection trainer_reviews");
+    const model = Object.values(connection.models).find((item) => item.collection.collectionName === "trainer_reviews");
+    if (!model) throw new Error("Chưa có Mongoose model cho collection trainer_reviews");
     return model as Model<unknown>;
   }
 
@@ -100,26 +87,14 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
       execFile(
         process.execPath,
         ["scripts/admin.cjs", "ensure-indexes"],
-        {
-          cwd: path.resolve(__dirname, ".."),
-          env: process.env,
-          encoding: "utf8",
-          timeout: 60000,
-          windowsHide: true,
-        },
-        (error, stdout, stderr) =>
-          resolve({ ok: !error, output: `${stdout}${stderr}` }),
+        { cwd: path.resolve(__dirname, ".."), env: process.env, encoding: "utf8", timeout: 60000, windowsHide: true },
+        (error, stdout, stderr) => resolve({ ok: !error, output: `${stdout}${stderr}` }),
       );
     });
   }
 
-  function findIndex(
-    indexes: Array<{ key: object; unique?: boolean }>,
-    key: object,
-  ) {
-    return indexes.find(
-      (index) => JSON.stringify(index.key) === JSON.stringify(key),
-    );
+  function findIndex(indexes: Array<{ key: object; unique?: boolean }>, key: object) {
+    return indexes.find((index) => JSON.stringify(index.key) === JSON.stringify(key));
   }
 
   // ---------- Dữ liệu mẫu (khuôn báo cáo mục 4.2: accounts, members, trainers, pt_bookings, trainer_reviews) ----------
@@ -149,14 +124,8 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
 
   // Một booking COMPLETED (hoặc trạng thái khác) cùng Member có tài khoản và PT có tài khoản.
   async function insertBookingGraph(options: { status?: string } = {}) {
-    const memberAccountId = await insertAccount(
-      "Nguyễn Văn Hội Viên",
-      `+849${Math.floor(Math.random() * 1e8)}`,
-    );
-    const trainerAccountId = await insertAccount(
-      "Trần Thị PT",
-      `+848${Math.floor(Math.random() * 1e8)}`,
-    );
+    const memberAccountId = await insertAccount("Nguyễn Văn Hội Viên", `+849${Math.floor(Math.random() * 1e8)}`);
+    const trainerAccountId = await insertAccount("Trần Thị PT", `+848${Math.floor(Math.random() * 1e8)}`);
     const memberId = new ObjectId();
     await db()
       .collection("members")
@@ -211,14 +180,7 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
       });
     await db()
       .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: status === "COMPLETED" ? 1 : 0,
-        version: 0,
-      });
+      .insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: status === "COMPLETED" ? 1 : 0, version: 0 });
     await db()
       .collection("pt_bookings")
       .insertOne({
@@ -237,31 +199,14 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
         completion_revision: status === "COMPLETED" ? 1 : 0,
         ...(status === "COMPLETED" ? { completed_at: at("09:05") } : {}),
       });
-    return {
-      bookingId,
-      memberId,
-      trainerId,
-      memberAccountId,
-      trainerAccountId,
-    };
+    return { bookingId, memberId, trainerId, memberAccountId, trainerAccountId };
   }
 
   // Đánh giá cũ theo báo cáo 4.2.16: chỉ có 6 field gốc, chưa có owner/snapshot.
-  async function insertLegacyReview(
-    bookingId: ObjectId,
-    rating = 4,
-    comment = "Buổi tập tốt",
-  ) {
+  async function insertLegacyReview(bookingId: ObjectId, rating = 4, comment = "Buổi tập tốt") {
     const id = new ObjectId();
     const createdAt = new Date("2026-11-25T03:00:00Z");
-    await reviews().insertOne({
-      _id: id,
-      id,
-      booking_id: bookingId,
-      rating,
-      comment,
-      created_at: createdAt,
-    });
+    await reviews().insertOne({ _id: id, id, booking_id: bookingId, rating, comment, created_at: createdAt });
     return { id, createdAt };
   }
 
@@ -288,9 +233,7 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
   describe("US-65-F03: index trainer_reviews", () => {
     it("US-65-F03: ensure-indexes tạo index unique (booking_id)", async () => {
       expect((await ensureIndexes()).ok).toBe(true);
-      const found = findIndex(await reviews().listIndexes().toArray(), {
-        booking_id: 1,
-      });
+      const found = findIndex(await reviews().listIndexes().toArray(), { booking_id: 1 });
       expect(found).toBeDefined();
       expect(found?.unique).toBe(true);
     });
@@ -298,12 +241,8 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
     it("US-65-F03: ensure-indexes tạo index (trainer_id, created_at, _id) và (member_id, created_at, _id) cho US-31/33", async () => {
       expect((await ensureIndexes()).ok).toBe(true);
       const indexes = await reviews().listIndexes().toArray();
-      expect(
-        findIndex(indexes, { trainer_id: 1, created_at: 1, _id: 1 }),
-      ).toBeDefined();
-      expect(
-        findIndex(indexes, { member_id: 1, created_at: 1, _id: 1 }),
-      ).toBeDefined();
+      expect(findIndex(indexes, { trainer_id: 1, created_at: 1, _id: 1 })).toBeDefined();
+      expect(findIndex(indexes, { member_id: 1, created_at: 1, _id: 1 })).toBeDefined();
     });
 
     // US-65-TC09 (tầng dữ liệu): unique booking_id là bảo vệ cuối, hai review cùng buổi không thể cùng tồn tại.
@@ -311,9 +250,7 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
       expect((await ensureIndexes()).ok).toBe(true);
       const bookingId = new ObjectId();
       await reviews().insertOne(fullReview({ booking_id: bookingId }));
-      await expect(
-        reviews().insertOne(fullReview({ booking_id: bookingId })),
-      ).rejects.toMatchObject({ code: 11000 });
+      await expect(reviews().insertOne(fullReview({ booking_id: bookingId }))).rejects.toMatchObject({ code: 11000 });
       expect(await reviews().countDocuments({ booking_id: bookingId })).toBe(1);
     });
   });
@@ -321,34 +258,19 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
   // ---------- Schema ----------
   describe("US-65-F02: schema Mongoose trainer_reviews", () => {
     // US-65-TC05 (tầng schema): rating ngoài 1–5 hoặc không nguyên bị chặn ngay ở schema, kể cả khi DTO bị bỏ qua.
-    it.each([0, 6, 1.5])(
-      "US-65-TC05: rating %p bị schema từ chối",
-      async (rating) => {
-        await expect(
-          reviewModel().create(fullReview({ rating })),
-        ).rejects.toThrow();
-        expect(await reviews().countDocuments()).toBe(0);
-      },
-    );
+    it.each([0, 6, 1.5])("US-65-TC05: rating %p bị schema từ chối", async (rating) => {
+      await expect(reviewModel().create(fullReview({ rating }))).rejects.toThrow();
+      expect(await reviews().countDocuments()).toBe(0);
+    });
 
-    it.each([1, 5])(
-      "US-65-TC05: rating %p hợp lệ và lưu kiểu Int32",
-      async (rating) => {
-        const doc = fullReview({ rating });
-        await reviewModel().create(doc);
-        expect(
-          await reviews().countDocuments({
-            _id: doc._id,
-            rating: { $type: "int" },
-          }),
-        ).toBe(1);
-      },
-    );
+    it.each([1, 5])("US-65-TC05: rating %p hợp lệ và lưu kiểu Int32", async (rating) => {
+      const doc = fullReview({ rating });
+      await reviewModel().create(doc);
+      expect(await reviews().countDocuments({ _id: doc._id, rating: { $type: "int" } })).toBe(1);
+    });
 
     it("US-65-TC05: comment 1001 ký tự bị schema từ chối", async () => {
-      await expect(
-        reviewModel().create(fullReview({ comment: "a".repeat(1001) })),
-      ).rejects.toThrow();
+      await expect(reviewModel().create(fullReview({ comment: "a".repeat(1001) }))).rejects.toThrow();
       expect(await reviews().countDocuments()).toBe(0);
     });
 
@@ -358,25 +280,17 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
       expect(await reviews().countDocuments({ _id: doc._id })).toBe(1);
     });
 
-    it.each(["trainer_name_snapshot", "member_display_name_snapshot"])(
-      "US-65-TC08: %s quá 120 ký tự bị schema từ chối",
-      async (field) => {
-        await expect(
-          reviewModel().create(fullReview({ [field]: "a".repeat(121) })),
-        ).rejects.toThrow();
-        expect(await reviews().countDocuments()).toBe(0);
-      },
-    );
+    it.each(["trainer_name_snapshot", "member_display_name_snapshot"])("US-65-TC08: %s quá 120 ký tự bị schema từ chối", async (field) => {
+      await expect(reviewModel().create(fullReview({ [field]: "a".repeat(121) }))).rejects.toThrow();
+      expect(await reviews().countDocuments()).toBe(0);
+    });
 
-    it.each(["trainer_id", "member_id", "created_by"])(
-      "US-65-F04: review mới thiếu %s bị schema từ chối",
-      async (field) => {
-        const doc: Record<string, unknown> = fullReview();
-        delete doc[field];
-        await expect(reviewModel().create(doc)).rejects.toThrow();
-        expect(await reviews().countDocuments()).toBe(0);
-      },
-    );
+    it.each(["trainer_id", "member_id", "created_by"])("US-65-F04: review mới thiếu %s bị schema từ chối", async (field) => {
+      const doc: Record<string, unknown> = fullReview();
+      delete doc[field];
+      await expect(reviewModel().create(doc)).rejects.toThrow();
+      expect(await reviews().countDocuments()).toBe(0);
+    });
   });
 
   // ---------- Migration ----------
@@ -398,11 +312,7 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
 
     it("US-65-F04: migration không đổi rating, comment, created_at của review cũ", async () => {
       const graph = await insertBookingGraph();
-      const legacy = await insertLegacyReview(
-        graph.bookingId,
-        5,
-        "PT nhiệt tình",
-      );
+      const legacy = await insertLegacyReview(graph.bookingId, 5, "PT nhiệt tình");
 
       expect((await ensureIndexes()).ok).toBe(true);
 
@@ -475,18 +385,15 @@ describe("US-65 bước 1: schema, index và migration trainer_reviews", () => {
     });
 
     // US-65-F01: chỉ booking COMPLETED mới có review hợp lệ.
-    it.each(["BOOKED", "CANCELLED"])(
-      "US-65-TC04 (migration): review cũ của booking %s → lệnh thất bại, không backfill",
-      async (status) => {
-        const graph = await insertBookingGraph({ status });
-        const legacy = await insertLegacyReview(graph.bookingId);
+    it.each(["BOOKED", "CANCELLED"])("US-65-TC04 (migration): review cũ của booking %s → lệnh thất bại, không backfill", async (status) => {
+      const graph = await insertBookingGraph({ status });
+      const legacy = await insertLegacyReview(graph.bookingId);
 
-        expect((await ensureIndexes()).ok).toBe(false);
+      expect((await ensureIndexes()).ok).toBe(false);
 
-        const doc = await reviews().findOne({ _id: legacy.id });
-        expect(doc?.trainer_id).toBeUndefined();
-        expect(doc?.member_id).toBeUndefined();
-      },
-    );
+      const doc = await reviews().findOne({ _id: legacy.id });
+      expect(doc?.trainer_id).toBeUndefined();
+      expect(doc?.member_id).toBeUndefined();
+    });
   });
 });

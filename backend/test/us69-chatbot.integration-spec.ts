@@ -8,20 +8,8 @@ import { origin, seedUs18World, startUs18App, stopUs18App, Us18App, Us18World } 
 
 const root = "/api/chatbot";
 const knowledge = "/api/admin/chatbot/knowledge";
-const consent = {
-  version: "us69-v1",
-  history: true,
-  personalData: true,
-  saveProfile: false,
-};
-const personal = {
-  age: 25,
-  heightCm: 175,
-  weightKg: 70,
-  activity: "MODERATE",
-  equationCategory: "MALE",
-  safety: "NONE",
-};
+const consent = { version: "us69-v1", history: true, personalData: true, saveProfile: false };
+const personal = { age: 25, heightCm: 175, weightKg: 70, activity: "MODERATE", equationCategory: "MALE", safety: "NONE" };
 const vector = [1, ...Array(127).fill(0)];
 
 describe("US-69 API through MongoDB and both Nest instances", () => {
@@ -30,15 +18,10 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
   let generate: (data: Record<string, unknown>) => object | Promise<object>;
   let generated: Record<string, unknown>[];
   const server = (index = 0) => request(started.apps[index].getHttpServer());
-  const auth = (token: string) => ({
-    Authorization: "Bearer " + token,
-    Origin: origin,
-  });
+  const auth = (token: string) => ({ Authorization: "Bearer " + token, Origin: origin });
   const path = (id: string) => root + "/conversations/" + id;
-  const store = () =>
-    started.connection.collection<Conversation>("chat_conversations");
-  const response = (value: object) =>
-    new Response(JSON.stringify(value), { status: 200 });
+  const store = () => started.connection.collection<Conversation>("chat_conversations");
+  const response = (value: object) => new Response(JSON.stringify(value), { status: 200 });
   const defaultAnswer = (data: Record<string, unknown>) => {
     const sources = data.sources as { chunkId: string }[];
     const plans = data.candidates as { id: string }[];
@@ -46,23 +29,12 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
       answer: sources.length ? "Hội viên được tập trong giờ mở cửa." : "",
       followUpQuestions: [],
       chunkIds: sources.slice(0, 1).map((item) => item.chunkId),
-      recommendations: plans
-        .slice(0, 1)
-        .map((item) => ({
-          planId: item.id,
-          reason: "Có quyền lợi tập gym.",
-          tradeOff: "Cần tự sắp xếp thời gian.",
-        })),
+      recommendations: plans.slice(0, 1).map((item) => ({ planId: item.id, reason: "Có quyền lợi tập gym.", tradeOff: "Cần tự sắp xếp thời gian." })),
     };
   };
   const modelResponse = (value: object) =>
     response({
-      candidates: [
-        {
-          finishReason: "STOP",
-          content: { parts: [{ text: JSON.stringify(value) }] },
-        },
-      ],
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(value) }] } }],
       usageMetadata: { promptTokenCount: 230, candidatesTokenCount: 60 },
     });
 
@@ -89,19 +61,11 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
     generated = [];
     jest.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
-      if (!url.startsWith("https://generativelanguage.googleapis.com/"))
-        throw new Error("Unexpected network request");
-      if (url.endsWith(":embedContent"))
-        return response({
-          embedding: { values: vector },
-          usageMetadata: { promptTokenCount: 50 },
-        });
+      if (!url.startsWith("https://generativelanguage.googleapis.com/")) throw new Error("Unexpected network request");
+      if (url.endsWith(":embedContent")) return response({ embedding: { values: vector }, usageMetadata: { promptTokenCount: 50 } });
       if (url.endsWith(":countTokens")) return response({ totalTokens: 1600 });
       const body = JSON.parse(String(init?.body));
-      const data = JSON.parse(body.contents[0].parts[0].text) as Record<
-        string,
-        unknown
-      >;
+      const data = JSON.parse(body.contents[0].parts[0].text) as Record<string, unknown>;
       generated.push(data);
       return modelResponse(await generate(data));
     });
@@ -118,9 +82,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
     expect(cookies[0]).toMatch(/HttpOnly; SameSite=Lax/);
     return cookies[0].split(";")[0];
   }
-  async function create(
-    headers: Record<string, string> = auth(world.tokens.unlinked),
-  ) {
+  async function create(headers: Record<string, string> = auth(world.tokens.unlinked)) {
     return (
       await server()
         .post(root + "/conversations")
@@ -129,21 +91,11 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
         .expect(201)
     ).body.id as string;
   }
-  function post(
-    id: string,
-    version: number,
-    message: string,
-    headers: Record<string, string> = auth(world.tokens.unlinked),
-  ) {
+  function post(id: string, version: number, message: string, headers: Record<string, string> = auth(world.tokens.unlinked)) {
     return server()
       .post(path(id) + "/messages")
       .set(headers)
-      .send({
-        consent,
-        message,
-        clientTurnId: randomUUID(),
-        conversationVersion: version,
-      })
+      .send({ consent, message, clientTurnId: randomUUID(), conversationVersion: version })
       .expect(202);
   }
   async function finish(id: string) {
@@ -154,11 +106,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
     }
     throw new Error("Turn did not finish");
   }
-  async function draft(
-    version: number,
-    audience = "PUBLIC",
-    sourceId = "gym-rights",
-  ) {
+  async function draft(version: number, audience = "PUBLIC", sourceId = "gym-rights") {
     return (
       await server()
         .post(knowledge)
@@ -171,8 +119,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
           author: "Nhóm test",
           sourceUri: "fixture/gym-rights",
           effectiveAt: "2025-01-01",
-          content:
-            "Hội viên được tập trong giờ mở cửa. Vui lòng xem danh mục để biết giá mới.",
+          content: "Hội viên được tập trong giờ mở cửa. Vui lòng xem danh mục để biết giá mới.",
         })
         .expect(201)
     ).body.id as string;
@@ -183,9 +130,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
     const headers = { Cookie: cookie, Origin: origin };
     const stranger = { Cookie: await guest(), Origin: origin };
     const id = await create(headers);
-    const session = await started.connection
-      .collection<GuestSession>("guest_sessions")
-      .findOne();
+    const session = await started.connection.collection<GuestSession>("guest_sessions").findOne();
     expect(session?.tokenHash).toMatch(/^[a-f0-9]{64}$/);
     expect(cookie).not.toContain(session?.tokenHash);
     await server().get(path(id)).set(stranger).expect(404);
@@ -205,10 +150,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
       .send({})
       .expect(200);
     await server().get(path(id)).set(auth(world.tokens.member)).expect(200);
-    await server()
-      .get(path(id))
-      .set(auth(world.tokens.otherMember))
-      .expect(404);
+    await server().get(path(id)).set(auth(world.tokens.otherMember)).expect(404);
     await server().get(path(id)).set(headers).expect(401);
   });
 
@@ -238,30 +180,19 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
       .expect(201);
     const headers = { Origin: origin, Cookie: await guest() };
     const id = await create(headers);
-    await started.connection
-      .collection("plans")
-      .updateOne(
-        { _id: world.plan._id },
-        { $set: { price: toVndDecimal("450000") }, $inc: { version: 1 } },
-      );
+    await started.connection.collection("plans").updateOne({ _id: world.plan._id }, { $set: { price: toVndDecimal("450000") }, $inc: { version: 1 } });
     await post(id, 0, "Tôi muốn đăng ký gói GYM và hỏi quyền lợi.", headers);
     const first = (await finish(id)).turns[0];
     expect(first.state).toBe("COMPLETED");
-    expect(first.result?.sources).toEqual([
-      expect.objectContaining({ sourceId: "gym-rights", version: 2 }),
-    ]);
-    expect(first.result?.recommendations).toEqual([
-      expect.objectContaining({ price: "450000", version: 1 }),
-    ]);
+    expect(first.result?.sources).toEqual([expect.objectContaining({ sourceId: "gym-rights", version: 2 })]);
+    expect(first.result?.recommendations).toEqual([expect.objectContaining({ price: "450000", version: 1 })]);
     expect(generated[0].sources).toHaveLength(1);
     await server()
       .post(knowledge + "/" + replacement + "/retire")
       .set(auth(world.tokens.ADMIN))
       .send({})
       .expect(201);
-    await started.connection
-      .collection("plans")
-      .updateOne({ _id: world.plan._id }, { $set: { status: "INACTIVE" } });
+    await started.connection.collection("plans").updateOne({ _id: world.plan._id }, { $set: { status: "INACTIVE" } });
     await post(id, 1, "Tôi muốn đăng ký gói GYM.", headers);
     const second = (await finish(id)).turns[1];
     expect(second.result?.recommendations).toEqual([]);
@@ -274,13 +205,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
     generate = async () => {
       throw new Error("Provider timeout simulation");
     };
-    const input = {
-      consent,
-      message: "Gói gym nào phù hợp?",
-      clientTurnId: randomUUID(),
-      conversationVersion: 0,
-      profileInput: personal,
-    };
+    const input = { consent, message: "Gói gym nào phù hợp?", clientTurnId: randomUUID(), conversationVersion: 0, profileInput: personal };
     const [first, second] = await Promise.all(
       [0, 1].map((index) =>
         server(index)
@@ -305,19 +230,10 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
 
   it("prevents calls when the shared budget is insufficient, including across server instances", async () => {
     const limits = started.apps.map((app) => app.get(ChatbotLimits));
-    const reservations = await Promise.allSettled(
-      limits.map((item) => item.reserveCost(700_000)),
-    );
-    expect(
-      reservations.filter((item) => item.status === "fulfilled"),
-    ).toHaveLength(1);
+    const reservations = await Promise.allSettled(limits.map((item) => item.reserveCost(700_000)));
+    expect(reservations.filter((item) => item.status === "fulfilled")).toHaveLength(1);
     expect(reservations.filter((item) => item.status === "rejected")).toEqual([
-      expect.objectContaining({
-        reason: expect.objectContaining({
-          status: 429,
-          code: "CHATBOT_BUDGET_EXHAUSTED",
-        }),
-      }),
+      expect.objectContaining({ reason: expect.objectContaining({ status: 429, code: "CHATBOT_BUDGET_EXHAUSTED" }) }),
     ]);
   });
 
@@ -337,13 +253,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
       await hold;
       return defaultAnswer(data);
     };
-    const input = {
-      consent,
-      message: "Gói gym nào phù hợp?",
-      clientTurnId: randomUUID(),
-      conversationVersion: 0,
-      profileInput: personal,
-    };
+    const input = { consent, message: "Gói gym nào phù hợp?", clientTurnId: randomUUID(), conversationVersion: 0, profileInput: personal };
     try {
       await server()
         .post(path(id) + "/messages")
@@ -365,8 +275,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
       release();
     }
     await new Promise((resolve) => setTimeout(resolve, 70));
-    const history = (await server().get(path(id)).set(headers).expect(200))
-      .body;
+    const history = (await server().get(path(id)).set(headers).expect(200)).body;
     expect(history.messages).toHaveLength(0);
     expect(history.consent.personalData).toBe(false);
   });
@@ -374,21 +283,13 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
   it("rejects spoofed MIME and requires InBody confirmation before use", async () => {
     generate = () => ({
       evidence: [
-        {
-          key: "weightKg",
-          label: "Weight",
-          value: "70,0",
-          unit: "kg",
-          page: 1,
-        },
+        { key: "weightKg", label: "Weight", value: "70,0", unit: "kg", page: 1 },
         { key: "heightCm", label: "Height", value: "175", unit: "cm", page: 1 },
       ],
     });
     const id = await create();
     const headers = auth(world.tokens.unlinked);
-    const png = await sharp({
-      create: { width: 3, height: 3, channels: 3, background: "white" },
-    })
+    const png = await sharp({ create: { width: 3, height: 3, channels: 3, background: "white" } })
       .png()
       .toBuffer();
     const upload = (buffer: Buffer) =>
@@ -399,31 +300,19 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
         .field("requestId", randomUUID())
         .field("consentVersion", consent.version)
         .field("fileConsent", "true")
-        .attach("file", buffer, {
-          filename: "fixture.png",
-          contentType: "image/png",
-        });
+        .attach("file", buffer, { filename: "fixture.png", contentType: "image/png" });
     await upload(Buffer.from("not PNG")).expect(400);
     expect(generated).toHaveLength(0);
     const incoming = await upload(png).expect(202);
     const uploadPath = root + "/inbody-uploads/" + incoming.body.id;
-    await server()
-      .get(uploadPath)
-      .set(auth(world.tokens.otherMember))
-      .expect(404);
+    await server().get(uploadPath).set(auth(world.tokens.otherMember)).expect(404);
     let item = incoming.body;
-    for (
-      let attempt = 0;
-      attempt < 50 && item.state === "PROCESSING";
-      attempt++
-    ) {
+    for (let attempt = 0; attempt < 50 && item.state === "PROCESSING"; attempt++) {
       item = (await server().get(uploadPath).set(headers).expect(200)).body;
-      if (item.state === "PROCESSING")
-        await new Promise((resolve) => setTimeout(resolve, 25));
+      if (item.state === "PROCESSING") await new Promise((resolve) => setTimeout(resolve, 25));
     }
     expect(item.state).toBe("NEEDS_CONFIRMATION");
-    const version = (await server().get(path(id)).set(headers).expect(200)).body
-      .version;
+    const version = (await server().get(path(id)).set(headers).expect(200)).body.version;
     const message = {
       consent,
       clientTurnId: randomUUID(),
@@ -440,11 +329,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
     await server()
       .post(uploadPath + "/confirm")
       .set(headers)
-      .send({
-        version: item.version,
-        ownData: true,
-        fields: { heightCm: 1.75 },
-      })
+      .send({ version: item.version, ownData: true, fields: { heightCm: 1.75 } })
       .expect(400);
     await server()
       .post(uploadPath + "/confirm")
@@ -457,9 +342,7 @@ describe("US-69 API through MongoDB and both Nest instances", () => {
       .send({ ...message, conversationVersion: version + 1 })
       .expect(202);
     const complete = await finish(id);
-    expect(complete.turns[0].result?.nutritionEstimate?.restingEnergyKcal).toBe(
-      1673.75,
-    );
+    expect(complete.turns[0].result?.nutritionEstimate?.restingEnergyKcal).toBe(1673.75);
     await server().delete(uploadPath).set(headers).expect(204);
     const removed = await server().get(path(id)).set(headers).expect(200);
     expect(removed.body.messages).toEqual([]);

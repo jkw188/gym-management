@@ -44,9 +44,7 @@ export const servicesApi = {
     if (query.page > 1) params.set("page", String(query.page));
     if (query.limit !== undefined) params.set("limit", String(query.limit));
     const text = params.toString();
-    return apiGet<PublicPlanPage>(
-      text ? `/catalog/plans?${text}` : "/catalog/plans",
-    );
+    return apiGet<PublicPlanPage>(text ? `/catalog/plans?${text}` : "/catalog/plans");
   },
   detail(id: string) {
     return apiGet<PublicPlan>(`/catalog/plans/${encodeURIComponent(id)}`);

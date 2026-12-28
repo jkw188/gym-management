@@ -40,31 +40,19 @@ export class PaymentAttemptsService {
   // US-68-TC05, TC18: GET /me/payment-attempts/:id – attempt của người khác hoặc không tồn tại đều 404 (không IDOR).
   async viewOwn(accountId: string, id: string): Promise<AttemptView> {
     const attempt = await this.attempts.findById(parseAttemptId(id));
-    if (
-      !attempt ||
-      !attempt.owner_account_id.equals(new Types.ObjectId(accountId))
-    ) {
-      throw new ApplicationError(
-        404,
-        "NOT_FOUND",
-        "Không tìm thấy lần thanh toán",
-      );
+    if (!attempt || !attempt.owner_account_id.equals(new Types.ObjectId(accountId))) {
+      throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy lần thanh toán");
     }
     const transaction = await this.query.transaction(attempt.transaction_id);
     if (!transaction) throw new Error("US68_ATTEMPT_WITHOUT_TRANSACTION");
     const payment = await this.query.paymentOfAttempt(attempt._id);
     // US-68-TC05 (D28): giao dịch RETAIL là đơn WEBSITE → kèm mã đơn và quầy nhận; GYM/PT là gói tập.
-    const order =
-      transaction.kind === "RETAIL"
-        ? await this.query.orderOfTransaction(transaction._id)
-        : null;
+    const order = transaction.kind === "RETAIL" ? await this.query.orderOfTransaction(transaction._id) : null;
     const view: AttemptView = {
       attemptId: attempt._id.toHexString(),
       status: attempt.status,
       transactionStatus: transaction.status,
-      applicationState: payment
-        ? (payment.allocation_status ?? "APPLIED")
-        : "NONE",
+      applicationState: payment ? (payment.allocation_status ?? "APPLIED") : "NONE",
       expiresAt: attempt.expires_at.toISOString(),
       sourceType: transaction.kind === "RETAIL" ? "ORDER" : "SERVICE",
       orderCode: order?.code ?? null,

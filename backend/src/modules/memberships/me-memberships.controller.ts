@@ -15,10 +15,7 @@ export class MeMembershipsController {
   // US-17-TC01, US-17-TC02, US-17-TC03
   @Get("memberships")
   @FixedPermission("memberships.readOwn")
-  listMemberships(
-    @CurrentUser() user: AuthPrincipal,
-    @Query() query: MeMembershipsQueryDto,
-  ) {
+  listMemberships(@CurrentUser() user: AuthPrincipal, @Query() query: MeMembershipsQueryDto) {
     return this.service.listMemberships(user.id, query);
   }
 
@@ -32,10 +29,7 @@ export class MeMembershipsController {
   // Các lần mua gói của chính mình.
   @Get("service-sales")
   @FixedPermission("serviceSales.readOwn")
-  listServiceSales(
-    @CurrentUser() user: AuthPrincipal,
-    @Query() query: MeListQueryDto,
-  ) {
+  listServiceSales(@CurrentUser() user: AuthPrincipal, @Query() query: MeListQueryDto) {
     return this.service.listServiceSales(user.id, query);
   }
 

@@ -43,34 +43,16 @@ export const NotificationSchema = new Schema<Notification>(
     member_id: { type: Schema.Types.ObjectId },
     transaction_id: { type: Schema.Types.ObjectId },
     created_at: { type: Date, required: true },
-    source_type: {
-      type: String,
-      enum: ["MEMBERSHIP", "PT_BOOKING"],
-      immutable: true,
-    },
+    source_type: { type: String, enum: ["MEMBERSHIP", "PT_BOOKING"], immutable: true },
     source_id: { type: Schema.Types.ObjectId, immutable: true },
     due_at: { type: Date, immutable: true },
     // id: false tắt virtual id (chuỗi) mặc định của Mongoose để dùng field id thật ở trên.
   },
-  {
-    collection: "notifications",
-    id: false,
-    versionKey: false,
-    strict: "throw",
-  },
+  { collection: "notifications", id: false, versionKey: false, strict: "throw" },
 );
 
-NotificationSchema.index(
-  { id: 1 },
-  { unique: true, name: "notifications_id_unique" },
-);
+NotificationSchema.index({ id: 1 }, { unique: true, name: "notifications_id_unique" });
 
 // EN-03-TC02: cùng eventKey không tạo thông báo thứ hai.
-NotificationSchema.index(
-  { event_key: 1 },
-  { unique: true, name: "notifications_event_key_unique" },
-);
-NotificationSchema.index(
-  { sequence: 1 },
-  { unique: true, name: "notifications_sequence_unique" },
-);
+NotificationSchema.index({ event_key: 1 }, { unique: true, name: "notifications_event_key_unique" });
+NotificationSchema.index({ sequence: 1 }, { unique: true, name: "notifications_sequence_unique" });

@@ -1,8 +1,7 @@
 // Tầng giao diện – thành phần dùng chung: ảnh trang trí trong cửa sổ chi tiết lớp, chọn theo bộ môn (subjectCode).
 // Lớp không có field ảnh trong spec, nên mọi lớp cùng bộ môn dùng chung một ảnh; ảnh chỉ để trang trí.
 
-const img = (id: string) =>
-  `https://images.unsplash.com/photo-${id}?w=800&h=500&fit=crop&q=80`;
+const img = (id: string) => `https://images.unsplash.com/photo-${id}?w=800&h=500&fit=crop&q=80`;
 
 // Ảnh miễn phí từ Unsplash (giấy phép Unsplash). Mã bộ môn lấy từ danh sách bộ môn của US-26.
 const SUBJECT_IMAGES: Record<string, string> = {
@@ -16,13 +15,5 @@ const SUBJECT_IMAGES: Record<string, string> = {
 // Bộ môn lạ (Admin thêm sau này) thì dùng ảnh "Khác". alt="" vì tên lớp đã có trong nội dung chi tiết.
 export function ClassImage({ subjectCode }: { subjectCode: string }) {
   const src = SUBJECT_IMAGES[subjectCode] ?? SUBJECT_IMAGES.OTHER;
-  return (
-    <img
-      className="plan-image"
-      src={src}
-      alt=""
-      loading="lazy"
-      referrerPolicy="no-referrer"
-    />
-  );
+  return <img className="plan-image" src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />;
 }

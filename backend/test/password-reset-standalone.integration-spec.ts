@@ -30,10 +30,7 @@ describe("US-05 quên mật khẩu – MongoDB máy đơn (không có transactio
 
   beforeAll(async () => {
     await smtp.start();
-    mongo = await MongoMemoryServer.create({
-      binary: { version: "8.0.17" },
-      instance: { dbName: databaseName },
-    });
+    mongo = await MongoMemoryServer.create({ binary: { version: "8.0.17" }, instance: { dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -45,11 +42,7 @@ describe("US-05 quên mật khẩu – MongoDB máy đơn (không có transactio
       ...smtp.env(),
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     accounts = app.get<Model<Account>>(getModelToken("Account"));
@@ -59,9 +52,7 @@ describe("US-05 quên mật khẩu – MongoDB máy đơn (không có transactio
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
     const collections = await accounts.db.db!.collections();
-    await Promise.all(
-      collections.map((collection) => collection.deleteMany({})),
-    );
+    await Promise.all(collections.map((collection) => collection.deleteMany({})));
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -74,25 +65,14 @@ describe("US-05 quên mật khẩu – MongoDB máy đơn (không có transactio
   });
 
   function requestReset(body: object) {
-    return request(app.getHttpServer())
-      .post("/api/auth/password-reset/request")
-      .set("Origin", origin)
-      .send(body);
+    return request(app.getHttpServer()).post("/api/auth/password-reset/request").set("Origin", origin).send(body);
   }
 
   async function createEligibleAccount() {
     const repository = app.get(UsersRepository);
     const role = await repository.ensureRole("MEMBER", "MEMBER");
-    const passwordHash = await app
-      .get(PasswordService)
-      .hash("MậtKhẩuUS-05-123");
-    await repository.createAccount({
-      roleId: role.id.toHexString(),
-      phone: memberPhone,
-      fullName: "US05 Test",
-      passwordHash,
-      email: memberEmail,
-    });
+    const passwordHash = await app.get(PasswordService).hash("MậtKhẩuUS-05-123");
+    await repository.createAccount({ roleId: role.id.toHexString(), phone: memberPhone, fullName: "US05 Test", passwordHash, email: memberEmail });
   }
 
   it("US-05-TC02: account hợp lệ nhận 503 SERVICE_UNAVAILABLE, không tạo record", async () => {
@@ -102,9 +82,7 @@ describe("US-05 quên mật khẩu – MongoDB máy đơn (không có transactio
 
     expect(response.status).toBe(503);
     expect(response.body.error.code).toBe("SERVICE_UNAVAILABLE");
-    expect(
-      await accounts.db.collection("password_resets").countDocuments(),
-    ).toBe(0);
+    expect(await accounts.db.collection("password_resets").countDocuments()).toBe(0);
   });
 
   it("US-05-TC02: account hợp lệ và phone không tồn tại nhận lỗi 503 giống hệt nhau", async () => {
@@ -122,9 +100,7 @@ describe("US-05 quên mật khẩu – MongoDB máy đơn (không có transactio
     await createEligibleAccount();
 
     const eligible = await requestReset({ identifier: memberEmail });
-    const missing = await requestReset({
-      identifier: "khong.ton.tai@example.com",
-    });
+    const missing = await requestReset({ identifier: "khong.ton.tai@example.com" });
 
     expect(eligible.status).toBe(503);
     expect(missing.status).toBe(503);

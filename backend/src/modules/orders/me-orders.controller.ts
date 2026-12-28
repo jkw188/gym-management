@@ -30,11 +30,7 @@ export class MeOrdersController {
   @Get(":id")
   @FixedPermission("orders.readOwn")
   @ApiOkResponse({ type: OwnOrderDetailResponseDto })
-  detail(
-    @CurrentUser() actor: AuthPrincipal,
-    @Param("id") id: string,
-    @Query() _query: EmptyOrderQueryDto,
-  ) {
+  detail(@CurrentUser() actor: AuthPrincipal, @Param("id") id: string, @Query() _query: EmptyOrderQueryDto) {
     return this.orders.detail(actor.id, id);
   }
 
@@ -42,11 +38,7 @@ export class MeOrdersController {
   @Get(":id/payment-instructions")
   @FixedPermission("orders.readOwn")
   @ApiOkResponse({ type: OwnPaymentInstructionsResponseDto })
-  paymentInstructions(
-    @CurrentUser() actor: AuthPrincipal,
-    @Param("id") id: string,
-    @Query() _query: EmptyOrderQueryDto,
-  ) {
+  paymentInstructions(@CurrentUser() actor: AuthPrincipal, @Param("id") id: string, @Query() _query: EmptyOrderQueryDto) {
     return this.orders.paymentInstructions(actor.id, id);
   }
 
@@ -54,11 +46,7 @@ export class MeOrdersController {
   @Get(":id/invoice")
   @FixedPermission("orders.readOwn")
   @ApiOkResponse({ type: OwnInvoiceResponseDto })
-  invoice(
-    @CurrentUser() actor: AuthPrincipal,
-    @Param("id") id: string,
-    @Query() _query: EmptyOrderQueryDto,
-  ) {
+  invoice(@CurrentUser() actor: AuthPrincipal, @Param("id") id: string, @Query() _query: EmptyOrderQueryDto) {
     return this.orders.invoice(actor.id, id);
   }
 

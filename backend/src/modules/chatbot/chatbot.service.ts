@@ -12,48 +12,22 @@ import { CHAT_RETENTION, Conversation, LEASE_MS, MAX_TURNS, Owner, Turn, Usage }
 import { ConsultationService, PROMPT_VERSION } from './consultation.service';
 import { validateBody } from './nutrition-calculator';
 
-export const liveOwner = (owner: Owner): QueryFilter<Conversation> => ({
-  ownerId: owner.ownerId,
-  ownerType: owner.ownerType,
-  expiresAt: { $gt: new Date() },
-});
+export const liveOwner = (owner: Owner): QueryFilter<Conversation> => ({ ownerId: owner.ownerId, ownerType: owner.ownerType, expiresAt: { $gt: new Date() } });
 // Bắt buộc người dùng đồng ý lưu lịch sử; muốn lưu hồ sơ thì phải đồng ý thêm về dữ liệu cá nhân.
 export const requireHistory = (consent: ChatConsent) => {
   if (!consent.history || (consent.saveProfile && !consent.personalData)) {
-    throw new ApplicationError(
-      400,
-      "CHATBOT_CONSENT_REQUIRED",
-      "Cần xác nhận lưu lịch sử và chọn quyền gửi/lưu dữ liệu phù hợp",
-    );
+    throw new ApplicationError(400, "CHATBOT_CONSENT_REQUIRED", "Cần xác nhận lưu lịch sử và chọn quyền gửi/lưu dữ liệu phù hợp");
   }
 };
-export const busy = () =>
-  new ApplicationError(
-    409,
-    "CHATBOT_BUSY",
-    "Hội thoại đang xử lý một lượt khác",
-  );
-const changed = () =>
-  new ApplicationError(
-    409,
-    "CHATBOT_VERSION_CHANGED",
-    "Hội thoại đã đổi. Vui lòng tải lại",
-  );
-const unavailable = () =>
-  new ApplicationError(
-    409,
-    "CHATBOT_CONTEXT_REMOVED",
-    "Dữ liệu tư vấn đã bị thu hồi hoặc hết hạn",
-  );
+export const busy = () => new ApplicationError(409, "CHATBOT_BUSY", "Hội thoại đang xử lý một lượt khác");
+const changed = () => new ApplicationError(409, "CHATBOT_VERSION_CHANGED", "Hội thoại đã đổi. Vui lòng tải lại");
+const unavailable = () => new ApplicationError(409, "CHATBOT_CONTEXT_REMOVED", "Dữ liệu tư vấn đã bị thu hồi hoặc hết hạn");
 
 // Chọn các field được phép trả ra của một lượt chat. Xử lý quá hạn thì báo UNKNOWN.
 function publicTurn(turn: Turn) {
   return {
     id: turn.id,
-    state:
-      turn.state === "PROCESSING" && turn.leaseUntil.getTime() <= Date.now()
-        ? "UNKNOWN"
-        : turn.state,
+    state: turn.state === "PROCESSING" && turn.leaseUntil.getTime() <= Date.now() ? "UNKNOWN" : turn.state,
     runId: turn.runId,
     message: turn.message,
     createdAt: turn.createdAt,
@@ -65,21 +39,10 @@ function publicTurn(turn: Turn) {
 // Băm nội dung câu hỏi, để biết gửi lại cùng mã lượt có đúng cùng nội dung không.
 function requestDigest(input: ChatMessageDto) {
   return digest(
-    JSON.stringify(
-      {
-        message: input.message,
-        profile: input.profileInput,
-        upload: input.confirmedUploadId,
-        consent: input.consent,
-      },
-      (_, value: unknown) =>
-        value && typeof value === "object" && !Array.isArray(value)
-          ? Object.fromEntries(
-              Object.entries(value).sort(([left], [right]) =>
-                left.localeCompare(right),
-              ),
-            )
-          : value,
+    JSON.stringify({ message: input.message, profile: input.profileInput, upload: input.confirmedUploadId, consent: input.consent }, (_, value: unknown) =>
+      value && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right)))
+        : value,
     ),
   );
 }
@@ -116,19 +79,8 @@ export class ChatbotService {
 
   // Các cuộc trò chuyện còn hạn của người gọi, mới nhất trước.
   async list(owner: Owner) {
-    const items = await this.conversations
-      .find(liveOwner(owner))
-      .select("_id updatedAt expiresAt")
-      .sort({ updatedAt: -1 })
-      .limit(100)
-      .lean();
-    return {
-      items: items.map(({ _id, updatedAt, expiresAt }) => ({
-        id: _id,
-        updatedAt,
-        expiresAt,
-      })),
-    };
+    const items = await this.conversations.find(liveOwner(owner)).select("_id updatedAt expiresAt").sort({ updatedAt: -1 }).limit(100).lean();
+    return { items: items.map(({ _id, updatedAt, expiresAt }) => ({ id: _id, updatedAt, expiresAt })) };
   }
 
   // Đọc một cuộc trò chuyện, mỗi lần tối đa 20 lượt chat.
@@ -140,30 +92,18 @@ export class ChatbotService {
       id: item._id,
       version: item.version,
       expiresAt: item.expiresAt,
-      consent: {
-        history: item.consent.history,
-        personalData: item.consent.personalData,
-        saveProfile: item.consent.saveProfile,
-        version: item.consent.version,
-      },
+      consent: { history: item.consent.history, personalData: item.consent.personalData, saveProfile: item.consent.saveProfile, version: item.consent.version },
       messages: item.turns.slice(start, end).map(publicTurn),
       nextOffset: start > 0 ? item.turns.length - start : null,
       uploads: item.uploads
         .filter((upload) => upload.expiresAt.getTime() > Date.now())
-        .map(({ id: uploadId, state, confirmedAt }) => ({
-          id: uploadId,
-          state,
-          confirmedAt,
-        })),
+        .map(({ id: uploadId, state, confirmedAt }) => ({ id: uploadId, state, confirmedAt })),
       profile: item.profile?.fields,
     };
   }
 
   async delete(owner: Owner, id: string) {
-    const result = await this.conversations.deleteOne({
-      _id: id,
-      ...liveOwner(owner),
-    });
+    const result = await this.conversations.deleteOne({ _id: id, ...liveOwner(owner) });
     if (!result.deletedCount) throw missing();
   }
 
@@ -175,13 +115,7 @@ export class ChatbotService {
       { _id: id, ...liveOwner(owner) },
       {
         $set: {
-          consent: {
-            version: CONSENT_VERSION,
-            history: true,
-            personalData: false,
-            saveProfile: false,
-            updatedAt: now,
-          },
+          consent: { version: CONSENT_VERSION, history: true, personalData: false, saveProfile: false, updatedAt: now },
           revokedAt: now,
           updatedAt: now,
           turns: [],
@@ -197,9 +131,7 @@ export class ChatbotService {
   // Xóa hồ sơ cơ thể và các lượt chat có dùng dữ liệu cá nhân.
   async deleteProfile(owner: Owner, id: string) {
     const item = await this.owned(owner, id);
-    const pendingPersonal = item.turns.some(
-      (turn) => turn.id === item.pending?.id && turn.personal,
-    );
+    const pendingPersonal = item.turns.some((turn) => turn.id === item.pending?.id && turn.personal);
     // A running turn can reference this profile. Remove personal turns and cancel its fence.
     const result = await this.conversations.updateOne(
       { _id: id, ...liveOwner(owner), version: item.version },
@@ -218,60 +150,29 @@ export class ChatbotService {
     requireHistory(input.consent);
     const requestHash = requestDigest(input);
     const conversation = await this.owned(owner, id);
-    const replay = conversation.turns.find(
-      (turn) => turn.id === input.clientTurnId,
-    );
+    const replay = conversation.turns.find((turn) => turn.id === input.clientTurnId);
     if (replay) {
-      if (requestHash !== replay.requestHash)
-        throw new ApplicationError(
-          409,
-          "TURN_KEY_REUSED",
-          "Mã lượt chat đã được dùng cho nội dung khác",
-        );
+      if (requestHash !== replay.requestHash) throw new ApplicationError(409, "TURN_KEY_REUSED", "Mã lượt chat đã được dùng cho nội dung khác");
       return { turn: publicTurn(replay), version: conversation.version };
     }
     if (conversation.turnIds.includes(input.clientTurnId)) throw unavailable();
     if (conversation.consent.personalData && !input.consent.personalData) {
-      throw new ApplicationError(
-        409,
-        "CHATBOT_REVOKE_REQUIRED",
-        "Hãy dùng thao tác thu hồi đồng ý để xóa dữ liệu cá nhân đã lưu",
-      );
+      throw new ApplicationError(409, "CHATBOT_REVOKE_REQUIRED", "Hãy dùng thao tác thu hồi đồng ý để xóa dữ liệu cá nhân đã lưu");
     }
     const now = new Date();
-    if (conversation.pending && conversation.pending.leaseUntil > now)
-      throw busy();
+    if (conversation.pending && conversation.pending.leaseUntil > now) throw busy();
     if (conversation.version !== input.conversationVersion) throw changed();
     if (conversation.turnIds.length >= MAX_TURNS) {
-      throw new ApplicationError(
-        409,
-        "CHATBOT_HISTORY_FULL",
-        "Hội thoại đã đạt giới hạn lưu, hãy tạo hội thoại mới",
-      );
+      throw new ApplicationError(409, "CHATBOT_HISTORY_FULL", "Hội thoại đã đạt giới hạn lưu, hãy tạo hội thoại mới");
     }
-    if (
-      (input.profileInput || input.confirmedUploadId) &&
-      !input.consent.personalData
-    ) {
-      throw new ApplicationError(
-        400,
-        "CHATBOT_CONSENT_REQUIRED",
-        "Cần đồng ý gửi dữ liệu trước khi tư vấn cá nhân",
-      );
+    if ((input.profileInput || input.confirmedUploadId) && !input.consent.personalData) {
+      throw new ApplicationError(400, "CHATBOT_CONSENT_REQUIRED", "Cần đồng ý gửi dữ liệu trước khi tư vấn cá nhân");
     }
     const upload =
-      input.confirmedUploadId &&
-      conversation.uploads.find(
-        (item) =>
-          item.id === input.confirmedUploadId &&
-          item.state === "CONFIRMED" &&
-          item.expiresAt > now,
-      );
+      input.confirmedUploadId && conversation.uploads.find((item) => item.id === input.confirmedUploadId && item.state === "CONFIRMED" && item.expiresAt > now);
     if (input.confirmedUploadId && !upload) throw unavailable();
     const manual = Object.fromEntries(
-      Object.entries(
-        input.profileInput ?? conversation.profile?.fields ?? {},
-      ).filter(([, value]) => value != null),
+      Object.entries(input.profileInput ?? conversation.profile?.fields ?? {}).filter(([, value]) => value != null),
     ) as ProfileInput;
     const profile = input.consent.personalData ? { ...manual } : undefined;
     if (profile && upload) {
@@ -280,15 +181,8 @@ export class ChatbotService {
       Object.assign(profile, upload.fields);
     }
     if (profile) validateBody(profile);
-    if (
-      profile?.exclusions?.includes("NONE") &&
-      profile.exclusions.length > 1
-    ) {
-      throw new ApplicationError(
-        400,
-        "CHATBOT_DIET_CONFLICT",
-        "Hãy bỏ lựa chọn không dị ứng hoặc bỏ các nhóm dị ứng đã chọn",
-      );
+    if (profile?.exclusions?.includes("NONE") && profile.exclusions.length > 1) {
+      throw new ApplicationError(400, "CHATBOT_DIET_CONFLICT", "Hãy bỏ lựa chọn không dị ứng hoặc bỏ các nhóm dị ứng đã chọn");
     }
 
     const personal = Boolean(profile && Object.keys(profile).length);
@@ -303,106 +197,54 @@ export class ChatbotService {
       personal,
       uploadId: input.confirmedUploadId,
     };
-    const decision: QueryFilter<Conversation> = {
-      _id: id,
-      ...liveOwner(owner),
-      version: conversation.version,
-      turnIds: { $ne: turn.id },
-    };
-    if (upload)
-      decision.uploads = {
-        $elemMatch: {
-          id: upload.id,
-          state: "CONFIRMED",
-          expiresAt: { $gt: now },
-        },
-      };
+    const decision: QueryFilter<Conversation> = { _id: id, ...liveOwner(owner), version: conversation.version, turnIds: { $ne: turn.id } };
+    if (upload) decision.uploads = { $elemMatch: { id: upload.id, state: "CONFIRMED", expiresAt: { $gt: now } } };
     const pending = { id: turn.id, leaseUntil: turn.leaseUntil };
     const profileToSave =
       input.consent.saveProfile && profile && Object.keys(manual).length
-        ? {
-            fields: manual,
-            updatedAt: now,
-            source: "SELF_REPORTED",
-            consentVersion: CONSENT_VERSION,
-          }
+        ? { fields: manual, updatedAt: now, source: "SELF_REPORTED", consentVersion: CONSENT_VERSION }
         : undefined;
     const updated = await this.conversations.updateOne(decision, {
-      $set: {
-        pending,
-        consent: { ...input.consent, updatedAt: now },
-        updatedAt: now,
-        ...(profileToSave && { profile: profileToSave }),
-      },
+      $set: { pending, consent: { ...input.consent, updatedAt: now }, updatedAt: now, ...(profileToSave && { profile: profileToSave }) },
       ...(profileToSave ? {} : { $unset: { profile: 1 } }),
       $push: { turns: turn, turnIds: turn.id },
       $inc: { version: 1 },
     });
     if (!updated.modifiedCount) {
       const newer = await this.owned(owner, id);
-      const duplicate = newer.turns.find(
-        (item) => item.id === input.clientTurnId,
-      );
-      if (duplicate?.requestHash === requestHash)
-        return { turn: publicTurn(duplicate), version: newer.version };
-      if (newer.pending?.leaseUntil && newer.pending.leaseUntil > new Date())
-        throw busy();
+      const duplicate = newer.turns.find((item) => item.id === input.clientTurnId);
+      if (duplicate?.requestHash === requestHash) return { turn: publicTurn(duplicate), version: newer.version };
+      if (newer.pending?.leaseUntil && newer.pending.leaseUntil > new Date()) throw busy();
       throw changed();
     }
     try {
       await this.limits.quota("chat", owner.ip, owner);
     } catch (error) {
-      await this.finish(owner, id, turn, {
-        state: "FAILED",
-        errorCode: (error as ApplicationError).code ?? "CHATBOT_FAILED",
-      });
+      await this.finish(owner, id, turn, { state: "FAILED", errorCode: (error as ApplicationError).code ?? "CHATBOT_FAILED" });
       throw error;
     }
     // Reuse only the latest turns in this owned conversation. Consultation extracts a fixed set of training preferences.
-    const recent = conversation.turns.slice(-2).map((previous) => ({
-      message: previous.message,
-      hasTrainingPlan: Boolean(previous.result?.trainingPlan),
-    }));
-    void this.process(owner, id, turn, profile, recent).catch(() =>
-      this.logger.warn({ code: "CHATBOT_FINALIZE_FAILED", runId: turn.runId }),
-    );
+    const recent = conversation.turns.slice(-2).map((previous) => ({ message: previous.message, hasTrainingPlan: Boolean(previous.result?.trainingPlan) }));
+    void this.process(owner, id, turn, profile, recent).catch(() => this.logger.warn({ code: "CHATBOT_FINALIZE_FAILED", runId: turn.runId }));
     return { turn: publicTurn(turn), version: conversation.version + 1 };
   }
 
   private async owned(owner: Owner, id: string) {
-    const item = await this.conversations
-      .findOne({ _id: id, ...liveOwner(owner) })
-      .lean();
+    const item = await this.conversations.findOne({ _id: id, ...liveOwner(owner) }).lean();
     if (!item) throw missing();
     return item;
   }
 
   // Điều kiện "lượt chat này vẫn còn hiệu lực"; dùng khi ghi, để kết quả về muộn không ghi đè.
-  private fence(
-    owner: Owner,
-    id: string,
-    turn: Turn,
-  ): QueryFilter<Conversation> {
+  private fence(owner: Owner, id: string, turn: Turn): QueryFilter<Conversation> {
     return {
       _id: id,
       ...liveOwner(owner),
       "pending.id": turn.id,
       "pending.leaseUntil": { $gt: new Date() },
-      turns: {
-        $elemMatch: { id: turn.id, runId: turn.runId, state: "PROCESSING" },
-      },
+      turns: { $elemMatch: { id: turn.id, runId: turn.runId, state: "PROCESSING" } },
       ...(turn.personal ? { "consent.personalData": true } : {}),
-      ...(turn.uploadId
-        ? {
-            uploads: {
-              $elemMatch: {
-                id: turn.uploadId,
-                state: "CONFIRMED",
-                expiresAt: { $gt: new Date() },
-              },
-            },
-          }
-        : {}),
+      ...(turn.uploadId ? { uploads: { $elemMatch: { id: turn.uploadId, state: "CONFIRMED", expiresAt: { $gt: new Date() } } } } : {}),
     };
   }
 
@@ -418,8 +260,7 @@ export class ChatbotService {
     let retrievedSources: Turn["retrievedSources"];
     const beforeCall = async () => {
       await owner.assertValid();
-      if (!(await this.conversations.exists(this.fence(owner, id, turn))))
-        throw unavailable();
+      if (!(await this.conversations.exists(this.fence(owner, id, turn)))) throw unavailable();
     };
     try {
       await beforeCall();
@@ -430,11 +271,7 @@ export class ChatbotService {
         beforeCall,
         true,
         (chunks, embeddingUsage) => {
-          retrievedSources = chunks.map(({ sourceId, chunkId, version }) => ({
-            sourceId,
-            chunkId,
-            version,
-          }));
+          retrievedSources = chunks.map(({ sourceId, chunkId, version }) => ({ sourceId, chunkId, version }));
           if (embeddingUsage) usage.push(embeddingUsage);
         },
         recent,
@@ -448,46 +285,22 @@ export class ChatbotService {
         retrievedSources: result.retrievedSources,
       });
     } catch (error) {
-      const code =
-        error instanceof ApplicationError ? error.code : "CHATBOT_FAILED";
-      await this.finish(owner, id, turn, {
-        state: code === "PROVIDER_UNKNOWN" ? "UNKNOWN" : "FAILED",
-        errorCode: code,
-        usage,
-        retrievedSources,
-      });
+      const code = error instanceof ApplicationError ? error.code : "CHATBOT_FAILED";
+      await this.finish(owner, id, turn, { state: code === "PROVIDER_UNKNOWN" ? "UNKNOWN" : "FAILED", errorCode: code, usage, retrievedSources });
     }
   }
 
   // Lưu kết quả của một lượt chat, chỉ khi lượt đó vẫn còn hiệu lực.
-  private async finish(
-    owner: Owner,
-    id: string,
-    turn: Turn,
-    result: Partial<Turn>,
-  ) {
+  private async finish(owner: Owner, id: string, turn: Turn, result: Partial<Turn>) {
     const updates = Object.fromEntries(
-      Object.entries({
-        ...result,
-        promptVersion: PROMPT_VERSION,
-        embeddingModel: this.config.embeddingModel,
-        latencyMs: Date.now() - turn.createdAt.getTime(),
-      })
+      Object.entries({ ...result, promptVersion: PROMPT_VERSION, embeddingModel: this.config.embeddingModel, latencyMs: Date.now() - turn.createdAt.getTime() })
         .filter(([, value]) => value !== undefined)
         .map(([key, value]) => ["turns.$[turn]." + key, value]),
     );
     await this.conversations.updateOne(
       this.fence(owner, id, turn),
       { $set: { ...updates, updatedAt: new Date() }, $unset: { pending: 1 } },
-      {
-        arrayFilters: [
-          {
-            "turn.id": turn.id,
-            "turn.runId": turn.runId,
-            "turn.state": "PROCESSING",
-          },
-        ],
-      },
+      { arrayFilters: [{ "turn.id": turn.id, "turn.runId": turn.runId, "turn.state": "PROCESSING" }] },
     );
   }
 }

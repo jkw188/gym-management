@@ -20,24 +20,11 @@ export const RefundAttemptSchema = new Schema<RefundAttempt>(
   {
     refund_id: { type: Schema.Types.ObjectId, required: true },
     operation_id: { type: String, required: true },
-    status_before: {
-      type: String,
-      required: true,
-      enum: ["PENDING", "FAILED"],
-    },
-    status_after: {
-      type: String,
-      required: true,
-      enum: ["FAILED", "SUCCEEDED"],
-    },
+    status_before: { type: String, required: true, enum: ["PENDING", "FAILED"] },
+    status_after: { type: String, required: true, enum: ["FAILED", "SUCCEEDED"] },
     actor_id: { type: Schema.Types.ObjectId, required: true },
     occurred_at: { type: Date, required: true },
-    evidence_note: {
-      type: String,
-      required: true,
-      minlength: 10,
-      maxlength: 500,
-    },
+    evidence_note: { type: String, required: true, minlength: 10, maxlength: 500 },
     failure_reason: String,
     method: { type: String, enum: ["CASH", "TRANSFER"] },
     payout_evidence: refundSchemaEvidence(),
@@ -48,22 +35,8 @@ export const RefundAttemptSchema = new Schema<RefundAttempt>(
 // Khuôn lưu bằng chứng chi tiền: ghi chú, tài khoản chi, mã ngân hàng hoặc số phiếu chi.
 function refundSchemaEvidence() {
   return {
-    type: new Schema(
-      {
-        evidenceNote: String,
-        payoutAccountCode: String,
-        bankReference: String,
-        cashVoucherReference: String,
-      },
-      { _id: false, strict: "throw" },
-    ),
+    type: new Schema({ evidenceNote: String, payoutAccountCode: String, bankReference: String, cashVoucherReference: String }, { _id: false, strict: "throw" }),
   };
 }
-RefundAttemptSchema.index(
-  { operation_id: 1 },
-  { unique: true, name: "refund_attempts_operation_unique" },
-);
-RefundAttemptSchema.index(
-  { refund_id: 1, occurred_at: -1, _id: -1 },
-  { name: "refund_attempts_refund_occurred" },
-);
+RefundAttemptSchema.index({ operation_id: 1 }, { unique: true, name: "refund_attempts_operation_unique" });
+RefundAttemptSchema.index({ refund_id: 1, occurred_at: -1, _id: -1 }, { name: "refund_attempts_refund_occurred" });

@@ -19,13 +19,7 @@ export function PuzzlerPagination({
 }) {
   const count = Math.max(1, totalPages);
   const active = Math.min(Math.max(1, page), count);
-  const pages = [
-    ...new Set(
-      [1, active - 1, active, active + 1, count].filter(
-        (value) => value >= 1 && value <= count,
-      ),
-    ),
-  ].sort((a, b) => a - b);
+  const pages = [...new Set([1, active - 1, active, active + 1, count].filter((value) => value >= 1 && value <= count))].sort((a, b) => a - b);
   return (
     <nav className="puzzler-pagination" aria-label={label}>
       <button
@@ -39,9 +33,7 @@ export function PuzzlerPagination({
       <div className="puzzler-pages">
         {pages.map((value, index) => (
           <span key={value}>
-            {index > 0 && value - pages[index - 1] > 1 && (
-              <span aria-hidden="true">…</span>
-            )}
+            {index > 0 && value - pages[index - 1] > 1 && <span aria-hidden="true">…</span>}
             <button
               type="button"
               disabled={busy}
@@ -69,23 +61,11 @@ export function PuzzlerPagination({
 }
 
 // Vẽ thêm dòng trống cho đủ một trang, để bảng không co giãn khi ít dữ liệu hoặc đang tải.
-export function PuzzlerBlanks({
-  count,
-  columns,
-  loading = false,
-}: {
-  count: number;
-  columns: number;
-  loading?: boolean;
-}) {
+export function PuzzlerBlanks({ count, columns, loading = false }: { count: number; columns: number; loading?: boolean }) {
   const total = Math.max(0, count);
   if (loading) {
     return Array.from({ length: total }, (_, index) => (
-      <tr
-        className="puzzler-blank puzzler-skeleton"
-        key={`sk-${index}`}
-        aria-hidden="true"
-      >
+      <tr className="puzzler-blank puzzler-skeleton" key={`sk-${index}`} aria-hidden="true">
         {Array.from({ length: columns }, (_, col) => (
           <td key={col}>
             <span className="puzzler-skeleton-bar" />

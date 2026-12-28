@@ -22,32 +22,14 @@ const databaseName = "gym_management_test_us13_acceptance";
 const password = "MậtKhẩuUS-13-456";
 
 // Đúng 9 field của PublicPlanDto theo US-13-F02.
-const PUBLIC_FIELDS = [
-  "benefits",
-  "code",
-  "durationDays",
-  "id",
-  "kind",
-  "name",
-  "price",
-  "sessionsQuota",
-  "version",
-];
+const PUBLIC_FIELDS = ["benefits", "code", "durationDays", "id", "kind", "name", "price", "sessionsQuota", "version"];
 
-type AdminPlan = {
-  id: string;
-  code: string;
-  version: number;
-  price: string;
-  status: string;
-};
+type AdminPlan = { id: string; code: string; version: number; price: string; status: string };
 
 // Ngày mai theo giờ Việt Nam (YYYY-MM-DD) để ngày bắt đầu gói luôn hợp lệ.
 function tomorrowInVietnam(): string {
   const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(tomorrow);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(tomorrow);
 }
 
 describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ API quản trị thật", () => {
@@ -64,25 +46,13 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
     const role = await users.ensureRole(code, code);
     const passwordHash = await app.get(PasswordService).hash(password);
     const phone = `09130000${String(++phoneSeq).padStart(2, "0")}`;
-    await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `US13 ${code}`,
-      passwordHash,
-    });
-    const login = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `US13 ${code}`, passwordHash });
+    const login = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return login.body.accessToken as string;
   }
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -100,24 +70,15 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     // Khóa quản trị US-07 (lệnh ensure-indexes tạo sẵn trong môi trường thật): tạo hồ sơ hội viên US-09 cần khóa này.
-    await connection
-      .db!.collection<{ _id: string; revision: Long }>("security_state")
-      .insertOne({ _id: ACCOUNT_ADMINISTRATION, revision: Long.fromNumber(0) });
-    for (const role of ["ADMIN", "STAFF", "TRAINER", "MEMBER"] as RoleCode[])
-      tokens[role] = await loginAs(role);
+    await connection.db!.collection<{ _id: string; revision: Long }>("security_state").insertOne({ _id: ACCOUNT_ADMINISTRATION, revision: Long.fromNumber(0) });
+    for (const role of ["ADMIN", "STAFF", "TRAINER", "MEMBER"] as RoleCode[]) tokens[role] = await loginAs(role);
   }, 600000);
 
   beforeEach(async () => {
@@ -150,26 +111,18 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
   const server = () => app.getHttpServer();
   const auth = (role: RoleCode) => `Bearer ${tokens[role]}`;
   const listPlans = (query: Record<string, string> = {}, role?: RoleCode) => {
-    const call = request(server())
-      .get("/api/catalog/plans")
-      .query(query)
-      .set("Origin", origin);
+    const call = request(server()).get("/api/catalog/plans").query(query).set("Origin", origin);
     return role ? call.set("Authorization", auth(role)) : call;
   };
   const getPlan = (id: string, role?: RoleCode) => {
-    const call = request(server())
-      .get(`/api/catalog/plans/${id}`)
-      .set("Origin", origin);
+    const call = request(server()).get(`/api/catalog/plans/${id}`).set("Origin", origin);
     return role ? call.set("Authorization", auth(role)) : call;
   };
-  const codesOf = (body: { items: Array<{ code: string }> }) =>
-    body.items.map((item) => item.code);
+  const codesOf = (body: { items: Array<{ code: string }> }) => body.items.map((item) => item.code);
 
   // US-12: Admin tạo gói qua API thật (POST /api/admin/plans → 201 PlanDto).
   let codeSeq = 0;
-  async function adminCreate(
-    overrides: Record<string, unknown> = {},
-  ): Promise<AdminPlan> {
+  async function adminCreate(overrides: Record<string, unknown> = {}): Promise<AdminPlan> {
     const body = {
       code: `US13_${++codeSeq}`,
       name: `Gói ${codeSeq}`,
@@ -180,20 +133,12 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
       benefits: "Tập không giới hạn trong giờ mở cửa",
       ...overrides,
     };
-    const res = await request(server())
-      .post("/api/admin/plans")
-      .set("Origin", origin)
-      .set("Authorization", auth("ADMIN"))
-      .send(body)
-      .expect(201);
+    const res = await request(server()).post("/api/admin/plans").set("Origin", origin).set("Authorization", auth("ADMIN")).send(body).expect(201);
     return res.body as AdminPlan;
   }
 
   // US-12: Admin sửa gói qua API thật (PATCH /api/admin/plans/:id {version,...} → 200 {plan,changed}).
-  async function adminPatch(
-    plan: AdminPlan,
-    changes: Record<string, unknown>,
-  ): Promise<AdminPlan> {
+  async function adminPatch(plan: AdminPlan, changes: Record<string, unknown>): Promise<AdminPlan> {
     const res = await request(server())
       .patch(`/api/admin/plans/${plan.id}`)
       .set("Origin", origin)
@@ -211,32 +156,20 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
       .set("Authorization", auth("STAFF"))
       .set("Idempotency-Key", randomUUID())
       .send({ fullName: "Hội Viên US13", phone: "0987654321" });
-    if (res.status !== 201)
-      throw new Error(
-        `MEMBER_CREATE ${res.status} ${JSON.stringify(res.body)}`,
-      );
+    if (res.status !== 201) throw new Error(`MEMBER_CREATE ${res.status} ${JSON.stringify(res.body)}`);
     return res.body.id as string;
   }
 
   // US-14: preview bán gói (chỉ tính, không tạo sale).
   const salePreview = (body: Record<string, unknown>, role?: RoleCode) => {
-    const call = request(server())
-      .post("/api/service-sales/preview")
-      .set("Origin", origin)
-      .set("Idempotency-Key", randomUUID());
+    const call = request(server()).post("/api/service-sales/preview").set("Origin", origin).set("Idempotency-Key", randomUUID());
     return (role ? call.set("Authorization", auth(role)) : call).send(body);
   };
 
   // Đếm tài liệu ở các collection liên quan bán hàng/thanh toán (kiểm "không tạo sale/payment").
   async function saleDocuments(): Promise<number> {
     let total = 0;
-    for (const name of [
-      "service_sales",
-      "transactions",
-      "memberships",
-      "invoices",
-      "payments",
-    ])
+    for (const name of ["service_sales", "transactions", "memberships", "invoices", "payments"])
       total += await connection.db!.collection(name).countDocuments();
     return total;
   }
@@ -245,18 +178,15 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
   // TC01, TC02, TC04 – mọi vai trò đọc được dữ liệu đã công bố, chỉ ACTIVE, đúng 9 field
   // =====================================================================
   describe("TC01/TC02/TC04: mọi vai trò đọc danh mục public", () => {
-    it.each(["STAFF", "TRAINER", "ADMIN"] as RoleCode[])(
-      "US-13-TC01: %s có token xem danh sách và chi tiết gói ACTIVE được 200",
-      async (role) => {
-        const plan = await adminCreate({ name: "Gym 1 tháng" });
+    it.each(["STAFF", "TRAINER", "ADMIN"] as RoleCode[])("US-13-TC01: %s có token xem danh sách và chi tiết gói ACTIVE được 200", async (role) => {
+      const plan = await adminCreate({ name: "Gym 1 tháng" });
 
-        const list = await listPlans({}, role).expect(200);
-        const detail = await getPlan(plan.id, role).expect(200);
+      const list = await listPlans({}, role).expect(200);
+      const detail = await getPlan(plan.id, role).expect(200);
 
-        expect(codesOf(list.body)).toEqual([plan.code]);
-        expect(detail.body.id).toBe(plan.id);
-      },
-    );
+      expect(codesOf(list.body)).toEqual([plan.code]);
+      expect(detail.body.id).toBe(plan.id);
+    });
 
     it("US-13-TC02: Admin xem qua API public vẫn KHÔNG thấy gói INACTIVE (danh sách) – muốn xem phải dùng /api/admin/plans", async () => {
       const active = await adminCreate({ name: "Gym đang bán" });
@@ -279,23 +209,14 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
     });
 
     it("US-13-TC04: Admin gọi API public vẫn chỉ nhận đúng 9 field PublicPlanDto, không có status/createdAt/updatedAt", async () => {
-      const plan = await adminCreate({
-        kind: "PT",
-        sessionsQuota: 10,
-        price: "3000000",
-        name: "PT 10 buổi",
-      });
+      const plan = await adminCreate({ kind: "PT", sessionsQuota: 10, price: "3000000", name: "PT 10 buổi" });
 
       const detail = await getPlan(plan.id, "ADMIN").expect(200);
       const list = await listPlans({}, "ADMIN").expect(200);
 
       expect(Object.keys(detail.body).sort()).toEqual(PUBLIC_FIELDS);
       expect(Object.keys(list.body.items[0]).sort()).toEqual(PUBLIC_FIELDS);
-      expect(detail.body).toMatchObject({
-        price: "3000000",
-        sessionsQuota: 10,
-        kind: "PT",
-      });
+      expect(detail.body).toMatchObject({ price: "3000000", sessionsQuota: 10, kind: "PT" });
     });
   });
 
@@ -304,33 +225,13 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
   // =====================================================================
   describe("TC05: lọc trên dữ liệu tạo qua API quản trị", () => {
     it("US-13-TC05: lọc kind + khoảng giá + từ khóa chỉ trả gói ACTIVE khớp, không trả gói INACTIVE trùng điều kiện", async () => {
-      const match = await adminCreate({
-        kind: "PT",
-        sessionsQuota: 10,
-        price: "3000000",
-        name: "PT cơ bản",
-      });
-      await adminCreate({
-        kind: "PT",
-        sessionsQuota: 20,
-        price: "9000000",
-        name: "PT nâng cao",
-      });
+      const match = await adminCreate({ kind: "PT", sessionsQuota: 10, price: "3000000", name: "PT cơ bản" });
+      await adminCreate({ kind: "PT", sessionsQuota: 20, price: "9000000", name: "PT nâng cao" });
       await adminCreate({ kind: "GYM", price: "3000000", name: "Gym PT kèm" });
-      const stopped = await adminCreate({
-        kind: "PT",
-        sessionsQuota: 10,
-        price: "3000000",
-        name: "PT cơ bản cũ",
-      });
+      const stopped = await adminCreate({ kind: "PT", sessionsQuota: 10, price: "3000000", name: "PT cơ bản cũ" });
       await adminPatch(stopped, { status: "INACTIVE" });
 
-      const res = await listPlans({
-        kind: "PT",
-        minPrice: "1000000",
-        maxPrice: "5000000",
-        q: "cơ bản",
-      }).expect(200);
+      const res = await listPlans({ kind: "PT", minPrice: "1000000", maxPrice: "5000000", q: "cơ bản" }).expect(200);
 
       expect(codesOf(res.body)).toEqual([match.code]);
     });
@@ -376,9 +277,7 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
       const detail = await getPlan(plan.id).expect(200);
 
       expect(detail.body.version).toBe(resumed.version);
-      expect(codesOf((await listPlans().expect(200)).body)).toEqual([
-        plan.code,
-      ]);
+      expect(codesOf((await listPlans().expect(200)).body)).toEqual([plan.code]);
     });
 
     it("US-13-TC09: nhân viên bán theo planVersion cũ đã xem ở danh mục → backend US-14 trả 409 PLAN_CHANGED", async () => {
@@ -387,15 +286,7 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
       const seen = await getPlan(plan.id).expect(200);
       await adminPatch(plan, { price: "650000" });
 
-      const res = await salePreview(
-        {
-          memberId,
-          planId: plan.id,
-          planVersion: seen.body.version,
-          startDate: tomorrowInVietnam(),
-        },
-        "STAFF",
-      );
+      const res = await salePreview({ memberId, planId: plan.id, planVersion: seen.body.version, startDate: tomorrowInVietnam() }, "STAFF");
 
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe("PLAN_CHANGED");
@@ -407,15 +298,7 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
       await adminPatch(plan, { price: "650000" });
       const fresh = await getPlan(plan.id).expect(200);
 
-      const res = await salePreview(
-        {
-          memberId,
-          planId: plan.id,
-          planVersion: fresh.body.version,
-          startDate: tomorrowInVietnam(),
-        },
-        "STAFF",
-      ).expect(200);
+      const res = await salePreview({ memberId, planId: plan.id, planVersion: fresh.body.version, startDate: tomorrowInVietnam() }, "STAFF").expect(200);
 
       expect(res.body.planVersion).toBe(fresh.body.version);
       expect(res.body.amountDue).toBe("650000");
@@ -427,20 +310,10 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
       const seen = await getPlan(plan.id).expect(200);
       await adminPatch(plan, { status: "INACTIVE" });
 
-      const res = await salePreview(
-        {
-          memberId,
-          planId: plan.id,
-          planVersion: seen.body.version,
-          startDate: tomorrowInVietnam(),
-        },
-        "STAFF",
-      );
+      const res = await salePreview({ memberId, planId: plan.id, planVersion: seen.body.version, startDate: tomorrowInVietnam() }, "STAFF");
 
       expect(res.status).toBe(409);
-      expect(["PLAN_CHANGED", "PLAN_NOT_AVAILABLE"]).toContain(
-        res.body.error.code,
-      );
+      expect(["PLAN_CHANGED", "PLAN_NOT_AVAILABLE"]).toContain(res.body.error.code);
       expect(await saleDocuments()).toBe(0);
     });
   });
@@ -451,19 +324,10 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
   describe("TC10: xem danh mục không tạo sale/payment", () => {
     it("US-13-TC10: Guest gọi preview/tạo sale của nhân viên bị 401, không tạo dữ liệu bán", async () => {
       const plan = await adminCreate();
-      const body = {
-        memberId: "650000000000000000000001",
-        planId: plan.id,
-        planVersion: plan.version,
-        startDate: tomorrowInVietnam(),
-      };
+      const body = { memberId: "650000000000000000000001", planId: plan.id, planVersion: plan.version, startDate: tomorrowInVietnam() };
 
       const preview = await salePreview(body);
-      const create = await request(server())
-        .post("/api/service-sales")
-        .set("Origin", origin)
-        .set("Idempotency-Key", randomUUID())
-        .send(body);
+      const create = await request(server()).post("/api/service-sales").set("Origin", origin).set("Idempotency-Key", randomUUID()).send(body);
 
       expect(preview.status).toBe(401);
       expect(create.status).toBe(401);
@@ -472,12 +336,7 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
 
     it("US-13-TC10: Member có token gọi preview/tạo sale của nhân viên bị 403, không tạo dữ liệu bán", async () => {
       const plan = await adminCreate();
-      const body = {
-        memberId: "650000000000000000000001",
-        planId: plan.id,
-        planVersion: plan.version,
-        startDate: tomorrowInVietnam(),
-      };
+      const body = { memberId: "650000000000000000000001", planId: plan.id, planVersion: plan.version, startDate: tomorrowInVietnam() };
 
       const preview = await salePreview(body, "MEMBER");
       const create = await request(server())
@@ -500,9 +359,7 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
         await getPlan(plan.id).expect(200);
       }
 
-      expect((await getPlan(plan.id).expect(200)).body.version).toBe(
-        plan.version,
-      );
+      expect((await getPlan(plan.id).expect(200)).body.version).toBe(plan.version);
       expect(await saleDocuments()).toBe(0);
     });
   });
@@ -521,9 +378,7 @@ describe("US-13 bước 4: nghiệm thu danh mục public với dữ liệu từ
         expect(res.body.error.code).toBe("SERVICE_UNAVAILABLE");
         expect(res.body.requestId).toBeTruthy();
         expect(res.body.items).toBeUndefined();
-        expect(JSON.stringify(res.body)).not.toMatch(
-          /mongodb:|ECONNREFUSED|ServerSelection|MongoNetworkError/,
-        );
+        expect(JSON.stringify(res.body)).not.toMatch(/mongodb:|ECONNREFUSED|ServerSelection|MongoNetworkError/);
       }
     }, 120000);
   });

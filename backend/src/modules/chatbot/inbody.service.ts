@@ -43,34 +43,14 @@ const EXTRACT_SCHEMA = {
   },
 };
 
-const changed = () =>
-  new ApplicationError(
-    409,
-    "INBODY_CHANGED",
-    "Bản trích xuất đã đổi hoặc hết hạn. Vui lòng tải lại",
-  );
+const changed = () => new ApplicationError(409, "INBODY_CHANGED", "Bản trích xuất đã đổi hoặc hết hạn. Vui lòng tải lại");
 
 // Chọn các field được phép trả ra của một phiếu; xử lý quá hạn thì báo thất bại.
 function uploadView(upload: Upload) {
-  const {
-    hash: _hash,
-    requestId: _requestId,
-    consentVersion: _consentVersion,
-    leaseUntil,
-    usage: _usage,
-    ...view
-  } = upload;
+  const { hash: _hash, requestId: _requestId, consentVersion: _consentVersion, leaseUntil, usage: _usage, ...view } = upload;
   return upload.state === "PROCESSING" && leaseUntil.getTime() <= Date.now()
     ? { ...view, state: "FAILED", errorCode: "INBODY_PROCESSING_UNKNOWN" }
-    : {
-        ...view,
-        source: "INBODY",
-        fields:
-          view.fields &&
-          Object.fromEntries(
-            BODY_FIELDS.map((key) => [key, view.fields?.[key] ?? null]),
-          ),
-      };
+    : { ...view, source: "INBODY", fields: view.fields && Object.fromEntries(BODY_FIELDS.map((key) => [key, view.fields?.[key] ?? null])) };
 }
 
 @Injectable()
@@ -90,9 +70,7 @@ export class InBodyService implements OnModuleInit, OnModuleDestroy {
   // Khi backend khởi động: hẹn dọn dữ liệu hết hạn mỗi 5 phút.
   onModuleInit() {
     this.cleaning = setInterval(() => {
-      void this.cleanup().catch(() =>
-        this.logger.warn({ code: "INBODY_CLEANUP_FAILED" }),
-      );
+      void this.cleanup().catch(() => this.logger.warn({ code: "INBODY_CLEANUP_FAILED" }));
     }, 300_000);
     this.cleaning.unref();
   }
@@ -104,58 +82,23 @@ export class InBodyService implements OnModuleInit, OnModuleDestroy {
   // Xóa phiếu InBody hết hạn và đánh dấu các lượt chat xử lý quá hạn.
   private async cleanup() {
     const now = new Date();
+    await this.conversations.updateMany({ "uploads.expiresAt": { $lte: now } }, { $pull: { uploads: { expiresAt: { $lte: now } } } });
     await this.conversations.updateMany(
-      { "uploads.expiresAt": { $lte: now } },
-      { $pull: { uploads: { expiresAt: { $lte: now } } } },
+      { turns: { $elemMatch: { state: "PROCESSING", leaseUntil: { $lte: now } } } },
+      { $set: { "turns.$[expired].state": "UNKNOWN", "turns.$[expired].errorCode": "CHATBOT_LEASE_EXPIRED" } },
+      { arrayFilters: [{ "expired.state": "PROCESSING", "expired.leaseUntil": { $lte: now } }] },
     );
-    await this.conversations.updateMany(
-      {
-        turns: {
-          $elemMatch: { state: "PROCESSING", leaseUntil: { $lte: now } },
-        },
-      },
-      {
-        $set: {
-          "turns.$[expired].state": "UNKNOWN",
-          "turns.$[expired].errorCode": "CHATBOT_LEASE_EXPIRED",
-        },
-      },
-      {
-        arrayFilters: [
-          {
-            "expired.state": "PROCESSING",
-            "expired.leaseUntil": { $lte: now },
-          },
-        ],
-      },
-    );
-    await this.conversations.updateMany(
-      { "pending.leaseUntil": { $lte: now } },
-      { $unset: { pending: 1 } },
-    );
+    await this.conversations.updateMany({ "pending.leaseUntil": { $lte: now } }, { $unset: { pending: 1 } });
   }
 
   // Nhận phiếu InBody: chống tải trùng file, lưu trạng thái đang xử lý rồi đọc chỉ số.
-  async upload(
-    owner: ChatPrincipal,
-    dto: UploadInBodyDto,
-    file?: { buffer: Buffer; mimetype: string; size: number },
-  ) {
+  async upload(owner: ChatPrincipal, dto: UploadInBodyDto, file?: { buffer: Buffer; mimetype: string; size: number }) {
     const id = dto.conversationId;
-    const conversation = await this.conversations
-      .findOne({ _id: id, ...liveOwner(owner) })
-      .lean();
+    const conversation = await this.conversations.findOne({ _id: id, ...liveOwner(owner) }).lean();
     if (!conversation) throw missing();
-    if (!file)
-      throw new ApplicationError(
-        400,
-        "INBODY_FILE_REQUIRED",
-        "Vui lòng chọn một tệp InBody",
-      );
+    if (!file) throw new ApplicationError(400, "INBODY_FILE_REQUIRED", "Vui lòng chọn một tệp InBody");
     const hash = digest(file.buffer);
-    const existing = conversation.uploads.find(
-      (item) => item.requestId === dto.requestId,
-    );
+    const existing = conversation.uploads.find((item) => item.requestId === dto.requestId);
     if (existing) {
       if (existing.hash !== hash) throw changed();
       if (existing.expiresAt <= new Date()) throw missing();
@@ -163,18 +106,9 @@ export class InBodyService implements OnModuleInit, OnModuleDestroy {
     }
     if (conversation.uploadRequests.includes(dto.requestId)) throw missing();
     if (conversation.uploadRequests.length >= MAX_UPLOADS) {
-      throw new ApplicationError(
-        409,
-        "INBODY_HISTORY_FULL",
-        "Hội thoại đã đạt giới hạn tệp, hãy tạo hội thoại mới",
-      );
+      throw new ApplicationError(409, "INBODY_HISTORY_FULL", "Hội thoại đã đạt giới hạn tệp, hãy tạo hội thoại mới");
     }
-    if (this.processing >= 3)
-      throw new ApplicationError(
-        429,
-        "INBODY_BUSY",
-        "Máy chủ đang xử lý nhiều tệp InBody. Vui lòng thử lại sau",
-      );
+    if (this.processing >= 3) throw new ApplicationError(429, "INBODY_BUSY", "Máy chủ đang xử lý nhiều tệp InBody. Vui lòng thử lại sau");
     this.processing++;
     let queued = false;
     try {
@@ -192,9 +126,7 @@ export class InBodyService implements OnModuleInit, OnModuleDestroy {
         state: "PROCESSING",
         createdAt: now,
         consentVersion: dto.consentVersion,
-        expiresAt: new Date(
-          Math.min(now.getTime() + DAY, conversation.expiresAt.getTime()),
-        ),
+        expiresAt: new Date(Math.min(now.getTime() + DAY, conversation.expiresAt.getTime())),
         leaseUntil: new Date(now.getTime() + LEASE_MS),
       };
       const write = await this.conversations.updateOne(
@@ -205,43 +137,23 @@ export class InBodyService implements OnModuleInit, OnModuleDestroy {
           uploadRequests: { $ne: dto.requestId },
           ["uploadRequests." + (MAX_UPLOADS - 1)]: { $exists: false },
         },
-        {
-          $push: { uploads: upload, uploadRequests: dto.requestId },
-          $inc: { version: 1 },
-        },
+        { $push: { uploads: upload, uploadRequests: dto.requestId }, $inc: { version: 1 } },
       );
       if (!write.modifiedCount) {
-        const prior = await this.conversations
-          .findOne({
-            _id: id,
-            ...liveOwner(owner),
-            "uploads.requestId": dto.requestId,
-          })
-          .lean();
-        const duplicate = prior?.uploads.find(
-          (item) => item.requestId === dto.requestId,
-        );
-        if (duplicate?.hash === hash && duplicate.expiresAt > new Date())
-          return uploadView(duplicate);
+        const prior = await this.conversations.findOne({ _id: id, ...liveOwner(owner), "uploads.requestId": dto.requestId }).lean();
+        const duplicate = prior?.uploads.find((item) => item.requestId === dto.requestId);
+        if (duplicate?.hash === hash && duplicate.expiresAt > new Date()) return uploadView(duplicate);
         throw changed();
       }
       try {
         await this.limits.quota("upload", owner.ip, owner);
       } catch (error) {
-        await this.finish(owner, id, upload, {
-          state: "FAILED",
-          errorCode: (error as ApplicationError).code,
-        });
+        await this.finish(owner, id, upload, { state: "FAILED", errorCode: (error as ApplicationError).code });
         throw error;
       }
       queued = true;
       void this.extract(owner, id, upload, checked)
-        .catch(() =>
-          this.logger.warn({
-            code: "INBODY_FINALIZE_FAILED",
-            uploadId: upload.id,
-          }),
-        )
+        .catch(() => this.logger.warn({ code: "INBODY_FINALIZE_FAILED", uploadId: upload.id }))
         .finally(() => {
           this.processing--;
         });
@@ -261,29 +173,11 @@ export class InBodyService implements OnModuleInit, OnModuleDestroy {
     validateBody(input.fields, true);
     const { item } = await this.owned(owner, id);
     const now = new Date();
-    const fields = Object.fromEntries(
-      Object.entries(input.fields).filter(([, field]) => field != null),
-    );
+    const fields = Object.fromEntries(Object.entries(input.fields).filter(([, field]) => field != null));
     const updated = await this.conversations.updateOne(
+      { _id: item._id, ...liveOwner(owner), uploads: { $elemMatch: { id, version: input.version, state: "NEEDS_CONFIRMATION", expiresAt: { $gt: now } } } },
       {
-        _id: item._id,
-        ...liveOwner(owner),
-        uploads: {
-          $elemMatch: {
-            id,
-            version: input.version,
-            state: "NEEDS_CONFIRMATION",
-            expiresAt: { $gt: now },
-          },
-        },
-      },
-      {
-        $set: {
-          "uploads.$.state": "CONFIRMED",
-          "uploads.$.fields": fields,
-          "uploads.$.confirmedAt": now,
-          "uploads.$.expiresAt": item.expiresAt,
-        },
+        $set: { "uploads.$.state": "CONFIRMED", "uploads.$.fields": fields, "uploads.$.confirmedAt": now, "uploads.$.expiresAt": item.expiresAt },
         $unset: { "uploads.$.evidence": 1, "uploads.$.warnings": 1 },
         $inc: { version: 1, "uploads.$.version": 1 },
       },
@@ -297,92 +191,49 @@ export class InBodyService implements OnModuleInit, OnModuleDestroy {
     const { item } = await this.owned(owner, id);
     const activeTurn = item.turns.find((turn) => turn.id === item.pending?.id);
     const updated = await this.conversations.updateOne(
-      {
-        _id: item._id,
-        ...liveOwner(owner),
-        version: item.version,
-        "uploads.id": id,
-      },
-      {
-        $pull: { uploads: { id }, turns: { uploadId: id } },
-        $inc: { version: 1 },
-        ...(activeTurn?.uploadId === id ? { $unset: { pending: 1 } } : {}),
-      },
+      { _id: item._id, ...liveOwner(owner), version: item.version, "uploads.id": id },
+      { $pull: { uploads: { id }, turns: { uploadId: id } }, $inc: { version: 1 }, ...(activeTurn?.uploadId === id ? { $unset: { pending: 1 } } : {}) },
     );
     if (!updated.modifiedCount) throw changed();
   }
 
   // Tìm phiếu còn hạn của đúng chủ; không thấy thì báo lỗi 404.
   private async owned(owner: Owner, id: string) {
-    const item = await this.conversations
-      .findOne({
-        ...liveOwner(owner),
-        uploads: { $elemMatch: { id, expiresAt: { $gt: new Date() } } },
-      })
-      .lean();
+    const item = await this.conversations.findOne({ ...liveOwner(owner), uploads: { $elemMatch: { id, expiresAt: { $gt: new Date() } } } }).lean();
     const upload = item?.uploads.find((entry) => entry.id === id);
     if (!item || !upload) throw missing();
     return { item, upload };
   }
 
   // Điều kiện "phiếu này vẫn đang được xử lý"; để kết quả về muộn không ghi đè.
-  private fence(
-    owner: Owner,
-    id: string,
-    upload: Upload,
-  ): QueryFilter<Conversation> {
+  private fence(owner: Owner, id: string, upload: Upload): QueryFilter<Conversation> {
     const now = new Date();
     return {
       _id: id,
       ...liveOwner(owner),
-      uploads: {
-        $elemMatch: {
-          id: upload.id,
-          version: upload.version,
-          state: "PROCESSING",
-          leaseUntil: { $gt: now },
-          expiresAt: { $gt: now },
-        },
-      },
+      uploads: { $elemMatch: { id: upload.id, version: upload.version, state: "PROCESSING", leaseUntil: { $gt: now }, expiresAt: { $gt: now } } },
     };
   }
 
   // Đọc chỉ số từ file ở phía sau rồi chuyển phiếu sang chờ người dùng xác nhận.
-  private async extract(
-    owner: ChatPrincipal,
-    id: string,
-    upload: Upload,
-    checked: CheckedFile,
-  ) {
+  private async extract(owner: ChatPrincipal, id: string, upload: Upload, checked: CheckedFile) {
     const beforeCall = async () => {
       await owner.assertValid();
-      if (!(await this.conversations.exists(this.fence(owner, id, upload))))
-        throw missing();
+      if (!(await this.conversations.exists(this.fence(owner, id, upload)))) throw missing();
     };
     try {
       await beforeCall();
       const review = await this.readFields(checked, beforeCall);
       await beforeCall();
-      await this.finish(owner, id, upload, {
-        ...review,
-        state: "NEEDS_CONFIRMATION",
-      });
+      await this.finish(owner, id, upload, { ...review, state: "NEEDS_CONFIRMATION" });
     } catch (error) {
-      await this.finish(owner, id, upload, {
-        state: "FAILED",
-        errorCode:
-          error instanceof ApplicationError ? error.code : "INBODY_FAILED",
-      });
+      await this.finish(owner, id, upload, { state: "FAILED", errorCode: error instanceof ApplicationError ? error.code : "INBODY_FAILED" });
     }
   }
 
   // Read-only extraction for the upload workflow and the offline evaluation command.
   async readFields(checked: CheckedFile, beforeCall: () => Promise<void>) {
-    if (checked.localEvidence)
-      return {
-        ...normalizeEvidence(checked.localEvidence, checked.pages),
-        modelVersion: "pdf-text-rules-v1",
-      };
+    if (checked.localEvidence) return { ...normalizeEvidence(checked.localEvidence, checked.pages), modelVersion: "pdf-text-rules-v1" };
     const generation = await this.llm.generate({
       instruction: EXTRACT_INSTRUCTION,
       data: { pages: checked.pages },
@@ -390,24 +241,13 @@ export class InBodyService implements OnModuleInit, OnModuleDestroy {
       schema: EXTRACT_SCHEMA,
       beforeCall,
     });
-    const evidence = (generation.value as { evidence?: unknown } | null)
-      ?.evidence;
-    if (!Array.isArray(evidence))
-      throw new ProviderError("PROVIDER_OUTPUT_INVALID");
-    return {
-      ...normalizeEvidence(evidence, checked.pages),
-      modelVersion: generation.modelVersion,
-      usage: generation.usage,
-    };
+    const evidence = (generation.value as { evidence?: unknown } | null)?.evidence;
+    if (!Array.isArray(evidence)) throw new ProviderError("PROVIDER_OUTPUT_INVALID");
+    return { ...normalizeEvidence(evidence, checked.pages), modelVersion: generation.modelVersion, usage: generation.usage };
   }
 
   // Lưu kết quả đọc phiếu, chỉ khi phiếu vẫn đang được xử lý.
-  private async finish(
-    owner: Owner,
-    id: string,
-    upload: Upload,
-    updates: Partial<Upload>,
-  ) {
+  private async finish(owner: Owner, id: string, upload: Upload, updates: Partial<Upload>) {
     await this.conversations.updateOne(this.fence(owner, id, upload), {
       $set: Object.fromEntries(
         Object.entries(updates)

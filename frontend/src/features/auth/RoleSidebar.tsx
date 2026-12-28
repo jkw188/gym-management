@@ -15,10 +15,7 @@ import './workspaces.css';
 
 // Menu trái của Member và PT: danh sách phẳng, không icon, đúng thứ tự DESIGN.md mục 5
 // (giao diện sáng riêng, KHÔNG dùng khung tối của Admin/Staff).
-const MENUS: Record<
-  Exclude<RoleCode, OperationsRole>,
-  { to: string; label: string }[]
-> = {
+const MENUS: Record<Exclude<RoleCode, OperationsRole>, { to: string; label: string }[]> = {
   MEMBER: [
     // US-17: gói tập, lịch sử mua và chứng từ. US-18: tự đăng ký mua gói. US-27: lịch PT và giờ trống của PT.
     { to: "/member/memberships", label: "Gói tập của tôi" },
@@ -48,8 +45,7 @@ function AccountMenu({ home }: { home: string }) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
-  const onAccountPage =
-    pathname === home + "/profile" || pathname === home + "/security";
+  const onAccountPage = pathname === home + "/profile" || pathname === home + "/security";
 
   // Chuyển trang, bấm ra ngoài hoặc bấm Esc thì đóng menu.
   useEffect(() => {
@@ -99,13 +95,7 @@ function AccountMenu({ home }: { home: string }) {
 }
 
 // Cụm nút của hội viên trên thanh đầu trang, có số sản phẩm trong giỏ.
-function MemberLandingActions({
-  accountId,
-  loadCartCount = true,
-}: {
-  accountId: string;
-  loadCartCount?: boolean;
-}) {
+function MemberLandingActions({ accountId, loadCartCount = true }: { accountId: string; loadCartCount?: boolean }) {
   const { pathname } = useLocation();
   const [quantity, setQuantity] = useState(0);
   useEffect(() => {
@@ -114,11 +104,7 @@ function MemberLandingActions({
       if (typeof detail === "number") setQuantity(detail);
     }
     window.addEventListener(CART_UPDATED, updateCart);
-    if (
-      !loadCartCount ||
-      pathname === "/member/cart" ||
-      pathname === "/member/checkout"
-    ) {
+    if (!loadCartCount || pathname === "/member/cart" || pathname === "/member/checkout") {
       return () => window.removeEventListener(CART_UPDATED, updateCart);
     }
     let request: AbortController | undefined;
@@ -140,14 +126,8 @@ function MemberLandingActions({
       <NotificationBell iconSrc="/images/jikang-bell.webp" />
       <Link
         to="/member/cart"
-        aria-current={
-          pathname === "/member/cart" || pathname === "/member/checkout"
-            ? "page"
-            : undefined
-        }
-        aria-label={
-          quantity ? "Giỏ hàng, " + quantity + " sản phẩm" : "Giỏ hàng"
-        }
+        aria-current={pathname === "/member/cart" || pathname === "/member/checkout" ? "page" : undefined}
+        aria-label={quantity ? "Giỏ hàng, " + quantity + " sản phẩm" : "Giỏ hàng"}
       >
         <img src="/images/jikang-cart.webp" alt="" />
         {quantity > 0 && (
@@ -162,19 +142,12 @@ function MemberLandingActions({
 }
 
 // Khung trang công khai (đầu trang, menu), dùng cho khách và hội viên.
-function PublicLayout({
-  children,
-  member,
-}: {
-  children: ReactNode;
-  member?: AuthUser;
-}) {
+function PublicLayout({ children, member }: { children: ReactNode; member?: AuthUser }) {
   const { pathname, hash, key } = useLocation();
   const { status } = useAuth();
   const home = member ? "/member" : "/";
   const onHome = pathname === home || pathname === "/";
-  const isRecovery =
-    pathname === "/forgot-password" || pathname === "/reset-password";
+  const isRecovery = pathname === "/forgot-password" || pathname === "/reset-password";
   const shell = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLElement>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -182,15 +155,8 @@ function PublicLayout({
   useLayoutEffect(() => {
     const header = toolbar.current;
     if (!header || !onHome) return;
-    const update = () =>
-      shell.current?.style.setProperty(
-        "--jk-header-height",
-        header.offsetHeight + "px",
-      );
-    const observer =
-      typeof ResizeObserver === "function"
-        ? new ResizeObserver(update)
-        : undefined;
+    const update = () => shell.current?.style.setProperty("--jk-header-height", header.offsetHeight + "px");
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(update) : undefined;
     if (header.offsetHeight) update();
     observer?.observe(header);
     return () => observer?.disconnect();
@@ -207,58 +173,27 @@ function PublicLayout({
   useEffect(() => {
     if (!onHome || !hash) return;
     const frame = window.requestAnimationFrame(() => {
-      document
-        .getElementById(hash.slice(1))
-        ?.scrollIntoView?.({ block: "start" });
+      document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [onHome, hash, key, status]);
 
   return (
-    <div
-      className={
-        onHome
-          ? "jk-public jk-public--home"
-          : isRecovery
-            ? "jk-public jk-public--recovery"
-            : "jk-public"
-      }
-      ref={shell}
-    >
-      <header
-        className="site-header jk-public-header"
-        data-scrolled={scrolled}
-        ref={toolbar}
-      >
+    <div className={onHome ? "jk-public jk-public--home" : isRecovery ? "jk-public jk-public--recovery" : "jk-public"} ref={shell}>
+      <header className="site-header jk-public-header" data-scrolled={scrolled} ref={toolbar}>
         <div className="site-header-inner">
-          <Link
-            to={home}
-            className="jk-wordmark"
-            aria-label="JiKang – Trang chủ"
-          >
+          <Link to={home} className="jk-wordmark" aria-label="JiKang – Trang chủ">
             Ji<span>Kang</span>
           </Link>
           <nav aria-label="Điều hướng chính">
-            {[{ id: "home-top", label: "Trang chủ" }, ...landingSections].map(
-              ({ id, label }) => (
-                <Link
-                  key={id}
-                  to={home + "#" + id}
-                  aria-current={
-                    onHome && hash === "#" + id ? "location" : undefined
-                  }
-                >
-                  {label}
-                </Link>
-              ),
-            )}
+            {[{ id: "home-top", label: "Trang chủ" }, ...landingSections].map(({ id, label }) => (
+              <Link key={id} to={home + "#" + id} aria-current={onHome && hash === "#" + id ? "location" : undefined}>
+                {label}
+              </Link>
+            ))}
           </nav>
           {member ? (
-            <MemberLandingActions
-              key={member.id}
-              accountId={member.id}
-              loadCartCount={onHome}
-            />
+            <MemberLandingActions key={member.id} accountId={member.id} loadCartCount={onHome} />
           ) : (
             <Link to="/login" className="jk-button">
               Đăng nhập <span aria-hidden="true">↗</span>
@@ -323,17 +258,14 @@ const normalizePageName = (value: string) =>
     .replace(/đ/g, "d")
     .trim();
 
-const normalizePath = (pathname: string) =>
-  pathname.toLowerCase().replace(/\/+$/, "") || "/";
-const matchesPage = (pathname: string, to: string) =>
-  pathname === to || pathname.startsWith(`${to}/`);
+const normalizePath = (pathname: string) => pathname.toLowerCase().replace(/\/+$/, "") || "/";
+const matchesPage = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
 
 // Chọn khung trang phù hợp: đăng nhập, công khai, hội viên, PT hay Admin/Nhân viên.
 export function AppLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  if (!user && (pathname === "/login" || pathname === "/register"))
-    return <main className="jk-auth-page">{children}</main>;
+  if (!user && (pathname === "/login" || pathname === "/register")) return <main className="jk-auth-page">{children}</main>;
   if (!user) return <PublicLayout>{children}</PublicLayout>;
 
   const role = user.roleCode;
@@ -374,15 +306,7 @@ const workspaceLabels: Partial<Record<string, string>> = {
 };
 
 // Khung trang làm việc của PT và hội viên.
-function RoleWorkspace({
-  children,
-  user,
-  role,
-}: {
-  children: ReactNode;
-  user: AuthUser;
-  role: "TRAINER" | "MEMBER";
-}) {
+function RoleWorkspace({ children, user, role }: { children: ReactNode; user: AuthUser; role: "TRAINER" | "MEMBER" }) {
   const { pathname } = useLocation();
   const toolbar = useRef<HTMLElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
@@ -394,9 +318,7 @@ function RoleWorkspace({
     const nav = toolbar.current;
     const marker = indicator.current;
     if (!nav || !marker) return;
-    const active = nav.querySelector<HTMLAnchorElement>(
-      '[aria-current="page"]',
-    );
+    const active = nav.querySelector<HTMLAnchorElement>('[aria-current="page"]');
     if (!active) {
       marker.hidden = true;
       return;
@@ -406,21 +328,15 @@ function RoleWorkspace({
       const rect = active.getBoundingClientRect();
       const track = nav.getBoundingClientRect();
       marker.hidden = false;
-      marker.style.transform =
-        "translateX(" + (rect.left - track.left + nav.scrollLeft) + "px)";
+      marker.style.transform = "translateX(" + (rect.left - track.left + nav.scrollLeft) + "px)";
       marker.style.width = rect.width + "px";
     }
     place();
     const tabBounds = active.getBoundingClientRect();
     const trackBounds = nav.getBoundingClientRect();
-    if (tabBounds.left < trackBounds.left)
-      nav.scrollLeft += tabBounds.left - trackBounds.left;
-    else if (tabBounds.right > trackBounds.right)
-      nav.scrollLeft += tabBounds.right - trackBounds.right;
-    const observer =
-      typeof ResizeObserver === "function"
-        ? new ResizeObserver(place)
-        : undefined;
+    if (tabBounds.left < trackBounds.left) nav.scrollLeft += tabBounds.left - trackBounds.left;
+    else if (tabBounds.right > trackBounds.right) nav.scrollLeft += tabBounds.right - trackBounds.right;
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(place) : undefined;
     observer?.observe(nav);
     observer?.observe(active);
     return () => observer?.disconnect();
@@ -433,17 +349,8 @@ function RoleWorkspace({
           Ji<span>Kang</span>
         </Link>
         <div className="jk-workspace-controls">
-          <nav
-            className="jk-workspace-tabs"
-            aria-label="Menu chức năng"
-            ref={toolbar}
-          >
-            <span
-              ref={indicator}
-              className="jk-workspace-highlight"
-              aria-hidden="true"
-              hidden
-            />
+          <nav className="jk-workspace-tabs" aria-label="Menu chức năng" ref={toolbar}>
+            <span ref={indicator} className="jk-workspace-highlight" aria-hidden="true" hidden />
             {MENUS[role]
               .filter((item) => workspaceLabels[item.to])
               .map((item) => (
@@ -454,11 +361,7 @@ function RoleWorkspace({
           </nav>
           {/* Trang cửa hàng không tự tải giỏ (US-35-TC11); số trên giỏ cập nhật khi thêm hàng. */}
           {role === "MEMBER" ? (
-            <MemberLandingActions
-              key={user.id}
-              accountId={user.id}
-              loadCartCount={!matchesPage(pathname, "/shop")}
-            />
+            <MemberLandingActions key={user.id} accountId={user.id} loadCartCount={!matchesPage(pathname, "/shop")} />
           ) : (
             <div className="jk-member-quick">
               <AccountMenu home={home} />
@@ -468,24 +371,14 @@ function RoleWorkspace({
       </header>
       <main className="jk-workspace-main">
         {children}
-        {onProfile && (
-          <LogoutButton className="secondary jk-workspace-logout" />
-        )}
+        {onProfile && <LogoutButton className="secondary jk-workspace-logout" />}
       </main>
     </div>
   );
 }
 
 // Khung trang làm việc của Admin và Nhân viên, có menu theo vai trò.
-function OperationsLayout({
-  children,
-  user,
-  role,
-}: {
-  children: ReactNode;
-  user: AuthUser;
-  role: OperationsRole;
-}) {
+function OperationsLayout({ children, user, role }: { children: ReactNode; user: AuthUser; role: OperationsRole }) {
   const location = useLocation();
   const navigate = useNavigate();
   const home = rolePaths[role];
@@ -494,15 +387,10 @@ function OperationsLayout({
   const currentPath = normalizePath(location.pathname);
   const active =
     pages.find((item) => item.to === currentPath) ??
-    pages
-      .filter((item) => item.to !== home && matchesPage(currentPath, item.to))
-      .sort((first, second) => second.to.length - first.to.length)[0];
+    pages.filter((item) => item.to !== home && matchesPage(currentPath, item.to)).sort((first, second) => second.to.length - first.to.length)[0];
   const nameParts = user.fullName.trim().split(/\s+/);
   const initials =
-    (nameParts.length > 1
-      ? [nameParts[0], nameParts[nameParts.length - 1]]
-      : nameParts
-    )
+    (nameParts.length > 1 ? [nameParts[0], nameParts[nameParts.length - 1]] : nameParts)
       .map((part) => part.charAt(0))
       .join("")
       .toUpperCase() || "?";
@@ -518,9 +406,7 @@ function OperationsLayout({
   const matches = keyword
     ? pages
         .filter((item) => {
-          const label = normalizePageName(
-            `${item.label} ${item.keywords ?? ""}`,
-          );
+          const label = normalizePageName(`${item.label} ${item.keywords ?? ""}`);
           return terms.every((term) => label.includes(term));
         })
         .slice(0, 3)
@@ -545,12 +431,7 @@ function OperationsLayout({
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
-      if (
-        (!event.ctrlKey && !event.metaKey) ||
-        event.key.toLowerCase() !== "f" ||
-        document.querySelector("dialog[open]")
-      )
-        return;
+      if ((!event.ctrlKey && !event.metaKey) || event.key.toLowerCase() !== "f" || document.querySelector("dialog[open]")) return;
       event.preventDefault();
       search.current?.focus();
       search.current?.select();
@@ -588,11 +469,7 @@ function OperationsLayout({
       <nav key={currentPath} aria-label="Menu chức năng">
         <div className="gm-nav-primary">{pinned.map(navItem)}</div>
         {groups.map((group) => (
-          <details
-            className="gm-nav-group"
-            key={group.label}
-            open={group.items.some((item) => item.to === active?.to)}
-          >
+          <details className="gm-nav-group" key={group.label} open={group.items.some((item) => item.to === active?.to)}>
             <summary>
               {group.label}
               <Icon name="down" />
@@ -656,8 +533,7 @@ function OperationsLayout({
               }
             }}
             onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget))
-                setSearchOpen(false);
+              if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false);
             }}
           >
             <label className="gm-inline-search-field">
@@ -675,9 +551,7 @@ function OperationsLayout({
                   setSearchOpen(true);
                 }}
                 aria-expanded={searchOpen && Boolean(keyword)}
-                aria-controls={
-                  searchOpen && keyword ? "gm-inline-results" : undefined
-                }
+                aria-controls={searchOpen && keyword ? "gm-inline-results" : undefined}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") setSearchOpen(false);
                 }}
@@ -685,25 +559,15 @@ function OperationsLayout({
               <kbd>Ctrl F</kbd>
             </label>
             {searchOpen && keyword && (
-              <div
-                id="gm-inline-results"
-                className="gm-inline-results"
-                aria-label="Trang phù hợp"
-              >
+              <div id="gm-inline-results" className="gm-inline-results" aria-label="Trang phù hợp">
                 {matches.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setSearchOpen(false)}
-                  >
+                  <Link key={item.to} to={item.to} onClick={() => setSearchOpen(false)}>
                     <Icon name={item.icon} />
                     {item.label}
                     <Icon name="next" />
                   </Link>
                 ))}
-                {!matches.length && (
-                  <p role="status">Không tìm thấy trang phù hợp.</p>
-                )}
+                {!matches.length && <p role="status">Không tìm thấy trang phù hợp.</p>}
               </div>
             )}
           </form>
@@ -713,8 +577,7 @@ function OperationsLayout({
           className="gm-account"
           ref={accountMenu}
           onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget))
-              event.currentTarget.open = false;
+            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && event.currentTarget.open) {
@@ -723,9 +586,7 @@ function OperationsLayout({
             }
           }}
         >
-          <summary
-            aria-label={`Tài khoản ${user.fullName}, ${roleNames[role]}`}
-          >
+          <summary aria-label={`Tài khoản ${user.fullName}, ${roleNames[role]}`}>
             <span className="gm-avatar" data-role={role} aria-hidden="true">
               {initials}
             </span>
@@ -736,10 +597,7 @@ function OperationsLayout({
             <Icon name="down" />
           </summary>
           <div className="gm-account-actions">
-            <Link
-              to={account.to}
-              onClick={() => accountMenu.current?.removeAttribute("open")}
-            >
+            <Link to={account.to} onClick={() => accountMenu.current?.removeAttribute("open")}>
               <Icon name={account.icon} />
               {account.label}
             </Link>
@@ -747,11 +605,7 @@ function OperationsLayout({
           </div>
         </details>
       </header>
-      <main
-        className="gm-main"
-        ref={main}
-        data-module={currentPath !== home || undefined}
-      >
+      <main className="gm-main" ref={main} data-module={currentPath !== home || undefined}>
         {children}
       </main>
       <dialog
@@ -767,11 +621,7 @@ function OperationsLayout({
         <div className="gm-drawer-body">
           <div className="gm-dialog-head">
             {brand()}
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => drawer.current?.close()}
-            >
+            <button type="button" className="secondary" onClick={() => drawer.current?.close()}>
               <Icon name="close" label="Đóng menu" />
             </button>
           </div>

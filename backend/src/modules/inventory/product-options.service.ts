@@ -26,10 +26,7 @@ export class ProductOptionsService {
   list(query: ProductOptionsQueryDto) {
     return this.transactions.run(async (session) => {
       const filter: Record<string, unknown> = {};
-      if (query.q)
-        filter.$or = ["sku", "name"].map((field) => ({
-          [field]: literalStockQuery(query.q!),
-        }));
+      if (query.q) filter.$or = ["sku", "name"].map((field) => ({ [field]: literalStockQuery(query.q!) }));
       if (query.categoryId) filter.category_id = new ObjectId(query.categoryId);
       const [page] = await this.connection
         .db!.collection("products")
@@ -43,30 +40,10 @@ export class ProductOptionsService {
                 items: [
                   { $skip: (query.page - 1) * query.limit },
                   { $limit: query.limit },
+                  { $lookup: { from: "categories", localField: "category_id", foreignField: "_id", as: "categories" } },
+                  { $lookup: { from: "inventory", localField: "_id", foreignField: "product_id", as: "inventories" } },
                   {
-                    $lookup: {
-                      from: "categories",
-                      localField: "category_id",
-                      foreignField: "_id",
-                      as: "categories",
-                    },
-                  },
-                  {
-                    $lookup: {
-                      from: "inventory",
-                      localField: "_id",
-                      foreignField: "product_id",
-                      as: "inventories",
-                    },
-                  },
-                  {
-                    $project: {
-                      sku: 1,
-                      name: 1,
-                      status: 1,
-                      category: { $arrayElemAt: ["$categories", 0] },
-                      inventory: { $arrayElemAt: ["$inventories", 0] },
-                    },
+                    $project: { sku: 1, name: 1, status: 1, category: { $arrayElemAt: ["$categories", 0] }, inventory: { $arrayElemAt: ["$inventories", 0] } },
                   },
                 ],
               },
@@ -82,13 +59,8 @@ export class ProductOptionsService {
           sku: row.sku,
           name: row.name,
           status: row.status,
-          effectiveActive:
-            row.status === "ACTIVE" && row.category?.status === "ACTIVE",
-          inventoryState: !row.inventory
-            ? "MISSING"
-            : validBalance(row.inventory)
-              ? "VALID"
-              : "INCONSISTENT",
+          effectiveActive: row.status === "ACTIVE" && row.category?.status === "ACTIVE",
+          inventoryState: !row.inventory ? "MISSING" : validBalance(row.inventory) ? "VALID" : "INCONSISTENT",
         })),
         page: query.page,
         limit: query.limit,

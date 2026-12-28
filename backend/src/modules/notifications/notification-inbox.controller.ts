@@ -28,11 +28,7 @@ export class NotificationInboxController {
 
   // US-47-TC01, US-47-TC02: id sai định dạng → 400 INVALID_ID, không phải của mình → 404 (kiểm ở service).
   @Get(":id")
-  @ApiOkResponse({
-    type: NotificationDetailDto,
-    description:
-      "Recipient hiện hành đọc lịch sử; source tùy chọn là allowlist US-49.",
-  })
+  @ApiOkResponse({ type: NotificationDetailDto, description: "Recipient hiện hành đọc lịch sử; source tùy chọn là allowlist US-49." })
   detail(@CurrentUser() user: AuthPrincipal, @Param("id") id: string) {
     return this.inbox.getOwn(user.id, id);
   }
@@ -40,11 +36,7 @@ export class NotificationInboxController {
   // US-47-TC06: trả 200 (không phải 201) vì gọi lại không tạo gì mới, chỉ trả readAt lần đầu.
   @Post(":id/read")
   @HttpCode(200)
-  markRead(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") id: string,
-    @Body() _body: MarkReadDto,
-  ) {
+  markRead(@CurrentUser() user: AuthPrincipal, @Param("id") id: string, @Body() _body: MarkReadDto) {
     return this.inbox.markReadOwn(user.id, id);
   }
 }

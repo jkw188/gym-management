@@ -3,21 +3,11 @@
 import { useVnpayRedirect, VnpayRedirectStatus } from './useVnpayRedirect';
 
 // Nút chuyển sang trang VNPAY để trả một giao dịch.
-export function VnpayPayButton({
-  transactionId,
-  transactionVersion,
-}: {
-  transactionId: string;
-  transactionVersion: number;
-}) {
+export function VnpayPayButton({ transactionId, transactionVersion }: { transactionId: string; transactionVersion: number }) {
   const vnpay = useVnpayRedirect();
   return (
     <div className="vnpay-pay">
-      <button
-        type="button"
-        onClick={() => void vnpay.pay(transactionId, transactionVersion)}
-        disabled={vnpay.sending}
-      >
+      <button type="button" onClick={() => void vnpay.pay(transactionId, transactionVersion)} disabled={vnpay.sending}>
         Thanh toán qua VNPAY
       </button>
       <VnpayRedirectStatus vnpay={vnpay} />

@@ -33,10 +33,7 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
   const db = () => connection.db!;
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger" },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       FRONTEND_ORIGIN: origin,
@@ -50,17 +47,11 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
       SMTP_FROM: "",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     await ensureFinancialIntegrity(connection);
     await ensureMembersQueryIndexes(connection);
     hash = await app.get(PasswordService).hash(password);
@@ -71,13 +62,9 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
     // rather than the last instance returned by app.get after the integrated module graph grows.
     jest.spyOn(ServerClock.prototype, "now").mockReturnValue(now);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
-    for (const collection of await db().collections())
-      await collection.deleteMany({});
-    for (const code of ROLE_CODES)
-      await app.get(UsersRepository).ensureRole(code, code);
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
+    for (const collection of await db().collections()) await collection.deleteMany({});
+    for (const code of ROLE_CODES) await app.get(UsersRepository).ensureRole(code, code);
     token = await login("STAFF");
   });
   afterEach(() => jest.restoreAllMocks());
@@ -96,18 +83,10 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
       phone: `090${String(++sequence).padStart(7, "0")}`,
       passwordHash: hash,
     });
-    const response = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone: account.phone, password })
-      .expect(200);
+    const response = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone: account.phone, password }).expect(200);
     return response.body.accessToken as string;
   }
-  async function member(
-    name = "Nguyễn An",
-    phone = `+8491${String(++sequence).padStart(7, "0")}`,
-    linked = false,
-  ) {
+  async function member(name = "Nguyễn An", phone = `+8491${String(++sequence).padStart(7, "0")}`, linked = false) {
     const id = new ObjectId();
     await db()
       .collection("members")
@@ -129,15 +108,7 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
   }
   async function sale(
     owner: ObjectId,
-    options: {
-      kind?: "GYM" | "PT";
-      status?: string;
-      stored?: string;
-      start?: string;
-      end?: string;
-      membership?: boolean;
-      transactionOwner?: ObjectId;
-    } = {},
+    options: { kind?: "GYM" | "PT"; status?: string; stored?: string; start?: string; end?: string; membership?: boolean; transactionOwner?: ObjectId } = {},
   ) {
     const transaction = new ObjectId();
     const sale = new ObjectId();
@@ -183,9 +154,7 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
     return { transaction, sale, membership };
   }
   function get(path = "", query: object = {}, bearer: string | null = token) {
-    const call = request(app.getHttpServer())
-      .get(`/api/members${path}`)
-      .query(query);
+    const call = request(app.getHttpServer()).get(`/api/members${path}`).query(query);
     return bearer ? call.set("Authorization", `Bearer ${bearer}`) : call;
   }
 
@@ -204,17 +173,9 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
 
   it("TC02: code/name/literal regex punctuation, complete 0/+84 phone normalization", async () => {
     const id = await member("Nguyễn [An].*", "+84912345678");
-    for (const q of [
-      id.toHexString(),
-      "nguyễn",
-      "[An].*",
-      "0912345678",
-      "+84 912 345 678",
-    ]) {
+    for (const q of [id.toHexString(), "nguyễn", "[An].*", "0912345678", "+84 912 345 678"]) {
       const result = await get("", { q }).expect(200);
-      expect(result.body.items.map((item: { id: string }) => item.id)).toEqual([
-        id.toHexString(),
-      ]);
+      expect(result.body.items.map((item: { id: string }) => item.id)).toEqual([id.toHexString()]);
     }
     expect((await get("", { q: ".*" }).expect(200)).body.total).toBe(1); // ký tự thật trong tên
     expect((await get("", { q: "^.*$" }).expect(200)).body.total).toBe(0);
@@ -224,51 +185,27 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
 
   it("TC03: stable created_at/_id ordering, defaults, totals and bounded pages", async () => {
     const ids = [];
-    for (let index = 0; index < 25; index++)
-      ids.push((await member()).toHexString());
+    for (let index = 0; index < 25; index++) ids.push((await member()).toHexString());
     const first = (await get().expect(200)).body;
     const second = (await get("", { page: 2 }).expect(200)).body;
-    expect(first).toMatchObject({
-      page: 1,
-      limit: 20,
-      total: 25,
-      totalPages: 2,
-      asOf: now.toISOString(),
-      businessDate: today,
-    });
-    expect([...first.items, ...second.items].map((item) => item.id)).toEqual(
-      ids.sort().reverse(),
-    );
+    expect(first).toMatchObject({ page: 1, limit: 20, total: 25, totalPages: 2, asOf: now.toISOString(), businessDate: today });
+    expect([...first.items, ...second.items].map((item) => item.id)).toEqual(ids.sort().reverse());
     expect((await get("", { page: 3 }).expect(200)).body.items).toEqual([]);
   });
 
   it("TC04/10: empty members, unlinked member with no sales, invalid/missing IDs", async () => {
-    expect((await get().expect(200)).body).toMatchObject({
-      items: [],
-      total: 0,
-      totalPages: 0,
-    });
+    expect((await get().expect(200)).body).toMatchObject({ items: [], total: 0, totalPages: 0 });
     const id = await member();
     const detail = (await get(`/${id}`).expect(200)).body;
-    expect(detail).toMatchObject({
-      member: { id: id.toHexString(), version: 4 },
-      entitlementSummary: { GYM: ["NONE"], PT: ["NONE"] },
-    });
+    expect(detail).toMatchObject({ member: { id: id.toHexString(), version: 4 }, entitlementSummary: { GYM: ["NONE"], PT: ["NONE"] } });
     expect(detail.member.accountId).toBeUndefined();
     expect((await get().expect(200)).body.items[0].accountLinked).toBe(false);
     for (const suffix of ["", "/memberships", "/transactions"]) {
       await get(`/invalid${suffix}`).expect(400);
-      expect(
-        (await get(`/${new ObjectId()}${suffix}`).expect(404)).body.error.code,
-      ).toBe("MEMBER_NOT_FOUND");
+      expect((await get(`/${new ObjectId()}${suffix}`).expect(404)).body.error.code).toBe("MEMBER_NOT_FOUND");
     }
     for (const suffix of ["/memberships", "/transactions"]) {
-      expect((await get(`/${id}${suffix}`).expect(200)).body).toMatchObject({
-        items: [],
-        total: 0,
-        totalPages: 0,
-        businessDate: today,
-      });
+      expect((await get(`/${id}${suffix}`).expect(200)).body).toMatchObject({ items: [], total: 0, totalPages: 0, businessDate: today });
     }
   });
 
@@ -279,20 +216,12 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
     await sale(id, { start: "2026-11-10", end: "2026-12-09" });
     await sale(id, { start: "2026-10-01", end: "2026-11-08" });
     const detail = (await get(`/${id}`).expect(200)).body;
-    expect(detail.entitlementSummary).toEqual({
-      GYM: ["CURRENT", "SCHEDULED", "EXPIRED"],
-      PT: ["NONE"],
-    });
+    expect(detail.entitlementSummary).toEqual({ GYM: ["CURRENT", "SCHEDULED", "EXPIRED"], PT: ["NONE"] });
     const history = (await get(`/${id}/memberships`).expect(200)).body;
-    expect(
-      history.items.map((item: { timeState: string }) => item.timeState).sort(),
-    ).toEqual(["CURRENT", "CURRENT", "EXPIRED", "SCHEDULED"]);
+    expect(history.items.map((item: { timeState: string }) => item.timeState).sort()).toEqual(["CURRENT", "CURRENT", "EXPIRED", "SCHEDULED"]);
     expect(history.asOf).toBe(now.toISOString());
     expect(history.businessDate).toBe(today);
-    for (const membershipState of ["CURRENT", "SCHEDULED", "EXPIRED"])
-      expect((await get("", { membershipState }).expect(200)).body.total).toBe(
-        1,
-      );
+    for (const membershipState of ["CURRENT", "SCHEDULED", "EXPIRED"]) expect((await get("", { membershipState }).expect(200)).body.total).toBe(1);
   });
 
   it("TC07: unsettled, superseded and cancelled rows are history only; pending sale does not fabricate a membership", async () => {
@@ -302,24 +231,13 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
     await sale(id, { stored: "CANCELLED" });
     await sale(id, { status: "CANCELLED" });
     await sale(id, { status: "PENDING", membership: false });
-    expect((await get(`/${id}`).expect(200)).body.entitlementSummary).toEqual({
-      GYM: ["NONE"],
-      PT: ["NONE"],
-    });
+    expect((await get(`/${id}`).expect(200)).body.entitlementSummary).toEqual({ GYM: ["NONE"], PT: ["NONE"] });
     const history = (await get(`/${id}/memberships`).expect(200)).body;
     expect(history.total).toBe(4);
-    expect(
-      history.items.every(
-        (item: { timeState: string }) => item.timeState === "NONE",
-      ),
-    ).toBe(true);
+    expect(history.items.every((item: { timeState: string }) => item.timeState === "NONE")).toBe(true);
     expect((await get(`/${id}/transactions`).expect(200)).body.total).toBe(5);
-    expect(
-      (await get("", { membershipState: "NONE" }).expect(200)).body.total,
-    ).toBe(1);
-    expect(
-      (await get("", { membershipState: "CURRENT" }).expect(200)).body.total,
-    ).toBe(0);
+    expect((await get("", { membershipState: "NONE" }).expect(200)).body.total).toBe(1);
+    expect((await get("", { membershipState: "CURRENT" }).expect(200)).body.total).toBe(0);
   });
 
   it("TC08: kind scopes NONE and time filters while summary retains both kinds", async () => {
@@ -328,12 +246,7 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
     await sale(id);
     await sale(id, { kind: "PT", start: "2026-10-01", end: "2026-11-08" });
     await sale(empty);
-    const query = async (kind: string | undefined, membershipState: string) =>
-      (
-        await get("", { ...(kind ? { kind } : {}), membershipState }).expect(
-          200,
-        )
-      ).body;
+    const query = async (kind: string | undefined, membershipState: string) => (await get("", { ...(kind ? { kind } : {}), membershipState }).expect(200)).body;
     expect((await query("GYM", "CURRENT")).total).toBe(2);
     expect((await query("PT", "CURRENT")).total).toBe(0);
     expect((await query(undefined, "EXPIRED")).items[0]).toMatchObject({
@@ -341,9 +254,7 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
       accountLinked: true,
       entitlementSummary: { GYM: ["CURRENT"], PT: ["EXPIRED"] },
     });
-    expect(
-      (await query("PT", "NONE")).items.map((item: { id: string }) => item.id),
-    ).toEqual([empty.toHexString()]);
+    expect((await query("PT", "NONE")).items.map((item: { id: string }) => item.id)).toEqual([empty.toHexString()]);
     expect((await query(undefined, "NONE")).total).toBe(0);
     expect((await query("GYM", "EXPIRED")).total).toBe(0);
   });
@@ -360,42 +271,13 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
     await db()
       .collection("payments")
       .insertMany([
-        {
-          _id: payment,
-          transaction_id: first.transaction,
-          status: "SUCCEEDED",
-          reference: "p1",
-          secret: "hidden",
-        },
-        {
-          _id: new ObjectId(),
-          transaction_id: first.transaction,
-          status: "FAILED",
-          reference: "p2",
-        },
-        {
-          _id: new ObjectId(),
-          transaction_id: pending.transaction,
-          status: "SUCCEEDED",
-          reference: "unreconciled",
-        },
-        {
-          _id: new ObjectId(),
-          transaction_id: foreign.transaction,
-          status: "SUCCEEDED",
-          reference: "foreign",
-        },
+        { _id: payment, transaction_id: first.transaction, status: "SUCCEEDED", reference: "p1", secret: "hidden" },
+        { _id: new ObjectId(), transaction_id: first.transaction, status: "FAILED", reference: "p2" },
+        { _id: new ObjectId(), transaction_id: pending.transaction, status: "SUCCEEDED", reference: "unreconciled" },
+        { _id: new ObjectId(), transaction_id: foreign.transaction, status: "SUCCEEDED", reference: "foreign" },
       ]);
-    await db()
-      .collection("invoices")
-      .insertOne({
-        _id: invoice,
-        transaction_id: first.transaction,
-        invoice_no: "INV1",
-        buyer_snapshot: "hidden",
-      });
-    const history = (await get(`/${a}/memberships`, { limit: 1 }).expect(200))
-      .body;
+    await db().collection("invoices").insertOne({ _id: invoice, transaction_id: first.transaction, invoice_no: "INV1", buyer_snapshot: "hidden" });
+    const history = (await get(`/${a}/memberships`, { limit: 1 }).expect(200)).body;
     expect(history.total).toBe(1);
     expect(history.items[0]).toMatchObject({
       membershipId: first.membership.toHexString(),
@@ -405,39 +287,15 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
       sessionsQuota: 12,
       sessionsUsed: 2,
     });
-    const transactions = (
-      await get(`/${a}/transactions`, { limit: 1 }).expect(200)
-    ).body;
-    const next = (
-      await get(`/${a}/transactions`, { limit: 1, page: 2 }).expect(200)
-    ).body;
+    const transactions = (await get(`/${a}/transactions`, { limit: 1 }).expect(200)).body;
+    const next = (await get(`/${a}/transactions`, { limit: 1, page: 2 }).expect(200)).body;
     expect(transactions).toMatchObject({ total: 2, totalPages: 2 });
-    expect(transactions.items[0]).toMatchObject({
-      id: pending.transaction.toHexString(),
-      amountDue: "500000",
-    });
+    expect(transactions.items[0]).toMatchObject({ id: pending.transaction.toHexString(), amountDue: "500000" });
     expect(transactions.items[0].paymentId).toBeUndefined();
     expect(transactions.items[0].invoiceId).toBeUndefined();
-    expect(next.items[0]).toMatchObject({
-      id: first.transaction.toHexString(),
-      paymentId: payment.toHexString(),
-      invoiceId: invoice.toHexString(),
-    });
-    const outputs = JSON.stringify([
-      history,
-      transactions,
-      next,
-      (await get(`/${a}`).expect(200)).body,
-    ]);
-    for (const secret of [
-      "password_hash",
-      "auth_version",
-      "request_key",
-      "guard_revision",
-      "buyer_snapshot",
-      "secret",
-      foreign.transaction.toHexString(),
-    ])
+    expect(next.items[0]).toMatchObject({ id: first.transaction.toHexString(), paymentId: payment.toHexString(), invoiceId: invoice.toHexString() });
+    const outputs = JSON.stringify([history, transactions, next, (await get(`/${a}`).expect(200)).body]);
+    for (const secret of ["password_hash", "auth_version", "request_key", "guard_revision", "buyer_snapshot", "secret", foreign.transaction.toHexString()])
       expect(outputs).not.toContain(secret);
   });
 
@@ -446,35 +304,18 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
     const pending = await sale(id, { status: "PENDING" });
     const snapshot = async () =>
       Promise.all(
-        [
-          "members",
-          "service_sales",
-          "memberships",
-          "transactions",
-          "payments",
-          "invoices",
-        ].map((name) =>
+        ["members", "service_sales", "memberships", "transactions", "payments", "invoices"].map((name) =>
           db().collection(name).find().sort({ _id: 1 }).toArray(),
         ),
       );
     const before = await snapshot();
-    expect(
-      (await get(`/${id}`).expect(200)).body.entitlementSummary.GYM,
-    ).toEqual(["NONE"]);
-    for (const path of [
-      "",
-      `/${id}`,
-      `/${id}/memberships`,
-      `/${id}/transactions`,
-    ])
-      await get(path).expect(200);
+    expect((await get(`/${id}`).expect(200)).body.entitlementSummary.GYM).toEqual(["NONE"]);
+    for (const path of ["", `/${id}`, `/${id}/memberships`, `/${id}/transactions`]) await get(path).expect(200);
     expect(await snapshot()).toEqual(before);
     await db()
       .collection("transactions")
       .updateOne({ _id: pending.transaction }, { $set: { status: "SETTLED" } });
-    jest
-      .spyOn(ServerClock.prototype, "now")
-      .mockReturnValue(new Date("2026-11-08T18:01:00Z"));
+    jest.spyOn(ServerClock.prototype, "now").mockReturnValue(new Date("2026-11-08T18:01:00Z"));
     const settled = (await get(`/${id}`).expect(200)).body;
     expect(settled.entitlementSummary.GYM).toEqual(["CURRENT"]);
     expect(settled.asOf).toBe("2026-11-08T18:01:00.000Z");
@@ -497,14 +338,7 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
       });
     const response = (await get(`/${id}/transactions`).expect(200)).body;
     expect(response.items).toEqual([
-      {
-        id: transaction.toHexString(),
-        kind: "RETAIL",
-        code: "POS-01",
-        status: "SETTLED",
-        amountDue: "500000",
-        createdAt: now.toISOString(),
-      },
+      { id: transaction.toHexString(), kind: "RETAIL", code: "POS-01", status: "SETTLED", amountDue: "500000", createdAt: now.toISOString() },
     ]);
   });
 
@@ -523,14 +357,8 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
       .sort({ created_at: -1, _id: -1 })
       .hint("transactions_member_created_desc")
       .explain("queryPlanner");
-    expect(JSON.stringify(explain)).toContain(
-      "transactions_member_created_desc",
-    );
-    expect(
-      (await db().collection("service_sales").indexes()).some(
-        (index) => index.name === "service_sales_member_transaction",
-      ),
-    ).toBe(true);
+    expect(JSON.stringify(explain)).toContain("transactions_member_created_desc");
+    expect((await db().collection("service_sales").indexes()).some((index) => index.name === "service_sales_member_transaction")).toBe(true);
     // Chạy lại chỉ tạo index, không đổi dữ liệu tài chính.
     await ensureMembersQueryIndexes(connection);
   });
@@ -553,23 +381,13 @@ describe("US-11 / UC-17: lookup with real MongoDB joins, indexes and JWT", () =>
       { limit: "" },
     ])
       await get("", query).expect(400);
-    for (const suffix of ["", "/memberships", "/transactions"])
-      await get(`/${id}${suffix}`, { unknown: "x" }).expect(400);
+    for (const suffix of ["", "/memberships", "/transactions"]) await get(`/${id}${suffix}`, { unknown: "x" }).expect(400);
     const failure = new Error("mongodb://private-host password_hash");
     failure.name = "MongoNetworkError";
-    jest
-      .spyOn(app.get(MembersQueryRepository), "list")
-      .mockRejectedValueOnce(failure);
+    jest.spyOn(app.get(MembersQueryRepository), "list").mockRejectedValueOnce(failure);
     const response = await get().expect(503);
-    expect(response.body).toMatchObject({
-      error: { code: "DATABASE_UNAVAILABLE" },
-      requestId: expect.any(String),
-    });
-    expect(JSON.stringify(response.body)).not.toMatch(
-      /private-host|password_hash/,
-    );
-    expect(
-      JSON.stringify((console.error as jest.Mock).mock.calls),
-    ).not.toContain("private-host");
+    expect(response.body).toMatchObject({ error: { code: "DATABASE_UNAVAILABLE" }, requestId: expect.any(String) });
+    expect(JSON.stringify(response.body)).not.toMatch(/private-host|password_hash/);
+    expect(JSON.stringify((console.error as jest.Mock).mock.calls)).not.toContain("private-host");
   });
 });

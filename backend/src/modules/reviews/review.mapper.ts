@@ -10,11 +10,7 @@ export function toTrainerReviewView(row: TrainerReviewRow): TrainerReviewView {
     rating: row.rating,
     comment: row.comment,
     createdAt: row.created_at.toISOString(),
-    booking: {
-      id: row.booking._id.toHexString(),
-      startAt: row.booking.start_at.toISOString(),
-      endAt: row.booking.end_at.toISOString(),
-    },
+    booking: { id: row.booking._id.toHexString(), startAt: row.booking.start_at.toISOString(), endAt: row.booking.end_at.toISOString() },
     // Review cũ có thể thiếu snapshot → chuỗi rỗng; không tra lại bảng members (US-31-F03).
     memberDisplayName: row.member_display_name_snapshot ?? "",
   };

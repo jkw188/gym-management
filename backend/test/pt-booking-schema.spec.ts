@@ -33,8 +33,7 @@ function validBooking(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const errorPaths = (doc: mongoose.Document) =>
-  Object.keys(doc.validateSync()?.errors ?? {});
+const errorPaths = (doc: mongoose.Document) => Object.keys(doc.validateSync()?.errors ?? {});
 
 describe("US-28 bước 2: cấu trúc pt_bookings bổ sung", () => {
   it("US-28-G03: booking đầy đủ field bổ sung → hợp lệ", () => {
@@ -42,9 +41,7 @@ describe("US-28 bước 2: cấu trúc pt_bookings bổ sung", () => {
   });
 
   it("US-28-G03: thiếu member_id → lỗi ở member_id", () => {
-    expect(
-      errorPaths(new Booking(validBooking({ member_id: undefined }))),
-    ).toContain("member_id");
+    expect(errorPaths(new Booking(validBooking({ member_id: undefined })))).toContain("member_id");
   });
 
   it("US-28-G03: member_id là bất biến (immutable): đổi sau khi tạo thì giá trị cũ được giữ", () => {
@@ -57,35 +54,14 @@ describe("US-28 bước 2: cấu trúc pt_bookings bổ sung", () => {
   });
 
   it("US-28-G03: thiếu version → lỗi ở version; version âm hoặc số lẻ → lỗi", () => {
-    expect(
-      errorPaths(new Booking(validBooking({ version: undefined }))),
-    ).toContain("version");
-    expect(errorPaths(new Booking(validBooking({ version: -1 })))).toContain(
-      "version",
-    );
-    expect(errorPaths(new Booking(validBooking({ version: 1.5 })))).toContain(
-      "version",
-    );
+    expect(errorPaths(new Booking(validBooking({ version: undefined })))).toContain("version");
+    expect(errorPaths(new Booking(validBooking({ version: -1 })))).toContain("version");
+    expect(errorPaths(new Booking(validBooking({ version: 1.5 })))).toContain("version");
   });
 
   it("US-28-G03: snapshot tên PT và địa điểm dài 120 ký tự → hợp lệ; 121 ký tự → lỗi", () => {
-    expect(
-      new Booking(
-        validBooking({
-          trainer_name_snapshot: "a".repeat(120),
-          location_snapshot: "b".repeat(120),
-        }),
-      ).validateSync(),
-    ).toBeUndefined();
-    expect(
-      errorPaths(
-        new Booking(validBooking({ trainer_name_snapshot: "a".repeat(121) })),
-      ),
-    ).toContain("trainer_name_snapshot");
-    expect(
-      errorPaths(
-        new Booking(validBooking({ location_snapshot: "b".repeat(121) })),
-      ),
-    ).toContain("location_snapshot");
+    expect(new Booking(validBooking({ trainer_name_snapshot: "a".repeat(120), location_snapshot: "b".repeat(120) })).validateSync()).toBeUndefined();
+    expect(errorPaths(new Booking(validBooking({ trainer_name_snapshot: "a".repeat(121) })))).toContain("trainer_name_snapshot");
+    expect(errorPaths(new Booking(validBooking({ location_snapshot: "b".repeat(121) })))).toContain("location_snapshot");
   });
 });

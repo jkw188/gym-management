@@ -15,9 +15,7 @@ interface SocketData {
 }
 
 @WebSocketGateway({ namespace: "/notifications" })
-export class NotificationsGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
-{
+export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   // EN-03-F06: gateway tự quản lý các socket đã xác thực theo account; không dùng room do client xin join.
   private readonly socketsByAccount = new Map<string, Set<Socket>>();
 
@@ -39,20 +37,11 @@ export class NotificationsGateway
   // Kiểm tra người mở socket: đúng trang web và có access token hợp lệ.
   private async authenticateHandshake(socket: Socket): Promise<void> {
     // Origin phải đúng FRONTEND_ORIGIN như HTTP.
-    if (
-      socket.handshake.headers.origin !==
-      this.config.getOrThrow<string>("frontendOrigin")
-    )
-      throw new Error("INVALID_ORIGIN");
+    if (socket.handshake.headers.origin !== this.config.getOrThrow<string>("frontendOrigin")) throw new Error("INVALID_ORIGIN");
     // Chỉ đọc token từ auth.accessToken, không đọc query URL. accountId client tự khai bị bỏ qua (EN-03-TC11).
     const accessToken: unknown = socket.handshake.auth?.accessToken;
-    const principal =
-      await this.notifications.authenticateRecipient(accessToken);
-    const data: SocketData = {
-      accountId: principal.id,
-      accessToken: accessToken as string,
-      roleCode: principal.roleCode,
-    };
+    const principal = await this.notifications.authenticateRecipient(accessToken);
+    const data: SocketData = { accountId: principal.id, accessToken: accessToken as string, roleCode: principal.roleCode };
     socket.data = data;
   }
 
@@ -78,8 +67,7 @@ export class NotificationsGateway
       const sockets = [...(this.socketsByAccount.get(accountId) ?? [])];
       for (const socket of sockets) {
         const principal = await this.recheck(socket);
-        if (principal)
-          socket.emit("notification.created", message.notification);
+        if (principal) socket.emit("notification.created", message.notification);
       }
     }
   }
@@ -87,16 +75,10 @@ export class NotificationsGateway
   // EN-03-TC13: client ack {notificationId}; giá trị trả về là phản hồi cho callback ack của Socket.IO.
   // Guard HTTP không chạy cho socket, nên gateway tự kiểm lại phiên ngay dưới đây.
   @SubscribeMessage("notification.ack")
-  async handleAck(
-    @ConnectedSocket() socket: Socket,
-    @MessageBody() body: unknown,
-  ): Promise<AckResult> {
+  async handleAck(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<AckResult> {
     const principal = await this.recheck(socket);
     if (!principal) return { ok: false, error: { code: "UNAUTHORIZED" } };
-    const notificationId =
-      typeof body === "object" && body !== null
-        ? (body as { notificationId?: unknown }).notificationId
-        : undefined;
+    const notificationId = typeof body === "object" && body !== null ? (body as { notificationId?: unknown }).notificationId : undefined;
     return this.notifications.acknowledge(principal.id, notificationId);
   }
 
@@ -105,14 +87,8 @@ export class NotificationsGateway
   private async recheck(socket: Socket): Promise<AuthPrincipal | null> {
     const data = socket.data as SocketData;
     try {
-      const principal = await this.notifications.authenticateRecipient(
-        data.accessToken,
-      );
-      if (
-        principal.id === data.accountId &&
-        principal.roleCode === data.roleCode
-      )
-        return principal;
+      const principal = await this.notifications.authenticateRecipient(data.accessToken);
+      if (principal.id === data.accountId && principal.roleCode === data.roleCode) return principal;
     } catch {
       // Gộp mọi lỗi vào nhánh ngắt kết nối bên dưới.
     }

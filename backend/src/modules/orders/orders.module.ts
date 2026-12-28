@@ -53,13 +53,7 @@ import { PaymentAttemptsDataModule } from '../payments/payment-attempts-data.mod
       { name: "Invoice", schema: InvoiceSchema },
     ]),
   ],
-  controllers: [
-    OrdersController,
-    OrderCancellationController,
-    MeOrdersController,
-    PosController,
-    WebsiteOrderController,
-  ],
+  controllers: [OrdersController, OrderCancellationController, MeOrdersController, PosController, WebsiteOrderController],
   providers: [
     OrdersRepository,
     OrdersService,

@@ -27,11 +27,7 @@ import { RetailQuoteService } from "../src/modules/orders/retail-quote.service";
 import { ACCESS_POLICY } from "../src/modules/users/access.policy";
 
 const origin = "http://localhost:5173";
-type IndexInfo = {
-  key: Record<string, unknown>;
-  unique?: boolean;
-  expireAfterSeconds?: number;
-};
+type IndexInfo = { key: Record<string, unknown>; unique?: boolean; expireAfterSeconds?: number };
 
 describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", () => {
   let mongo: MongoMemoryReplSet;
@@ -42,10 +38,7 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
   const db = () => connection.db!;
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger" },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       MONGODB_URI: mongo.getUri(),
@@ -62,29 +55,17 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
       SMTP_FROM: "",
     });
     const { AppModule } = await import("../src/app.module");
-    const module = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = module.createNestApplication({ logger: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     await ensureOrdersIntegrity(connection);
   }, 600000);
 
   beforeEach(async () => {
-    for (const name of [
-      "members",
-      "orders",
-      "order_items",
-      "order_events",
-      "transactions",
-      "inventory",
-      "stock_movements",
-    ]) {
+    for (const name of ["members", "orders", "order_items", "order_events", "transactions", "inventory", "stock_movements"]) {
       await db().collection(name).deleteMany({});
     }
   });
@@ -97,19 +78,14 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
 
   // Tìm model Mongoose theo tên collection để không phụ thuộc tên export của schema.
   function modelOf(collection: string): mongoose.Model<any> {
-    const model = Object.values(connection.models).find(
-      (m) => m.collection.collectionName === collection,
-    );
+    const model = Object.values(connection.models).find((m) => m.collection.collectionName === collection);
     if (!model) throw new Error(`Không có model cho collection ${collection}`);
     return model;
   }
 
-  const errorPaths = (doc: mongoose.Document) =>
-    Object.keys(doc.validateSync()?.errors ?? {});
-  const indexesOf = async (collection: string) =>
-    (await db().collection(collection).indexes()) as IndexInfo[];
-  const findIndex = (list: IndexInfo[], key: Record<string, unknown>) =>
-    list.find((index) => JSON.stringify(index.key) === JSON.stringify(key));
+  const errorPaths = (doc: mongoose.Document) => Object.keys(doc.validateSync()?.errors ?? {});
+  const indexesOf = async (collection: string) => (await db().collection(collection).indexes()) as IndexInfo[];
+  const findIndex = (list: IndexInfo[], key: Record<string, unknown>) => list.find((index) => JSON.stringify(index.key) === JSON.stringify(key));
 
   // Một đơn WEBSITE hợp lệ theo bảng "orders gốc" + "orders bổ sung" của spec.
   // code luôn là ORD-<_id> của chính đơn (kể cả khi test truyền _id riêng), vì preflight kiểm code khớp _id.
@@ -160,23 +136,14 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
       roleId: String(role.id),
       fullName: "US41 member",
       phone: `094100${String(++sequence).padStart(4, "0")}`,
-      passwordHash: await app
-        .get(PasswordService)
-        .hash("US41 fixture password 123"),
+      passwordHash: await app.get(PasswordService).hash("US41 fixture password 123"),
     });
     return new ObjectId(String(account._id));
   }
 
   // Ghi thẳng dữ liệu đã commit (fixture) để kiểm migration: transaction + order + item + inventory.
   // Đơn RELEASED là đơn đã hủy chưa thu: order CANCELLED, transaction CANCELLED (bảng trạng thái mục 2 của spec).
-  async function persistedOrder(
-    options: {
-      released?: boolean;
-      quantity?: number;
-      reserved?: number;
-      withTransaction?: boolean;
-    } = {},
-  ) {
+  async function persistedOrder(options: { released?: boolean; quantity?: number; reserved?: number; withTransaction?: boolean } = {}) {
     const orderId = new ObjectId(),
       transactionId = new ObjectId(),
       productId = new ObjectId(),
@@ -207,9 +174,7 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
           kind: "RETAIL",
           status: options.released ? "CANCELLED" : "PENDING",
           amount_due: Decimal128.fromString(String(25000 * quantity)),
-          request_key: createHash("sha256")
-            .update(String(transactionId))
-            .digest("hex"),
+          request_key: createHash("sha256").update(String(transactionId)).digest("hex"),
           created_at: created,
           guard_revision: Long.ZERO,
           version: 0,
@@ -228,13 +193,7 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
     await db()
       .collection("orders")
       .insertOne({
-        ...websiteOrder({
-          _id: orderId,
-          transaction_id: transactionId,
-          member_id: memberId,
-          created_by: accountId,
-          ...cancelled,
-        }),
+        ...websiteOrder({ _id: orderId, transaction_id: transactionId, member_id: memberId, created_by: accountId, ...cancelled }),
         id: orderId,
         version: new Int32(0),
         guard_revision: Long.ZERO,
@@ -267,28 +226,15 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
 
   async function snapshot() {
     const rows: Record<string, unknown> = {};
-    for (const name of [
-      "orders",
-      "order_items",
-      "transactions",
-      "inventory",
-      "stock_movements",
-    ])
-      rows[name] = await db()
-        .collection(name)
-        .find()
-        .sort({ _id: 1 })
-        .toArray();
+    for (const name of ["orders", "order_items", "transactions", "inventory", "stock_movements"])
+      rows[name] = await db().collection(name).find().sort({ _id: 1 }).toArray();
     return rows;
   }
 
   describe("Order Module, operation và quyền", () => {
     it("US-41-TC01: OrdersModule cung cấp RetailQuoteService và RetailOrderFactory có hàm createWebsite", () => {
       expect(app.get(RetailQuoteService)).toBeDefined();
-      const factory = app.get(RetailOrderFactory) as unknown as Record<
-        string,
-        unknown
-      >;
+      const factory = app.get(RetailOrderFactory) as unknown as Record<string, unknown>;
       expect(typeof factory.createWebsite).toBe("function");
     });
 
@@ -298,10 +244,7 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
     });
 
     it("US-41-TC02: quyền orders.createOwn chỉ cấp cho MEMBER (Staff/Admin/PT không dùng route Member)", () => {
-      const policy = ACCESS_POLICY as unknown as Record<
-        string,
-        { roles: readonly string[] }
-      >;
+      const policy = ACCESS_POLICY as unknown as Record<string, { roles: readonly string[] }>;
       expect(policy["orders.createOwn"]).toBeDefined();
       expect([...policy["orders.createOwn"].roles]).toEqual(["MEMBER"]);
     });
@@ -311,11 +254,7 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
     it("US-41-TC01: đơn WEBSITE PENDING, HELD, hạn giữ, người nhận và quầy snapshot → hợp lệ", () => {
       const Order = modelOf("orders");
       expect(errorPaths(new Order(websiteOrder()))).toEqual([]);
-      expect(
-        errorPaths(
-          new Order(websiteOrder({ preferred_payment_method: "TRANSFER" })),
-        ),
-      ).toEqual([]);
+      expect(errorPaths(new Order(websiteOrder({ preferred_payment_method: "TRANSFER" })))).toEqual([]);
     });
 
     it("US-41-TC01: channel/status/reservation_state/preferred_payment_method/cancellation_source ngoài enum → lỗi đúng field", () => {
@@ -328,43 +267,28 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
         ["cancellation_source", "ADMIN"],
       ];
       for (const [field, value] of cases) {
-        expect(
-          errorPaths(new Order(websiteOrder({ [field]: value }))),
-        ).toContain(field);
+        expect(errorPaths(new Order(websiteOrder({ [field]: value })))).toContain(field);
       }
     });
 
     it("US-41-TC01: đủ các giá trị enum spec cho phép (status 4 giá trị, reservation_state 3 giá trị, cancellation_source USER/EXPIRED)", () => {
       const Order = modelOf("orders");
-      for (const status of ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"])
-        expect(errorPaths(new Order(websiteOrder({ status })))).not.toContain(
-          "status",
-        );
+      for (const status of ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"]) expect(errorPaths(new Order(websiteOrder({ status })))).not.toContain("status");
       for (const state of ["HELD", "CONSUMED", "RELEASED"])
-        expect(
-          errorPaths(new Order(websiteOrder({ reservation_state: state }))),
-        ).not.toContain("reservation_state");
+        expect(errorPaths(new Order(websiteOrder({ reservation_state: state })))).not.toContain("reservation_state");
       for (const source of ["USER", "EXPIRED"])
-        expect(
-          errorPaths(new Order(websiteOrder({ cancellation_source: source }))),
-        ).not.toContain("cancellation_source");
-      expect(
-        errorPaths(new Order(websiteOrder({ channel: "POS" }))),
-      ).not.toContain("channel");
+        expect(errorPaths(new Order(websiteOrder({ cancellation_source: source })))).not.toContain("cancellation_source");
+      expect(errorPaths(new Order(websiteOrder({ channel: "POS" })))).not.toContain("channel");
     });
 
     it("US-41-TC01: version âm → lỗi ở version", () => {
       const Order = modelOf("orders");
-      expect(errorPaths(new Order(websiteOrder({ version: -1 })))).toContain(
-        "version",
-      );
+      expect(errorPaths(new Order(websiteOrder({ version: -1 })))).toContain("version");
     });
 
     it("US-41-TC06: orders không có field vận chuyển trong S06 (chỉ nhận tại quầy)", () => {
       const paths = Object.keys(modelOf("orders").schema.paths);
-      expect(
-        paths.filter((path) => /ship|deliver|address/i.test(path)),
-      ).toEqual([]);
+      expect(paths.filter((path) => /ship|deliver|address/i.test(path))).toEqual([]);
     });
 
     it("US-41-TC01: MongoDB có index unique code và unique transaction_id (mỗi transaction một đơn)", async () => {
@@ -375,22 +299,14 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
 
     it("US-41-TC01: có index (member_id, created_at, _id) và (channel, status, created_at, _id)", async () => {
       const list = await indexesOf("orders");
-      expect(
-        findIndex(list, { member_id: 1, created_at: 1, _id: 1 }),
-      ).toBeDefined();
-      expect(
-        findIndex(list, { channel: 1, status: 1, created_at: 1, _id: 1 }),
-      ).toBeDefined();
+      expect(findIndex(list, { member_id: 1, created_at: 1, _id: 1 })).toBeDefined();
+      expect(findIndex(list, { channel: 1, status: 1, created_at: 1, _id: 1 })).toBeDefined();
     });
 
     it("US-41-TC08: có index (reservation_state, reservation_expires_at) cho worker hết hạn và KHÔNG có TTL xóa order", async () => {
       const list = await indexesOf("orders");
-      expect(
-        findIndex(list, { reservation_state: 1, reservation_expires_at: 1 }),
-      ).toBeDefined();
-      expect(
-        list.filter((index) => index.expireAfterSeconds !== undefined),
-      ).toEqual([]);
+      expect(findIndex(list, { reservation_state: 1, reservation_expires_at: 1 })).toBeDefined();
+      expect(list.filter((index) => index.expireAfterSeconds !== undefined)).toEqual([]);
     });
   });
 
@@ -405,39 +321,21 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
 
     it("US-41-TC06: thiếu sku_snapshot/name_snapshot/product_version_snapshot/unit_price/line_total → lỗi đúng field", () => {
       const Item = modelOf("order_items");
-      for (const field of [
-        "sku_snapshot",
-        "name_snapshot",
-        "product_version_snapshot",
-        "unit_price",
-        "line_total",
-      ]) {
-        expect(
-          errorPaths(new Item(orderItem({ [field]: undefined }))),
-        ).toContain(field);
+      for (const field of ["sku_snapshot", "name_snapshot", "product_version_snapshot", "unit_price", "line_total"]) {
+        expect(errorPaths(new Item(orderItem({ [field]: undefined })))).toContain(field);
       }
     });
 
     it("US-41-TC04: quantity 1 và 999 hợp lệ; 0, âm, số lẻ, 1000 → lỗi ở quantity", () => {
       const Item = modelOf("order_items");
-      for (const quantity of [1, 999])
-        expect(errorPaths(new Item(orderItem({ quantity })))).not.toContain(
-          "quantity",
-        );
-      for (const quantity of [0, -1, 1.5, 1000])
-        expect(errorPaths(new Item(orderItem({ quantity })))).toContain(
-          "quantity",
-        );
+      for (const quantity of [1, 999]) expect(errorPaths(new Item(orderItem({ quantity })))).not.toContain("quantity");
+      for (const quantity of [0, -1, 1.5, 1000]) expect(errorPaths(new Item(orderItem({ quantity })))).toContain("quantity");
     });
 
     it("US-41-TC06: MongoDB có index unique (order_id, product_id) và index tra theo product_id", async () => {
       const list = await indexesOf("order_items");
-      expect(findIndex(list, { order_id: 1, product_id: 1 })?.unique).toBe(
-        true,
-      );
-      expect(
-        list.some((index) => Object.keys(index.key)[0] === "product_id"),
-      ).toBe(true);
+      expect(findIndex(list, { order_id: 1, product_id: 1 })?.unique).toBe(true);
+      expect(list.some((index) => Object.keys(index.key)[0] === "product_id")).toBe(true);
     });
 
     it("US-41-TC06: cùng order thêm cùng product hai lần ở tầng DB → lỗi trùng (mỗi product một dòng)", async () => {
@@ -455,9 +353,7 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
         line_total: Decimal128.fromString("1000"),
       });
       await db().collection("order_items").insertOne(raw());
-      await expect(
-        db().collection("order_items").insertOne(raw()),
-      ).rejects.toMatchObject({ code: 11000 });
+      await expect(db().collection("order_items").insertOne(raw())).rejects.toMatchObject({ code: 11000 });
     });
   });
 
@@ -476,29 +372,15 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
           event_key: `ORDER_CREATED:${new ObjectId()}`,
           ...overrides,
         });
-      for (const action of [
-        "CREATED",
-        "PREPARED",
-        "PAYMENT_SETTLED",
-        "FULFILLED",
-        "CANCELLED",
-        "LATE_RECEIPT",
-      ])
+      for (const action of ["CREATED", "PREPARED", "PAYMENT_SETTLED", "FULFILLED", "CANCELLED", "LATE_RECEIPT"])
         expect(errorPaths(event({ action }))).not.toContain("action");
-      for (const actorType of ["USER", "SYSTEM"])
-        expect(errorPaths(event({ actor_type: actorType }))).not.toContain(
-          "actor_type",
-        );
+      for (const actorType of ["USER", "SYSTEM"]) expect(errorPaths(event({ actor_type: actorType }))).not.toContain("actor_type");
       expect(errorPaths(event({ action: "SHIPPED" }))).toContain("action");
-      expect(errorPaths(event({ actor_type: "GUEST" }))).toContain(
-        "actor_type",
-      );
+      expect(errorPaths(event({ actor_type: "GUEST" }))).toContain("actor_type");
     });
 
     it("US-41-TC13: event_key unique trong MongoDB (replay không tạo CREATED thứ hai)", async () => {
-      expect(
-        findIndex(await indexesOf("order_events"), { event_key: 1 })?.unique,
-      ).toBe(true);
+      expect(findIndex(await indexesOf("order_events"), { event_key: 1 })?.unique).toBe(true);
     });
   });
 
@@ -513,18 +395,14 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
     it("US-41-TC07: inventory.reserved lớn hơn tổng HELD → báo lỗi, KHÔNG reset reserved", async () => {
       await persistedOrder({ quantity: 1, reserved: 3 });
       const before = await snapshot();
-      await expect(ensureOrdersIntegrity(connection)).rejects.toThrow(
-        "ORDERS_RESERVED_RECONCILIATION_REQUIRED",
-      );
+      await expect(ensureOrdersIntegrity(connection)).rejects.toThrow("ORDERS_RESERVED_RECONCILIATION_REQUIRED");
       expect(await snapshot()).toEqual(before);
     });
 
     it("US-41-TC07: inventory.reserved nhỏ hơn tổng HELD (nguy cơ oversell) → báo lỗi, không tự sửa", async () => {
       await persistedOrder({ quantity: 2, reserved: 1 });
       const before = await snapshot();
-      await expect(ensureOrdersIntegrity(connection)).rejects.toThrow(
-        "ORDERS_RESERVED_RECONCILIATION_REQUIRED",
-      );
+      await expect(ensureOrdersIntegrity(connection)).rejects.toThrow("ORDERS_RESERVED_RECONCILIATION_REQUIRED");
       expect(await snapshot()).toEqual(before);
     });
 
@@ -536,9 +414,7 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
     it("US-41-TC05: order trỏ tới transaction không tồn tại (orphan) → báo lỗi, không xóa order/items", async () => {
       await persistedOrder({ withTransaction: false });
       const before = await snapshot();
-      await expect(ensureOrdersIntegrity(connection)).rejects.toThrow(
-        "ORDERS_ORPHAN_RECONCILIATION_REQUIRED",
-      );
+      await expect(ensureOrdersIntegrity(connection)).rejects.toThrow("ORDERS_ORPHAN_RECONCILIATION_REQUIRED");
       expect(await snapshot()).toEqual(before);
     });
 
@@ -547,27 +423,16 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
       await db().collection("orders").deleteOne({ _id: row.orderId });
       await db()
         .collection("inventory")
-        .updateOne(
-          { product_id: row.productId },
-          { $set: { reserved: new Int32(0) } },
-        );
+        .updateOne({ product_id: row.productId }, { $set: { reserved: new Int32(0) } });
       const before = await snapshot();
-      await expect(ensureOrdersIntegrity(connection)).rejects.toThrow(
-        "ORDER_ITEMS_ORPHAN_RECONCILIATION_REQUIRED",
-      );
+      await expect(ensureOrdersIntegrity(connection)).rejects.toThrow("ORDER_ITEMS_ORPHAN_RECONCILIATION_REQUIRED");
       expect(await snapshot()).toEqual(before);
     });
 
     it("US-41-TC01: CSDL đã chạy còn 2 index cũ chiều giảm dần → migration xóa index cũ, có index tăng dần theo spec, dữ liệu không đổi, chạy lại vẫn qua", async () => {
       const orders = db().collection("orders");
-      await orders.createIndex(
-        { member_id: 1, created_at: -1, _id: -1 },
-        { name: "orders_member_created_id" },
-      );
-      await orders.createIndex(
-        { channel: 1, status: 1, created_at: -1, _id: -1 },
-        { name: "orders_channel_status_created_id" },
-      );
+      await orders.createIndex({ member_id: 1, created_at: -1, _id: -1 }, { name: "orders_member_created_id" });
+      await orders.createIndex({ channel: 1, status: 1, created_at: -1, _id: -1 }, { name: "orders_channel_status_created_id" });
       await persistedOrder({ quantity: 2, reserved: 2 });
       const before = await snapshot();
 
@@ -577,12 +442,8 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
       expect(names).not.toContain("orders_member_created_id");
       expect(names).not.toContain("orders_channel_status_created_id");
       const list = await indexesOf("orders");
-      expect(
-        findIndex(list, { member_id: 1, created_at: 1, _id: 1 }),
-      ).toBeDefined();
-      expect(
-        findIndex(list, { channel: 1, status: 1, created_at: 1, _id: 1 }),
-      ).toBeDefined();
+      expect(findIndex(list, { member_id: 1, created_at: 1, _id: 1 })).toBeDefined();
+      expect(findIndex(list, { channel: 1, status: 1, created_at: 1, _id: 1 })).toBeDefined();
       expect(await snapshot()).toEqual(before);
 
       // Chạy lần hai: index cũ đã không còn, migration vẫn không lỗi và không đổi dữ liệu.
@@ -593,21 +454,10 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
     it("US-41-TC01: tạo index mới thất bại → migration báo lỗi và 2 index cũ VẪN CÒN (tạo mới thành công rồi mới xóa cũ)", async () => {
       const orders = db().collection("orders");
       // Chiếm tên index mới bằng khóa khác spec để createIndexes chắc chắn lỗi (trùng tên, khác khóa).
-      await orders
-        .dropIndex("orders_member_created_at_id")
-        .catch(() => undefined);
-      await orders.createIndex(
-        { member_id: 1 },
-        { name: "orders_member_created_at_id" },
-      );
-      await orders.createIndex(
-        { member_id: 1, created_at: -1, _id: -1 },
-        { name: "orders_member_created_id" },
-      );
-      await orders.createIndex(
-        { channel: 1, status: 1, created_at: -1, _id: -1 },
-        { name: "orders_channel_status_created_id" },
-      );
+      await orders.dropIndex("orders_member_created_at_id").catch(() => undefined);
+      await orders.createIndex({ member_id: 1 }, { name: "orders_member_created_at_id" });
+      await orders.createIndex({ member_id: 1, created_at: -1, _id: -1 }, { name: "orders_member_created_id" });
+      await orders.createIndex({ channel: 1, status: 1, created_at: -1, _id: -1 }, { name: "orders_channel_status_created_id" });
       try {
         await expect(ensureOrdersIntegrity(connection)).rejects.toThrow();
 
@@ -616,9 +466,7 @@ describe("US-41 bước 1: Order Module, schema đơn WEBSITE và migration", ()
         expect(names).toContain("orders_channel_status_created_id");
       } finally {
         // Trả CSDL test về đúng index spec để không ảnh hưởng test khác.
-        await orders
-          .dropIndex("orders_member_created_at_id")
-          .catch(() => undefined);
+        await orders.dropIndex("orders_member_created_at_id").catch(() => undefined);
         await ensureOrdersIntegrity(connection);
       }
     });

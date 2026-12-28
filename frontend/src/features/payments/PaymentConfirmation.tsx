@@ -12,24 +12,10 @@ interface PaymentCommand {
 // Đọc lại lệnh thu tiền chưa rõ kết quả đã lưu trong trình duyệt, để không thu trùng.
 function recover(storageKey: string): PaymentCommand | null {
   try {
-    const value: unknown = JSON.parse(
-      sessionStorage.getItem(storageKey) ?? "null",
-    );
-    if (
-      !value ||
-      typeof value !== "object" ||
-      !("key" in value) ||
-      !("input" in value)
-    )
-      return null;
+    const value: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+    if (!value || typeof value !== "object" || !("key" in value) || !("input" in value)) return null;
     const command = value as PaymentCommand;
-    if (
-      typeof command.key !== "string" ||
-      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
-        command.key,
-      )
-    )
-      return null;
+    if (typeof command.key !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(command.key)) return null;
     if (
       !command.input ||
       !["CASH", "TRANSFER"].includes(command.input.method) ||
@@ -61,9 +47,7 @@ export function PaymentConfirmation({
   onRejected: (code?: string) => void;
 }) {
   const storageKey = `payment-confirm:${apiClient.getSnapshot().user?.id ?? "session"}:${transactionId}`;
-  const [command, setCommand] = useState<PaymentCommand | null>(() =>
-    recover(storageKey),
-  );
+  const [command, setCommand] = useState<PaymentCommand | null>(() => recover(storageKey));
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -93,17 +77,12 @@ export function PaymentConfirmation({
       if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
       else sessionStorage.removeItem(storageKey);
     } catch {
-      if (value && mounted.current)
-        setNotice(
-          "Trình duyệt không lưu được yêu cầu. Giữ trang này mở để tra cứu hoặc gửi lại với cùng khóa.",
-        );
+      if (value && mounted.current) setNotice("Trình duyệt không lưu được yêu cầu. Giữ trang này mở để tra cứu hoặc gửi lại với cùng khóa.");
     }
   }
   function complete(value: PaymentSettlementResult) {
     if (value.transactionId !== transactionId || value.status !== "SETTLED")
-      throw new ApiError(
-        "Kết quả không khớp giao dịch. Giữ nguyên yêu cầu để đối chiếu.",
-      );
+      throw new ApiError("Kết quả không khớp giao dịch. Giữ nguyên yêu cầu để đối chiếu.");
     keep(null);
     if (mounted.current) {
       setResult(value);
@@ -121,28 +100,13 @@ export function PaymentConfirmation({
       complete(await paymentsApi.confirm(transactionId, next.input, next.key));
     } catch (cause) {
       if (!mounted.current) return;
-      const problem =
-        cause instanceof ApiError
-          ? cause
-          : new ApiError("Không kết nối được máy chủ.");
-      if (
-        problem.status !== undefined &&
-        problem.status < 500 &&
-        ![401, 403].includes(problem.status) &&
-        problem.code !== "IDEMPOTENCY_CONFLICT"
-      ) {
+      const problem = cause instanceof ApiError ? cause : new ApiError("Không kết nối được máy chủ.");
+      if (problem.status !== undefined && problem.status < 500 && ![401, 403].includes(problem.status) && problem.code !== "IDEMPOTENCY_CONFLICT") {
         keep(null);
         onRejected(problem.code);
         setAccepted(false);
-        setError(
-          problem.code === "PAYMENT_REFERENCE_USED"
-            ? "Tham chiếu đã dùng. Kiểm tra khoản thu gốc; không tự đổi mã để vượt xung đột."
-            : problem.message,
-        );
-      } else
-        setError(
-          `${problem.message} Chưa xác định kết quả hệ thống. Tra cứu hoặc gửi lại cùng yêu cầu; không thực hiện thu thêm.`,
-        );
+        setError(problem.code === "PAYMENT_REFERENCE_USED" ? "Tham chiếu đã dùng. Kiểm tra khoản thu gốc; không tự đổi mã để vượt xung đột." : problem.message);
+      } else setError(`${problem.message} Chưa xác định kết quả hệ thống. Tra cứu hoặc gửi lại cùng yêu cầu; không thực hiện thu thêm.`);
     } finally {
       sending.current = false;
       if (mounted.current) setBusy(false);
@@ -158,24 +122,17 @@ export function PaymentConfirmation({
     } catch (cause) {
       if (!mounted.current) return;
       if (cause instanceof ApiError && cause.status === 404) {
-        setError(
-          "Chưa thấy kết quả theo khóa; yêu cầu có thể còn đang xử lý. Giữ nguyên khóa và dữ liệu.",
-        );
+        setError("Chưa thấy kết quả theo khóa; yêu cầu có thể còn đang xử lý. Giữ nguyên khóa và dữ liệu.");
         try {
           const detail = await paymentsApi.detail(transactionId);
           if (mounted.current) {
-            setNotice(
-              `Trạng thái giao dịch hiện tại: ${detail.transaction.status}${detail.invoice ? ` · Chứng từ ${detail.invoice.invoiceNo}` : ""}.`,
-            );
+            setNotice(`Trạng thái giao dịch hiện tại: ${detail.transaction.status}${detail.invoice ? ` · Chứng từ ${detail.invoice.invoiceNo}` : ""}.`);
             setObservedInvoiceId(detail.invoice?.id ?? "");
           }
         } catch {
           /* Lookup remains unresolved; retain the immutable command. */
         }
-      } else
-        setError(
-          `${paymentError(cause)} Chưa xác định kết quả; giữ nguyên yêu cầu.`,
-        );
+      } else setError(`${paymentError(cause)} Chưa xác định kết quả; giữ nguyên yêu cầu.`);
     } finally {
       sending.current = false;
       if (mounted.current) setBusy(false);
@@ -184,24 +141,15 @@ export function PaymentConfirmation({
 
   if (result)
     return onSettled ? (
-      <p
-        role="status"
-        className="gm-form-note"
-        style={{ marginTop: 12, marginBottom: 0 }}
-      >
+      <p role="status" className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
         Khoản thu đã được xác nhận trong hệ thống.
       </p>
     ) : (
       <SettlementSummary result={result} />
     );
-  if (!command && !input && !error && !notice && !observedInvoiceId)
-    return null;
+  if (!command && !input && !error && !notice && !observedInvoiceId) return null;
   return (
-    <section
-      aria-label="Xác nhận khoản thu"
-      aria-busy={busy}
-      style={{ marginTop: 12 }}
-    >
+    <section aria-label="Xác nhận khoản thu" aria-busy={busy} style={{ marginTop: 12 }}>
       {notice && (
         <p role="status" className="gm-form-note">
           {notice}
@@ -214,42 +162,25 @@ export function PaymentConfirmation({
       )}
       {command ? (
         <div className="gm-form-alert">
-          <p>
-            Yêu cầu xác nhận đang được kiểm tra. Dữ liệu và khóa được giữ
-            nguyên.
-          </p>
+          <p>Yêu cầu xác nhận đang được kiểm tra. Dữ liệu và khóa được giữ nguyên.</p>
           <p>
             Đã gửi:{" "}
             <strong>
-              {command.input.method === "CASH" ? "Tiền mặt" : "Chuyển khoản"} ·{" "}
-              {money(command.input.amount)}
+              {command.input.method === "CASH" ? "Tiền mặt" : "Chuyển khoản"} · {money(command.input.amount)}
             </strong>{" "}
             — {command.input.evidenceNote}
           </p>
           {command.input.bankReference && (
             <p>
-              Tham chiếu: {command.input.bankReference} · Tài khoản:{" "}
-              {command.input.receivingAccountCode}
+              Tham chiếu: {command.input.bankReference} · Tài khoản: {command.input.receivingAccountCode}
             </p>
           )}
-          {command.input.receivedAt && (
-            <p>Báo có: {timestamp(command.input.receivedAt)}</p>
-          )}
+          {command.input.receivedAt && <p>Báo có: {timestamp(command.input.receivedAt)}</p>}
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => void lookup()}
-            >
+            <button type="button" className="secondary" disabled={busy} onClick={() => void lookup()}>
               Tra cứu kết quả
             </button>
-            <button
-              type="button"
-              className="gm-primary"
-              disabled={busy}
-              onClick={() => void send(command)}
-            >
+            <button type="button" className="gm-primary" disabled={busy} onClick={() => void send(command)}>
               Gửi lại cùng yêu cầu
             </button>
           </div>
@@ -257,16 +188,7 @@ export function PaymentConfirmation({
       ) : (
         input && (
           <div className="gm-form-meta" style={{ marginBottom: 0 }}>
-            <label
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 8,
-                fontSize: 12,
-                fontWeight: 600,
-                color: "#274467",
-              }}
-            >
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12, fontWeight: 600, color: "#274467" }}>
               <input
                 type="checkbox"
                 style={{ width: 16, height: 16, marginTop: 2, flex: "none" }}
@@ -276,20 +198,13 @@ export function PaymentConfirmation({
               />
               Tôi xác nhận đã thực nhận đủ tiền và đã đối chiếu đúng giao dịch.
             </label>
-            <div
-              className="jk-dialog-actions"
-              style={{ marginTop: 10, paddingTop: 10 }}
-            >
+            <div className="jk-dialog-actions" style={{ marginTop: 10, paddingTop: 10 }}>
               <button
                 type="button"
                 className="gm-primary"
                 disabled={!accepted || busy}
                 onClick={() => {
-                  if (accepted && !sending.current)
-                    void send({
-                      key: crypto.randomUUID(),
-                      input: { ...input },
-                    });
+                  if (accepted && !sending.current) void send({ key: crypto.randomUUID(), input: { ...input } });
                 }}
               >
                 Xác nhận thu tiền

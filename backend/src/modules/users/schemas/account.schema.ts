@@ -42,39 +42,14 @@ export const AccountSchema = new Schema<Account>(
     email: { type: String, maxlength: 190, set: normalizeEmail },
     birth_date: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     address: { type: String, maxlength: 255 },
-    password_hash: {
-      type: String,
-      required: true,
-      maxlength: 255,
-      select: false,
-      validate: (value: string) => /^\$argon2id\$/.test(value),
-    },
-    status: {
-      type: String,
-      enum: ["ACTIVE", "LOCKED"],
-      required: true,
-      default: "ACTIVE",
-    },
-    version: {
-      type: Schema.Types.Int32,
-      required: true,
-      default: 0,
-      validate: (value: number) => Number.isInteger(value) && value >= 0,
-    },
-    auth_version: {
-      type: Schema.Types.Int32,
-      required: true,
-      default: 0,
-      validate: (value: number) => Number.isInteger(value) && value >= 0,
-    },
+    password_hash: { type: String, required: true, maxlength: 255, select: false, validate: (value: string) => /^\$argon2id\$/.test(value) },
+    status: { type: String, enum: ["ACTIVE", "LOCKED"], required: true, default: "ACTIVE" },
+    version: { type: Schema.Types.Int32, required: true, default: 0, validate: (value: number) => Number.isInteger(value) && value >= 0 },
+    auth_version: { type: Schema.Types.Int32, required: true, default: 0, validate: (value: number) => Number.isInteger(value) && value >= 0 },
     // US-67-F03: không bắt buộc vì record cũ chưa có; chỉ được ghi khi đổi mật khẩu.
     password_changed_at: { type: Date },
     // US-05: mặc định 0; account cũ chưa có field này được migration ensure-indexes ghi 0.
-    recovery_revision: {
-      type: Schema.Types.BigInt,
-      default: 0n,
-      validate: (value: bigint) => value >= 0n && value <= 9223372036854775807n,
-    },
+    recovery_revision: { type: Schema.Types.BigInt, default: 0n, validate: (value: bigint) => value >= 0n && value <= 9223372036854775807n },
     // US-05-F05: lần cuối yêu cầu mã được chấp nhận, dùng cho cooldown 60 giây.
     recovery_requested_at: { type: Date },
   },
@@ -86,26 +61,12 @@ export const AccountSchema = new Schema<Account>(
     timestamps: { createdAt: "created_at", updatedAt: "updated_at" },
     toJSON: {
       transform: (_document, result) => {
-        const {
-          password_hash: _passwordHash,
-          recovery_revision: _recoveryRevision,
-          ...safe
-        } = result;
+        const { password_hash: _passwordHash, recovery_revision: _recoveryRevision, ...safe } = result;
         return safe;
       },
     },
   },
 );
 AccountSchema.index({ id: 1 }, { unique: true, name: "accounts_id_unique" });
-AccountSchema.index(
-  { phone: 1 },
-  { unique: true, name: "accounts_phone_unique" },
-);
-AccountSchema.index(
-  { email: 1 },
-  {
-    unique: true,
-    name: "accounts_email_unique",
-    partialFilterExpression: { email: { $type: "string", $gt: "" } },
-  },
-);
+AccountSchema.index({ phone: 1 }, { unique: true, name: "accounts_phone_unique" });
+AccountSchema.index({ email: 1 }, { unique: true, name: "accounts_email_unique", partialFilterExpression: { email: { $type: "string", $gt: "" } } });

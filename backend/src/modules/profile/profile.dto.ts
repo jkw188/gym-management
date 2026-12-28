@@ -5,8 +5,7 @@ import { ROLE_CODES, RoleCode } from '../users/schemas/role.schema';
 import { AccountStatus } from '../users/schemas/account.schema';
 
 const present = (_object: unknown, value: unknown) => value !== undefined;
-const presentAndNotNull = (_object: unknown, value: unknown) =>
-  value !== undefined && value !== null;
+const presentAndNotNull = (_object: unknown, value: unknown) => value !== undefined && value !== null;
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({ minLength: 2, maxLength: 120 })

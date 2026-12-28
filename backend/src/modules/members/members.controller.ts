@@ -68,11 +68,7 @@ export class MembersController {
   @Patch(":id")
   @UseFilters(MemberProfileErrorFilter)
   @ApiOkResponse({ type: UpdateMemberResponseDto })
-  update(
-    @CurrentUser() actor: AuthPrincipal,
-    @Param("id") id: string,
-    @Body() input: UpdateMemberDto,
-  ) {
+  update(@CurrentUser() actor: AuthPrincipal, @Param("id") id: string, @Body() input: UpdateMemberDto) {
     return this.members.update(actor, id, input);
   }
 

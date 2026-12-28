@@ -29,36 +29,17 @@ export class MeRenewalsService {
   // US-19-TC09: owner được kiểm lại TRƯỚC khi tra key, nên replay sau khi gỡ liên kết vẫn bị 409.
   async create(accountId: string, dto: MeRenewalDto, key: string) {
     const input = await this.toCounterInput(accountId, dto);
-    return this.renewals.create(
-      accountId,
-      input,
-      key,
-      "SELF_SERVICE",
-      dto.preferredPaymentMethod,
-    );
+    return this.renewals.create(accountId, input, key, "SELF_SERVICE", dto.preferredPaymentMethod);
   }
 
   // US-19-F01: memberId chỉ lấy từ members.account_id = principal (resolver US-17), không lấy từ body.
   // US-19-TC02: previousSaleId của người khác → RenewalService tìm nguồn theo (memberId, previousSaleId) nên trả 404.
-  private async toCounterInput(
-    accountId: string,
-    dto: MeRenewalDto,
-  ): Promise<RenewalDto> {
+  private async toCounterInput(accountId: string, dto: MeRenewalDto): Promise<RenewalDto> {
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
     // US-19-TC02: chưa liên kết hồ sơ → 409, không tự nối hồ sơ.
-    if (!memberId)
-      throw new ApplicationError(
-        409,
-        "MEMBER_PROFILE_REQUIRED",
-        "Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy",
-      );
+    if (!memberId) throw new ApplicationError(409, "MEMBER_PROFILE_REQUIRED", "Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy");
     // US-19-TC08: chọn TRANSFER khi chưa cấu hình tài khoản nhận → 503 ngay ở preview/tạo (giống US-18-TC08).
-    if (dto.preferredPaymentMethod === "TRANSFER")
-      this.accounts.assertTransferAvailable();
-    return {
-      memberId: memberId.toHexString(),
-      previousSaleId: dto.previousSaleId,
-      planVersion: dto.planVersion,
-    };
+    if (dto.preferredPaymentMethod === "TRANSFER") this.accounts.assertTransferAvailable();
+    return { memberId: memberId.toHexString(), previousSaleId: dto.previousSaleId, planVersion: dto.planVersion };
   }
 }

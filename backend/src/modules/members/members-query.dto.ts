@@ -5,16 +5,10 @@ import { IsIn, IsInt, IsString, Max, MaxLength, Min, ValidateIf } from 'class-va
 
 export const SERVICE_KINDS = ["GYM", "PT"] as const;
 export type ServiceKind = (typeof SERVICE_KINDS)[number];
-export const MEMBERSHIP_STATES = [
-  "CURRENT",
-  "SCHEDULED",
-  "EXPIRED",
-  "NONE",
-] as const;
+export const MEMBERSHIP_STATES = ["CURRENT", "SCHEDULED", "EXPIRED", "NONE"] as const;
 export type MembershipState = (typeof MEMBERSHIP_STATES)[number];
 const present = (_object: unknown, value: unknown) => value !== undefined;
-const integer = ({ value }: { value: unknown }) =>
-  typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : value;
+const integer = ({ value }: { value: unknown }) => (typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : value);
 
 export class MemberPaginationDto {
   @ApiPropertyOptional({ default: 1, minimum: 1 })
@@ -54,10 +48,7 @@ export class EntitlementSummaryDto {
 }
 export class MemberReadTimeDto {
   @ApiProperty({ format: "date-time" }) asOf!: string;
-  @ApiProperty({
-    example: "2026-11-09",
-    description: "Ngày Việt Nam dùng tính trạng thái; cùng thời điểm asOf.",
-  })
+  @ApiProperty({ example: "2026-11-09", description: "Ngày Việt Nam dùng tính trạng thái; cùng thời điểm asOf." })
   businessDate!: string;
 }
 export class MemberListItemDto {
@@ -89,10 +80,7 @@ export class MemberMembershipDto {
   @ApiProperty({ format: "date" }) endDate!: string;
   @ApiProperty({ enum: ["ACTIVE", "SUPERSEDED", "CANCELLED"] })
   storedStatus!: string;
-  @ApiProperty({
-    enum: MEMBERSHIP_STATES,
-    description: "NONE nếu không ACTIVE hoặc giao dịch chưa SETTLED.",
-  })
+  @ApiProperty({ enum: MEMBERSHIP_STATES, description: "NONE nếu không ACTIVE hoặc giao dịch chưa SETTLED." })
   timeState!: MembershipState;
   @ApiProperty() sessionsQuota!: number;
   @ApiProperty() sessionsUsed!: number;
@@ -109,9 +97,7 @@ export class MemberTransactionDto {
   @ApiProperty({ enum: ["PENDING", "SETTLED", "CANCELLED"] }) status!: string;
   @ApiProperty({ type: String, example: "500000" }) amountDue!: string;
   @ApiProperty({ format: "date-time" }) createdAt!: string;
-  @ApiPropertyOptional({
-    description: "Payment SUCCEEDED đã có, chỉ khi transaction SETTLED.",
-  })
+  @ApiPropertyOptional({ description: "Payment SUCCEEDED đã có, chỉ khi transaction SETTLED." })
   paymentId?: string;
   @ApiPropertyOptional() invoiceId?: string;
 }

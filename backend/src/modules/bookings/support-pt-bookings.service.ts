@@ -26,44 +26,26 @@ export class SupportPtBookingsService {
 
   // GET /api/pt-bookings: US-29-TC05 – lọc ngày + memberId/trainerId/status tùy chọn; ngày sai, ngược hoặc > 31 ngày → 400.
   async list(query: SupportPtBookingsQueryDto): Promise<SupportPtBookingPage> {
-    const range = this.interval.vietnamDateRange(
-      query.fromDate,
-      query.toDate,
-      this.clock.now(),
-    );
+    const range = this.interval.vietnamDateRange(query.fromDate, query.toDate, this.clock.now());
     const filter: SupportBookingFilter = {
       from: range.from,
       to: range.to,
       memberId: query.memberId ? new Types.ObjectId(query.memberId) : undefined,
-      trainerId: query.trainerId
-        ? new Types.ObjectId(query.trainerId)
-        : undefined,
+      trainerId: query.trainerId ? new Types.ObjectId(query.trainerId) : undefined,
       status: query.status,
       q: query.q?.trim() || undefined,
     };
-    const rows = await this.repository.findPage(
-      filter,
-      (query.page - 1) * query.limit,
-      query.limit,
-    );
+    const rows = await this.repository.findPage(filter, (query.page - 1) * query.limit, query.limit);
     const total = await this.repository.count(filter);
-    return {
-      items: rows.map(toSupportPtBookingItem),
-      page: query.page,
-      limit: query.limit,
-      total,
-      totalPages: Math.ceil(total / query.limit),
-    };
+    return { items: rows.map(toSupportPtBookingItem), page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) };
   }
 
   // GET /api/pt-bookings/:id: US-29-TC05 – chi tiết có version hiện tại và memberId để hủy hỗ trợ.
   async detail(bookingId: string): Promise<SupportPtBookingItem> {
     // ID sai định dạng là dữ liệu sai → 400 (như US-27); đúng định dạng mà không có → 404.
-    if (!OBJECT_ID.test(bookingId))
-      throw new ApplicationError(400, "INVALID_ID", "Mã buổi PT không hợp lệ");
+    if (!OBJECT_ID.test(bookingId)) throw new ApplicationError(400, "INVALID_ID", "Mã buổi PT không hợp lệ");
     const row = await this.repository.findById(new Types.ObjectId(bookingId));
-    if (!row)
-      throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy buổi PT");
+    if (!row) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy buổi PT");
     return toSupportPtBookingItem(row);
   }
 
@@ -73,18 +55,10 @@ export class SupportPtBookingsService {
     return this.transactions.run(async (session) => {
       const id = new Types.ObjectId(bookingId);
       const row = await this.repository.findById(id, session);
-      if (!row)
-        throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy buổi PT");
-      const source = await this.repository.findQuotaSource(
-        row.membership_id,
-        session,
-      );
+      if (!row) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy buổi PT");
+      const source = await this.repository.findQuotaSource(row.membership_id, session);
       const events = await this.repository.findEvents(id, session);
-      const quotaSource = {
-        membershipId: row.membership_id.toHexString(),
-        sessionsUsed: source.used,
-        sessionsQuota: source.quota,
-      };
+      const quotaSource = { membershipId: row.membership_id.toHexString(), sessionsUsed: source.used, sessionsQuota: source.quota };
       return toAdminPtBookingDetail(row, quotaSource, events);
     });
   }

@@ -28,13 +28,10 @@ export const securityApi = {
       throw new PasswordNotSentError(message);
     }
     // Dùng requestOnce: spec cấm tự gửi lại mật khẩu khi lỗi hoặc mất response (US-67-TC11, TC13).
-    return apiClient.requestOnce<ChangePasswordResult>(
-      "/auth/change-password",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-    );
+    return apiClient.requestOnce<ChangePasswordResult>("/auth/change-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
   },
 };

@@ -43,27 +43,15 @@ export class S01Fixture {
   async start() {
     try {
       this.database = await createTestDatabase({ ...process.env }, "s01");
-      Object.assign(process.env, {
-        MONGODB_URI: process.env.MONGODB_TEST_URI,
-        MONGODB_DB: this.database.name,
-      });
+      Object.assign(process.env, { MONGODB_URI: process.env.MONGODB_TEST_URI, MONGODB_DB: this.database.name });
       const { AppModule } = await import("../../src/app.module");
       for (let index = 0; index < 2; index++) {
-        const module = await Test.createTestingModule({
-          imports: [AppModule],
-        }).compile();
-        const app = module.createNestApplication({
-          logger: false,
-          bodyParser: false,
-        });
+        const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+        const app = module.createNestApplication({ logger: false, bodyParser: false });
         this.apps.push(app);
         configureHttp(app);
         await app.init();
-        await Promise.all(
-          Object.values(app.get<Connection>(getConnectionToken()).models).map(
-            (model) => model.init(),
-          ),
-        );
+        await Promise.all(Object.values(app.get<Connection>(getConnectionToken()).models).map((model) => model.init()));
       }
       this.hash = await this.app.get(PasswordService).hash(password);
     } catch (error) {
@@ -76,15 +64,11 @@ export class S01Fixture {
     // Isolate the in-memory rate-limit window too; execute the real limiter, JWT, sessions and guards.
     for (const app of this.apps) {
       const limiter = new LoginLimiter();
-      jest
-        .spyOn(app.get(LoginLimiter), "consume")
-        .mockImplementation(limiter.consume.bind(limiter));
+      jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     }
     await this.database!.reset();
     await this.app.get(AccessCatalogService).seed();
-    await this.app
-      .get<Model<SecurityState>>(getModelToken("SecurityState"))
-      .create({ _id: ACCOUNT_ADMINISTRATION, revision: 0n });
+    await this.app.get<Model<SecurityState>>(getModelToken("SecurityState")).create({ _id: ACCOUNT_ADMINISTRATION, revision: 0n });
     this.users = {} as Record<RoleCode, Account>;
     this.sessions = {} as Record<RoleCode, LoginSession>;
     for (const code of ROLE_CODES) {
@@ -105,23 +89,14 @@ export class S01Fixture {
   }
 
   async login(phone: string, app = this.app): Promise<LoginSession> {
-    const response = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     const cookies = response.headers["set-cookie"] as unknown as string[];
-    return {
-      token: response.body.accessToken as string,
-      cookie: cookies[0].split(";")[0],
-    };
+    return { token: response.body.accessToken as string, cookie: cookies[0].split(";")[0] };
   }
 
   async close() {
     try {
-      const results = await Promise.allSettled(
-        this.apps.splice(0).map((app) => app.close()),
-      );
+      const results = await Promise.allSettled(this.apps.splice(0).map((app) => app.close()));
       await this.database?.close();
       this.database = undefined;
       const failure = results.find((result) => result.status === "rejected");

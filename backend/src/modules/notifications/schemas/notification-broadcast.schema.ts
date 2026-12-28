@@ -30,12 +30,7 @@ export const NotificationBroadcastSchema = new Schema<NotificationBroadcast>(
     recipient_count: { type: Number, required: true, min: 0 },
     preview_expires_at: { type: Date, required: true },
     version: { type: Number, required: true, default: 0 },
-    status: {
-      type: String,
-      enum: ["PREVIEW", "SENT"],
-      required: true,
-      default: "PREVIEW",
-    },
+    status: { type: String, enum: ["PREVIEW", "SENT"], required: true, default: "PREVIEW" },
     notification_id: { type: Schema.Types.ObjectId },
     created_at: { type: Date, required: true },
     sent_at: { type: Date },
@@ -46,9 +41,5 @@ NotificationBroadcastSchema.index({ created_by: 1, created_at: -1 });
 NotificationBroadcastSchema.index({ created_at: -1, _id: -1 });
 NotificationBroadcastSchema.index(
   { notification_id: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { notification_id: { $type: "objectId" } },
-    name: "broadcast_notification_unique",
-  },
+  { unique: true, partialFilterExpression: { notification_id: { $type: "objectId" } }, name: "broadcast_notification_unique" },
 );

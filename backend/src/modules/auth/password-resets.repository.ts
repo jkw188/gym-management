@@ -38,18 +38,11 @@ export class PasswordResetsRepository implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     // MongoDB chỉ có transaction khi chạy replica set (có setName) hoặc qua mongos (msg = 'isdbgrid').
     const hello = await this.connection.db!.admin().command({ hello: 1 });
-    this.transactionsSupported =
-      typeof hello.setName === "string" || hello.msg === "isdbgrid";
+    this.transactionsSupported = typeof hello.setName === "string" || hello.msg === "isdbgrid";
     if (!this.transactionsSupported && this.config.get("resetOtpPepper")) {
-      console.warn(
-        JSON.stringify({
-          timestamp: new Date().toISOString(),
-          code: "PASSWORD_RESET_DISABLED_NO_TRANSACTIONS",
-        }),
-      );
+      console.warn(JSON.stringify({ timestamp: new Date().toISOString(), code: "PASSWORD_RESET_DISABLED_NO_TRANSACTIONS" }));
     }
-    if (this.config.get("nodeEnv") !== "production")
-      await this.resets.createIndexes();
+    if (this.config.get("nodeEnv") !== "production") await this.resets.createIndexes();
     // Production chỉ kiểm tra index đã có, giống auth_rate_limits.
     const actual = await this.resets.collection.listIndexes().toArray();
     for (const [key, options] of this.resets.schema.indexes()) {
@@ -59,10 +52,7 @@ export class PasswordResetsRepository implements OnModuleInit {
           Boolean(index.unique) === Boolean(options.unique) &&
           index.expireAfterSeconds === options.expireAfterSeconds,
       );
-      if (!found)
-        throw new Error(
-          "DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes",
-        );
+      if (!found) throw new Error("DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes");
     }
   }
 
@@ -88,12 +78,7 @@ export class PasswordResetsRepository implements OnModuleInit {
 
   // Service đọc/kiểm OTP và snapshots trong cùng session; write conflict sẽ retry toàn bộ kiểm tra.
   // Không có khoảng hở giữa tăng lần thứ 5 và vô hiệu hóa để request cũ làm hỏng revision vừa resend.
-  async recordWrongAttempt(
-    reset: PasswordReset,
-    maxAttempts: number,
-    attemptedAt: Date,
-    session: ClientSession,
-  ): Promise<void> {
+  async recordWrongAttempt(reset: PasswordReset, maxAttempts: number, attemptedAt: Date, session: ClientSession): Promise<void> {
     await this.resets
       .updateOne(
         {
@@ -104,12 +89,7 @@ export class PasswordResetsRepository implements OnModuleInit {
           invalidated_at: { $exists: false },
           expires_at: { $gt: attemptedAt },
         },
-        {
-          $inc: { attempts: 1 },
-          ...(reset.attempts + 1 === maxAttempts
-            ? { $set: { invalidated_at: attemptedAt } }
-            : {}),
-        },
+        { $inc: { attempts: 1 }, ...(reset.attempts + 1 === maxAttempts ? { $set: { invalidated_at: attemptedAt } } : {}) },
         { session, runValidators: true },
       )
       .maxTimeMS(5000)
@@ -117,17 +97,9 @@ export class PasswordResetsRepository implements OnModuleInit {
   }
 
   // US-05-F06: OTP đúng thì ghi used_at và attempts+1, cùng transaction với việc đổi mật khẩu.
-  async markUsed(
-    id: Types.ObjectId,
-    usedAt: Date,
-    session: ClientSession,
-  ): Promise<void> {
+  async markUsed(id: Types.ObjectId, usedAt: Date, session: ClientSession): Promise<void> {
     await this.resets
-      .updateOne(
-        { _id: id, used_at: { $exists: false } },
-        { $set: { used_at: usedAt }, $inc: { attempts: 1 } },
-        { session, runValidators: true },
-      )
+      .updateOne({ _id: id, used_at: { $exists: false } }, { $set: { used_at: usedAt }, $inc: { attempts: 1 } }, { session, runValidators: true })
       .exec();
   }
 
@@ -152,11 +124,7 @@ export class PasswordResetsRepository implements OnModuleInit {
   }
 
   // US-05-F05: resend giữ nguyên record và challenge, chỉ thay mã, snapshot, hạn dùng và đặt lại số lần thử.
-  async replaceCode(
-    id: Types.ObjectId,
-    changes: ReplacedCode,
-    session: ClientSession,
-  ): Promise<void> {
+  async replaceCode(id: Types.ObjectId, changes: ReplacedCode, session: ClientSession): Promise<void> {
     await this.resets
       .updateOne(
         { _id: id },

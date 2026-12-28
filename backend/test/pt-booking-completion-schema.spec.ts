@@ -17,13 +17,9 @@ import { BookingEventSchema } from "../src/modules/bookings/schemas/booking-even
 
 // Model riêng cho test, không đụng model của ứng dụng.
 const Booking = mongoose.model("PtBookingCompletionTestUS64", PtBookingSchema);
-const BookingEvent = mongoose.model(
-  "BookingEventCompletionTestUS64",
-  BookingEventSchema,
-);
+const BookingEvent = mongoose.model("BookingEventCompletionTestUS64", BookingEventSchema);
 
-const errorPaths = (doc: mongoose.Document) =>
-  Object.keys(doc.validateSync()?.errors ?? {});
+const errorPaths = (doc: mongoose.Document) => Object.keys(doc.validateSync()?.errors ?? {});
 
 function completedBooking(overrides: Record<string, unknown> = {}) {
   const id = new Types.ObjectId();
@@ -109,38 +105,18 @@ describe("US-64 bước 1: pt_bookings bổ sung nguồn hoàn tất", () => {
   });
 
   it("US-64-C04: completion_revision âm hoặc số lẻ → lỗi ở completion_revision", () => {
-    expect(
-      errorPaths(new Booking(completedBooking({ completion_revision: -1 }))),
-    ).toContain("completion_revision");
-    expect(
-      errorPaths(new Booking(completedBooking({ completion_revision: 1.5 }))),
-    ).toContain("completion_revision");
+    expect(errorPaths(new Booking(completedBooking({ completion_revision: -1 })))).toContain("completion_revision");
+    expect(errorPaths(new Booking(completedBooking({ completion_revision: 1.5 })))).toContain("completion_revision");
   });
 
   it("US-64-C01: completed_actor_type nhận TRAINER và ADMIN_SUPPORT", () => {
-    expect(
-      new Booking(
-        completedBooking({ completed_actor_type: "TRAINER" }),
-      ).validateSync(),
-    ).toBeUndefined();
-    expect(
-      new Booking(
-        completedBooking({ completed_actor_type: "ADMIN_SUPPORT" }),
-      ).validateSync(),
-    ).toBeUndefined();
+    expect(new Booking(completedBooking({ completed_actor_type: "TRAINER" })).validateSync()).toBeUndefined();
+    expect(new Booking(completedBooking({ completed_actor_type: "ADMIN_SUPPORT" })).validateSync()).toBeUndefined();
   });
 
   it("US-64-C01: completed_actor_type ngoài danh sách (STAFF, MEMBER) → lỗi", () => {
-    expect(
-      errorPaths(
-        new Booking(completedBooking({ completed_actor_type: "STAFF" })),
-      ),
-    ).toContain("completed_actor_type");
-    expect(
-      errorPaths(
-        new Booking(completedBooking({ completed_actor_type: "MEMBER" })),
-      ),
-    ).toContain("completed_actor_type");
+    expect(errorPaths(new Booking(completedBooking({ completed_actor_type: "STAFF" })))).toContain("completed_actor_type");
+    expect(errorPaths(new Booking(completedBooking({ completed_actor_type: "MEMBER" })))).toContain("completed_actor_type");
   });
 });
 
@@ -149,52 +125,32 @@ describe("US-64 bước 1: booking_events có dòng COMPLETE", () => {
     expect(new BookingEvent(completeEvent()).validateSync()).toBeUndefined();
   });
 
-  it.each([
-    "completion_revision",
-    "used_before",
-    "used_after",
-    "version_before",
-    "version_after",
-  ])("US-64-C04: dòng COMPLETE thiếu %s → lỗi ở field đó", (field) => {
-    expect(
-      errorPaths(new BookingEvent(completeEvent({ [field]: undefined }))),
-    ).toContain(field);
-  });
+  it.each(["completion_revision", "used_before", "used_after", "version_before", "version_after"])(
+    "US-64-C04: dòng COMPLETE thiếu %s → lỗi ở field đó",
+    (field) => {
+      expect(errorPaths(new BookingEvent(completeEvent({ [field]: undefined })))).toContain(field);
+    },
+  );
 
-  it.each([
-    "completion_revision",
-    "used_before",
-    "used_after",
-    "version_before",
-    "version_after",
-  ])("US-64-C04: dòng COMPLETE có %s âm hoặc số lẻ → lỗi", (field) => {
-    expect(
-      errorPaths(new BookingEvent(completeEvent({ [field]: -1 }))),
-    ).toContain(field);
-    expect(
-      errorPaths(new BookingEvent(completeEvent({ [field]: 1.5 }))),
-    ).toContain(field);
-  });
+  it.each(["completion_revision", "used_before", "used_after", "version_before", "version_after"])(
+    "US-64-C04: dòng COMPLETE có %s âm hoặc số lẻ → lỗi",
+    (field) => {
+      expect(errorPaths(new BookingEvent(completeEvent({ [field]: -1 })))).toContain(field);
+      expect(errorPaths(new BookingEvent(completeEvent({ [field]: 1.5 })))).toContain(field);
+    },
+  );
 
   it("US-64-C04: dòng CANCELLED của US-29 (không có field hoàn tất) vẫn hợp lệ; thiếu reason vẫn lỗi", () => {
     expect(new BookingEvent(cancelEvent()).validateSync()).toBeUndefined();
-    expect(
-      errorPaths(new BookingEvent(cancelEvent({ reason: undefined }))),
-    ).toContain("reason");
+    expect(errorPaths(new BookingEvent(cancelEvent({ reason: undefined })))).toContain("reason");
   });
 
   it("US-64-C04: action ngoài danh sách → lỗi", () => {
-    expect(
-      errorPaths(new BookingEvent(completeEvent({ action: "DELETE" }))),
-    ).toContain("action");
+    expect(errorPaths(new BookingEvent(completeEvent({ action: "DELETE" })))).toContain("action");
   });
 
   it("US-64-C04 (mục 3): schema khai báo index unique (booking_id, completion_revision, action)", () => {
-    const found = BookingEventSchema.indexes().find(
-      ([keys]) =>
-        JSON.stringify(keys) ===
-        JSON.stringify({ booking_id: 1, completion_revision: 1, action: 1 }),
-    );
+    const found = BookingEventSchema.indexes().find(([keys]) => JSON.stringify(keys) === JSON.stringify({ booking_id: 1, completion_revision: 1, action: 1 }));
     expect(found).toBeDefined();
     expect(found?.[1]?.unique).toBe(true);
   });

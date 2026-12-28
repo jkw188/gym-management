@@ -13,17 +13,10 @@ export class PasswordErrorFilter extends HttpErrorFilter {
   override catch(exception: unknown, host: ArgumentsHost): void {
     // US-67-TC10, US-05-TC04: 429 phải kèm Retry-After.
     if (exception instanceof RateLimitedError) {
-      host
-        .switchToHttp()
-        .getResponse<Response>()
-        .setHeader("Retry-After", exception.retryAfter);
+      host.switchToHttp().getResponse<Response>().setHeader("Retry-After", exception.retryAfter);
     }
     if (mapError(exception).status === 503) {
-      exception = new ApplicationError(
-        503,
-        "SERVICE_UNAVAILABLE",
-        "Dịch vụ chưa sẵn sàng, vui lòng thử lại",
-      );
+      exception = new ApplicationError(503, "SERVICE_UNAVAILABLE", "Dịch vụ chưa sẵn sàng, vui lòng thử lại");
     }
     super.catch(exception, host);
   }

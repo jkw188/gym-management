@@ -24,13 +24,7 @@ export function TrainersPage() {
   const [notice, setNotice] = useState("");
   const detailRequest = useRef<AbortController | null>(null);
   useEffect(() => () => detailRequest.current?.abort(), []);
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setQuery((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 42 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setQuery((current) => (current.page === 1 ? current : { ...current, page: 1 })), { rowHeight: 42 });
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -42,12 +36,7 @@ export function TrainersPage() {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((failure) => {
-        if (!controller.signal.aborted)
-          setError(
-            failure instanceof Error
-              ? failure.message
-              : "Không tải được hồ sơ PT.",
-          );
+        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Không tải được hồ sơ PT.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -65,10 +54,7 @@ export function TrainersPage() {
       const result = await trainersApi.detail(id, controller.signal);
       if (!controller.signal.aborted) setEditing(result);
     } catch (failure) {
-      if (!controller.signal.aborted)
-        setError(
-          failure instanceof Error ? failure.message : "Không tải được hồ sơ.",
-        );
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Không tải được hồ sơ.");
     } finally {
       if (!controller.signal.aborted) setOpening(false);
     }
@@ -78,14 +64,7 @@ export function TrainersPage() {
       <h2>Quản lý huấn luyện viên</h2>
       {notice && <p role="status">{notice}</p>}
       {editing && (
-        <WorkspaceDialog
-          title={
-            editing === "new"
-              ? "Tạo hồ sơ PT"
-              : `Chỉnh sửa hồ sơ PT · ${editing.fullName}`
-          }
-          onClose={() => setEditing(undefined)}
-        >
+        <WorkspaceDialog title={editing === "new" ? "Tạo hồ sơ PT" : `Chỉnh sửa hồ sơ PT · ${editing.fullName}`} onClose={() => setEditing(undefined)}>
           <TrainerForm
             key={editing === "new" ? "new" : editing.id}
             initial={editing === "new" ? undefined : editing}
@@ -101,14 +80,7 @@ export function TrainersPage() {
       <div className="gm-desk-list">
         <FilterBar
           onOpen={() => setDraftStatus(query.status ?? "")}
-          onSubmit={(_, fromDialog) =>
-            setQuery({
-              ...query,
-              q,
-              status: fromDialog ? draftStatus : query.status,
-              page: 1,
-            })
-          }
+          onSubmit={(_, fromDialog) => setQuery({ ...query, q, status: fromDialog ? draftStatus : query.status, page: 1 })}
           search={
             <SearchField
               id="trainer-search"
@@ -135,22 +107,14 @@ export function TrainersPage() {
         >
           <div>
             <label htmlFor="trainer-filter-status">Lọc trạng thái PT</label>
-            <select
-              id="trainer-filter-status"
-              value={draftStatus}
-              onChange={(e) => setDraftStatus(e.target.value)}
-            >
+            <select id="trainer-filter-status" value={draftStatus} onChange={(e) => setDraftStatus(e.target.value)}>
               <option value="">Tất cả</option>
               <option value="ACTIVE">Hoạt động</option>
               <option value="INACTIVE">Ngừng hoạt động</option>
             </select>
           </div>
         </FilterBar>
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || opening || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || opening || undefined}>
           {(loading || opening) && (
             <p className="sr-only" role="status">
               Đang tải hồ sơ PT…
@@ -159,9 +123,7 @@ export function TrainersPage() {
           {error && (
             <>
               <p role="alert">{error}</p>
-              <button onClick={() => setRevision((value) => value + 1)}>
-                Thử lại
-              </button>
+              <button onClick={() => setRevision((value) => value + 1)}>Thử lại</button>
             </>
           )}
           {!error && (
@@ -188,14 +150,8 @@ export function TrainersPage() {
                         <td>{trainer.fullName}</td>
                         <td>{trainer.specialty}</td>
                         <td>
-                          <StatusChip
-                            tone={
-                              trainer.status === "ACTIVE" ? "good" : "neutral"
-                            }
-                          >
-                            {trainer.status === "ACTIVE"
-                              ? "Hoạt động"
-                              : "Ngừng hoạt động"}
+                          <StatusChip tone={trainer.status === "ACTIVE" ? "good" : "neutral"}>
+                            {trainer.status === "ACTIVE" ? "Hoạt động" : "Ngừng hoạt động"}
                           </StatusChip>
                         </td>
                         <td>
@@ -211,11 +167,7 @@ export function TrainersPage() {
                         </td>
                       </tr>
                     ))}
-                    <PuzzlerBlanks
-                      columns={4}
-                      count={(limit ?? 5) - (data?.items.length ?? 0)}
-                      loading={loading && !data}
-                    />
+                    <PuzzlerBlanks columns={4} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
                   </tbody>
                 </table>
               </div>

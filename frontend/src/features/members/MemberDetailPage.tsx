@@ -23,10 +23,7 @@ const draftOf = (member: Member): Draft => ({
   birthDate: member.birthDate ?? "",
   address: member.address ?? "",
 });
-const vietnamToday = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
-    new Date(),
-  );
+const vietnamToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 const profileTabs = [
   { id: "overview", label: "Thông tin" },
   { id: "rights", label: "Quyền lợi" },
@@ -39,10 +36,8 @@ type ProfileTab = (typeof profileTabs)[number]["id"];
 function validate(draft: Draft): FieldErrors {
   const errors: FieldErrors = {};
   const length = Array.from(draft.fullName.trim().replace(/\s+/g, " ")).length;
-  if (length < 2 || length > 120)
-    errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
-  if (draft.phone.length > 32 || !isValidPhone(draft.phone))
-    errors.phone = "Số điện thoại không hợp lệ.";
+  if (length < 2 || length > 120) errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
+  if (draft.phone.length > 32 || !isValidPhone(draft.phone)) errors.phone = "Số điện thoại không hợp lệ.";
   if (draft.birthDate) {
     const date = new Date(`${draft.birthDate}T00:00:00.000Z`);
     if (
@@ -51,12 +46,10 @@ function validate(draft: Draft): FieldErrors {
       date.toISOString().slice(0, 10) !== draft.birthDate ||
       draft.birthDate > vietnamToday()
     ) {
-      errors.birthDate =
-        "Ngày sinh phải hợp lệ và không sau ngày hiện tại (giờ Việt Nam).";
+      errors.birthDate = "Ngày sinh phải hợp lệ và không sau ngày hiện tại (giờ Việt Nam).";
     }
   }
-  if (draft.address.trim().length > 255)
-    errors.address = "Địa chỉ tối đa 255 ký tự.";
+  if (draft.address.trim().length > 255) errors.address = "Địa chỉ tối đa 255 ký tự.";
   return errors;
 }
 
@@ -68,19 +61,11 @@ export function MemberDetailPage() {
 // Nội dung trang chi tiết: xem và sửa hồ sơ một hội viên.
 function MemberProfileEditor({ id }: { id: string }) {
   const { pathname, search, state } = useLocation();
-  const listPath = pathname.toLowerCase().startsWith("/admin")
-    ? "/admin/members"
-    : "/staff/members";
-  const listSearch =
-    typeof state?.memberListSearch === "string" ? state.memberListSearch : "";
+  const listPath = pathname.toLowerCase().startsWith("/admin") ? "/admin/members" : "/staff/members";
+  const listSearch = typeof state?.memberListSearch === "string" ? state.memberListSearch : "";
   const [member, setMember] = useState<Member | null>(null);
   const [detail, setDetail] = useState<MemberDetail | null>(null);
-  const [draft, setDraft] = useState<Draft>({
-    fullName: "",
-    phone: "",
-    birthDate: "",
-    address: "",
-  });
+  const [draft, setDraft] = useState<Draft>({ fullName: "", phone: "", birthDate: "", address: "" });
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
@@ -98,9 +83,7 @@ function MemberProfileEditor({ id }: { id: string }) {
   const [historyRevision, setHistoryRevision] = useState(0);
   const [rightsRevision, setRightsRevision] = useState(0);
   const [rightsError, setRightsError] = useState("");
-  const tabButtons = useRef<
-    Partial<Record<ProfileTab, HTMLButtonElement | null>>
-  >({});
+  const tabButtons = useRef<Partial<Record<ProfileTab, HTMLButtonElement | null>>>({});
   const form = useRef<HTMLFormElement>(null);
   const busy = useRef(false);
   const alive = useRef(true);
@@ -140,12 +123,7 @@ function MemberProfileEditor({ id }: { id: string }) {
         if (!controller.signal.aborted) setDetail(result);
       },
       (cause) => {
-        if (!controller.signal.aborted)
-          setRightsError(
-            cause instanceof ApiError
-              ? cause.message
-              : "Không tải được quyền lợi.",
-          );
+        if (!controller.signal.aborted) setRightsError(cause instanceof ApiError ? cause.message : "Không tải được quyền lợi.");
       },
     );
     return () => controller.abort();
@@ -158,10 +136,7 @@ function MemberProfileEditor({ id }: { id: string }) {
   }, [editing, pending]);
 
   function report(cause: unknown) {
-    const problem =
-      cause instanceof ApiError
-        ? cause
-        : new ApiError("Không thể xử lý hồ sơ.");
+    const problem = cause instanceof ApiError ? cause : new ApiError("Không thể xử lý hồ sơ.");
     setError(problem);
     if ([401, 403, 404].includes(problem.status ?? 0)) {
       setStopped(true);
@@ -195,10 +170,7 @@ function MemberProfileEditor({ id }: { id: string }) {
       if (alive.current) setPending(false);
     }
   }
-  function selectTabFromKey(
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) {
+  function selectTabFromKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const last = profileTabs.length - 1;
     const indexes: Record<string, number> = {
       ArrowRight: (index + 1) % profileTabs.length,
@@ -218,10 +190,7 @@ function MemberProfileEditor({ id }: { id: string }) {
   }
   function focusError(fieldErrors: FieldErrors) {
     const first = fields.find((field) => fieldErrors[field]);
-    if (first)
-      (
-        form.current?.elements.namedItem(first) as HTMLInputElement | null
-      )?.focus();
+    if (first) (form.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus();
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -241,8 +210,7 @@ function MemberProfileEditor({ id }: { id: string }) {
         version: member.version,
         fullName: draft.fullName,
         // Không sửa số thì gửi lại đúng số server đang lưu.
-        phone:
-          draft.phone === localPhone(member.phone) ? member.phone : draft.phone,
+        phone: draft.phone === localPhone(member.phone) ? member.phone : draft.phone,
         birthDate: draft.birthDate || null,
         address: draft.address.trim() || null,
       });
@@ -250,28 +218,17 @@ function MemberProfileEditor({ id }: { id: string }) {
       setMember(result.member);
       setDraft(draftOf(result.member));
       setEditing(false);
-      setStatus(
-        result.changed
-          ? "Đã cập nhật hồ sơ hội viên."
-          : "Thông tin không thay đổi.",
-      );
+      setStatus(result.changed ? "Đã cập nhật hồ sơ hội viên." : "Thông tin không thay đổi.");
     } catch (cause) {
       if (!alive.current) return;
       const problem = report(cause);
       const fieldErrors: FieldErrors = {};
       for (const detail of problem.details ?? []) {
-        if (fields.includes(detail.field as Field))
-          fieldErrors[detail.field as Field] = detail.message;
+        if (fields.includes(detail.field as Field)) fieldErrors[detail.field as Field] = detail.message;
       }
-      if (problem.code === "MEMBER_PHONE_EXISTS")
-        fieldErrors.phone = "Số điện thoại đã có hồ sơ hội viên.";
+      if (problem.code === "MEMBER_PHONE_EXISTS") fieldErrors.phone = "Số điện thoại đã có hồ sơ hội viên.";
       setErrors(fieldErrors);
-      if (
-        problem.code === "VERSION_CONFLICT" ||
-        problem.status === undefined ||
-        (problem.status ?? 0) >= 500
-      )
-        setBlocked(true);
+      if (problem.code === "VERSION_CONFLICT" || problem.status === undefined || (problem.status ?? 0) >= 500) setBlocked(true);
     } finally {
       busy.current = false;
       if (alive.current) setPending(false);
@@ -297,10 +254,7 @@ function MemberProfileEditor({ id }: { id: string }) {
 
   return (
     <section className="gm-member-profile" aria-busy={pending}>
-      <Link
-        className="gm-profile-back"
-        to={{ pathname: listPath, search: listSearch }}
-      >
+      <Link className="gm-profile-back" to={{ pathname: listPath, search: listSearch }}>
         <Icon name="back" />
         Về danh sách hội viên
       </Link>
@@ -313,12 +267,7 @@ function MemberProfileEditor({ id }: { id: string }) {
         </div>
       )}
       {status && <p role="status">{status}</p>}
-      {stopped && (
-        <p>
-          Đã dừng thao tác vì hồ sơ không tồn tại hoặc bạn không còn quyền truy
-          cập.
-        </p>
-      )}
+      {stopped && <p>Đã dừng thao tác vì hồ sơ không tồn tại hoặc bạn không còn quyền truy cập.</p>}
       {!member && !pending && !stopped && (
         <button type="button" onClick={() => void load(false)}>
           <Icon name="retry" label="Tải lại hồ sơ" showLabel />
@@ -348,14 +297,10 @@ function MemberProfileEditor({ id }: { id: string }) {
                 <div>
                   <h2>{member.fullName}</h2>
                   <p>
-                    <span>{member.memberCode}</span> ·{" "}
-                    {localPhone(member.phone)}
+                    <span>{member.memberCode}</span> · {localPhone(member.phone)}
                   </p>
                 </div>
-                <span
-                  className="gm-chip"
-                  data-state={member.accountId ? "LINKED" : "NONE"}
-                >
+                <span className="gm-chip" data-state={member.accountId ? "LINKED" : "NONE"}>
                   {member.accountId ? "Đã liên kết" : "Chưa liên kết"}
                 </span>
                 {!editing && (
@@ -374,11 +319,7 @@ function MemberProfileEditor({ id }: { id: string }) {
               </>
             }
           />
-          <div
-            className="gm-profile-tabs"
-            role="tablist"
-            aria-label="Hồ sơ hội viên"
-          >
+          <div className="gm-profile-tabs" role="tablist" aria-label="Hồ sơ hội viên">
             {profileTabs.map((item, index) => (
               <button
                 type="button"
@@ -435,18 +376,14 @@ function MemberProfileEditor({ id }: { id: string }) {
                   setErrors({});
                   setError(null);
                   if (blocked) {
-                    setStatus(
-                      "Chưa xác định dữ liệu mới nhất. Tải lại hồ sơ trước khi chỉnh sửa tiếp.",
-                    );
+                    setStatus("Chưa xác định dữ liệu mới nhất. Tải lại hồ sơ trước khi chỉnh sửa tiếp.");
                   }
                 }}
               >
                 {error && (
                   <div role="alert" style={{ marginBottom: 12 }}>
                     <p>{error.message}</p>
-                    {error.requestId && (
-                      <small>Mã tra cứu: {error.requestId}</small>
-                    )}
+                    {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
                   </div>
                 )}
                 <form ref={form} noValidate onSubmit={save}>
@@ -454,30 +391,17 @@ function MemberProfileEditor({ id }: { id: string }) {
                     <div className="gm-form-grid">
                       <div className="gm-form-field gm-form-wide">
                         <label htmlFor="edit-fullName">Họ tên *</label>
-                        <input
-                          ref={firstInput}
-                          {...props("fullName")}
-                          required
-                        />
+                        <input ref={firstInput} {...props("fullName")} required />
                         {fieldError("fullName")}
                       </div>
                       <div className="gm-form-field">
                         <label htmlFor="edit-phone">Số điện thoại *</label>
-                        <input
-                          {...props("phone")}
-                          type="tel"
-                          required
-                          maxLength={32}
-                        />
+                        <input {...props("phone")} type="tel" required maxLength={32} />
                         {fieldError("phone")}
                       </div>
                       <div className="gm-form-field">
                         <label htmlFor="edit-birthDate">Ngày sinh</label>
-                        <input
-                          {...props("birthDate")}
-                          type="date"
-                          max={vietnamToday()}
-                        />
+                        <input {...props("birthDate")} type="date" max={vietnamToday()} />
                         {fieldError("birthDate")}
                       </div>
                       <div className="gm-form-field gm-form-wide">
@@ -497,19 +421,13 @@ function MemberProfileEditor({ id }: { id: string }) {
                           setErrors({});
                           setError(null);
                           if (blocked) {
-                            setStatus(
-                              "Chưa xác định dữ liệu mới nhất. Tải lại hồ sơ trước khi chỉnh sửa tiếp.",
-                            );
+                            setStatus("Chưa xác định dữ liệu mới nhất. Tải lại hồ sơ trước khi chỉnh sửa tiếp.");
                           }
                         }}
                       >
                         Quay lại
                       </button>
-                      <button
-                        type="submit"
-                        className="gm-primary"
-                        disabled={pending || blocked}
-                      >
+                      <button type="submit" className="gm-primary" disabled={pending || blocked}>
                         Lưu thay đổi
                       </button>
                     </div>
@@ -519,18 +437,8 @@ function MemberProfileEditor({ id }: { id: string }) {
             )}
             {blocked && (
               <div>
-                <p>
-                  Hồ sơ đã thay đổi hoặc chưa xác định kết quả lưu. Cần GET lại
-                  để đối chiếu; không tự gửi lại bản nhập cũ.
-                </p>
-                <button
-                  ref={reloadButton}
-                  type="button"
-                  className="secondary"
-                  title="Tải lại hồ sơ"
-                  disabled={pending}
-                  onClick={() => setConfirmReload(true)}
-                >
+                <p>Hồ sơ đã thay đổi hoặc chưa xác định kết quả lưu. Cần GET lại để đối chiếu; không tự gửi lại bản nhập cũ.</p>
+                <button ref={reloadButton} type="button" className="secondary" title="Tải lại hồ sơ" disabled={pending} onClick={() => setConfirmReload(true)}>
                   <Icon name="retry" label="Tải lại hồ sơ" />
                 </button>
               </div>
@@ -546,35 +454,21 @@ function MemberProfileEditor({ id }: { id: string }) {
                     closeReload();
                   }
                   if (event.key === "Tab") {
-                    const buttons =
-                      event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                        "button:not(:disabled)",
-                      );
+                    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
                     const first = buttons[0];
                     const last = buttons[buttons.length - 1];
                     if (event.shiftKey && document.activeElement === first) {
                       event.preventDefault();
                       last?.focus();
-                    } else if (
-                      !event.shiftKey &&
-                      document.activeElement === last
-                    ) {
+                    } else if (!event.shiftKey && document.activeElement === last) {
                       event.preventDefault();
                       first?.focus();
                     }
                   }
                 }}
               >
-                <p>
-                  Tải lại sẽ bỏ dữ liệu chưa lưu. Hãy ghi nhận bản nhập để đối
-                  chiếu với dữ liệu mới trước khi chỉnh sửa lại.
-                </p>
-                <button
-                  type="button"
-                  autoFocus
-                  disabled={pending}
-                  onClick={() => void load(false)}
-                >
+                <p>Tải lại sẽ bỏ dữ liệu chưa lưu. Hãy ghi nhận bản nhập để đối chiếu với dữ liệu mới trước khi chỉnh sửa lại.</p>
+                <button type="button" autoFocus disabled={pending} onClick={() => void load(false)}>
                   Xác nhận tải lại
                 </button>
                 <button type="button" disabled={pending} onClick={closeReload}>
@@ -592,20 +486,14 @@ function MemberProfileEditor({ id }: { id: string }) {
                   onReloaded={setMember}
                   onLinked={(saved) => {
                     setMember(saved);
-                    setStatus(
-                      "Đã liên kết tài khoản và lưu ghi nhận đối chiếu.",
-                    );
+                    setStatus("Đã liên kết tài khoản và lưu ghi nhận đối chiếu.");
                   }}
                 />
               </details>
             )}
             {!editing && (
               <div style={{ marginTop: 10 }}>
-                <OperationsRecordLink
-                  className="gm-ops-back-link"
-                  record="memberBookings"
-                  id={id}
-                >
+                <OperationsRecordLink className="gm-ops-back-link" record="memberBookings" id={id}>
                   Tra cứu lịch PT của hội viên <Icon name="next" />
                 </OperationsRecordLink>
               </div>

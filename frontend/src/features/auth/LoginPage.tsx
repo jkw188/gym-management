@@ -13,8 +13,7 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
   const auth = useAuth();
   const [params] = useSearchParams();
   // Vừa đăng ký xong thì trang đăng ký chuyển sang kèm số điện thoại (trong state, không đưa lên URL).
-  const registeredPhone = (useLocation().state as { phone?: string } | null)
-    ?.phone;
+  const registeredPhone = (useLocation().state as { phone?: string } | null)?.phone;
   const [phone, setPhone] = useState(registeredPhone ?? "");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -23,21 +22,14 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   if (auth.status === "checking") return <AuthChecking />;
-  if (auth.user)
-    return (
-      <Navigate
-        to={resolveReturnTo(params.get("returnTo"), auth.user.roleCode)}
-        replace
-      />
-    );
+  if (auth.user) return <Navigate to={resolveReturnTo(params.get("returnTo"), auth.user.roleCode)} replace />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
     const invalid: Record<string, string> = {};
     if (!phone.trim()) invalid.phone = "Vui lòng nhập số điện thoại.";
-    else if (phone.length > 64 || !/^[+\d\s.()\-]+$/.test(phone))
-      invalid.phone = "Số điện thoại không hợp lệ.";
+    else if (phone.length > 64 || !/^[+\d\s.()\-]+$/.test(phone)) invalid.phone = "Số điện thoại không hợp lệ.";
     if (!password) invalid.password = "Vui lòng nhập mật khẩu.";
     setFields(invalid);
     setError("");
@@ -48,21 +40,14 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
       await auth.login(phone, password);
       setPassword("");
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Không thể đăng nhập. Vui lòng thử lại.",
-      );
+      setError(failure instanceof Error ? failure.message : "Không thể đăng nhập. Vui lòng thử lại.");
       if (failure instanceof ApiError) {
         setFields(
           Object.fromEntries(
-            (failure.details ?? [])
-              .filter((detail) => ["phone", "password"].includes(detail.field))
-              .map((detail) => [detail.field, detail.message]),
+            (failure.details ?? []).filter((detail) => ["phone", "password"].includes(detail.field)).map((detail) => [detail.field, detail.message]),
           ),
         );
-        if (failure.retryAfter)
-          setError(retryMessage(failure.message, failure.retryAfter));
+        if (failure.retryAfter) setError(retryMessage(failure.message, failure.retryAfter));
       }
     } finally {
       submitting.current = false;
@@ -75,58 +60,19 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
 
   return (
     <section className="auth-card" aria-labelledby="login-title">
-      {embedded ? (
-        <h1 id="login-title">Chào mừng trở lại</h1>
-      ) : (
-        <h2 id="login-title">Đăng nhập</h2>
-      )}
-      <p>
-        {embedded
-          ? "Đăng nhập để xem lịch tập và gói của bạn."
-          : "Dùng số điện thoại và mật khẩu của tài khoản phòng Gym."}
-      </p>
+      {embedded ? <h1 id="login-title">Chào mừng trở lại</h1> : <h2 id="login-title">Đăng nhập</h2>}
+      <p>{embedded ? "Đăng nhập để xem lịch tập và gói của bạn." : "Dùng số điện thoại và mật khẩu của tài khoản phòng Gym."}</p>
       {/* US-42-TC11: phiên bị thu hồi/hết hiệu lực khi đang thao tác. */}
-      {reason === SESSION_EXPIRED && (
-        <p role="status">
-          Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.
-        </p>
-      )}
-      {reason === "registered" && (
-        <p role="status">
-          Đã tạo tài khoản. Vui lòng đăng nhập bằng số điện thoại và mật khẩu
-          vừa đăng ký.
-        </p>
-      )}
-      {reason === "identity-changed" && (
-        <p role="status">
-          Bạn đã đổi số điện thoại hoặc email. Vui lòng đăng nhập lại bằng thông
-          tin mới.
-        </p>
-      )}
-      {reason === "password-changed" && (
-        <p role="status">
-          Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.
-        </p>
-      )}
+      {reason === SESSION_EXPIRED && <p role="status">Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.</p>}
+      {reason === "registered" && <p role="status">Đã tạo tài khoản. Vui lòng đăng nhập bằng số điện thoại và mật khẩu vừa đăng ký.</p>}
+      {reason === "identity-changed" && <p role="status">Bạn đã đổi số điện thoại hoặc email. Vui lòng đăng nhập lại bằng thông tin mới.</p>}
+      {reason === "password-changed" && <p role="status">Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.</p>}
       {reason === "password-unconfirmed" && (
-        <p role="status">
-          Chưa xác nhận được mật khẩu đã đổi hay chưa. Hãy thử đăng nhập bằng
-          mật khẩu mới, nếu không được thì dùng mật khẩu cũ.
-        </p>
+        <p role="status">Chưa xác nhận được mật khẩu đã đổi hay chưa. Hãy thử đăng nhập bằng mật khẩu mới, nếu không được thì dùng mật khẩu cũ.</p>
       )}
-      {reason === "password-reset" && (
-        <p role="status">Đã cập nhật mật khẩu, vui lòng đăng nhập lại.</p>
-      )}
-      {reason === "credentials-changed" && (
-        <p role="status">
-          Thông tin đăng nhập đã thay đổi. Vui lòng đăng nhập lại.
-        </p>
-      )}
-      <form
-        onSubmit={(event) => void submit(event)}
-        noValidate
-        aria-busy={pending}
-      >
+      {reason === "password-reset" && <p role="status">Đã cập nhật mật khẩu, vui lòng đăng nhập lại.</p>}
+      {reason === "credentials-changed" && <p role="status">Thông tin đăng nhập đã thay đổi. Vui lòng đăng nhập lại.</p>}
+      <form onSubmit={(event) => void submit(event)} noValidate aria-busy={pending}>
         <label htmlFor="phone">Số điện thoại</label>
         <input
           id="phone"
@@ -173,10 +119,7 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
             {embedded ? (
               <span aria-hidden="true">{visible ? "Ẩn" : "Hiện"}</span>
             ) : (
-              <Icon
-                name={visible ? "eyeOff" : "eye"}
-                label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              />
+              <Icon name={visible ? "eyeOff" : "eye"} label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"} />
             )}
           </button>
         </div>

@@ -15,23 +15,8 @@ import { StockRepository } from './stock.repository';
 import { STOCK_MODELS } from './stock.schema';
 
 @Module({
-  imports: [
-    TransactionModule,
-    OperationsModule,
-    InventoryModule,
-    MongooseModule.forFeature(STOCK_MODELS),
-  ],
-  controllers: [
-    StockAdjustmentsController,
-    StockReceiptsController,
-    StockIssuesController,
-  ],
-  providers: [
-    StockAdjustmentsService,
-    StockRepository,
-    StockReceiptsService,
-    StockIssuesService,
-    ServerClock,
-  ],
+  imports: [TransactionModule, OperationsModule, InventoryModule, MongooseModule.forFeature(STOCK_MODELS)],
+  controllers: [StockAdjustmentsController, StockReceiptsController, StockIssuesController],
+  providers: [StockAdjustmentsService, StockRepository, StockReceiptsService, StockIssuesService, ServerClock],
 })
 export class StockModule {}

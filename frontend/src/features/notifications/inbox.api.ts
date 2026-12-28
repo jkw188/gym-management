@@ -42,34 +42,21 @@ export interface InboxDetail {
 
 export const inboxApi = {
   list(query: InboxQuery) {
-    const params = new URLSearchParams({
-      readState: query.readState,
-      page: String(query.page),
-      limit: String(query.limit),
-    });
-    return apiClient.request<InboxPage>(
-      `/me/notifications?${params.toString()}`,
-    );
+    const params = new URLSearchParams({ readState: query.readState, page: String(query.page), limit: String(query.limit) });
+    return apiClient.request<InboxPage>(`/me/notifications?${params.toString()}`);
   },
   unreadCount() {
-    return apiClient.request<{ unreadCount: number; asOf: string }>(
-      "/me/notifications/unread-count",
-    );
+    return apiClient.request<{ unreadCount: number; asOf: string }>("/me/notifications/unread-count");
   },
   detail(id: string) {
-    return apiClient.request<InboxDetail>(
-      `/me/notifications/${encodeURIComponent(id)}`,
-    );
+    return apiClient.request<InboxDetail>(`/me/notifications/${encodeURIComponent(id)}`);
   },
   // US-47-F03: body luôn là {}; gọi lại nhiều lần server vẫn trả readAt của lần đầu.
   markRead(id: string) {
-    return apiClient.request<{ id: string; readAt: string }>(
-      `/me/notifications/${encodeURIComponent(id)}/read`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      },
-    );
+    return apiClient.request<{ id: string; readAt: string }>(`/me/notifications/${encodeURIComponent(id)}/read`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
   },
 };

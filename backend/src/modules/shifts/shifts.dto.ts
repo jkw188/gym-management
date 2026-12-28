@@ -82,11 +82,7 @@ export class CancelShiftDto {
   @Min(0)
   version!: number;
 
-  @ApiProperty({
-    example: "PT bận việc gia đình",
-    minLength: 10,
-    maxLength: 500,
-  })
+  @ApiProperty({ example: "PT bận việc gia đình", minLength: 10, maxLength: 500 })
   @IsString()
   reason!: string;
 }

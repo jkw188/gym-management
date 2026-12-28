@@ -31,24 +31,17 @@ export class ChangePasswordLimiter {
   private async consume(key: string, max: number): Promise<void> {
     const { count, expiresAt } = await this.limits.increment(key, WINDOW_MS);
     if (count > max) {
-      const retryAfter = Math.max(
-        1,
-        Math.ceil((expiresAt.getTime() - Date.now()) / 1000),
-      );
+      const retryAfter = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
       throw new RateLimitedError(retryAfter);
     }
   }
 
   // Chỉ lưu giá trị băm, không lưu IP hay id tài khoản thô trong bộ đếm.
   private requestKey(ip: string): string {
-    return createHash("sha256")
-      .update(`change-password:ip:${ip}`)
-      .digest("hex");
+    return createHash("sha256").update(`change-password:ip:${ip}`).digest("hex");
   }
 
   private attemptKey(accountId: string, ip: string): string {
-    return createHash("sha256")
-      .update(`change-password:attempt:${accountId}:${ip}`)
-      .digest("hex");
+    return createHash("sha256").update(`change-password:attempt:${accountId}:${ip}`).digest("hex");
   }
 }

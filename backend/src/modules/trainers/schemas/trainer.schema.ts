@@ -29,38 +29,14 @@ export const TrainerSchema = new Schema<Trainer>(
         return value.equals(this._id);
       },
     },
-    account_id: {
-      type: Schema.Types.ObjectId,
-      required: true,
-      immutable: true,
-      ref: "Account",
-    },
-    specialty: {
-      type: String,
-      required: true,
-      trim: true,
-      minlength: 1,
-      maxlength: 255,
-    },
+    account_id: { type: Schema.Types.ObjectId, required: true, immutable: true, ref: "Account" },
+    specialty: { type: String, required: true, trim: true, minlength: 1, maxlength: 255 },
     status: { type: String, required: true, enum: TRAINER_STATUSES },
     version: { type: Schema.Types.Int32, required: true, default: 0, min: 0 },
-    created_by: {
-      type: Schema.Types.ObjectId,
-      required: true,
-      immutable: true,
-    },
+    created_by: { type: Schema.Types.ObjectId, required: true, immutable: true },
     updated_by: { type: Schema.Types.ObjectId, required: true },
   },
-  {
-    collection: "trainers",
-    id: false,
-    versionKey: false,
-    strict: "throw",
-    timestamps: { createdAt: "created_at", updatedAt: "updated_at" },
-  },
+  { collection: "trainers", id: false, versionKey: false, strict: "throw", timestamps: { createdAt: "created_at", updatedAt: "updated_at" } },
 );
-TrainerSchema.index(
-  { account_id: 1 },
-  { unique: true, name: "trainers_account_unique" },
-);
+TrainerSchema.index({ account_id: 1 }, { unique: true, name: "trainers_account_unique" });
 TrainerSchema.index({ status: 1, _id: 1 }, { name: "trainers_status_id" });

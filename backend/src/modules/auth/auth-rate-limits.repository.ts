@@ -15,8 +15,7 @@ export class AuthRateLimitsRepository implements OnModuleInit {
 
   // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit(): Promise<void> {
-    if (this.config.get("nodeEnv") !== "production")
-      await this.limits.createIndexes();
+    if (this.config.get("nodeEnv") !== "production") await this.limits.createIndexes();
     // Production chỉ kiểm tra index đã có, giống auth_sessions.
     const actual = await this.limits.collection.listIndexes().toArray();
     for (const [key, options] of this.limits.schema.indexes()) {
@@ -26,18 +25,12 @@ export class AuthRateLimitsRepository implements OnModuleInit {
           Boolean(index.unique) === Boolean(options.unique) &&
           index.expireAfterSeconds === options.expireAfterSeconds,
       );
-      if (!found)
-        throw new Error(
-          "DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes",
-        );
+      if (!found) throw new Error("DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes");
     }
   }
 
   // Tăng bộ đếm và trả về số đếm mới cùng thời điểm hết khung.
-  async increment(
-    key: string,
-    windowMs: number,
-  ): Promise<{ count: number; expiresAt: Date }> {
+  async increment(key: string, windowMs: number): Promise<{ count: number; expiresAt: Date }> {
     const now = new Date();
     // Reset khung hết hạn và tăng count trong cùng một lệnh; không xóa khung giữa hai request.
     // Không phụ thuộc TTL đã dọn hay chưa. Unique key bảo vệ upsert từ nhiều instance.
@@ -51,13 +44,7 @@ export class AuthRateLimitsRepository implements OnModuleInit {
               $set: {
                 count: { $cond: [expired, 1, { $add: ["$count", 1] }] },
                 window_start: { $cond: [expired, now, "$window_start"] },
-                expires_at: {
-                  $cond: [
-                    expired,
-                    new Date(now.getTime() + windowMs),
-                    "$expires_at",
-                  ],
-                },
+                expires_at: { $cond: [expired, new Date(now.getTime() + windowMs), "$expires_at"] },
               },
             },
           ],
@@ -76,20 +63,12 @@ export class AuthRateLimitsRepository implements OnModuleInit {
   // US-01-TC18: ghi một document khóa theo key TRONG transaction của nơi gọi. Hai transaction cùng key ghi cùng
   // một document nên MongoDB chỉ cho một bên commit; bên kia bị chạy lại và đọc thấy dữ liệu bên thắng vừa ghi.
   // count chỉ để biết khóa đã được ghi bao nhiêu lần; TTL expires_at tự dọn document sau holdMs.
-  async lockInTransaction(
-    key: string,
-    holdMs: number,
-    session: ClientSession,
-  ): Promise<void> {
+  async lockInTransaction(key: string, holdMs: number, session: ClientSession): Promise<void> {
     const now = new Date();
     await this.limits
       .updateOne(
         { key },
-        {
-          $inc: { count: 1 },
-          $set: { expires_at: new Date(now.getTime() + holdMs) },
-          $setOnInsert: { window_start: now },
-        },
+        { $inc: { count: 1 }, $set: { expires_at: new Date(now.getTime() + holdMs) }, $setOnInsert: { window_start: now } },
         { upsert: true, session, runValidators: true },
       )
       .maxTimeMS(5000)

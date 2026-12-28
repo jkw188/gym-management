@@ -4,11 +4,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, Min } from 'class-validator';
 
 export class CreateVnpayAttemptDto {
-  @ApiProperty({
-    description:
-      "version hiện tại của transaction (chống thao tác trên dữ liệu cũ)",
-    example: 0,
-  })
+  @ApiProperty({ description: "version hiện tại của transaction (chống thao tác trên dữ liệu cũ)", example: 0 })
   @IsInt()
   @Min(0)
   version!: number;

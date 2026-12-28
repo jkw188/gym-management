@@ -34,13 +34,7 @@ export class VnpayAttemptsController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const result = await this.attempts.create(
-      user.id,
-      id,
-      dto,
-      key,
-      request.ip ?? "",
-    );
+    const result = await this.attempts.create(user.id, id, dto, key, request.ip ?? "");
     response.status(result.status);
     return result.body;
   }

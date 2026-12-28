@@ -7,21 +7,12 @@ import { ApplicationError } from '../../common/errors/application-error';
 export class ChatbotConfig {
   constructor(private readonly config: ConfigService) {}
   // Đọc một biến cấu hình dạng số và kiểm tra nằm trong khoảng cho phép.
-  private number(
-    key: string,
-    fallback: number,
-    minimum: number,
-    maximum: number,
-  ) {
+  private number(key: string, fallback: number, minimum: number, maximum: number) {
     const raw = this.config.get<string>(key);
     if (raw === undefined || raw === "") return fallback;
     const value = Number(raw);
     if (!Number.isFinite(value) || value < minimum || value > maximum) {
-      throw new ApplicationError(
-        503,
-        "CHATBOT_CONFIG_INVALID",
-        "Cấu hình chatbot chưa hợp lệ",
-      );
+      throw new ApplicationError(503, "CHATBOT_CONFIG_INVALID", "Cấu hình chatbot chưa hợp lệ");
     }
     return value;
   }
@@ -32,33 +23,22 @@ export class ChatbotConfig {
     return this.config.get<string>("GEMINI_API_KEY", "").trim();
   }
   get model() {
-    return (
-      this.config.get<string>("CHATBOT_GEMINI_MODEL") || "gemini-3.5-flash-lite"
-    );
+    return this.config.get<string>("CHATBOT_GEMINI_MODEL") || "gemini-3.5-flash-lite";
   }
   get embeddingModel() {
-    return (
-      this.config.get<string>("CHATBOT_EMBEDDING_MODEL") ||
-      "gemini-embedding-001"
-    );
+    return this.config.get<string>("CHATBOT_EMBEDDING_MODEL") || "gemini-embedding-001";
   }
   get dimension() {
-    return Math.floor(
-      this.number("CHATBOT_EMBEDDING_DIMENSION", 768, 128, 3072),
-    );
+    return Math.floor(this.number("CHATBOT_EMBEDDING_DIMENSION", 768, 128, 3072));
   }
   get timeout() {
     return Math.floor(this.number("CHATBOT_TIMEOUT_MS", 30_000, 1000, 30_000));
   }
   get budgetMicros() {
-    return Math.floor(
-      this.number("CHATBOT_DAILY_BUDGET_USD", 0, 0, 1000) * 1_000_000,
-    );
+    return Math.floor(this.number("CHATBOT_DAILY_BUDGET_USD", 0, 0, 1000) * 1_000_000);
   }
   get demoBudgetMicros() {
-    return Math.floor(
-      this.number("CHATBOT_TOTAL_BUDGET_USD", 0, 0, 10000) * 1_000_000,
-    );
+    return Math.floor(this.number("CHATBOT_TOTAL_BUDGET_USD", 0, 0, 10000) * 1_000_000);
   }
   get book() {
     return this.config.get<string>("CHATBOT_BUDGET_PERIOD") || "us69-demo";
@@ -84,17 +64,8 @@ export class ChatbotConfig {
 
   // Báo lỗi nếu AI đang tắt hoặc thiếu khóa, thiếu ngân sách.
   requireProvider() {
-    if (
-      !this.enabled ||
-      !this.apiKey ||
-      !this.budgetMicros ||
-      !this.demoBudgetMicros
-    ) {
-      throw new ApplicationError(
-        503,
-        "CHATBOT_DISABLED",
-        "Dịch vụ AI đang tạm tắt hoặc chưa được cấu hình",
-      );
+    if (!this.enabled || !this.apiKey || !this.budgetMicros || !this.demoBudgetMicros) {
+      throw new ApplicationError(503, "CHATBOT_DISABLED", "Dịch vụ AI đang tạm tắt hoặc chưa được cấu hình");
     }
   }
 }

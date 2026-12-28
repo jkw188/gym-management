@@ -25,43 +25,26 @@ export class PasswordResetLimiter {
 
   // US-05-TC04 (phần confirm): 20 lần reset/IP/10 phút, tính riêng với giới hạn 5 lần thử/challenge.
   async consumeConfirmIp(ip: string): Promise<void> {
-    await this.consumeOrThrow(
-      `password-reset:confirm-ip:${ip}`,
-      MAX_CONFIRMS_PER_IP,
-    );
+    await this.consumeOrThrow(`password-reset:confirm-ip:${ip}`, MAX_CONFIRMS_PER_IP);
   }
 
   // US-05-TC03: vượt giới hạn định danh thì KHÔNG báo lỗi (trả false), để phản hồi vẫn là 202 chung, không lộ account.
   async consumeIdentifier(identifier: string): Promise<boolean> {
-    const { count } = await this.limits.increment(
-      this.key(`password-reset:identifier:${identifier}`),
-      WINDOW_MS,
-    );
+    const { count } = await this.limits.increment(this.key(`password-reset:identifier:${identifier}`), WINDOW_MS);
     return count <= MAX_REQUESTS_PER_IDENTIFIER;
   }
 
   // Đếm một lần dùng; vượt giới hạn thì báo lỗi kèm số giây phải chờ.
   private async consumeOrThrow(text: string, max: number): Promise<void> {
-    const { count, expiresAt } = await this.limits.increment(
-      this.key(text),
-      WINDOW_MS,
-    );
+    const { count, expiresAt } = await this.limits.increment(this.key(text), WINDOW_MS);
     if (count > max) {
-      const retryAfter = Math.max(
-        1,
-        Math.ceil((expiresAt.getTime() - Date.now()) / 1000),
-      );
+      const retryAfter = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
       throw new RateLimitedError(retryAfter);
     }
   }
 
   // Bảng "auth_rate_limits mới": key là HMAC nên DB không chứa phone, email hay IP thô.
   private key(text: string): string {
-    return createHmac(
-      "sha256",
-      this.config.getOrThrow<string>("resetOtpPepper"),
-    )
-      .update(text)
-      .digest("hex");
+    return createHmac("sha256", this.config.getOrThrow<string>("resetOtpPepper")).update(text).digest("hex");
   }
 }

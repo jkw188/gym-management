@@ -67,14 +67,9 @@ export function ProductDetailPage() {
       .catch((failure) => {
         if (ignore) return;
         // US-35-TC02: sản phẩm ngừng bán hoặc danh mục ngừng → 404 PRODUCT_NOT_AVAILABLE.
-        if (failure instanceof ApiError && failure.status === 404)
-          setNotAvailable(true);
+        if (failure instanceof ApiError && failure.status === 404) setNotAvailable(true);
         else {
-          setError(
-            failure instanceof ApiError
-              ? failure.message
-              : "Không kết nối được máy chủ.",
-          );
+          setError(failure instanceof ApiError ? failure.message : "Không kết nối được máy chủ.");
           setRetry(canRetry(failure));
         }
       })
@@ -104,11 +99,7 @@ export function ProductDetailPage() {
     setAddError("");
     // US-40-TC04: số lượng phải là số nguyên 1–999, sai thì báo và không gọi API.
     const quantity = Number(quantityText);
-    if (
-      !/^\d+$/.test(quantityText.trim()) ||
-      quantity < 1 ||
-      quantity > MAX_QUANTITY
-    ) {
+    if (!/^\d+$/.test(quantityText.trim()) || quantity < 1 || quantity > MAX_QUANTITY) {
       setAddError(`Số lượng từ 1 đến ${MAX_QUANTITY}`);
       addingRef.current = false;
       setAdding(false);
@@ -118,22 +109,12 @@ export function ProductDetailPage() {
       const cart = await cartApi.get();
       // US-40-TC03: chưa liên kết hồ sơ → báo, không gửi POST.
       if (!cart.memberLinked) {
-        setAddError(
-          "Tài khoản của bạn chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân.",
-        );
+        setAddError("Tài khoản của bạn chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân.");
         return;
       }
-      await sendAdd({
-        kind: "ADD",
-        key: crypto.randomUUID(),
-        body: { version: cart.version, productId: id, quantity },
-      });
+      await sendAdd({ kind: "ADD", key: crypto.randomUUID(), body: { version: cart.version, productId: id, quantity } });
     } catch (failure) {
-      setAddError(
-        failure instanceof ApiError
-          ? failure.message
-          : "Không kết nối được máy chủ.",
-      );
+      setAddError(failure instanceof ApiError ? failure.message : "Không kết nối được máy chủ.");
     } finally {
       addingRef.current = false;
       setAdding(false);
@@ -149,11 +130,7 @@ export function ProductDetailPage() {
       setAdded(true);
     } catch (failure) {
       setPendingAdd(isOutcomeUnknown(failure) ? command : null);
-      setAddError(
-        failure instanceof ApiError
-          ? failure.message
-          : "Không kết nối được máy chủ.",
-      );
+      setAddError(failure instanceof ApiError ? failure.message : "Không kết nối được máy chủ.");
     }
   }
 
@@ -190,10 +167,7 @@ export function ProductDetailPage() {
         <div className="form-error" role="alert">
           <p>{error || "Không tải được sản phẩm."}</p>
           {retry && (
-            <button
-              type="button"
-              onClick={() => setReloadCount((count) => count + 1)}
-            >
+            <button type="button" onClick={() => setReloadCount((count) => count + 1)}>
               <Icon name="retry" label="Thử lại" />
             </button>
           )}
@@ -205,9 +179,7 @@ export function ProductDetailPage() {
   // US-35-TC03: chỉ bấm thêm được khi còn hàng.
   const canBuy = product.availability === "IN_STOCK";
   // US-35-F05: chỉ Guest và Member thấy nút mua; vai trò khác có màn nghiệp vụ riêng. Đang kiểm phiên thì chưa hiện.
-  const showBuy =
-    auth.status !== "checking" &&
-    (!auth.user || auth.user.roleCode === "MEMBER");
+  const showBuy = auth.status !== "checking" && (!auth.user || auth.user.roleCode === "MEMBER");
 
   // Bố cục 2 cột: ảnh bên trái, thông tin và nút mua bên phải (màn hẹp thì xếp chồng).
   return (
@@ -218,25 +190,11 @@ export function ProductDetailPage() {
       <p className="jk-product-eyebrow">Chi tiết sản phẩm</p>
       <div className="product-detail-grid">
         <div className="jk-product-gallery">
-          <div
-            className="jk-product-views"
-            role="group"
-            aria-label="Góc xem sản phẩm"
-          >
-            <button
-              type="button"
-              aria-label="Ảnh toàn cảnh"
-              aria-pressed={!zoomed}
-              onClick={() => setZoomed(false)}
-            >
+          <div className="jk-product-views" role="group" aria-label="Góc xem sản phẩm">
+            <button type="button" aria-label="Ảnh toàn cảnh" aria-pressed={!zoomed} onClick={() => setZoomed(false)}>
               <ShopImage url={product.imageUrl} name="" size={58} />
             </button>
-            <button
-              type="button"
-              aria-label="Ảnh cận cảnh"
-              aria-pressed={zoomed}
-              onClick={() => setZoomed(true)}
-            >
+            <button type="button" aria-label="Ảnh cận cảnh" aria-pressed={zoomed} onClick={() => setZoomed(true)}>
               <ShopImage url={product.imageUrl} name="" size={58} />
             </button>
           </div>
@@ -248,17 +206,9 @@ export function ProductDetailPage() {
         <div className="product-detail-info">
           <h1>{product.name}</h1>
           <p className="jk-product-category">{product.category.name}</p>
-          <span
-            className={
-              canBuy ? "product-stock in-stock" : "product-stock out-of-stock"
-            }
-          >
-            {AVAILABILITY_TEXT[product.availability]}
-          </span>
+          <span className={canBuy ? "product-stock in-stock" : "product-stock out-of-stock"}>{AVAILABILITY_TEXT[product.availability]}</span>
           {/* US-35-TC04: mô tả hiện bằng {} nên là chữ nguyên văn, không chèn HTML. */}
-          {product.description && (
-            <p className="shop-description">{product.description}</p>
-          )}
+          {product.description && <p className="shop-description">{product.description}</p>}
 
           <p className="product-detail-price">{formatVnd(product.price)}</p>
           <p className="jk-product-pickup">Nhận sản phẩm tại quầy JiKang.</p>
@@ -277,11 +227,7 @@ export function ProductDetailPage() {
                   onChange={(event) => setQuantityText(event.target.value)}
                 />
               </label>
-              <button
-                type="button"
-                disabled={!canBuy || adding}
-                onClick={addToCart}
-              >
+              <button type="button" disabled={!canBuy || adding} onClick={addToCart}>
                 Thêm vào giỏ
               </button>
             </div>
@@ -295,21 +241,14 @@ export function ProductDetailPage() {
             <div className="form-error" role="alert">
               <p>{addError}</p>
               {pendingAdd && (
-                <button
-                  type="button"
-                  disabled={adding}
-                  onClick={() => void retryAdd()}
-                >
+                <button type="button" disabled={adding} onClick={() => void retryAdd()}>
                   <Icon name="retry" label="Thử lại" />
                 </button>
               )}
             </div>
           )}
 
-          <p className="hint">
-            Cập nhật lúc {formatTime(product.asOf)}. Giá được xác nhận khi bạn
-            đặt hàng.
-          </p>
+          <p className="hint">Cập nhật lúc {formatTime(product.asOf)}. Giá được xác nhận khi bạn đặt hàng.</p>
         </div>
       </div>
     </section>

@@ -20,19 +20,8 @@ export interface RefundDetail extends RefundSummary {
   refundedAmount?: string;
   outstandingRefundAmount?: string;
   vnpay?: { open: number; failed: number } | null;
-  payoutEvidence?: {
-    evidenceNote: string;
-    bankReference?: string;
-    cashVoucherReference?: string;
-  } | null;
-  attempts?: {
-    id: string;
-    statusBefore: string;
-    statusAfter: string;
-    occurredAt: string;
-    evidenceNote: string;
-    failureReason: string | null;
-  }[];
+  payoutEvidence?: { evidenceNote: string; bankReference?: string; cashVoucherReference?: string } | null;
+  attempts?: { id: string; statusBefore: string; statusAfter: string; occurredAt: string; evidenceNote: string; failureReason: string | null }[];
   createdBy: string | null;
   actorType: string;
   orderCode: string | null;
@@ -54,8 +43,7 @@ export interface RefundDetail extends RefundSummary {
 export interface VnpayRefundResult {
   refundId: string;
   attemptId: string;
-  status:
-    "CREATED" | "ACCEPTED" | "PENDING" | "UNKNOWN" | "SUCCEEDED" | "FAILED";
+  status: "CREATED" | "ACCEPTED" | "PENDING" | "UNKNOWN" | "SUCCEEDED" | "FAILED";
   refundStatus: string;
 }
 export interface RefundQuery {
@@ -69,27 +57,13 @@ export interface RefundQuery {
 export const refundsApi = {
   list(query: RefundQuery, signal?: AbortSignal) {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query))
-      if (value !== "") params.set(key, String(value));
-    return apiClient.request<{
-      items: RefundSummary[];
-      total: number;
-      totalPages: number;
-    }>(`/refunds?${params}`, { signal });
+    for (const [key, value] of Object.entries(query)) if (value !== "") params.set(key, String(value));
+    return apiClient.request<{ items: RefundSummary[]; total: number; totalPages: number }>(`/refunds?${params}`, { signal });
   },
   detail(id: string, signal?: AbortSignal) {
-    return apiClient.request<RefundDetail>(
-      `/refunds/${encodeURIComponent(id)}`,
-      { signal },
-    );
+    return apiClient.request<RefundDetail>(`/refunds/${encodeURIComponent(id)}`, { signal });
   },
   refundViaVnpay(id: string, key: string) {
-    return apiClient.request<VnpayRefundResult>(
-      `/refunds/${encodeURIComponent(id)}/vnpay-refund`,
-      {
-        method: "POST",
-        headers: { "Idempotency-Key": key },
-      },
-    );
+    return apiClient.request<VnpayRefundResult>(`/refunds/${encodeURIComponent(id)}/vnpay-refund`, { method: "POST", headers: { "Idempotency-Key": key } });
   },
 };

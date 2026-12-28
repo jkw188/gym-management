@@ -31,14 +31,7 @@ const databaseName = "gym_management_test_us27_membership";
 const password = "MậtKhẩuUS-27-123";
 
 type Auth = { accessToken: string };
-type Slot = {
-  shiftId: string;
-  startAt: string;
-  endAt: string;
-  location: string;
-  bookable: boolean;
-  reason?: string;
-};
+type Slot = { shiftId: string; startAt: string; endAt: string; location: string; bookable: boolean; reason?: string };
 type PlanOptions = {
   kind?: "GYM" | "PT";
   transactionStatus?: string;
@@ -56,10 +49,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -77,30 +67,21 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
@@ -117,41 +98,25 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
 
   // ---------- Thời gian theo lịch Việt Nam ----------
   const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-  const at = (onDay: string, hhmm: string) =>
-    new Date(`${onDay}T${hhmm}:00+07:00`);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const at = (onDay: string, hhmm: string) => new Date(`${onDay}T${hhmm}:00+07:00`);
   const D = 10; // ngày xem slot: cách hôm nay 10 ngày
   const day = vnDay(D);
 
   // ---------- Tài khoản ----------
   let phoneSeq = 0;
-  async function account(
-    roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN",
-    fullName: string,
-  ) {
+  async function account(roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN", fullName: string) {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0912900${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: created.id, phone };
   }
 
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -165,25 +130,22 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
     const owner = await account("TRAINER", name);
     const trainerId = new ObjectId();
     const now = new Date();
-    await db().collection("trainers").insertOne({
-      _id: trainerId,
-      id: trainerId,
-      account_id: owner.accountId,
-      specialty: "Thể hình",
-      status: "ACTIVE",
-      version: 0,
-      created_at: now,
-      updated_at: now,
-    });
+    await db()
+      .collection("trainers")
+      .insertOne({
+        _id: trainerId,
+        id: trainerId,
+        account_id: owner.accountId,
+        specialty: "Thể hình",
+        status: "ACTIVE",
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      });
     return { trainerId, accountId: owner.accountId };
   }
 
-  async function insertShift(
-    trainerId: ObjectId,
-    onDay: string,
-    from: string,
-    to: string,
-  ) {
+  async function insertShift(trainerId: ObjectId, onDay: string, from: string, to: string) {
     const id = new ObjectId();
     const now = new Date();
     await db()
@@ -205,12 +167,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
     return id.toHexString();
   }
 
-  async function insertClass(
-    trainerId: ObjectId,
-    onDay: string,
-    from: string,
-    to: string,
-  ) {
+  async function insertClass(trainerId: ObjectId, onDay: string, from: string, to: string) {
     const id = new ObjectId();
     const now = new Date();
     const adminId = new ObjectId();
@@ -336,13 +293,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
   }
 
   // Buổi PT mẫu (thay US-28).
-  async function insertBooking(
-    memberId: ObjectId,
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    start: Date,
-    status = "BOOKED",
-  ) {
+  async function insertBooking(memberId: ObjectId, membershipId: ObjectId, trainerId: ObjectId, start: Date, status = "BOOKED") {
     const id = new ObjectId();
     await db()
       .collection("pt_bookings")
@@ -365,37 +316,22 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       });
   }
 
-  function availability(
-    user: Auth | undefined,
-    trainerId: ObjectId,
-    query: Record<string, string>,
-  ) {
+  function availability(user: Auth | undefined, trainerId: ObjectId, query: Record<string, string>) {
     const call = http()
       .get(`/api/me/pt-trainers/${trainerId.toHexString()}/availability`)
       .query({ fromDate: day, toDate: day, ...query })
       .set("Origin", origin);
-    return user
-      ? call.set("Authorization", `Bearer ${user.accessToken}`)
-      : call;
+    return user ? call.set("Authorization", `Bearer ${user.accessToken}`) : call;
   }
 
-  async function slots(
-    user: Auth,
-    trainerId: ObjectId,
-    query: Record<string, string> = {},
-  ): Promise<Slot[]> {
+  async function slots(user: Auth, trainerId: ObjectId, query: Record<string, string> = {}): Promise<Slot[]> {
     const response = await availability(user, trainerId, query).expect(200);
-    return [...(response.body.slots as Slot[])].sort(
-      (a, b) => Date.parse(a.startAt) - Date.parse(b.startAt),
-    );
+    return [...(response.body.slots as Slot[])].sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
   }
 
-  const startsOf = (list: Slot[]) =>
-    list.map((item) => new Date(item.startAt).toISOString());
+  const startsOf = (list: Slot[]) => list.map((item) => new Date(item.startAt).toISOString());
   const slotAt = (list: Slot[], start: Date) => {
-    const found = list.find(
-      (item) => Date.parse(item.startAt) === start.getTime(),
-    );
+    const found = list.find((item) => Date.parse(item.startAt) === start.getTime());
     if (!found) throw new Error(`Không thấy slot ${start.toISOString()}`);
     return found;
   };
@@ -409,10 +345,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
   async function snapshot() {
     const result: Record<string, unknown[]> = {};
     for (const collection of await db().collections()) {
-      result[collection.collectionName] = await collection
-        .find({})
-        .sort({ _id: 1 })
-        .toArray();
+      result[collection.collectionName] = await collection.find({}).sort({ _id: 1 }).toArray();
     }
     return result;
   }
@@ -426,9 +359,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const me = await linkedMember();
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:10", "11:20");
-      expect(startsOf(await slots(me, pt.trainerId))).toEqual(
-        ["08:10", "09:10", "10:10"].map((t) => at(day, t).toISOString()),
-      );
+      expect(startsOf(await slots(me, pt.trainerId))).toEqual(["08:10", "09:10", "10:10"].map((t) => at(day, t).toISOString()));
     });
   });
 
@@ -438,9 +369,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:10", "11:10");
       await insertClass(pt.trainerId, day, "08:30", "09:00");
-      expect(startsOf(await slots(me, pt.trainerId))).toEqual(
-        ["09:10", "10:10"].map((t) => at(day, t).toISOString()),
-      );
+      expect(startsOf(await slots(me, pt.trainerId))).toEqual(["09:10", "10:10"].map((t) => at(day, t).toISOString()));
     });
 
     it("US-27-TC03: lớp 09:05–09:15 chạm hai slot 08:10 và 09:10 → loại cả hai, còn 10:10", async () => {
@@ -448,9 +377,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:10", "11:10");
       await insertClass(pt.trainerId, day, "09:05", "09:15");
-      expect(startsOf(await slots(me, pt.trainerId))).toEqual([
-        at(day, "10:10").toISOString(),
-      ]);
+      expect(startsOf(await slots(me, pt.trainerId))).toEqual([at(day, "10:10").toISOString()]);
     });
 
     it("US-27-TC03: lớp kết thúc đúng 09:10 (tiếp giáp slot 09:10) → slot 09:10 vẫn còn", async () => {
@@ -458,9 +385,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:10", "10:10");
       await insertClass(pt.trainerId, day, "08:40", "09:10");
-      expect(startsOf(await slots(me, pt.trainerId))).toEqual([
-        at(day, "09:10").toISOString(),
-      ]);
+      expect(startsOf(await slots(me, pt.trainerId))).toEqual([at(day, "09:10").toISOString()]);
     });
   });
 
@@ -475,9 +400,7 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "10:00");
 
-      const list = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
+      const list = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
 
       expect(list).toHaveLength(2);
       for (const item of list) {
@@ -488,52 +411,32 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
 
     it("US-27-TC05: gói tương lai (bắt đầu đúng ngày xem) dùng được cho buổi trong kỳ của nó dù hôm nay chưa hiệu lực", async () => {
       const me = await linkedMember();
-      const membershipId = await insertPlan(me.memberId, {
-        startDay: D,
-        endDay: D + 30,
-      });
+      const membershipId = await insertPlan(me.memberId, { startDay: D, endDay: D + 30 });
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
       expect(only.bookable).toBe(true);
     });
 
     it("US-27-TC05: gói tương lai không dùng được cho buổi trước ngày bắt đầu → MEMBERSHIP_NOT_ELIGIBLE", async () => {
       const me = await linkedMember();
-      const membershipId = await insertPlan(me.memberId, {
-        startDay: D + 1,
-        endDay: D + 30,
-      });
+      const membershipId = await insertPlan(me.memberId, { startDay: D + 1, endDay: D + 30 });
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
-      expect(only).toMatchObject({
-        bookable: false,
-        reason: "MEMBERSHIP_NOT_ELIGIBLE",
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
+      expect(only).toMatchObject({ bookable: false, reason: "MEMBERSHIP_NOT_ELIGIBLE" });
     });
 
     it("US-27-TC05: giao dịch của gói chưa SETTLED (PENDING) → không bookable, MEMBERSHIP_NOT_ELIGIBLE", async () => {
       const me = await linkedMember();
-      const membershipId = await insertPlan(me.memberId, {
-        transactionStatus: "PENDING",
-      });
+      const membershipId = await insertPlan(me.memberId, { transactionStatus: "PENDING" });
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
-      expect(only).toMatchObject({
-        bookable: false,
-        reason: "MEMBERSHIP_NOT_ELIGIBLE",
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
+      expect(only).toMatchObject({ bookable: false, reason: "MEMBERSHIP_NOT_ELIGIBLE" });
     });
 
     it("US-27-TC05: buổi BOOKED của chính Member vẫn loại slot giao nhau khi đã chọn gói", async () => {
@@ -542,16 +445,9 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const ptA = await trainer("PT A");
       const ptB = await trainer("PT B");
       await insertShift(ptA.trainerId, day, "08:00", "10:00");
-      await insertBooking(
-        me.memberId,
-        membershipId,
-        ptB.trainerId,
-        at(day, "08:00"),
-      );
+      await insertBooking(me.memberId, membershipId, ptB.trainerId, at(day, "08:00"));
 
-      const list = await slots(me, ptA.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
+      const list = await slots(me, ptA.trainerId, { membershipId: membershipId.toHexString() });
       expect(startsOf(list)).toEqual([at(day, "09:00").toISOString()]);
       expect(list[0].bookable).toBe(true);
     });
@@ -564,31 +460,18 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
-      expect(only).toMatchObject({
-        bookable: false,
-        reason: "MEMBERSHIP_NOT_ELIGIBLE",
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
+      expect(only).toMatchObject({ bookable: false, reason: "MEMBERSHIP_NOT_ELIGIBLE" });
     });
 
     it("US-27-TC06: gói PT đã hết hạn (ngày cuối trước ngày xem) → MEMBERSHIP_NOT_ELIGIBLE", async () => {
       const me = await linkedMember();
-      const membershipId = await insertPlan(me.memberId, {
-        startDay: -40,
-        endDay: -1,
-      });
+      const membershipId = await insertPlan(me.memberId, { startDay: -40, endDay: -1 });
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
-      expect(only).toMatchObject({
-        bookable: false,
-        reason: "MEMBERSHIP_NOT_ELIGIBLE",
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
+      expect(only).toMatchObject({ bookable: false, reason: "MEMBERSHIP_NOT_ELIGIBLE" });
     });
 
     it("US-27-TC06: buổi đúng ngày cuối của gói vẫn bookable; buổi ngày hôm sau → MEMBERSHIP_NOT_ELIGIBLE", async () => {
@@ -599,78 +482,42 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       await insertShift(pt.trainerId, day, "20:00", "21:00");
       await insertShift(pt.trainerId, nextDay, "08:00", "09:00");
 
-      const list = await slots(me, pt.trainerId, {
-        fromDate: day,
-        toDate: nextDay,
-        membershipId: membershipId.toHexString(),
-      });
+      const list = await slots(me, pt.trainerId, { fromDate: day, toDate: nextDay, membershipId: membershipId.toHexString() });
 
       expect(slotAt(list, at(day, "20:00")).bookable).toBe(true);
-      expect(slotAt(list, at(nextDay, "08:00"))).toMatchObject({
-        bookable: false,
-        reason: "MEMBERSHIP_NOT_ELIGIBLE",
-      });
+      expect(slotAt(list, at(nextDay, "08:00"))).toMatchObject({ bookable: false, reason: "MEMBERSHIP_NOT_ELIGIBLE" });
     });
 
     it("US-27-TC06: quota còn 0 (used + BOOKED = quota, BOOKED quá giờ vẫn tính) → QUOTA_EXHAUSTED", async () => {
       const me = await linkedMember();
-      const membershipId = await insertPlan(me.memberId, {
-        quota: 10,
-        used: 9,
-      });
+      const membershipId = await insertPlan(me.memberId, { quota: 10, used: 9 });
       const pt = await trainer();
       // Buổi BOOKED đã qua giờ vẫn giữ quota.
-      await insertBooking(
-        me.memberId,
-        membershipId,
-        pt.trainerId,
-        at(vnDay(-2), "08:00"),
-      );
+      await insertBooking(me.memberId, membershipId, pt.trainerId, at(vnDay(-2), "08:00"));
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
-      expect(only).toMatchObject({
-        bookable: false,
-        reason: "QUOTA_EXHAUSTED",
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
+      expect(only).toMatchObject({ bookable: false, reason: "QUOTA_EXHAUSTED" });
     });
 
     it("US-27-TC06: buổi CANCELLED không giữ quota → còn 1 buổi thì vẫn bookable", async () => {
       const me = await linkedMember();
-      const membershipId = await insertPlan(me.memberId, {
-        quota: 10,
-        used: 9,
-      });
+      const membershipId = await insertPlan(me.memberId, { quota: 10, used: 9 });
       const pt = await trainer();
-      await insertBooking(
-        me.memberId,
-        membershipId,
-        pt.trainerId,
-        at(vnDay(-2), "08:00"),
-        "CANCELLED",
-      );
+      await insertBooking(me.memberId, membershipId, pt.trainerId, at(vnDay(-2), "08:00"), "CANCELLED");
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
       expect(only.bookable).toBe(true);
     });
 
     it("US-27-TC06: dữ liệu âm (used lớn hơn quota) → bookable=false, không làm tròn để cho đặt", async () => {
       const me = await linkedMember();
-      const membershipId = await insertPlan(me.memberId, {
-        quota: 10,
-        used: 11,
-      });
+      const membershipId = await insertPlan(me.memberId, { quota: 10, used: 11 });
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: membershipId.toHexString(),
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: membershipId.toHexString() });
       expect(only.bookable).toBe(false);
       expect(typeof only.reason).toBe("string");
     });
@@ -684,15 +531,11 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const response = await availability(me, pt.trainerId, {
-        membershipId: theirs.toHexString(),
-      });
+      const response = await availability(me, pt.trainerId, { membershipId: theirs.toHexString() });
 
       expectError(response, 404);
       expect(response.body.slots).toBeUndefined();
-      expect(JSON.stringify(response.body)).not.toMatch(
-        /QUOTA_EXHAUSTED|MEMBERSHIP_NOT_ELIGIBLE/,
-      );
+      expect(JSON.stringify(response.body)).not.toMatch(/QUOTA_EXHAUSTED|MEMBERSHIP_NOT_ELIGIBLE/);
     });
 
     it("US-27-TC07: membershipId không tồn tại → 404 cùng mã lỗi với gói của người khác", async () => {
@@ -702,12 +545,8 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const foreign = await availability(me, pt.trainerId, {
-        membershipId: theirs.toHexString(),
-      });
-      const missing = await availability(me, pt.trainerId, {
-        membershipId: new ObjectId().toHexString(),
-      });
+      const foreign = await availability(me, pt.trainerId, { membershipId: theirs.toHexString() });
+      const missing = await availability(me, pt.trainerId, { membershipId: new ObjectId().toHexString() });
 
       expectError(foreign, 404);
       expectError(missing, 404);
@@ -722,36 +561,22 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const owner = await account("MEMBER", "Chưa liên kết");
       const me = { accessToken: await loginAs(owner.phone) };
 
-      expectError(
-        await availability(me, pt.trainerId, {
-          membershipId: theirs.toHexString(),
-        }),
-        404,
-      );
+      expectError(await availability(me, pt.trainerId, { membershipId: theirs.toHexString() }), 404);
     });
 
-    it.each(["TRAINER", "STAFF", "ADMIN"] as const)(
-      "US-27-TC07: %s gọi các API /api/me/pt-* → 403",
-      async (role) => {
-        const pt = await trainer();
-        const user = await loginRole(role);
-        const paths = [
-          "/api/me/pt-trainers",
-          `/api/me/pt-trainers/${pt.trainerId.toHexString()}/availability?fromDate=${day}&toDate=${day}`,
-          `/api/me/pt-bookings?fromDate=${day}&toDate=${day}`,
-          `/api/me/pt-bookings/${new ObjectId().toHexString()}`,
-        ];
-        for (const path of paths) {
-          expectError(
-            await http()
-              .get(path)
-              .set("Origin", origin)
-              .set("Authorization", `Bearer ${user.accessToken}`),
-            403,
-          );
-        }
-      },
-    );
+    it.each(["TRAINER", "STAFF", "ADMIN"] as const)("US-27-TC07: %s gọi các API /api/me/pt-* → 403", async (role) => {
+      const pt = await trainer();
+      const user = await loginRole(role);
+      const paths = [
+        "/api/me/pt-trainers",
+        `/api/me/pt-trainers/${pt.trainerId.toHexString()}/availability?fromDate=${day}&toDate=${day}`,
+        `/api/me/pt-bookings?fromDate=${day}&toDate=${day}`,
+        `/api/me/pt-bookings/${new ObjectId().toHexString()}`,
+      ];
+      for (const path of paths) {
+        expectError(await http().get(path).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`), 403);
+      }
+    });
 
     it("US-27-TC07: không đăng nhập gọi các API /api/me/pt-* → 401", async () => {
       const pt = await trainer();
@@ -761,50 +586,32 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
         `/api/me/pt-bookings?fromDate=${day}&toDate=${day}`,
         `/api/me/pt-bookings/${new ObjectId().toHexString()}`,
       ];
-      for (const path of paths)
-        expectError(await http().get(path).set("Origin", origin), 401);
+      for (const path of paths) expectError(await http().get(path).set("Origin", origin), 401);
     });
   });
 
   describe("US-27-TC08: gói đã SUPERSEDED", () => {
     it("US-27-TC08: chọn gói cũ đã SUPERSEDED (của chính mình) → 200 nhưng không mở slot: MEMBERSHIP_NOT_ELIGIBLE", async () => {
       const me = await linkedMember();
-      const oldMembership = await insertPlan(me.memberId, {
-        membershipStatus: "SUPERSEDED",
-      });
+      const oldMembership = await insertPlan(me.memberId, { membershipStatus: "SUPERSEDED" });
       const pt = await trainer();
       await insertShift(pt.trainerId, day, "08:00", "10:00");
 
-      const list = await slots(me, pt.trainerId, {
-        membershipId: oldMembership.toHexString(),
-      });
+      const list = await slots(me, pt.trainerId, { membershipId: oldMembership.toHexString() });
 
       expect(list).toHaveLength(2);
-      for (const item of list)
-        expect(item).toMatchObject({
-          bookable: false,
-          reason: "MEMBERSHIP_NOT_ELIGIBLE",
-        });
+      for (const item of list) expect(item).toMatchObject({ bookable: false, reason: "MEMBERSHIP_NOT_ELIGIBLE" });
     });
 
     it("US-27-TC08: gói mới sau nâng cấp vẫn mở slot dù gói cũ SUPERSEDED còn buổi BOOKED", async () => {
       const me = await linkedMember();
-      const oldMembership = await insertPlan(me.memberId, {
-        membershipStatus: "SUPERSEDED",
-      });
+      const oldMembership = await insertPlan(me.memberId, { membershipStatus: "SUPERSEDED" });
       const newMembership = await insertPlan(me.memberId);
       const pt = await trainer();
-      await insertBooking(
-        me.memberId,
-        oldMembership,
-        pt.trainerId,
-        at(vnDay(-2), "08:00"),
-      );
+      await insertBooking(me.memberId, oldMembership, pt.trainerId, at(vnDay(-2), "08:00"));
       await insertShift(pt.trainerId, day, "08:00", "09:00");
 
-      const [only] = await slots(me, pt.trainerId, {
-        membershipId: newMembership.toHexString(),
-      });
+      const [only] = await slots(me, pt.trainerId, { membershipId: newMembership.toHexString() });
       expect(only.bookable).toBe(true);
     });
   });
@@ -824,12 +631,8 @@ describe("US-27 bước 4: slot theo gói, truy cập chéo, không giữ chỗ"
       const before = await snapshot();
 
       for (let round = 0; round < 2; round += 1) {
-        const [a] = await slots(first, pt.trainerId, {
-          membershipId: firstPlan.toHexString(),
-        });
-        const [b] = await slots(second, pt.trainerId, {
-          membershipId: secondPlan.toHexString(),
-        });
+        const [a] = await slots(first, pt.trainerId, { membershipId: firstPlan.toHexString() });
+        const [b] = await slots(second, pt.trainerId, { membershipId: secondPlan.toHexString() });
         expect(a.bookable).toBe(true);
         expect(b.bookable).toBe(true);
         expect(a.startAt).toBe(b.startAt);

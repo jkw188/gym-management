@@ -22,30 +22,17 @@ describe("US22 payment schema invariants, retaining historical payment statuses"
     const row = new PaymentModel(values());
     row.verified_by = undefined;
     row.paid_at = undefined;
-    await expect(row.validate()).rejects.toMatchObject({
-      errors: { verified_by: expect.anything(), paid_at: expect.anything() },
-    });
+    await expect(row.validate()).rejects.toMatchObject({ errors: { verified_by: expect.anything(), paid_at: expect.anything() } });
   });
-  it.each(["0", "-1", "1.5", "1000000000000"])(
-    "rejects invalid successful payment amount %s",
-    async (amount) => {
-      await expect(
-        new PaymentModel({ ...values(), amount }).validate(),
-      ).rejects.toMatchObject({ errors: { amount: expect.anything() } });
-    },
-  );
+  it.each(["0", "-1", "1.5", "1000000000000"])("rejects invalid successful payment amount %s", async (amount) => {
+    await expect(new PaymentModel({ ...values(), amount }).validate()).rejects.toMatchObject({ errors: { amount: expect.anything() } });
+  });
   it("accepts a full positive payment and supplies created_at without requiring new metadata on historical rows", async () => {
     const row = new PaymentModel(values());
     await expect(row.validate()).resolves.toBeUndefined();
     expect(row.created_at).toBeInstanceOf(Date);
     for (const status of ["PENDING", "FAILED"]) {
-      const legacy = new PaymentModel({
-        ...values(),
-        status,
-        amount: "0",
-        verified_by: undefined,
-        paid_at: undefined,
-      });
+      const legacy = new PaymentModel({ ...values(), status, amount: "0", verified_by: undefined, paid_at: undefined });
       await expect(legacy.validate()).resolves.toBeUndefined();
     }
   });

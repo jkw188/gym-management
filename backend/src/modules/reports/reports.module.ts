@@ -13,11 +13,7 @@ import { TrainerPerformanceService } from './trainer-performance.service';
 
 @Module({
   imports: [TransactionModule],
-  controllers: [
-    MembershipReportsController,
-    CashFlowController,
-    TrainerPerformanceController,
-  ],
+  controllers: [MembershipReportsController, CashFlowController, TrainerPerformanceController],
   providers: [
     MembershipReportsRepository,
     MembershipReportsService,

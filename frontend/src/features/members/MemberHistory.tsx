@@ -17,51 +17,21 @@ import { InvoiceDetails, SettlementSummary } from '../payments/InvoiceDetails';
 import { buyerLabel, money, paymentError, timestamp } from '../payments/payments-format';
 import { formatVnd } from '../../utils/money';
 
-const transactionStatusNames = {
-  PENDING: "Chờ thanh toán",
-  SETTLED: "Đã thanh toán",
-  CANCELLED: "Đã hủy",
-};
-const transactionStatusTone = {
-  PENDING: "warn",
-  SETTLED: "good",
-  CANCELLED: "bad",
-} as const;
-const kindLabels: Record<string, string> = {
-  GYM: "Gói Gym",
-  PT: "Gói PT",
-  RETAIL: "Bán lẻ",
-};
-const methodLabels: Record<string, string> = {
-  CASH: "Tiền mặt",
-  TRANSFER: "Chuyển khoản",
-  VNPAY: "VNPay",
-};
+const transactionStatusNames = { PENDING: "Chờ thanh toán", SETTLED: "Đã thanh toán", CANCELLED: "Đã hủy" };
+const transactionStatusTone = { PENDING: "warn", SETTLED: "good", CANCELLED: "bad" } as const;
+const kindLabels: Record<string, string> = { GYM: "Gói Gym", PT: "Gói PT", RETAIL: "Bán lẻ" };
+const methodLabels: Record<string, string> = { CASH: "Tiền mặt", TRANSFER: "Chuyển khoản", VNPAY: "VNPay" };
 
 type HistoryTab = "memberships" | "transactions";
 
 // Khu lịch sử của hội viên: tab gói và tab giao dịch, kèm gia hạn, nâng cấp.
-export function MemberHistory({
-  id,
-  tab,
-  revision = 0,
-  onUpdated,
-}: {
-  id: string;
-  tab: HistoryTab | null;
-  revision?: number;
-  onUpdated?: () => void;
-}) {
+export function MemberHistory({ id, tab, revision = 0, onUpdated }: { id: string; tab: HistoryTab | null; revision?: number; onUpdated?: () => void }) {
   const [source, setSource] = useState<MemberMembership | null>(null);
   const [renewalLocked, setRenewalLocked] = useState(false);
-  const [upgradeSource, setUpgradeSource] = useState<MemberMembership | null>(
-    null,
-  );
+  const [upgradeSource, setUpgradeSource] = useState<MemberMembership | null>(null);
   const [upgradeLocked, setUpgradeLocked] = useState(false);
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
-  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(
-    null,
-  );
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
   const [refreshes, setRefreshes] = useState(0);
   function refresh() {
     setRefreshes((value) => value + 1);
@@ -92,14 +62,7 @@ export function MemberHistory({
           }}
           renewalLocked={renewalLocked || upgradeLocked}
         />
-        <ServiceRenewalPanel
-          key={id}
-          memberId={id}
-          source={source}
-          onLockedChange={setRenewalLocked}
-          onRefresh={refresh}
-          onClose={() => setSource(null)}
-        />
+        <ServiceRenewalPanel key={id} memberId={id} source={source} onLockedChange={setRenewalLocked} onRefresh={refresh} onClose={() => setSource(null)} />
         <ServiceUpgradePanel
           key={id}
           memberId={id}
@@ -137,17 +100,10 @@ export function MemberHistory({
           />
         )}
         {selectedInvoiceId && (
-          <WorkspaceDialog
-            title="Chi tiết chứng từ"
-            onClose={() => setSelectedInvoiceId(null)}
-          >
+          <WorkspaceDialog title="Chi tiết chứng từ" onClose={() => setSelectedInvoiceId(null)}>
             <InvoiceDetails id={selectedInvoiceId} initiallyOpen headless />
             <div className="jk-dialog-actions">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setSelectedInvoiceId(null)}
-              >
+              <button type="button" className="secondary" onClick={() => setSelectedInvoiceId(null)}>
                 Đóng
               </button>
             </div>
@@ -174,9 +130,7 @@ function MemberTransactionDialog({
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [settlement, setSettlement] = useState<PaymentSettlementResult | null>(
-    null,
-  );
+  const [settlement, setSettlement] = useState<PaymentSettlementResult | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -197,25 +151,15 @@ function MemberTransactionDialog({
 
   const tx = detail?.transaction;
   const latestPayment = detail?.payments[0];
-  const canSettle = Boolean(
-    tx && tx.status === "PENDING" && tx.amountDue !== "0",
-  );
+  const canSettle = Boolean(tx && tx.status === "PENDING" && tx.amountDue !== "0");
 
   return (
-    <WorkspaceDialog
-      wide={reviewOpen || Boolean(settlement)}
-      title={tx ? `Chi tiết · ${tx.code}` : "Chi tiết giao dịch"}
-      onClose={onClose}
-    >
+    <WorkspaceDialog wide={reviewOpen || Boolean(settlement)} title={tx ? `Chi tiết · ${tx.code}` : "Chi tiết giao dịch"} onClose={onClose}>
       {error ? (
         <div role="alert" className="gm-form-alert">
           <p>{error}</p>
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setRetry((value) => value + 1)}
-            >
+            <button type="button" className="secondary" onClick={() => setRetry((value) => value + 1)}>
               Tải lại
             </button>
           </div>
@@ -234,9 +178,7 @@ function MemberTransactionDialog({
                 <div>
                   <dt>Trạng thái</dt>
                   <dd>
-                    <StatusChip tone={transactionStatusTone[tx.status]}>
-                      {transactionStatusNames[tx.status]}
-                    </StatusChip>
+                    <StatusChip tone={transactionStatusTone[tx.status]}>{transactionStatusNames[tx.status]}</StatusChip>
                   </dd>
                 </div>
                 <div>
@@ -253,23 +195,14 @@ function MemberTransactionDialog({
                 </div>
                 <div>
                   <dt>Phương thức</dt>
-                  <dd>
-                    {latestPayment
-                      ? (methodLabels[latestPayment.method] ??
-                        latestPayment.method)
-                      : "—"}
-                  </dd>
+                  <dd>{latestPayment ? (methodLabels[latestPayment.method] ?? latestPayment.method) : "—"}</dd>
                 </div>
                 {detail.sale && (
                   <div className="gm-facts-wide">
                     <dt>Gói dịch vụ</dt>
                     <dd>
-                      {detail.sale.planName} ·{" "}
-                      {formatDay(detail.sale.startDate)} –{" "}
-                      {formatDay(detail.sale.endDate)}
-                      {detail.sale.sessions
-                        ? ` (${detail.sale.sessions} buổi)`
-                        : ""}
+                      {detail.sale.planName} · {formatDay(detail.sale.startDate)} – {formatDay(detail.sale.endDate)}
+                      {detail.sale.sessions ? ` (${detail.sale.sessions} buổi)` : ""}
                     </dd>
                   </div>
                 )}
@@ -279,11 +212,7 @@ function MemberTransactionDialog({
                 </div>
                 <div>
                   <dt>Giờ đối chiếu</dt>
-                  <dd>
-                    {latestPayment?.paidAt
-                      ? timestamp(latestPayment.paidAt)
-                      : "—"}
-                  </dd>
+                  <dd>{latestPayment?.paidAt ? timestamp(latestPayment.paidAt) : "—"}</dd>
                 </div>
                 {latestPayment?.evidenceNote && (
                   <div className="gm-facts-wide">
@@ -334,20 +263,12 @@ function MemberTransactionDialog({
               Đóng
             </button>
             {detail.invoice && !settlement && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => onOpenInvoice(detail.invoice!.id)}
-              >
+              <button type="button" className="secondary" onClick={() => onOpenInvoice(detail.invoice!.id)}>
                 Xem chứng từ
               </button>
             )}
             {canSettle && !reviewOpen && (
-              <button
-                type="button"
-                className="gm-primary"
-                onClick={() => setReviewOpen(true)}
-              >
+              <button type="button" className="gm-primary" onClick={() => setReviewOpen(true)}>
                 Đối chiếu khoản thu
               </button>
             )}
@@ -381,14 +302,9 @@ function HistoryPage({
   onOpenInvoice?: (invoiceId: string) => void;
 }) {
   const [page, setPage] = useState(1);
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), {
-    rowHeight: 56,
-    headerHeight: 39,
-  });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 56, headerHeight: 39 });
   const [reload, setReload] = useState(0);
-  const [data, setData] = useState<MemberPage<
-    MemberMembership | MemberTransaction
-  > | null>(null);
+  const [data, setData] = useState<MemberPage<MemberMembership | MemberTransaction> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -396,23 +312,14 @@ function HistoryPage({
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    const request =
-      tab === "memberships" ? membersApi.memberships : membersApi.transactions;
-    const call =
-      limit === undefined
-        ? request(id, page, controller.signal)
-        : request(id, page, controller.signal, limit);
+    const request = tab === "memberships" ? membersApi.memberships : membersApi.transactions;
+    const call = limit === undefined ? request(id, page, controller.signal) : request(id, page, controller.signal, limit);
     call
       .then((result) => {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((cause) => {
-        if (!controller.signal.aborted)
-          setError(
-            cause instanceof ApiError
-              ? cause.message
-              : "Không tải được lịch sử.",
-          );
+        if (!controller.signal.aborted) setError(cause instanceof ApiError ? cause.message : "Không tải được lịch sử.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -424,22 +331,10 @@ function HistoryPage({
   const columns = isMemberships ? 5 : 6;
 
   return (
-    <div
-      className="gm-viewport-list"
-      ref={listRef}
-      aria-busy={loading || undefined}
-    >
+    <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
       <div className="gm-member-history-bar">
-        <strong>
-          {isMemberships ? "Lịch sử gói tập" : "Lịch sử giao dịch"}
-        </strong>
-        <button
-          type="button"
-          className="secondary"
-          title="Tải lại lịch sử"
-          disabled={loading}
-          onClick={() => setReload((value) => value + 1)}
-        >
+        <strong>{isMemberships ? "Lịch sử gói tập" : "Lịch sử giao dịch"}</strong>
+        <button type="button" className="secondary" title="Tải lại lịch sử" disabled={loading} onClick={() => setReload((value) => value + 1)}>
           <Icon name="retry" label="Tải lại lịch sử" />
         </button>
       </div>
@@ -451,11 +346,7 @@ function HistoryPage({
       {error && (
         <div role="alert" className="gm-movement-empty">
           <p>{error}</p>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setReload((value) => value + 1)}
-          >
+          <button type="button" className="secondary" onClick={() => setReload((value) => value + 1)}>
             Thử lại
           </button>
         </div>
@@ -465,21 +356,11 @@ function HistoryPage({
           <div className="puzzler-scroll">
             {!loading && data?.items.length === 0 && (
               <PuzzlerEmpty>
-                <p>
-                  {isMemberships
-                    ? "Chưa có lịch sử gói tập."
-                    : "Chưa có giao dịch."}
-                </p>
+                <p>{isMemberships ? "Chưa có lịch sử gói tập." : "Chưa có giao dịch."}</p>
               </PuzzlerEmpty>
             )}
             <table className="puzzler-table puzzler-rows-56">
-              <PuzzlerColGroup
-                widths={
-                  isMemberships
-                    ? ["26%", "22%", "17%", "15%", "20%"]
-                    : ["19%", "12%", "17%", "15%", "14%", "23%"]
-                }
-              />
+              <PuzzlerColGroup widths={isMemberships ? ["26%", "22%", "17%", "15%", "20%"] : ["19%", "12%", "17%", "15%", "14%", "23%"]} />
               <thead>
                 {isMemberships ? (
                   <tr>
@@ -506,9 +387,7 @@ function HistoryPage({
                     <tr key={item.membershipId}>
                       <td>
                         <strong>{item.planName}</strong>
-                        <small className="jk-table-date">
-                          {kindLabels[item.kind] ?? item.kind}
-                        </small>
+                        <small className="jk-table-date">{kindLabels[item.kind] ?? item.kind}</small>
                       </td>
                       <td>
                         {formatDay(item.startDate)} – {formatDay(item.endDate)}
@@ -516,11 +395,7 @@ function HistoryPage({
                       <td>
                         <StatusChip
                           tone={
-                            item.storedStatus === "CANCELLED"
-                              ? "bad"
-                              : item.storedStatus === "SUPERSEDED"
-                                ? "neutral"
-                                : membershipStateTone[item.timeState]
+                            item.storedStatus === "CANCELLED" ? "bad" : item.storedStatus === "SUPERSEDED" ? "neutral" : membershipStateTone[item.timeState]
                           }
                         >
                           {item.storedStatus === "CANCELLED"
@@ -530,14 +405,9 @@ function HistoryPage({
                               : membershipStateNames[item.timeState]}
                         </StatusChip>
                       </td>
+                      <td>{item.kind === "PT" ? `${item.sessionsUsed} / ${item.sessionsQuota} buổi` : "—"}</td>
                       <td>
-                        {item.kind === "PT"
-                          ? `${item.sessionsUsed} / ${item.sessionsQuota} buổi`
-                          : "—"}
-                      </td>
-                      <td>
-                        {item.storedStatus === "ACTIVE" &&
-                        item.transactionStatus === "SETTLED" ? (
+                        {item.storedStatus === "ACTIVE" && item.transactionStatus === "SETTLED" ? (
                           <div className="gm-row-actions">
                             <button
                               type="button"
@@ -572,26 +442,15 @@ function HistoryPage({
                       </td>
                       <td>{kindLabels[item.kind] ?? item.kind}</td>
                       <td>
-                        <StatusChip tone={transactionStatusTone[item.status]}>
-                          {transactionStatusNames[item.status]}
-                        </StatusChip>
+                        <StatusChip tone={transactionStatusTone[item.status]}>{transactionStatusNames[item.status]}</StatusChip>
                       </td>
                       <td>
                         <strong>{formatVnd(item.amountDue)}</strong>
                       </td>
-                      <td>
-                        {new Date(item.createdAt).toLocaleDateString("vi-VN", {
-                          timeZone: "Asia/Ho_Chi_Minh",
-                        })}
-                      </td>
+                      <td>{new Date(item.createdAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</td>
                       <td>
                         <div className="gm-row-actions">
-                          <button
-                            type="button"
-                            className="gm-row-link"
-                            aria-label={`Mở giao dịch ${item.code}`}
-                            onClick={() => onOpenTransaction?.(item.id)}
-                          >
+                          <button type="button" className="gm-row-link" aria-label={`Mở giao dịch ${item.code}`} onClick={() => onOpenTransaction?.(item.id)}>
                             Giao dịch <Icon name="next" />
                           </button>
                           {item.invoiceId && (
@@ -609,11 +468,7 @@ function HistoryPage({
                     </tr>
                   ),
                 )}
-                <PuzzlerBlanks
-                  columns={columns}
-                  count={(limit ?? 5) - (data?.items.length ?? 0)}
-                  loading={loading && !data}
-                />
+                <PuzzlerBlanks columns={columns} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
               </tbody>
             </table>
           </div>
@@ -621,9 +476,7 @@ function HistoryPage({
             page={page}
             totalPages={data?.totalPages ?? 1}
             busy={loading || !data}
-            label={
-              isMemberships ? "Phân trang lịch sử gói" : "Phân trang giao dịch"
-            }
+            label={isMemberships ? "Phân trang lịch sử gói" : "Phân trang giao dịch"}
             onPage={setPage}
           />
         </>

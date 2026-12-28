@@ -34,41 +34,21 @@ export const ReturnSchema = new Schema<ReturnDocument>(
     reason: { type: String, required: true, minlength: 10, maxlength: 500 },
     created_at: { type: Date, required: true },
     amount_snapshot: { type: Schema.Types.Decimal128, required: true },
-    order_channel_snapshot: {
-      type: String,
-      required: true,
-      enum: ["WEBSITE", "POS"],
-    },
+    order_channel_snapshot: { type: String, required: true, enum: ["WEBSITE", "POS"] },
   },
   { ...options, collection: "returns" },
 );
-ReturnSchema.index(
-  { request_key: 1 },
-  { unique: true, name: "returns_request_unique" },
-);
-ReturnSchema.index(
-  { order_id: 1, created_at: -1, _id: -1 },
-  { name: "returns_order_created" },
-);
+ReturnSchema.index({ request_key: 1 }, { unique: true, name: "returns_request_unique" });
+ReturnSchema.index({ order_id: 1, created_at: -1, _id: -1 }, { name: "returns_order_created" });
 ReturnSchema.index({ created_at: -1, _id: -1 }, { name: "returns_created" });
 export const ReturnItemSchema = new Schema<ReturnItem>(
   {
     return_id: oid,
     order_item_id: oid,
     product_id: oid,
-    quantity: {
-      type: Schema.Types.Int32,
-      required: true,
-      min: 1,
-      max: 2147483647,
-    },
+    quantity: { type: Schema.Types.Int32, required: true, min: 1, max: 2147483647 },
     restockable: { type: Boolean, required: true },
-    condition_note: {
-      type: String,
-      required: true,
-      minlength: 10,
-      maxlength: 500,
-    },
+    condition_note: { type: String, required: true, minlength: 10, maxlength: 500 },
     unit_price_snapshot: { type: Schema.Types.Decimal128, required: true },
     line_refund_amount: { type: Schema.Types.Decimal128, required: true },
     sku_snapshot: { type: String, required: true },
@@ -76,14 +56,8 @@ export const ReturnItemSchema = new Schema<ReturnItem>(
   },
   { ...options, collection: "return_items" },
 );
-ReturnItemSchema.index(
-  { return_id: 1, order_item_id: 1 },
-  { unique: true, name: "return_items_return_order_item_unique" },
-);
-ReturnItemSchema.index(
-  { order_item_id: 1 },
-  { name: "return_items_order_item" },
-);
+ReturnItemSchema.index({ return_id: 1, order_item_id: 1 }, { unique: true, name: "return_items_return_order_item_unique" });
+ReturnItemSchema.index({ order_item_id: 1 }, { name: "return_items_order_item" });
 export const RETURN_MODELS = [
   { name: "Return", schema: ReturnSchema },
   { name: "ReturnItem", schema: ReturnItemSchema },

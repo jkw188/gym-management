@@ -44,10 +44,7 @@ export const RegistrationCodeSchema = new Schema<RegistrationCode>(
       type: Schema.Types.Int32,
       required: true,
       default: 0,
-      validate: {
-        validator: (value: number) => value >= 0,
-        message: "attempts không được âm",
-      },
+      validate: { validator: (value: number) => value >= 0, message: "attempts không được âm" },
     },
     expires_at: { type: Date, required: true },
     used_at: { type: Date },
@@ -55,33 +52,13 @@ export const RegistrationCodeSchema = new Schema<RegistrationCode>(
     created_at: { type: Date, required: true },
     // strict 'throw': field lạ (ví dụ otp thô) làm lệnh ghi bị từ chối, không lặng lẽ lưu vào DB (US-01-TC14).
   },
-  {
-    collection: "registration_codes",
-    id: false,
-    versionKey: false,
-    strict: "throw",
-  },
+  { collection: "registration_codes", id: false, versionKey: false, strict: "throw" },
 );
 
-RegistrationCodeSchema.index(
-  { id: 1 },
-  { unique: true, name: "registration_codes_id_unique" },
-);
-RegistrationCodeSchema.index(
-  { challenge_hash: 1 },
-  { unique: true, name: "registration_codes_challenge_hash_unique" },
-);
-RegistrationCodeSchema.index(
-  { token_hash: 1 },
-  { unique: true, name: "registration_codes_token_hash_unique" },
-);
+RegistrationCodeSchema.index({ id: 1 }, { unique: true, name: "registration_codes_id_unique" });
+RegistrationCodeSchema.index({ challenge_hash: 1 }, { unique: true, name: "registration_codes_challenge_hash_unique" });
+RegistrationCodeSchema.index({ token_hash: 1 }, { unique: true, name: "registration_codes_token_hash_unique" });
 // Tìm các mã của một email theo thời gian: dùng cho cooldown, giới hạn gửi và vô hiệu mã cũ khi gửi lại (US-01-F03).
-RegistrationCodeSchema.index(
-  { email: 1, created_at: 1 },
-  { name: "registration_codes_email_created" },
-);
+RegistrationCodeSchema.index({ email: 1, created_at: 1 }, { name: "registration_codes_email_created" });
 // TTL chỉ dọn rác trễ 1 ngày sau khi hết hạn; hạn mã do service kiểm theo expires_at, không dựa vào TTL.
-RegistrationCodeSchema.index(
-  { expires_at: 1 },
-  { expireAfterSeconds: 24 * 60 * 60, name: "registration_codes_expiry_ttl" },
-);
+RegistrationCodeSchema.index({ expires_at: 1 }, { expireAfterSeconds: 24 * 60 * 60, name: "registration_codes_expiry_ttl" });

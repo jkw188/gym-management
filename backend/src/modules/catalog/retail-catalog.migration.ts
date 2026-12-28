@@ -7,84 +7,58 @@ import { RETAIL_MODELS } from './retail-catalog.schema';
 
 // Maintenance command: stop all catalog/stock/cart writers first. Preflight all rows before backfilling.
 // Missing inventory is deliberately blocked: absence alone cannot prove that no stock/history exists.
-export async function ensureRetailCatalogIntegrity(
-  connection: Connection,
-): Promise<void> {
+export async function ensureRetailCatalogIntegrity(connection: Connection): Promise<void> {
   await preflightRetailCatalog(connection);
   const db = connection.db!;
   for (const collection of ["categories", "products"]) {
     for await (const row of db.collection(collection).find({})) {
-      const data: Record<string, unknown> = {
-        id: row._id,
-        version: new Int32(row.version ?? 0),
-      };
+      const data: Record<string, unknown> = { id: row._id, version: new Int32(row.version ?? 0) };
       if (collection === "categories") {
         data.name = categoryName(row.name);
         data.name_key = categoryKey(row.name);
       } else {
         data.name = row.name.trim();
         data.sku = retailSku(row.sku);
-        if (row.description !== undefined)
-          data.description = row.description.trim();
+        if (row.description !== undefined) data.description = row.description.trim();
         if (row.image_url !== undefined) data.image_url = row.image_url.trim();
       }
-      await db
-        .collection(collection)
-        .updateOne({ _id: row._id }, { $set: data });
+      await db.collection(collection).updateOne({ _id: row._id }, { $set: data });
     }
   }
-  for await (const row of db
-    .collection("inventory")
-    .find({}, { promoteLongs: false })) {
-    await db.collection("inventory").updateOne(
-      { _id: row._id },
-      {
-        $set: {
-          on_hand: new Int32(row.on_hand),
-          reserved: new Int32(row.reserved),
-          version: new Int32(row.version ?? 0),
-          guard_revision:
-            row.guard_revision === undefined
-              ? Long.ZERO
-              : Long.isLong(row.guard_revision)
-                ? row.guard_revision
-                : Long.fromNumber(row.guard_revision),
+  for await (const row of db.collection("inventory").find({}, { promoteLongs: false })) {
+    await db
+      .collection("inventory")
+      .updateOne(
+        { _id: row._id },
+        {
+          $set: {
+            on_hand: new Int32(row.on_hand),
+            reserved: new Int32(row.reserved),
+            version: new Int32(row.version ?? 0),
+            guard_revision:
+              row.guard_revision === undefined ? Long.ZERO : Long.isLong(row.guard_revision) ? row.guard_revision : Long.fromNumber(row.guard_revision),
+          },
         },
-      },
-    );
+      );
   }
-  for (const { name, schema } of RETAIL_MODELS)
-    await connection.model(name, schema).createIndexes();
+  for (const { name, schema } of RETAIL_MODELS) await connection.model(name, schema).createIndexes();
   await db
     .collection<{ _id: string; revision: Long }>("catalog_state")
-    .updateOne(
-      { _id: "retail" },
-      { $setOnInsert: { revision: Long.ZERO } },
-      { upsert: true },
-    );
+    .updateOne({ _id: "retail" }, { $setOnInsert: { revision: Long.ZERO } }, { upsert: true });
 }
 
 // Kiểm tra toàn bộ dữ liệu trước khi sửa; có dòng sai thì dừng, chưa thay đổi gì.
-export async function preflightRetailCatalog(
-  connection: Connection,
-): Promise<void> {
+export async function preflightRetailCatalog(connection: Connection): Promise<void> {
   const db = connection.db!,
     names = new Set<string>(),
     skus = new Set<string>(),
     categories = new Set<string>(),
     products = new Set<string>();
-  const invalid = (kind: string, id: unknown) =>
-    new Error(`CATALOG_DATA_INVALID: ${kind}/${id}`);
-  const validVersion = (value: unknown) =>
-    value === undefined ||
-    (typeof value === "number" &&
-      Number.isInteger(value) &&
-      value >= 0 &&
-      value <= 2147483647);
+  const invalid = (kind: string, id: unknown) => new Error(`CATALOG_DATA_INVALID: ${kind}/${id}`);
+  const validVersion = (value: unknown) => value === undefined || (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647);
   const common = (row: Record<string, unknown>) =>
     row._id instanceof ObjectId &&
-    (row.id === undefined ||
-      (row.id instanceof ObjectId && row.id.equals(row._id))) &&
+    (row.id === undefined || (row.id instanceof ObjectId && row.id.equals(row._id))) &&
     typeof row.name === "string" &&
     row.name.trim().length > 0 &&
     row.name.trim().length <= 120 &&
@@ -97,8 +71,7 @@ export async function preflightRetailCatalog(
   for await (const row of db.collection("categories").find({})) {
     if (!common(row)) throw invalid("category", row._id);
     const key = categoryKey(row.name as string);
-    if (names.has(key) || (row.name_key !== undefined && row.name_key !== key))
-      throw invalid("category_name", row._id);
+    if (names.has(key) || (row.name_key !== undefined && row.name_key !== key)) throw invalid("category_name", row._id);
     names.add(key);
     categories.add(String(row._id));
   }
@@ -110,12 +83,8 @@ export async function preflightRetailCatalog(
       typeof row.sku !== "string" ||
       !/^[A-Z0-9_-]{1,40}$/.test(retailSku(row.sku)) ||
       !(row.price instanceof Decimal128) ||
-      (row.description !== undefined &&
-        (typeof row.description !== "string" ||
-          row.description.length > 2000)) ||
-      (row.image_url !== undefined &&
-        (typeof row.image_url !== "string" ||
-          !safeRetailImage(row.image_url.trim())))
+      (row.description !== undefined && (typeof row.description !== "string" || row.description.length > 2000)) ||
+      (row.image_url !== undefined && (typeof row.image_url !== "string" || !safeRetailImage(row.image_url.trim())))
     )
       throw invalid("product", row._id);
     try {
@@ -127,12 +96,7 @@ export async function preflightRetailCatalog(
     if (skus.has(sku)) throw invalid("sku", row._id);
     skus.add(sku);
     products.add(String(row._id));
-    if (
-      (await db
-        .collection("inventory")
-        .countDocuments({ product_id: row._id })) !== 1
-    )
-      throw invalid("inventory_reconciliation", row._id);
+    if ((await db.collection("inventory").countDocuments({ product_id: row._id })) !== 1) throw invalid("inventory_reconciliation", row._id);
   }
   const inventoryProducts = new Set<string>();
   for await (const row of db.collection("inventory").find({})) {
@@ -152,18 +116,11 @@ export async function preflightRetailCatalog(
     const revision = row.guard_revision;
     if (
       revision !== undefined &&
-      !(Long.isLong(revision)
-        ? revision.gte(Long.ZERO)
-        : typeof revision === "number" &&
-          Number.isSafeInteger(revision) &&
-          revision >= 0)
+      !(Long.isLong(revision) ? revision.gte(Long.ZERO) : typeof revision === "number" && Number.isSafeInteger(revision) && revision >= 0)
     )
       throw invalid("inventory_revision", row._id);
     inventoryProducts.add(String(row.product_id));
   }
-  const state = await db
-    .collection<{ _id: string; revision: Long | number }>("catalog_state")
-    .findOne({ _id: "retail" }, { promoteLongs: false });
-  if (state && (!Long.isLong(state.revision) || state.revision.isNegative()))
-    throw invalid("state", "retail");
+  const state = await db.collection<{ _id: string; revision: Long | number }>("catalog_state").findOne({ _id: "retail" }, { promoteLongs: false });
+  if (state && (!Long.isLong(state.revision) || state.revision.isNegative())) throw invalid("state", "retail");
 }

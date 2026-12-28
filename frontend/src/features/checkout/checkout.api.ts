@@ -68,10 +68,7 @@ export const checkoutApi = {
   create(command: CreateOrderCommand) {
     return apiClient.request<CreatedOrder>("/me/orders", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": command.key,
-      },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": command.key },
       body: JSON.stringify(command.body),
     });
   },

@@ -18,8 +18,7 @@ export class PlansRepository implements OnModuleInit {
   // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ.
   async onModuleInit() {
     for (const model of [this.plans, this.policies]) {
-      if (this.config.get("nodeEnv") !== "production")
-        await model.createIndexes();
+      if (this.config.get("nodeEnv") !== "production") await model.createIndexes();
       const actual = await model.collection.listIndexes().toArray();
       for (const [key, options] of model.schema.indexes()) {
         if (
@@ -31,13 +30,10 @@ export class PlansRepository implements OnModuleInit {
               !index.partialFilterExpression &&
               index.expireAfterSeconds === undefined &&
               // US-13: collation của index thật phải đúng collation khai báo trong schema (không khai báo = 'simple').
-              (index.collation?.locale ?? "simple") ===
-                (options.collation?.locale ?? "simple"),
+              (index.collation?.locale ?? "simple") === (options.collation?.locale ?? "simple"),
           )
         ) {
-          throw new Error(
-            "DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes",
-          );
+          throw new Error("DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes");
         }
       }
     }
@@ -59,19 +55,12 @@ export class PlansRepository implements OnModuleInit {
       .exec();
   }
   policyEndpoints(id: Types.ObjectId, session: ClientSession) {
-    return this.policies
-      .findById(id)
-      .select("from_plan_id to_plan_id")
-      .session(session)
-      .exec();
+    return this.policies.findById(id).select("from_plan_id to_plan_id").session(session).exec();
   }
   // Các chính sách đang áp dụng có dính tới gói này (là gói nguồn hoặc gói đích).
   related(id: Types.ObjectId, session: ClientSession) {
     return this.policies
-      .find({
-        status: "ACTIVE",
-        $or: [{ from_plan_id: id }, { to_plan_id: id }],
-      })
+      .find({ status: "ACTIVE", $or: [{ from_plan_id: id }, { to_plan_id: id }] })
       .select("from_plan_id to_plan_id")
       .session(session)
       .exec();
@@ -84,30 +73,17 @@ export class PlansRepository implements OnModuleInit {
     else if (query.status) filter.status = query.status;
     const term = query.q?.trim();
     if (term) {
-      const literal = new RegExp(
-        term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        "i",
-      );
+      const literal = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
       filter.$or = [{ code: literal }, { name: literal }];
     }
     return this.page(this.plans, filter, query);
   }
   // Danh sách chính sách, lọc theo gói nguồn nếu có.
   listPolicies(query: PolicyListQueryDto) {
-    return this.page(
-      this.policies,
-      query.fromPlanId
-        ? { from_plan_id: new Types.ObjectId(query.fromPlanId) }
-        : {},
-      query,
-    );
+    return this.page(this.policies, query.fromPlanId ? { from_plan_id: new Types.ObjectId(query.fromPlanId) } : {}, query);
   }
   // Phần chia trang dùng chung cho gói và chính sách.
-  private async page<T>(
-    model: Model<T>,
-    filter: QueryFilter<T>,
-    query: CatalogPaginationDto,
-  ) {
+  private async page<T>(model: Model<T>, filter: QueryFilter<T>, query: CatalogPaginationDto) {
     const [items, total] = await Promise.all([
       model
         .find(filter)
@@ -118,12 +94,6 @@ export class PlansRepository implements OnModuleInit {
         .exec(),
       model.countDocuments(filter).maxTimeMS(5000).exec(),
     ]);
-    return {
-      items,
-      total,
-      page: query.page,
-      limit: query.limit,
-      totalPages: Math.ceil(total / query.limit),
-    };
+    return { items, total, page: query.page, limit: query.limit, totalPages: Math.ceil(total / query.limit) };
   }
 }

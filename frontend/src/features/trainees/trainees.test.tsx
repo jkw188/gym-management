@@ -30,28 +30,10 @@ import type { AuthSnapshot, AuthUser } from "../auth/auth.types";
 import { TraineesPage } from "./TraineesPage";
 
 // Không mở socket thật khi render cả App.
-vi.mock("socket.io-client", () => ({
-  io: vi.fn(() => ({
-    on: vi.fn(),
-    off: vi.fn(),
-    disconnect: vi.fn(),
-    connect: vi.fn(),
-  })),
-  default: vi.fn(),
-}));
+vi.mock("socket.io-client", () => ({ io: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), disconnect: vi.fn(), connect: vi.fn() })), default: vi.fn() }));
 
-const ptA: AuthUser = {
-  id: "a".repeat(24),
-  fullName: "PT Lê Văn Cường",
-  phone: "+84901234567",
-  roleCode: "TRAINER",
-};
-const ptB: AuthUser = {
-  id: "b".repeat(24),
-  fullName: "PT Trần Thị Dung",
-  phone: "+84901234568",
-  roleCode: "TRAINER",
-};
+const ptA: AuthUser = { id: "a".repeat(24), fullName: "PT Lê Văn Cường", phone: "+84901234567", roleCode: "TRAINER" };
+const ptB: AuthUser = { id: "b".repeat(24), fullName: "PT Trần Thị Dung", phone: "+84901234568", roleCode: "TRAINER" };
 const HOA = "1".repeat(24);
 const MINH = "2".repeat(24);
 // 09:00–10:00 ngày 25/11/2026 giờ VN.
@@ -60,14 +42,7 @@ const END = "2026-11-25T03:00:00.000Z";
 // 10:05 ngày 20/11/2026 giờ VN.
 const AS_OF = "2026-11-20T03:05:00.000Z";
 
-type Item = {
-  memberId: string;
-  memberCode: string;
-  fullName: string;
-  relatedBookingCount: number;
-  hasUpcoming: boolean;
-  nextBookingAt?: string;
-};
+type Item = { memberId: string; memberCode: string; fullName: string; relatedBookingCount: number; hasUpcoming: boolean; nextBookingAt?: string };
 type Membership = {
   id: string;
   kind: "PT" | "GYM";
@@ -80,35 +55,16 @@ type Membership = {
   available: number;
   quotaInvalid: boolean;
 };
-type Booking = {
-  id: string;
-  membershipId: string;
-  startAt: string;
-  endAt: string;
-  status: string;
-  location: string;
-};
-type Detail = {
-  memberId: string;
-  memberCode: string;
-  fullName: string;
-  hasUpcoming: boolean;
-};
+type Booking = { id: string; membershipId: string; startAt: string; endAt: string; status: string; location: string };
+type Detail = { memberId: string; memberCode: string; fullName: string; hasUpcoming: boolean };
 type AccountData = {
   profileLinked: boolean;
   items: Item[];
   totalPages?: number;
-  details: Record<
-    string,
-    { detail: Detail; bookings: Booking[]; memberships: Membership[] }
-  >;
+  details: Record<string, { detail: Detail; bookings: Booking[]; memberships: Membership[] }>;
 };
 
-const trainee = (
-  memberId: string,
-  fullName: string,
-  memberCode: string,
-): Item => ({
+const trainee = (memberId: string, fullName: string, memberCode: string): Item => ({
   memberId,
   memberCode,
   fullName,
@@ -129,37 +85,13 @@ const pack = (id: string, extra: Partial<Membership> = {}): Membership => ({
   quotaInvalid: false,
   ...extra,
 });
-const session = (id: string, status: string): Booking => ({
-  id,
-  membershipId: "m".repeat(24),
-  startAt: START,
-  endAt: END,
-  status,
-  location: "Phòng PT 1",
-});
-const detailOf = (
-  item: Item,
-  bookings: Booking[] = [session("k".repeat(24), "BOOKED")],
-  memberships: Membership[] = [pack("p".repeat(24))],
-) => ({
-  detail: {
-    memberId: item.memberId,
-    memberCode: item.memberCode,
-    fullName: item.fullName,
-    hasUpcoming: item.hasUpcoming,
-  },
+const session = (id: string, status: string): Booking => ({ id, membershipId: "m".repeat(24), startAt: START, endAt: END, status, location: "Phòng PT 1" });
+const detailOf = (item: Item, bookings: Booking[] = [session("k".repeat(24), "BOOKED")], memberships: Membership[] = [pack("p".repeat(24))]) => ({
+  detail: { memberId: item.memberId, memberCode: item.memberCode, fullName: item.fullName, hasUpcoming: item.hasUpcoming },
   bookings,
   memberships,
 });
-const notFound = () =>
-  new ApiError(
-    "Không tìm thấy",
-    404,
-    "req-404",
-    undefined,
-    undefined,
-    "NOT_FOUND",
-  );
+const notFound = () => new ApiError("Không tìm thấy", 404, "req-404", undefined, undefined, "NOT_FOUND");
 
 // ---------- Server giả ở tầng apiClient ----------
 let snapshot: AuthSnapshot;
@@ -169,59 +101,31 @@ let failNext: Error | null;
 let hold: Promise<void> | null;
 let requestSpy: ReturnType<typeof vi.fn>;
 
-const page = <T,>(
-  items: T[],
-  totalPages = items.length ? 1 : 0,
-  current = 1,
-) => ({ items, page: current, limit: 20, total: items.length, totalPages });
+const page = <T,>(items: T[], totalPages = items.length ? 1 : 0, current = 1) => ({ items, page: current, limit: 20, total: items.length, totalPages });
 
-async function fakeServer(
-  path: string,
-  init: RequestInit = {},
-): Promise<unknown> {
+async function fakeServer(path: string, init: RequestInit = {}): Promise<unknown> {
   if (hold) await hold;
   if (failNext) throw failNext;
-  if (init.method && init.method !== "GET")
-    throw new Error(`Không có trong spec US-30: ${init.method} ${path}`);
+  if (init.method && init.method !== "GET") throw new Error(`Không có trong spec US-30: ${init.method} ${path}`);
   const [route, search = ""] = path.split("?");
   const params = new URLSearchParams(search);
-  if (
-    route.startsWith("/me/notifications") ||
-    route.startsWith("/notifications")
-  )
-    return { items: [], unreadCount: 0 };
-  if (
-    route.startsWith("/me/work-shifts") ||
-    route.startsWith("/me/trainer-bookings")
-  )
-    return { items: [] };
+  if (route.startsWith("/me/notifications") || route.startsWith("/notifications")) return { items: [], unreadCount: 0 };
+  if (route.startsWith("/me/work-shifts") || route.startsWith("/me/trainer-bookings")) return { items: [] };
   const user = snapshot.status === "authenticated" ? snapshot.user : null;
   const data = user ? dataByAccount[user.id] : undefined;
   if (!data) throw new ApiError("Phiên không hợp lệ", 401, "req-401");
   if (route === "/me/trainees") {
     const q = (params.get("q") ?? "").trim().toLowerCase();
-    const found = q
-      ? data.items.filter(
-          (item) =>
-            item.fullName.toLowerCase().includes(q) ||
-            item.memberCode.toLowerCase().includes(q),
-        )
-      : data.items;
+    const found = q ? data.items.filter((item) => item.fullName.toLowerCase().includes(q) || item.memberCode.toLowerCase().includes(q)) : data.items;
     const current = Number(params.get("page") ?? "1");
-    return {
-      profileLinked: data.profileLinked,
-      ...page(found, data.totalPages ?? (found.length ? 1 : 0), current),
-    };
+    return { profileLinked: data.profileLinked, ...page(found, data.totalPages ?? (found.length ? 1 : 0), current) };
   }
-  const match = /^\/me\/trainees\/([^/]+)(\/bookings|\/memberships)?$/.exec(
-    route,
-  );
+  const match = /^\/me\/trainees\/([^/]+)(\/bookings|\/memberships)?$/.exec(route);
   if (match) {
     const found = data.details[match[1]];
     if (!found) throw notFound();
     if (match[2] === "/bookings") return page(found.bookings);
-    if (match[2] === "/memberships")
-      return { ...page(found.memberships), asOf: AS_OF };
+    if (match[2] === "/memberships") return { ...page(found.memberships), asOf: AS_OF };
     return found.detail;
   }
   throw new Error(`Đường dẫn không có trong spec US-30: ${path}`);
@@ -232,13 +136,7 @@ beforeEach(() => {
   authListeners = [];
   const hoa = trainee(HOA, "Nguyễn Thị Hoa", "HV-0001");
   const minh = trainee(MINH, "Trần Văn Minh", "HV-0002");
-  dataByAccount = {
-    [ptA.id]: {
-      profileLinked: true,
-      items: [hoa, minh],
-      details: { [HOA]: detailOf(hoa), [MINH]: detailOf(minh) },
-    },
-  };
+  dataByAccount = { [ptA.id]: { profileLinked: true, items: [hoa, minh], details: { [HOA]: detailOf(hoa), [MINH]: detailOf(minh) } } };
   failNext = null;
   hold = null;
   vi.spyOn(apiClient, "getSnapshot").mockImplementation(() => snapshot);
@@ -266,16 +164,10 @@ const renderPage = () =>
       <TraineesPage />
     </MemoryRouter>,
   );
-const traineeCalls = () =>
-  requestSpy.mock.calls
-    .map((call) => String(call[0]))
-    .filter((path) => path.startsWith("/me/trainees"));
-const listRegion = () =>
-  screen.findByRole("region", { name: "Danh sách học viên" });
-const card = async (name: string) =>
-  within(await listRegion()).findByRole("row", { name });
-const detailRegion = () =>
-  screen.findByRole("region", { name: "Chi tiết học viên" });
+const traineeCalls = () => requestSpy.mock.calls.map((call) => String(call[0])).filter((path) => path.startsWith("/me/trainees"));
+const listRegion = () => screen.findByRole("region", { name: "Danh sách học viên" });
+const card = async (name: string) => within(await listRegion()).findByRole("row", { name });
+const detailRegion = () => screen.findByRole("region", { name: "Chi tiết học viên" });
 const switchAccount = (next: AuthSnapshot) =>
   act(() => {
     snapshot = next;
@@ -284,9 +176,7 @@ const switchAccount = (next: AuthSnapshot) =>
 
 async function openDetail(name = "Nguyễn Thị Hoa") {
   renderPage();
-  await userEvent.click(
-    within(await card(name)).getByRole("button", { name: /^Xem chi tiết/ }),
-  );
+  await userEvent.click(within(await card(name)).getByRole("button", { name: /^Xem chi tiết/ }));
   return detailRegion();
 }
 
@@ -297,9 +187,7 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
   it("US-30-TC12: trang tải GET /me/trainees, hiện mỗi học viên một thẻ có tên và mã hội viên", async () => {
     renderPage();
 
-    expect(
-      await screen.findByRole("heading", { name: "Học viên của tôi" }),
-    ).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Học viên của tôi" })).toBeDefined();
     const hoa = await card("Nguyễn Thị Hoa");
     expect(within(hoa).getByText("HV-0001")).toBeDefined();
     expect(await card("Trần Văn Minh")).toBeDefined();
@@ -308,13 +196,9 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
 
   it("US-30-TC12: trang chỉ gọi GET tới /me/trainees..., không gửi trainerId/accountId", async () => {
     await openDetail();
-    await within(await detailRegion()).findByRole("region", {
-      name: "Gói liên quan",
-    });
+    await within(await detailRegion()).findByRole("region", { name: "Gói liên quan" });
 
-    for (const [path, init] of requestSpy.mock.calls as Array<
-      [string, RequestInit | undefined]
-    >) {
+    for (const [path, init] of requestSpy.mock.calls as Array<[string, RequestInit | undefined]>) {
       expect(init?.method ?? "GET").toBe("GET");
       expect(path).not.toMatch(/trainerId|accountId/);
     }
@@ -326,13 +210,7 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
     await card("Trần Văn Minh");
 
     await userEvent.type(screen.getByLabelText("Tìm học viên"), "Hoa");
-    await waitFor(() =>
-      expect(
-        within(
-          screen.getByRole("region", { name: "Danh sách học viên" }),
-        ).queryByRole("row", { name: "Trần Văn Minh" }),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "Danh sách học viên" })).queryByRole("row", { name: "Trần Văn Minh" })).toBeNull());
     expect(await card("Nguyễn Thị Hoa")).toBeDefined();
     const last = new URLSearchParams(traineeCalls().at(-1)!.split("?")[1]);
     expect(last.get("q")?.trim()).toBe("Hoa");
@@ -345,14 +223,8 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
 
     await userEvent.type(screen.getByLabelText("Tìm học viên"), ".*<b>");
 
-    await waitFor(() =>
-      expect(
-        new URLSearchParams(traineeCalls().at(-1)!.split("?")[1]).get("q"),
-      ).toBe(".*<b>"),
-    );
-    expect(
-      await screen.findByText(/Danh sách học viên trống|Không tìm thấy/),
-    ).toBeDefined();
+    await waitFor(() => expect(new URLSearchParams(traineeCalls().at(-1)!.split("?")[1]).get("q")).toBe(".*<b>"));
+    expect(await screen.findByText(/Danh sách học viên trống|Không tìm thấy/)).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -363,11 +235,7 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Trang sau" }));
 
-    await waitFor(() =>
-      expect(
-        new URLSearchParams(traineeCalls().at(-1)!.split("?")[1]).get("page"),
-      ).toBe("2"),
-    );
+    await waitFor(() => expect(new URLSearchParams(traineeCalls().at(-1)!.split("?")[1]).get("page")).toBe("2"));
   });
 
   it('US-30-TC12: không có học viên → "Danh sách học viên trống", không dùng dữ liệu giả', async () => {
@@ -387,9 +255,7 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
     dataByAccount[ptA.id] = { profileLinked: false, items: [], details: {} };
     renderPage();
 
-    expect(
-      await screen.findByText(/chưa được liên kết hồ sơ PT/),
-    ).toBeDefined();
+    expect(await screen.findByText(/chưa được liên kết hồ sơ PT/)).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -420,14 +286,7 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
   });
 
   it('US-30-TC12: server 503 → role="alert", không hiện "Danh sách học viên trống"', async () => {
-    failNext = new ApiError(
-      "Hệ thống tạm thời không sẵn sàng",
-      503,
-      "req-503",
-      undefined,
-      undefined,
-      "DATABASE_UNAVAILABLE",
-    );
+    failNext = new ApiError("Hệ thống tạm thời không sẵn sàng", 503, "req-503", undefined, undefined, "DATABASE_UNAVAILABLE");
     renderPage();
 
     expect(await screen.findByRole("alert")).toBeDefined();
@@ -441,25 +300,15 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
 describe("US-30 bước 3: chi tiết học viên", () => {
   it('US-30-TC12: "Xem chi tiết" gọi detail, bookings, memberships của đúng học viên và hiện tên, mã', async () => {
     const detail = await openDetail();
-    expect(
-      screen.getByRole("dialog", { name: /Nguyễn Thị Hoa/ }).contains(detail),
-    ).toBe(true);
+    expect(screen.getByRole("dialog", { name: /Nguyễn Thị Hoa/ }).contains(detail)).toBe(true);
     expect(screen.getByRole("table").contains(detail)).toBe(false);
-    expect(
-      traineeCalls().filter((path) => path.startsWith("/me/trainees?")),
-    ).toHaveLength(1);
+    expect(traineeCalls().filter((path) => path.startsWith("/me/trainees?"))).toHaveLength(1);
 
     expect(within(detail).getByText("Nguyễn Thị Hoa")).toBeDefined();
     expect(within(detail).getByText("HV-0001")).toBeDefined();
     await waitFor(() => {
       const routes = traineeCalls().map((path) => path.split("?")[0]);
-      expect(routes).toEqual(
-        expect.arrayContaining([
-          `/me/trainees/${HOA}`,
-          `/me/trainees/${HOA}/bookings`,
-          `/me/trainees/${HOA}/memberships`,
-        ]),
-      );
+      expect(routes).toEqual(expect.arrayContaining([`/me/trainees/${HOA}`, `/me/trainees/${HOA}/bookings`, `/me/trainees/${HOA}/memberships`]));
     });
   });
 
@@ -472,9 +321,7 @@ describe("US-30 bước 3: chi tiết học viên", () => {
     ]);
     const detail = await openDetail();
 
-    const schedule = await within(detail).findByRole("region", {
-      name: "Lịch với tôi",
-    });
+    const schedule = await within(detail).findByRole("region", { name: "Lịch với tôi" });
     const sessions = await within(schedule).findAllByRole("article");
     expect(sessions).toHaveLength(3);
     expect(sessions[0].textContent).toContain("09:00–10:00 25/11/2026");
@@ -493,23 +340,13 @@ describe("US-30 bước 3: chi tiết học viên", () => {
           .split("?")[1],
       );
     const detail = await openDetail();
-    await userEvent.click(
-      await within(detail).findByRole("button", { name: "Xem buổi cũ hơn" }),
-    );
+    await userEvent.click(await within(detail).findByRole("button", { name: "Xem buổi cũ hơn" }));
     await within(detail).findByRole("button", { name: "Về tuần này" });
     const first = lastRange();
     expect(day(first.get("toDate")!) - day(first.get("fromDate")!)).toBe(30);
-    await userEvent.click(
-      within(detail).getByRole("button", { name: "Xem buổi cũ hơn" }),
-    );
-    await waitFor(() =>
-      expect(day(lastRange().get("toDate")!)).toBe(
-        day(first.get("fromDate")!) - 1,
-      ),
-    );
-    await userEvent.click(
-      await within(detail).findByRole("button", { name: "Về tuần này" }),
-    );
+    await userEvent.click(within(detail).getByRole("button", { name: "Xem buổi cũ hơn" }));
+    await waitFor(() => expect(day(lastRange().get("toDate")!)).toBe(day(first.get("fromDate")!) - 1));
+    await userEvent.click(await within(detail).findByRole("button", { name: "Về tuần này" }));
     expect(within(detail).getByText("Tuần hiện tại.")).toBeDefined();
   });
 
@@ -526,9 +363,7 @@ describe("US-30 bước 3: chi tiết học viên", () => {
   it('US-30-TC12: "Gói liên quan" hiện số liệu nguyên từ server và "Cập nhật lúc 10:05 20/11/2026"', async () => {
     const detail = await openDetail();
 
-    const packs = await within(detail).findByRole("region", {
-      name: "Gói liên quan",
-    });
+    const packs = await within(detail).findByRole("region", { name: "Gói liên quan" });
     const [first] = await within(packs).findAllByRole("article");
     const text = first.textContent ?? "";
     expect(text).toMatch(/Tổng:\s*10/);
@@ -536,9 +371,7 @@ describe("US-30 bước 3: chi tiết học viên", () => {
     expect(text).toMatch(/Đang giữ chỗ:\s*4/);
     expect(text).toMatch(/Còn lại:\s*3/);
     expect(within(first).getByText("Đang hiệu lực")).toBeDefined();
-    expect(
-      within(detail).getByText(/Cập nhật lúc 10:05 20\/11\/2026/),
-    ).toBeDefined();
+    expect(within(detail).getByText(/Cập nhật lúc 10:05 20\/11\/2026/)).toBeDefined();
   });
 
   it('US-30-TC10: gói cũ "Đã được thay thế" và gói mới "Đang hiệu lực" hiện riêng, không cộng "Đã dùng" của gói cũ vào gói mới', async () => {
@@ -547,27 +380,13 @@ describe("US-30 bước 3: chi tiết học viên", () => {
       hoa,
       [session("k".repeat(24), "BOOKED")],
       [
-        pack("n".repeat(24), {
-          storedStatus: "ACTIVE",
-          quota: 20,
-          sessionsUsed: 0,
-          reserved: 2,
-          available: 18,
-        }),
-        pack("o".repeat(24), {
-          storedStatus: "SUPERSEDED",
-          quota: 10,
-          sessionsUsed: 4,
-          reserved: 0,
-          available: 6,
-        }),
+        pack("n".repeat(24), { storedStatus: "ACTIVE", quota: 20, sessionsUsed: 0, reserved: 2, available: 18 }),
+        pack("o".repeat(24), { storedStatus: "SUPERSEDED", quota: 10, sessionsUsed: 4, reserved: 0, available: 6 }),
       ],
     );
     const detail = await openDetail();
 
-    const packs = await within(detail).findByRole("region", {
-      name: "Gói liên quan",
-    });
+    const packs = await within(detail).findByRole("region", { name: "Gói liên quan" });
     const [current, old] = await within(packs).findAllByRole("article");
     expect(within(current).getByText("Đang hiệu lực")).toBeDefined();
     expect(current.textContent).toMatch(/Đã dùng:\s*0/);
@@ -583,27 +402,13 @@ describe("US-30 bước 3: chi tiết học viên", () => {
       hoa,
       [],
       [
-        pack("n".repeat(24), {
-          quota: 10,
-          sessionsUsed: 9,
-          reserved: 3,
-          available: 0,
-          quotaInvalid: true,
-        }),
-        pack("o".repeat(24), {
-          quota: 10,
-          sessionsUsed: 7,
-          reserved: 3,
-          available: 0,
-          quotaInvalid: false,
-        }),
+        pack("n".repeat(24), { quota: 10, sessionsUsed: 9, reserved: 3, available: 0, quotaInvalid: true }),
+        pack("o".repeat(24), { quota: 10, sessionsUsed: 7, reserved: 3, available: 0, quotaInvalid: false }),
       ],
     );
     const detail = await openDetail();
 
-    const packs = await within(detail).findByRole("region", {
-      name: "Gói liên quan",
-    });
+    const packs = await within(detail).findByRole("region", { name: "Gói liên quan" });
     const [broken, full] = await within(packs).findAllByRole("article");
     expect(broken.textContent).toMatch(/bất thường/);
     expect(full.textContent).not.toMatch(/bất thường/);
@@ -616,32 +421,19 @@ describe("US-30 bước 3: chi tiết học viên", () => {
     const buttons = within(detail)
       .queryAllByRole("button")
       .map((button) => button.textContent ?? "");
-    for (const label of buttons)
-      expect(label).not.toMatch(/hoàn tất|đã dạy|nhận xét|đánh giá/i);
+    for (const label of buttons) expect(label).not.toMatch(/hoàn tất|đã dạy|nhận xét|đánh giá/i);
   });
 
   it("US-30-TC08: tên chứa HTML hiện như chữ thường trong danh sách và chi tiết, không chèn thẻ <img>", async () => {
-    const html = trainee(
-      "3".repeat(24),
-      "<img src=x onerror=alert(1)>",
-      "HV-0003",
-    );
-    dataByAccount[ptA.id] = {
-      profileLinked: true,
-      items: [html],
-      details: { [html.memberId]: detailOf(html) },
-    };
+    const html = trainee("3".repeat(24), "<img src=x onerror=alert(1)>", "HV-0003");
+    dataByAccount[ptA.id] = { profileLinked: true, items: [html], details: { [html.memberId]: detailOf(html) } };
     renderPage();
 
     const row = await card("<img src=x onerror=alert(1)>");
     expect(within(row).getByText("<img src=x onerror=alert(1)>")).toBeDefined();
-    await userEvent.click(
-      within(row).getByRole("button", { name: /^Xem chi tiết/ }),
-    );
+    await userEvent.click(within(row).getByRole("button", { name: /^Xem chi tiết/ }));
     const detail = await detailRegion();
-    expect(
-      within(detail).getByText("<img src=x onerror=alert(1)>"),
-    ).toBeDefined();
+    expect(within(detail).getByText("<img src=x onerror=alert(1)>")).toBeDefined();
     expect(document.querySelector("img")).toBeNull();
   });
 
@@ -653,62 +445,25 @@ describe("US-30 bước 3: chi tiết học viên", () => {
     // Học viên Hoa hủy buổi cuối: server không còn quan hệ, lần GET tiếp theo 404.
     delete dataByAccount[ptA.id].details[HOA];
     // Đóng popup rồi mở lại để xác nhận API đích kiểm quan hệ lần mới.
-    await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", {
-        name: "Đóng hộp thoại",
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("region", { name: "Gói liên quan" }),
-      ).toBeNull(),
-    );
-    await userEvent.click(
-      within(await card("Nguyễn Thị Hoa")).getByRole("button", {
-        name: /^Xem chi tiết/,
-      }),
-    );
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Đóng hộp thoại" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Gói liên quan" })).toBeNull());
+    await userEvent.click(within(await card("Nguyễn Thị Hoa")).getByRole("button", { name: /^Xem chi tiết/ }));
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "Không tìm thấy học viên",
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("region", { name: "Gói liên quan" }),
-      ).toBeNull(),
-    );
+    expect((await screen.findByRole("alert")).textContent).toContain("Không tìm thấy học viên");
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Gói liên quan" })).toBeNull());
   });
 
   it("US-30-TC12: mở chi tiết học viên khác → không còn lịch/gói của học viên trước", async () => {
     const minh = dataByAccount[ptA.id].items[1];
-    dataByAccount[ptA.id].details[MINH] = detailOf(
-      minh,
-      [],
-      [
-        pack("q".repeat(24), {
-          quota: 30,
-          sessionsUsed: 1,
-          reserved: 0,
-          available: 29,
-        }),
-      ],
-    );
+    dataByAccount[ptA.id].details[MINH] = detailOf(minh, [], [pack("q".repeat(24), { quota: 30, sessionsUsed: 1, reserved: 0, available: 29 })]);
     await openDetail("Nguyễn Thị Hoa");
 
-    await userEvent.click(
-      within(await card("Trần Văn Minh")).getByRole("button", {
-        name: /^Xem chi tiết/,
-      }),
-    );
+    await userEvent.click(within(await card("Trần Văn Minh")).getByRole("button", { name: /^Xem chi tiết/ }));
 
     const detail = await detailRegion();
-    await waitFor(() =>
-      expect(within(detail).getByText("HV-0002")).toBeDefined(),
-    );
+    await waitFor(() => expect(within(detail).getByText("HV-0002")).toBeDefined());
     expect(within(detail).queryByText("HV-0001")).toBeNull();
-    const packs = await within(detail).findByRole("region", {
-      name: "Gói liên quan",
-    });
+    const packs = await within(detail).findByRole("region", { name: "Gói liên quan" });
     await waitFor(() => expect(packs.textContent).toMatch(/Còn lại:\s*29/));
     expect(packs.textContent).not.toMatch(/Còn lại:\s*3\b/);
   });
@@ -720,11 +475,7 @@ describe("US-30 bước 3: chi tiết học viên", () => {
 describe("US-30 bước 3: cache theo account", () => {
   it("US-30-TC12: đổi sang PT khác → học viên và chi tiết của PT cũ biến mất ngay, rồi hiện học viên của PT mới", async () => {
     const lan = trainee("4".repeat(24), "Phạm Thị Lan", "HV-0004");
-    dataByAccount[ptB.id] = {
-      profileLinked: true,
-      items: [lan],
-      details: { [lan.memberId]: detailOf(lan) },
-    };
+    dataByAccount[ptB.id] = { profileLinked: true, items: [lan], details: { [lan.memberId]: detailOf(lan) } };
     await openDetail();
 
     // Request của PT mới bị giữ lại: trong lúc chờ, dữ liệu của PT cũ không được hiện nữa.
@@ -733,9 +484,7 @@ describe("US-30 bước 3: cache theo account", () => {
       release = resolve;
     });
     await switchAccount({ status: "authenticated", user: ptB });
-    await waitFor(() =>
-      expect(screen.queryByText("Nguyễn Thị Hoa")).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText("Nguyễn Thị Hoa")).toBeNull());
     expect(screen.queryByText("Trần Văn Minh")).toBeNull();
     expect(screen.queryByText("HV-0001")).toBeNull();
 
@@ -750,9 +499,7 @@ describe("US-30 bước 3: cache theo account", () => {
 
     await switchAccount({ status: "anonymous", user: null });
 
-    await waitFor(() =>
-      expect(screen.queryByText("Nguyễn Thị Hoa")).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText("Nguyễn Thị Hoa")).toBeNull());
     expect(screen.queryByText("Trần Văn Minh")).toBeNull();
     expect(screen.queryByText("HV-0001")).toBeNull();
   });
@@ -766,9 +513,7 @@ describe("US-30 bước 3: route /trainer/trainees", () => {
     window.history.pushState({}, "", "/trainer/trainees");
     render(<App />);
 
-    expect(
-      await screen.findByRole("heading", { name: "Học viên của tôi" }),
-    ).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Học viên của tôi" })).toBeDefined();
     await waitFor(() => expect(traineeCalls().length).toBeGreaterThan(0));
   });
 
@@ -787,9 +532,7 @@ describe("US-30 bước 3: route /trainer/trainees", () => {
       window.history.pushState({}, "", "/trainer/trainees");
       render(<App />);
 
-      expect(
-        await screen.findByRole("heading", { name: "Không có quyền truy cập" }),
-      ).toBeDefined();
+      expect(await screen.findByRole("heading", { name: "Không có quyền truy cập" })).toBeDefined();
       expect(traineeCalls()).toEqual([]);
     },
   );

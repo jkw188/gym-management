@@ -5,21 +5,12 @@ import { useViewportList } from '../../components/useViewportList';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { trainersApi, type BlockerPage } from './trainers.api';
 
-export const blockerNames = {
-  BOOKING: "Lịch PT",
-  SHIFT: "Ca làm việc",
-  PUBLIC_SESSION: "Lớp miễn phí",
-};
-const dateTime = (value: string) =>
-  new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+export const blockerNames = { BOOKING: "Lịch PT", SHIFT: "Ca làm việc", PUBLIC_SESSION: "Lớp miễn phí" };
+const dateTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 // Danh sách lịch còn lại phải xử lý xong thì mới ngừng được PT.
 export function TrainerBlockers({ trainerId }: { trainerId: string }) {
   const [page, setPage] = useState(1);
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), {
-    rowHeight: 56,
-    headerHeight: 39,
-    section: true,
-  });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 56, headerHeight: 39, section: true });
   const [kind, setKind] = useState("");
   const [data, setData] = useState<BlockerPage>();
   const [revision, setRevision] = useState(0);
@@ -39,12 +30,7 @@ export function TrainerBlockers({ trainerId }: { trainerId: string }) {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((failure) => {
-        if (!controller.signal.aborted)
-          setError(
-            failure instanceof Error
-              ? failure.message
-              : "Không tải được trở ngại.",
-          );
+        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Không tải được trở ngại.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -54,10 +40,7 @@ export function TrainerBlockers({ trainerId }: { trainerId: string }) {
   return (
     <section aria-label="Trở ngại ngừng hoạt động">
       <h4>Trở ngại ngừng hoạt động</h4>
-      <p>
-        Hủy hỗ trợ lịch PT, xử lý lớp qua chức năng quản lý lớp và yêu cầu PT xử
-        lý ca trước. Lịch đang diễn ra cần kết thúc theo quy định.
-      </p>
+      <p>Hủy hỗ trợ lịch PT, xử lý lớp qua chức năng quản lý lớp và yêu cầu PT xử lý ca trước. Lịch đang diễn ra cần kết thúc theo quy định.</p>
       <p>Số liệu chỉ hỗ trợ lập kế hoạch; máy chủ kiểm tra lại khi lưu.</p>
       <label htmlFor="blocker-kind">Loại trở ngại</label>
       <select
@@ -78,11 +61,7 @@ export function TrainerBlockers({ trainerId }: { trainerId: string }) {
       <button type="button" onClick={() => setRevision((value) => value + 1)}>
         Tải lại trở ngại
       </button>
-      <div
-        className="gm-viewport-list"
-        ref={listRef}
-        aria-busy={loading || undefined}
-      >
+      <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
         {loading && (
           <p className="sr-only" role="status">
             Đang tải trở ngại…
@@ -94,9 +73,7 @@ export function TrainerBlockers({ trainerId }: { trainerId: string }) {
             <p style={{ minHeight: 20 }}>
               {data ? (
                 <>
-                  Lịch PT: {data.counts.BOOKING} · Ca: {data.counts.SHIFT} ·
-                  Lớp: {data.counts.PUBLIC_SESSION}. Cập nhật{" "}
-                  {dateTime(data.asOf)}.
+                  Lịch PT: {data.counts.BOOKING} · Ca: {data.counts.SHIFT} · Lớp: {data.counts.PUBLIC_SESSION}. Cập nhật {dateTime(data.asOf)}.
                 </>
               ) : (
                 "\u00A0"
@@ -131,12 +108,7 @@ export function TrainerBlockers({ trainerId }: { trainerId: string }) {
                       <td>{item.status}</td>
                       <td>
                         {item.kind === "BOOKING" ? (
-                          <OperationsRecordLink
-                            className="gm-row-link"
-                            record="booking"
-                            id={item.id}
-                            newTab
-                          >
+                          <OperationsRecordLink className="gm-row-link" record="booking" id={item.id} newTab>
                             Mở hủy hỗ trợ
                           </OperationsRecordLink>
                         ) : item.kind === "SHIFT" ? (
@@ -147,21 +119,11 @@ export function TrainerBlockers({ trainerId }: { trainerId: string }) {
                       </td>
                     </tr>
                   ))}
-                  <PuzzlerBlanks
-                    columns={5}
-                    count={(limit ?? 5) - (data?.items.length ?? 0)}
-                    loading={loading && !data}
-                  />
+                  <PuzzlerBlanks columns={5} count={(limit ?? 5) - (data?.items.length ?? 0)} loading={loading && !data} />
                 </tbody>
               </table>
             </div>
-            <PuzzlerPagination
-              page={page}
-              totalPages={data?.totalPages ?? 1}
-              busy={loading || !data}
-              label="Phân trang trở ngại"
-              onPage={setPage}
-            />
+            <PuzzlerPagination page={page} totalPages={data?.totalPages ?? 1} busy={loading || !data} label="Phân trang trở ngại" onPage={setPage} />
           </>
         )}
       </div>

@@ -25,9 +25,7 @@ export function PlansPage() {
   const [policyPage, setPolicyPage] = useState(1);
   const { listRef, limit, ready } = useViewportList(
     () => {
-      setQuery((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      );
+      setQuery((current) => (current.page === 1 ? current : { ...current, page: 1 }));
       setPolicyPage(1);
     },
     { rowHeight: 56, headerHeight: 39 },
@@ -44,10 +42,7 @@ export function PlansPage() {
   const pageSize = limit ?? query.limit;
   const planPages = Math.max(1, Math.ceil((allPlans?.length ?? 0) / pageSize));
   const planPage = Math.min(query.page, planPages);
-  const visiblePlans = allPlans?.slice(
-    (planPage - 1) * pageSize,
-    planPage * pageSize,
-  );
+  const visiblePlans = allPlans?.slice((planPage - 1) * pageSize, planPage * pageSize);
   const planName = usePlanNames(tab === "policies");
   useEffect(() => {
     if (!ready) return;
@@ -59,18 +54,9 @@ export function PlansPage() {
         ? loadSortedPlans(query, controller.signal).then((data) => {
             if (!controller.signal.aborted) setAllPlans(data);
           })
-        : plansApi
-            .policies(
-              {
-                page: policyPage,
-                limit: limit ?? 20,
-                fromPlanId: from || undefined,
-              },
-              controller.signal,
-            )
-            .then((data) => {
-              if (!controller.signal.aborted) setPolicies(data);
-            });
+        : plansApi.policies({ page: policyPage, limit: limit ?? 20, fromPlanId: from || undefined }, controller.signal).then((data) => {
+            if (!controller.signal.aborted) setPolicies(data);
+          });
     task
       .catch((failure) => {
         if (!controller.signal.aborted) setError(catalogError(failure));
@@ -96,38 +82,17 @@ export function PlansPage() {
   return (
     <section className="auth-card plans-page">
       <h2>Danh mục gói tập và PT</h2>
-      <div
-        className="jk-desk-tabs"
-        role="tablist"
-        aria-label="Danh mục dịch vụ"
-      >
-        <button
-          role="tab"
-          aria-selected={tab === "plans"}
-          disabled={formOpen}
-          onClick={() => setTab("plans")}
-        >
+      <div className="jk-desk-tabs" role="tablist" aria-label="Danh mục dịch vụ">
+        <button role="tab" aria-selected={tab === "plans"} disabled={formOpen} onClick={() => setTab("plans")}>
           Gói tập
         </button>
-        <button
-          role="tab"
-          aria-selected={tab === "policies"}
-          disabled={formOpen}
-          onClick={() => setTab("policies")}
-        >
+        <button role="tab" aria-selected={tab === "policies"} disabled={formOpen} onClick={() => setTab("policies")}>
           Chuyển đổi
         </button>
       </div>
       {notice && <p role="status">{notice}</p>}
       {editingPlan && (
-        <WorkspaceDialog
-          title={
-            editingPlan === "new"
-              ? "Tạo gói dịch vụ"
-              : `Chỉnh sửa gói · ${editingPlan.code}`
-          }
-          onClose={() => setEditingPlan(undefined)}
-        >
+        <WorkspaceDialog title={editingPlan === "new" ? "Tạo gói dịch vụ" : `Chỉnh sửa gói · ${editingPlan.code}`} onClose={() => setEditingPlan(undefined)}>
           <PlanForm
             key={editingPlan === "new" ? "new" : editingPlan.id}
             initial={editingPlan === "new" ? undefined : editingPlan}
@@ -138,11 +103,7 @@ export function PlansPage() {
       )}
       {editingPolicy && (
         <WorkspaceDialog
-          title={
-            editingPolicy === "new"
-              ? "Tạo chính sách chuyển đổi"
-              : "Chỉnh sửa chính sách chuyển đổi"
-          }
+          title={editingPolicy === "new" ? "Tạo chính sách chuyển đổi" : "Chỉnh sửa chính sách chuyển đổi"}
           onClose={() => setEditingPolicy(undefined)}
         >
           <PolicyForm
@@ -156,20 +117,8 @@ export function PlansPage() {
       <div className="gm-desk-list gm-plan-catalog">
         {tab === "plans" ? (
           <FilterBar
-            onOpen={() =>
-              setPlanFilters({
-                kind: query.kind ?? "",
-                status: query.status ?? "",
-              })
-            }
-            onSubmit={(_, fromDialog) =>
-              setQuery({
-                ...query,
-                ...(fromDialog ? planFilters : {}),
-                q,
-                page: 1,
-              })
-            }
+            onOpen={() => setPlanFilters({ kind: query.kind ?? "", status: query.status ?? "" })}
+            onSubmit={(_, fromDialog) => setQuery({ ...query, ...(fromDialog ? planFilters : {}), q, page: 1 })}
             search={
               <SearchField
                 id="plans-search"
@@ -182,13 +131,7 @@ export function PlansPage() {
             }
             actions={
               <>
-                <button
-                  type="button"
-                  className="secondary"
-                  title="Tải lại danh sách"
-                  disabled={loading}
-                  onClick={() => setRevision((value) => value + 1)}
-                >
+                <button type="button" className="secondary" title="Tải lại danh sách" disabled={loading} onClick={() => setRevision((value) => value + 1)}>
                   <Icon name="retry" label="Tải lại danh sách" />
                 </button>
                 <button
@@ -207,13 +150,7 @@ export function PlansPage() {
           >
             <div>
               <label htmlFor="plans-kind">Lọc loại gói</label>
-              <select
-                id="plans-kind"
-                value={planFilters.kind}
-                onChange={(e) =>
-                  setPlanFilters({ ...planFilters, kind: e.target.value })
-                }
-              >
+              <select id="plans-kind" value={planFilters.kind} onChange={(e) => setPlanFilters({ ...planFilters, kind: e.target.value })}>
                 <option value="">Tất cả</option>
                 <option value="GYM">GYM</option>
                 <option value="PT">PT</option>
@@ -221,13 +158,7 @@ export function PlansPage() {
             </div>
             <div>
               <label htmlFor="plans-status">Lọc trạng thái</label>
-              <select
-                id="plans-status"
-                value={planFilters.status}
-                onChange={(e) =>
-                  setPlanFilters({ ...planFilters, status: e.target.value })
-                }
-              >
+              <select id="plans-status" value={planFilters.status} onChange={(e) => setPlanFilters({ ...planFilters, status: e.target.value })}>
                 <option value="">Tất cả</option>
                 <option value="ACTIVE">Đang bán</option>
                 <option value="INACTIVE">Ngừng bán</option>
@@ -242,13 +173,7 @@ export function PlansPage() {
             }}
             actions={
               <>
-                <button
-                  type="button"
-                  className="secondary"
-                  title="Tải lại chính sách"
-                  disabled={loading}
-                  onClick={() => setRevision((value) => value + 1)}
-                >
+                <button type="button" className="secondary" title="Tải lại chính sách" disabled={loading} onClick={() => setRevision((value) => value + 1)}>
                   <Icon name="retry" label="Tải lại chính sách" />
                 </button>
                 <button
@@ -287,11 +212,7 @@ export function PlansPage() {
             )}
           </FilterBar>
         )}
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
           {loading && (
             <p className="sr-only" role="status">
               Đang tải danh mục…
@@ -299,11 +220,7 @@ export function PlansPage() {
           )}
           <CatalogError error={error} />
           {error && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setRevision((value) => value + 1)}
-            >
+            <button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>
               <Icon name="retry" label="Thử lại" />
             </button>
           )}
@@ -318,9 +235,7 @@ export function PlansPage() {
                   )}
                   <table className="puzzler-table puzzler-rows-56">
                     <caption className="sr-only">Danh sách gói</caption>
-                    <PuzzlerColGroup
-                      widths={["21%", "8%", "14%", "13%", "23%", "12%", "9%"]}
-                    />
+                    <PuzzlerColGroup widths={["21%", "8%", "14%", "13%", "23%", "12%", "9%"]} />
                     <thead>
                       <tr>
                         <th>Mã / tên</th>
@@ -342,24 +257,14 @@ export function PlansPage() {
                           <td>{plan.kind}</td>
                           <td>
                             {plan.durationDays} ngày
-                            {plan.kind === "PT"
-                              ? ` / ${plan.sessionsQuota} buổi`
-                              : ""}
+                            {plan.kind === "PT" ? ` / ${plan.sessionsQuota} buổi` : ""}
                           </td>
                           <td>{formatVnd(plan.price)}</td>
                           <td className="plan-benefits" title={plan.benefits}>
                             {plan.benefits}
                           </td>
                           <td>
-                            <StatusChip
-                              tone={
-                                plan.status === "ACTIVE" ? "good" : "neutral"
-                              }
-                            >
-                              {plan.status === "ACTIVE"
-                                ? "Đang bán"
-                                : "Ngừng bán"}
-                            </StatusChip>
+                            <StatusChip tone={plan.status === "ACTIVE" ? "good" : "neutral"}>{plan.status === "ACTIVE" ? "Đang bán" : "Ngừng bán"}</StatusChip>
                           </td>
                           <td>
                             <button
@@ -376,11 +281,7 @@ export function PlansPage() {
                           </td>
                         </tr>
                       ))}
-                      <PuzzlerBlanks
-                        columns={7}
-                        count={(limit ?? 5) - (visiblePlans?.length ?? 0)}
-                        loading={loading && !allPlans}
-                      />
+                      <PuzzlerBlanks columns={7} count={(limit ?? 5) - (visiblePlans?.length ?? 0)} loading={loading && !allPlans} />
                     </tbody>
                   </table>
                 </div>
@@ -408,8 +309,7 @@ export function PlansPage() {
                         <tr key={policy.id}>
                           <td>
                             <strong>
-                              {planName(policy.fromPlanId)} →{" "}
-                              {planName(policy.toPlanId)}
+                              {planName(policy.fromPlanId)} → {planName(policy.toPlanId)}
                             </strong>
                             <small className="jk-table-date" title={policy.id}>
                               Mã {shortId(policy.id)}
@@ -417,40 +317,21 @@ export function PlansPage() {
                           </td>
                           <td>
                             {ruleLabel(policy.ruleCode)}
-                            {policy.note ? (
-                              <small className="jk-table-date">
-                                {policy.note}
-                              </small>
-                            ) : null}
+                            {policy.note ? <small className="jk-table-date">{policy.note}</small> : null}
                           </td>
                           <td>
-                            <StatusChip
-                              tone={
-                                policy.status === "ACTIVE" ? "good" : "neutral"
-                              }
-                            >
-                              {policy.status === "ACTIVE"
-                                ? "Đang áp dụng"
-                                : "Ngừng áp dụng"}
+                            <StatusChip tone={policy.status === "ACTIVE" ? "good" : "neutral"}>
+                              {policy.status === "ACTIVE" ? "Đang áp dụng" : "Ngừng áp dụng"}
                             </StatusChip>
                           </td>
                           <td>
-                            <button
-                              type="button"
-                              className="gm-row-link"
-                              aria-label={`Sửa chính sách ${policy.id}`}
-                              onClick={() => setEditingPolicy(policy)}
-                            >
+                            <button type="button" className="gm-row-link" aria-label={`Sửa chính sách ${policy.id}`} onClick={() => setEditingPolicy(policy)}>
                               Sửa <Icon name="next" />
                             </button>
                           </td>
                         </tr>
                       ))}
-                      <PuzzlerBlanks
-                        columns={4}
-                        count={(limit ?? 5) - (policies?.items.length ?? 0)}
-                        loading={loading && !policies}
-                      />
+                      <PuzzlerBlanks columns={4} count={(limit ?? 5) - (policies?.items.length ?? 0)} loading={loading && !policies} />
                     </tbody>
                   </table>
                 </div>
@@ -459,11 +340,7 @@ export function PlansPage() {
                 page={page}
                 totalPages={totalPages}
                 busy={loading}
-                label={
-                  tab === "plans"
-                    ? "Phân trang gói tập"
-                    : "Phân trang chính sách"
-                }
+                label={tab === "plans" ? "Phân trang gói tập" : "Phân trang chính sách"}
                 onPage={go}
               />
             </>

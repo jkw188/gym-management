@@ -8,15 +8,7 @@ import { usePlanNames } from './plan-names';
 import { Icon } from '../../components/Icon';
 
 // Search/page rather than truncating the selectable catalog to its first 100 entries.
-export function PlanPicker({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (id: string) => void;
-}) {
+export function PlanPicker({ label, value, onChange }: { label: string; value: string; onChange: (id: string) => void }) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<CatalogPage<Plan>>();
@@ -55,28 +47,18 @@ export function PlanPicker({
       </label>
       <label>
         {label}
-        <select
-          required
-          value={value}
-          disabled={loading || Boolean(error)}
-          onChange={(e) => onChange(e.target.value)}
-        >
+        <select required value={value} disabled={loading || Boolean(error)} onChange={(e) => onChange(e.target.value)}>
           <option value="">Chọn gói</option>
-          {value && !result?.items.some((plan) => plan.id === value) && (
-            <option value={value}>{value} (đã chọn)</option>
-          )}
+          {value && !result?.items.some((plan) => plan.id === value) && <option value={value}>{value} (đã chọn)</option>}
           {result?.items.map((plan) => (
             <option key={plan.id} value={plan.id}>
-              {plan.code} — {plan.kind} — {formatVnd(plan.price)} —{" "}
-              {plan.status === "ACTIVE" ? "Đang bán" : "Ngừng bán"}
+              {plan.code} — {plan.kind} — {formatVnd(plan.price)} — {plan.status === "ACTIVE" ? "Đang bán" : "Ngừng bán"}
             </option>
           ))}
         </select>
       </label>
       {loading && <p role="status">Đang tải gói…</p>}
-      {!loading && !error && result?.items.length === 0 && (
-        <p>Không tìm thấy gói.</p>
-      )}
+      {!loading && !error && result?.items.length === 0 && <p>Không tìm thấy gói.</p>}
       <CatalogError error={error} />
       {error && (
         <button type="button" onClick={() => setRetry((value) => value + 1)}>
@@ -84,21 +66,13 @@ export function PlanPicker({
         </button>
       )}
       <div className="pagination">
-        <button
-          type="button"
-          disabled={loading || page <= 1}
-          onClick={() => setPage(page - 1)}
-        >
+        <button type="button" disabled={loading || page <= 1} onClick={() => setPage(page - 1)}>
           <Icon name="prev" label={`Trang trước ${label.toLowerCase()}`} />
         </button>
         <span>
           {page} / {result?.totalPages ?? 0}
         </span>
-        <button
-          type="button"
-          disabled={loading || !result || page >= result.totalPages}
-          onClick={() => setPage(page + 1)}
-        >
+        <button type="button" disabled={loading || !result || page >= result.totalPages} onClick={() => setPage(page + 1)}>
           <Icon name="next" label={`Trang sau ${label.toLowerCase()}`} />
         </button>
       </div>
@@ -107,22 +81,12 @@ export function PlanPicker({
 }
 
 // Form tạo hoặc sửa chính sách chuyển đổi. Có initial là đang sửa.
-export function PolicyForm({
-  initial,
-  onClose,
-  onSaved,
-}: {
-  initial?: PlanPolicy;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
+export function PolicyForm({ initial, onClose, onSaved }: { initial?: PlanPolicy; onClose: () => void; onSaved: () => void }) {
   const [policy, setPolicy] = useState(initial);
   const planName = usePlanNames(Boolean(policy));
   const [from, setFrom] = useState(initial?.fromPlanId ?? "");
   const [to, setTo] = useState(initial?.toPlanId ?? "");
-  const [status, setStatus] = useState<CatalogStatus>(
-    initial?.status ?? "INACTIVE",
-  );
+  const [status, setStatus] = useState<CatalogStatus>(initial?.status ?? "INACTIVE");
   const [note, setNote] = useState(initial?.note ?? "");
   const [error, setError] = useState<ApiError | null>(null);
   const [pending, setPending] = useState(false);
@@ -136,28 +100,13 @@ export function PolicyForm({
     setPending(true);
     setError(null);
     try {
-      if (policy)
-        await plansApi.updatePolicy(policy.id, {
-          version: policy.version,
-          status,
-          note,
-        });
-      else
-        await plansApi.createPolicy({
-          fromPlanId: from,
-          toPlanId: to,
-          status,
-          note,
-        });
+      if (policy) await plansApi.updatePolicy(policy.id, { version: policy.version, status, note });
+      else await plansApi.createPolicy({ fromPlanId: from, toPlanId: to, status, note });
       onSaved();
     } catch (failure) {
       const next = catalogError(failure);
       setError(next);
-      if (
-        !policy &&
-        (!next.status || next.status >= 500 || next.code === "POLICY_EXISTS")
-      )
-        setUncertain(true);
+      if (!policy && (!next.status || next.status >= 500 || next.code === "POLICY_EXISTS")) setUncertain(true);
     } finally {
       busy.current = false;
       setPending(false);
@@ -174,11 +123,7 @@ export function PolicyForm({
         setStatus(found.status);
         setNote(found.note ?? "");
         setNotice("Đã tải chính sách hiện tại. Hãy đối chiếu trước khi sửa.");
-      } else if (reload)
-        throw new ApiError(
-          "Không tìm thấy chính sách. Bản nhập vẫn được giữ.",
-          404,
-        );
+      } else if (reload) throw new ApiError("Không tìm thấy chính sách. Bản nhập vẫn được giữ.", 404);
       else setNotice("Chưa tìm thấy cặp chính sách. Bạn có thể gửi lại.");
       setUncertain(false);
       setError(null);
@@ -201,9 +146,8 @@ export function PolicyForm({
     <section aria-label="Chính sách chuyển đổi">
       <h3>{policy ? "Sửa chính sách" : "Tạo chính sách"}</h3>
       <p className="gm-form-note">
-        Cách tính cố định: trừ tiền theo số ngày còn lại của gói cũ. Bật khi hai
-        gói đang bán, cùng loại, giá đích cao hơn; số buổi PT của gói đích không
-        thấp hơn.
+        Cách tính cố định: trừ tiền theo số ngày còn lại của gói cũ. Bật khi hai gói đang bán, cùng loại, giá đích cao hơn; số buổi PT của gói đích không thấp
+        hơn.
       </p>
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={pending || uncertain}>
@@ -226,11 +170,7 @@ export function PolicyForm({
             ) : (
               <>
                 <div className="gm-form-field">
-                  <PlanPicker
-                    label="Gói nguồn"
-                    value={from}
-                    onChange={setFrom}
-                  />
+                  <PlanPicker label="Gói nguồn" value={from} onChange={setFrom} />
                   {fieldError("fromPlanId")}
                 </div>
                 <div className="gm-form-field">
@@ -241,11 +181,7 @@ export function PolicyForm({
             )}
             <div className="gm-form-field gm-form-wide">
               <label htmlFor="policy-status">Trạng thái chính sách</label>
-              <select
-                id="policy-status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as CatalogStatus)}
-              >
+              <select id="policy-status" value={status} onChange={(e) => setStatus(e.target.value as CatalogStatus)}>
                 <option value="INACTIVE">Ngừng áp dụng</option>
                 <option value="ACTIVE">Đang áp dụng</option>
               </select>
@@ -253,12 +189,7 @@ export function PolicyForm({
             </div>
             <div className="gm-form-field gm-form-wide">
               <label htmlFor="policy-note">Ghi chú</label>
-              <textarea
-                id="policy-note"
-                maxLength={500}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
+              <textarea id="policy-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
               {fieldError("note")}
             </div>
           </div>
@@ -271,46 +202,24 @@ export function PolicyForm({
         )}
         {error?.code === "VERSION_CONFLICT" && (
           <div className="gm-form-alert">
-            <p>
-              Bản nhập được giữ. Tải lại sẽ bỏ bản nhập để lấy phiên bản mới.
-            </p>
-            <button
-              type="button"
-              className="secondary"
-              disabled={pending}
-              onClick={() => void lookup(true)}
-            >
+            <p>Bản nhập được giữ. Tải lại sẽ bỏ bản nhập để lấy phiên bản mới.</p>
+            <button type="button" className="secondary" disabled={pending} onClick={() => void lookup(true)}>
               Bỏ bản nhập và tải lại chính sách
             </button>
           </div>
         )}
         {uncertain && (
           <div className="gm-form-alert">
-            <button
-              type="button"
-              className="secondary"
-              disabled={pending}
-              onClick={() => void lookup(false)}
-            >
+            <button type="button" className="secondary" disabled={pending} onClick={() => void lookup(false)}>
               Tra cứu cặp chính sách trước khi thử lại
             </button>
           </div>
         )}
         <div className="jk-dialog-actions">
-          <button
-            type="button"
-            className="secondary"
-            disabled={pending}
-            onClick={onClose}
-          >
+          <button type="button" className="secondary" disabled={pending} onClick={onClose}>
             Quay lại
           </button>
-          <button
-            type="submit"
-            disabled={
-              pending || uncertain || error?.code === "VERSION_CONFLICT"
-            }
-          >
+          <button type="submit" disabled={pending || uncertain || error?.code === "VERSION_CONFLICT"}>
             {pending ? "Đang xử lý…" : "Lưu chính sách"}
           </button>
         </div>

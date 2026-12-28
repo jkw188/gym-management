@@ -12,8 +12,7 @@ export const showDay = (day: string) => day.split("-").reverse().join("/");
 export function dateRangeError(fromDate: string, toDate: string): string {
   if (!fromDate || !toDate) return 'Hãy chọn đủ "Từ ngày" và "Đến ngày".';
   if (toDate < fromDate) return '"Đến ngày" phải bằng hoặc sau "Từ ngày".';
-  if (toDate > addDays(fromDate, MAX_DAYS - 1))
-    return `Chỉ xem được tối đa ${MAX_DAYS} ngày mỗi lần. Hãy chọn khoảng ngắn hơn.`;
+  if (toDate > addDays(fromDate, MAX_DAYS - 1)) return `Chỉ xem được tối đa ${MAX_DAYS} ngày mỗi lần. Hãy chọn khoảng ngắn hơn.`;
   return "";
 }
 

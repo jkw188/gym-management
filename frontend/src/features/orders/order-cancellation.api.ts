@@ -31,35 +31,19 @@ export interface LateReceiptResult {
   transactionStatus: "CANCELLED";
   notificationState: string;
 }
-export type CancelOperation =
-  "ORDER_CANCEL_OWN" | "ORDER_CANCEL_SUPPORT" | "RETAIL_LATE_RECEIPT";
-export type OrderCommand = {
-  key: string;
-  operation: CancelOperation;
-  body: { version: number; reason: string } | LateReceiptInput;
-};
+export type CancelOperation = "ORDER_CANCEL_OWN" | "ORDER_CANCEL_SUPPORT" | "RETAIL_LATE_RECEIPT";
+export type OrderCommand = { key: string; operation: CancelOperation; body: { version: number; reason: string } | LateReceiptInput };
 export const cancellationApi = {
   send(id: string, command: OrderCommand) {
     const own = command.operation === "ORDER_CANCEL_OWN",
-      suffix =
-        command.operation === "RETAIL_LATE_RECEIPT"
-          ? "late-receipts"
-          : "cancel";
-    return apiClient.request<CancelResult | LateReceiptResult>(
-      `${own ? "/me" : ""}/orders/${encodeURIComponent(id)}/${suffix}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": command.key,
-        },
-        body: JSON.stringify(command.body),
-      },
-    );
+      suffix = command.operation === "RETAIL_LATE_RECEIPT" ? "late-receipts" : "cancel";
+    return apiClient.request<CancelResult | LateReceiptResult>(`${own ? "/me" : ""}/orders/${encodeURIComponent(id)}/${suffix}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": command.key },
+      body: JSON.stringify(command.body),
+    });
   },
   lookup(command: OrderCommand) {
-    return apiClient.request<{
-      responseBody: CancelResult | LateReceiptResult;
-    }>(`/operations/${command.operation}/${encodeURIComponent(command.key)}`);
+    return apiClient.request<{ responseBody: CancelResult | LateReceiptResult }>(`/operations/${command.operation}/${encodeURIComponent(command.key)}`);
   },
 };

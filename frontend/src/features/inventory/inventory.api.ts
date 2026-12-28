@@ -57,45 +57,24 @@ export interface MovementPage extends StockPage<Movement> {
 }
 const params = (query: object) => {
   const result = new URLSearchParams();
-  for (const [key, value] of Object.entries(query))
-    if (value !== "" && value !== undefined) result.set(key, String(value));
+  for (const [key, value] of Object.entries(query)) if (value !== "" && value !== undefined) result.set(key, String(value));
   return result.toString();
 };
 export const inventoryApi = {
   list(query: InventoryQuery, signal?: AbortSignal) {
-    return apiClient.request<StockPage<InventoryBalance> & { asOf: string }>(
-      `/inventory?${params(query)}`,
-      { signal },
-    );
+    return apiClient.request<StockPage<InventoryBalance> & { asOf: string }>(`/inventory?${params(query)}`, { signal });
   },
   detail(id: string, signal?: AbortSignal) {
-    return apiClient.request<InventoryBalance>(
-      `/inventory/${encodeURIComponent(id)}`,
-      { signal },
-    );
+    return apiClient.request<InventoryBalance>(`/inventory/${encodeURIComponent(id)}`, { signal });
   },
   history(id: string, query: MovementQuery, signal?: AbortSignal) {
-    return apiClient.request<MovementPage>(
-      `/inventory/${encodeURIComponent(id)}/movements?${params(query)}`,
-      { signal },
-    );
+    return apiClient.request<MovementPage>(`/inventory/${encodeURIComponent(id)}/movements?${params(query)}`, { signal });
   },
   movement(id: string, signal?: AbortSignal) {
-    return apiClient.request<Movement>(
-      `/stock-movements/${encodeURIComponent(id)}`,
-      { signal },
-    );
+    return apiClient.request<Movement>(`/stock-movements/${encodeURIComponent(id)}`, { signal });
   },
 };
-export const inventoryNumber = (value: number | null) =>
-  value === null ? "—" : new Intl.NumberFormat("vi-VN").format(value);
+export const inventoryNumber = (value: number | null) => (value === null ? "—" : new Intl.NumberFormat("vi-VN").format(value));
 export const inventoryState = (value: InventoryBalance["inventoryState"]) =>
-  ({
-    VALID: "Hợp lệ",
-    MISSING: "Thiếu dữ liệu kho",
-    INCONSISTENT: "Số dư bất thường",
-  })[value];
-export const inventoryError = (failure: unknown) =>
-  failure instanceof Error
-    ? failure.message
-    : "Không thể tải dữ liệu kho. Vui lòng thử lại.";
+  ({ VALID: "Hợp lệ", MISSING: "Thiếu dữ liệu kho", INCONSISTENT: "Số dư bất thường" })[value];
+export const inventoryError = (failure: unknown) => (failure instanceof Error ? failure.message : "Không thể tải dữ liệu kho. Vui lòng thử lại.");

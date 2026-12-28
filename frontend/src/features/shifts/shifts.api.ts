@@ -47,10 +47,7 @@ export interface ShiftInput {
 
 export const shiftsApi = {
   list(query: ShiftListQuery) {
-    const params = new URLSearchParams({
-      fromDate: query.fromDate,
-      toDate: query.toDate,
-    });
+    const params = new URLSearchParams({ fromDate: query.fromDate, toDate: query.toDate });
     if (query.status) params.set("status", query.status);
     if (query.page) params.set("page", String(query.page));
     if (query.limit) params.set("limit", String(query.limit));
@@ -59,67 +56,36 @@ export const shiftsApi = {
   create(input: ShiftInput, idempotencyKey: string) {
     return apiClient.request<Shift>("/me/work-shifts", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": idempotencyKey,
-      },
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify(input),
     });
   },
   // PATCH gửi đủ dữ liệu ca kèm version đang xem; server từ chối 409 VERSION_CONFLICT nếu ca đã đổi.
-  update(
-    id: string,
-    input: ShiftInput & { version: number },
-    idempotencyKey: string,
-  ) {
-    return apiClient.request<Shift>(
-      `/me/work-shifts/${encodeURIComponent(id)}`,
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
-        },
-        body: JSON.stringify(input),
-      },
-    );
+  update(id: string, input: ShiftInput & { version: number }, idempotencyKey: string) {
+    return apiClient.request<Shift>(`/me/work-shifts/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(input),
+    });
   },
   // US-25: chi tiết một ca kèm bookedCount.
   get(id: string) {
-    return apiClient.request<ShiftDetail>(
-      `/me/work-shifts/${encodeURIComponent(id)}`,
-    );
+    return apiClient.request<ShiftDetail>(`/me/work-shifts/${encodeURIComponent(id)}`);
   },
   // US-25-TC01: công bố ca nháp với version đang xem.
   confirm(id: string, input: { version: number }, idempotencyKey: string) {
-    return apiClient.request<Shift>(
-      `/me/work-shifts/${encodeURIComponent(id)}/confirm`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
-        },
-        body: JSON.stringify(input),
-      },
-    );
+    return apiClient.request<Shift>(`/me/work-shifts/${encodeURIComponent(id)}/confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(input),
+    });
   },
   // US-25-TC04: hủy ca với version đang xem và lý do.
-  cancel(
-    id: string,
-    input: { version: number; reason: string },
-    idempotencyKey: string,
-  ) {
-    return apiClient.request<Shift>(
-      `/me/work-shifts/${encodeURIComponent(id)}/cancel`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
-        },
-        body: JSON.stringify(input),
-      },
-    );
+  cancel(id: string, input: { version: number; reason: string }, idempotencyKey: string) {
+    return apiClient.request<Shift>(`/me/work-shifts/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify(input),
+    });
   },
 };

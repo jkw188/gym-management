@@ -15,12 +15,6 @@ import { EmbeddingProvider, GeminiProvider, LlmProvider } from './model-provider
     { provide: EmbeddingProvider, useExisting: GeminiProvider },
     { provide: LlmProvider, useExisting: GeminiProvider },
   ],
-  exports: [
-    ChatbotConfig,
-    ChatbotLimits,
-    EmbeddingProvider,
-    LlmProvider,
-    MongooseModule,
-  ],
+  exports: [ChatbotConfig, ChatbotLimits, EmbeddingProvider, LlmProvider, MongooseModule],
 })
 export class ChatbotProviderModule {}

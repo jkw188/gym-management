@@ -30,20 +30,12 @@ export function MemberTrainerFilters({
     const controller = new AbortController();
     setTrainerError("");
     attendanceApi
-      .list(
-        { fromDate: "", toDate: "", trainerId: "", page: 1, limit: 1 },
-        controller.signal,
-      )
+      .list({ fromDate: "", toDate: "", trainerId: "", page: 1, limit: 1 }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setTrainers(result.trainers);
       })
       .catch((error) => {
-        if (!controller.signal.aborted)
-          setTrainerError(
-            error instanceof Error
-              ? error.message
-              : "Không tải được danh sách PT.",
-          );
+        if (!controller.signal.aborted) setTrainerError(error instanceof Error ? error.message : "Không tải được danh sách PT.");
       });
     return () => controller.abort();
   }, [opened, trainerRevision]);
@@ -59,19 +51,13 @@ export function MemberTrainerFilters({
         if (!controller.signal.aborted) setMembers(result.items);
       })
       .catch((error) => {
-        if (!controller.signal.aborted)
-          setMemberError(
-            error instanceof Error ? error.message : "Không tìm được hội viên.",
-          );
+        if (!controller.signal.aborted) setMemberError(error instanceof Error ? error.message : "Không tìm được hội viên.");
       });
     return () => controller.abort();
   }, [memberQuery]);
 
   return (
-    <details
-      open={opened}
-      onToggle={(event) => setOpened(event.currentTarget.open)}
-    >
+    <details open={opened} onToggle={(event) => setOpened(event.currentTarget.open)}>
       <summary>Lọc theo hội viên hoặc PT</summary>
       <label>
         Tìm hội viên theo mã, tên hoặc số điện thoại
@@ -88,11 +74,7 @@ export function MemberTrainerFilters({
           }}
         />
       </label>
-      <button
-        type="button"
-        disabled={!input.trim()}
-        onClick={() => setMemberQuery({ q: input.trim() })}
-      >
+      <button type="button" disabled={!input.trim()} onClick={() => setMemberQuery({ q: input.trim() })}>
         Tìm hội viên
       </button>
       {memberError ? (
@@ -108,20 +90,13 @@ export function MemberTrainerFilters({
           value={memberId}
           onChange={(event) => {
             const id = event.target.value;
-            setSelectedMember(
-              members?.find((member) => member.id === id) ??
-                (selectedMember?.id === id ? selectedMember : undefined),
-            );
+            setSelectedMember(members?.find((member) => member.id === id) ?? (selectedMember?.id === id ? selectedMember : undefined));
             onMember(id);
           }}
         >
           <option value="">Tất cả hội viên</option>
           {memberId && !members?.some((member) => member.id === memberId) && (
-            <option value={memberId}>
-              {selectedMember?.id === memberId
-                ? `${selectedMember.memberCode} · ${selectedMember.fullName}`
-                : memberId}
-            </option>
+            <option value={memberId}>{selectedMember?.id === memberId ? `${selectedMember.memberCode} · ${selectedMember.fullName}` : memberId}</option>
           )}
           {members?.map((member) => (
             <option key={member.id} value={member.id}>
@@ -132,15 +107,9 @@ export function MemberTrainerFilters({
       </label>
       <label>
         Huấn luyện viên
-        <select
-          value={trainerId}
-          onChange={(event) => onTrainer(event.target.value)}
-        >
+        <select value={trainerId} onChange={(event) => onTrainer(event.target.value)}>
           <option value="">Tất cả PT</option>
-          {trainerId &&
-            !trainers?.some((trainer) => trainer.id === trainerId) && (
-              <option value={trainerId}>{trainerId}</option>
-            )}
+          {trainerId && !trainers?.some((trainer) => trainer.id === trainerId) && <option value={trainerId}>{trainerId}</option>}
           {trainers?.map((trainer) => (
             <option key={trainer.id} value={trainer.id}>
               {trainer.displayName ?? trainer.id}
@@ -148,16 +117,11 @@ export function MemberTrainerFilters({
           ))}
         </select>
       </label>
-      {opened && !trainers && !trainerError && (
-        <p role="status">Đang tải danh sách PT…</p>
-      )}
+      {opened && !trainers && !trainerError && <p role="status">Đang tải danh sách PT…</p>}
       {trainerError && (
         <p role="alert">
           {trainerError}{" "}
-          <button
-            type="button"
-            onClick={() => setTrainerRevision((value) => value + 1)}
-          >
+          <button type="button" onClick={() => setTrainerRevision((value) => value + 1)}>
             Tải lại danh sách PT
           </button>
         </p>

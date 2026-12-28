@@ -18,12 +18,7 @@ export interface OrderSummary {
   updatedAt: string;
   // Tên hàng tóm tắt do server ghép từ snapshot lúc đặt, ví dụ "Găng tay tập gym ×1, Whey 1kg ×2".
   itemsSummary?: string;
-  permittedActions: {
-    prepare: boolean;
-    prepareBlockedReason: string | null;
-    fulfill: boolean;
-    fulfillBlockedReason: string | null;
-  };
+  permittedActions: { prepare: boolean; prepareBlockedReason: string | null; fulfill: boolean; fulfillBlockedReason: string | null };
 }
 export interface OrderDetail extends OrderSummary {
   cancelledAt?: string | null;
@@ -37,21 +32,8 @@ export interface OrderDetail extends OrderSummary {
   fulfilledAt: string | null;
   fulfilledBy: string | null;
   movementIds: string[];
-  items: {
-    id: string;
-    productId: string;
-    skuSnapshot: string;
-    nameSnapshot: string;
-    quantity: number;
-    unitPrice: string;
-    lineTotal: string;
-  }[];
-  invoice: {
-    id: string;
-    invoiceNo: string;
-    totalAmount: string;
-    issuedAt: string;
-  } | null;
+  items: { id: string; productId: string; skuSnapshot: string; nameSnapshot: string; quantity: number; unitPrice: string; lineTotal: string }[];
+  invoice: { id: string; invoiceNo: string; totalAmount: string; issuedAt: string } | null;
   refunds: { id: string; status: string; amount: string }[];
   // US-68 D28: cách trả của khoản thu đã áp dụng; null khi chưa thu.
   paymentMethod?: "CASH" | "TRANSFER" | "VNPAY" | null;
@@ -91,62 +73,35 @@ export interface FulfilledOrder {
 export const ordersApi = {
   list(query: OrderQuery, signal?: AbortSignal) {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query))
-      if (value !== "") params.set(key, String(value));
-    return apiClient.request<{
-      items: OrderSummary[];
-      total: number;
-      totalPages: number;
-      page: number;
-      limit: number;
-    }>(`/orders?${params}`, { signal });
+    for (const [key, value] of Object.entries(query)) if (value !== "") params.set(key, String(value));
+    return apiClient.request<{ items: OrderSummary[]; total: number; totalPages: number; page: number; limit: number }>(`/orders?${params}`, { signal });
   },
   detail(id: string, signal?: AbortSignal) {
-    return apiClient.request<OrderDetail>(`/orders/${encodeURIComponent(id)}`, {
-      signal,
-    });
+    return apiClient.request<OrderDetail>(`/orders/${encodeURIComponent(id)}`, { signal });
   },
   prepare(id: string, version: number, key: string) {
-    return apiClient.request<PreparedOrder>(
-      `/orders/${encodeURIComponent(id)}/prepare`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ version }),
-      },
-    );
+    return apiClient.request<PreparedOrder>(`/orders/${encodeURIComponent(id)}/prepare`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({ version }),
+    });
   },
   lookup(key: string) {
-    return apiClient.request<{
-      status: "COMMITTED";
-      responseBody: PreparedOrder;
-    }>(`/operations/ORDER_PREPARE/${encodeURIComponent(key)}`);
+    return apiClient.request<{ status: "COMMITTED"; responseBody: PreparedOrder }>(`/operations/ORDER_PREPARE/${encodeURIComponent(key)}`);
   },
-  fulfill(
-    id: string,
-    version: number,
-    key: string,
-    channel: "WEBSITE" | "POS" = "WEBSITE",
-  ) {
-    return apiClient.request<FulfilledOrder>(
-      `${channel === "POS" ? "/pos" : ""}/orders/${encodeURIComponent(id)}/fulfill`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ version }),
-      },
-    );
+  fulfill(id: string, version: number, key: string, channel: "WEBSITE" | "POS" = "WEBSITE") {
+    return apiClient.request<FulfilledOrder>(`${channel === "POS" ? "/pos" : ""}/orders/${encodeURIComponent(id)}/fulfill`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+      body: JSON.stringify({ version }),
+    });
   },
   lookupFulfillment(key: string, channel: "WEBSITE" | "POS" = "WEBSITE") {
-    return apiClient.request<{
-      status: "COMMITTED";
-      responseBody: FulfilledOrder;
-    }>(`/operations/ORDER_FULFILL_${channel}/${encodeURIComponent(key)}`);
+    return apiClient.request<{ status: "COMMITTED"; responseBody: FulfilledOrder }>(`/operations/ORDER_FULFILL_${channel}/${encodeURIComponent(key)}`);
   },
 };
 // Màn hình hiện mã "ORD-<id>" còn API trả hàng/hoàn tiền nhận id: bỏ "ORD-" và khoảng trắng để dán mã nào cũng được.
-export const orderIdFromCode = (value: string) =>
-  value.trim().replace(/^ORD-/i, "");
+export const orderIdFromCode = (value: string) => value.trim().replace(/^ORD-/i, "");
 // Hiện thời gian theo giờ Việt Nam.
 export const orderDate = (value: string) =>
   new Intl.DateTimeFormat("vi-VN", {
@@ -157,22 +112,8 @@ export const orderDate = (value: string) =>
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
-export const orderMoney = (value: string) =>
-  `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} ₫`;
-export const orderStatus = {
-  PENDING: "Chờ chuẩn bị",
-  CONFIRMED: "Đã chuẩn bị",
-  COMPLETED: "Đã bàn giao",
-  CANCELLED: "Đã hủy",
-};
+export const orderMoney = (value: string) => `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} ₫`;
+export const orderStatus = { PENDING: "Chờ chuẩn bị", CONFIRMED: "Đã chuẩn bị", COMPLETED: "Đã bàn giao", CANCELLED: "Đã hủy" };
 // US-68 D28: nhãn cách trả hiển thị cho nhân viên.
-export const paymentMethodLabel = {
-  CASH: "Tiền mặt",
-  TRANSFER: "Chuyển khoản",
-  VNPAY: "VNPay",
-};
-export const transactionStatus = {
-  PENDING: "Chưa xác nhận thanh toán",
-  SETTLED: "Đã thanh toán",
-  CANCELLED: "Giao dịch đã hủy",
-};
+export const paymentMethodLabel = { CASH: "Tiền mặt", TRANSFER: "Chuyển khoản", VNPAY: "VNPay" };
+export const transactionStatus = { PENDING: "Chưa xác nhận thanh toán", SETTLED: "Đã thanh toán", CANCELLED: "Giao dịch đã hủy" };

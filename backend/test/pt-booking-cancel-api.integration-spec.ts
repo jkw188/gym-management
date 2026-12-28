@@ -33,26 +33,8 @@ const databaseName = "gym_management_test_us29_api";
 const password = "MậtKhẩuUS-29-789";
 const REASON = "Bận việc gia đình đột xuất";
 const MINUTE = 60 * 1000;
-const CANCEL_FIELDS = [
-  "cancelledAt",
-  "id",
-  "notificationState",
-  "status",
-  "version",
-];
-const SUPPORT_FIELDS = [
-  "endAt",
-  "id",
-  "location",
-  "memberCode",
-  "memberId",
-  "memberName",
-  "startAt",
-  "status",
-  "trainerId",
-  "trainerName",
-  "version",
-];
+const CANCEL_FIELDS = ["cancelledAt", "id", "notificationState", "status", "version"];
+const SUPPORT_FIELDS = ["endAt", "id", "location", "memberCode", "memberId", "memberName", "startAt", "status", "trainerId", "trainerName", "version"];
 
 type Role = "MEMBER" | "TRAINER" | "STAFF" | "ADMIN";
 type Auth = { accessToken: string };
@@ -67,12 +49,7 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
       // enableTestCommands=1 để dùng failpoint failCommand giả lập lỗi insert trước commit (TC12).
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -91,38 +68,25 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(async () => {
-    await db()
-      .admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     jest.restoreAllMocks();
   });
 
@@ -136,15 +100,10 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
   const http = () => request(app.getHttpServer());
 
   // ---------- Thời gian ----------
-  const minutesAhead = (minutes: number) =>
-    new Date(Math.ceil((Date.now() + minutes * MINUTE) / MINUTE) * MINUTE);
-  const minutesAgo = (minutes: number) =>
-    new Date(Math.floor((Date.now() - minutes * MINUTE) / MINUTE) * MINUTE);
+  const minutesAhead = (minutes: number) => new Date(Math.ceil((Date.now() + minutes * MINUTE) / MINUTE) * MINUTE);
+  const minutesAgo = (minutes: number) => new Date(Math.floor((Date.now() - minutes * MINUTE) / MINUTE) * MINUTE);
   const VN_OFFSET_MS = 7 * 60 * MINUTE;
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * MINUTE)
-      .toISOString()
-      .slice(0, 10);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * MINUTE).toISOString().slice(0, 10);
   const at = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+07:00`);
 
   // ---------- Tài khoản và dữ liệu mẫu (khuôn US-28) ----------
@@ -155,20 +114,11 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0915900${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: String(created.id), phone };
   }
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
   async function user(roleCode: Role, fullName: string) {
@@ -274,25 +224,11 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
         policy_snapshot: "Giá niêm yết",
         created_at: now,
       });
-    await db()
-      .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: 2,
-      });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 2 });
     return membershipId;
   }
 
-  async function insertBooking(
-    memberId: ObjectId,
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    start: Date,
-    extra: Record<string, unknown> = {},
-  ) {
+  async function insertBooking(memberId: ObjectId, membershipId: ObjectId, trainerId: ObjectId, start: Date, extra: Record<string, unknown> = {}) {
     const id = new ObjectId();
     await db()
       .collection("pt_bookings")
@@ -321,22 +257,12 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     const me = await linkedMember();
     const membershipId = await insertPlan(me.memberId);
     const pt = await trainer();
-    const bookingId = await insertBooking(
-      me.memberId,
-      membershipId,
-      pt.trainerId,
-      start,
-    );
+    const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, start);
     return { me, membershipId, pt, bookingId };
   }
 
   // ---------- Gọi API ----------
-  function post(
-    path: string,
-    auth: Auth | undefined,
-    body: Record<string, unknown>,
-    key: string | null = randomUUID(),
-  ) {
+  function post(path: string, auth: Auth | undefined, body: Record<string, unknown>, key: string | null = randomUUID()) {
     let call = http().post(path).set("Origin", origin);
     if (auth) call = call.set("Authorization", `Bearer ${auth.accessToken}`);
     if (key !== null) call = call.set("Idempotency-Key", key);
@@ -354,22 +280,10 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     body: Record<string, unknown> = { version: 0, reason: REASON },
     key?: string | null,
   ) => post(`/api/pt-bookings/${String(bookingId)}/cancel`, auth, body, key);
-  const get = (
-    path: string,
-    auth: Auth,
-    query: Record<string, string | number> = {},
-  ) =>
-    http()
-      .get(path)
-      .query(query)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${auth.accessToken}`);
+  const get = (path: string, auth: Auth, query: Record<string, string | number> = {}) =>
+    http().get(path).query(query).set("Origin", origin).set("Authorization", `Bearer ${auth.accessToken}`);
 
-  function expectError(
-    response: request.Response,
-    status: number,
-    code?: string,
-  ) {
+  function expectError(response: request.Response, status: number, code?: string) {
     expect(response.status).toBe(status);
     expect(typeof response.body.error?.code).toBe("string");
     expect(typeof response.body.error?.message).toBe("string");
@@ -377,17 +291,11 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     if (code) expect(response.body.error.code).toBe(code);
   }
 
-  const bookingDoc = (id: ObjectId) =>
-    db().collection("pt_bookings").findOne({ _id: id });
-  const count = (collection: string, filter: Record<string, unknown> = {}) =>
-    db().collection(collection).countDocuments(filter);
+  const bookingDoc = (id: ObjectId) => db().collection("pt_bookings").findOne({ _id: id });
+  const count = (collection: string, filter: Record<string, unknown> = {}) => db().collection(collection).countDocuments(filter);
   async function quotaOf(auth: Auth, membershipId: ObjectId) {
-    const response = await get(
-      `/api/me/memberships/${membershipId.toHexString()}`,
-      auth,
-    ).expect(200);
-    const { sessionsUsed, sessionsReserved, sessionsAvailable } =
-      response.body as Record<string, number>;
+    const response = await get(`/api/me/memberships/${membershipId.toHexString()}`, auth).expect(200);
+    const { sessionsUsed, sessionsReserved, sessionsAvailable } = response.body as Record<string, number>;
     return { sessionsUsed, sessionsReserved, sessionsAvailable };
   }
 
@@ -397,19 +305,12 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       .command({
         configureFailPoint: "failCommand",
         mode: "alwaysOn",
-        data: {
-          failCommands: ["insert"],
-          namespace: `${databaseName}.${collection}`,
-          errorCode: 1,
-          errmsg: "Giả lập DB lỗi US-29-TC12 bước 3",
-        },
+        data: { failCommands: ["insert"], namespace: `${databaseName}.${collection}`, errorCode: 1, errmsg: "Giả lập DB lỗi US-29-TC12 bước 3" },
       });
     try {
       await work();
     } finally {
-      await db()
-        .admin()
-        .command({ configureFailPoint: "failCommand", mode: "off" });
+      await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     }
   }
 
@@ -425,12 +326,7 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
 
       expect(response.status).toBe(200);
       expect(Object.keys(response.body).sort()).toEqual(CANCEL_FIELDS);
-      expect(response.body).toMatchObject({
-        id: bookingId.toHexString(),
-        status: "CANCELLED",
-        version: 1,
-        notificationState: "STORED",
-      });
+      expect(response.body).toMatchObject({ id: bookingId.toHexString(), status: "CANCELLED", version: 1, notificationState: "STORED" });
       expect(response.body.cancelledAt).toMatch(/(Z|[+-]\d{2}:\d{2})$/);
     });
 
@@ -443,15 +339,8 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const after = await quotaOf(me, membershipId);
       expect(after.sessionsReserved).toBe(before.sessionsReserved - 1);
       expect(after.sessionsUsed).toBe(before.sessionsUsed);
-      const detail = await get(
-        `/api/me/pt-bookings/${bookingId.toHexString()}`,
-        me,
-      ).expect(200);
-      expect(detail.body).toMatchObject({
-        status: "CANCELLED",
-        version: 1,
-        cancelAllowed: false,
-      });
+      const detail = await get(`/api/me/pt-bookings/${bookingId.toHexString()}`, me).expect(200);
+      expect(detail.body).toMatchObject({ status: "CANCELLED", version: 1, cancelAllowed: false });
     });
 
     it("US-29-TC01: chưa đăng nhập → 401, booking giữ nguyên", async () => {
@@ -464,15 +353,9 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
 
   describe("US-29-TC02: còn dưới 2 giờ, đã qua giờ hoặc sửa clock client → 409, server clock quyết định", () => {
     it("US-29-TC02: còn 1 giờ 59 phút 59 giây → 409 CANCELLATION_WINDOW_CLOSED đúng khuôn lỗi", async () => {
-      const { me, bookingId } = await ready(
-        new Date(Date.now() + 119 * MINUTE + 59 * 1000),
-      );
+      const { me, bookingId } = await ready(new Date(Date.now() + 119 * MINUTE + 59 * 1000));
 
-      expectError(
-        await cancelOwn(me, bookingId),
-        409,
-        "CANCELLATION_WINDOW_CLOSED",
-      );
+      expectError(await cancelOwn(me, bookingId), 409, "CANCELLATION_WINDOW_CLOSED");
       expect((await bookingDoc(bookingId))?.status).toBe("BOOKED");
     });
 
@@ -496,11 +379,7 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
         const { me, bookingId } = await ready(minutesAhead(30));
 
         expectError(
-          await cancelOwn(me, bookingId, {
-            version: 0,
-            reason: REASON,
-            [field]: new Date(Date.now() - 24 * 60 * MINUTE).toISOString(),
-          }),
+          await cancelOwn(me, bookingId, { version: 0, reason: REASON, [field]: new Date(Date.now() - 24 * 60 * MINUTE).toISOString() }),
           400,
           "VALIDATION_ERROR",
         );
@@ -542,36 +421,16 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     it("US-29-TC03: PT gọi GET /api/pt-bookings và GET /api/pt-bookings/:id → 403, không thấy dữ liệu hỗ trợ", async () => {
       const { pt, bookingId } = await ready();
 
-      expectError(
-        await get("/api/pt-bookings", pt, {
-          fromDate: vnDay(0),
-          toDate: vnDay(1),
-        }),
-        403,
-      );
-      expectError(
-        await get(`/api/pt-bookings/${bookingId.toHexString()}`, pt),
-        403,
-      );
+      expectError(await get("/api/pt-bookings", pt, { fromDate: vnDay(0), toDate: vnDay(1) }), 403);
+      expectError(await get(`/api/pt-bookings/${bookingId.toHexString()}`, pt), 403);
     });
 
     it("US-29-TC03: quyền cố định: ptBookings.cancelOwn chỉ MEMBER; readSupport và cancelSupport chỉ STAFF, ADMIN", () => {
-      const policy = ACCESS_POLICY as unknown as Record<
-        string,
-        { roles: string[] }
-      >;
+      const policy = ACCESS_POLICY as unknown as Record<string, { roles: string[] }>;
 
-      expect([...policy["ptBookings.cancelOwn"].roles].sort()).toEqual([
-        "MEMBER",
-      ]);
-      expect([...policy["ptBookings.readSupport"].roles].sort()).toEqual([
-        "ADMIN",
-        "STAFF",
-      ]);
-      expect([...policy["ptBookings.cancelSupport"].roles].sort()).toEqual([
-        "ADMIN",
-        "STAFF",
-      ]);
+      expect([...policy["ptBookings.cancelOwn"].roles].sort()).toEqual(["MEMBER"]);
+      expect([...policy["ptBookings.readSupport"].roles].sort()).toEqual(["ADMIN", "STAFF"]);
+      expect([...policy["ptBookings.cancelSupport"].roles].sort()).toEqual(["ADMIN", "STAFF"]);
     });
   });
 
@@ -581,26 +440,13 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const newMembershipId = await insertPlan(me.memberId);
       await db()
         .collection("pt_bookings")
-        .updateOne(
-          { _id: bookingId },
-          { $set: { membership_id: newMembershipId, version: 1 } },
-        );
+        .updateOne({ _id: bookingId }, { $set: { membership_id: newMembershipId, version: 1 } });
 
-      expectError(
-        await cancelOwn(me, bookingId, { version: 0, reason: REASON }),
-        409,
-        "VERSION_CONFLICT",
-      );
+      expectError(await cancelOwn(me, bookingId, { version: 0, reason: REASON }), 409, "VERSION_CONFLICT");
 
-      const reloaded = await get(
-        `/api/me/pt-bookings/${bookingId.toHexString()}`,
-        me,
-      ).expect(200);
+      const reloaded = await get(`/api/me/pt-bookings/${bookingId.toHexString()}`, me).expect(200);
       expect(reloaded.body.version).toBe(1);
-      const response = await cancelOwn(me, bookingId, {
-        version: reloaded.body.version,
-        reason: REASON,
-      });
+      const response = await cancelOwn(me, bookingId, { version: reloaded.body.version, reason: REASON });
       expect(response.status).toBe(200);
       expect(response.body.version).toBe(2);
     });
@@ -615,17 +461,12 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const { bookingId } = await ready(minutesAhead(30));
       const staff = await user("STAFF", "Nhân viên Quầy");
 
-      const response = await cancelSupport(staff, bookingId, {
-        version: 0,
-        reason: `  ${REASON}  `,
-      });
+      const response = await cancelSupport(staff, bookingId, { version: 0, reason: `  ${REASON}  ` });
 
       expect(response.status).toBe(200);
       expect(Object.keys(response.body).sort()).toEqual(CANCEL_FIELDS);
       expect(response.body).toMatchObject({ status: "CANCELLED", version: 1 });
-      const event = await db()
-        .collection("booking_events")
-        .findOne({ booking_id: bookingId });
+      const event = await db().collection("booking_events").findOne({ booking_id: bookingId });
       expect(event).toMatchObject({ actor_role: "STAFF", reason: REASON });
     });
 
@@ -635,13 +476,7 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
 
       await cancelSupport(admin, bookingId).expect(200);
 
-      expect(
-        (
-          await db()
-            .collection("booking_events")
-            .findOne({ booking_id: bookingId })
-        )?.actor_role,
-      ).toBe("ADMIN");
+      expect((await db().collection("booking_events").findOne({ booking_id: bookingId }))?.actor_role).toBe("ADMIN");
     });
 
     it("US-29-TC05: GET /api/pt-bookings/:id → chi tiết đúng field, có version hiện tại, memberId, mã/tên Member và tên PT; không lộ mật khẩu, request_key, tiền", async () => {
@@ -651,10 +486,7 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
         .updateOne({ _id: bookingId }, { $set: { version: 4 } });
       const staff = await user("STAFF", "Nhân viên Quầy");
 
-      const response = await get(
-        `/api/pt-bookings/${bookingId.toHexString()}`,
-        staff,
-      ).expect(200);
+      const response = await get(`/api/pt-bookings/${bookingId.toHexString()}`, staff).expect(200);
 
       expect(Object.keys(response.body).sort()).toEqual(SUPPORT_FIELDS);
       expect(response.body).toMatchObject({
@@ -668,96 +500,48 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
         version: 4,
         location: "Phòng PT 1",
       });
-      expect(JSON.stringify(response.body)).not.toMatch(
-        /password|request_?key|requestKey|3000000|amount/i,
-      );
+      expect(JSON.stringify(response.body)).not.toMatch(/password|request_?key|requestKey|3000000|amount/i);
     });
 
     it("US-29-TC05: GET /api/pt-bookings/:id không tồn tại → 404 NOT_FOUND", async () => {
       const staff = await user("STAFF", "Nhân viên Quầy");
 
-      expectError(
-        await get(`/api/pt-bookings/${new ObjectId().toHexString()}`, staff),
-        404,
-        "NOT_FOUND",
-      );
+      expectError(await get(`/api/pt-bookings/${new ObjectId().toHexString()}`, staff), 404, "NOT_FOUND");
     });
 
     it("US-29-TC05: GET /api/pt-bookings lọc theo ngày + memberId + status → chỉ buổi khớp, sắp startAt rồi id, đúng field, mặc định page 1 limit 20", async () => {
       const day = vnDay(10);
       const { me, membershipId, pt } = await ready(at(day, "10:00"));
-      const early = await insertBooking(
-        me.memberId,
-        membershipId,
-        pt.trainerId,
-        at(day, "08:00"),
-      );
-      await insertBooking(
-        me.memberId,
-        membershipId,
-        pt.trainerId,
-        at(day, "12:00"),
-        { status: "CANCELLED" },
-      );
+      const early = await insertBooking(me.memberId, membershipId, pt.trainerId, at(day, "08:00"));
+      await insertBooking(me.memberId, membershipId, pt.trainerId, at(day, "12:00"), { status: "CANCELLED" });
       const other = await linkedMember("Hội viên Khác");
-      await insertBooking(
-        other.memberId,
-        await insertPlan(other.memberId),
-        pt.trainerId,
-        at(day, "09:00"),
-      );
+      await insertBooking(other.memberId, await insertPlan(other.memberId), pt.trainerId, at(day, "09:00"));
       const staff = await user("STAFF", "Nhân viên Quầy");
 
-      const response = await get("/api/pt-bookings", staff, {
-        fromDate: day,
-        toDate: day,
-        memberId: me.memberId.toHexString(),
-        status: "BOOKED",
-      }).expect(200);
+      const response = await get("/api/pt-bookings", staff, { fromDate: day, toDate: day, memberId: me.memberId.toHexString(), status: "BOOKED" }).expect(200);
 
       expect(response.body).toMatchObject({ page: 1, limit: 20, total: 2 });
       const items = response.body.items as Record<string, unknown>[];
-      expect(
-        items
-          .map((item) => item.startAt)
-          .map((value) => new Date(String(value)).toISOString()),
-      ).toEqual([
+      expect(items.map((item) => item.startAt).map((value) => new Date(String(value)).toISOString())).toEqual([
         at(day, "08:00").toISOString(),
         at(day, "10:00").toISOString(),
       ]);
       expect(items[0].id).toBe(early.toHexString());
       expect(Object.keys(items[0]).sort()).toEqual(SUPPORT_FIELDS);
-      expect(items[0]).toMatchObject({
-        memberCode: me.memberCode,
-        memberName: "Hội viên US29 B3",
-        trainerName: "PT Lê Văn Cường",
-      });
-      expect(JSON.stringify(response.body)).not.toMatch(
-        /password|request_?key|requestKey|3000000|amount/i,
-      );
+      expect(items[0]).toMatchObject({ memberCode: me.memberCode, memberName: "Hội viên US29 B3", trainerName: "PT Lê Văn Cường" });
+      expect(JSON.stringify(response.body)).not.toMatch(/password|request_?key|requestKey|3000000|amount/i);
     });
 
     it("US-29-TC05: GET /api/pt-bookings lọc theo trainerId → chỉ buổi của PT đó", async () => {
       const day = vnDay(10);
       const { me, membershipId } = await ready(at(day, "10:00"));
       const otherPt = await trainer("PT Phạm Thị Dung");
-      const theirs = await insertBooking(
-        me.memberId,
-        membershipId,
-        otherPt.trainerId,
-        at(day, "14:00"),
-      );
+      const theirs = await insertBooking(me.memberId, membershipId, otherPt.trainerId, at(day, "14:00"));
       const staff = await user("STAFF", "Nhân viên Quầy");
 
-      const response = await get("/api/pt-bookings", staff, {
-        fromDate: day,
-        toDate: day,
-        trainerId: otherPt.trainerId.toHexString(),
-      }).expect(200);
+      const response = await get("/api/pt-bookings", staff, { fromDate: day, toDate: day, trainerId: otherPt.trainerId.toHexString() }).expect(200);
 
-      expect(
-        (response.body.items as { id: string }[]).map((item) => item.id),
-      ).toEqual([theirs.toHexString()]);
+      expect((response.body.items as { id: string }[]).map((item) => item.id)).toEqual([theirs.toHexString()]);
     });
 
     it.each([
@@ -765,22 +549,11 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       ["khoảng ngày 32 ngày", { toDate: vnDay(31) }],
       ["fromDate sau toDate", { fromDate: vnDay(2), toDate: vnDay(1) }],
       ["ngày sai định dạng", { fromDate: "2026/11/20" }],
-    ])(
-      "US-29-TC05: GET /api/pt-bookings %s → 400 VALIDATION_ERROR",
-      async (_name, override) => {
-        const staff = await user("STAFF", "Nhân viên Quầy");
+    ])("US-29-TC05: GET /api/pt-bookings %s → 400 VALIDATION_ERROR", async (_name, override) => {
+      const staff = await user("STAFF", "Nhân viên Quầy");
 
-        expectError(
-          await get("/api/pt-bookings", staff, {
-            fromDate: vnDay(0),
-            toDate: vnDay(0),
-            ...override,
-          }),
-          400,
-          "VALIDATION_ERROR",
-        );
-      },
-    );
+      expectError(await get("/api/pt-bookings", staff, { fromDate: vnDay(0), toDate: vnDay(0), ...override }), 400, "VALIDATION_ERROR");
+    });
   });
 
   describe("US-29-TC06: support lý do sai hoặc thiếu quyền → 400/403, không vượt policy", () => {
@@ -793,29 +566,15 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       ["thiếu version", { reason: REASON }],
       ["version không phải số nguyên", { version: "0", reason: REASON }],
       ["version âm", { version: -1, reason: REASON }],
-      [
-        "field ngoài allowlist (status)",
-        { version: 0, reason: REASON, status: "COMPLETED" },
-      ],
-    ])(
-      "US-29-TC06: %s → 400 VALIDATION_ERROR, booking giữ nguyên",
-      async (_name, body) => {
-        const { bookingId } = await ready(minutesAhead(30));
-        const staff = await user("STAFF", "Nhân viên Quầy");
-        const before = await bookingDoc(bookingId);
+      ["field ngoài allowlist (status)", { version: 0, reason: REASON, status: "COMPLETED" }],
+    ])("US-29-TC06: %s → 400 VALIDATION_ERROR, booking giữ nguyên", async (_name, body) => {
+      const { bookingId } = await ready(minutesAhead(30));
+      const staff = await user("STAFF", "Nhân viên Quầy");
+      const before = await bookingDoc(bookingId);
 
-        expectError(
-          await cancelSupport(
-            staff,
-            bookingId,
-            body as Record<string, unknown>,
-          ),
-          400,
-          "VALIDATION_ERROR",
-        );
-        expect(await bookingDoc(bookingId)).toEqual(before);
-      },
-    );
+      expectError(await cancelSupport(staff, bookingId, body as Record<string, unknown>), 400, "VALIDATION_ERROR");
+      expect(await bookingDoc(bookingId)).toEqual(before);
+    });
 
     it.each([
       ["thiếu Idempotency-Key", null],
@@ -824,12 +583,7 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const { bookingId } = await ready(minutesAhead(30));
       const staff = await user("STAFF", "Nhân viên Quầy");
 
-      const response = await cancelSupport(
-        staff,
-        bookingId,
-        { version: 0, reason: REASON },
-        key,
-      );
+      const response = await cancelSupport(staff, bookingId, { version: 0, reason: REASON }, key);
 
       expectError(response, 400);
       expect((await bookingDoc(bookingId))?.status).toBe("BOOKED");
@@ -839,17 +593,8 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const { me, bookingId } = await ready(minutesAhead(30));
 
       expectError(await cancelSupport(me, bookingId), 403);
-      expectError(
-        await get("/api/pt-bookings", me, {
-          fromDate: vnDay(0),
-          toDate: vnDay(1),
-        }),
-        403,
-      );
-      expectError(
-        await get(`/api/pt-bookings/${bookingId.toHexString()}`, me),
-        403,
-      );
+      expectError(await get("/api/pt-bookings", me, { fromDate: vnDay(0), toDate: vnDay(1) }), 403);
+      expectError(await get(`/api/pt-bookings/${bookingId.toHexString()}`, me), 403);
       expect((await bookingDoc(bookingId))?.status).toBe("BOOKED");
     });
 
@@ -863,15 +608,8 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     it("US-29-TC06: reason hợp lệ với Member own (10 ký tự sau trim) → 200; 9 ký tự → 400", async () => {
       const { me, bookingId } = await ready();
 
-      expectError(
-        await cancelOwn(me, bookingId, { version: 0, reason: "123456789" }),
-        400,
-        "VALIDATION_ERROR",
-      );
-      await cancelOwn(me, bookingId, {
-        version: 0,
-        reason: "  1234567890  ",
-      }).expect(200);
+      expectError(await cancelOwn(me, bookingId, { version: 0, reason: "123456789" }), 400, "VALIDATION_ERROR");
+      await cancelOwn(me, bookingId, { version: 0, reason: "  1234567890  " }).expect(200);
     });
   });
 
@@ -880,41 +618,21 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const { me, bookingId } = await ready();
       await cancelOwn(me, bookingId).expect(200);
 
-      expectError(
-        await cancelOwn(me, bookingId, { version: 1, reason: REASON }),
-        409,
-        "INVALID_BOOKING_STATE",
-      );
+      expectError(await cancelOwn(me, bookingId, { version: 1, reason: REASON }), 409, "INVALID_BOOKING_STATE");
       expect(await count("booking_events", { booking_id: bookingId })).toBe(1);
-      expect(
-        await count("notifications", {
-          event_key: `BOOKING_CANCELLED:${bookingId.toHexString()}`,
-        }),
-      ).toBe(1);
+      expect(await count("notifications", { event_key: `BOOKING_CANCELLED:${bookingId.toHexString()}` })).toBe(1);
     });
 
     it("US-29-TC07: booking COMPLETED, Staff hủy hỗ trợ → 409 INVALID_BOOKING_STATE, used và booking giữ nguyên", async () => {
       const { me, membershipId, pt } = await ready();
-      const bookingId = await insertBooking(
-        me.memberId,
-        membershipId,
-        pt.trainerId,
-        minutesAgo(24 * 60),
-        { status: "COMPLETED", version: 2 },
-      );
+      const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, minutesAgo(24 * 60), { status: "COMPLETED", version: 2 });
       const staff = await user("STAFF", "Nhân viên Quầy");
       const before = await bookingDoc(bookingId);
       const quotaBefore = await quotaOf(me, membershipId);
 
-      expectError(
-        await cancelSupport(staff, bookingId, { version: 2, reason: REASON }),
-        409,
-        "INVALID_BOOKING_STATE",
-      );
+      expectError(await cancelSupport(staff, bookingId, { version: 2, reason: REASON }), 409, "INVALID_BOOKING_STATE");
       expect(await bookingDoc(bookingId)).toEqual(before);
-      expect((await quotaOf(me, membershipId)).sessionsUsed).toBe(
-        quotaBefore.sessionsUsed,
-      );
+      expect((await quotaOf(me, membershipId)).sessionsUsed).toBe(quotaBefore.sessionsUsed);
     });
   });
 
@@ -923,14 +641,7 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const { me, pt, bookingId } = await ready(minutesAhead(30));
       await db()
         .collection("accounts")
-        .updateMany(
-          {
-            _id: {
-              $in: [new ObjectId(me.accountId), new ObjectId(pt.accountId)],
-            },
-          },
-          { $set: { status: "LOCKED" } },
-        );
+        .updateMany({ _id: { $in: [new ObjectId(me.accountId), new ObjectId(pt.accountId)] } }, { $set: { status: "LOCKED" } });
       await db()
         .collection("trainers")
         .updateOne({ _id: pt.trainerId }, { $set: { status: "INACTIVE" } });
@@ -950,33 +661,15 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     it("US-29-TC09: gửi lại cùng key + cùng payload sau commit → 200 cùng body gốc; vẫn một event, một thông báo, một operation_requests", async () => {
       const { me, bookingId } = await ready();
       const key = randomUUID();
-      const first = await cancelOwn(
-        me,
-        bookingId,
-        { version: 0, reason: REASON },
-        key,
-      ).expect(200);
+      const first = await cancelOwn(me, bookingId, { version: 0, reason: REASON }, key).expect(200);
 
-      const replay = await cancelOwn(
-        me,
-        bookingId,
-        { version: 0, reason: REASON },
-        key,
-      );
+      const replay = await cancelOwn(me, bookingId, { version: 0, reason: REASON }, key);
 
       expect(replay.status).toBe(200);
       expect(replay.body).toEqual(first.body);
       expect(await count("booking_events", { booking_id: bookingId })).toBe(1);
-      expect(
-        await count("notifications", {
-          event_key: `BOOKING_CANCELLED:${bookingId.toHexString()}`,
-        }),
-      ).toBe(1);
-      expect(
-        await count("operation_requests", {
-          operation: "PT_BOOKING_CANCEL_OWN",
-        }),
-      ).toBe(1);
+      expect(await count("notifications", { event_key: `BOOKING_CANCELLED:${bookingId.toHexString()}` })).toBe(1);
+      expect(await count("operation_requests", { operation: "PT_BOOKING_CANCEL_OWN" })).toBe(1);
     });
 
     it("US-29-TC09: cùng key gửi cùng lúc hai lần → cả hai 200 cùng body, đúng một lần chuyển trạng thái và một event", async () => {
@@ -998,23 +691,9 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     it("US-29-TC09: cùng key nhưng đổi lý do → 409 IDEMPOTENCY_CONFLICT, không thêm event", async () => {
       const { me, bookingId } = await ready();
       const key = randomUUID();
-      await cancelOwn(
-        me,
-        bookingId,
-        { version: 0, reason: REASON },
-        key,
-      ).expect(200);
+      await cancelOwn(me, bookingId, { version: 0, reason: REASON }, key).expect(200);
 
-      expectError(
-        await cancelOwn(
-          me,
-          bookingId,
-          { version: 0, reason: "Một lý do hoàn toàn khác" },
-          key,
-        ),
-        409,
-        "IDEMPOTENCY_CONFLICT",
-      );
+      expectError(await cancelOwn(me, bookingId, { version: 0, reason: "Một lý do hoàn toàn khác" }, key), 409, "IDEMPOTENCY_CONFLICT");
       expect(await count("booking_events", { booking_id: bookingId })).toBe(1);
     });
 
@@ -1022,18 +701,11 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const { me, bookingId } = await ready();
       const staff = await user("STAFF", "Nhân viên Quầy");
 
-      const responses = await Promise.all([
-        cancelOwn(me, bookingId),
-        cancelSupport(staff, bookingId),
-      ]);
+      const responses = await Promise.all([cancelOwn(me, bookingId), cancelSupport(staff, bookingId)]);
 
-      expect(responses.map((response) => response.status).sort()).toEqual([
-        200, 409,
-      ]);
+      expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
       const loser = responses.find((response) => response.status === 409)!;
-      expect(["VERSION_CONFLICT", "INVALID_BOOKING_STATE"]).toContain(
-        loser.body.error.code,
-      );
+      expect(["VERSION_CONFLICT", "INVALID_BOOKING_STATE"]).toContain(loser.body.error.code);
       expect(await count("booking_events", { booking_id: bookingId })).toBe(1);
     });
   });
@@ -1051,9 +723,7 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
         });
 
         expectError(response, 503);
-        expect(JSON.stringify(response.body)).not.toMatch(
-          /Giả lập DB lỗi|MongoServerError/,
-        );
+        expect(JSON.stringify(response.body)).not.toMatch(/Giả lập DB lỗi|MongoServerError/);
         expect(await bookingDoc(bookingId)).toEqual(before);
         expect(await count("booking_events")).toBe(0);
         expect(await count("operation_requests")).toBe(0);
@@ -1063,24 +733,11 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
     it("US-29-TC12: mất response sau commit → tra cứu GET /api/operations/PT_BOOKING_CANCEL_OWN/:key trả kết quả gốc; gửi lại đúng key không hủy lần hai", async () => {
       const { me, bookingId } = await ready();
       const key = randomUUID();
-      const first = await cancelOwn(
-        me,
-        bookingId,
-        { version: 0, reason: REASON },
-        key,
-      ).expect(200);
+      const first = await cancelOwn(me, bookingId, { version: 0, reason: REASON }, key).expect(200);
 
-      const lookup = await get(
-        `/api/operations/PT_BOOKING_CANCEL_OWN/${key}`,
-        me,
-      ).expect(200);
+      const lookup = await get(`/api/operations/PT_BOOKING_CANCEL_OWN/${key}`, me).expect(200);
       expect(lookup.body.responseBody).toEqual(first.body);
-      const replay = await cancelOwn(
-        me,
-        bookingId,
-        { version: 0, reason: REASON },
-        key,
-      ).expect(200);
+      const replay = await cancelOwn(me, bookingId, { version: 0, reason: REASON }, key).expect(200);
       expect(replay.body).toEqual(first.body);
       expect(await count("booking_events", { booking_id: bookingId })).toBe(1);
     });
@@ -1089,26 +746,12 @@ describe("US-29 bước 3: API hủy own/support, tra cứu hỗ trợ, quyền 
       const { bookingId } = await ready(minutesAhead(30));
       const staff = await user("STAFF", "Nhân viên Quầy");
       const key = randomUUID();
-      const first = await cancelSupport(
-        staff,
-        bookingId,
-        { version: 0, reason: REASON },
-        key,
-      ).expect(200);
+      const first = await cancelSupport(staff, bookingId, { version: 0, reason: REASON }, key).expect(200);
 
-      const lookup = await get(
-        `/api/operations/PT_BOOKING_CANCEL_SUPPORT/${key}`,
-        staff,
-      ).expect(200);
+      const lookup = await get(`/api/operations/PT_BOOKING_CANCEL_SUPPORT/${key}`, staff).expect(200);
       expect(lookup.body.responseBody).toEqual(first.body);
       const otherStaff = await user("STAFF", "Nhân viên Ca Chiều");
-      expectError(
-        await get(
-          `/api/operations/PT_BOOKING_CANCEL_SUPPORT/${key}`,
-          otherStaff,
-        ),
-        404,
-      );
+      expectError(await get(`/api/operations/PT_BOOKING_CANCEL_SUPPORT/${key}`, otherStaff), 404);
     });
   });
 });

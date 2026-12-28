@@ -44,12 +44,7 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
   beforeAll(async () => {
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -68,38 +63,25 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
-    await db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(async () => {
-    await db()
-      .admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
     jest.restoreAllMocks();
   });
 
@@ -111,8 +93,7 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
 
   const db = () => connection.db!;
   const http = () => request(app.getHttpServer());
-  const vnDate = (instant: Date) =>
-    new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+  const vnDate = (instant: Date) => new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
   const shiftDays = (days: number) => vnDate(new Date(Date.now() + days * DAY));
 
   // ---------- Tài khoản (khuôn giống test US-64) ----------
@@ -123,28 +104,16 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0914650${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: String(created.id), phone };
   }
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
   async function userOf(role: Role): Promise<Auth> {
     const created = await account(role, `${role} US65`);
-    return {
-      accountId: created.accountId,
-      accessToken: await loginAs(created.phone),
-    };
+    return { accountId: created.accountId, accessToken: await loginAs(created.phone) };
   }
 
   // PT mẫu (thay US-23): account TRAINER + hồ sơ trainers.
@@ -164,11 +133,7 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
         created_at: now,
         updated_at: now,
       });
-    return {
-      trainerId,
-      accountId: owner.accountId,
-      accessToken: await loginAs(owner.phone),
-    };
+    return { trainerId, accountId: owner.accountId, accessToken: await loginAs(owner.phone) };
   }
 
   // Member đã liên kết account, đăng nhập sẵn.
@@ -190,19 +155,12 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
         created_by: staffId,
         updated_by: staffId,
       });
-    return {
-      memberId,
-      accountId: owner.accountId,
-      accessToken: await loginAs(owner.phone),
-    };
+    return { memberId, accountId: owner.accountId, accessToken: await loginAs(owner.phone) };
   }
 
   // Gói PT (thay US-14/22): quota 10, used 3 (đã tính buổi COMPLETED). endDate để thử gói hết hạn sau buổi.
   let saleSeq = 0;
-  async function insertPlan(
-    memberId: ObjectId,
-    options: { endDate?: string } = {},
-  ) {
+  async function insertPlan(memberId: ObjectId, options: { endDate?: string } = {}) {
     saleSeq += 1;
     const planId = new ObjectId();
     const transactionId = new ObjectId();
@@ -259,14 +217,9 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
         policy_snapshot: "Giá niêm yết",
         created_at: now,
       });
-    await db().collection("memberships").insertOne({
-      _id: membershipId,
-      id: membershipId,
-      service_sale_id: saleId,
-      status: "ACTIVE",
-      sessions_used: 3,
-      version: 0,
-    });
+    await db()
+      .collection("memberships")
+      .insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 3, version: 0 });
     return membershipId;
   }
 
@@ -315,33 +268,16 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
     return id;
   }
 
-  async function ready(
-    options: {
-      status?: "COMPLETED" | "BOOKED" | "CANCELLED";
-      endDate?: string;
-    } = {},
-  ) {
+  async function ready(options: { status?: "COMPLETED" | "BOOKED" | "CANCELLED"; endDate?: string } = {}) {
     const me = await linkedMember();
-    const membershipId = await insertPlan(me.memberId, {
-      endDate: options.endDate,
-    });
+    const membershipId = await insertPlan(me.memberId, { endDate: options.endDate });
     const pt = await trainer();
-    const bookingId = await insertBooking(
-      me.memberId,
-      membershipId,
-      pt.trainerId,
-      pt.accountId,
-      options.status,
-    );
+    const bookingId = await insertBooking(me.memberId, membershipId, pt.trainerId, pt.accountId, options.status);
     return { me, membershipId, pt, bookingId };
   }
 
   // ---------- Gọi API ----------
-  function submit(
-    auth: Auth,
-    bookingId: ObjectId,
-    body: Record<string, unknown> = { rating: 4 },
-  ) {
+  function submit(auth: Auth, bookingId: ObjectId, body: Record<string, unknown> = { rating: 4 }) {
     return http()
       .post(`/api/me/pt-bookings/${bookingId.toHexString()}/review`)
       .set("Origin", origin)
@@ -349,41 +285,22 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
       .set("Idempotency-Key", randomUUID())
       .send(body);
   }
-  const get = (path: string, auth: Auth) =>
-    http()
-      .get(path)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${auth.accessToken}`);
-  const list = (auth: Auth) =>
-    get(
-      `/api/me/pt-bookings?fromDate=${shiftDays(-3)}&toDate=${shiftDays(1)}`,
-      auth,
-    );
-  const detail = (auth: Auth, bookingId: ObjectId) =>
-    get(`/api/me/pt-bookings/${bookingId.toHexString()}`, auth);
+  const get = (path: string, auth: Auth) => http().get(path).set("Origin", origin).set("Authorization", `Bearer ${auth.accessToken}`);
+  const list = (auth: Auth) => get(`/api/me/pt-bookings?fromDate=${shiftDays(-3)}&toDate=${shiftDays(1)}`, auth);
+  const detail = (auth: Auth, bookingId: ObjectId) => get(`/api/me/pt-bookings/${bookingId.toHexString()}`, auth);
 
   // Lấy item của một booking trong danh sách lịch riêng.
   async function listItem(auth: Auth, bookingId: ObjectId) {
     const response = await list(auth).expect(200);
-    const item = (response.body.items as Array<Record<string, unknown>>).find(
-      (row) => row.id === bookingId.toHexString(),
-    );
+    const item = (response.body.items as Array<Record<string, unknown>>).find((row) => row.id === bookingId.toHexString());
     expect(item).toBeDefined();
     return item!;
   }
 
   // Kiểm cả danh sách và chi tiết cùng trả một reviewState/reviewId.
-  async function expectState(
-    auth: Auth,
-    bookingId: ObjectId,
-    state: string,
-    reviewId?: string,
-  ) {
+  async function expectState(auth: Auth, bookingId: ObjectId, state: string, reviewId?: string) {
     const item = await listItem(auth, bookingId);
-    const one = (await detail(auth, bookingId).expect(200)).body as Record<
-      string,
-      unknown
-    >;
+    const one = (await detail(auth, bookingId).expect(200)).body as Record<string, unknown>;
     for (const view of [item, one]) {
       expect(view.reviewState).toBe(state);
       if (reviewId) expect(view.reviewId).toBe(reviewId);
@@ -391,16 +308,8 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
     }
   }
 
-  const count = (collection: string, filter: Record<string, unknown> = {}) =>
-    db().collection(collection).countDocuments(filter);
-  const guardRevision = async () =>
-    Number(
-      (
-        await db()
-          .collection<{ _id: string; revision: Long }>("schedule_guards")
-          .findOne({ _id: "global" })
-      )?.revision,
-    );
+  const count = (collection: string, filter: Record<string, unknown> = {}) => db().collection(collection).countDocuments(filter);
+  const guardRevision = async () => Number((await db().collection<{ _id: string; revision: Long }>("schedule_guards").findOne({ _id: "global" }))?.revision);
 
   // =====================================================================
   // reviewState theo trạng thái buổi (TC04)
@@ -411,13 +320,10 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
       await expectState(me, bookingId, "ELIGIBLE");
     });
 
-    it.each(["BOOKED", "CANCELLED"] as const)(
-      "US-65-TC04: buổi %s → reviewState NOT_ELIGIBLE, không có reviewId",
-      async (status) => {
-        const { me, bookingId } = await ready({ status });
-        await expectState(me, bookingId, "NOT_ELIGIBLE");
-      },
-    );
+    it.each(["BOOKED", "CANCELLED"] as const)("US-65-TC04: buổi %s → reviewState NOT_ELIGIBLE, không có reviewId", async (status) => {
+      const { me, bookingId } = await ready({ status });
+      await expectState(me, bookingId, "NOT_ELIGIBLE");
+    });
 
     it("US-65-TC04: gói đã hết hạn sau buổi tập → buổi COMPLETED vẫn ELIGIBLE", async () => {
       const { me, bookingId } = await ready({ endDate: shiftDays(-1) });
@@ -426,20 +332,8 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
 
     it("US-65-TC04: danh sách có nhiều buổi → mỗi buổi đúng reviewState của nó", async () => {
       const { me, membershipId, pt, bookingId: completed } = await ready();
-      const booked = await insertBooking(
-        me.memberId,
-        membershipId,
-        pt.trainerId,
-        pt.accountId,
-        "BOOKED",
-      );
-      const cancelled = await insertBooking(
-        me.memberId,
-        membershipId,
-        pt.trainerId,
-        pt.accountId,
-        "CANCELLED",
-      );
+      const booked = await insertBooking(me.memberId, membershipId, pt.trainerId, pt.accountId, "BOOKED");
+      const cancelled = await insertBooking(me.memberId, membershipId, pt.trainerId, pt.accountId, "CANCELLED");
 
       expect((await listItem(me, completed)).reviewState).toBe("ELIGIBLE");
       expect((await listItem(me, booked)).reviewState).toBe("NOT_ELIGIBLE");
@@ -453,10 +347,7 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
   describe("US-65-AC02: đã gửi thì SUBMITTED, trỏ đúng review gốc", () => {
     it("US-65-TC07: gửi review xong → reviewState SUBMITTED, reviewId = id review trả về từ POST (danh sách và chi tiết)", async () => {
       const { me, bookingId } = await ready();
-      const created = await submit(me, bookingId, {
-        rating: 4,
-        comment: "Tốt",
-      }).expect(201);
+      const created = await submit(me, bookingId, { rating: 4, comment: "Tốt" }).expect(201);
       await expectState(me, bookingId, "SUBMITTED", created.body.id as string);
     });
 
@@ -485,18 +376,11 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
       const mine = await ready();
       const other = await linkedMember("Hội viên Trần Bình");
       const otherPlan = await insertPlan(other.memberId);
-      const otherBooking = await insertBooking(
-        other.memberId,
-        otherPlan,
-        mine.pt.trainerId,
-        mine.pt.accountId,
-      );
+      const otherBooking = await insertBooking(other.memberId, otherPlan, mine.pt.trainerId, mine.pt.accountId);
       await submit(other, otherBooking).expect(201);
 
       await expectState(mine.me, mine.bookingId, "ELIGIBLE");
-      const ids = (
-        (await list(mine.me).expect(200)).body.items as Array<{ id: string }>
-      ).map((row) => row.id);
+      const ids = ((await list(mine.me).expect(200)).body.items as Array<{ id: string }>).map((row) => row.id);
       expect(ids).not.toContain(otherBooking.toHexString());
     });
   });
@@ -512,9 +396,7 @@ describe("US-65 bước 3: projection reviewState trên lịch riêng của Memb
 
       expect(await count("trainer_reviews")).toBe(0);
       expect(await count("operation_requests")).toBe(0);
-      expect(
-        await count("booking_events", { action: "REVIEW_SUBMITTED" }),
-      ).toBe(0);
+      expect(await count("booking_events", { action: "REVIEW_SUBMITTED" })).toBe(0);
       expect(await guardRevision()).toBe(0);
     });
   });

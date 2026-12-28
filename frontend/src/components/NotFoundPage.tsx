@@ -14,10 +14,7 @@ export function NotFoundPage() {
     document.title = "Không tìm thấy trang · JiKang";
   }, [pathname]);
   return (
-    <section
-      className="auth-card jk-not-found"
-      aria-labelledby="not-found-title"
-    >
+    <section className="auth-card jk-not-found" aria-labelledby="not-found-title">
       <h1 id="not-found-title">Không tìm thấy trang</h1>
       <p>Đường dẫn này không tồn tại hoặc đã được chuyển đi nơi khác.</p>
       <Link className="jk-button" to={user ? rolePaths[user.roleCode] : "/"}>

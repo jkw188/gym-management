@@ -9,11 +9,7 @@ export class MemberProfileErrorFilter extends HttpErrorFilter {
   // Khi lỗi 503 thì chưa biết đã lưu hay chưa, nên nhắc người dùng tải lại để kiểm tra.
   override catch(exception: unknown, host: ArgumentsHost): void {
     if (mapError(exception).status === 503) {
-      exception = new ApplicationError(
-        503,
-        "SERVICE_UNAVAILABLE",
-        "Chưa xác định được kết quả. Hãy tải lại hồ sơ để đối chiếu trước khi sửa tiếp",
-      );
+      exception = new ApplicationError(503, "SERVICE_UNAVAILABLE", "Chưa xác định được kết quả. Hãy tải lại hồ sơ để đối chiếu trước khi sửa tiếp");
     }
     super.catch(exception, host);
   }

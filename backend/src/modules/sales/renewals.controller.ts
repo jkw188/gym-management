@@ -34,16 +34,8 @@ export class RenewalsController {
   @Post()
   @FixedPermission("serviceSales.create")
   @ApiHeader({ name: "Idempotency-Key", required: true })
-  @ApiCreatedResponse({
-    description:
-      "SaleResult US-14, operation RENEW, previousSaleId và channel COUNTER",
-  })
-  async create(
-    @CurrentUser() actor: AuthPrincipal,
-    @Body() dto: RenewalDto,
-    @IdempotencyKey() key: string,
-    @Res({ passthrough: true }) response: Response,
-  ) {
+  @ApiCreatedResponse({ description: "SaleResult US-14, operation RENEW, previousSaleId và channel COUNTER" })
+  async create(@CurrentUser() actor: AuthPrincipal, @Body() dto: RenewalDto, @IdempotencyKey() key: string, @Res({ passthrough: true }) response: Response) {
     const result = await this.renewals.create(actor.id, dto, key, "COUNTER");
     response.status(result.status);
     return result.body;

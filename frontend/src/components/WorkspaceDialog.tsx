@@ -29,24 +29,15 @@ export function WorkspaceDialog({
     if (typeof dialog?.showModal === "function") dialog.showModal();
     else dialog?.setAttribute("open", "");
     if (filter) {
-      dialog
-        ?.querySelector<HTMLElement>(
-          "input:not([type=hidden], [readonly], :disabled), select:not(:disabled), button[type=submit]:not(:disabled)",
-        )
-        ?.focus();
+      dialog?.querySelector<HTMLElement>("input:not([type=hidden], [readonly], :disabled), select:not(:disabled), button[type=submit]:not(:disabled)")?.focus();
     }
     return () => {
       dialog?.close?.();
-      if (trigger instanceof HTMLElement && trigger.isConnected)
-        trigger.focus({ preventScroll: true });
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [filter]);
 
-  const cls = filter
-    ? "jk-workspace-dialog jk-filter-dialog"
-    : wide
-      ? "jk-workspace-dialog jk-workspace-dialog-wide"
-      : "jk-workspace-dialog";
+  const cls = filter ? "jk-workspace-dialog jk-filter-dialog" : wide ? "jk-workspace-dialog jk-workspace-dialog-wide" : "jk-workspace-dialog";
   return (
     <dialog
       ref={ref}
@@ -62,13 +53,7 @@ export function WorkspaceDialog({
     >
       <header className="jk-filter-heading">
         <h2 id={titleId}>{title}</h2>
-        <button
-          type="button"
-          className="secondary jk-filter-close"
-          aria-label="Đóng hộp thoại"
-          disabled={busy}
-          onClick={onClose}
-        >
+        <button type="button" className="secondary jk-filter-close" aria-label="Đóng hộp thoại" disabled={busy} onClick={onClose}>
           <IconSvg name="close" size={16} />
         </button>
       </header>

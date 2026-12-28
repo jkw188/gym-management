@@ -18,12 +18,7 @@ export class PtBookingCancelController {
   @Post("me/pt-bookings/:id/cancel")
   @HttpCode(200)
   @FixedPermission("ptBookings.cancelOwn")
-  cancelOwn(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") id: string,
-    @IdempotencyKey() key: string,
-    @Body() dto: CancelPtBookingDto,
-  ) {
+  cancelOwn(@CurrentUser() user: AuthPrincipal, @Param("id") id: string, @IdempotencyKey() key: string, @Body() dto: CancelPtBookingDto) {
     return this.cancellations.cancel({
       policy: "OWN",
       actorId: user.id,
@@ -39,12 +34,7 @@ export class PtBookingCancelController {
   @Post("pt-bookings/:id/cancel")
   @HttpCode(200)
   @FixedPermission("ptBookings.cancelSupport")
-  cancelSupport(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") id: string,
-    @IdempotencyKey() key: string,
-    @Body() dto: CancelPtBookingDto,
-  ) {
+  cancelSupport(@CurrentUser() user: AuthPrincipal, @Param("id") id: string, @IdempotencyKey() key: string, @Body() dto: CancelPtBookingDto) {
     return this.cancellations.cancel({
       policy: "SUPPORT",
       actorId: user.id,

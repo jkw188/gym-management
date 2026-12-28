@@ -39,43 +39,22 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     clock = new ServerClock();
   let now = NOW,
     sequence = 0;
-  let mongo: MongoMemoryReplSet,
-    app: INestApplication,
-    connection: Connection,
-    staff: Actor,
-    admin: Actor,
-    member: Actor,
-    trainer: Actor;
+  let mongo: MongoMemoryReplSet, app: INestApplication, connection: Connection, staff: Actor, admin: Actor, member: Actor, trainer: Actor;
   const children: AppProcess[] = [];
   const db = () => connection.db!,
     http = () => request(app.getHttpServer());
   clock.now = () => new Date(now);
-  const post = (
-    path: string,
-    body: object,
-    key: string = randomUUID(),
-    actor = staff,
-    child?: number,
-  ) =>
+  const post = (path: string, body: object, key: string = randomUUID(), actor = staff, child?: number) =>
     (child === undefined ? http() : request(children[child].url))
       .post(`/api${path}`)
       .set("Authorization", `Bearer ${actor.token}`)
       .set("Idempotency-Key", key)
       .send(body);
-  const get = (path: string, actor = staff) =>
-    http().get(`/api${path}`).set("Authorization", `Bearer ${actor.token}`);
-  const cash = (amount = "25000") => ({
-    method: "CASH",
-    amount,
-    evidenceNote: "Đã đếm đủ tiền mặt thực nhận tại quầy",
-  });
-  const fulfill = (id: string, version: number, key: string = randomUUID()) =>
-    post(`/pos/orders/${id}/fulfill`, { version }, key);
+  const get = (path: string, actor = staff) => http().get(`/api${path}`).set("Authorization", `Bearer ${actor.token}`);
+  const cash = (amount = "25000") => ({ method: "CASH", amount, evidenceNote: "Đã đếm đủ tiền mặt thực nhận tại quầy" });
+  const fulfill = (id: string, version: number, key: string = randomUUID()) => post(`/pos/orders/${id}/fulfill`, { version }, key);
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger" },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       MONGODB_URI: mongo.getUri(),
@@ -101,14 +80,10 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     configureHttp(app);
     await app.init();
     connection = app.get(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     await ensureFinancialIntegrity(connection);
     await ensureRetailCatalogIntegrity(connection);
-    await db()
-      .collection<{ _id: string; revision: Long }>("security_state")
-      .insertOne({ _id: ACCOUNT_ADMINISTRATION, revision: Long.ZERO });
+    await db().collection<{ _id: string; revision: Long }>("security_state").insertOne({ _id: ACCOUNT_ADMINISTRATION, revision: Long.ZERO });
     for (let i = 0; i < 2; i++) {
       const child = new AppProcess();
       children.push(child);
@@ -127,15 +102,7 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       await child.rpc("clear");
       await child.rpc("clock", NOW);
     }
-    for (const name of [
-      ...COLLECTIONS,
-      "members",
-      "categories",
-      "catalog_events",
-      "notification_counters",
-      "cart_states",
-      "cart_items",
-    ])
+    for (const name of [...COLLECTIONS, "members", "categories", "catalog_events", "notification_counters", "cart_states", "cart_items"])
       await db().collection(name).deleteMany({});
   });
   afterEach(() => jest.restoreAllMocks());
@@ -155,38 +122,16 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       phone: `095300${String(++sequence).padStart(4, "0")}`,
       passwordHash: await app.get(PasswordService).hash(password),
     });
-    const result = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone: account.phone, password })
-      .expect(200);
-    return {
-      id: String(account._id),
-      token: result.body.accessToken as string,
-    };
+    const result = await http().post("/api/auth/login").set("Origin", origin).send({ phone: account.phone, password }).expect(200);
+    return { id: String(account._id), token: result.body.accessToken as string };
   }
-  async function catalog(
-    price = "25000",
-    stock = 3,
-    count = 1,
-  ): Promise<Intent> {
-    const category = await post(
-      "/admin/categories",
-      { name: `US53 ${++sequence}`, status: "ACTIVE" },
-      randomUUID(),
-      admin,
-    ).expect(201);
+  async function catalog(price = "25000", stock = 3, count = 1): Promise<Intent> {
+    const category = await post("/admin/categories", { name: `US53 ${++sequence}`, status: "ACTIVE" }, randomUUID(), admin).expect(201);
     const items = [];
     for (let i = 0; i < count; i++) {
       const product = await post(
         "/admin/products",
-        {
-          categoryId: category.body.id,
-          sku: `US53_${++sequence}`,
-          name: "Sản phẩm snapshot",
-          price,
-          status: "ACTIVE",
-        },
+        { categoryId: category.body.id, sku: `US53_${++sequence}`, name: "Sản phẩm snapshot", price, status: "ACTIVE" },
         randomUUID(),
         admin,
       ).expect(201);
@@ -194,68 +139,34 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     }
     const receipt = await post("/stock-receipts", {
       reason: "Nhập hàng kiểm thử US53, không phải hàng thật",
-      items: items.map((item) => ({
-        productId: item.productId,
-        quantity: stock,
-        unitCost: "1000",
-      })),
+      items: items.map((item) => ({ productId: item.productId, quantity: stock, unitCost: "1000" })),
     }).expect(201);
-    await post(`/stock-receipts/${receipt.body.id}/post`, {
-      version: 0,
-    }).expect(200);
+    await post(`/stock-receipts/${receipt.body.id}/post`, { version: 0 }).expect(200);
     return { preferredPaymentMethod: "CASH", items };
   }
   async function quote(intent: Intent, actor = staff) {
-    const result = await post(
-      "/pos/orders/preview",
-      intent,
-      randomUUID(),
-      actor,
-    ).expect(200);
+    const result = await post("/pos/orders/preview", intent, randomUUID(), actor).expect(200);
     return { ...intent, quoteToken: result.body.quoteToken as string };
   }
   async function create(intent: Intent) {
-    return (await post("/pos/orders", await quote(intent)).expect(201))
-      .body as {
-      id: string;
-      transactionId: string;
-      version: number;
-      invoiceId?: string;
-    };
+    return (await post("/pos/orders", await quote(intent)).expect(201)).body as { id: string; transactionId: string; version: number; invoiceId?: string };
   }
   async function snapshot() {
     const rows: Record<string, unknown[]> = {};
-    for (const name of [
-      ...COLLECTIONS,
-      "members",
-      "notification_counters",
-      "cart_states",
-      "cart_items",
-    ])
-      rows[name] = await db()
-        .collection(name)
-        .find()
-        .sort({ _id: 1 })
-        .toArray();
+    for (const name of [...COLLECTIONS, "members", "notification_counters", "cart_states", "cart_items"])
+      rows[name] = await db().collection(name).find().sort({ _id: 1 }).toArray();
     return rows;
   }
   async function oracle() {
     const rows = {} as Rows;
-    for (const name of COLLECTIONS)
-      rows[name] = await db().collection(name).find().toArray();
+    for (const name of COLLECTIONS) rows[name] = await db().collection(name).find().toArray();
     assertCommittedRows(rows);
   }
   async function linkedMember() {
-    const result = await post("/members", {
-      fullName: "Hội viên snapshot",
-      phone: `09653${String(++sequence).padStart(5, "0")}`,
-    }).expect(201);
+    const result = await post("/members", { fullName: "Hội viên snapshot", phone: `09653${String(++sequence).padStart(5, "0")}` }).expect(201);
     await db()
       .collection("members")
-      .updateOne(
-        { _id: new ObjectId(result.body.id) },
-        { $set: { account_id: new ObjectId(member.id) } },
-      );
+      .updateOne({ _id: new ObjectId(result.body.id) }, { $set: { account_id: new ObjectId(member.id) } });
     return result.body.id as string;
   }
   it("TC01/04/13: linked or anonymous snapshots; no phone auto-link, no fake accounts, cart untouched", async () => {
@@ -264,15 +175,9 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     const buyer = await db()
       .collection("members")
       .findOne({ _id: new ObjectId(memberId) });
-    const cart = {
-      member_id: new ObjectId(memberId),
-      revision: Long.ZERO,
-      version: new Int32(7),
-    };
+    const cart = { member_id: new ObjectId(memberId), revision: Long.ZERO, version: new Int32(7) };
     await db().collection("cart_states").insertOne(cart);
-    const cartSnapshot = await db()
-      .collection("cart_states")
-      .findOne({}, { promoteValues: false });
+    const cartSnapshot = await db().collection("cart_states").findOne({}, { promoteValues: false });
     const accountCount = await db().collection("accounts").countDocuments();
     const linked = await create({ ...intent, memberId }),
       anonymous = await create({ ...intent, recipientPhone: buyer!.phone });
@@ -287,28 +192,14 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     await db()
       .collection("members")
       .updateOne({ _id: buyer!._id }, { $set: { full_name: "Tên mới" } });
-    const paid = await post(
-      `/transactions/${linked.transactionId}/confirm-payment`,
-      cash(),
-    ).expect(200);
-    expect(
-      (await get(`/invoices/${paid.body.invoiceId}`).expect(200)).body
-        .buyerSnapshot,
-    ).toContain("Hội viên snapshot");
+    const paid = await post(`/transactions/${linked.transactionId}/confirm-payment`, cash()).expect(200);
+    expect((await get(`/invoices/${paid.body.invoiceId}`).expect(200)).body.buyerSnapshot).toContain("Hội viên snapshot");
     const own = await get("/me/orders", member).expect(200);
-    expect(own.body.items.map((row: { id: string }) => row.id)).toEqual([
-      linked.id,
-    ]);
+    expect(own.body.items.map((row: { id: string }) => row.id)).toEqual([linked.id]);
     await get(`/me/orders/${anonymous.id}`, member).expect(404);
     expect(await db().collection("members").countDocuments()).toBe(1);
-    expect(await db().collection("accounts").countDocuments()).toBe(
-      accountCount,
-    );
-    expect(
-      await db()
-        .collection("cart_states")
-        .findOne({}, { promoteValues: false }),
-    ).toEqual(cartSnapshot);
+    expect(await db().collection("accounts").countDocuments()).toBe(accountCount);
+    expect(await db().collection("cart_states").findOne({}, { promoteValues: false })).toEqual(cartSnapshot);
     await oracle();
   });
   it("TC02/03: RBAC, strict DTO, quote signature/actor/expiry/staleness, and effectiveActive picker", async () => {
@@ -317,16 +208,9 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       before = await snapshot();
     for (const actor of [member, trainer]) {
       await get("/pos/products", actor).expect(403);
-      await post("/pos/orders/preview", intent, randomUUID(), actor).expect(
-        403,
-      );
+      await post("/pos/orders/preview", intent, randomUUID(), actor).expect(403);
       await post("/pos/orders", quoted, randomUUID(), actor).expect(403);
-      await post(
-        `/pos/orders/${new ObjectId()}/fulfill`,
-        { version: 0 },
-        randomUUID(),
-        actor,
-      ).expect(403);
+      await post(`/pos/orders/${new ObjectId()}/fulfill`, { version: 0 }, randomUUID(), actor).expect(403);
     }
     await http().post("/api/pos/orders").send(quoted).expect(401);
     for (const body of [
@@ -341,9 +225,7 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     await post("/pos/orders", { ...quoted, quoteToken: "forged" }).expect(400);
     await post("/pos/orders", quoted, randomUUID(), admin).expect(403);
     now = new Date(Date.parse(NOW) + 600000).toISOString();
-    expect(
-      (await post("/pos/orders", quoted).expect(409)).body.error.code,
-    ).toBe("QUOTE_EXPIRED");
+    expect((await post("/pos/orders", quoted).expect(409)).body.error.code).toBe("QUOTE_EXPIRED");
     now = NOW;
     expect(await snapshot()).toEqual(before);
     const product = intent.items[0].productId;
@@ -353,9 +235,7 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       .set("Idempotency-Key", randomUUID())
       .send({ version: 0, price: "26000" })
       .expect(200);
-    expect(
-      (await post("/pos/orders", quoted).expect(409)).body.error.code,
-    ).toBe("QUOTE_STALE");
+    expect((await post("/pos/orders", quoted).expect(409)).body.error.code).toBe("QUOTE_STALE");
     await http()
       .patch(`/api/admin/products/${product}`)
       .set("Authorization", `Bearer ${admin.token}`)
@@ -385,66 +265,25 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       await fulfill(row.id, 0).expect(409);
       await post(`/orders/${row.id}/prepare`, { version: 0 }).expect(409);
       await post(`/orders/${row.id}/fulfill`, { version: 0 }).expect(409);
-      expect(
-        (
-          await post(
-            `/transactions/${row.transactionId}/payment-preview`,
-            input,
-          ).expect(200)
-        ).body.canConfirm,
-      ).toBe(true);
-      const paid = await post(
-        `/transactions/${row.transactionId}/confirm-payment`,
-        input,
-        payKey,
-      ).expect(200);
-      expect(paid.body).toMatchObject({
-        kind: "RETAIL",
-        orderId: row.id,
-        status: "SETTLED",
-      });
+      expect((await post(`/transactions/${row.transactionId}/payment-preview`, input).expect(200)).body.canConfirm).toBe(true);
+      const paid = await post(`/transactions/${row.transactionId}/confirm-payment`, input, payKey).expect(200);
+      expect(paid.body).toMatchObject({ kind: "RETAIL", orderId: row.id, status: "SETTLED" });
       expect(paid.body).not.toHaveProperty("membershipId");
-      expect(
-        (
-          await post(
-            `/transactions/${row.transactionId}/confirm-payment`,
-            input,
-            payKey,
-          ).expect(200)
-        ).body,
-      ).toEqual(paid.body);
+      expect((await post(`/transactions/${row.transactionId}/confirm-payment`, input, payKey).expect(200)).body).toEqual(paid.body);
       const detail = (await get(`/orders/${row.id}`).expect(200)).body;
-      expect(detail).toMatchObject({
-        status: "CONFIRMED",
-        version: 1,
-        reservationState: "HELD",
-      });
-      expect(
-        (await get(`/invoices/${paid.body.invoiceId}`).expect(200)).body,
-      ).toMatchObject({
+      expect(detail).toMatchObject({ status: "CONFIRMED", version: 1, reservationState: "HELD" });
+      expect((await get(`/invoices/${paid.body.invoiceId}`).expect(200)).body).toMatchObject({
         buyerSnapshot: JSON.stringify({ fullName: "Khách lẻ", phone: "" }),
         retailLines: [
-          {
-            sku: expect.any(String),
-            name: "Sản phẩm snapshot",
-            quantity: 1,
-            unitPrice: "25000",
-            lineTotal: "25000",
-            productId: intent.items[0].productId,
-          },
+          { sku: expect.any(String), name: "Sản phẩm snapshot", quantity: 1, unitPrice: "25000", lineTotal: "25000", productId: intent.items[0].productId },
         ],
       });
       const result = await fulfill(row.id, 1, fulfillKey).expect(200);
-      expect((await fulfill(row.id, 1, fulfillKey).expect(200)).body).toEqual(
-        result.body,
-      );
+      expect((await fulfill(row.id, 1, fulfillKey).expect(200)).body).toEqual(result.body);
       expect(
         await db()
           .collection("stock_movements")
-          .countDocuments({
-            source_id: new ObjectId(row.id),
-            kind: "ORDER_FULFILL",
-          }),
+          .countDocuments({ source_id: new ObjectId(row.id), kind: "ORDER_FULFILL" }),
       ).toBe(1);
       expect(
         await db()
@@ -463,37 +302,18 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     const row = await create(await catalog("0"));
     expect(row.invoiceId).toBeDefined();
     expect(await db().collection("payments").countDocuments()).toBe(0);
-    expect((await get(`/orders/${row.id}`).expect(200)).body).toMatchObject({
-      transactionStatus: "SETTLED",
-      status: "CONFIRMED",
-      reservationState: "HELD",
-    });
+    expect((await get(`/orders/${row.id}`).expect(200)).body).toMatchObject({ transactionStatus: "SETTLED", status: "CONFIRMED", reservationState: "HELD" });
     await fulfill(row.id, 0).expect(200);
     await oracle();
   });
   it("TC06/07: deadline equality blocks normal payment/handover; shared cancel/expiry release or create refund", async () => {
     const unpaid = await create(await catalog()),
       paid = await create(await catalog());
-    await post(
-      `/transactions/${paid.transactionId}/confirm-payment`,
-      cash(),
-    ).expect(200);
+    await post(`/transactions/${paid.transactionId}/confirm-payment`, cash()).expect(200);
     now = new Date(Date.parse(NOW) + 86400000).toISOString();
-    expect(
-      (
-        await post(
-          `/transactions/${unpaid.transactionId}/confirm-payment`,
-          cash(),
-        ).expect(409)
-      ).body.error.code,
-    ).toBe("RESERVATION_EXPIRED");
-    expect((await fulfill(paid.id, 1).expect(409)).body.error.code).toBe(
-      "RESERVATION_EXPIRED",
-    );
-    expect((await get(`/orders/${paid.id}`).expect(200)).body).toMatchObject({
-      expired: true,
-      reservationState: "HELD",
-    });
+    expect((await post(`/transactions/${unpaid.transactionId}/confirm-payment`, cash()).expect(409)).body.error.code).toBe("RESERVATION_EXPIRED");
+    expect((await fulfill(paid.id, 1).expect(409)).body.error.code).toBe("RESERVATION_EXPIRED");
+    expect((await get(`/orders/${paid.id}`).expect(200)).body).toMatchObject({ expired: true, reservationState: "HELD" });
     await app.get(OrderExpiryWorker).runOnce();
     expect((await get(`/orders/${unpaid.id}`).expect(200)).body).toMatchObject({
       status: "CANCELLED",
@@ -511,14 +331,8 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     for (let round = 0; round < 10; round++) {
       const intent = await quote(await catalog("25000", 1)),
         key = randomUUID();
-      const results = await Promise.all(
-        Array.from({ length: 20 }, (_, index) =>
-          post("/pos/orders", intent, key, staff, index % 2),
-        ),
-      );
-      expect(results.map((result) => result.status)).toEqual(
-        Array(20).fill(201),
-      );
+      const results = await Promise.all(Array.from({ length: 20 }, (_, index) => post("/pos/orders", intent, key, staff, index % 2)));
+      expect(results.map((result) => result.status)).toEqual(Array(20).fill(201));
       results.forEach((result) => expect(result.body).toEqual(results[0].body));
       expect(
         await db()
@@ -528,24 +342,14 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       expect(
         await db()
           .collection("stock_movements")
-          .countDocuments({
-            source_id: new ObjectId(results[0].body.id),
-            kind: "ORDER_RESERVE",
-          }),
+          .countDocuments({ source_id: new ObjectId(results[0].body.id), kind: "ORDER_RESERVE" }),
       ).toBe(1);
-      const lookup = await get(`/operations/ORDER_CREATE_POS/${key}`).expect(
-        200,
-      );
+      const lookup = await get(`/operations/ORDER_CREATE_POS/${key}`).expect(200);
       expect(lookup.body.responseBody).toEqual(results[0].body);
       const changed = { ...intent, buyerName: "Khác payload" };
-      expect(
-        (await post("/pos/orders", changed, key).expect(409)).body.error.code,
-      ).toBe("IDEMPOTENCY_CONFLICT");
+      expect((await post("/pos/orders", changed, key).expect(409)).body.error.code).toBe("IDEMPOTENCY_CONFLICT");
       const other = await quote(await catalog("25000", 1));
-      const race = await Promise.all([
-        post("/pos/orders", other, randomUUID(), staff, 0),
-        post("/pos/orders", other, randomUUID(), staff, 1),
-      ]);
+      const race = await Promise.all([post("/pos/orders", other, randomUUID(), staff, 0), post("/pos/orders", other, randomUUID(), staff, 1)]);
       expect(race.map((result) => result.status).sort()).toEqual([201, 409]);
       await oracle();
     }
@@ -560,20 +364,13 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       },
       () => undefined,
     );
-    const created = (
-      await get(`/operations/ORDER_CREATE_POS/${createKey}`).expect(200)
-    ).body.responseBody;
+    const created = (await get(`/operations/ORDER_CREATE_POS/${createKey}`).expect(200)).body.responseBody;
     now = new Date(Date.parse(NOW) + 600000).toISOString(); // Replay is resolved before expired quote validation.
-    expect(
-      (await post("/pos/orders", intent, createKey).expect(201)).body,
-    ).toEqual(created);
+    expect((await post("/pos/orders", intent, createKey).expect(201)).body).toEqual(created);
     now = NOW;
     for (const step of ["PAYMENT_CONFIRM", "ORDER_FULFILL_POS"]) {
       const key = randomUUID(),
-        path =
-          step === "PAYMENT_CONFIRM"
-            ? `/transactions/${created.transactionId}/confirm-payment`
-            : `/pos/orders/${created.id}/fulfill`,
+        path = step === "PAYMENT_CONFIRM" ? `/transactions/${created.transactionId}/confirm-payment` : `/pos/orders/${created.id}/fulfill`,
         body = step === "PAYMENT_CONFIRM" ? cash() : { version: 1 };
       await children[0].arm("response");
       await post(path, body, key, staff, 0).then(
@@ -583,9 +380,7 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
         () => undefined,
       );
       const lookup = await get(`/operations/${step}/${key}`).expect(200);
-      expect((await post(path, body, key).expect(200)).body).toEqual(
-        lookup.body.responseBody,
-      );
+      expect((await post(path, body, key).expect(200)).body).toEqual(lookup.body.responseBody);
     }
     await oracle();
   });
@@ -601,29 +396,18 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
         let count = 0;
         jest.spyOn(writer, "apply").mockImplementation(async (...args) => {
           const result = await original(...args);
-          if (++count === 2)
-            throw new ApplicationError(503, "TEST_FAILURE", "Line2");
+          if (++count === 2) throw new ApplicationError(503, "TEST_FAILURE", "Line2");
           return result;
         });
       },
       () => {
-        jest
-          .spyOn(orders.events, "create")
-          .mockRejectedValue(
-            new ApplicationError(503, "TEST_FAILURE", "Audit"),
-          );
+        jest.spyOn(orders.events, "create").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Audit"));
       },
       () => {
-        jest
-          .spyOn(notifications, "insertOutbox")
-          .mockRejectedValue(
-            new ApplicationError(503, "TEST_FAILURE", "Outbox"),
-          );
+        jest.spyOn(notifications, "insertOutbox").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Outbox"));
       },
       () => {
-        jest
-          .spyOn(app.get(OperationRequestsRepository), "insert")
-          .mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Key"));
+        jest.spyOn(app.get(OperationRequestsRepository), "insert").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Key"));
       },
     ];
     for (const fault of faults) {
@@ -650,37 +434,16 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       bankReference: "US53_DUPLICATE",
       receivedAt: NOW,
     };
-    await post(
-      `/transactions/${a.transactionId}/confirm-payment`,
-      transfer,
-      key,
-    ).expect(200);
-    expect(
-      (
-        await post(
-          `/transactions/${b.transactionId}/confirm-payment`,
-          transfer,
-          randomUUID(),
-          admin,
-        ).expect(409)
-      ).body.error.code,
-    ).toBe("PAYMENT_REFERENCE_USED");
-    await post(
-      `/transactions/${b.transactionId}/confirm-payment`,
-      cash(),
-      randomUUID(),
-      member,
-    ).expect(403);
+    await post(`/transactions/${a.transactionId}/confirm-payment`, transfer, key).expect(200);
+    expect((await post(`/transactions/${b.transactionId}/confirm-payment`, transfer, randomUUID(), admin).expect(409)).body.error.code).toBe(
+      "PAYMENT_REFERENCE_USED",
+    );
+    await post(`/transactions/${b.transactionId}/confirm-payment`, cash(), randomUUID(), member).expect(403);
     const temp = await login("STAFF"),
       quoted = await quote(intent, temp),
       createKey = randomUUID();
     await post("/pos/orders", quoted, createKey, temp).expect(201);
-    await http()
-      .post("/api/auth/logout")
-      .set("Authorization", `Bearer ${temp.token}`)
-      .set("Origin", origin)
-      .send({})
-      .expect(204);
+    await http().post("/api/auth/logout").set("Authorization", `Bearer ${temp.token}`).set("Origin", origin).send({}).expect(204);
     await post("/pos/orders", quoted, createKey, temp).expect(401);
     await get(`/operations/ORDER_CREATE_POS/${createKey}`, temp).expect(401);
     await oracle();
@@ -693,42 +456,25 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
       invoices = connection.models.Invoice;
     for (const fault of [
       () => {
-        jest
-          .spyOn(invoices, "create")
-          .mockRejectedValue(
-            new ApplicationError(503, "TEST_FAILURE", "Invoice"),
-          );
+        jest.spyOn(invoices, "create").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Invoice"));
       },
       () => {
-        jest
-          .spyOn(notifications, "insertOutbox")
-          .mockRejectedValue(
-            new ApplicationError(503, "TEST_FAILURE", "Outbox"),
-          );
+        jest.spyOn(notifications, "insertOutbox").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Outbox"));
       },
       () => {
-        jest
-          .spyOn(operations, "insert")
-          .mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Key"));
+        jest.spyOn(operations, "insert").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Key"));
       },
     ]) {
       const before = await snapshot();
       fault();
-      await post(
-        `/transactions/${row.transactionId}/confirm-payment`,
-        cash(),
-      ).expect(503);
+      await post(`/transactions/${row.transactionId}/confirm-payment`, cash()).expect(503);
       expect(await snapshot()).toEqual(before);
       jest.restoreAllMocks();
       jest.spyOn(console, "error").mockImplementation(() => undefined);
     }
     const free = await quote(await catalog("0")),
       before = await snapshot();
-    jest
-      .spyOn(invoices, "create")
-      .mockRejectedValue(
-        new ApplicationError(503, "TEST_FAILURE", "Zero invoice"),
-      );
+    jest.spyOn(invoices, "create").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Zero invoice"));
     await post("/pos/orders", free).expect(503);
     expect(await snapshot()).toEqual(before);
     jest.restoreAllMocks();
@@ -739,62 +485,27 @@ describe("US-53 POS: real HTTP writers, replica set and two independent processe
     for (let round = 0; round < 10; round++) {
       const unpaid = await create(await catalog());
       const pair = await Promise.all([
-        post(
-          `/transactions/${unpaid.transactionId}/confirm-payment`,
-          cash(),
-          randomUUID(),
-          staff,
-          0,
-        ),
-        post(
-          `/orders/${unpaid.id}/cancel`,
-          { version: 0, reason: "Khách thay đổi ý định tại quầy" },
-          randomUUID(),
-          staff,
-          1,
-        ),
+        post(`/transactions/${unpaid.transactionId}/confirm-payment`, cash(), randomUUID(), staff, 0),
+        post(`/orders/${unpaid.id}/cancel`, { version: 0, reason: "Khách thay đổi ý định tại quầy" }, randomUUID(), staff, 1),
       ]);
       expect(pair.map((result) => result.status).sort()).toEqual([200, 409]);
       const state = (await get(`/orders/${unpaid.id}`).expect(200)).body;
       if (state.status !== "CANCELLED")
-        await post(`/orders/${unpaid.id}/cancel`, {
-          version: state.version,
-          reason: "Khách thay đổi ý định tại quầy",
-        }).expect(200);
+        await post(`/orders/${unpaid.id}/cancel`, { version: state.version, reason: "Khách thay đổi ý định tại quầy" }).expect(200);
       const paid = await create(await catalog());
-      await post(
-        `/transactions/${paid.transactionId}/confirm-payment`,
-        cash(),
-      ).expect(200);
+      await post(`/transactions/${paid.transactionId}/confirm-payment`, cash()).expect(200);
       const terminal = await Promise.all([
-        post(
-          `/pos/orders/${paid.id}/fulfill`,
-          { version: 1 },
-          randomUUID(),
-          staff,
-          0,
-        ),
-        post(
-          `/orders/${paid.id}/cancel`,
-          { version: 1, reason: "Khách yêu cầu hủy trước bàn giao" },
-          randomUUID(),
-          staff,
-          1,
-        ),
+        post(`/pos/orders/${paid.id}/fulfill`, { version: 1 }, randomUUID(), staff, 0),
+        post(`/orders/${paid.id}/cancel`, { version: 1, reason: "Khách yêu cầu hủy trước bàn giao" }, randomUUID(), staff, 1),
       ]);
-      expect(terminal.map((result) => result.status).sort()).toEqual([
-        200, 409,
-      ]);
+      expect(terminal.map((result) => result.status).sort()).toEqual([200, 409]);
       const order = await db()
         .collection("orders")
         .findOne({ _id: new ObjectId(paid.id) });
       expect(["COMPLETED", "CANCELLED"]).toContain(order!.status);
       const movements = await db()
         .collection("stock_movements")
-        .find({
-          source_id: order!._id,
-          kind: { $in: ["ORDER_FULFILL", "ORDER_RELEASE"] },
-        })
+        .find({ source_id: order!._id, kind: { $in: ["ORDER_FULFILL", "ORDER_RELEASE"] } })
         .toArray();
       expect(movements).toHaveLength(1);
       await oracle();

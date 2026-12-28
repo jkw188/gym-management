@@ -21,17 +21,11 @@ export interface ResetConfirmResult {
 export const passwordResetApi = {
   // Flow mới: chỉ gửi identifier. Gửi lại mã: gửi kèm challenge đang giữ (US-05-F05).
   requestCode(input: ResetRequestInput) {
-    return apiClient.publicPost<ResetRequestResult>(
-      "/auth/password-reset/request",
-      input,
-    );
+    return apiClient.publicPost<ResetRequestResult>("/auth/password-reset/request", input);
   },
 
   // US-05-TC05: otp là chuỗi để giữ số 0 đầu.
   confirm(input: ResetConfirmInput) {
-    return apiClient.publicPost<ResetConfirmResult>(
-      "/auth/password-reset/confirm",
-      input,
-    );
+    return apiClient.publicPost<ResetConfirmResult>("/auth/password-reset/confirm", input);
   },
 };

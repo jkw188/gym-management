@@ -7,43 +7,21 @@ import { TrainerPerformanceDetailDto, TrainerPerformanceIdDto, TrainerPerformanc
 import { TrainerPerformanceService } from './trainer-performance.service';
 
 // Viết gọn phần mô tả kiểu object cho tài liệu API (Swagger), không ảnh hưởng nghiệp vụ.
-const object = (properties: Record<string, SchemaObject>): SchemaObject => ({
-  type: "object",
-  required: Object.keys(properties),
-  properties,
-});
+const object = (properties: Record<string, SchemaObject>): SchemaObject => ({ type: "object", required: Object.keys(properties), properties });
 const text: SchemaObject = { type: "string", nullable: true };
 const count: SchemaObject = { type: "integer", minimum: 0 };
 const uncertainCount: SchemaObject = { ...count, nullable: true };
-const at: SchemaObject = {
-  type: "string",
-  format: "date-time",
-  nullable: true,
-};
+const at: SchemaObject = { type: "string", format: "date-time", nullable: true };
 const codes: SchemaObject = { type: "array", items: { type: "string" } };
-const quality: SchemaObject = {
-  type: "string",
-  enum: ["COMPLETE", "PARTIAL", "UNAVAILABLE"],
-};
+const quality: SchemaObject = { type: "string", enum: ["COMPLETE", "PARTIAL", "UNAVAILABLE"] };
 const durations: Record<string, SchemaObject> = {};
-for (const name of [
-  "planned",
-  "completedShift",
-  "completedBooking",
-  "knownActual",
-  "actualTotal",
-  "knownPlanned",
-  "knownCompletedBooking",
-])
+for (const name of ["planned", "completedShift", "completedBooking", "knownActual", "actualTotal", "knownPlanned", "knownCompletedBooking"])
   for (const unit of ["Milliseconds", "Minutes", "Hours"])
     durations[`${name}${unit}`] = {
       type: "string",
       nullable: true,
       pattern: unit === "Milliseconds" ? "^\\d+$" : "^\\d+(\\.\\d{1,4})?$",
-      description:
-        unit === "Milliseconds"
-          ? "Milliseconds nguyên chính xác"
-          : "Chuỗi thập phân tối đa 4 chữ số",
+      description: unit === "Milliseconds" ? "Milliseconds nguyên chính xác" : "Chuỗi thập phân tối đa 4 chữ số",
     };
 const metrics = object({
   ...durations,
@@ -58,22 +36,12 @@ const metrics = object({
   overlappingShiftCount: count,
   overlappingBookingCount: count,
   utilizationRate: { type: "number", nullable: true },
-  utilizationStatus: {
-    type: "string",
-    enum: ["AVAILABLE", "NOT_APPLICABLE", "DATA_INCONSISTENT"],
-  },
+  utilizationStatus: { type: "string", enum: ["AVAILABLE", "NOT_APPLICABLE", "DATA_INCONSISTENT"] },
   reviewCount: uncertainCount,
   knownReviewCount: count,
   averageRating: { type: "number", nullable: true },
-  ratingDistribution: {
-    ...object(
-      Object.fromEntries(["1", "2", "3", "4", "5"].map((k) => [k, count])),
-    ),
-    nullable: true,
-  },
-  knownRatingDistribution: object(
-    Object.fromEntries(["1", "2", "3", "4", "5"].map((k) => [k, count])),
-  ),
+  ratingDistribution: { ...object(Object.fromEntries(["1", "2", "3", "4", "5"].map((k) => [k, count]))), nullable: true },
+  knownRatingDistribution: object(Object.fromEntries(["1", "2", "3", "4", "5"].map((k) => [k, count]))),
   dataQuality: quality,
   knownTotalsLabel: quality,
   warningCodes: codes,
@@ -104,24 +72,9 @@ const source = object({
   dataIssue: codes,
 });
 // Viết gọn phần mô tả một trang dữ liệu cho tài liệu API.
-const page = (item: SchemaObject) =>
-  object({
-    items: { type: "array", items: item },
-    page: count,
-    limit: count,
-    total: count,
-    totalPages: count,
-  });
+const page = (item: SchemaObject) => object({ items: { type: "array", items: item }, page: count, limit: count, total: count, totalPages: count });
 const common = {
-  range: object({
-    fromDate: text,
-    toDate: text,
-    timezone: text,
-    start: at,
-    endExclusive: at,
-    effectiveTo: at,
-    isOngoing: { type: "boolean" },
-  }),
+  range: object({ fromDate: text, toDate: text, timezone: text, start: at, endExclusive: at, effectiveTo: at, isOngoing: { type: "boolean" } }),
   observedAt: at,
   metricVersion: { type: "string", enum: ["S08-V1"] } as SchemaObject,
   dataQuality: quality,
@@ -174,18 +127,10 @@ export class TrainerPerformanceController {
       ...common,
       trainer: object(trainer),
       summary: metrics,
-      sourcePages: object({
-        shifts: page(source),
-        attendance: page(source),
-        bookings: page(source),
-        reviews: page(source),
-      }),
+      sourcePages: object({ shifts: page(source), attendance: page(source), bookings: page(source), reviews: page(source) }),
     }),
   })
-  detail(
-    @Param() params: TrainerPerformanceIdDto,
-    @Query() query: TrainerPerformanceDetailDto,
-  ) {
+  detail(@Param() params: TrainerPerformanceIdDto, @Query() query: TrainerPerformanceDetailDto) {
     return this.reports.detail(params.id, query);
   }
 }

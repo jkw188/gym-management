@@ -17,21 +17,14 @@ const baseline: UatSnapshot = {
   version: 1,
   capturedAt: "",
   collections: { orders: { count: 1, sha256: "original", indexes: [] } },
-  finance: {
-    receipts: { amount: "25000", count: 1 },
-    payouts: { amount: "0", count: 0 },
-  },
+  finance: { receipts: { amount: "25000", count: 1 }, payouts: { amount: "0", count: 0 } },
   inventory: { checked: 0, consistent: true, issues: [] },
   sourceIssues: [],
 };
 
 describe("EN-07 fail-closed UAT configuration and recovery guards", () => {
   it("keeps production settings and requires a separate UAT DB, HTTPS, demo label and quote configuration", () => {
-    expect(readConfiguration(env)).toMatchObject({
-      nodeEnv: "production",
-      deploymentEnvironment: "uat",
-      trustProxyHops: 0,
-    });
+    expect(readConfiguration(env)).toMatchObject({ nodeEnv: "production", deploymentEnvironment: "uat", trustProxyHops: 0 });
     for (const extra of [
       { NODE_ENV: "development" },
       { MONGODB_DB: "gym_management" },
@@ -47,20 +40,12 @@ describe("EN-07 fail-closed UAT configuration and recovery guards", () => {
       { DEPLOYMENT_ENV: "invalid" },
     ])
       expect(() => readConfiguration({ ...env, ...extra })).toThrow();
-    expect(
-      readConfiguration({ ...env, TRUST_PROXY_HOPS: "1" }).trustProxyHops,
-    ).toBe(1);
-    expect(() =>
-      readMongoConfiguration({ ...env, MONGODB_DB: "gym_management" }),
-    ).toThrow("MONGODB_DB");
+    expect(readConfiguration({ ...env, TRUST_PROXY_HOPS: "1" }).trustProxyHops).toBe(1);
+    expect(() => readMongoConfiguration({ ...env, MONGODB_DB: "gym_management" })).toThrow("MONGODB_DB");
   });
   it("does not print secret values in configuration errors", () => {
     try {
-      readConfiguration({
-        ...env,
-        MONGODB_URI: "sensitive-uri",
-        FRONTEND_ORIGIN: "https://user:sensitive-password@host",
-      });
+      readConfiguration({ ...env, MONGODB_URI: "sensitive-uri", FRONTEND_ORIGIN: "https://user:sensitive-password@host" });
     } catch (error) {
       expect(String(error)).toContain("MONGODB_URI");
       expect(String(error)).not.toContain("sensitive");
@@ -68,36 +53,18 @@ describe("EN-07 fail-closed UAT configuration and recovery guards", () => {
   });
   it("requires two opt-in flags before connecting for demo seed and forbids restore databases", () => {
     expect(() => assertUat(env, true)).toThrow("UAT_DEMO_OPT_IN_REQUIRED");
-    expect(() =>
-      assertUat({ ...env, UAT_DEMO_SEED: "ALLOW_DEMO_ONLY" }, true),
-    ).not.toThrow();
-    for (const extra of [
-      { NODE_ENV: "test" },
-      { DEPLOYMENT_ENV: "production" },
-      { MONGODB_DB: "gym_management" },
-      { MONGODB_DB: "gym_uat_restore_abc" },
-    ]) {
-      expect(() => assertUat({ ...env, ...extra })).toThrow(
-        "UAT_ENVIRONMENT_REQUIRED",
-      );
+    expect(() => assertUat({ ...env, UAT_DEMO_SEED: "ALLOW_DEMO_ONLY" }, true)).not.toThrow();
+    for (const extra of [{ NODE_ENV: "test" }, { DEPLOYMENT_ENV: "production" }, { MONGODB_DB: "gym_management" }, { MONGODB_DB: "gym_uat_restore_abc" }]) {
+      expect(() => assertUat({ ...env, ...extra })).toThrow("UAT_ENVIRONMENT_REQUIRED");
     }
   });
   it("only permits isolated restore destinations and never the source", () => {
-    for (const target of [
-      "gym_uat_fixture",
-      "gym_management",
-      "gym_uat_restore_",
-      "gym_uat_restore_a.b",
-    ])
+    for (const target of ["gym_uat_fixture", "gym_management", "gym_uat_restore_", "gym_uat_restore_a.b"])
       expect(() => assertRestoreTarget(env.MONGODB_DB, target)).toThrow();
-    expect(() =>
-      assertRestoreTarget(env.MONGODB_DB, "gym_uat_restore_release1"),
-    ).not.toThrow();
+    expect(() => assertRestoreTarget(env.MONGODB_DB, "gym_uat_restore_release1")).not.toThrow();
   });
   it("detects changed source bytes, missing collections, indexes, finances and broken stock ledgers", () => {
-    expect(compareSnapshots(baseline, structuredClone(baseline)).matched).toBe(
-      true,
-    );
+    expect(compareSnapshots(baseline, structuredClone(baseline)).matched).toBe(true);
     for (const mutate of [
       (value: UatSnapshot) => {
         value.collections.orders.sha256 = "changed";
@@ -115,10 +82,7 @@ describe("EN-07 fail-closed UAT configuration and recovery guards", () => {
         value.inventory.consistent = false;
       },
       (value: UatSnapshot) => {
-        value.sourceIssues.push({
-          relation: "orders.transaction_id",
-          count: 1,
-        });
+        value.sourceIssues.push({ relation: "orders.transaction_id", count: 1 });
       },
     ]) {
       const changed = structuredClone(baseline);
@@ -127,25 +91,9 @@ describe("EN-07 fail-closed UAT configuration and recovery guards", () => {
     }
   });
   it("preserves compound-index key order while ignoring server index metadata", () => {
-    expect(
-      indexContract({
-        v: 2,
-        ns: "old.orders",
-        name: "compound",
-        key: { a: 1, b: -1 },
-        unique: true,
-      }),
-    ).toEqual(
-      indexContract({
-        v: 3,
-        ns: "new.orders",
-        name: "compound",
-        key: { a: 1, b: -1 },
-        unique: true,
-      }),
+    expect(indexContract({ v: 2, ns: "old.orders", name: "compound", key: { a: 1, b: -1 }, unique: true })).toEqual(
+      indexContract({ v: 3, ns: "new.orders", name: "compound", key: { a: 1, b: -1 }, unique: true }),
     );
-    expect(
-      indexContract({ name: "compound", key: { a: 1, b: -1 } }),
-    ).not.toEqual(indexContract({ name: "compound", key: { b: -1, a: 1 } }));
+    expect(indexContract({ name: "compound", key: { a: 1, b: -1 } })).not.toEqual(indexContract({ name: "compound", key: { b: -1, a: 1 } }));
   });
 });

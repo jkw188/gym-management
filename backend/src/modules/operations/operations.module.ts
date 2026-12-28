@@ -8,12 +8,7 @@ import { OperationsController } from './operations.controller';
 import { OperationRequestSchema } from './schemas/operation-request.schema';
 
 @Module({
-  imports: [
-    TransactionModule,
-    MongooseModule.forFeature([
-      { name: "OperationRequest", schema: OperationRequestSchema },
-    ]),
-  ],
+  imports: [TransactionModule, MongooseModule.forFeature([{ name: "OperationRequest", schema: OperationRequestSchema }])],
   controllers: [OperationsController],
   providers: [IdempotencyService, OperationRequestsRepository],
   exports: [IdempotencyService],

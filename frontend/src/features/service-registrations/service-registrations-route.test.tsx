@@ -9,22 +9,9 @@ import App from "../../App";
 import type { AuthSnapshot, AuthUser, RoleCode } from "../auth/auth.types";
 
 // Không mở socket thật (chuông thông báo của Member dùng socket).
-vi.mock("socket.io-client", () => ({
-  io: vi.fn(() => ({
-    on: vi.fn(),
-    off: vi.fn(),
-    disconnect: vi.fn(),
-    connect: vi.fn(),
-  })),
-  default: vi.fn(),
-}));
+vi.mock("socket.io-client", () => ({ io: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), disconnect: vi.fn(), connect: vi.fn() })), default: vi.fn() }));
 
-const userOf = (roleCode: RoleCode): AuthUser => ({
-  id: "c".repeat(24),
-  fullName: `Người dùng ${roleCode}`,
-  phone: "+84901234567",
-  roleCode,
-});
+const userOf = (roleCode: RoleCode): AuthUser => ({ id: "c".repeat(24), fullName: `Người dùng ${roleCode}`, phone: "+84901234567", roleCode });
 let requestSpy: ReturnType<typeof vi.fn>;
 
 function signIn(snapshot: AuthSnapshot) {
@@ -36,20 +23,9 @@ function signIn(snapshot: AuthSnapshot) {
 beforeEach(() => {
   // Server giả: danh mục và lịch sử rỗng để trang tải được nếu được phép mở.
   requestSpy = vi.fn(async (path: string) => {
-    if (path.startsWith("/catalog/plans"))
-      return { items: [], page: 1, limit: 20, total: 0, totalPages: 0 };
-    if (path.startsWith("/me/notifications/unread-count"))
-      return { unreadCount: 0, asOf: "2026-11-01T03:00:00.000Z" };
-    return {
-      memberLinked: true,
-      items: [],
-      page: 1,
-      limit: 20,
-      total: 0,
-      totalPages: 0,
-      unreadCount: 0,
-      asOf: "2026-11-01T03:00:00.000Z",
-    };
+    if (path.startsWith("/catalog/plans")) return { items: [], page: 1, limit: 20, total: 0, totalPages: 0 };
+    if (path.startsWith("/me/notifications/unread-count")) return { unreadCount: 0, asOf: "2026-11-01T03:00:00.000Z" };
+    return { memberLinked: true, items: [], page: 1, limit: 20, total: 0, totalPages: 0, unreadCount: 0, asOf: "2026-11-01T03:00:00.000Z" };
   });
   vi.spyOn(apiClient, "request").mockImplementation(requestSpy as never);
   vi.spyOn(apiClient, "requestOnce").mockImplementation(requestSpy as never);
@@ -64,22 +40,14 @@ afterEach(() => {
 });
 
 const personalCalls = () =>
-  requestSpy.mock.calls
-    .map((call) => String(call[0]))
-    .filter(
-      (path) =>
-        path.startsWith("/me/service-registrations") ||
-        path.startsWith("/me/service-sales"),
-    );
+  requestSpy.mock.calls.map((call) => String(call[0])).filter((path) => path.startsWith("/me/service-registrations") || path.startsWith("/me/service-sales"));
 
 describe("US-18 bước 3: route /member/service-registrations", () => {
   it('US-18-TC02: MEMBER mở /member/service-registrations → thấy trang "Đăng ký gói tập"', async () => {
     signIn({ status: "authenticated", user: userOf("MEMBER") });
     render(<App />);
 
-    expect(
-      await screen.findByRole("heading", { name: "Đăng ký gói tập" }),
-    ).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Đăng ký gói tập" })).toBeDefined();
   });
 
   it("US-69: chọn trước gói chatbot từ danh mục hiện tại và chờ hội viên xem trước", async () => {
@@ -96,20 +64,12 @@ describe("US-18 bước 3: route /member/service-registrations", () => {
       version: 2,
     };
     requestSpy.mockImplementation(async (path: string) =>
-      path.startsWith("/catalog/plans")
-        ? { items: [plan], page: 1, limit: 20, total: 1, totalPages: 1 }
-        : { memberLinked: true, items: [], unreadCount: 0 },
+      path.startsWith("/catalog/plans") ? { items: [plan], page: 1, limit: 20, total: 1, totalPages: 1 } : { memberLinked: true, items: [], unreadCount: 0 },
     );
     signIn({ status: "authenticated", user: userOf("MEMBER") });
-    window.history.pushState(
-      {},
-      "",
-      "/member/service-registrations?plan=" + id,
-    );
+    window.history.pushState({}, "", "/member/service-registrations?plan=" + id);
     render(<App />);
-    const select = (await screen.findByRole("combobox", {
-      name: "Gói tập",
-    })) as HTMLSelectElement;
+    const select = (await screen.findByRole("combobox", { name: "Gói tập" })) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe(id));
     expect(personalCalls()).not.toContain("/me/service-registrations/preview");
   });
@@ -120,12 +80,8 @@ describe("US-18 bước 3: route /member/service-registrations", () => {
       signIn({ status: "authenticated", user: userOf(role) });
       render(<App />);
 
-      expect(
-        await screen.findByRole("heading", { name: "Không có quyền truy cập" }),
-      ).toBeDefined();
-      expect(
-        screen.queryByRole("heading", { name: "Đăng ký gói tập" }),
-      ).toBeNull();
+      expect(await screen.findByRole("heading", { name: "Không có quyền truy cập" })).toBeDefined();
+      expect(screen.queryByRole("heading", { name: "Đăng ký gói tập" })).toBeNull();
       expect(personalCalls()).toEqual([]);
     },
   );
@@ -150,10 +106,6 @@ describe("US-18 bước 3: route /member/service-registrations", () => {
     // Giao diện 18/12: /member là trang chủ công khai; menu của Member nằm ở thanh tab trong khu vực /member/... (vd. Hồ sơ).
     window.history.pushState({}, "", "/member/profile");
     render(<App />);
-    expect(
-      (
-        await screen.findByRole("link", { name: "Đăng ký gói tập" })
-      ).getAttribute("href"),
-    ).toBe("/member/service-registrations");
+    expect((await screen.findByRole("link", { name: "Đăng ký gói tập" })).getAttribute("href")).toBe("/member/service-registrations");
   });
 });

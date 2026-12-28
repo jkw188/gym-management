@@ -64,46 +64,15 @@ const fake = vi.hoisted(() => {
 vi.mock("socket.io-client", () => ({ io: fake.io, default: fake.io }));
 
 const url = "http://localhost:3000/api";
-const userA: AuthUser = {
-  id: "a".repeat(24),
-  fullName: "Hội viên A",
-  phone: "+84901234567",
-  roleCode: "MEMBER",
-};
-const userB: AuthUser = {
-  id: "b".repeat(24),
-  fullName: "Hội viên B",
-  phone: "+84907654321",
-  roleCode: "MEMBER",
-};
-const authA: AuthResponse = {
-  accessToken: "access-A",
-  tokenType: "Bearer",
-  expiresIn: 900,
-  user: userA,
-};
-const authB: AuthResponse = {
-  accessToken: "access-B",
-  tokenType: "Bearer",
-  expiresIn: 900,
-  user: userB,
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+const userA: AuthUser = { id: "a".repeat(24), fullName: "Hội viên A", phone: "+84901234567", roleCode: "MEMBER" };
+const userB: AuthUser = { id: "b".repeat(24), fullName: "Hội viên B", phone: "+84907654321", roleCode: "MEMBER" };
+const authA: AuthResponse = { accessToken: "access-A", tokenType: "Bearer", expiresIn: 900, user: userA };
+const authB: AuthResponse = { accessToken: "access-B", tokenType: "Bearer", expiresIn: 900, user: userB };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const noContent = () => new Response(null, { status: 204 });
 
 function item(id: string, sequence: string) {
-  return {
-    id,
-    eventKey: `SERVICE_SALE_SETTLED:${id}`,
-    title: `Thông báo ${id}`,
-    body: "Gói Gym 1 tháng",
-    sequence,
-    createdAt: "2026-11-05T03:00:00.000Z",
-  };
+  return { id, eventKey: `SERVICE_SALE_SETTLED:${id}`, title: `Thông báo ${id}`, body: "Gói Gym 1 tháng", sequence, createdAt: "2026-11-05T03:00:00.000Z" };
 }
 const created = (id: string) => {
   const { sequence: _sequence, ...payload } = item(id, "0");
@@ -124,9 +93,7 @@ function tokenOf(options: unknown): string | undefined {
 }
 
 const syncCalls = (fetcher: ReturnType<typeof vi.fn<typeof fetch>>) =>
-  fetcher.mock.calls
-    .map(([input, init]) => ({ url: String(input), init }))
-    .filter((call) => call.url.includes("/notifications/sync"));
+  fetcher.mock.calls.map(([input, init]) => ({ url: String(input), init })).filter((call) => call.url.includes("/notifications/sync"));
 
 describe("EN-03 bước 3: frontend NotificationFeed", () => {
   let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -158,9 +125,7 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     await loginAs(authA);
 
     await vi.waitFor(() => expect(fake.io).toHaveBeenCalledTimes(1));
-    expect(String(fake.io.mock.calls[0][0])).toBe(
-      "http://localhost:3000/notifications",
-    );
+    expect(String(fake.io.mock.calls[0][0])).toBe("http://localhost:3000/notifications");
   });
 
   it("EN-03-TC14: token gửi trong auth của handshake, không nằm trên URL hay localStorage/sessionStorage", async () => {
@@ -171,9 +136,7 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     const [socketUrl, options] = fake.io.mock.calls[0];
     expect(tokenOf(options)).toBe("access-A");
     expect(String(socketUrl)).not.toContain("access-A");
-    expect(
-      JSON.stringify((options as { query?: unknown }).query ?? {}),
-    ).not.toContain("access-A");
+    expect(JSON.stringify((options as { query?: unknown }).query ?? {})).not.toContain("access-A");
     expect(JSON.stringify({ ...localStorage })).not.toContain("access-A");
     expect(JSON.stringify({ ...sessionStorage })).not.toContain("access-A");
   });
@@ -182,54 +145,30 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     feed.start();
     await loginAs(authA);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(1));
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("n1", "1"), item("n2", "2")],
-        nextCursor: "cursor-2",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("n1", "1"), item("n2", "2")], nextCursor: "cursor-2", hasMore: false }));
 
     fake.sockets[0].fire("connect");
 
-    await vi.waitFor(() =>
-      expect(feed.getItems().map((entry) => entry.id)).toEqual(["n1", "n2"]),
-    );
+    await vi.waitFor(() => expect(feed.getItems().map((entry) => entry.id)).toEqual(["n1", "n2"]));
     const [call] = syncCalls(fetcher);
     expect(call.url.startsWith(`${url}/notifications/sync`)).toBe(true);
     expect(new URL(call.url).searchParams.get("cursor")).toBeNull();
-    expect(new Headers(call.init?.headers).get("Authorization")).toBe(
-      "Bearer access-A",
-    );
+    expect(new Headers(call.init?.headers).get("Authorization")).toBe("Bearer access-A");
   });
 
   it("EN-03-TC07: reconnect thì sync tiếp từ cursor cuối, không tải lại từ đầu", async () => {
     feed.start();
     await loginAs(authA);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(1));
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("n1", "1")],
-        nextCursor: "cursor-1",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("n1", "1")], nextCursor: "cursor-1", hasMore: false }));
     fake.sockets[0].fire("connect");
     await vi.waitFor(() => expect(feed.getItems()).toHaveLength(1));
 
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("n2", "2")],
-        nextCursor: "cursor-2",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("n2", "2")], nextCursor: "cursor-2", hasMore: false }));
     fake.sockets[0].fire("disconnect", "transport close");
     fake.sockets[0].fire("connect");
 
-    await vi.waitFor(() =>
-      expect(feed.getItems().map((entry) => entry.id)).toEqual(["n1", "n2"]),
-    );
+    await vi.waitFor(() => expect(feed.getItems().map((entry) => entry.id)).toEqual(["n1", "n2"]));
     const calls = syncCalls(fetcher);
     expect(calls).toHaveLength(2);
     expect(new URL(calls[1].url).searchParams.get("cursor")).toBe("cursor-1");
@@ -239,18 +178,14 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     feed.start();
     await loginAs(authA);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(1));
-    fetcher.mockResolvedValueOnce(
-      json({ items: [], nextCursor: null, hasMore: false }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [], nextCursor: null, hasMore: false }));
     fake.sockets[0].fire("connect");
     await vi.waitFor(() => expect(syncCalls(fetcher)).toHaveLength(1));
 
     fake.sockets[0].fire("notification.created", created("n9"));
     fake.sockets[0].fire("notification.created", created("n9"));
 
-    await vi.waitFor(() =>
-      expect(feed.getItems().map((entry) => entry.id)).toEqual(["n9"]),
-    );
+    await vi.waitFor(() => expect(feed.getItems().map((entry) => entry.id)).toEqual(["n9"]));
   });
 
   it("EN-03-TC06: thông báo đã nhận qua socket rồi lại có trong REST sync thì không nhân đôi", async () => {
@@ -258,13 +193,7 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     await loginAs(authA);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(1));
     fake.sockets[0].fire("notification.created", created("n5"));
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("n5", "5"), item("n6", "6")],
-        nextCursor: "cursor-6",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("n5", "5"), item("n6", "6")], nextCursor: "cursor-6", hasMore: false }));
 
     fake.sockets[0].fire("connect");
 
@@ -288,9 +217,7 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
 
     // Tham số thứ ba (callback ack của Socket.IO) có hay không đều được; chỉ kiểm tên sự kiện và dữ liệu.
     await vi.waitFor(() => {
-      const ackCall = fake.sockets[0].emit.mock.calls.find(
-        ([event]) => event === "notification.ack",
-      );
+      const ackCall = fake.sockets[0].emit.mock.calls.find(([event]) => event === "notification.ack");
       expect(ackCall?.[1]).toEqual({ notificationId: "n7" });
     });
   });
@@ -299,27 +226,15 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     feed.start();
     await loginAs(authA);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(1));
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("n1", "1")],
-        nextCursor: "cursor-1",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("n1", "1")], nextCursor: "cursor-1", hasMore: false }));
     fake.sockets[0].fire("connect");
     fake.sockets[0].fire("notification.created", created("n2"));
     await vi.waitFor(() => expect(feed.getItems()).toHaveLength(2));
 
     // Bỏ lệnh gọi đầu tiên (đăng nhập); mọi lệnh sau đó chỉ là GET /notifications/sync.
     const callsAfterLogin = fetcher.mock.calls.slice(1);
-    expect(
-      callsAfterLogin.every(([input]) =>
-        String(input).includes("/notifications/sync"),
-      ),
-    ).toBe(true);
-    expect(
-      callsAfterLogin.every(([, init]) => (init?.method ?? "GET") === "GET"),
-    ).toBe(true);
+    expect(callsAfterLogin.every(([input]) => String(input).includes("/notifications/sync"))).toBe(true);
+    expect(callsAfterLogin.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
     const events = fake.sockets[0].emit.mock.calls.map(([event]) => event);
     expect(events.every((event) => event === "notification.ack")).toBe(true);
   });
@@ -328,25 +243,14 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     feed.start();
     await loginAs(authA);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(1));
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("n1", "1")],
-        nextCursor: "cursor-A",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("n1", "1")], nextCursor: "cursor-A", hasMore: false }));
     fake.sockets[0].fire("connect");
     await vi.waitFor(() => expect(feed.getItems()).toHaveLength(1));
 
     fetcher.mockResolvedValueOnce(noContent());
     await client.logout();
 
-    await vi.waitFor(() =>
-      expect(
-        fake.sockets[0].disconnect.mock.calls.length +
-          fake.sockets[0].close.mock.calls.length,
-      ).toBeGreaterThan(0),
-    );
+    await vi.waitFor(() => expect(fake.sockets[0].disconnect.mock.calls.length + fake.sockets[0].close.mock.calls.length).toBeGreaterThan(0));
     expect(feed.getItems()).toEqual([]);
   });
 
@@ -354,13 +258,7 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     feed.start();
     await loginAs(authA);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(1));
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("a1", "1")],
-        nextCursor: "cursor-A",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("a1", "1")], nextCursor: "cursor-A", hasMore: false }));
     fake.sockets[0].fire("connect");
     await vi.waitFor(() => expect(feed.getItems()).toHaveLength(1));
     fetcher.mockResolvedValueOnce(noContent());
@@ -369,48 +267,24 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
     await loginAs(authB);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(2));
     expect(tokenOf(fake.io.mock.calls[1][1])).toBe("access-B");
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("b1", "7")],
-        nextCursor: "cursor-B",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("b1", "7")], nextCursor: "cursor-B", hasMore: false }));
     fake.sockets[1].fire("connect");
 
-    await vi.waitFor(() =>
-      expect(feed.getItems().map((entry) => entry.id)).toEqual(["b1"]),
-    );
+    await vi.waitFor(() => expect(feed.getItems().map((entry) => entry.id)).toEqual(["b1"]));
     const calls = syncCalls(fetcher);
-    expect(
-      new URL(calls[calls.length - 1].url).searchParams.get("cursor"),
-    ).toBeNull();
-    expect(
-      new Headers(calls[calls.length - 1].init?.headers).get("Authorization"),
-    ).toBe("Bearer access-B");
+    expect(new URL(calls[calls.length - 1].url).searchParams.get("cursor")).toBeNull();
+    expect(new Headers(calls[calls.length - 1].init?.headers).get("Authorization")).toBe("Bearer access-B");
   });
 
   it("EN-03-TC14: sync lặp lại cùng dữ liệu sau reconnect thì không nhân đôi nội dung", async () => {
     feed.start();
     await loginAs(authA);
     await vi.waitFor(() => expect(fake.sockets).toHaveLength(1));
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("n1", "1"), item("n2", "2")],
-        nextCursor: "cursor-2",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("n1", "1"), item("n2", "2")], nextCursor: "cursor-2", hasMore: false }));
     fake.sockets[0].fire("connect");
     await vi.waitFor(() => expect(feed.getItems()).toHaveLength(2));
 
-    fetcher.mockResolvedValueOnce(
-      json({
-        items: [item("n2", "2")],
-        nextCursor: "cursor-2",
-        hasMore: false,
-      }),
-    );
+    fetcher.mockResolvedValueOnce(json({ items: [item("n2", "2")], nextCursor: "cursor-2", hasMore: false }));
     fake.sockets[0].fire("connect");
 
     await vi.waitFor(() => expect(syncCalls(fetcher)).toHaveLength(2));
@@ -423,72 +297,30 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
   // Hợp đồng: kết nối lại bằng socket.connect() trên socket cũ HOẶC gọi io() mới đều được; token lấy theo auth mới nhất.
   describe("kết nối lại và khôi phục sync", () => {
     const authA2: AuthResponse = { ...authA, accessToken: "access-A2" };
-    const syncError = () =>
-      json(
-        {
-          error: { code: "VALIDATION_ERROR", message: "Cursor không hợp lệ" },
-          requestId: "req-1",
-        },
-        400,
-      );
-    const unavailable = () =>
-      json(
-        {
-          error: {
-            code: "SERVICE_UNAVAILABLE",
-            message: "Cơ sở dữ liệu chưa sẵn sàng",
-          },
-          requestId: "req-2",
-        },
-        503,
-      );
-    const unauthorized = () =>
-      json(
-        {
-          error: { code: "UNAUTHORIZED", message: "Cần đăng nhập lại" },
-          requestId: "req-3",
-        },
-        401,
-      );
+    const syncError = () => json({ error: { code: "VALIDATION_ERROR", message: "Cursor không hợp lệ" }, requestId: "req-1" }, 400);
+    const unavailable = () => json({ error: { code: "SERVICE_UNAVAILABLE", message: "Cơ sở dữ liệu chưa sẵn sàng" }, requestId: "req-2" }, 503);
+    const unauthorized = () => json({ error: { code: "UNAUTHORIZED", message: "Cần đăng nhập lại" }, requestId: "req-3" }, 401);
 
     // Trả response theo đường dẫn; refreshResponses lần lượt dùng cho mỗi lần POST /auth/refresh.
-    function routeFetch(options: {
-      refreshResponses?: Array<() => Response>;
-      sync?: (cursor: string | null) => Response;
-    }) {
+    function routeFetch(options: { refreshResponses?: Array<() => Response>; sync?: (cursor: string | null) => Response }) {
       const refreshResponses = [...(options.refreshResponses ?? [])];
       fetcher.mockImplementation(async (input) => {
         const target = new URL(String(input));
-        if (target.pathname.endsWith("/auth/refresh"))
-          return (refreshResponses.shift() ?? (() => json(authA2)))();
+        if (target.pathname.endsWith("/auth/refresh")) return (refreshResponses.shift() ?? (() => json(authA2)))();
         if (target.pathname.endsWith("/auth/me")) return json(userA);
         if (target.pathname.endsWith("/notifications/sync")) {
-          return (
-            options.sync ??
-            (() => json({ items: [], nextCursor: null, hasMore: false }))
-          )(target.searchParams.get("cursor"));
+          return (options.sync ?? (() => json({ items: [], nextCursor: null, hasMore: false })))(target.searchParams.get("cursor"));
         }
         throw new Error(`Unexpected request ${target.pathname}`);
       });
     }
 
-    const refreshCalls = () =>
-      fetcher.mock.calls.filter(([input]) =>
-        String(input).includes("/auth/refresh"),
-      ).length;
+    const refreshCalls = () => fetcher.mock.calls.filter(([input]) => String(input).includes("/auth/refresh")).length;
     // Số lần thử kết nối lại sau socket đầu tiên: connect() trên các socket + số lần io() mới.
-    const reconnectAttempts = () =>
-      fake.sockets.reduce(
-        (total, socket) => total + socket.connect.mock.calls.length,
-        0,
-      ) +
-      fake.io.mock.calls.length -
-      1;
+    const reconnectAttempts = () => fake.sockets.reduce((total, socket) => total + socket.connect.mock.calls.length, 0) + fake.io.mock.calls.length - 1;
     // Token sẽ dùng ở lần kết nối tới: socket.auth (nếu code gán lại) hoặc auth trong options của io() mới nhất.
     function nextHandshakeToken(): string | undefined {
-      const socket = fake.sockets[fake.sockets.length - 1] as unknown as {
-        auth?: unknown;
-      };
+      const socket = fake.sockets[fake.sockets.length - 1] as unknown as { auth?: unknown };
       if (socket.auth !== undefined) return tokenOf({ auth: socket.auth });
       return tokenOf(fake.io.mock.calls[fake.io.mock.calls.length - 1][1]);
     }
@@ -534,15 +366,7 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
 
     it("EN-03-TC14: connect_error mà refresh trả 401 (phiên đã bị thu hồi) thì dừng hẳn: không kết nối lại, xóa danh sách", async () => {
       await connectedAsA();
-      routeFetch({
-        refreshResponses: [
-          unauthorized,
-          unauthorized,
-          unauthorized,
-          unauthorized,
-          unauthorized,
-        ],
-      });
+      routeFetch({ refreshResponses: [unauthorized, unauthorized, unauthorized, unauthorized, unauthorized] });
       vi.useFakeTimers();
 
       fake.sockets[0].fire("connect_error", new Error("UNAUTHORIZED"));
@@ -559,25 +383,13 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
       let cursorAccepted = true;
       routeFetch({
         sync: (cursor) => {
-          if (cursor === null)
-            return json({
-              items: [item("n1", "1"), item("n2", "2")],
-              nextCursor: "cursor-new-2",
-              hasMore: false,
-            });
-          if (cursor === "cursor-1" && cursorAccepted)
-            return json({ items: [], nextCursor: "cursor-1", hasMore: false });
+          if (cursor === null) return json({ items: [item("n1", "1"), item("n2", "2")], nextCursor: "cursor-new-2", hasMore: false });
+          if (cursor === "cursor-1" && cursorAccepted) return json({ items: [], nextCursor: "cursor-1", hasMore: false });
           return syncError();
         },
       });
       // Lần đầu chỉ có n1 (sync từ đầu trả n1 với cursor-1).
-      fetcher.mockResolvedValueOnce(
-        json({
-          items: [item("n1", "1")],
-          nextCursor: "cursor-1",
-          hasMore: false,
-        }),
-      );
+      fetcher.mockResolvedValueOnce(json({ items: [item("n1", "1")], nextCursor: "cursor-1", hasMore: false }));
       fake.sockets[0].fire("connect");
       await vi.waitFor(() => expect(feed.getItems()).toHaveLength(1));
 
@@ -585,9 +397,7 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
       cursorAccepted = false;
       fake.sockets[0].fire("disconnect", "transport close");
       fake.sockets[0].fire("connect");
-      await vi.waitFor(() =>
-        expect(syncCalls(fetcher).length).toBeGreaterThanOrEqual(2),
-      );
+      await vi.waitFor(() => expect(syncCalls(fetcher).length).toBeGreaterThanOrEqual(2));
       fake.sockets[0].fire("disconnect", "transport close");
       fake.sockets[0].fire("connect");
 
@@ -600,13 +410,7 @@ describe("EN-03 bước 3: frontend NotificationFeed", () => {
         ).toEqual(["n1", "n2"]),
       );
       const calls = syncCalls(fetcher);
-      expect(
-        calls
-          .slice(1)
-          .some(
-            (call) => new URL(call.url).searchParams.get("cursor") === null,
-          ),
-      ).toBe(true);
+      expect(calls.slice(1).some((call) => new URL(call.url).searchParams.get("cursor") === null)).toBe(true);
     });
   });
 });

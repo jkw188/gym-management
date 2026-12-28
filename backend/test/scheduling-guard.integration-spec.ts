@@ -30,10 +30,7 @@ describe("US-28 bước 1: khóa ghi lịch schedule_guards (S04-G01)", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -51,23 +48,16 @@ describe("US-28 bước 1: khóa ghi lịch schedule_guards (S04-G01)", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     guards = app.get(DataGuardsService);
   }, 600000);
 
   beforeEach(async () => {
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
@@ -78,18 +68,13 @@ describe("US-28 bước 1: khóa ghi lịch schedule_guards (S04-G01)", () => {
   });
 
   const db = () => connection.db!;
-  const scheduleGuards = () =>
-    db().collection<{ _id: string; revision: Long }>("schedule_guards");
-  const insertGuard = (revision = Long.ZERO) =>
-    scheduleGuards().insertOne({ _id: "global", revision });
+  const scheduleGuards = () => db().collection<{ _id: string; revision: Long }>("schedule_guards");
+  const insertGuard = (revision = Long.ZERO) => scheduleGuards().insertOne({ _id: "global", revision });
   // Đọc với promoteLongs: false để Int64 giữ nguyên kiểu Long (mặc định driver đổi Int64 nhỏ thành number), giống financial-integrity.
-  const guardDoc = () =>
-    scheduleGuards().findOne({ _id: "global" }, { promoteLongs: false });
+  const guardDoc = () => scheduleGuards().findOne({ _id: "global" }, { promoteLongs: false });
 
   // Chạy một callback trong transaction thật (một session).
-  async function inTransaction(
-    work: (session: import("mongodb").ClientSession) => Promise<void>,
-  ) {
+  async function inTransaction(work: (session: import("mongodb").ClientSession) => Promise<void>) {
     const session = connection.getClient().startSession();
     try {
       await session.withTransaction(() => work(session));
@@ -121,9 +106,7 @@ describe("US-28 bước 1: khóa ghi lịch schedule_guards (S04-G01)", () => {
     it("US-28-G01: acquire { schedule: true } trong transaction → revision tăng đúng 1 và vẫn là Int64", async () => {
       await insertGuard(Long.fromNumber(5));
 
-      await inTransaction((session) =>
-        guards.acquire(session, { schedule: true }),
-      );
+      await inTransaction((session) => guards.acquire(session, { schedule: true }));
 
       const doc = await guardDoc();
       expect(doc?.revision).toBeInstanceOf(Long);
@@ -146,9 +129,7 @@ describe("US-28 bước 1: khóa ghi lịch schedule_guards (S04-G01)", () => {
     it("US-28-G01: chưa có guard global → ApplicationError 409 DATA_GUARD_NOT_READY, không tự tạo guard", async () => {
       let caught: unknown;
       try {
-        await inTransaction((session) =>
-          guards.acquire(session, { schedule: true }),
-        );
+        await inTransaction((session) => guards.acquire(session, { schedule: true }));
       } catch (error) {
         caught = error;
       }
@@ -161,18 +142,14 @@ describe("US-28 bước 1: khóa ghi lịch schedule_guards (S04-G01)", () => {
       await db()
         .collection("schedule_guards")
         .insertOne({ _id: "global" as unknown as ObjectId, revision: 3 });
-      await expect(
-        inTransaction((session) => guards.acquire(session, { schedule: true })),
-      ).rejects.toMatchObject({ code: "DATA_GUARD_NOT_READY" });
+      await expect(inTransaction((session) => guards.acquire(session, { schedule: true }))).rejects.toMatchObject({ code: "DATA_GUARD_NOT_READY" });
     });
 
     it("US-28-G01: gọi ngoài transaction → lỗi, không tăng revision", async () => {
       await insertGuard();
       const session = connection.getClient().startSession();
       try {
-        await expect(
-          guards.acquire(session, { schedule: true }),
-        ).rejects.toThrow("DATA_GUARD_TRANSACTION_REQUIRED");
+        await expect(guards.acquire(session, { schedule: true })).rejects.toThrow("DATA_GUARD_TRANSACTION_REQUIRED");
       } finally {
         await session.endSession();
       }
@@ -183,9 +160,7 @@ describe("US-28 bước 1: khóa ghi lịch schedule_guards (S04-G01)", () => {
       await insertGuard();
       const memberId = await insertMember();
 
-      await inTransaction((session) =>
-        guards.acquire(session, { members: [memberId] }),
-      );
+      await inTransaction((session) => guards.acquire(session, { members: [memberId] }));
 
       expect((await guardDoc())?.revision.toString()).toBe("0");
     });
@@ -194,27 +169,18 @@ describe("US-28 bước 1: khóa ghi lịch schedule_guards (S04-G01)", () => {
       await insertGuard();
       const memberId = await insertMember();
 
-      await inTransaction((session) =>
-        guards.acquire(session, { schedule: true, members: [memberId] }),
-      );
+      await inTransaction((session) => guards.acquire(session, { schedule: true, members: [memberId] }));
 
       expect((await guardDoc())?.revision.toString()).toBe("1");
-      const member = await db()
-        .collection("members")
-        .findOne({ _id: memberId });
+      const member = await db().collection("members").findOne({ _id: memberId });
       expect(String(member?.service_revision)).toBe("1");
     });
 
     it("US-28-G01: lấy kèm khóa member nhưng member không tồn tại → lỗi và rollback cả guard lịch", async () => {
       await insertGuard();
-      await expect(
-        inTransaction((session) =>
-          guards.acquire(session, {
-            schedule: true,
-            members: [new ObjectId()],
-          }),
-        ),
-      ).rejects.toMatchObject({ code: "DATA_GUARD_NOT_READY" });
+      await expect(inTransaction((session) => guards.acquire(session, { schedule: true, members: [new ObjectId()] }))).rejects.toMatchObject({
+        code: "DATA_GUARD_NOT_READY",
+      });
       expect((await guardDoc())?.revision.toString()).toBe("0");
     });
 

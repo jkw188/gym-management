@@ -9,13 +9,7 @@ import { TrainerPerformanceRepository } from './trainer-performance.repository';
 
 // Cắt một trang từ danh sách đã có đủ.
 function page<T>(rows: T[], current: number, limit: number) {
-  return {
-    items: rows.slice((current - 1) * limit, current * limit),
-    page: current,
-    limit,
-    total: rows.length,
-    totalPages: Math.ceil(rows.length / limit),
-  };
+  return { items: rows.slice((current - 1) * limit, current * limit), page: current, limit, total: rows.length, totalPages: Math.ceil(rows.length / limit) };
 }
 @Injectable()
 export class TrainerPerformanceService {
@@ -24,19 +18,11 @@ export class TrainerPerformanceService {
     private readonly clock: ServerClock,
   ) {}
   // Phần chung: tính kỳ, đọc dữ liệu, tính chỉ số rồi lấy phần cần dùng qua select.
-  private read<T>(
-    query: TrainerPerformanceRangeDto,
-    trainerId: string | undefined,
-    select: (result: ReturnType<typeof resolveTrainerPerformance>) => T,
-  ) {
+  private read<T>(query: TrainerPerformanceRangeDto, trainerId: string | undefined, select: (result: ReturnType<typeof resolveTrainerPerformance>) => T) {
     const observedAt = this.clock.now();
     const range = reportRange(query, observedAt);
     return this.repository.snapshot(async (session) => {
-      const result = resolveTrainerPerformance(
-        await this.repository.sources(session, range, trainerId),
-        range,
-        trainerId,
-      );
+      const result = resolveTrainerPerformance(await this.repository.sources(session, range, trainerId), range, trainerId);
       return {
         range,
         observedAt: observedAt.toISOString(),
@@ -53,13 +39,7 @@ export class TrainerPerformanceService {
     this.checkPage(query.page, query.limit);
     return this.read(query, query.trainerId, (result) => {
       const search = query.q?.toLocaleLowerCase("vi");
-      const rows = result.rows.filter(
-        (r) =>
-          !search ||
-          [r.id, r.displayName].some((v) =>
-            v?.toLocaleLowerCase("vi").includes(search),
-          ),
-      );
+      const rows = result.rows.filter((r) => !search || [r.id, r.displayName].some((v) => v?.toLocaleLowerCase("vi").includes(search)));
       // q and pagination select the table only; trainerId/date select the reporting population.
       return {
         ...page(
@@ -68,57 +48,29 @@ export class TrainerPerformanceService {
           query.limit,
         ),
         totals: result.totals,
-        filter: {
-          trainerId: query.trainerId?.toLowerCase() ?? null,
-          q: query.q ?? "",
-          qScope: "TABLE_ONLY",
-        },
+        filter: { trainerId: query.trainerId?.toLowerCase() ?? null, q: query.q ?? "", qScope: "TABLE_ONLY" },
       };
     });
   }
   // Chi tiết một PT kèm từng trang dữ liệu nguồn.
   detail(id: string, query: TrainerPerformanceDetailDto) {
-    for (const current of [
-      query.shiftPage,
-      query.attendancePage,
-      query.bookingPage,
-      query.reviewPage,
-    ])
-      this.checkPage(current, query.limit);
+    for (const current of [query.shiftPage, query.attendancePage, query.bookingPage, query.reviewPage]) this.checkPage(current, query.limit);
     return this.read(query, id, (result) => {
       const row = result.rows.find((r) => r.id === id.toLowerCase());
-      if (!row)
-        throw new ApplicationError(
-          404,
-          "NOT_FOUND",
-          "Không tìm thấy PT hoặc lịch sử trong kỳ",
-        );
+      if (!row) throw new ApplicationError(404, "NOT_FOUND", "Không tìm thấy PT hoặc lịch sử trong kỳ");
       return {
-        trainer: {
-          id: row.id,
-          displayName: row.displayName,
-          status: row.status,
-        },
+        trainer: { id: row.id, displayName: row.displayName, status: row.status },
         summary: row.summary,
         sourcePages: {
           shifts: page(row.sourcePages.shifts, query.shiftPage, query.limit),
-          attendance: page(
-            row.sourcePages.attendance,
-            query.attendancePage,
-            query.limit,
-          ),
-          bookings: page(
-            row.sourcePages.bookings,
-            query.bookingPage,
-            query.limit,
-          ),
+          attendance: page(row.sourcePages.attendance, query.attendancePage, query.limit),
+          bookings: page(row.sourcePages.bookings, query.bookingPage, query.limit),
           reviews: page(row.sourcePages.reviews, query.reviewPage, query.limit),
         },
       };
     });
   }
   private checkPage(current: number, limit: number) {
-    if (!Number.isSafeInteger(current * limit))
-      invalidField("page", "Trang vượt giới hạn cho phép");
+    if (!Number.isSafeInteger(current * limit)) invalidField("page", "Trang vượt giới hạn cho phép");
   }
 }

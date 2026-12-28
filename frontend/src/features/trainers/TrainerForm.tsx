@@ -16,19 +16,13 @@ interface PendingCommand {
   input: CreateTrainerInput | UpdateTrainerInput;
 }
 const failureError = (failure: unknown) =>
-  failure instanceof ApiError
-    ? failure
-    : new ApiError(
-        failure instanceof Error ? failure.message : "Không thể lưu hồ sơ PT.",
-      );
+  failure instanceof ApiError ? failure : new ApiError(failure instanceof Error ? failure.message : "Không thể lưu hồ sơ PT.");
 // Form tạo hoặc sửa hồ sơ PT. Có initial là đang sửa.
 export function TrainerForm({ initial, onClose, onSaved }: Props) {
   const [trainer, setTrainer] = useState(initial);
   const [accountId, setAccountId] = useState("");
   const [specialty, setSpecialty] = useState(initial?.specialty ?? "");
-  const [status, setStatus] = useState<TrainerStatus>(
-    initial?.status ?? "ACTIVE",
-  );
+  const [status, setStatus] = useState<TrainerStatus>(initial?.status ?? "ACTIVE");
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
   const [accountPage, setAccountPage] = useState(1);
@@ -50,22 +44,12 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
     setAccountLoading(true);
     setAccountError("");
     usersApi
-      .list(
-        {
-          page: accountPage,
-          limit: 20,
-          roleCode: "TRAINER",
-          status: "ACTIVE",
-          q: search,
-        },
-        controller.signal,
-      )
+      .list({ page: accountPage, limit: 20, roleCode: "TRAINER", status: "ACTIVE", q: search }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setAccounts(result);
       })
       .catch((failure) => {
-        if (!controller.signal.aborted)
-          setAccountError(failureError(failure).message);
+        if (!controller.signal.aborted) setAccountError(failureError(failure).message);
       })
       .finally(() => {
         if (!controller.signal.aborted) setAccountLoading(false);
@@ -81,10 +65,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
       let page = 1;
       let totalPages = 1;
       while (page <= totalPages) {
-        const result = await trainersApi.list(
-          { page, limit: 100 },
-          controller.signal,
-        );
+        const result = await trainersApi.list({ page, limit: 100 }, controller.signal);
         used.push(...result.items.map((item) => item.accountId));
         totalPages = result.totalPages;
         page++;
@@ -103,17 +84,8 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
     setPending(true);
     setError(null);
     try {
-      if (trainer)
-        await trainersApi.update(
-          trainer.id,
-          savedCommand.input as UpdateTrainerInput,
-          savedCommand.key,
-        );
-      else
-        await trainersApi.create(
-          savedCommand.input as CreateTrainerInput,
-          savedCommand.key,
-        );
+      if (trainer) await trainersApi.update(trainer.id, savedCommand.input as UpdateTrainerInput, savedCommand.key);
+      else await trainersApi.create(savedCommand.input as CreateTrainerInput, savedCommand.key);
       command.current = null;
       setUnknown(false);
       onSaved();
@@ -140,9 +112,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
     if (trainer) {
       input = {
         version: trainer.version,
-        ...(specialty.trim() !== trainer.specialty
-          ? { specialty: specialty.trim() }
-          : {}),
+        ...(specialty.trim() !== trainer.specialty ? { specialty: specialty.trim() } : {}),
         ...(status !== trainer.status ? { status } : {}),
       };
       if (Object.keys(input).length === 1) {
@@ -183,10 +153,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
     busy.current = true;
     setPending(true);
     try {
-      await trainersApi.lookup(
-        trainer ? "TRAINER_UPDATE" : "TRAINER_CREATE",
-        command.current.key,
-      );
+      await trainersApi.lookup(trainer ? "TRAINER_UPDATE" : "TRAINER_CREATE", command.current.key);
       command.current = null;
       onSaved();
     } catch (failure) {
@@ -212,13 +179,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
             </div>
             <div>
               <dt>Tài khoản</dt>
-              <dd>
-                {trainer.accountStatus === "ACTIVE"
-                  ? "Hoạt động"
-                  : trainer.accountStatus === "LOCKED"
-                    ? "Đã khóa"
-                    : "Không tìm thấy tài khoản"}
-              </dd>
+              <dd>{trainer.accountStatus === "ACTIVE" ? "Hoạt động" : trainer.accountStatus === "LOCKED" ? "Đã khóa" : "Không tìm thấy tài khoản"}</dd>
             </div>
           </dl>
         </div>
@@ -229,9 +190,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
             {!trainer && (
               <>
                 <div className="gm-form-field gm-form-wide">
-                  <label htmlFor="trainer-account-search">
-                    Tìm tài khoản PT
-                  </label>
+                  <label htmlFor="trainer-account-search">Tìm tài khoản PT</label>
                   <div style={{ display: "flex", gap: 8 }}>
                     <input
                       id="trainer-account-search"
@@ -255,26 +214,14 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
                   </div>
                 </div>
                 {accountLoading && (
-                  <p
-                    role="status"
-                    className="gm-form-wide"
-                    style={{ margin: 0, fontSize: 12 }}
-                  >
+                  <p role="status" className="gm-form-wide" style={{ margin: 0, fontSize: 12 }}>
                     Đang tải tài khoản…
                   </p>
                 )}
                 {accountError && (
-                  <div
-                    role="alert"
-                    className="gm-form-wide gm-form-alert"
-                    style={{ margin: 0 }}
-                  >
+                  <div role="alert" className="gm-form-wide gm-form-alert" style={{ margin: 0 }}>
                     {accountError}{" "}
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => setAccountRevision((value) => value + 1)}
-                    >
+                    <button type="button" className="secondary" onClick={() => setAccountRevision((value) => value + 1)}>
                       Tải lại
                     </button>
                   </div>
@@ -283,33 +230,19 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
                   <>
                     <div className="gm-form-field gm-form-wide">
                       <label htmlFor="trainer-account">Tài khoản PT *</label>
-                      <select
-                        id="trainer-account"
-                        value={accountId}
-                        required
-                        onChange={(e) => setAccountId(e.target.value)}
-                      >
+                      <select id="trainer-account" value={accountId} required onChange={(e) => setAccountId(e.target.value)}>
                         <option value="">Chọn tài khoản</option>
                         {accounts?.items.map((account) => (
-                          <option
-                            key={account.id}
-                            value={account.id}
-                            disabled={usedAccounts.includes(account.id)}
-                          >
+                          <option key={account.id} value={account.id} disabled={usedAccounts.includes(account.id)}>
                             {account.fullName} — {localPhone(account.phone)}
-                            {usedAccounts.includes(account.id)
-                              ? " (đã có hồ sơ)"
-                              : ""}
+                            {usedAccounts.includes(account.id) ? " (đã có hồ sơ)" : ""}
                           </option>
                         ))}
                       </select>
                     </div>
                     {/* Trạng thái rỗng phải nói rõ, không để ô chọn trống không giải thích. */}
                     {accounts?.items.length === 0 && (
-                      <p
-                        className="gm-form-wide gm-form-note"
-                        style={{ margin: 0 }}
-                      >
+                      <p className="gm-form-wide gm-form-note" style={{ margin: 0 }}>
                         Không có tài khoản PT đang hoạt động phù hợp.
                       </p>
                     )}
@@ -333,9 +266,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
                           <button
                             type="button"
                             className="secondary"
-                            disabled={
-                              !accounts || accountPage >= accounts.totalPages
-                            }
+                            disabled={!accounts || accountPage >= accounts.totalPages}
                             onClick={() => {
                               setAccountId("");
                               setAccountPage((value) => value + 1);
@@ -352,30 +283,19 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
             )}
             <div className="gm-form-field gm-form-wide">
               <label htmlFor="trainer-status">Trạng thái PT</label>
-              <select
-                id="trainer-status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as TrainerStatus)}
-              >
+              <select id="trainer-status" value={status} onChange={(e) => setStatus(e.target.value as TrainerStatus)}>
                 <option value="ACTIVE">Hoạt động</option>
                 <option value="INACTIVE">Ngừng hoạt động</option>
               </select>
             </div>
             <div className="gm-form-field gm-form-wide">
               <label htmlFor="trainer-specialty">Chuyên môn *</label>
-              <textarea
-                id="trainer-specialty"
-                required
-                maxLength={255}
-                value={specialty}
-                onChange={(e) => setSpecialty(e.target.value)}
-              />
+              <textarea id="trainer-specialty" required maxLength={255} value={specialty} onChange={(e) => setSpecialty(e.target.value)} />
             </div>
           </div>
           {status === "INACTIVE" && (
             <p className="gm-form-note" style={{ margin: 0 }}>
-              PT ngừng hoạt động sẽ không nhận lịch mới; chỉ lưu khi không còn
-              lịch đang chặn.
+              PT ngừng hoạt động sẽ không nhận lịch mới; chỉ lưu khi không còn lịch đang chặn.
             </p>
           )}
         </fieldset>
@@ -384,10 +304,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
             <p>{error.message}</p>
             {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
             {error.details
-              ?.filter(
-                (detail) =>
-                  !["blockersUrl", "managementUrl"].includes(detail.field),
-              )
+              ?.filter((detail) => !["blockersUrl", "managementUrl"].includes(detail.field))
               .map((detail) => (
                 <p key={detail.field}>
                   {detail.field === "counts.BOOKING"
@@ -404,73 +321,35 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
         )}
         {error?.code === "VERSION_CONFLICT" && (
           <p className="gm-form-note" style={{ marginTop: 12 }}>
-            Bản nhập được giữ lại. Tải lại hồ sơ sẽ thay bản nhập bằng dữ liệu
-            mới.
+            Bản nhập được giữ lại. Tải lại hồ sơ sẽ thay bản nhập bằng dữ liệu mới.
           </p>
         )}
-        {unknown && (
-          <p className="gm-form-alert">
-            Chưa xác định kết quả. Giữ nguyên yêu cầu để tra cứu hoặc gửi lại
-            cùng khóa.
-          </p>
-        )}
+        {unknown && <p className="gm-form-alert">Chưa xác định kết quả. Giữ nguyên yêu cầu để tra cứu hoặc gửi lại cùng khóa.</p>}
         <div className="jk-dialog-actions">
-          <button
-            type="button"
-            className="secondary"
-            disabled={pending || unknown}
-            onClick={onClose}
-          >
+          <button type="button" className="secondary" disabled={pending || unknown} onClick={onClose}>
             Quay lại
           </button>
           {trainer && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setShowBlockers((value) => !value)}
-            >
+            <button type="button" className="secondary" onClick={() => setShowBlockers((value) => !value)}>
               {showBlockers ? "Ẩn trở ngại" : "Xem trở ngại"}
             </button>
           )}
           {trainer && !unknown && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={pending}
-              onClick={() => void reload()}
-            >
+            <button type="button" className="secondary" disabled={pending} onClick={() => void reload()}>
               Tải lại
             </button>
           )}
           {unknown && (
             <>
-              <button
-                type="button"
-                className="secondary"
-                disabled={pending}
-                onClick={() => void lookup()}
-              >
+              <button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>
                 Tra cứu
               </button>
-              <button
-                type="button"
-                className="gm-primary"
-                disabled={pending}
-                onClick={() => command.current && void send(command.current)}
-              >
+              <button type="button" className="gm-primary" disabled={pending} onClick={() => command.current && void send(command.current)}>
                 Gửi lại
               </button>
             </>
           )}
-          <button
-            disabled={
-              pending ||
-              unknown ||
-              error?.code === "VERSION_CONFLICT" ||
-              (!trainer && accountLoading)
-            }
-            type="submit"
-          >
+          <button disabled={pending || unknown || error?.code === "VERSION_CONFLICT" || (!trainer && accountLoading)} type="submit">
             {pending ? "Đang xử lý…" : "Lưu hồ sơ PT"}
           </button>
         </div>

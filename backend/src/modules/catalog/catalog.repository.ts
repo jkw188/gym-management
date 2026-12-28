@@ -7,8 +7,7 @@ import { Plan } from '../plans/schemas/plan.schema';
 import { CatalogPlanFilter } from './catalog.types';
 
 // Projection allowlist ngay backend (US-13 mục 2): không đọc guard_revision, created_by, updated_by.
-const PUBLIC_FIELDS =
-  "_id code name kind duration_days session_quota price benefits version";
+const PUBLIC_FIELDS = "_id code name kind duration_days session_quota price benefits version";
 
 // US-13 mục 2: sắp tên theo thứ tự chữ cái tiếng Việt (không theo mã byte, nên chữ hoa/có dấu không bị dồn sai chỗ).
 // Index plans_status_kind_name_id (plan.schema.ts) dùng cùng collation này nên MongoDB dùng được index để sắp.
@@ -30,10 +29,8 @@ export class CatalogRepository {
     // Giá lưu Decimal128 nên so sánh bằng Decimal128, tính cả hai đầu khoảng.
     if (filter.minPrice !== undefined || filter.maxPrice !== undefined) {
       const price: { $gte?: Types.Decimal128; $lte?: Types.Decimal128 } = {};
-      if (filter.minPrice !== undefined)
-        price.$gte = Types.Decimal128.fromString(filter.minPrice);
-      if (filter.maxPrice !== undefined)
-        price.$lte = Types.Decimal128.fromString(filter.maxPrice);
+      if (filter.minPrice !== undefined) price.$gte = Types.Decimal128.fromString(filter.minPrice);
+      if (filter.maxPrice !== undefined) price.$lte = Types.Decimal128.fromString(filter.maxPrice);
       query.price = price;
     }
     if (filter.keyword) {
@@ -44,11 +41,7 @@ export class CatalogRepository {
   }
 
   // US-13-TC07: sắp name tăng dần rồi _id tăng dần để các trang ổn định khi trùng tên.
-  async findPage(
-    filter: CatalogPlanFilter,
-    page: number,
-    limit: number,
-  ): Promise<{ items: Plan[]; total: number }> {
+  async findPage(filter: CatalogPlanFilter, page: number, limit: number): Promise<{ items: Plan[]; total: number }> {
     const query = this.toQuery(filter);
     const [items, total] = await Promise.all([
       this.plans
@@ -67,10 +60,6 @@ export class CatalogRepository {
 
   // Tìm một gói theo id và status; không thấy thì trả null.
   findOne(id: Types.ObjectId, status: "ACTIVE"): Promise<Plan | null> {
-    return this.plans
-      .findOne({ _id: id, status })
-      .select(PUBLIC_FIELDS)
-      .lean<Plan>()
-      .exec();
+    return this.plans.findOne({ _id: id, status }).select(PUBLIC_FIELDS).lean<Plan>().exec();
   }
 }

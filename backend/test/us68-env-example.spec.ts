@@ -40,12 +40,8 @@ describe("US-68 bước 11 – .env.example cho VNPAY Sandbox", () => {
   });
 
   it("US-68 DoD: URL cổng chỉ trỏ tới sandbox.vnpayment.vn và môi trường là SANDBOX", () => {
-    expect(env.get("VNPAY_PAY_URL")).toMatch(
-      /^https:\/\/sandbox\.vnpayment\.vn\//,
-    );
-    expect(env.get("VNPAY_API_URL")).toMatch(
-      /^https:\/\/sandbox\.vnpayment\.vn\//,
-    );
+    expect(env.get("VNPAY_PAY_URL")).toMatch(/^https:\/\/sandbox\.vnpayment\.vn\//);
+    expect(env.get("VNPAY_API_URL")).toMatch(/^https:\/\/sandbox\.vnpayment\.vn\//);
     expect(env.get("VNPAY_ENVIRONMENT")).toBe("SANDBOX");
   });
 });

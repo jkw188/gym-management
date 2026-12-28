@@ -37,11 +37,5 @@ export function mapAccount(account: Account) {
 
 // Đổi vai trò thành dữ liệu dùng nội bộ.
 export function mapRole(role: Role) {
-  return {
-    id: role.id.toHexString(),
-    code: role.code,
-    name: role.name,
-    createdAt: role.created_at,
-    updatedAt: role.updated_at,
-  };
+  return { id: role.id.toHexString(), code: role.code, name: role.name, createdAt: role.created_at, updatedAt: role.updated_at };
 }

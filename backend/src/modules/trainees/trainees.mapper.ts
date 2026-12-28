@@ -12,12 +12,8 @@ export function toTraineeListItem(row: TraineeRow): TraineeListItem {
     memberId: row._id.toHexString(),
     memberCode: row.member_code,
     fullName: row.full_name,
-    nextBookingAt: row.next_booking_at
-      ? row.next_booking_at.toISOString()
-      : undefined,
-    lastCompletedAt: row.last_completed_at
-      ? row.last_completed_at.toISOString()
-      : undefined,
+    nextBookingAt: row.next_booking_at ? row.next_booking_at.toISOString() : undefined,
+    lastCompletedAt: row.last_completed_at ? row.last_completed_at.toISOString() : undefined,
     relatedBookingCount: row.related_booking_count,
     hasUpcoming: row.next_booking_at ? true : false,
   };
@@ -25,12 +21,7 @@ export function toTraineeListItem(row: TraineeRow): TraineeListItem {
 
 // US-30-TC08: hồ sơ tối thiểu đúng 4 field.
 export function toTraineeDetail(row: TraineeRow): TraineeDetail {
-  return {
-    memberId: row._id.toHexString(),
-    memberCode: row.member_code,
-    fullName: row.full_name,
-    hasUpcoming: row.next_booking_at ? true : false,
-  };
+  return { memberId: row._id.toHexString(), memberCode: row.member_code, fullName: row.full_name, hasUpcoming: row.next_booking_at ? true : false };
 }
 
 // US-30-TC05: một buổi của chính PT; địa điểm lấy snapshot lúc đặt.
@@ -42,10 +33,7 @@ export function toTraineeBookingItem(booking: PtBooking): TraineeBookingItem {
     endAt: booking.end_at.toISOString(),
     status: booking.status,
     location: booking.location_snapshot ?? "",
-    completedAt:
-      booking.status === "COMPLETED"
-        ? booking.completed_at?.toISOString()
-        : undefined,
+    completedAt: booking.status === "COMPLETED" ? booking.completed_at?.toISOString() : undefined,
   };
 }
 
@@ -58,11 +46,7 @@ export interface MembershipQuota {
 }
 
 // US-30-TC06, TC10: một gói liên quan; quota theo snapshot của sale đã bán, sessionsUsed của chính gói này.
-export function toTraineeMembershipItem(
-  membership: Membership,
-  sale: ServiceSale,
-  quota: MembershipQuota,
-): TraineeMembershipItem {
+export function toTraineeMembershipItem(membership: Membership, sale: ServiceSale, quota: MembershipQuota): TraineeMembershipItem {
   return {
     id: membership._id.toHexString(),
     kind: quota.kind,

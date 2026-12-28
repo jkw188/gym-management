@@ -4,9 +4,5 @@ import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
 import { EnvironmentCheck } from '../../infrastructure/environment/environment-check';
 
-@Module({
-  controllers: [HealthController],
-  providers: [HealthService, EnvironmentCheck],
-  exports: [EnvironmentCheck],
-})
+@Module({ controllers: [HealthController], providers: [HealthService, EnvironmentCheck], exports: [EnvironmentCheck] })
 export class HealthModule {}

@@ -20,12 +20,7 @@ export class PasswordService {
   // Băm mật khẩu bằng argon2id trước khi lưu, nên trong database không có mật khẩu thật.
   async hash(password: string): Promise<string> {
     this.validate(password);
-    return argon2.hash(password, {
-      type: argon2.argon2id,
-      memoryCost: 19456,
-      timeCost: 2,
-      parallelism: 1,
-    });
+    return argon2.hash(password, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
   }
 
   // So mật khẩu người dùng nhập với bản băm đã lưu; có lỗi gì cũng coi là sai.
@@ -49,11 +44,7 @@ export class PasswordService {
       if (!hash.startsWith("$argon2id$")) throw new Error("Hash không hợp lệ");
       return await argon2.verify(hash, password);
     } catch {
-      throw new ApplicationError(
-        503,
-        "SERVICE_UNAVAILABLE",
-        "Dịch vụ chưa sẵn sàng, vui lòng thử lại",
-      );
+      throw new ApplicationError(503, "SERVICE_UNAVAILABLE", "Dịch vụ chưa sẵn sàng, vui lòng thử lại");
     }
   }
 }

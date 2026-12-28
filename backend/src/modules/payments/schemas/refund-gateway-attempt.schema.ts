@@ -3,21 +3,9 @@
 import { Schema, Types } from 'mongoose';
 import { fromVndDecimal } from '../../../common/utils/vnd-money';
 
-export const REFUND_GATEWAY_STATUSES = [
-  "CREATED",
-  "ACCEPTED",
-  "PENDING",
-  "UNKNOWN",
-  "SUCCEEDED",
-  "FAILED",
-] as const;
+export const REFUND_GATEWAY_STATUSES = ["CREATED", "ACCEPTED", "PENDING", "UNKNOWN", "SUCCEEDED", "FAILED"] as const;
 // Lệnh "chưa rõ kết quả": còn giữ ngân sách và chặn gửi lệnh mới (US-68-F13, D22).
-export const OPEN_REFUND_GATEWAY_STATUSES = [
-  "CREATED",
-  "ACCEPTED",
-  "PENDING",
-  "UNKNOWN",
-] as const;
+export const OPEN_REFUND_GATEWAY_STATUSES = ["CREATED", "ACCEPTED", "PENDING", "UNKNOWN"] as const;
 export type RefundGatewayStatus = (typeof REFUND_GATEWAY_STATUSES)[number];
 
 export interface RefundGatewayAttempt {
@@ -52,18 +40,8 @@ export const RefundGatewayAttemptSchema = new Schema<RefundGatewayAttempt>(
       },
     },
     transaction_type: { type: String, required: true, enum: ["02", "03"] },
-    environment: {
-      type: String,
-      required: true,
-      enum: ["SANDBOX"],
-      default: "SANDBOX",
-    },
-    status: {
-      type: String,
-      required: true,
-      enum: REFUND_GATEWAY_STATUSES,
-      default: "CREATED",
-    },
+    environment: { type: String, required: true, enum: ["SANDBOX"], default: "SANDBOX" },
+    status: { type: String, required: true, enum: REFUND_GATEWAY_STATUSES, default: "CREATED" },
     approved_by: { type: Schema.Types.ObjectId, required: true },
     provider_response_code: { type: String, maxlength: 10 },
     created_at: { type: Date, required: true },
@@ -73,23 +51,11 @@ export const RefundGatewayAttemptSchema = new Schema<RefundGatewayAttempt>(
 );
 
 // F12: mỗi lệnh gửi cổng một request_id riêng.
-RefundGatewayAttemptSchema.index(
-  { request_id: 1 },
-  { unique: true, name: "refund_gateway_attempts_request_unique" },
-);
+RefundGatewayAttemptSchema.index({ request_id: 1 }, { unique: true, name: "refund_gateway_attempts_request_unique" });
 // US-68-TC22 (D22, D23): một nghĩa vụ hoàn chỉ có một lệnh chưa rõ kết quả; lệnh FAILED/SUCCEEDED không giữ slot.
 RefundGatewayAttemptSchema.index(
   { refund_id: 1 },
-  {
-    unique: true,
-    name: "refund_gateway_attempts_open_refund_unique",
-    partialFilterExpression: {
-      status: { $in: [...OPEN_REFUND_GATEWAY_STATUSES] },
-    },
-  },
+  { unique: true, name: "refund_gateway_attempts_open_refund_unique", partialFilterExpression: { status: { $in: [...OPEN_REFUND_GATEWAY_STATUSES] } } },
 );
 // D24: tính ngân sách hoàn theo payment.
-RefundGatewayAttemptSchema.index(
-  { payment_id: 1 },
-  { name: "refund_gateway_attempts_payment" },
-);
+RefundGatewayAttemptSchema.index({ payment_id: 1 }, { name: "refund_gateway_attempts_payment" });

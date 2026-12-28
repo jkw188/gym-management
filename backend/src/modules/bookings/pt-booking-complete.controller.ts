@@ -16,17 +16,7 @@ export class PtBookingCompleteController {
   @Post("me/pt-bookings/:id/complete")
   @HttpCode(200)
   @FixedPermission("ptBookings.completeOwn")
-  complete(
-    @CurrentUser() user: AuthPrincipal,
-    @Param() params: PtBookingIdParamDto,
-    @IdempotencyKey() key: string,
-    @Body() dto: CompletePtBookingDto,
-  ) {
-    return this.completions.complete({
-      actorId: user.id,
-      bookingId: params.id,
-      version: dto.version,
-      idempotencyKey: key,
-    });
+  complete(@CurrentUser() user: AuthPrincipal, @Param() params: PtBookingIdParamDto, @IdempotencyKey() key: string, @Body() dto: CompletePtBookingDto) {
+    return this.completions.complete({ actorId: user.id, bookingId: params.id, version: dto.version, idempotencyKey: key });
   }
 }

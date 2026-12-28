@@ -38,9 +38,7 @@ function freePort(): Promise<number> {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
-      server.close(() =>
-        resolve(typeof address === "object" && address ? address.port : 0),
-      );
+      server.close(() => resolve(typeof address === "object" && address ? address.port : 0));
     });
   });
 }
@@ -48,16 +46,9 @@ function freePort(): Promise<number> {
 // Chạy App B ở process riêng, chờ log APPLICATION_STARTED của main.ts.
 function startSecondApp(env: NodeJS.ProcessEnv): Promise<ChildProcess> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["dist/main.js"], {
-      cwd: backendRoot,
-      env,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = spawn(process.execPath, ["dist/main.js"], { cwd: backendRoot, env, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
-    const timer = setTimeout(
-      () => reject(new Error(`App B không khởi động kịp: ${output}`)),
-      60000,
-    );
+    const timer = setTimeout(() => reject(new Error(`App B không khởi động kịp: ${output}`)), 60000);
     const onData = (chunk: Buffer) => {
       output += chunk.toString();
       if (output.includes("APPLICATION_STARTED")) {
@@ -83,10 +74,7 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     const shared = {
       NODE_ENV: "test",
       FRONTEND_ORIGIN: origin,
@@ -106,27 +94,17 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
 
     // App A trong process Jest.
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
 
     // App B: build mới từ src để chạy đúng code hiện tại, rồi mở ở process riêng.
     execSync("npx nest build", { cwd: backendRoot, stdio: "pipe" });
     const port = await freePort();
-    secondApp = await startSecondApp({
-      ...process.env,
-      ...shared,
-      PORT: String(port),
-    });
+    secondApp = await startSecondApp({ ...process.env, ...shared, PORT: String(port) });
     secondUrl = `http://127.0.0.1:${port}`;
   }, 600000);
 
@@ -134,17 +112,12 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Giới hạn đăng nhập của App A lưu trong bộ nhớ: mỗi test dùng bộ mới (chỉ đăng nhập qua App A).
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // US-28-G02: writer ca (US-24/25) lấy khóa lịch schedule_guards; môi trường thật do lệnh ensure-indexes tạo sẵn.
-    await connection
-      .db!.collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await connection.db!.collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -157,8 +130,7 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
   });
 
   const db = () => connection.db!;
-  const count = (name: string, filter: Record<string, unknown> = {}) =>
-    db().collection(name).countDocuments(filter);
+  const count = (name: string, filter: Record<string, unknown> = {}) => db().collection(name).countDocuments(filter);
   const appA = () => request(app.getHttpServer());
   const appB = () => request(secondUrl);
   // Request i chẵn vào App A, lẻ vào App B.
@@ -167,12 +139,8 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
 
   // ---------- Thời gian: ngày tương lai theo lịch Việt Nam ----------
   const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
-  const vnDay = (days: number) =>
-    new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-  const asDate = (hhmm: string, onDay = vnDay(10)) =>
-    new Date(`${onDay}T${hhmm}:00+07:00`);
+  const vnDay = (days: number) => new Date(Date.now() + VN_OFFSET_MS + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const asDate = (hhmm: string, onDay = vnDay(10)) => new Date(`${onDay}T${hhmm}:00+07:00`);
 
   // ---------- Chuẩn bị: PT mẫu (account TRAINER + hồ sơ trainers), đăng nhập thật qua App A ----------
   let phoneSeq = 0;
@@ -182,43 +150,28 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0912520${String(phoneSeq).padStart(3, "0")}`;
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `US25 PT ${phoneSeq}`,
-      passwordHash,
-    });
-    const response = await appA()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `US25 PT ${phoneSeq}`, passwordHash });
+    const response = await appA().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     const trainerId = new ObjectId();
     const now = new Date();
-    await db().collection("trainers").insertOne({
-      _id: trainerId,
-      id: trainerId,
-      account_id: account.id,
-      specialty: "Thể hình",
-      status: "ACTIVE",
-      version: 0,
-      created_at: now,
-      updated_at: now,
-    });
-    return {
-      accountId: account.id.toHexString(),
-      accessToken: response.body.accessToken as string,
-      trainerId,
-    };
+    await db()
+      .collection("trainers")
+      .insertOne({
+        _id: trainerId,
+        id: trainerId,
+        account_id: account.id,
+        specialty: "Thể hình",
+        status: "ACTIVE",
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      });
+    return { accountId: account.id.toHexString(), accessToken: response.body.accessToken as string, trainerId };
   }
   type Pt = Awaited<ReturnType<typeof trainer>>;
 
   // Ghi thẳng một ca (mặc định CONFIRMED 08:00–12:00 ngày tương lai `day` ngày nữa, version 0).
-  async function insertShift(
-    trainerId: ObjectId,
-    status = "CONFIRMED",
-    day = 10,
-  ) {
+  async function insertShift(trainerId: ObjectId, status = "CONFIRMED", day = 10) {
     const id = new ObjectId();
     const now = new Date();
     await db()
@@ -240,43 +193,25 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
     return id;
   }
 
-  const confirmOn = (
-    agent: Agent,
-    pt: Pt,
-    id: ObjectId,
-    body: Record<string, unknown>,
-    key = randomUUID(),
-  ) =>
+  const confirmOn = (agent: Agent, pt: Pt, id: ObjectId, body: Record<string, unknown>, key = randomUUID()) =>
     agent
       .post(`${base}/${id.toHexString()}/confirm`)
       .set("Origin", origin)
       .set("Authorization", `Bearer ${pt.accessToken}`)
       .set("Idempotency-Key", key)
       .send(body);
-  const cancelOn = (
-    agent: Agent,
-    pt: Pt,
-    id: ObjectId,
-    body: Record<string, unknown>,
-    key = randomUUID(),
-  ) =>
+  const cancelOn = (agent: Agent, pt: Pt, id: ObjectId, body: Record<string, unknown>, key = randomUUID()) =>
     agent
       .post(`${base}/${id.toHexString()}/cancel`)
       .set("Origin", origin)
       .set("Authorization", `Bearer ${pt.accessToken}`)
       .set("Idempotency-Key", key)
       .send(body);
-  const shiftInDb = (id: ObjectId) =>
-    db().collection("work_shifts").findOne({ _id: id });
-  const bookedOf = (id: ObjectId) =>
-    count("pt_bookings", { shift_id: id, status: "BOOKED" });
+  const shiftInDb = (id: ObjectId) => db().collection("work_shifts").findOne({ _id: id });
+  const bookedOf = (id: ObjectId) => count("pt_bookings", { shift_id: id, status: "BOOKED" });
 
   // Writer đặt lịch giả theo S04-G01 (xem comment đầu file). Chạy bằng client MongoDB riêng của test, song song với hai app.
-  async function fakeBook(
-    shiftId: ObjectId,
-    trainerId: ObjectId,
-    slotStart: Date,
-  ): Promise<"BOOKED" | "SHIFT_UNAVAILABLE"> {
+  async function fakeBook(shiftId: ObjectId, trainerId: ObjectId, slotStart: Date): Promise<"BOOKED" | "SHIFT_UNAVAILABLE"> {
     const session = connection.getClient().startSession();
     let result: "BOOKED" | "SHIFT_UNAVAILABLE" = "SHIFT_UNAVAILABLE";
     try {
@@ -284,14 +219,8 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
         async () => {
           await db()
             .collection<{ _id: string; revision: Long }>("schedule_guards")
-            .updateOne(
-              { _id: "global" },
-              { $inc: { revision: Long.fromNumber(1) } },
-              { upsert: true, session },
-            );
-          const shift = await db()
-            .collection("work_shifts")
-            .findOne({ _id: shiftId, status: "CONFIRMED" }, { session });
+            .updateOne({ _id: "global" }, { $inc: { revision: Long.fromNumber(1) } }, { upsert: true, session });
+          const shift = await db().collection("work_shifts").findOne({ _id: shiftId, status: "CONFIRMED" }, { session });
           if (!shift || shift.start_at.getTime() <= Date.now()) {
             result = "SHIFT_UNAVAILABLE";
             return;
@@ -331,10 +260,7 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
     const pt = await trainer();
     const id = await insertShift(pt.trainerId, "SCHEDULED");
     await confirmOn(appB(), pt, id, { version: 0 }).expect(200);
-    const seenFromA = await appA()
-      .get(`${base}/${id.toHexString()}`)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${pt.accessToken}`);
+    const seenFromA = await appA().get(`${base}/${id.toHexString()}`).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`);
     expect(seenFromA.status).toBe(200);
     expect(seenFromA.body).toMatchObject({ status: "CONFIRMED", version: 1 });
   });
@@ -358,9 +284,7 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
           expect(cancelled.status).toBe(200);
           expect(booking).toBe("SHIFT_UNAVAILABLE");
           expect(booked).toBe(0);
-          expect(
-            await count("shift_events", { shift_id: id, action: "CANCELLED" }),
-          ).toBe(1);
+          expect(await count("shift_events", { shift_id: id, action: "CANCELLED" })).toBe(1);
         } else {
           // Booking thắng: hủy ca bị chặn 409 SHIFT_HAS_BOOKINGS, ca vẫn CONFIRMED, booking giữ nguyên.
           expect(shift!.status).toBe("CONFIRMED");
@@ -378,27 +302,17 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
       for (let round = 0; round < 5; round += 1) {
         const onDay = vnDay(20 + round);
         const id = await insertShift(pt.trainerId, "CONFIRMED", 20 + round);
-        const slots = ["08:00", "09:00", "10:00", "11:00"].map((hhmm) =>
-          asDate(hhmm, onDay),
-        );
+        const slots = ["08:00", "09:00", "10:00", "11:00"].map((hhmm) => asDate(hhmm, onDay));
         const [fromA, fromB, ...bookings] = (await Promise.all([
           cancelOn(appA(), pt, id, { version: 0, reason }),
           cancelOn(appB(), pt, id, { version: 0, reason }),
           ...slots.map((slot) => fakeBook(id, pt.trainerId, slot)),
-        ])) as [
-          request.Response,
-          request.Response,
-          ...Array<"BOOKED" | "SHIFT_UNAVAILABLE">,
-        ];
+        ])) as [request.Response, request.Response, ...Array<"BOOKED" | "SHIFT_UNAVAILABLE">];
         const shift = await shiftInDb(id);
         const booked = await bookedOf(id);
-        const cancelSuccesses = [fromA, fromB].filter(
-          (response) => response.status === 200,
-        ).length;
+        const cancelSuccesses = [fromA, fromB].filter((response) => response.status === 200).length;
         // Số BOOKED trong DB đúng bằng số lệnh đặt báo thành công.
-        expect(booked).toBe(
-          bookings.filter((result) => result === "BOOKED").length,
-        );
+        expect(booked).toBe(bookings.filter((result) => result === "BOOKED").length);
         expect(cancelSuccesses).toBeLessThanOrEqual(1);
         if (shift!.status === "CANCELLED") {
           expect(cancelSuccesses).toBe(1);
@@ -408,19 +322,11 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
           expect(cancelSuccesses).toBe(0);
           expect(booked).toBeGreaterThanOrEqual(1);
         }
-        for (const response of [fromA, fromB].filter(
-          (entry) => entry.status !== 200,
-        )) {
+        for (const response of [fromA, fromB].filter((entry) => entry.status !== 200)) {
           expect(response.status).toBe(409);
-          expect([
-            "SHIFT_HAS_BOOKINGS",
-            "VERSION_CONFLICT",
-            "INVALID_SHIFT_STATE",
-          ]).toContain(response.body.error.code);
+          expect(["SHIFT_HAS_BOOKINGS", "VERSION_CONFLICT", "INVALID_SHIFT_STATE"]).toContain(response.body.error.code);
         }
-        expect(
-          await count("shift_events", { shift_id: id, action: "CANCELLED" }),
-        ).toBe(cancelSuccesses);
+        expect(await count("shift_events", { shift_id: id, action: "CANCELLED" })).toBe(cancelSuccesses);
       }
     });
 
@@ -428,9 +334,7 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
       const pt = await trainer();
       const id = await insertShift(pt.trainerId);
       await cancelOn(appB(), pt, id, { version: 0, reason }).expect(200);
-      expect(await fakeBook(id, pt.trainerId, asDate("08:00"))).toBe(
-        "SHIFT_UNAVAILABLE",
-      );
+      expect(await fakeBook(id, pt.trainerId, asDate("08:00"))).toBe("SHIFT_UNAVAILABLE");
       expect(await bookedOf(id)).toBe(0);
     });
   });
@@ -443,31 +347,16 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
       for (let round = 0; round < 3; round += 1) {
         const pt = await trainer();
         const id = await insertShift(pt.trainerId, "SCHEDULED");
-        const responses = await Promise.all(
-          Array.from({ length: 10 }, (_, index) =>
-            confirmOn(appFor(index), pt, id, { version: 0 }),
-          ),
-        );
+        const responses = await Promise.all(Array.from({ length: 10 }, (_, index) => confirmOn(appFor(index), pt, id, { version: 0 })));
         const statuses = responses.map((response) => response.status);
         expect(statuses.filter((status) => status === 200)).toHaveLength(1);
         expect(statuses.filter((status) => status === 409)).toHaveLength(9);
-        for (const response of responses.filter(
-          (entry) => entry.status === 409,
-        )) {
-          expect(["VERSION_CONFLICT", "INVALID_SHIFT_STATE"]).toContain(
-            response.body.error.code,
-          );
+        for (const response of responses.filter((entry) => entry.status === 409)) {
+          expect(["VERSION_CONFLICT", "INVALID_SHIFT_STATE"]).toContain(response.body.error.code);
         }
-        expect(await shiftInDb(id)).toMatchObject({
-          status: "CONFIRMED",
-          version: 1,
-        });
+        expect(await shiftInDb(id)).toMatchObject({ status: "CONFIRMED", version: 1 });
         expect(await count("shift_events", { shift_id: id })).toBe(1);
-        expect(
-          await count("operation_requests", {
-            actor_id: new ObjectId(pt.accountId),
-          }),
-        ).toBe(1);
+        expect(await count("operation_requests", { actor_id: new ObjectId(pt.accountId) })).toBe(1);
       }
     });
 
@@ -475,16 +364,10 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
       const pt = await trainer();
       for (let round = 0; round < 5; round += 1) {
         const id = await insertShift(pt.trainerId, "SCHEDULED", 10 + round);
-        const [confirmed, cancelled] = await Promise.all([
-          confirmOn(appA(), pt, id, { version: 0 }),
-          cancelOn(appB(), pt, id, { version: 0, reason }),
-        ]);
+        const [confirmed, cancelled] = await Promise.all([confirmOn(appA(), pt, id, { version: 0 }), cancelOn(appB(), pt, id, { version: 0, reason })]);
         expect([confirmed.status, cancelled.status].sort()).toEqual([200, 409]);
         const winner = confirmed.status === 200 ? confirmed : cancelled;
-        expect(await shiftInDb(id)).toMatchObject({
-          status: winner.body.status,
-          version: 1,
-        });
+        expect(await shiftInDb(id)).toMatchObject({ status: winner.body.status, version: 1 });
         expect(await count("shift_events", { shift_id: id })).toBe(1);
       }
     });
@@ -493,50 +376,28 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
       const pt = await trainer();
       const id = await insertShift(pt.trainerId);
       const key = randomUUID();
-      const responses = await Promise.all(
-        Array.from({ length: 20 }, (_, index) =>
-          cancelOn(appFor(index), pt, id, { version: 0, reason }, key),
-        ),
-      );
+      const responses = await Promise.all(Array.from({ length: 20 }, (_, index) => cancelOn(appFor(index), pt, id, { version: 0, reason }, key)));
       // EN-02: request thua cuộc đua có thể trả 503 OPERATION_OUTCOME_UNKNOWN; khi đó tra cứu key phải ra COMMITTED.
       for (const response of responses) {
         expect([200, 503]).toContain(response.status);
-        if (response.status === 503)
-          expect(response.body.error.code).toBe("OPERATION_OUTCOME_UNKNOWN");
+        if (response.status === 503) expect(response.body.error.code).toBe("OPERATION_OUTCOME_UNKNOWN");
       }
       const succeeded = responses.filter((response) => response.status === 200);
       expect(succeeded.length).toBeGreaterThan(0);
-      for (const response of succeeded)
-        expect(response.body).toEqual(succeeded[0].body);
-      expect(await shiftInDb(id)).toMatchObject({
-        status: "CANCELLED",
-        version: 1,
-      });
+      for (const response of succeeded) expect(response.body).toEqual(succeeded[0].body);
+      expect(await shiftInDb(id)).toMatchObject({ status: "CANCELLED", version: 1 });
       expect(await count("shift_events", { shift_id: id })).toBe(1);
-      expect(
-        await count("operation_requests", {
-          actor_id: new ObjectId(pt.accountId),
-        }),
-      ).toBe(1);
-      const lookup = await appB()
-        .get(`/api/operations/SHIFT_CANCEL/${key}`)
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${pt.accessToken}`);
+      expect(await count("operation_requests", { actor_id: new ObjectId(pt.accountId) })).toBe(1);
+      const lookup = await appB().get(`/api/operations/SHIFT_CANCEL/${key}`).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`);
       expect(lookup.status).toBe(200);
-      expect(lookup.body).toMatchObject({
-        status: "COMMITTED",
-        responseStatus: 200,
-        responseBody: succeeded[0].body,
-      });
+      expect(lookup.body).toMatchObject({ status: "COMMITTED", responseStatus: 200, responseBody: succeeded[0].body });
     });
 
     it("US-25-TC10: công bố ở App A, gửi lại cùng key ở App B → body gốc, không thêm audit", async () => {
       const pt = await trainer();
       const id = await insertShift(pt.trainerId, "SCHEDULED");
       const key = randomUUID();
-      const first = await confirmOn(appA(), pt, id, { version: 0 }, key).expect(
-        200,
-      );
+      const first = await confirmOn(appA(), pt, id, { version: 0 }, key).expect(200);
       const replay = await confirmOn(appB(), pt, id, { version: 0 }, key);
       expect(replay.status).toBe(200);
       expect(replay.body).toEqual(first.body);
@@ -552,27 +413,13 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
       const pt = await trainer();
       const id = await insertShift(pt.trainerId, "SCHEDULED");
       // Token còn dùng được trên cả hai app trước khi thu hồi.
-      await appB()
-        .get(`${base}/${id.toHexString()}`)
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${pt.accessToken}`)
-        .expect(200);
+      await appB().get(`${base}/${id.toHexString()}`).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`).expect(200);
       await db()
         .collection("accounts")
-        .updateOne(
-          { _id: new ObjectId(pt.accountId) },
-          { $inc: { auth_version: 1 } },
-        );
-      expect((await confirmOn(appB(), pt, id, { version: 0 })).status).toBe(
-        401,
-      );
-      expect(
-        (await cancelOn(appA(), pt, id, { version: 0, reason })).status,
-      ).toBe(401);
-      expect(await shiftInDb(id)).toMatchObject({
-        status: "SCHEDULED",
-        version: 0,
-      });
+        .updateOne({ _id: new ObjectId(pt.accountId) }, { $inc: { auth_version: 1 } });
+      expect((await confirmOn(appB(), pt, id, { version: 0 })).status).toBe(401);
+      expect((await cancelOn(appA(), pt, id, { version: 0, reason })).status).toBe(401);
+      expect(await shiftInDb(id)).toMatchObject({ status: "SCHEDULED", version: 0 });
       expect(await count("shift_events")).toBe(0);
     });
 
@@ -580,39 +427,23 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
       const pt = await trainer();
       const id = await insertShift(pt.trainerId, "SCHEDULED");
       // Gọi đăng xuất giống test US-02: body JSON rỗng.
-      const logout = await appA()
-        .post("/api/auth/logout")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${pt.accessToken}`)
-        .send({});
+      const logout = await appA().post("/api/auth/logout").set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`).send({});
       expect(logout.status).toBe(204);
-      expect((await confirmOn(appB(), pt, id, { version: 0 })).status).toBe(
-        401,
-      );
-      expect(await shiftInDb(id)).toMatchObject({
-        status: "SCHEDULED",
-        version: 0,
-      });
+      expect((await confirmOn(appB(), pt, id, { version: 0 })).status).toBe(401);
+      expect(await shiftInDb(id)).toMatchObject({ status: "SCHEDULED", version: 0 });
     });
 
     it("US-25-TC02: PT bị chuyển INACTIVE thì App B trả 409 TRAINER_UNAVAILABLE ngay, không dùng dữ liệu cũ", async () => {
       const pt = await trainer();
       const id = await insertShift(pt.trainerId);
-      await appB()
-        .get(`${base}/${id.toHexString()}`)
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${pt.accessToken}`)
-        .expect(200);
+      await appB().get(`${base}/${id.toHexString()}`).set("Origin", origin).set("Authorization", `Bearer ${pt.accessToken}`).expect(200);
       await db()
         .collection("trainers")
         .updateOne({ _id: pt.trainerId }, { $set: { status: "INACTIVE" } });
       const response = await cancelOn(appB(), pt, id, { version: 0, reason });
       expect(response.status).toBe(409);
       expect(response.body.error.code).toBe("TRAINER_UNAVAILABLE");
-      expect(await shiftInDb(id)).toMatchObject({
-        status: "CONFIRMED",
-        version: 0,
-      });
+      expect(await shiftInDb(id)).toMatchObject({ status: "CONFIRMED", version: 0 });
     });
 
     it("US-25-TC02: gửi lại cùng key ở App B sau khi phiên bị thu hồi → 401, không trả lại body gốc", async () => {
@@ -622,10 +453,7 @@ describe("US-25 bước 4: công bố/hủy ca trên hai app instance cùng DB (
       await confirmOn(appA(), pt, id, { version: 0 }, key).expect(200);
       await db()
         .collection("accounts")
-        .updateOne(
-          { _id: new ObjectId(pt.accountId) },
-          { $inc: { auth_version: 1 } },
-        );
+        .updateOne({ _id: new ObjectId(pt.accountId) }, { $inc: { auth_version: 1 } });
       const replay = await confirmOn(appB(), pt, id, { version: 0 }, key);
       expect(replay.status).toBe(401);
       expect(JSON.stringify(replay.body)).not.toContain(id.toHexString());

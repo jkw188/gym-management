@@ -8,10 +8,7 @@ export function toPublicCategory(row: CategoryRow): PublicCategoryDto {
 }
 
 // Đổi sản phẩm thành dữ liệu công khai, không lộ số tồn kho.
-export function toPublicProduct(
-  row: ProductRow,
-  asOf: string,
-): PublicProductDto {
+export function toPublicProduct(row: ProductRow, asOf: string): PublicProductDto {
   const product: PublicProductDto = {
     id: row._id.toHexString(),
     sku: row.sku,

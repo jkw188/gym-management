@@ -14,43 +14,29 @@ interface Command {
   key: string;
   input: UpgradeInput;
 }
-const failureOf = (error: unknown) =>
-  error instanceof ApiError ? error : new ApiError("Không thể xử lý nâng cấp.");
+const failureOf = (error: unknown) => (error instanceof ApiError ? error : new ApiError("Không thể xử lý nâng cấp."));
 const guidance: Record<string, string> = {
   SOURCE_CHANGED: "Kỳ nguồn đã thay đổi. Tải lại và xem trước để xác nhận mới.",
-  SOURCE_NOT_CURRENT:
-    "Kỳ nguồn không còn hiện hành. Tải lại lịch sử và tự chọn lại kỳ.",
-  FUTURE_PERIOD_EXISTS:
-    "Đã có kỳ tương lai cùng loại. Không thể nâng cấp làm đứt chuỗi kỳ đã mua.",
-  PLAN_CHANGED:
-    "Gói đích đã thay đổi. Tải lại và xem trước giá mới trước khi xác nhận.",
-  POLICY_CHANGED:
-    "Chính sách đã thay đổi. Tải lại và xem trước trước khi xác nhận.",
-  QUOTE_EXPIRED:
-    "Đề nghị đã hết hạn. Hủy giao dịch PENDING với lý do rồi báo giá mới; không sửa hoặc thu thêm vào đề nghị cũ.",
+  SOURCE_NOT_CURRENT: "Kỳ nguồn không còn hiện hành. Tải lại lịch sử và tự chọn lại kỳ.",
+  FUTURE_PERIOD_EXISTS: "Đã có kỳ tương lai cùng loại. Không thể nâng cấp làm đứt chuỗi kỳ đã mua.",
+  PLAN_CHANGED: "Gói đích đã thay đổi. Tải lại và xem trước giá mới trước khi xác nhận.",
+  POLICY_CHANGED: "Chính sách đã thay đổi. Tải lại và xem trước trước khi xác nhận.",
+  QUOTE_EXPIRED: "Đề nghị đã hết hạn. Hủy giao dịch PENDING với lý do rồi báo giá mới; không sửa hoặc thu thêm vào đề nghị cũ.",
   QUOTA_INSUFFICIENT: "Quota đích không đủ số buổi đã dùng và đang đặt.",
-  BOOKING_CONFLICT:
-    "Có buổi BOOKED đang bắt đầu hoặc không nằm trong kỳ đích. Không tự chuyển giờ hoặc hủy buổi.",
-  PENDING_SALE_EXISTS:
-    "Đã có giao dịch chờ cùng loại. Xử lý giao dịch chờ trước khi tạo đề nghị mới.",
+  BOOKING_CONFLICT: "Có buổi BOOKED đang bắt đầu hoặc không nằm trong kỳ đích. Không tự chuyển giờ hoặc hủy buổi.",
+  PENDING_SALE_EXISTS: "Đã có giao dịch chờ cùng loại. Xử lý giao dịch chờ trước khi tạo đề nghị mới.",
 };
 // Đọc lại lệnh nâng cấp chưa rõ kết quả đã lưu trong trình duyệt, đúng hội viên này mới dùng.
 function restore(storageKey: string, memberId: string): Command | null {
   try {
-    const value = JSON.parse(
-      sessionStorage.getItem(storageKey) ?? "null",
-    ) as Command | null;
+    const value = JSON.parse(sessionStorage.getItem(storageKey) ?? "null") as Command | null;
     if (
       value &&
       /^[0-9a-f-]{36}$/i.test(value.key) &&
       value.input?.memberId === memberId &&
       /^[0-9a-f]{24}$/i.test(value.input.sourceMembershipId) &&
       /^[0-9a-f]{24}$/i.test(value.input.targetPlanId) &&
-      [
-        value.input.sourceVersion,
-        value.input.targetPlanVersion,
-        value.input.policyVersion,
-      ].every((n) => Number.isSafeInteger(n) && n >= 0)
+      [value.input.sourceVersion, value.input.targetPlanVersion, value.input.policyVersion].every((n) => Number.isSafeInteger(n) && n >= 0)
     )
       return value;
   } catch {
@@ -94,17 +80,12 @@ function QuoteDetails({ quote }: { quote: UpgradeQuote }) {
       <div>
         <dt>Buổi đã dùng / giữ</dt>
         <dd>
-          {quote.quotaSummary.used} / {quote.quotaSummary.reserved} (quota đích{" "}
-          {quote.quotaSummary.targetSessions})
+          {quote.quotaSummary.used} / {quote.quotaSummary.reserved} (quota đích {quote.quotaSummary.targetSessions})
         </dd>
       </div>
       <div>
         <dt>Hạn báo giá (VN)</dt>
-        <dd>
-          {new Date(quote.quoteExpiresAt).toLocaleString("vi-VN", {
-            timeZone: "Asia/Ho_Chi_Minh",
-          })}
-        </dd>
+        <dd>{new Date(quote.quoteExpiresAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</dd>
       </div>
     </dl>
   );
@@ -124,9 +105,7 @@ export function ServiceUpgradePanel({
   onClose?: () => void;
 }) {
   const storageKey = `service-upgrade:${apiClient.getSnapshot().user?.id ?? "session"}:${memberId}`;
-  const [command, setCommand] = useState<Command | null>(() =>
-    restore(storageKey, memberId),
-  );
+  const [command, setCommand] = useState<Command | null>(() => restore(storageKey, memberId));
   const [targets, setTargets] = useState<UpgradeTargets | null>(null);
   const [targetId, setTargetId] = useState("");
   const [preview, setPreview] = useState<UpgradePreview | null>(null);
@@ -242,10 +221,7 @@ export function ServiceUpgradePanel({
         accepted(await upgradesApi.create(next.input, next.key));
       } catch (cause) {
         const issue = failureOf(cause);
-        if (
-          [400, 404].includes(issue.status ?? 0) ||
-          (issue.status === 409 && issue.code !== "IDEMPOTENCY_CONFLICT")
-        ) {
+        if ([400, 404].includes(issue.status ?? 0) || (issue.status === 409 && issue.code !== "IDEMPOTENCY_CONFLICT")) {
           keep(null);
           if (alive.current) {
             setPreview(null);
@@ -262,10 +238,7 @@ export function ServiceUpgradePanel({
       try {
         accepted((await upgradesApi.operation(command.key)).responseBody);
       } catch (cause) {
-        if (failureOf(cause).status === 404)
-          throw new ApiError(
-            "Chưa thấy kết quả; yêu cầu có thể vẫn đang xử lý. Giữ nguyên khóa, không chuyển gói lần nữa.",
-          );
+        if (failureOf(cause).status === 404) throw new ApiError("Chưa thấy kết quả; yêu cầu có thể vẫn đang xử lý. Giữ nguyên khóa, không chuyển gói lần nữa.");
         throw cause;
       }
     });
@@ -279,11 +252,7 @@ export function ServiceUpgradePanel({
     onClose?.();
   }
   return (
-    <WorkspaceDialog
-      title="Nâng cấp gói"
-      busy={busy || !!command}
-      onClose={handleClose}
-    >
+    <WorkspaceDialog title="Nâng cấp gói" busy={busy || !!command} onClose={handleClose}>
       <section aria-label="Nâng cấp kỳ gói" aria-busy={busy}>
         {busy && (
           <p role="status" className="gm-form-note">
@@ -298,28 +267,17 @@ export function ServiceUpgradePanel({
         )}
         {storageWarning && (
           <p role="alert" className="gm-form-alert">
-            Không lưu được khóa khôi phục. Giữ cửa sổ này mở đến khi xác định
-            kết quả.
+            Không lưu được khóa khôi phục. Giữ cửa sổ này mở đến khi xác định kết quả.
           </p>
         )}
         {command && (
           <div className="gm-form-alert">
             <p>Chưa xác định kết quả. Giữ nguyên yêu cầu và khóa nâng cấp.</p>
             <div className="jk-dialog-actions">
-              <button
-                className="secondary"
-                disabled={busy}
-                type="button"
-                onClick={() => void lookup()}
-              >
+              <button className="secondary" disabled={busy} type="button" onClick={() => void lookup()}>
                 Tra cứu kết quả
               </button>
-              <button
-                className="gm-primary"
-                disabled={busy}
-                type="button"
-                onClick={() => void send(command)}
-              >
+              <button className="gm-primary" disabled={busy} type="button" onClick={() => void send(command)}>
                 Gửi lại cùng yêu cầu
               </button>
             </div>
@@ -338,15 +296,13 @@ export function ServiceUpgradePanel({
                     <div>
                       <dt>Kỳ hiện tại</dt>
                       <dd>
-                        {formatDay(targets.source.startDate)} →{" "}
-                        {formatDay(targets.source.endDate)}
+                        {formatDay(targets.source.startDate)} → {formatDay(targets.source.endDate)}
                       </dd>
                     </div>
                     <div className="gm-facts-wide">
                       <dt>Buổi sử dụng</dt>
                       <dd>
-                        {targets.source.sessionsUsed} /{" "}
-                        {targets.source.sessionsQuota} buổi
+                        {targets.source.sessionsUsed} / {targets.source.sessionsQuota} buổi
                       </dd>
                     </div>
                     {/* US-16 mục UI: so sánh quyền lợi gói cũ với gói đích. */}
@@ -357,14 +313,10 @@ export function ServiceUpgradePanel({
                   </dl>
                 </div>
                 {!targets.items.length ? (
-                  <p className="gm-form-note">
-                    Không có chính sách nâng cấp phù hợp cho gói này.
-                  </p>
+                  <p className="gm-form-note">Không có chính sách nâng cấp phù hợp cho gói này.</p>
                 ) : (
                   <div className="gm-form-field">
-                    <label htmlFor="upgrade-target">
-                      Gói nâng cấp theo chính sách *
-                    </label>
+                    <label htmlFor="upgrade-target">Gói nâng cấp theo chính sách *</label>
                     <select
                       id="upgrade-target"
                       disabled={busy || stale}
@@ -384,29 +336,18 @@ export function ServiceUpgradePanel({
                   </div>
                 )}
                 {target && !preview && (
-                  <p
-                    className="gm-form-note"
-                    style={{ marginTop: 10, marginBottom: 0 }}
-                  >
-                    Gói đích: <strong>{formatVnd(target.price)}</strong> ·{" "}
-                    {target.durationDays} ngày
+                  <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>
+                    Gói đích: <strong>{formatVnd(target.price)}</strong> · {target.durationDays} ngày
                     {target.sessions ? ` · ${target.sessions} buổi` : ""}
                   </p>
                 )}
               </>
             )}
             {preview && (
-              <div
-                className="gm-form-meta"
-                style={{ marginTop: 12, marginBottom: 0 }}
-              >
+              <div className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}>
                 <QuoteDetails quote={preview} />
-                <p
-                  className="gm-form-note"
-                  style={{ marginTop: 10, marginBottom: 0 }}
-                >
-                  Chờ thu không đổi gói cũ. Khi hoàn tất thu, gói cũ được thay
-                  thế và giữ lịch sử.
+                <p className="gm-form-note" style={{ marginTop: 10, marginBottom: 0 }}>
+                  Chờ thu không đổi gói cũ. Khi hoàn tất thu, gói cũ được thay thế và giữ lịch sử.
                 </p>
                 {preview.blockingCode && (
                   <p role="alert" className="gm-form-alert">
@@ -419,23 +360,14 @@ export function ServiceUpgradePanel({
                   </p>
                 )}
                 {preview.amountDue === "0" && (
-                  <p
-                    className="gm-form-note"
-                    style={{ marginTop: 8, marginBottom: 0 }}
-                  >
-                    Không phải thu thêm: phát hành chứng từ 0 đồng và chuyển gói
-                    ngay.
+                  <p className="gm-form-note" style={{ marginTop: 8, marginBottom: 0 }}>
+                    Không phải thu thêm: phát hành chứng từ 0 đồng và chuyển gói ngay.
                   </p>
                 )}
               </div>
             )}
             <div className="jk-dialog-actions">
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={handleClose}
-              >
+              <button type="button" className="secondary" disabled={busy} onClick={handleClose}>
                 Quay lại
               </button>
               <button
@@ -452,12 +384,7 @@ export function ServiceUpgradePanel({
                 <Icon name="retry" label="Tải lại nguồn và chính sách" />
               </button>
               {!preview && (
-                <button
-                  type="button"
-                  className="gm-primary"
-                  disabled={busy || stale || !target}
-                  onClick={() => void review()}
-                >
+                <button type="button" className="gm-primary" disabled={busy || stale || !target} onClick={() => void review()}>
                   Xem báo giá
                 </button>
               )}
@@ -467,10 +394,7 @@ export function ServiceUpgradePanel({
                   className="gm-primary"
                   disabled={busy || stale || !preview.canProceed || expired}
                   onClick={() => {
-                    if (
-                      !sending.current &&
-                      Date.now() < Date.parse(preview.quoteExpiresAt)
-                    )
+                    if (!sending.current && Date.now() < Date.parse(preview.quoteExpiresAt))
                       void send({
                         key: crypto.randomUUID(),
                         input: {
@@ -493,10 +417,7 @@ export function ServiceUpgradePanel({
         {result && (
           <>
             <div className="gm-form-meta" style={{ marginBottom: 0 }}>
-              <dl
-                className="gm-facts"
-                style={{ marginBottom: result.quote ? 12 : 0 }}
-              >
+              <dl className="gm-facts" style={{ marginBottom: result.quote ? 12 : 0 }}>
                 <div>
                   <dt>Mã giao dịch</dt>
                   <dd>{result.transactionCode}</dd>
@@ -512,41 +433,24 @@ export function ServiceUpgradePanel({
             </div>
             {result.transactionStatus === "PENDING" && (
               <>
-                <p
-                  className="gm-form-note"
-                  style={{ marginTop: 12, marginBottom: 0 }}
-                >
+                <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
                   Đề nghị chờ thu — gói nguồn và lịch PT chưa chuyển.
                 </p>
-                {result.quote &&
-                  now >= Date.parse(result.quote.quoteExpiresAt) && (
-                    <p role="alert" className="gm-form-alert">
-                      {guidance.QUOTE_EXPIRED}
-                    </p>
-                  )}
+                {result.quote && now >= Date.parse(result.quote.quoteExpiresAt) && (
+                  <p role="alert" className="gm-form-alert">
+                    {guidance.QUOTE_EXPIRED}
+                  </p>
+                )}
               </>
             )}
             {result.transactionStatus === "SETTLED" && (
-              <p
-                className="gm-form-note"
-                style={{ marginTop: 12, marginBottom: 0 }}
-              >
-                Đã chuyển sang gói mới ({result.membershipId}). Buổi đã dùng
-                mang sang: {result.carriedSessionsUsed ?? 0}.
+              <p className="gm-form-note" style={{ marginTop: 12, marginBottom: 0 }}>
+                Đã chuyển sang gói mới ({result.membershipId}). Buổi đã dùng mang sang: {result.carriedSessionsUsed ?? 0}.
               </p>
             )}
-            {result.transactionStatus === "CANCELLED" && (
-              <p className="gm-form-alert">
-                Đề nghị đã hủy; gói nguồn giữ nguyên.
-              </p>
-            )}
+            {result.transactionStatus === "CANCELLED" && <p className="gm-form-alert">Đề nghị đã hủy; gói nguồn giữ nguyên.</p>}
             <div className="jk-dialog-actions">
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={handleClose}
-              >
+              <button type="button" className="secondary" disabled={busy} onClick={handleClose}>
                 Đóng
               </button>
               <button
@@ -554,29 +458,17 @@ export function ServiceUpgradePanel({
                 className="secondary"
                 title="Tải kết quả chuyển gói"
                 disabled={busy || !!command}
-                onClick={() =>
-                  void run(async () =>
-                    accepted(await salesApi.detail(result.saleId)),
-                  )
-                }
+                onClick={() => void run(async () => accepted(await salesApi.detail(result.saleId)))}
               >
                 <Icon name="retry" label="Tải kết quả chuyển gói" />
               </button>
               {result.transactionStatus === "PENDING" && (
-                <OperationsRecordLink
-                  record="transaction"
-                  id={result.transactionId}
-                  backParams={{ tab: "memberships" }}
-                >
+                <OperationsRecordLink record="transaction" id={result.transactionId} backParams={{ tab: "memberships" }}>
                   Đối chiếu thanh toán
                 </OperationsRecordLink>
               )}
               {result.transactionStatus === "SETTLED" && (
-                <OperationsRecordLink
-                  record="invoice"
-                  id={result.invoiceId}
-                  backParams={{ tab: "memberships" }}
-                >
+                <OperationsRecordLink record="invoice" id={result.invoiceId} backParams={{ tab: "memberships" }}>
                   Xem chứng từ
                 </OperationsRecordLink>
               )}

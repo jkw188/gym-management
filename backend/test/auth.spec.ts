@@ -20,9 +20,7 @@ describe("US-02 configuration, cookies and limiter", () => {
       { JWT_ACCESS_SECRET, JWT_ACCESS_TTL_SECONDS: "1800" },
       { JWT_ACCESS_SECRET, REFRESH_TTL_SECONDS: "999999" },
     ])
-      expect(() => readAuthConfiguration(env)).toThrow(
-        "Invalid environment variables",
-      );
+      expect(() => readAuthConfiguration(env)).toThrow("Invalid environment variables");
     try {
       readAuthConfiguration({ JWT_ACCESS_SECRET: "short-secret" });
     } catch (error) {
@@ -32,48 +30,27 @@ describe("US-02 configuration, cookies and limiter", () => {
 
   it("TC08: sets host-only HttpOnly Lax cookies and permits insecure cookies only for local development", () => {
     const expires = new Date();
-    expect(
-      refreshCookieOptions("development", "http://localhost:5173", expires),
-    ).toEqual({
+    expect(refreshCookieOptions("development", "http://localhost:5173", expires)).toEqual({
       httpOnly: true,
       sameSite: "lax",
       path: "/api/auth",
       secure: false,
       expires,
     });
-    expect(
-      refreshCookieOptions("production", "https://gym.example", expires).secure,
-    ).toBe(true);
-    expect(
-      refreshCookieOptions("development", "https://gym.example", expires)
-        .secure,
-    ).toBe(true);
+    expect(refreshCookieOptions("production", "https://gym.example", expires).secure).toBe(true);
+    expect(refreshCookieOptions("development", "https://gym.example", expires).secure).toBe(true);
   });
 
   it("US-03 TC08: logout clears the cookie with the same name/path/flags, Secure in production", () => {
-    expect(
-      refreshCookieOptions("development", "http://localhost:5173"),
-    ).toEqual({
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/api/auth",
-      secure: false,
-    });
-    expect(refreshCookieOptions("production", "https://gym.example")).toEqual({
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/api/auth",
-      secure: true,
-    });
+    expect(refreshCookieOptions("development", "http://localhost:5173")).toEqual({ httpOnly: true, sameSite: "lax", path: "/api/auth", secure: false });
+    expect(refreshCookieOptions("production", "https://gym.example")).toEqual({ httpOnly: true, sameSite: "lax", path: "/api/auth", secure: true });
   });
 
   it("TC05–06: shares normalized phone buckets, also caps IP and resets after 60 seconds", () => {
     const limiter = new LoginLimiter();
-    for (let i = 0; i < 5; i++)
-      expect(limiter.consume("ip1", "+84901234567", 0)).toBe(0);
+    for (let i = 0; i < 5; i++) expect(limiter.consume("ip1", "+84901234567", 0)).toBe(0);
     expect(limiter.consume("ip1", "+84901234567", 1000)).toBe(59);
-    for (let i = 0; i < 15; i++)
-      expect(limiter.consume("ip1", `phone-${i}`, 1000)).toBe(0);
+    for (let i = 0; i < 15; i++) expect(limiter.consume("ip1", `phone-${i}`, 1000)).toBe(0);
     expect(limiter.consume("ip1", "other", 1000)).toBe(59);
     expect(limiter.consume("ip2", "+84901234567", 1000)).toBe(0);
     expect(limiter.consume("ip1", "+84901234567", 61000)).toBe(0);

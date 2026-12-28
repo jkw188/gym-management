@@ -32,53 +32,20 @@ export const MemberSchema = new Schema<Member>(
         return value.equals(this._id);
       },
     },
-    member_code: {
-      type: String,
-      required: true,
-      immutable: true,
-      maxlength: 30,
-      match: /^HV-[a-f0-9]{24}$/,
-    },
+    member_code: { type: String, required: true, immutable: true, maxlength: 30, match: /^HV-[a-f0-9]{24}$/ },
     account_id: { type: Schema.Types.ObjectId, ref: "Account" },
     full_name: { type: String, required: true, set: normalizeFullName },
     phone: { type: String, required: true, maxlength: 20, set: normalizePhone },
     birth_date: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     address: { type: String, maxlength: 255 },
     version: { type: Schema.Types.Int32, required: true, default: 0, min: 0 },
-    service_revision: {
-      type: Schema.Types.BigInt,
-      required: true,
-      default: 0n,
-      validate: (value: bigint) => value >= 0n,
-    },
+    service_revision: { type: Schema.Types.BigInt, required: true, default: 0n, validate: (value: bigint) => value >= 0n },
     created_by: { type: Schema.Types.ObjectId, required: true },
     updated_by: { type: Schema.Types.ObjectId, required: true },
   },
-  {
-    collection: "members",
-    id: false,
-    versionKey: false,
-    strict: "throw",
-    timestamps: { createdAt: "created_at", updatedAt: "updated_at" },
-  },
+  { collection: "members", id: false, versionKey: false, strict: "throw", timestamps: { createdAt: "created_at", updatedAt: "updated_at" } },
 );
-MemberSchema.index(
-  { member_code: 1 },
-  { unique: true, name: "members_code_unique" },
-);
-MemberSchema.index(
-  { phone: 1 },
-  { unique: true, name: "members_phone_unique" },
-);
-MemberSchema.index(
-  { account_id: 1 },
-  {
-    unique: true,
-    name: "members_account_unique",
-    partialFilterExpression: { account_id: { $type: "objectId" } },
-  },
-);
-MemberSchema.index(
-  { created_at: -1, _id: -1 },
-  { name: "members_created_desc" },
-);
+MemberSchema.index({ member_code: 1 }, { unique: true, name: "members_code_unique" });
+MemberSchema.index({ phone: 1 }, { unique: true, name: "members_phone_unique" });
+MemberSchema.index({ account_id: 1 }, { unique: true, name: "members_account_unique", partialFilterExpression: { account_id: { $type: "objectId" } } });
+MemberSchema.index({ created_at: -1, _id: -1 }, { name: "members_created_desc" });

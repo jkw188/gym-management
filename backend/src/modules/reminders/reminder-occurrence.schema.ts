@@ -26,29 +26,12 @@ export interface ReminderOccurrence {
 
 export const ReminderOccurrenceSchema = new Schema<ReminderOccurrence>(
   {
-    event_key: {
-      type: String,
-      required: true,
-      maxlength: 120,
-      immutable: true,
-    },
-    source_type: {
-      type: String,
-      enum: ["MEMBERSHIP", "PT_BOOKING"],
-      required: true,
-    },
+    event_key: { type: String, required: true, maxlength: 120, immutable: true },
+    source_type: { type: String, enum: ["MEMBERSHIP", "PT_BOOKING"], required: true },
     source_id: { type: Schema.Types.ObjectId, required: true },
-    milestone: {
-      type: String,
-      enum: ["3D", "1D", "24H", "2H"],
-      required: true,
-    },
+    milestone: { type: String, enum: ["3D", "1D", "24H", "2H"], required: true },
     due_at: { type: Date, required: true },
-    status: {
-      type: String,
-      enum: ["STORED", "SKIPPED_STALE", "SKIPPED_INELIGIBLE"],
-      required: true,
-    },
+    status: { type: String, enum: ["STORED", "SKIPPED_STALE", "SKIPPED_INELIGIBLE"], required: true },
     reason_code: { type: String, maxlength: 64 },
     notification_id: { type: Schema.Types.ObjectId },
     source_snapshot: {
@@ -70,11 +53,5 @@ export const ReminderOccurrenceSchema = new Schema<ReminderOccurrence>(
   },
   { collection: "reminder_occurrences", versionKey: false, strict: "throw" },
 );
-ReminderOccurrenceSchema.index(
-  { source_type: 1, source_id: 1, milestone: 1 },
-  { unique: true, name: "reminder_source_milestone_unique" },
-);
-ReminderOccurrenceSchema.index(
-  { event_key: 1 },
-  { unique: true, name: "reminder_event_key_unique" },
-);
+ReminderOccurrenceSchema.index({ source_type: 1, source_id: 1, milestone: 1 }, { unique: true, name: "reminder_source_milestone_unique" });
+ReminderOccurrenceSchema.index({ event_key: 1 }, { unique: true, name: "reminder_event_key_unique" });

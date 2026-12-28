@@ -5,9 +5,7 @@ import { Connection, Types } from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { FINANCIAL_INDEXES, hasFinancialIndex } from '../transaction/financial-integrity';
 
-export async function supportsTransactions(
-  connection: Connection,
-): Promise<boolean> {
+export async function supportsTransactions(connection: Connection): Promise<boolean> {
   const hello = await connection.db!.admin().command({ hello: 1 });
   return typeof hello.setName === "string" || hello.msg === "isdbgrid";
 }
@@ -19,15 +17,11 @@ export class EnvironmentCheck {
   // Never repairs indexes/data. The sole probe write is deliberately aborted after preflight passes.
   async assertReady(): Promise<void> {
     if (!(await supportsTransactions(this.connection))) {
-      throw new Error(
-        "ENVIRONMENT_NOT_READY: MongoDB phải hỗ trợ transaction (replica set hoặc mongos)",
-      );
+      throw new Error("ENVIRONMENT_NOT_READY: MongoDB phải hỗ trợ transaction (replica set hoặc mongos)");
     }
     for (const { collection, index } of FINANCIAL_INDEXES) {
       if (!(await hasFinancialIndex(this.connection, collection, index))) {
-        throw new Error(
-          `ENVIRONMENT_NOT_READY: thiếu index hợp lệ ${collection}/${index.name}; chạy npm run ensure-indexes`,
-        );
+        throw new Error(`ENVIRONMENT_NOT_READY: thiếu index hợp lệ ${collection}/${index.name}; chạy npm run ensure-indexes`);
       }
     }
     await this.probeRollback();
@@ -56,26 +50,16 @@ export class EnvironmentCheck {
             },
             { session },
           );
-          if (!(await collection.findOne({ _id: id }, { session })))
-            throw new Error("ENVIRONMENT_ROLLBACK_PROBE_FAILED");
+          if (!(await collection.findOne({ _id: id }, { session }))) throw new Error("ENVIRONMENT_ROLLBACK_PROBE_FAILED");
           throw rollback;
         },
-        {
-          readConcern: { level: "snapshot" },
-          writeConcern: { w: "majority" },
-          readPreference: "primary",
-          timeoutMS: 10000,
-        },
+        { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" }, readPreference: "primary", timeoutMS: 10000 },
       );
     } catch (error) {
-      if (error !== rollback)
-        throw new Error(
-          "ENVIRONMENT_NOT_READY: transaction ghi/rollback không hoạt động",
-        );
+      if (error !== rollback) throw new Error("ENVIRONMENT_NOT_READY: transaction ghi/rollback không hoạt động");
     } finally {
       await session.endSession();
     }
-    if (await collection.findOne({ _id: id }))
-      throw new Error("ENVIRONMENT_NOT_READY: rollback để lại dữ liệu");
+    if (await collection.findOne({ _id: id })) throw new Error("ENVIRONMENT_NOT_READY: rollback để lại dữ liệu");
   }
 }

@@ -20,12 +20,7 @@ export class CreateUserDto {
   @IsString()
   email?: string;
 
-  @ApiProperty({
-    format: "password",
-    writeOnly: true,
-    minLength: 12,
-    maxLength: 128,
-  })
+  @ApiProperty({ format: "password", writeOnly: true, minLength: 12, maxLength: 128 })
   @IsString()
   @Length(12, 128)
   password!: string;
@@ -48,9 +43,7 @@ export class UpdateUserDto {
   phone?: string;
 
   @ApiPropertyOptional({ maxLength: 190, format: "email", nullable: true })
-  @ValidateIf(
-    (_object, value: unknown) => value !== undefined && value !== null,
-  )
+  @ValidateIf((_object, value: unknown) => value !== undefined && value !== null)
   @IsString()
   email?: string | null;
 
@@ -62,9 +55,7 @@ export class UpdateUserDto {
 }
 
 function queryInteger({ value }: { value: unknown }): unknown {
-  return typeof value === "string" && /^[1-9]\d*$/.test(value)
-    ? Number(value)
-    : value;
+  return typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : value;
 }
 
 export class ListUsersDto {

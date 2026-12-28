@@ -7,22 +7,7 @@ import { ReceivingAccountPolicy } from "../src/common/utils/receiving-account";
 import { readReceivingAccounts } from "../src/config/configuration";
 
 describe("EN-02-D02 / TC13: VND decimal strings", () => {
-  it.each([
-    1,
-    1.5,
-    -1,
-    NaN,
-    Infinity,
-    null,
-    "",
-    "1e3",
-    "1.0",
-    "-1",
-    "+1",
-    " 1",
-    "1,000",
-    "1000000000000",
-  ])("rejects %p", (value) => {
+  it.each([1, 1.5, -1, NaN, Infinity, null, "", "1e3", "1.0", "-1", "+1", " 1", "1,000", "1000000000000"])("rejects %p", (value) => {
     expect(() => normalizeVnd(value)).toThrow();
   });
   it("normalizes only integer strings and round-trips Decimal128", () => {
@@ -45,13 +30,7 @@ describe("EN-02-D02 / TC13: VND decimal strings", () => {
 });
 
 describe("EN-02-D03 / TC14: calendar days and Vietnam server clock", () => {
-  it.each([
-    "2025-02-29",
-    "2026-04-31",
-    "2026-2-01",
-    "0000-01-01",
-    "2026-11-08T00:00:00Z",
-  ])("rejects invalid date %s", (value) => {
+  it.each(["2025-02-29", "2026-04-31", "2026-2-01", "0000-01-01", "2026-11-08T00:00:00Z"])("rejects invalid date %s", (value) => {
     expect(() => assertBusinessDate(value)).toThrow();
   });
   it("handles leap day, month/year boundaries and inclusive duration", () => {
@@ -64,9 +43,7 @@ describe("EN-02-D03 / TC14: calendar days and Vietnam server clock", () => {
   });
   it("uses Asia/Ho_Chi_Minh even when UTC is the previous day", () => {
     const clock = new ServerClock();
-    jest
-      .spyOn(clock, "now")
-      .mockReturnValue(new Date("2026-11-07T17:00:00.000Z"));
+    jest.spyOn(clock, "now").mockReturnValue(new Date("2026-11-07T17:00:00.000Z"));
     expect(clock.today()).toBe("2026-11-08");
     jest.restoreAllMocks();
   });
@@ -75,30 +52,15 @@ describe("EN-02-D03 / TC14: calendar days and Vietnam server clock", () => {
 describe("EN-02 receiving-account configuration", () => {
   it("does not require transfer configuration to start/CASH; TRANSFER fails closed", () => {
     expect(readReceivingAccounts({})).toEqual([]);
-    expect(() =>
-      new ReceivingAccountPolicy(
-        new ConfigService({ receivingAccounts: [] }),
-      ).assertTransferAllowed("MAIN"),
-    ).toThrow();
+    expect(() => new ReceivingAccountPolicy(new ConfigService({ receivingAccounts: [] })).assertTransferAllowed("MAIN")).toThrow();
   });
   it("accepts only configured public codes and validates configuration without leaking values", () => {
-    expect(
-      readReceivingAccounts({ RECEIVING_ACCOUNTS: '["MAIN_VND"]' }),
-    ).toEqual(["MAIN_VND"]);
-    const policy = new ReceivingAccountPolicy(
-      new ConfigService({ receivingAccounts: ["MAIN_VND"] }),
-    );
+    expect(readReceivingAccounts({ RECEIVING_ACCOUNTS: '["MAIN_VND"]' })).toEqual(["MAIN_VND"]);
+    const policy = new ReceivingAccountPolicy(new ConfigService({ receivingAccounts: ["MAIN_VND"] }));
     expect(() => policy.assertTransferAllowed("MAIN_VND")).not.toThrow();
     expect(() => policy.assertTransferAllowed("OTHER")).toThrow();
-    for (const value of [
-      "{}",
-      '["MAIN","MAIN"]',
-      '["bank-secret:xxx"]',
-      "bad",
-    ]) {
-      expect(() =>
-        readReceivingAccounts({ RECEIVING_ACCOUNTS: value }),
-      ).toThrow("Invalid environment variables: RECEIVING_ACCOUNTS");
+    for (const value of ["{}", '["MAIN","MAIN"]', '["bank-secret:xxx"]', "bad"]) {
+      expect(() => readReceivingAccounts({ RECEIVING_ACCOUNTS: value })).toThrow("Invalid environment variables: RECEIVING_ACCOUNTS");
     }
   });
 });

@@ -52,9 +52,7 @@ export class RetailOrderFactory {
       preferredPaymentMethod: input.preferredPaymentMethod,
     };
     // US-41-Q01: fingerprint gồm hash của quoteToken (không lưu token thô) và DTO đã chuẩn hóa.
-    const quoteHash = createHash("sha256")
-      .update(input.quoteToken)
-      .digest("hex");
+    const quoteHash = createHash("sha256").update(input.quoteToken).digest("hex");
     // EN-02, US-41-TC13/TC14: cùng key + cùng payload đã commit → trả lại 201 gốc, kể cả khi giỏ đã trống; khác payload → 409.
     return this.idempotency.execute(
       {
@@ -65,31 +63,15 @@ export class RetailOrderFactory {
         targetId: memberId.toHexString(),
       },
       async (session) => {
-        await this.repository.assertFulfillmentReady([
-          TransactionSchema,
-          RetailCategorySchema,
-          RetailProductSchema,
-        ]);
+        await this.repository.assertFulfillmentReady([TransactionSchema, RetailCategorySchema, RetailProductSchema]);
         const pickup = this.quotes.pickupLocation();
 
         // S06-O01: khóa theo thứ tự catalog_state → members → cart_states → inventory, rồi mới đọc điều kiện để quyết định.
-        await this.guards.acquire(session, {
-          catalog: true,
-          members: [memberId],
-        });
-        const cart = await this.quotes.websiteCart(
-          memberId,
-          input.cartVersion,
-          session,
-        );
+        await this.guards.acquire(session, { catalog: true, members: [memberId] });
+        const cart = await this.quotes.websiteCart(memberId, input.cartVersion, session);
         // Khóa cart_states bằng CAS version+1: hai checkout cùng cartVersion thì chỉ một lệnh thắng (US-41-TC07).
-        if (
-          !(await this.carts.increaseVersion(memberId, cart.version, session))
-        ) {
-          throw retailConflict(
-            "CART_VERSION_CONFLICT",
-            "Giỏ hàng đã thay đổi, vui lòng tải lại",
-          );
+        if (!(await this.carts.increaseVersion(memberId, cart.version, session))) {
+          throw retailConflict("CART_VERSION_CONFLICT", "Giỏ hàng đã thay đổi, vui lòng tải lại");
         }
         const balances = await this.inventory.lock(
           cart.items.map((item) => item.productId),
@@ -98,16 +80,7 @@ export class RetailOrderFactory {
 
         // US-41-F02: tính lại giá sau khóa và so với quote; sản phẩm/tồn/giá đổi → 409, không tự thu theo giá mới.
         const priced = await this.quotes.price(cart.items, session);
-        await this.quotes.verify(
-          input.quoteToken,
-          accountId,
-          {
-            channel: "WEBSITE",
-            memberId: memberId.toHexString(),
-            cartVersion: cart.version,
-          },
-          priced,
-        );
+        await this.quotes.verify(input.quoteToken, accountId, { channel: "WEBSITE", memberId: memberId.toHexString(), cartVersion: cart.version }, priced);
 
         // S06-H01: hạn giữ = giờ server lúc tạo + 24 giờ, không tính từ lúc preview.
         const now = this.clock.now();
@@ -125,11 +98,7 @@ export class RetailOrderFactory {
               kind: "RETAIL",
               amount_due: toVndDecimal(priced.total),
               status: "PENDING",
-              request_key: transactionRequestKey(
-                accountId,
-                "ORDER_CREATE_WEBSITE",
-                key,
-              ),
+              request_key: transactionRequestKey(accountId, "ORDER_CREATE_WEBSITE", key),
               created_at: now,
               version: 0,
               guard_revision: 0n,
@@ -169,8 +138,7 @@ export class RetailOrderFactory {
             productId = new Types.ObjectId(line.productId),
             balance = balances.get(line.productId)!;
           // Đọc lại tồn đã khóa: không đủ → 409, cả lệnh rollback (US-41-TC07: không oversell).
-          if (balance.on_hand - balance.reserved < line.quantity)
-            throw retailConflict("INSUFFICIENT_STOCK", "Không đủ tồn khả dụng");
+          if (balance.on_hand - balance.reserved < line.quantity) throw retailConflict("INSUFFICIENT_STOCK", "Không đủ tồn khả dụng");
           // US-41-TC06: dòng chụp SKU, tên, version sản phẩm, đơn giá và tổng dòng.
           await this.items.create(
             [
@@ -214,14 +182,7 @@ export class RetailOrderFactory {
         // US-41-F04: tổng 0 đồng → hoàn tất transaction (SETTLED + invoice 0, không có payment) ngay trong session này.
         // Chỉ transaction đổi; đơn vẫn PENDING + HELD, Staff vẫn phải xác nhận và bàn giao như đơn thường.
         const invoice =
-          priced.total === "0"
-            ? await this.settlement.completeWithinSession(
-                session,
-                order.toObject() as Order,
-                transaction.toObject(),
-                now,
-              )
-            : null;
+          priced.total === "0" ? await this.settlement.completeWithinSession(session, order.toObject() as Order, transaction.toObject(), now) : null;
 
         // US-41-F03: xóa đúng toàn bộ giỏ đã xác nhận (version đã +1 ở trên).
         await this.carts.deleteAllLines(memberId, session);
@@ -271,11 +232,7 @@ export class RetailOrderFactory {
             ...(invoice ? { invoiceId: invoice.id } : {}),
             notificationState: notification.notificationState,
           },
-          resultIds: {
-            orderId: id,
-            transactionId,
-            ...(invoice ? { invoiceId: invoice.id } : {}),
-          },
+          resultIds: { orderId: id, transactionId, ...(invoice ? { invoiceId: invoice.id } : {}) },
         };
       },
     );
@@ -289,48 +246,29 @@ export class RetailOrderFactory {
         actorId,
         operation: "ORDER_CREATE_POS",
         clientKey: key,
-        payload: {
-          ...intent,
-          channel: "POS",
-          quoteHash: createHash("sha256")
-            .update(input.quoteToken)
-            .digest("hex"),
-        },
+        payload: { ...intent, channel: "POS", quoteHash: createHash("sha256").update(input.quoteToken).digest("hex") },
       },
       async (session) => {
-        await this.repository.assertFulfillmentReady([
-          TransactionSchema,
-          RetailCategorySchema,
-          RetailProductSchema,
-        ]);
+        await this.repository.assertFulfillmentReady([TransactionSchema, RetailCategorySchema, RetailProductSchema]);
         const pickup = this.quotes.pickupLocation();
         await this.guards.acquire(session, { catalog: true });
         // No phone lookup and no cart gate/clear: POS selects a member explicitly, or stays anonymous.
         if (intent.memberId) {
           await this.quotes.buyer(intent, session); // Distinguish missing member before taking its revision.
-          await this.guards.acquire(session, {
-            members: [new Types.ObjectId(intent.memberId)],
-          });
+          await this.guards.acquire(session, { members: [new Types.ObjectId(intent.memberId)] });
         }
         const balances = await this.inventory.lock(
           intent.items.map((item) => item.productId),
           session,
         );
         const priced = await this.quotes.price(intent.items, session);
-        await this.quotes.verify(
-          input.quoteToken,
-          actorId,
-          { channel: "POS", memberId: intent.memberId },
-          priced,
-        );
+        await this.quotes.verify(input.quoteToken, actorId, { channel: "POS", memberId: intent.memberId }, priced);
         const buyer = await this.quotes.buyer(intent, session),
           now = this.clock.now();
         const id = new Types.ObjectId(),
           transactionId = new Types.ObjectId(),
           actor = new Types.ObjectId(actorId);
-        const member = intent.memberId
-          ? { member_id: new Types.ObjectId(intent.memberId) }
-          : {};
+        const member = intent.memberId ? { member_id: new Types.ObjectId(intent.memberId) } : {};
         const [transaction] = await this.transactions.create(
           [
             {
@@ -342,11 +280,7 @@ export class RetailOrderFactory {
               kind: "RETAIL",
               amount_due: toVndDecimal(priced.total),
               status: "PENDING",
-              request_key: transactionRequestKey(
-                actorId,
-                "ORDER_CREATE_POS",
-                key,
-              ),
+              request_key: transactionRequestKey(actorId, "ORDER_CREATE_POS", key),
               created_at: now,
               version: 0,
               guard_revision: 0n,
@@ -385,8 +319,7 @@ export class RetailOrderFactory {
           const itemId = new Types.ObjectId(),
             productId = new Types.ObjectId(line.productId),
             balance = balances.get(line.productId)!;
-          if (balance.on_hand - balance.reserved < line.quantity)
-            throw retailConflict("INSUFFICIENT_STOCK", "Không đủ tồn khả dụng");
+          if (balance.on_hand - balance.reserved < line.quantity) throw retailConflict("INSUFFICIENT_STOCK", "Không đủ tồn khả dụng");
           await this.items.create(
             [
               {
@@ -425,14 +358,7 @@ export class RetailOrderFactory {
           );
         }
         const invoice =
-          priced.total === "0"
-            ? await this.settlement.completeWithinSession(
-                session,
-                order.toObject() as Order,
-                transaction.toObject(),
-                now,
-              )
-            : null;
+          priced.total === "0" ? await this.settlement.completeWithinSession(session, order.toObject() as Order, transaction.toObject(), now) : null;
         const eventKey = `ORDER_CREATED:${id}`;
         await this.repository.events.create(
           [
@@ -477,11 +403,7 @@ export class RetailOrderFactory {
             ...(invoice ? { invoiceId: invoice.id } : {}),
             notificationState: notification.notificationState,
           },
-          resultIds: {
-            orderId: id,
-            transactionId,
-            ...(invoice ? { invoiceId: invoice.id } : {}),
-          },
+          resultIds: { orderId: id, transactionId, ...(invoice ? { invoiceId: invoice.id } : {}) },
         };
       },
     );

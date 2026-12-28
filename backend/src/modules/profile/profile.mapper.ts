@@ -4,10 +4,7 @@ import { RoleCode } from '../users/schemas/role.schema';
 import { ProfileResponseDto } from './profile.dto';
 
 // Đổi tài khoản thành dữ liệu hồ sơ trả về; ô trống thì không trả field đó.
-export function mapProfileResponse(
-  account: Account,
-  roleCode: RoleCode,
-): ProfileResponseDto {
+export function mapProfileResponse(account: Account, roleCode: RoleCode): ProfileResponseDto {
   return {
     id: account.id.toHexString(),
     fullName: account.full_name,

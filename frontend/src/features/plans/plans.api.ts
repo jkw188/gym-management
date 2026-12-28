@@ -47,11 +47,7 @@ export interface PlansQuery {
   kind?: string;
   status?: string;
 }
-const json = (method: string, input: unknown) => ({
-  method,
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify(input),
-});
+const json = (method: string, input: unknown) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
 function params(query: object) {
   const result = new URLSearchParams();
   Object.entries(query).forEach(([key, value]) => {
@@ -60,46 +56,16 @@ function params(query: object) {
   return result;
 }
 export const plansApi = {
-  list: (query: PlansQuery, signal?: AbortSignal) =>
-    apiClient.request<CatalogPage<Plan>>(`/admin/plans?${params(query)}`, {
-      signal,
-    }),
-  detail: (id: string) =>
-    apiClient.request<Plan>(`/admin/plans/${encodeURIComponent(id)}`),
-  create: (input: PlanInput) =>
-    apiClient.requestOnce<Plan>("/admin/plans", json("POST", input)),
-  update: (
-    id: string,
-    input: Partial<Omit<PlanInput, "code" | "kind">> & {
-      version: number;
-      status?: CatalogStatus;
-    },
-  ) =>
-    apiClient.requestOnce<{ plan: Plan; changed: boolean }>(
-      `/admin/plans/${encodeURIComponent(id)}`,
-      json("PATCH", input),
-    ),
-  policies: (
-    query: { page: number; limit: number; fromPlanId?: string },
-    signal?: AbortSignal,
-  ) =>
-    apiClient.request<CatalogPage<PlanPolicy>>(
-      `/admin/plan-policies?${params(query)}`,
-      { signal },
-    ),
-  createPolicy: (input: PolicyInput) =>
-    apiClient.requestOnce<PlanPolicy>(
-      "/admin/plan-policies",
-      json("POST", input),
-    ),
-  updatePolicy: (
-    id: string,
-    input: { version: number; status: CatalogStatus; note?: string },
-  ) =>
-    apiClient.requestOnce<{ policy: PlanPolicy; changed: boolean }>(
-      `/admin/plan-policies/${encodeURIComponent(id)}`,
-      json("PATCH", input),
-    ),
+  list: (query: PlansQuery, signal?: AbortSignal) => apiClient.request<CatalogPage<Plan>>(`/admin/plans?${params(query)}`, { signal }),
+  detail: (id: string) => apiClient.request<Plan>(`/admin/plans/${encodeURIComponent(id)}`),
+  create: (input: PlanInput) => apiClient.requestOnce<Plan>("/admin/plans", json("POST", input)),
+  update: (id: string, input: Partial<Omit<PlanInput, "code" | "kind">> & { version: number; status?: CatalogStatus }) =>
+    apiClient.requestOnce<{ plan: Plan; changed: boolean }>(`/admin/plans/${encodeURIComponent(id)}`, json("PATCH", input)),
+  policies: (query: { page: number; limit: number; fromPlanId?: string }, signal?: AbortSignal) =>
+    apiClient.request<CatalogPage<PlanPolicy>>(`/admin/plan-policies?${params(query)}`, { signal }),
+  createPolicy: (input: PolicyInput) => apiClient.requestOnce<PlanPolicy>("/admin/plan-policies", json("POST", input)),
+  updatePolicy: (id: string, input: { version: number; status: CatalogStatus; note?: string }) =>
+    apiClient.requestOnce<{ policy: PlanPolicy; changed: boolean }>(`/admin/plan-policies/${encodeURIComponent(id)}`, json("PATCH", input)),
 };
 // formatVnd đã chuyển sang utils/money.ts; giữ export lại để code cũ và test import từ đây vẫn chạy.
 export { formatVnd } from "../../utils/money";
@@ -117,10 +83,7 @@ export async function findCreatedPlan(code: string) {
 }
 // Backend chia trang theo ngày tạo, nên muốn xếp theo loại và thời hạn thì phải tải hết gói rồi xếp ở giao diện.
 // Danh mục gói ít nên thường chỉ cần một lần gọi.
-export async function loadSortedPlans(
-  query: PlansQuery,
-  signal?: AbortSignal,
-): Promise<Plan[]> {
+export async function loadSortedPlans(query: PlansQuery, signal?: AbortSignal): Promise<Plan[]> {
   const plans: Plan[] = [];
   let page = 1;
   let totalPages = 1;

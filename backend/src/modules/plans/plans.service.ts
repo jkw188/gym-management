@@ -14,14 +14,8 @@ import { Plan } from './schemas/plan.schema';
 import { CONVERSION_RULE, PlanPolicy } from './schemas/plan-policy.schema';
 
 export const planId = (id: string) => new Types.ObjectId(validateObjectId(id));
-const notFound = () =>
-  new ApplicationError(404, "NOT_FOUND", "Không tìm thấy gói hoặc chính sách");
-const versionConflict = () =>
-  new ApplicationError(
-    409,
-    "VERSION_CONFLICT",
-    "Dữ liệu đã thay đổi. Hãy tải lại trước khi lưu",
-  );
+const notFound = () => new ApplicationError(404, "NOT_FOUND", "Không tìm thấy gói hoặc chính sách");
+const versionConflict = () => new ApplicationError(409, "VERSION_CONFLICT", "Dữ liệu đã thay đổi. Hãy tải lại trước khi lưu");
 
 @Injectable()
 export class PlansService {
@@ -60,11 +54,7 @@ export class PlansService {
       });
       return mapPlan(plan);
     } catch (error) {
-      return this.rethrowDuplicate(
-        error,
-        "PLAN_CODE_EXISTS",
-        "Mã gói đã tồn tại",
-      );
+      return this.rethrowDuplicate(error, "PLAN_CODE_EXISTS", "Mã gói đã tồn tại");
     }
   }
 
@@ -75,10 +65,7 @@ export class PlansService {
       // Discover the lock set inside the retry callback. Every edge mutation also writes BOTH endpoints.
       // A new/changed edge racing this snapshot conflicts on target and restarts the entire discovery.
       const edges = await this.repository.related(target, session);
-      await this.lockPlans(session, [
-        target,
-        ...edges.flatMap((edge) => [edge.from_plan_id, edge.to_plan_id]),
-      ]);
+      await this.lockPlans(session, [target, ...edges.flatMap((edge) => [edge.from_plan_id, edge.to_plan_id])]);
       const plan = (await this.repository.plan(target, session))!;
       if (plan.version !== input.version) throw versionConflict();
       const candidate: Plan = {
@@ -87,8 +74,7 @@ export class PlansService {
         benefits: input.benefits ?? plan.benefits,
         duration_days: input.durationDays ?? plan.duration_days,
         session_quota: input.sessionsQuota ?? plan.session_quota,
-        price:
-          input.price === undefined ? plan.price : toVndDecimal(input.price),
+        price: input.price === undefined ? plan.price : toVndDecimal(input.price),
         status: input.status ?? plan.status,
       };
       this.validateQuota(candidate.kind, candidate.session_quota);
@@ -97,17 +83,10 @@ export class PlansService {
       const changed = JSON.stringify(before) !== JSON.stringify(after);
       if (!changed) return { plan: before, changed: false };
       // F05 rechecks product terms when price/quota changes. Stopping a plan never changes policy status.
-      if (
-        before.price !== after.price ||
-        before.sessionsQuota !== after.sessionsQuota
-      ) {
+      if (before.price !== after.price || before.sessionsQuota !== after.sessionsQuota) {
         for (const edge of edges) {
-          const from = edge.from_plan_id.equals(target)
-            ? candidate
-            : (await this.repository.plan(edge.from_plan_id, session))!;
-          const to = edge.to_plan_id.equals(target)
-            ? candidate
-            : (await this.repository.plan(edge.to_plan_id, session))!;
+          const from = edge.from_plan_id.equals(target) ? candidate : (await this.repository.plan(edge.from_plan_id, session))!;
+          const to = edge.to_plan_id.equals(target) ? candidate : (await this.repository.plan(edge.to_plan_id, session))!;
           this.assertPolicy(from, to, edge, false);
         }
       }
@@ -143,8 +122,7 @@ export class PlansService {
   async createPolicy(actor: string, input: CreatePolicyDto) {
     const fromId = planId(input.fromPlanId),
       toId = planId(input.toPlanId);
-    if (fromId.equals(toId))
-      invalidField("toPlanId", "Gói đích phải khác gói nguồn");
+    if (fromId.equals(toId)) invalidField("toPlanId", "Gói đích phải khác gói nguồn");
     try {
       return await this.transactions.run(async (session) => {
         await this.lockPolicyPlans(session, fromId, toId);
@@ -169,11 +147,7 @@ export class PlansService {
         return mapPolicy(policy);
       });
     } catch (error) {
-      return this.rethrowDuplicate(
-        error,
-        "POLICY_EXISTS",
-        "Cặp chính sách đã tồn tại",
-      );
+      return this.rethrowDuplicate(error, "POLICY_EXISTS", "Cặp chính sách đã tồn tại");
     }
   }
   // Sửa chính sách, chỉ khi version còn đúng.
@@ -186,22 +160,14 @@ export class PlansService {
       const policy = (await this.repository.policy(target, session))!;
       if (policy.version !== input.version) throw versionConflict();
       const note = input.note ?? policy.note;
-      if (policy.status === input.status && policy.note === note)
-        return { policy: mapPolicy(policy), changed: false };
+      if (policy.status === input.status && policy.note === note) return { policy: mapPolicy(policy), changed: false };
       if (input.status === "ACTIVE" && policy.status !== "ACTIVE")
-        this.assertPolicy(
-          (await this.repository.plan(policy.from_plan_id, session))!,
-          (await this.repository.plan(policy.to_plan_id, session))!,
-          policy,
-        );
+        this.assertPolicy((await this.repository.plan(policy.from_plan_id, session))!, (await this.repository.plan(policy.to_plan_id, session))!, policy);
       if (policy.version === 2147483647) throw versionConflict();
       const updated = await this.repository.policies
         .findOneAndUpdate(
           { _id: target, version: input.version },
-          {
-            $set: { status: input.status, note, updated_by: planId(actor) },
-            $inc: { version: 1 },
-          },
+          { $set: { status: input.status, note, updated_by: planId(actor) }, $inc: { version: 1 } },
           { session, returnDocument: "after" },
         )
         .exec();
@@ -211,67 +177,36 @@ export class PlansService {
   }
 
   // Khóa hai gói của chính sách và các gói liên quan, để không ai sửa cùng lúc.
-  private async lockPolicyPlans(
-    session: ClientSession,
-    from: Types.ObjectId,
-    to: Types.ObjectId,
-  ) {
+  private async lockPolicyPlans(session: ClientSession, from: Types.ObjectId, to: Types.ObjectId) {
     const fromEdges = await this.repository.related(from, session);
     const toEdges = await this.repository.related(to, session);
-    await this.lockPlans(session, [
-      from,
-      to,
-      ...[...fromEdges, ...toEdges].flatMap((edge) => [
-        edge.from_plan_id,
-        edge.to_plan_id,
-      ]),
-    ]);
+    await this.lockPlans(session, [from, to, ...[...fromEdges, ...toEdges].flatMap((edge) => [edge.from_plan_id, edge.to_plan_id])]);
   }
   private async lockPlans(session: ClientSession, ids: Types.ObjectId[]) {
-    for (const id of ids)
-      if (!(await this.repository.planExists(id, session))) throw notFound();
+    for (const id of ids) if (!(await this.repository.planExists(id, session))) throw notFound();
     await this.guards.acquire(session, { plans: ids });
   }
   private validateQuota(kind: Plan["kind"], quota: number) {
-    if (kind === "GYM" ? quota !== 0 : quota < 1)
-      invalidField(
-        "sessionsQuota",
-        "GYM có quota 0; PT cần từ 1 đến 10000 buổi",
-      );
+    if (kind === "GYM" ? quota !== 0 : quota < 1) invalidField("sessionsQuota", "GYM có quota 0; PT cần từ 1 đến 10000 buổi");
   }
   // Luật nâng cấp: cùng loại, đang bán, gói đích đắt hơn và gói PT không được ít buổi hơn.
-  private assertPolicy(
-    from: Plan,
-    to: Plan,
-    edge?: PlanPolicy,
-    requireActivePlans = true,
-  ) {
+  private assertPolicy(from: Plan, to: Plan, edge?: PlanPolicy, requireActivePlans = true) {
     if (
       from.kind === to.kind &&
-      (!requireActivePlans ||
-        (from.status === "ACTIVE" && to.status === "ACTIVE")) &&
+      (!requireActivePlans || (from.status === "ACTIVE" && to.status === "ACTIVE")) &&
       BigInt(fromVndDecimal(to.price)) > BigInt(fromVndDecimal(from.price)) &&
       (from.kind !== "PT" || to.session_quota >= from.session_quota)
     )
       return;
     const label = `${from.code} → ${to.code}`;
-    throw new ApplicationError(
-      409,
-      "POLICY_CONFLICT",
-      `Chính sách ${label} không hợp lệ. Ngừng chính sách liên quan trước khi đổi gói`,
-      [
-        {
-          field: "policy",
-          message: `${edge ? edge._id.toHexString() + ": " : ""}${label}: cần cùng loại, hai gói đang bán, giá đích cao hơn và quota PT không thấp hơn`,
-        },
-      ],
-    );
+    throw new ApplicationError(409, "POLICY_CONFLICT", `Chính sách ${label} không hợp lệ. Ngừng chính sách liên quan trước khi đổi gói`, [
+      {
+        field: "policy",
+        message: `${edge ? edge._id.toHexString() + ": " : ""}${label}: cần cùng loại, hai gói đang bán, giá đích cao hơn và quota PT không thấp hơn`,
+      },
+    ]);
   }
-  private rethrowDuplicate(
-    error: unknown,
-    code: string,
-    message: string,
-  ): never {
+  private rethrowDuplicate(error: unknown, code: string, message: string): never {
     if (isDuplicateKey(error)) throw new ApplicationError(409, code, message);
     throw error;
   }

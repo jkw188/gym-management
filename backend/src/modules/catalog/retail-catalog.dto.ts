@@ -6,12 +6,9 @@ import { queryInteger } from '../../common/utils/query-integer';
 import { categoryName, RETAIL_STATUSES, RetailStatus, retailSku } from './retail-catalog.policy';
 
 const optional = (_: unknown, value: unknown) => value !== undefined;
-const nullable = (_: unknown, value: unknown) =>
-  value !== undefined && value !== null;
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
-const name = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? categoryName(value) : value;
+const nullable = (_: unknown, value: unknown) => value !== undefined && value !== null;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
+const name = ({ value }: { value: unknown }) => (typeof value === "string" ? categoryName(value) : value);
 
 export class EmptyRetailQueryDto {}
 export class RetailCategoryQueryDto {
@@ -77,13 +74,8 @@ export class CreateRetailProductDto {
   @ApiProperty()
   @IsMongoId()
   categoryId!: string;
-  @ApiProperty({
-    pattern: "^[A-Z0-9_-]{1,40}$",
-    description: "Trim, uppercase ASCII; bất biến sau tạo",
-  })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? retailSku(value) : value,
-  )
+  @ApiProperty({ pattern: "^[A-Z0-9_-]{1,40}$", description: "Trim, uppercase ASCII; bất biến sau tạo" })
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? retailSku(value) : value))
   @IsString()
   @Matches(/^[A-Z0-9_-]{1,40}$/)
   sku!: string;
@@ -99,12 +91,7 @@ export class CreateRetailProductDto {
   @IsString()
   @MaxLength(2000)
   description?: string | null;
-  @ApiPropertyOptional({
-    type: String,
-    nullable: true,
-    maxLength: 500,
-    description: "HTTPS; rỗng/null để xóa",
-  })
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 500, description: "HTTPS; rỗng/null để xóa" })
   @ValidateIf(nullable)
   @Transform(trim)
   @IsString()

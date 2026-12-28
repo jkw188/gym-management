@@ -25,13 +25,11 @@ const vnpayEnv = {
   VNPAY_ENVIRONMENT: "SANDBOX",
 };
 
-const hmac = (data: string) =>
-  createHmac("sha512", SECRET).update(Buffer.from(data, "utf-8")).digest("hex");
+const hmac = (data: string) => createHmac("sha512", SECRET).update(Buffer.from(data, "utf-8")).digest("hex");
 
 // Chữ ký IPN (spec F03): bỏ rỗng và vnp_SecureHash/Type, sắp key, encode URL (space → +), HMAC-SHA512 hex.
 function signIpn(params: Record<string, string>) {
-  const encode = (text: string) =>
-    encodeURIComponent(text).replace(/%20/g, "+");
+  const encode = (text: string) => encodeURIComponent(text).replace(/%20/g, "+");
   return hmac(
     Object.keys(params)
       .filter((key) => params[key] !== "")
@@ -75,11 +73,7 @@ const REFUND_RESPONSE_FIELDS = [
 type Body = Record<string, string>;
 
 // Phản hồi REFUND đã ký: mặc định "hoàn thành công" (ResponseCode 00 + TransactionStatus 00).
-function refundResponse(
-  sent: Body,
-  extra: Record<string, string> = {},
-  badSignature = false,
-) {
+function refundResponse(sent: Body, extra: Record<string, string> = {}, badSignature = false) {
   const body: Body = {
     vnp_ResponseId: randomBytes(8).toString("hex"),
     vnp_Command: "refund",
@@ -96,13 +90,8 @@ function refundResponse(
     vnp_OrderInfo: sent.vnp_OrderInfo,
     ...extra,
   };
-  body.vnp_SecureHash = badSignature
-    ? "a".repeat(128)
-    : hmac(REFUND_RESPONSE_FIELDS.map((key) => body[key] ?? "").join("|"));
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { "Content-Type": "application/json" },
-  });
+  body.vnp_SecureHash = badSignature ? "a".repeat(128) : hmac(REFUND_RESPONSE_FIELDS.map((key) => body[key] ?? "").join("|"));
+  return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
 describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gateway_attempts, REFUND mock)", () => {
@@ -116,9 +105,7 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
 
   beforeAll(async () => {
     started = await startUs18App("gym_management_test_us68_refund", {
-      RECEIVING_ACCOUNTS: JSON.stringify(
-        TEST_RECEIVING_ACCOUNTS.map((account) => account.code),
-      ),
+      RECEIVING_ACCOUNTS: JSON.stringify(TEST_RECEIVING_ACCOUNTS.map((account) => account.code)),
       RECEIVING_ACCOUNT_DETAILS: JSON.stringify(TEST_RECEIVING_ACCOUNTS),
       ...vnpayEnv,
     });
@@ -129,39 +116,26 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     world = await seedUs18World(started.app, started.connection);
     sent = [];
     answer = async (body) => refundResponse(body);
-    jest
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(
-        async (input: string | URL | Request, init?: RequestInit) => {
-          const url =
-            typeof input === "string"
-              ? input
-              : input instanceof URL
-                ? input.href
-                : input.url;
-          if (!url.startsWith(vnpayEnv.VNPAY_API_URL))
-            return realFetch(input, init);
-          const body = JSON.parse(String(init?.body)) as Body;
-          sent.push(body);
-          return answer(body);
-        },
-      );
+    jest.spyOn(globalThis, "fetch").mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (!url.startsWith(vnpayEnv.VNPAY_API_URL)) return realFetch(input, init);
+      const body = JSON.parse(String(init?.body)) as Body;
+      sent.push(body);
+      return answer(body);
+    });
   });
   afterEach(() => jest.restoreAllMocks());
 
   const oid = (id: string) => new Types.ObjectId(id);
   const db = () => world.connection;
   const server = () => world.app.getHttpServer();
-  const refundCommands = () =>
-    sent.filter((body) => body.vnp_Command === "refund");
+  const refundCommands = () => sent.filter((body) => body.vnp_Command === "refund");
 
   // Tạo nghĩa vụ hoàn của payment VNPAY: Member đăng ký 500000đ, tạo attempt lúc 03:00Z (10:00 GMT+7),
   // Staff hủy yêu cầu, rồi IPN tiền muộn đến → payment VNPAY UNAPPLIED + refund PENDING LATE_GATEWAY_PAYMENT (bước 6).
   async function gatewayRefund() {
     await api.setPlanPrice("500000");
-    const sale = await api
-      .register(api.selfInput({ preferredPaymentMethod: "TRANSFER" }))
-      .expect(201);
+    const sale = await api.register(api.selfInput({ preferredPaymentMethod: "TRANSFER" })).expect(201);
     const transactionId = sale.body.transactionId as string,
       saleId = sale.body.saleId as string;
     const transaction = (await db()
@@ -187,10 +161,7 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
       .set("Origin", origin)
       .set("Authorization", `Bearer ${world.tokens.STAFF}`)
       .set("Idempotency-Key", randomUUID())
-      .send({
-        version: Number(saleDoc.version ?? 0),
-        reason: "Khách đổi ý tại quầy",
-      })
+      .send({ version: Number(saleDoc.version ?? 0), reason: "Khách đổi ý tại quầy" })
       .expect(200);
     const ipn: Body = {
       vnp_Amount: "50000000",
@@ -205,14 +176,8 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
       vnp_TransactionStatus: "00",
       vnp_TxnRef: merchantRef,
     };
-    const query = new URLSearchParams({
-      ...ipn,
-      vnp_SecureHashType: "HmacSHA512",
-      vnp_SecureHash: signIpn(ipn),
-    }).toString();
-    const answered = await request(server()).get(
-      `/api/payments/vnpay/ipn?${query}`,
-    );
+    const query = new URLSearchParams({ ...ipn, vnp_SecureHashType: "HmacSHA512", vnp_SecureHash: signIpn(ipn) }).toString();
+    const answered = await request(server()).get(`/api/payments/vnpay/ipn?${query}`);
     expect(answered.body.RspCode).toBe("00");
     const refund = (await db()
       .collection("refunds")
@@ -221,19 +186,10 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
       .collection("payments")
       .findOne({ transaction_id: oid(transactionId), method: "VNPAY" }))!;
     started.setNow(new Date("2026-11-01T03:20:00Z"));
-    return {
-      transactionId,
-      merchantRef,
-      refundId: String(refund._id),
-      paymentId: String(payment._id),
-    };
+    return { transactionId, merchantRef, refundId: String(refund._id), paymentId: String(payment._id) };
   }
 
-  const vnpayRefund = (
-    refundId: string,
-    key: string = randomUUID(),
-    token = world.tokens.STAFF,
-  ) =>
+  const vnpayRefund = (refundId: string, key: string = randomUUID(), token = world.tokens.STAFF) =>
     request(server())
       .post(`/api/refunds/${refundId}/vnpay-refund`)
       .set("Origin", origin)
@@ -249,11 +205,7 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
       .collection("refund_gateway_attempts")
       .find({ refund_id: oid(refundId) })
       .toArray();
-  const expectError = (
-    response: request.Response,
-    status: number,
-    code: string,
-  ) => {
+  const expectError = (response: request.Response, status: number, code: string) => {
     expect(response.status).toBe(status);
     expect(response.body.error.code).toBe(code);
   };
@@ -278,9 +230,7 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     });
     expect(command.vnp_CreateBy).toBeTruthy();
     expect(command.vnp_CreateDate).toBe("20261101102000");
-    expect(command.vnp_SecureHash).toBe(
-      hmac(REFUND_REQUEST_FIELDS.map((key) => command[key] ?? "").join("|")),
-    );
+    expect(command.vnp_SecureHash).toBe(hmac(REFUND_REQUEST_FIELDS.map((key) => command[key] ?? "").join("|")));
     expect(JSON.stringify(command)).not.toContain(SECRET);
   });
 
@@ -288,15 +238,9 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     const { refundId } = await gatewayRefund();
     await db()
       .collection("refunds")
-      .updateOne(
-        { _id: oid(refundId) },
-        { $set: { amount: Types.Decimal128.fromString("200000") } },
-      );
+      .updateOne({ _id: oid(refundId) }, { $set: { amount: Types.Decimal128.fromString("200000") } });
     expect((await vnpayRefund(refundId)).status).toBe(201);
-    expect(refundCommands()[0]).toMatchObject({
-      vnp_TransactionType: "03",
-      vnp_Amount: "20000000",
-    });
+    expect(refundCommands()[0]).toMatchObject({ vnp_TransactionType: "03", vnp_Amount: "20000000" });
   });
 
   // ---------- TC23 (mock): phân loại phản hồi D20, D21 ----------
@@ -304,11 +248,7 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     const { refundId, paymentId } = await gatewayRefund();
     const response = await vnpayRefund(refundId);
     expect(response.status).toBe(201);
-    expect(response.body).toMatchObject({
-      refundId,
-      status: "SUCCEEDED",
-      refundStatus: "SUCCEEDED",
-    });
+    expect(response.body).toMatchObject({ refundId, status: "SUCCEEDED", refundStatus: "SUCCEEDED" });
     expect(typeof response.body.attemptId).toBe("string");
 
     const refund = await refundDoc(refundId);
@@ -317,12 +257,7 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     const [attempt] = await gatewayAttempts(refundId);
     expect(String(attempt._id)).toBe(response.body.attemptId);
     expect(String(attempt.payment_id)).toBe(paymentId);
-    expect(attempt).toMatchObject({
-      status: "SUCCEEDED",
-      environment: "SANDBOX",
-      provider_response_code: "00",
-      request_id: refundCommands()[0].vnp_RequestId,
-    });
+    expect(attempt).toMatchObject({ status: "SUCCEEDED", environment: "SANDBOX", provider_response_code: "00", request_id: refundCommands()[0].vnp_RequestId });
     expect(String(attempt.amount)).toBe("500000");
     expect(attempt.approved_by).toBeTruthy();
   });
@@ -332,63 +267,30 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     expect((await vnpayRefund(refundId)).status).toBe(201);
     const report = await request(server())
       .get(
-        "/api/reports/cash-flow/events?fromDate=2026-11-01&toDate=2026-11-01&kind=ALL" +
-          "&paymentMethod=ALL&payoutMethod=ALL&eventType=ALL&q=&page=1&limit=20",
+        "/api/reports/cash-flow/events?fromDate=2026-11-01&toDate=2026-11-01&kind=ALL" + "&paymentMethod=ALL&payoutMethod=ALL&eventType=ALL&q=&page=1&limit=20",
       )
       .set("Origin", origin)
       .set("Authorization", `Bearer ${world.tokens.ADMIN}`);
     expect(report.status).toBe(200);
-    expect(report.body.totals).toMatchObject({
-      grossReceipts: "500000",
-      refundPaid: "500000",
-      netCash: "0",
-    });
+    expect(report.body.totals).toMatchObject({ grossReceipts: "500000", refundPaid: "500000", netCash: "0" });
     expect(report.body.byMethod.refunds.VNPAY.totals.refundPaid).toBe("500000");
   });
 
   it.each([
-    [
-      "00 + TransactionStatus 05 (VNPAY đang xử lý)",
-      { vnp_TransactionStatus: "05" },
-      false,
-      "PENDING",
-    ],
-    [
-      "00 + TransactionStatus 06 (đã gửi sang ngân hàng)",
-      { vnp_TransactionStatus: "06" },
-      false,
-      "PENDING",
-    ],
-    [
-      "ResponseCode 94 (yêu cầu trùng)",
-      { vnp_ResponseCode: "94", vnp_TransactionStatus: "" },
-      false,
-      "FAILED",
-    ],
-    [
-      "ResponseCode 91 (không tìm thấy giao dịch)",
-      { vnp_ResponseCode: "91", vnp_TransactionStatus: "" },
-      false,
-      "FAILED",
-    ],
+    ["00 + TransactionStatus 05 (VNPAY đang xử lý)", { vnp_TransactionStatus: "05" }, false, "PENDING"],
+    ["00 + TransactionStatus 06 (đã gửi sang ngân hàng)", { vnp_TransactionStatus: "06" }, false, "PENDING"],
+    ["ResponseCode 94 (yêu cầu trùng)", { vnp_ResponseCode: "94", vnp_TransactionStatus: "" }, false, "FAILED"],
+    ["ResponseCode 91 (không tìm thấy giao dịch)", { vnp_ResponseCode: "91", vnp_TransactionStatus: "" }, false, "FAILED"],
     ["00 + 00 nhưng sai chữ ký", {}, true, "UNKNOWN"],
-  ] as const)(
-    "US-68-TC23 (F13): phản hồi %s → refund vẫn PENDING, không ghi thực chi",
-    async (_label, extra, bad, expected) => {
-      const { refundId } = await gatewayRefund();
-      answer = async (body) => refundResponse(body, extra, bad);
-      const response = await vnpayRefund(refundId);
-      expect(response.status).toBe(201);
-      expect(response.body).toMatchObject({
-        status: expected,
-        refundStatus: "PENDING",
-      });
-      expect((await refundDoc(refundId)).status).toBe("PENDING");
-      expect(
-        (await gatewayAttempts(refundId)).map((attempt) => attempt.status),
-      ).toEqual([expected]);
-    },
-  );
+  ] as const)("US-68-TC23 (F13): phản hồi %s → refund vẫn PENDING, không ghi thực chi", async (_label, extra, bad, expected) => {
+    const { refundId } = await gatewayRefund();
+    answer = async (body) => refundResponse(body, extra, bad);
+    const response = await vnpayRefund(refundId);
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ status: expected, refundStatus: "PENDING" });
+    expect((await refundDoc(refundId)).status).toBe("PENDING");
+    expect((await gatewayAttempts(refundId)).map((attempt) => attempt.status)).toEqual([expected]);
+  });
 
   it("US-68-TC23 (F13): cổng timeout/lỗi mạng → attempt UNKNOWN, refund vẫn PENDING", async () => {
     const { refundId } = await gatewayRefund();
@@ -397,15 +299,9 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     };
     const response = await vnpayRefund(refundId);
     expect(response.status).toBe(201);
-    expect(response.body).toMatchObject({
-      status: "UNKNOWN",
-      refundStatus: "PENDING",
-    });
+    expect(response.body).toMatchObject({ status: "UNKNOWN", refundStatus: "PENDING" });
     expect((await refundDoc(refundId)).status).toBe("PENDING");
-    const detail = await request(server())
-      .get(`/api/refunds/${refundId}`)
-      .set("Authorization", `Bearer ${world.tokens.STAFF}`)
-      .expect(200);
+    const detail = await request(server()).get(`/api/refunds/${refundId}`).set("Authorization", `Bearer ${world.tokens.STAFF}`).expect(200);
     expect(detail.body.vnpay).toEqual({ open: 1, failed: 0 });
   });
 
@@ -417,52 +313,31 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
         throw new TypeError("fetch failed");
       },
     ],
-    [
-      "PENDING (TransactionStatus 05)",
-      async (body: Body) =>
-        refundResponse(body, { vnp_TransactionStatus: "05" }),
-    ],
-  ] as const)(
-    "US-68-TC22 (D22): lệnh cũ %s → yêu cầu mới khác key 409 REFUND_IN_PROGRESS, không gọi cổng lần hai",
-    async (_label, first) => {
-      const { refundId } = await gatewayRefund();
-      answer = first as (body: Body) => Promise<Response>;
-      expect((await vnpayRefund(refundId)).status).toBe(201);
-      answer = async (body) => refundResponse(body);
-      expectError(await vnpayRefund(refundId), 409, "REFUND_IN_PROGRESS");
-      expect(refundCommands()).toHaveLength(1);
-      expect(await gatewayAttempts(refundId)).toHaveLength(1);
-      expect((await refundDoc(refundId)).status).toBe("PENDING");
-    },
-  );
+    ["PENDING (TransactionStatus 05)", async (body: Body) => refundResponse(body, { vnp_TransactionStatus: "05" })],
+  ] as const)("US-68-TC22 (D22): lệnh cũ %s → yêu cầu mới khác key 409 REFUND_IN_PROGRESS, không gọi cổng lần hai", async (_label, first) => {
+    const { refundId } = await gatewayRefund();
+    answer = first as (body: Body) => Promise<Response>;
+    expect((await vnpayRefund(refundId)).status).toBe(201);
+    answer = async (body) => refundResponse(body);
+    expectError(await vnpayRefund(refundId), 409, "REFUND_IN_PROGRESS");
+    expect(refundCommands()).toHaveLength(1);
+    expect(await gatewayAttempts(refundId)).toHaveLength(1);
+    expect((await refundDoc(refundId)).status).toBe("PENDING");
+  });
 
   it("US-68-TC23 (D21): lệnh cũ FAILED → được gửi lại bằng key mới, lần hai thành công thì refund SUCCEEDED", async () => {
     const { refundId } = await gatewayRefund();
-    answer = async (body) =>
-      refundResponse(body, {
-        vnp_ResponseCode: "94",
-        vnp_TransactionStatus: "",
-      });
+    answer = async (body) => refundResponse(body, { vnp_ResponseCode: "94", vnp_TransactionStatus: "" });
     expect((await vnpayRefund(refundId)).body.status).toBe("FAILED");
-    const detail = await request(server())
-      .get(`/api/refunds/${refundId}`)
-      .set("Authorization", `Bearer ${world.tokens.STAFF}`)
-      .expect(200);
+    const detail = await request(server()).get(`/api/refunds/${refundId}`).set("Authorization", `Bearer ${world.tokens.STAFF}`).expect(200);
     expect(detail.body.vnpay).toEqual({ open: 0, failed: 1 });
     answer = async (body) => refundResponse(body);
     const again = await vnpayRefund(refundId);
     expect(again.status).toBe(201);
-    expect(again.body).toMatchObject({
-      status: "SUCCEEDED",
-      refundStatus: "SUCCEEDED",
-    });
+    expect(again.body).toMatchObject({ status: "SUCCEEDED", refundStatus: "SUCCEEDED" });
     expect(refundCommands()).toHaveLength(2);
-    expect(refundCommands()[1].vnp_RequestId).not.toBe(
-      refundCommands()[0].vnp_RequestId,
-    );
-    expect(
-      (await gatewayAttempts(refundId)).map((attempt) => attempt.status).sort(),
-    ).toEqual(["FAILED", "SUCCEEDED"]);
+    expect(refundCommands()[1].vnp_RequestId).not.toBe(refundCommands()[0].vnp_RequestId);
+    expect((await gatewayAttempts(refundId)).map((attempt) => attempt.status).sort()).toEqual(["FAILED", "SUCCEEDED"]);
   });
 
   it("US-68-TC22 (D23): cùng Idempotency-Key gửi 2 lần → cùng attemptId, gọi cổng một lần, một refund_gateway_attempts", async () => {
@@ -480,19 +355,11 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
   it("US-68-TC22 (D23): hai yêu cầu đồng thời khác key → một gửi cổng, một 409 REFUND_IN_PROGRESS; refund SUCCEEDED đúng một lần", async () => {
     const { refundId } = await gatewayRefund();
     // Cổng trả chậm để hai request chồng lên nhau.
-    answer = (body) =>
-      new Promise((resolve) =>
-        setTimeout(() => resolve(refundResponse(body)), 300),
-      );
-    const [a, b] = await Promise.all([
-      vnpayRefund(refundId),
-      vnpayRefund(refundId),
-    ]);
+    answer = (body) => new Promise((resolve) => setTimeout(() => resolve(refundResponse(body)), 300));
+    const [a, b] = await Promise.all([vnpayRefund(refundId), vnpayRefund(refundId)]);
     const statuses = [a.status, b.status].sort();
     expect(statuses).toEqual([201, 409]);
-    expect(
-      [a, b].find((response) => response.status === 409)!.body.error.code,
-    ).toBe("REFUND_IN_PROGRESS");
+    expect([a, b].find((response) => response.status === 409)!.body.error.code).toBe("REFUND_IN_PROGRESS");
     expect(refundCommands()).toHaveLength(1);
     expect(await gatewayAttempts(refundId)).toHaveLength(1);
     expect((await refundDoc(refundId)).status).toBe("SUCCEEDED");
@@ -503,10 +370,7 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
     const { refundId } = await gatewayRefund();
     await db()
       .collection("refunds")
-      .updateOne(
-        { _id: oid(refundId) },
-        { $set: { amount: Types.Decimal128.fromString("600000") } },
-      );
+      .updateOne({ _id: oid(refundId) }, { $set: { amount: Types.Decimal128.fromString("600000") } });
     expectError(await vnpayRefund(refundId), 409, "REFUND_BUDGET_EXCEEDED");
     expect(refundCommands()).toHaveLength(0);
     expect(await gatewayAttempts(refundId)).toHaveLength(0);
@@ -537,18 +401,10 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
       .set("Origin", origin)
       .set("Authorization", `Bearer ${world.tokens.STAFF}`)
       .set("Idempotency-Key", randomUUID())
-      .send({
-        version: Number(refund.version ?? 0),
-        failureReason: "Hội viên chưa đến nhận tiền",
-        evidenceNote: "Đã xác minh chưa chi",
-      });
+      .send({ version: Number(refund.version ?? 0), failureReason: "Hội viên chưa đến nhận tiền", evidenceNote: "Đã xác minh chưa chi" });
   };
   const gatewayRejects = async (refundId: string) => {
-    answer = async (body) =>
-      refundResponse(body, {
-        vnp_ResponseCode: "02",
-        vnp_TransactionStatus: "",
-      });
+    answer = async (body) => refundResponse(body, { vnp_ResponseCode: "02", vnp_TransactionStatus: "" });
     expect((await vnpayRefund(refundId)).body.status).toBe("FAILED");
   };
 
@@ -586,8 +442,7 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
   it("US-68-TC23 (D26): có lệnh FAILED nhưng lệnh sau còn PENDING (05) → chi tay vẫn 409 INVALID_REFUND_STATE", async () => {
     const { refundId } = await gatewayRefund();
     await gatewayRejects(refundId);
-    answer = async (body) =>
-      refundResponse(body, { vnp_TransactionStatus: "05" });
+    answer = async (body) => refundResponse(body, { vnp_TransactionStatus: "05" });
     expect((await vnpayRefund(refundId)).body.status).toBe("PENDING");
     expectError(await manualConfirm(refundId), 409, "INVALID_REFUND_STATE");
     expectError(await manualFail(refundId), 409, "INVALID_REFUND_STATE");
@@ -637,12 +492,8 @@ describe("US-68 bước 10 – hoàn tiền Sandbox qua cổng VNPAY (refund_gat
 
   it("US-68-TC23: ADMIN được hoàn qua cổng; MEMBER gọi → 403, không gọi cổng", async () => {
     const { refundId } = await gatewayRefund();
-    expect(
-      (await vnpayRefund(refundId, randomUUID(), world.tokens.member)).status,
-    ).toBe(403);
+    expect((await vnpayRefund(refundId, randomUUID(), world.tokens.member)).status).toBe(403);
     expect(refundCommands()).toHaveLength(0);
-    expect(
-      (await vnpayRefund(refundId, randomUUID(), world.tokens.ADMIN)).status,
-    ).toBe(201);
+    expect((await vnpayRefund(refundId, randomUUID(), world.tokens.ADMIN)).status).toBe(201);
   });
 });

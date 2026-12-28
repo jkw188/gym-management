@@ -4,10 +4,7 @@ import { useEffect, useState } from 'react';
 import { shortId } from '../../utils/labels';
 import { plansApi } from './plans.api';
 
-export const ruleLabel = (code: string) =>
-  code === "PRORATED_REMAINING_DAYS_V1"
-    ? "Trừ tiền theo số ngày còn lại"
-    : code;
+export const ruleLabel = (code: string) => (code === "PRORATED_REMAINING_DAYS_V1" ? "Trừ tiền theo số ngày còn lại" : code);
 
 // Tải tên các gói và trả về hàm đổi mã gói thành tên cho dễ đọc.
 export function usePlanNames(enabled: boolean): (id: string) => string {
@@ -20,10 +17,7 @@ export function usePlanNames(enabled: boolean): (id: string) => string {
       let page = 1;
       let totalPages = 1;
       while (page <= totalPages) {
-        const result = await plansApi.list(
-          { page, limit: 100 },
-          controller.signal,
-        );
+        const result = await plansApi.list({ page, limit: 100 }, controller.signal);
         for (const plan of result.items) found[plan.id] = plan.name;
         totalPages = result.totalPages;
         page++;

@@ -40,20 +40,12 @@ export class KnowledgeController {
 
   // Công bố tài liệu để chatbot được phép dùng.
   @Post(":id/publish")
-  publish(
-    @Param("id", new ParseUUIDPipe({ version: "4" })) id: string,
-    @CurrentUser() user: AuthPrincipal,
-    @Req() req: Request,
-  ) {
+  publish(@Param("id", new ParseUUIDPipe({ version: "4" })) id: string, @CurrentUser() user: AuthPrincipal, @Req() req: Request) {
     const token = extractAccessToken(req);
     return this.knowledge.publish(id, user.id, async () => {
       const principal = await this.auth.validateAccessToken(token);
       if (principal.roleCode !== "ADMIN" || principal.id !== user.id) {
-        throw new ApplicationError(
-          403,
-          "FORBIDDEN",
-          "Không có quyền quản lý tri thức",
-        );
+        throw new ApplicationError(403, "FORBIDDEN", "Không có quyền quản lý tri thức");
       }
     });
   }

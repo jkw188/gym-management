@@ -14,22 +14,8 @@ import { NutritionCalculator } from './nutrition-calculator';
 import { ChatbotProviderModule } from './provider.module';
 
 @Module({
-  imports: [
-    AuthModule,
-    CatalogModule,
-    KnowledgeModule,
-    SalesModule,
-    TransactionModule,
-    ChatbotProviderModule,
-  ],
+  imports: [AuthModule, CatalogModule, KnowledgeModule, SalesModule, TransactionModule, ChatbotProviderModule],
   controllers: [ChatbotController],
-  providers: [
-    ChatbotService,
-    ChatbotPrincipalService,
-    ChatbotOriginGuard,
-    ConsultationService,
-    InBodyService,
-    NutritionCalculator,
-  ],
+  providers: [ChatbotService, ChatbotPrincipalService, ChatbotOriginGuard, ConsultationService, InBodyService, NutritionCalculator],
 })
 export class ChatbotModule {}

@@ -53,10 +53,7 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
   let sequence = 0;
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger" },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -66,17 +63,11 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
       JWT_ACCESS_SECRET: randomBytes(32).toString("base64url"),
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     accounts = app.get(getModelToken("Account"));
     events = app.get(getModelToken("SecurityEvent"));
     state = app.get(getModelToken("SecurityState"));
@@ -84,11 +75,7 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
     mappings = app.get(getModelToken("RolePermission"));
     repository = app.get(UsersRepository);
     catalog = app.get(AccessCatalogService);
-    secondApp = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    secondApp = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(secondApp);
     await secondApp.init();
     expect(secondApp.get(getConnectionToken())).not.toBe(connection);
@@ -99,9 +86,7 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     for (const instance of [app, secondApp]) {
       const limiter = new LoginLimiter();
-      jest
-        .spyOn(instance.get(LoginLimiter), "consume")
-        .mockImplementation(limiter.consume.bind(limiter));
+      jest.spyOn(instance.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     }
     await Promise.all([
       accounts.deleteMany({}),
@@ -136,69 +121,29 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
       passwordHash: hash,
     });
   }
-  const login = (phone: string) =>
-    request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password });
-  const cookie = (response: { headers: Record<string, unknown> }) =>
-    (response.headers["set-cookie"] as string[])[0].split(";")[0];
-  const refresh = (value: string) =>
-    request(app.getHttpServer())
-      .post("/api/auth/refresh")
-      .set("Origin", origin)
-      .set("Cookie", value)
-      .send({});
-  const getCatalog = (bearer = token) =>
-    request(app.getHttpServer())
-      .get("/api/access/roles")
-      .set("Authorization", `Bearer ${bearer}`);
-  function patch(
-    target: Account | string,
-    body: object = { roleCode: "ADMIN", version: 0, reason },
-    bearer = token,
-    instance = app,
-  ) {
+  const login = (phone: string) => request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone, password });
+  const cookie = (response: { headers: Record<string, unknown> }) => (response.headers["set-cookie"] as string[])[0].split(";")[0];
+  const refresh = (value: string) => request(app.getHttpServer()).post("/api/auth/refresh").set("Origin", origin).set("Cookie", value).send({});
+  const getCatalog = (bearer = token) => request(app.getHttpServer()).get("/api/access/roles").set("Authorization", `Bearer ${bearer}`);
+  function patch(target: Account | string, body: object = { roleCode: "ADMIN", version: 0, reason }, bearer = token, instance = app) {
     return request(instance.getHttpServer())
-      .patch(
-        `/api/users/${typeof target === "string" ? target : target.id.toHexString()}/role`,
-      )
+      .patch(`/api/users/${typeof target === "string" ? target : target.id.toHexString()}/role`)
       .set("Authorization", `Bearer ${bearer}`)
       .send(body);
   }
-  const revision = async () =>
-    (await state.findById(ACCOUNT_ADMINISTRATION).orFail()).revision;
-  const activeAdmins = async () =>
-    accounts.countDocuments({
-      role_id: (await repository.findRoleByCode("ADMIN"))!.id,
-      status: "ACTIVE",
-    });
+  const revision = async () => (await state.findById(ACCOUNT_ADMINISTRATION).orFail()).revision;
+  const activeAdmins = async () => accounts.countDocuments({ role_id: (await repository.findRoleByCode("ADMIN"))!.id, status: "ACTIVE" });
 
   it("TC01: ordered catalog matches roles used by US-06, sorted permissions, ADMIN only", async () => {
     const response = await getCatalog().expect(200);
-    expect(
-      response.body.items.map((role: { code: string }) => role.code),
-    ).toEqual(ROLE_CODES);
-    const basic = await request(app.getHttpServer())
-      .get("/api/users/roles")
-      .set("Authorization", `Bearer ${token}`)
-      .expect(200);
-    expect(
-      response.body.items.map(
-        ({ code, name }: { code: string; name: string }) => ({ code, name }),
-      ),
-    ).toEqual(basic.body.items);
+    expect(response.body.items.map((role: { code: string }) => role.code)).toEqual(ROLE_CODES);
+    const basic = await request(app.getHttpServer()).get("/api/users/roles").set("Authorization", `Bearer ${token}`).expect(200);
+    expect(response.body.items.map(({ code, name }: { code: string; name: string }) => ({ code, name }))).toEqual(basic.body.items);
     for (const role of response.body.items) {
       const expected = Object.keys(ACCESS_POLICY)
-        .filter((key) =>
-          (
-            ACCESS_POLICY[key as PermissionCode].roles as readonly string[]
-          ).includes(role.code),
-        )
+        .filter((key) => (ACCESS_POLICY[key as PermissionCode].roles as readonly string[]).includes(role.code))
         .sort();
-      expect(
-        role.permissions.map((item: { code: string }) => item.code),
-      ).toEqual(expected);
+      expect(role.permissions.map((item: { code: string }) => item.code)).toEqual(expected);
     }
     expect(response.body.items[2].name).toBe("PT");
     await getCatalog("").expect(401);
@@ -226,34 +171,15 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
       [AuthController.prototype, "logout", "auth.logout"],
     ];
     for (const [prototype, method, permission] of endpoints) {
-      const handler: unknown = Object.getOwnPropertyDescriptor(
-        prototype,
-        method,
-      )?.value;
-      expect(Reflect.getMetadata(FIXED_PERMISSION, handler as object)).toBe(
-        permission,
-      );
-      if (permission === "auth.logout")
-        expect(Reflect.getMetadata(PUBLIC_ROUTE, handler as object)).toBe(true);
-      else
-        expect(Reflect.getMetadata(REQUIRED_ROLES, handler as object)).toEqual(
-          ACCESS_POLICY[permission].roles,
-        );
+      const handler: unknown = Object.getOwnPropertyDescriptor(prototype, method)?.value;
+      expect(Reflect.getMetadata(FIXED_PERMISSION, handler as object)).toBe(permission);
+      if (permission === "auth.logout") expect(Reflect.getMetadata(PUBLIC_ROUTE, handler as object)).toBe(true);
+      else expect(Reflect.getMetadata(REQUIRED_ROLES, handler as object)).toEqual(ACCESS_POLICY[permission].roles);
     }
-    expect(await permissions.countDocuments()).toBe(
-      Object.keys(ACCESS_POLICY).length,
-    );
-    expect(await mappings.countDocuments()).toBe(
-      Object.values(ACCESS_POLICY).reduce(
-        (count, rule) => count + rule.roles.length,
-        0,
-      ),
-    );
+    expect(await permissions.countDocuments()).toBe(Object.keys(ACCESS_POLICY).length);
+    expect(await mappings.countDocuments()).toBe(Object.values(ACCESS_POLICY).reduce((count, rule) => count + rule.roles.length, 0));
     for (const name of ["register", "login", "refresh"]) {
-      const handler = Object.getOwnPropertyDescriptor(
-        AuthController.prototype,
-        name,
-      )!.value as object;
+      const handler = Object.getOwnPropertyDescriptor(AuthController.prototype, name)!.value as object;
       expect(Reflect.getMetadata(PUBLIC_ROUTE, handler)).toBe(true);
       expect(Reflect.getMetadata(FIXED_PERMISSION, handler)).toBeUndefined();
     }
@@ -273,14 +199,7 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
       { roleCode: "ADMIN", version: 0, reason: " short " },
       { roleCode: "ADMIN", version: 0, reason: "x".repeat(501) },
       { roleCode: "ADMIN", version: 0, reason: null },
-      ...[
-        "permissions",
-        "roleCodes",
-        "actorId",
-        "status",
-        "auth_version",
-        "updated_at",
-      ].map((field) => ({
+      ...["permissions", "roleCodes", "actorId", "status", "auth_version", "updated_at"].map((field) => ({
         roleCode: "ADMIN",
         version: 0,
         reason,
@@ -290,10 +209,7 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
       await patch(target, body).expect(400);
     }
     expect((await patch("bad").expect(400)).body.error.code).toBe("INVALID_ID");
-    expect(
-      (await patch(new Types.ObjectId().toHexString()).expect(404)).body.error
-        .code,
-    ).toBe("USER_NOT_FOUND");
+    expect((await patch(new Types.ObjectId().toHexString()).expect(404)).body.error.code).toBe("USER_NOT_FOUND");
     expect(await events.countDocuments()).toBe(0);
     expect(await revision()).toBe(0n);
   });
@@ -302,28 +218,13 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
     const target = await fixture();
     const old = await login(target.phone).expect(200);
     const other = await login(target.phone).expect(200);
-    const response = await patch(target, {
-      roleCode: "ADMIN",
-      version: 0,
-      reason: `  ${reason}  `,
-    }).expect(200);
-    expect(response.body).toMatchObject({
-      changed: true,
-      reauthenticationRequired: false,
-      user: { roleCode: "ADMIN", version: 1, status: "ACTIVE" },
-    });
-    expect(JSON.stringify(response.body)).not.toMatch(
-      /auth_version|authVersion|password|token|sessionId/,
-    );
+    const response = await patch(target, { roleCode: "ADMIN", version: 0, reason: `  ${reason}  ` }).expect(200);
+    expect(response.body).toMatchObject({ changed: true, reauthenticationRequired: false, user: { roleCode: "ADMIN", version: 1, status: "ACTIVE" } });
+    expect(JSON.stringify(response.body)).not.toMatch(/auth_version|authVersion|password|token|sessionId/);
     const stored = await accounts.findById(target.id).orFail();
     expect(Number(stored.auth_version)).toBe(1);
-    expect(stored.updated_at.getTime()).toBeGreaterThanOrEqual(
-      target.updated_at.getTime(),
-    );
-    const audit = await events
-      .findOne({ target_id: target.id })
-      .lean()
-      .orFail();
+    expect(stored.updated_at.getTime()).toBeGreaterThanOrEqual(target.updated_at.getTime());
+    const audit = await events.findOne({ target_id: target.id }).lean().orFail();
     expect(audit).toMatchObject({
       action: "CHANGE_ROLE",
       actor_id: admin.id,
@@ -333,24 +234,9 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
       reason,
       request_id: response.headers["x-request-id"],
     });
-    expect(Object.keys(audit).sort()).toEqual(
-      [
-        "_id",
-        "actor_id",
-        "target_id",
-        "action",
-        "before",
-        "after",
-        "reason",
-        "created_at",
-        "request_id",
-      ].sort(),
-    );
+    expect(Object.keys(audit).sort()).toEqual(["_id", "actor_id", "target_id", "action", "before", "after", "reason", "created_at", "request_id"].sort());
     for (const auth of [old, other]) {
-      await request(app.getHttpServer())
-        .get("/api/auth/me")
-        .set("Authorization", `Bearer ${auth.body.accessToken}`)
-        .expect(401);
+      await request(app.getHttpServer()).get("/api/auth/me").set("Authorization", `Bearer ${auth.body.accessToken}`).expect(401);
       await refresh(cookie(auth)).expect(401);
     }
     const fresh = await login(target.phone).expect(200);
@@ -365,31 +251,15 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
       .set("Authorization", `Bearer ${token}`)
       .send({ status: "LOCKED", version: 0, reason })
       .expect(200);
-    const response = await patch(target, {
-      roleCode: "TRAINER",
-      version: 1,
-      reason,
-    }).expect(200);
-    expect(response.body.user).toMatchObject({
-      roleCode: "TRAINER",
-      status: "LOCKED",
-      version: 2,
-    });
+    const response = await patch(target, { roleCode: "TRAINER", version: 1, reason }).expect(200);
+    expect(response.body.user).toMatchObject({ roleCode: "TRAINER", status: "LOCKED", version: 2 });
     await login(target.phone).expect(401);
   });
 
   it("TC06: self-demotion requires reauthentication; old access and refresh cannot restore Admin", async () => {
     await fixture("ADMIN");
     const auth = await login(admin.phone).expect(200);
-    expect(
-      (
-        await patch(
-          admin,
-          { roleCode: "STAFF", version: 0, reason },
-          auth.body.accessToken,
-        ).expect(200)
-      ).body.reauthenticationRequired,
-    ).toBe(true);
+    expect((await patch(admin, { roleCode: "STAFF", version: 0, reason }, auth.body.accessToken).expect(200)).body.reauthenticationRequired).toBe(true);
     await getCatalog(auth.body.accessToken).expect(401);
     await refresh(cookie(auth)).expect(401);
     const fresh = await login(admin.phone).expect(200);
@@ -399,121 +269,54 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
 
   it("TC07: no-op preserves timestamp, versions and audit; stale version always conflicts", async () => {
     const target = await fixture();
-    const response = await patch(target, {
-      roleCode: "STAFF",
-      version: 0,
-      reason,
-    }).expect(200);
-    expect(response.body).toMatchObject({
-      changed: false,
-      reauthenticationRequired: false,
-      user: { version: 0 },
-    });
-    expect((await accounts.findById(target.id).orFail()).updated_at).toEqual(
-      target.updated_at,
-    );
-    expect(
-      Number((await accounts.findById(target.id).orFail()).auth_version),
-    ).toBe(0);
+    const response = await patch(target, { roleCode: "STAFF", version: 0, reason }).expect(200);
+    expect(response.body).toMatchObject({ changed: false, reauthenticationRequired: false, user: { version: 0 } });
+    expect((await accounts.findById(target.id).orFail()).updated_at).toEqual(target.updated_at);
+    expect(Number((await accounts.findById(target.id).orFail()).auth_version)).toBe(0);
     expect(await events.countDocuments()).toBe(0);
     await patch(target).expect(200);
-    expect(
-      (
-        await patch(target, { roleCode: "ADMIN", version: 0, reason }).expect(
-          409,
-        )
-      ).body.error.code,
-    ).toBe("VERSION_CONFLICT");
+    expect((await patch(target, { roleCode: "ADMIN", version: 0, reason }).expect(409)).body.error.code).toBe("VERSION_CONFLICT");
   });
 
   it("TC08: simultaneous changes to one version through two instances produce exactly one audit", async () => {
     const target = await fixture();
-    const responses = await Promise.all([
-      patch(target),
-      patch(
-        target,
-        { roleCode: "TRAINER", version: 0, reason },
-        token,
-        secondApp,
-      ),
-    ]);
-    expect(responses.map((response) => response.status).sort()).toEqual([
-      200, 409,
-    ]);
-    expect(
-      responses.find((response) => response.status === 409)!.body.error.code,
-    ).toBe("VERSION_CONFLICT");
+    const responses = await Promise.all([patch(target), patch(target, { roleCode: "TRAINER", version: 0, reason }, token, secondApp)]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(responses.find((response) => response.status === 409)!.body.error.code).toBe("VERSION_CONFLICT");
     expect(await events.countDocuments()).toBe(1);
     expect(await revision()).toBe(1n);
   });
 
-  it.each(["members", "trainers"])(
-    "TC09: %s reference blocks every real role change, with no-op allowed and data preserved",
-    async (collection) => {
-      const target = await fixture(
-        collection === "members" ? "MEMBER" : "TRAINER",
-      );
-      const profile = {
-        _id: new Types.ObjectId(),
-        account_id: target.id,
-        full_name: target.full_name,
-        phone: target.phone,
-        status: "ACTIVE",
-      };
-      await connection.collection(collection).insertOne(profile);
-      const before = await connection
-        .collection(collection)
-        .findOne({ _id: profile._id });
-      expect((await patch(target).expect(409)).body.error.code).toBe(
-        "ROLE_IN_USE",
-      );
-      expect(
-        (
-          await patch(target, {
-            roleCode: target.role_id.equals(
-              (await repository.findRoleByCode("MEMBER"))!.id,
-            )
-              ? "MEMBER"
-              : "TRAINER",
-            version: 0,
-            reason,
-          }).expect(200)
-        ).body.changed,
-      ).toBe(false);
-      expect(
-        await connection.collection(collection).findOne({ _id: profile._id }),
-      ).toEqual(before);
-      expect((await accounts.findById(target.id).orFail()).role_id).toEqual(
-        target.role_id,
-      );
-      expect(await events.countDocuments()).toBe(0);
-    },
-  );
-
-  it.each(["MEMBER", "TRAINER"] as const)(
-    "TC10: %s without a profile can login; role change does not create operational records",
-    async (roleCode) => {
-      const target = await fixture();
-      await patch(target, { roleCode, version: 0, reason }).expect(200);
-      const auth = await login(target.phone).expect(200);
-      expect(auth.body.user.roleCode).toBe(roleCode);
-      for (const name of ["members", "trainers", "memberships"])
-        expect(
-          await connection
-            .collection(name)
-            .countDocuments({ account_id: target.id }),
-        ).toBe(0);
-    },
-  );
-
-  it("TC11: last ACTIVE Admin cannot be demoted", async () => {
+  it.each(["members", "trainers"])("TC09: %s reference blocks every real role change, with no-op allowed and data preserved", async (collection) => {
+    const target = await fixture(collection === "members" ? "MEMBER" : "TRAINER");
+    const profile = { _id: new Types.ObjectId(), account_id: target.id, full_name: target.full_name, phone: target.phone, status: "ACTIVE" };
+    await connection.collection(collection).insertOne(profile);
+    const before = await connection.collection(collection).findOne({ _id: profile._id });
+    expect((await patch(target).expect(409)).body.error.code).toBe("ROLE_IN_USE");
     expect(
       (
-        await patch(admin, { roleCode: "MEMBER", version: 0, reason }).expect(
-          409,
-        )
-      ).body.error.code,
-    ).toBe("LAST_ACTIVE_ADMIN");
+        await patch(target, {
+          roleCode: target.role_id.equals((await repository.findRoleByCode("MEMBER"))!.id) ? "MEMBER" : "TRAINER",
+          version: 0,
+          reason,
+        }).expect(200)
+      ).body.changed,
+    ).toBe(false);
+    expect(await connection.collection(collection).findOne({ _id: profile._id })).toEqual(before);
+    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(target.role_id);
+    expect(await events.countDocuments()).toBe(0);
+  });
+
+  it.each(["MEMBER", "TRAINER"] as const)("TC10: %s without a profile can login; role change does not create operational records", async (roleCode) => {
+    const target = await fixture();
+    await patch(target, { roleCode, version: 0, reason }).expect(200);
+    const auth = await login(target.phone).expect(200);
+    expect(auth.body.user.roleCode).toBe(roleCode);
+    for (const name of ["members", "trainers", "memberships"]) expect(await connection.collection(name).countDocuments({ account_id: target.id })).toBe(0);
+  });
+
+  it("TC11: last ACTIVE Admin cannot be demoted", async () => {
+    expect((await patch(admin, { roleCode: "MEMBER", version: 0, reason }).expect(409)).body.error.code).toBe("LAST_ACTIVE_ADMIN");
     expect(await activeAdmins()).toBe(1);
     expect(await events.countDocuments()).toBe(0);
     expect(await revision()).toBe(0n);
@@ -523,8 +326,7 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
     "TC12–13: mutual demotion versus %s across two apps preserves the last Admin and revalidates the losing actor",
     async (operation) => {
       const other = await fixture("ADMIN");
-      const otherToken = (await login(other.phone).expect(200)).body
-        .accessToken;
+      const otherToken = (await login(other.phone).expect(200)).body.accessToken;
       const first =
         operation === "role"
           ? patch(other, { roleCode: "STAFF", version: 0, reason })
@@ -532,21 +334,9 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
               .patch(`/api/users/${other.id}/status`)
               .set("Authorization", `Bearer ${token}`)
               .send({ status: "LOCKED", version: 0, reason });
-      const responses = await Promise.all([
-        first,
-        patch(
-          admin,
-          { roleCode: "STAFF", version: 0, reason },
-          otherToken,
-          secondApp,
-        ),
-      ]);
-      expect(
-        responses.filter((response) => response.status === 200),
-      ).toHaveLength(1);
-      expect([401, 403, 409]).toContain(
-        responses.find((response) => response.status !== 200)!.status,
-      );
+      const responses = await Promise.all([first, patch(admin, { roleCode: "STAFF", version: 0, reason }, otherToken, secondApp)]);
+      expect(responses.filter((response) => response.status === 200)).toHaveLength(1);
+      expect([401, 403, 409]).toContain(responses.find((response) => response.status !== 200)!.status);
       expect(await activeAdmins()).toBe(1);
       expect(await events.countDocuments()).toBe(1);
       expect(await revision()).toBe(1n);
@@ -575,134 +365,85 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
     const pending = patch(target).then((response) => response);
     await waiting;
     try {
-      await patch(
-        admin,
-        { roleCode: "STAFF", version: 0, reason },
-        otherToken,
-        secondApp,
-      ).expect(200);
+      await patch(admin, { roleCode: "STAFF", version: 0, reason }, otherToken, secondApp).expect(200);
     } finally {
       release();
     }
     expect((await pending).status).toBe(401);
-    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(
-      target.role_id,
-    );
+    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(target.role_id);
     expect(await events.countDocuments()).toBe(1);
   });
 
-  it.each(["audit", "before-commit"])(
-    "TC14: %s failure rolls back role, timestamp, both versions, audit and shared revision",
-    async (failure) => {
-      const target = await fixture();
-      if (failure === "audit")
-        jest
-          .spyOn(events, "create")
-          .mockRejectedValueOnce(new Error("audit failpoint"));
-      else {
-        const runner = app.get(TransactionRunner);
-        const run = runner.run.bind(runner);
-        jest.spyOn(runner, "run").mockImplementation((work) =>
-          run(async (session) => {
-            await work(session);
-            throw new Error("before commit failpoint");
-          }),
-        );
-      }
-      await patch(target).expect(503);
-      const stored = await accounts.findById(target.id).orFail();
-      expect(stored.role_id).toEqual(target.role_id);
-      expect(stored.updated_at).toEqual(target.updated_at);
-      expect(Number(stored.version)).toBe(0);
-      expect(Number(stored.auth_version)).toBe(0);
-      expect(await events.countDocuments()).toBe(0);
-      expect(await revision()).toBe(0n);
-    },
-  );
+  it.each(["audit", "before-commit"])("TC14: %s failure rolls back role, timestamp, both versions, audit and shared revision", async (failure) => {
+    const target = await fixture();
+    if (failure === "audit") jest.spyOn(events, "create").mockRejectedValueOnce(new Error("audit failpoint"));
+    else {
+      const runner = app.get(TransactionRunner);
+      const run = runner.run.bind(runner);
+      jest.spyOn(runner, "run").mockImplementation((work) =>
+        run(async (session) => {
+          await work(session);
+          throw new Error("before commit failpoint");
+        }),
+      );
+    }
+    await patch(target).expect(503);
+    const stored = await accounts.findById(target.id).orFail();
+    expect(stored.role_id).toEqual(target.role_id);
+    expect(stored.updated_at).toEqual(target.updated_at);
+    expect(Number(stored.version)).toBe(0);
+    expect(Number(stored.auth_version)).toBe(0);
+    expect(await events.countDocuments()).toBe(0);
+    expect(await revision()).toBe(0n);
+  });
 
   it("TC14: transient audit failure retries the transaction and commits exactly one change", async () => {
     const target = await fixture();
     const create = events.create.bind(events);
-    jest
-      .spyOn(events, "create")
-      .mockImplementationOnce(async (...args: Parameters<typeof create>) => {
-        await create(...args);
-        throw new MongoServerError({
-          message: "transient audit failpoint",
-          errorLabels: ["TransientTransactionError"],
-        });
-      });
+    jest.spyOn(events, "create").mockImplementationOnce(async (...args: Parameters<typeof create>) => {
+      await create(...args);
+      throw new MongoServerError({ message: "transient audit failpoint", errorLabels: ["TransientTransactionError"] });
+    });
     await patch(target).expect(200);
     expect(await events.countDocuments()).toBe(1);
     expect(await revision()).toBe(1n);
-    expect(
-      Number((await accounts.findById(target.id).orFail()).auth_version),
-    ).toBe(1);
+    expect(Number((await accounts.findById(target.id).orFail()).auth_version)).toBe(1);
   });
 
   it("TC14: unknown commit is bounded by the shared deadline and never claims a definite failure", async () => {
     const target = await fixture();
     jest
       .spyOn(ClientSession.prototype, "commitTransaction")
-      .mockRejectedValue(
-        new MongoServerError({
-          message: "commit failpoint",
-          errorLabels: ["UnknownTransactionCommitResult"],
-        }),
-      );
+      .mockRejectedValue(new MongoServerError({ message: "commit failpoint", errorLabels: ["UnknownTransactionCommitResult"] }));
     const started = Date.now();
     const response = await patch(target).expect(503);
-    expect(response.body.error).toMatchObject({
-      code: "SERVICE_UNAVAILABLE",
-      message: expect.stringContaining("Chưa xác định"),
-    });
+    expect(response.body.error).toMatchObject({ code: "SERVICE_UNAVAILABLE", message: expect.stringContaining("Chưa xác định") });
     expect(Date.now() - started).toBeLessThan(12500);
-    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(
-      target.role_id,
-    );
+    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(target.role_id);
     expect(await events.countDocuments()).toBe(0);
   }, 30000);
 
   it("TC15: missing target role returns 409; missing catalog role/mapping/permission fails closed without HTTP seed", async () => {
     const target = await fixture();
     await connection.collection("roles").deleteOne({ code: "TRAINER" });
-    expect(
-      (
-        await patch(target, { roleCode: "TRAINER", version: 0, reason }).expect(
-          409,
-        )
-      ).body.error.code,
-    ).toBe("ROLE_NOT_CONFIGURED");
-    expect((await getCatalog().expect(503)).body.error.code).toBe(
-      "PERMISSION_CATALOG_NOT_READY",
-    );
+    expect((await patch(target, { roleCode: "TRAINER", version: 0, reason }).expect(409)).body.error.code).toBe("ROLE_NOT_CONFIGURED");
+    expect((await getCatalog().expect(503)).body.error.code).toBe("PERMISSION_CATALOG_NOT_READY");
     expect(await connection.collection("roles").countDocuments()).toBe(3);
     await catalog.seed();
     await mappings.deleteOne({});
     const count = await mappings.countDocuments();
-    expect((await getCatalog().expect(503)).body.error.code).toBe(
-      "PERMISSION_CATALOG_NOT_READY",
-    );
+    expect((await getCatalog().expect(503)).body.error.code).toBe("PERMISSION_CATALOG_NOT_READY");
     expect(await mappings.countDocuments()).toBe(count);
     await catalog.seed();
     await permissions.deleteOne({ code: "auth.me" });
-    expect((await getCatalog().expect(503)).body.error.code).toBe(
-      "PERMISSION_CATALOG_NOT_READY",
-    );
+    expect((await getCatalog().expect(503)).body.error.code).toBe("PERMISSION_CATALOG_NOT_READY");
   });
 
   it("TC15: unexpected mapping cannot grant wildcard/extra privileges; catalog refuses drift", async () => {
     const member = await repository.findRoleByCode("MEMBER");
-    const permission = await permissions
-      .findOne({ code: "accounts.changeRole" })
-      .orFail();
-    await mappings.create({
-      role_id: member!.id,
-      permission_id: permission.id,
-    });
-    expect((await getCatalog().expect(503)).body.error.code).toBe(
-      "PERMISSION_CATALOG_NOT_READY",
-    );
+    const permission = await permissions.findOne({ code: "accounts.changeRole" }).orFail();
+    await mappings.create({ role_id: member!.id, permission_id: permission.id });
+    expect((await getCatalog().expect(503)).body.error.code).toBe("PERMISSION_CATALOG_NOT_READY");
     const actor = await fixture("MEMBER");
     const auth = await login(actor.phone).expect(200);
     await patch(admin, undefined, auth.body.accessToken).expect(403);
@@ -711,12 +452,8 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
   it("TC15: missing shared state returns 503 without changing role", async () => {
     const target = await fixture();
     await state.deleteMany({});
-    expect((await patch(target).expect(503)).body.error.code).toBe(
-      "SECURITY_STATE_NOT_READY",
-    );
-    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(
-      target.role_id,
-    );
+    expect((await patch(target).expect(503)).body.error.code).toBe("SECURITY_STATE_NOT_READY");
+    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(target.role_id);
     expect(await events.countDocuments()).toBe(0);
   });
 
@@ -738,35 +475,17 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
     expect(command("seed-access")).toContain("ACCESS_CATALOG_SEEDED");
     expect(await permissions.find().sort({ code: 1 }).lean()).toEqual(first);
     expect(await mappings.countDocuments()).toBe(count);
-    expect((await accounts.findById(admin.id).orFail()).updated_at).toEqual(
-      admin.updated_at,
-    );
+    expect((await accounts.findById(admin.id).orFail()).updated_at).toEqual(admin.updated_at);
     await getCatalog().expect(200);
     const indexes = await mappings.collection.listIndexes().toArray();
-    expect(indexes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          key: { role_id: 1, permission_id: 1 },
-          unique: true,
-        }),
-      ]),
-    );
+    expect(indexes).toEqual(expect.arrayContaining([expect.objectContaining({ key: { role_id: 1, permission_id: 1 }, unique: true })]));
   });
 
   it("OpenAPI documents both role endpoints and a separate strict role DTO", () => {
-    const document = SwaggerModule.createDocument(
-      app,
-      new DocumentBuilder().addBearerAuth().build(),
-    );
-    expect(
-      document.paths["/api/users/{id}/role"].patch?.responses,
-    ).toHaveProperty("409");
-    expect(document.paths["/api/access/roles"].get?.security).toEqual([
-      { bearer: [] },
-    ]);
-    expect(document.components?.schemas?.ChangeRoleDto).toMatchObject({
-      required: ["roleCode", "version", "reason"],
-    });
+    const document = SwaggerModule.createDocument(app, new DocumentBuilder().addBearerAuth().build());
+    expect(document.paths["/api/users/{id}/role"].patch?.responses).toHaveProperty("409");
+    expect(document.paths["/api/access/roles"].get?.security).toEqual([{ bearer: [] }]);
+    expect(document.components?.schemas?.ChangeRoleDto).toMatchObject({ required: ["roleCode", "version", "reason"] });
   });
 
   // Passport shares its registered strategy in this in-process harness. Close the
@@ -774,22 +493,15 @@ describe("US-08 TC01–16: real DB, RBAC/session, two applications sharing the U
   it("TC15: disconnected database rejects the real HTTP request without changing role", async () => {
     const target = await fixture();
     await secondApp.get<Connection>(getConnectionToken()).close();
-    expect(
-      (await patch(target, undefined, token, secondApp).expect(503)).body.error
-        .code,
-    ).toBe("SERVICE_UNAVAILABLE");
-    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(
-      target.role_id,
-    );
+    expect((await patch(target, undefined, token, secondApp).expect(503)).body.error.code).toBe("SERVICE_UNAVAILABLE");
+    expect((await accounts.findById(target.id).orFail()).role_id).toEqual(target.role_id);
     expect(await events.countDocuments()).toBe(0);
   });
 });
 
 describe("US-08 TC15: standalone refuses role changes", () => {
   it("requires transaction support and never falls back to a partial write", async () => {
-    const mongo = await MongoMemoryServer.create({
-      binary: { version: "8.0.17" },
-    });
+    const mongo = await MongoMemoryServer.create({ binary: { version: "8.0.17" } });
     let app: INestApplication | undefined;
     try {
       Object.assign(process.env, {
@@ -801,18 +513,10 @@ describe("US-08 TC15: standalone refuses role changes", () => {
         JWT_ACCESS_SECRET: randomBytes(32).toString("base64url"),
       });
       const { AppModule } = await import("../src/app.module");
-      app = await NestFactory.create(AppModule, {
-        logger: false,
-        abortOnError: false,
-        bodyParser: false,
-      });
+      app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
       configureHttp(app);
       await app.init();
-      await Promise.all(
-        Object.values(app.get<Connection>(getConnectionToken()).models).map(
-          (model) => model.init(),
-        ),
-      );
+      await Promise.all(Object.values(app.get<Connection>(getConnectionToken()).models).map((model) => model.init()));
       await app.get(AccessCatalogService).seed();
       const repository = app.get(UsersRepository);
       const role = await repository.findRoleByCode("ADMIN");
@@ -822,25 +526,15 @@ describe("US-08 TC15: standalone refuses role changes", () => {
         phone: "0901234567",
         passwordHash: await app.get(PasswordService).hash(password),
       });
-      const auth = await request(app.getHttpServer())
-        .post("/api/auth/login")
-        .set("Origin", origin)
-        .send({ phone: actor.phone, password })
-        .expect(200);
+      const auth = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone: actor.phone, password }).expect(200);
       const response = await request(app.getHttpServer())
         .patch(`/api/users/${actor.id}/role`)
         .set("Authorization", `Bearer ${auth.body.accessToken}`)
         .send({ roleCode: "STAFF", version: 0, reason })
         .expect(503);
       expect(response.body.error.code).toBe("SERVICE_UNAVAILABLE");
-      expect(
-        (await repository.findAccountById(actor.id.toHexString()))!.role_id,
-      ).toEqual(actor.role_id);
-      expect(
-        await app
-          .get<Model<SecurityEvent>>(getModelToken("SecurityEvent"))
-          .countDocuments(),
-      ).toBe(0);
+      expect((await repository.findAccountById(actor.id.toHexString()))!.role_id).toEqual(actor.role_id);
+      expect(await app.get<Model<SecurityEvent>>(getModelToken("SecurityEvent")).countDocuments()).toBe(0);
     } finally {
       await app?.close();
       await mongo.stop();

@@ -28,28 +28,13 @@ export class SeedAdminService {
     const fullName = normalizeFullName(input.fullName);
     const email = normalizeEmail(input.email);
     this.passwords.validate(input.password);
-    const names = {
-      ADMIN: "Quản trị viên",
-      STAFF: "Nhân viên",
-      TRAINER: "PT",
-      MEMBER: "Hội viên",
-    };
-    for (const code of ROLE_CODES)
-      await this.users.ensureRole(code, names[code]);
+    const names = { ADMIN: "Quản trị viên", STAFF: "Nhân viên", TRAINER: "PT", MEMBER: "Hội viên" };
+    for (const code of ROLE_CODES) await this.users.ensureRole(code, names[code]);
     const role = await this.users.findRoleByCode("ADMIN");
     if (!role) throw new Error("SEED_ROLE_MISSING");
     const verifyExisting = (account: Account | null) => {
-      if (
-        !account ||
-        !account.role_id.equals(role.id) ||
-        account.status !== "ACTIVE" ||
-        !account.id.equals(account._id)
-      ) {
-        throw new ApplicationError(
-          409,
-          "SEED_ADMIN_CONFLICT",
-          "Số điện thoại không thuộc Admin đang hoạt động",
-        );
+      if (!account || !account.role_id.equals(role.id) || account.status !== "ACTIVE" || !account.id.equals(account._id)) {
+        throw new ApplicationError(409, "SEED_ADMIN_CONFLICT", "Số điện thoại không thuộc Admin đang hoạt động");
       }
       return "unchanged" as const;
     };
@@ -57,13 +42,7 @@ export class SeedAdminService {
     if (existing) return verifyExisting(existing);
     const passwordHash = await this.passwords.hash(input.password);
     try {
-      await this.users.createAccount({
-        roleId: role.id.toHexString(),
-        phone,
-        fullName,
-        email,
-        passwordHash,
-      });
+      await this.users.createAccount({ roleId: role.id.toHexString(), phone, fullName, email, passwordHash });
       return "created";
     } catch (error) {
       if (!isDuplicateKey(error)) throw error;

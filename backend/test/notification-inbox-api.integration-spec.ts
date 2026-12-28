@@ -26,23 +26,8 @@ const databaseName = "gym_management_test_us47_inbox_api";
 const password = "MậtKhẩuUS-47-123";
 const base = "/api/me/notifications";
 
-type Item = {
-  id: string;
-  title: string;
-  bodyPreview: string;
-  createdAt: string;
-  readAt?: string;
-  deliveredAt?: string;
-};
-type ListBody = {
-  items: Item[];
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-  unreadCount: number;
-  asOf: string;
-};
+type Item = { id: string; title: string; bodyPreview: string; createdAt: string; readAt?: string; deliveredAt?: string };
+type ListBody = { items: Item[]; page: number; limit: number; total: number; totalPages: number; unreadCount: number; asOf: string };
 
 describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
   let mongo: MongoMemoryReplSet;
@@ -51,10 +36,7 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -72,11 +54,7 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
@@ -87,13 +65,10 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429 khi đăng nhập nhiều lần.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     // Chỉ xóa dữ liệu, giữ index.
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
@@ -111,36 +86,20 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
 
   // ---------- Chuẩn bị: account thật theo role, đăng nhập thật qua API US-02 ----------
   let phoneSeq = 0;
-  async function login(
-    roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN" = "MEMBER",
-  ) {
+  async function login(roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN" = "MEMBER") {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `09147000${String(phoneSeq).padStart(2, "0")}`;
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `US47 API ${phoneSeq}`,
-      passwordHash,
-    });
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
-    return {
-      accountId: account.id.toHexString(),
-      accessToken: response.body.accessToken as string,
-    };
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `US47 API ${phoneSeq}`, passwordHash });
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
+    return { accountId: account.id.toHexString(), accessToken: response.body.accessToken as string };
   }
 
   // Ghi thẳng một thông báo theo schema EN-03 (sequence Int64) để test điều khiển được thứ tự.
   let sequenceSeed = 5000n;
-  async function seedNotification(
-    options: { title?: string; body?: string } = {},
-  ) {
+  async function seedNotification(options: { title?: string; body?: string } = {}) {
     const _id = new ObjectId();
     sequenceSeed += 1n;
     await db()
@@ -149,9 +108,7 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
         _id,
         id: _id,
         title: options.title ?? "Gói tập đã được kích hoạt",
-        body:
-          options.body ??
-          "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001",
+        body: options.body ?? "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001",
         event_key: `SERVICE_SALE_SETTLED:${newId()}`,
         sequence: Long.fromBigInt(sequenceSeed),
         created_at: new Date(),
@@ -159,55 +116,30 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
     return _id.toHexString();
   }
 
-  async function addRecipient(
-    notificationId: string,
-    accountId: string,
-    readAt?: Date,
-  ) {
+  async function addRecipient(notificationId: string, accountId: string, readAt?: Date) {
     await db()
       .collection("notification_recipients")
-      .insertOne({
-        notification_id: new ObjectId(notificationId),
-        account_id: new ObjectId(accountId),
-        ...(readAt ? { read_at: readAt } : {}),
-      });
+      .insertOne({ notification_id: new ObjectId(notificationId), account_id: new ObjectId(accountId), ...(readAt ? { read_at: readAt } : {}) });
   }
 
   const recipientOf = (notificationId: string, accountId: string) =>
     db()
       .collection("notification_recipients")
-      .findOne({
-        notification_id: new ObjectId(notificationId),
-        account_id: new ObjectId(accountId),
-      });
+      .findOne({ notification_id: new ObjectId(notificationId), account_id: new ObjectId(accountId) });
 
-  const get = (
-    path: string,
-    token?: string,
-    query: Record<string, string> = {},
-  ) => {
-    const call = http()
-      .get(`${base}${path}`)
-      .query(query)
-      .set("Origin", origin);
+  const get = (path: string, token?: string, query: Record<string, string> = {}) => {
+    const call = http().get(`${base}${path}`).query(query).set("Origin", origin);
     if (token) call.set("Authorization", `Bearer ${token}`);
     return call;
   };
-  const post = (
-    path: string,
-    token?: string,
-    body: Record<string, unknown> = {},
-  ) => {
+  const post = (path: string, token?: string, body: Record<string, unknown> = {}) => {
     const call = http().post(`${base}${path}`).set("Origin", origin);
     if (token) call.set("Authorization", `Bearer ${token}`);
     return call.send(body);
   };
 
   // Định dạng lỗi chung EN01-D03.
-  const errorBody = (code?: string) => ({
-    error: { code: code ?? expect.any(String), message: expect.any(String) },
-    requestId: expect.any(String),
-  });
+  const errorBody = (code?: string) => ({ error: { code: code ?? expect.any(String), message: expect.any(String) }, requestId: expect.any(String) });
 
   // ---------- US-47-AC01: đúng recipient và role ----------
   describe("US-47-AC01: inbox/chi tiết chỉ đúng recipient và role", () => {
@@ -222,20 +154,10 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
       const response = await get("", me.accessToken).expect(200);
       const body = response.body as ListBody;
 
-      expect(body).toMatchObject({
-        page: 1,
-        limit: 20,
-        total: 1,
-        totalPages: 1,
-        unreadCount: 1,
-      });
+      expect(body).toMatchObject({ page: 1, limit: 20, total: 1, totalPages: 1, unreadCount: 1 });
       expect(Number.isNaN(Date.parse(body.asOf))).toBe(false);
       expect(body.items).toHaveLength(1);
-      expect(body.items[0]).toMatchObject({
-        id: mine,
-        title: "Của tôi",
-        bodyPreview: expect.any(String),
-      });
+      expect(body.items[0]).toMatchObject({ id: mine, title: "Của tôi", bodyPreview: expect.any(String) });
       expect(Number.isNaN(Date.parse(body.items[0].createdAt))).toBe(false);
       expect(body.items[0]).not.toHaveProperty("body");
     });
@@ -255,29 +177,14 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
 
     it("US-47-TC01: GET :id trả chi tiết có body đầy đủ, không lộ người nhận hay event routing", async () => {
       const me = await login();
-      const id = await seedNotification({
-        title: "Chi tiết",
-        body: "Nội dung đầy đủ",
-      });
+      const id = await seedNotification({ title: "Chi tiết", body: "Nội dung đầy đủ" });
       await addRecipient(id, me.accountId);
       await addRecipient(id, newId());
 
       const response = await get(`/${id}`, me.accessToken).expect(200);
 
-      expect(response.body).toMatchObject({
-        id,
-        title: "Chi tiết",
-        body: "Nội dung đầy đủ",
-      });
-      for (const key of [
-        "recipients",
-        "accountId",
-        "account_id",
-        "eventKey",
-        "event_key",
-        "memberId",
-        "member_id",
-      ]) {
+      expect(response.body).toMatchObject({ id, title: "Chi tiết", body: "Nội dung đầy đủ" });
+      for (const key of ["recipients", "accountId", "account_id", "eventKey", "event_key", "memberId", "member_id"]) {
         expect(response.body).not.toHaveProperty(key);
       }
     });
@@ -317,41 +224,28 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
     it.each([
       ["accountId", { accountId: "000000000000000000000001" }],
       ["readAt", { readAt: "2020-01-01T00:00:00.000Z" }],
-    ])(
-      "US-47-TC02: POST read có field %s client tự gửi trả 400, không đánh dấu",
-      async (_field, body) => {
-        const me = await login();
-        const id = await seedNotification();
-        await addRecipient(id, me.accountId);
+    ])("US-47-TC02: POST read có field %s client tự gửi trả 400, không đánh dấu", async (_field, body) => {
+      const me = await login();
+      const id = await seedNotification();
+      await addRecipient(id, me.accountId);
 
-        const response = await post(`/${id}/read`, me.accessToken, body).expect(
-          400,
-        );
+      const response = await post(`/${id}/read`, me.accessToken, body).expect(400);
 
-        expect(response.body).toMatchObject(errorBody());
-        expect((await recipientOf(id, me.accountId))!.read_at).toBeUndefined();
-      },
-    );
+      expect(response.body).toMatchObject(errorBody());
+      expect((await recipientOf(id, me.accountId))!.read_at).toBeUndefined();
+    });
 
-    it.each(["accountId", "memberId"])(
-      "US-47-TC02: GET list kèm query %s (ngoài allowlist) trả 400, không xem thay người khác",
-      async (field) => {
-        const me = await login();
-        const response = await get("", me.accessToken, {
-          [field]: newId(),
-        }).expect(400);
-        expect(response.body).toMatchObject(errorBody());
-      },
-    );
+    it.each(["accountId", "memberId"])("US-47-TC02: GET list kèm query %s (ngoài allowlist) trả 400, không xem thay người khác", async (field) => {
+      const me = await login();
+      const response = await get("", me.accessToken, { [field]: newId() }).expect(400);
+      expect(response.body).toMatchObject(errorBody());
+    });
 
-    it.each(["abc", "z".repeat(24)])(
-      'US-47-TC02: (D01) GET :id sai định dạng "%s" trả 400 INVALID_ID',
-      async (id) => {
-        const me = await login();
-        const response = await get(`/${id}`, me.accessToken).expect(400);
-        expect(response.body).toMatchObject(errorBody("INVALID_ID"));
-      },
-    );
+    it.each(["abc", "z".repeat(24)])('US-47-TC02: (D01) GET :id sai định dạng "%s" trả 400 INVALID_ID', async (id) => {
+      const me = await login();
+      const response = await get(`/${id}`, me.accessToken).expect(400);
+      expect(response.body).toMatchObject(errorBody("INVALID_ID"));
+    });
 
     it("US-47-TC02: (D01) POST read với id sai định dạng trả 400 INVALID_ID", async () => {
       const me = await login();
@@ -372,59 +266,39 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
       ["GET detail", () => `/${id}`] as const,
       ["POST read", () => `/${id}/read`] as const,
     ];
-    const call = (name: string, path: string, token?: string) =>
-      name.startsWith("POST") ? post(path, token) : get(path, token);
+    const call = (name: string, path: string, token?: string) => (name.startsWith("POST") ? post(path, token) : get(path, token));
 
     it("US-47-TC03: không có token thì cả 4 endpoint trả 401 theo định dạng lỗi chung", async () => {
       const id = await seedNotification();
       for (const [name, path] of endpoints(id)) {
         const response = await call(name, path());
-        expect({ name, status: response.status }).toEqual({
-          name,
-          status: 401,
-        });
+        expect({ name, status: response.status }).toEqual({ name, status: 401 });
         expect(response.body).toMatchObject(errorBody());
       }
     });
 
-    it.each(["TRAINER", "STAFF", "ADMIN"] as const)(
-      "US-47-TC03: role %s gọi cả 4 endpoint inbox trả 403",
-      async (roleCode) => {
-        const user = await login(roleCode);
-        const id = await seedNotification();
-        // Kể cả khi có recipient, role không phải MEMBER vẫn bị chặn ở inbox S03.
-        await addRecipient(id, user.accountId);
-        for (const [name, path] of endpoints(id)) {
-          const response = await call(name, path(), user.accessToken);
-          expect({ name, status: response.status }).toEqual({
-            name,
-            status: 403,
-          });
-          expect(response.body).toMatchObject(errorBody());
-        }
-        expect(
-          (await recipientOf(id, user.accountId))!.read_at,
-        ).toBeUndefined();
-      },
-    );
+    it.each(["TRAINER", "STAFF", "ADMIN"] as const)("US-47-TC03: role %s gọi cả 4 endpoint inbox trả 403", async (roleCode) => {
+      const user = await login(roleCode);
+      const id = await seedNotification();
+      // Kể cả khi có recipient, role không phải MEMBER vẫn bị chặn ở inbox S03.
+      await addRecipient(id, user.accountId);
+      for (const [name, path] of endpoints(id)) {
+        const response = await call(name, path(), user.accessToken);
+        expect({ name, status: response.status }).toEqual({ name, status: 403 });
+        expect(response.body).toMatchObject(errorBody());
+      }
+      expect((await recipientOf(id, user.accountId))!.read_at).toBeUndefined();
+    });
 
     it("US-47-TC03: phiên đã bị thu hồi (logout) thì cả 4 endpoint trả 401", async () => {
       const me = await login();
       const id = await seedNotification();
       await addRecipient(id, me.accountId);
-      await http()
-        .post("/api/auth/logout")
-        .set("Origin", origin)
-        .set("Authorization", `Bearer ${me.accessToken}`)
-        .send({})
-        .expect(204);
+      await http().post("/api/auth/logout").set("Origin", origin).set("Authorization", `Bearer ${me.accessToken}`).send({}).expect(204);
 
       for (const [name, path] of endpoints(id)) {
         const response = await call(name, path(), me.accessToken);
-        expect({ name, status: response.status }).toEqual({
-          name,
-          status: 401,
-        });
+        expect({ name, status: response.status }).toEqual({ name, status: 401 });
       }
       expect((await recipientOf(id, me.accountId))!.read_at).toBeUndefined();
     });
@@ -468,10 +342,7 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
       await addRecipient(id, me.accountId);
       await addRecipient(sibling, me.accountId);
 
-      const [tabA, tabB] = await Promise.all([
-        post(`/${id}/read`, me.accessToken),
-        post(`/${id}/read`, me.accessToken),
-      ]);
+      const [tabA, tabB] = await Promise.all([post(`/${id}/read`, me.accessToken), post(`/${id}/read`, me.accessToken)]);
 
       expect([tabA.status, tabB.status]).toEqual([200, 200]);
       expect(tabA.body.readAt).toBe(tabB.body.readAt);
@@ -484,34 +355,19 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
 
     it("US-47-TC07: sau GET detail rồi POST read, unread-count giảm theo server, nội dung giữ nguyên", async () => {
       const me = await login();
-      const id = await seedNotification({
-        title: "Giữ nguyên",
-        body: "Nội dung không đổi",
-      });
+      const id = await seedNotification({ title: "Giữ nguyên", body: "Nội dung không đổi" });
       const another = await seedNotification();
       await addRecipient(id, me.accountId);
       await addRecipient(another, me.accountId);
 
-      expect(
-        (await get("/unread-count", me.accessToken).expect(200)).body
-          .unreadCount,
-      ).toBe(2);
+      expect((await get("/unread-count", me.accessToken).expect(200)).body.unreadCount).toBe(2);
       await get(`/${id}`, me.accessToken).expect(200);
       const read = await post(`/${id}/read`, me.accessToken).expect(200);
 
-      expect(
-        (await get("/unread-count", me.accessToken).expect(200)).body
-          .unreadCount,
-      ).toBe(1);
+      expect((await get("/unread-count", me.accessToken).expect(200)).body.unreadCount).toBe(1);
       const detail = await get(`/${id}`, me.accessToken).expect(200);
-      expect(detail.body).toMatchObject({
-        title: "Giữ nguyên",
-        body: "Nội dung không đổi",
-        readAt: read.body.readAt,
-      });
-      expect(
-        ((await get("", me.accessToken).expect(200)).body as ListBody).total,
-      ).toBe(2);
+      expect(detail.body).toMatchObject({ title: "Giữ nguyên", body: "Nội dung không đổi", readAt: read.body.readAt });
+      expect(((await get("", me.accessToken).expect(200)).body as ListBody).total).toBe(2);
     });
 
     // ---------- US-47-TC08: lọc, phân trang (D02) và index ----------
@@ -519,88 +375,49 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
       ["UNREAD", 2],
       ["READ", 1],
       ["ALL", 3],
-    ] as const)(
-      "US-47-TC08: readState=%s lọc đúng, unreadCount không phụ thuộc bộ lọc",
-      async (readState, total) => {
-        const me = await login();
-        for (let index = 0; index < 2; index += 1)
-          await addRecipient(await seedNotification(), me.accountId);
-        await addRecipient(
-          await seedNotification(),
-          me.accountId,
-          new Date("2026-11-02T00:00:00Z"),
-        );
+    ] as const)("US-47-TC08: readState=%s lọc đúng, unreadCount không phụ thuộc bộ lọc", async (readState, total) => {
+      const me = await login();
+      for (let index = 0; index < 2; index += 1) await addRecipient(await seedNotification(), me.accountId);
+      await addRecipient(await seedNotification(), me.accountId, new Date("2026-11-02T00:00:00Z"));
 
-        const body = (await get("", me.accessToken, { readState }).expect(200))
-          .body as ListBody;
+      const body = (await get("", me.accessToken, { readState }).expect(200)).body as ListBody;
 
-        expect(body.total).toBe(total);
-        expect(body.items).toHaveLength(total);
-        expect(body.unreadCount).toBe(2);
-      },
-    );
+      expect(body.total).toBe(total);
+      expect(body.items).toHaveLength(total);
+      expect(body.unreadCount).toBe(2);
+    });
 
-    it.each(["unread", "NEW", ""])(
-      'US-47-TC08: readState="%s" ngoài ALL/UNREAD/READ trả 400',
-      async (readState) => {
-        const me = await login();
-        const response = await get("", me.accessToken, { readState }).expect(
-          400,
-        );
-        expect(response.body).toMatchObject(errorBody());
-      },
-    );
+    it.each(["unread", "NEW", ""])('US-47-TC08: readState="%s" ngoài ALL/UNREAD/READ trả 400', async (readState) => {
+      const me = await login();
+      const response = await get("", me.accessToken, { readState }).expect(400);
+      expect(response.body).toMatchObject(errorBody());
+    });
 
-    it.each(["0", "-1", "1.5", "abc"])(
-      "US-47-TC08: (D02) page=%s (nhỏ hơn 1 hoặc không nguyên) trả 400",
-      async (page) => {
-        const me = await login();
-        const response = await get("", me.accessToken, { page }).expect(400);
-        expect(response.body).toMatchObject(errorBody());
-      },
-    );
+    it.each(["0", "-1", "1.5", "abc"])("US-47-TC08: (D02) page=%s (nhỏ hơn 1 hoặc không nguyên) trả 400", async (page) => {
+      const me = await login();
+      const response = await get("", me.accessToken, { page }).expect(400);
+      expect(response.body).toMatchObject(errorBody());
+    });
 
-    it.each(["0", "101", "1.5", "abc"])(
-      "US-47-TC08: (D02) limit=%s ngoài 1–100 hoặc không nguyên trả 400",
-      async (limit) => {
-        const me = await login();
-        const response = await get("", me.accessToken, { limit }).expect(400);
-        expect(response.body).toMatchObject(errorBody());
-      },
-    );
+    it.each(["0", "101", "1.5", "abc"])("US-47-TC08: (D02) limit=%s ngoài 1–100 hoặc không nguyên trả 400", async (limit) => {
+      const me = await login();
+      const response = await get("", me.accessToken, { limit }).expect(400);
+      expect(response.body).toMatchObject(errorBody());
+    });
 
     it("US-47-TC08: (D02) limit biên 1 và 100 hợp lệ", async () => {
       const me = await login();
-      expect(
-        (
-          (await get("", me.accessToken, { limit: "1" }).expect(200))
-            .body as ListBody
-        ).limit,
-      ).toBe(1);
-      expect(
-        (
-          (await get("", me.accessToken, { limit: "100" }).expect(200))
-            .body as ListBody
-        ).limit,
-      ).toBe(100);
+      expect(((await get("", me.accessToken, { limit: "1" }).expect(200)).body as ListBody).limit).toBe(1);
+      expect(((await get("", me.accessToken, { limit: "100" }).expect(200)).body as ListBody).limit).toBe(100);
     });
 
     it("US-47-TC08: (D02) page lớn hơn totalPages trả 200, items rỗng, total/totalPages thật", async () => {
       const me = await login();
-      for (let index = 0; index < 3; index += 1)
-        await addRecipient(await seedNotification(), me.accountId);
+      for (let index = 0; index < 3; index += 1) await addRecipient(await seedNotification(), me.accountId);
 
-      const body = (
-        await get("", me.accessToken, { page: "5", limit: "2" }).expect(200)
-      ).body as ListBody;
+      const body = (await get("", me.accessToken, { page: "5", limit: "2" }).expect(200)).body as ListBody;
 
-      expect(body).toMatchObject({
-        items: [],
-        page: 5,
-        limit: 2,
-        total: 3,
-        totalPages: 2,
-      });
+      expect(body).toMatchObject({ items: [], page: 5, limit: 2, total: 3, totalPages: 2 });
     });
 
     it("US-47-TC08: nhiều trang qua API theo sequence giảm dần, không trùng, không sót", async () => {
@@ -612,27 +429,16 @@ describe("US-47 bước 2: API inbox thông báo /api/me/notifications", () => {
         ids.push(id);
       }
 
-      const page1 = (
-        await get("", me.accessToken, { page: "1", limit: "2" }).expect(200)
-      ).body as ListBody;
-      const page2 = (
-        await get("", me.accessToken, { page: "2", limit: "2" }).expect(200)
-      ).body as ListBody;
+      const page1 = (await get("", me.accessToken, { page: "1", limit: "2" }).expect(200)).body as ListBody;
+      const page2 = (await get("", me.accessToken, { page: "2", limit: "2" }).expect(200)).body as ListBody;
 
-      expect([...page1.items, ...page2.items].map((item) => item.id)).toEqual(
-        [...ids].reverse(),
-      );
+      expect([...page1.items, ...page2.items].map((item) => item.id)).toEqual([...ids].reverse());
     });
 
     it("US-47-TC08: notification_recipients có index (account_id, read_at, notification_id) hỗ trợ lọc", async () => {
-      const list = await db()
-        .collection("notification_recipients")
-        .listIndexes()
-        .toArray();
+      const list = await db().collection("notification_recipients").listIndexes().toArray();
       const keys = list.map((index) => JSON.stringify(index.key));
-      expect(keys).toContain(
-        JSON.stringify({ account_id: 1, read_at: 1, notification_id: 1 }),
-      );
+      expect(keys).toContain(JSON.stringify({ account_id: 1, read_at: 1, notification_id: 1 }));
     });
   });
 });

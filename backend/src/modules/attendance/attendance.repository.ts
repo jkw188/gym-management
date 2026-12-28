@@ -11,19 +11,13 @@ import { AttendanceRecord } from './attendance.schema';
 export class AttendanceRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}
   private get records() {
-    return this.connection.db!.collection<AttendanceRecord>(
-      "trainer_attendance",
-    );
+    return this.connection.db!.collection<AttendanceRecord>("trainer_attendance");
   }
   shift(id: Types.ObjectId, session: ClientSession) {
-    return this.connection
-      .db!.collection<WorkShift>("work_shifts")
-      .findOne({ _id: id }, { session });
+    return this.connection.db!.collection<WorkShift>("work_shifts").findOne({ _id: id }, { session });
   }
   trainer(id: Types.ObjectId, session: ClientSession) {
-    return this.connection
-      .db!.collection("trainers")
-      .findOne({ _id: id }, { session, projection: { _id: 1, account_id: 1 } });
+    return this.connection.db!.collection("trainers").findOne({ _id: id }, { session, projection: { _id: 1, account_id: 1 } });
   }
   find(shiftId: Types.ObjectId, session: ClientSession) {
     return this.records.findOne({ shift_id: shiftId }, { session });
@@ -33,54 +27,26 @@ export class AttendanceRepository {
     return record;
   }
   // Chỉ sửa khi version chưa đổi; có người sửa trước thì trả null. clearCheckout: xóa giờ ra để mở lại ca.
-  update(
-    current: AttendanceRecord,
-    change: Partial<AttendanceRecord>,
-    clearCheckout: boolean,
-    session: ClientSession,
-  ) {
+  update(current: AttendanceRecord, change: Partial<AttendanceRecord>, clearCheckout: boolean, session: ClientSession) {
     return this.records.findOneAndUpdate(
       { _id: current._id, version: current.version },
-      {
-        $set: change,
-        $inc: { version: 1 },
-        ...(clearCheckout
-          ? { $unset: { check_out_at: "", checked_out_by: "" } }
-          : {}),
-      },
+      { $set: change, $inc: { version: 1 }, ...(clearCheckout ? { $unset: { check_out_at: "", checked_out_by: "" } } : {}) },
       { session, returnDocument: "after" },
     );
   }
   async event(event: Document, session: ClientSession) {
-    await this.connection
-      .db!.collection("attendance_events")
-      .insertOne(event, { session });
+    await this.connection.db!.collection("attendance_events").insertOne(event, { session });
   }
   // Lấy ca dạy theo điều kiện kèm chấm công, và danh sách PT cho ô chọn.
-  async list(
-    filter: Filter<WorkShift>,
-    page: number,
-    limit: number,
-    session: ClientSession,
-    q?: string,
-  ) {
+  async list(filter: Filter<WorkShift>, page: number, limit: number, session: ClientSession, q?: string) {
     const shifts = this.connection.db!.collection<WorkShift>("work_shifts");
     // Dùng cùng tên đang hiển thị trong bộ chọn PT.
     const trainers = await this.connection
       .db!.collection("trainers")
       .aggregate<{ _id: Types.ObjectId; displayName?: string }>(
         [
-          {
-            $lookup: {
-              from: "accounts",
-              localField: "account_id",
-              foreignField: "_id",
-              as: "account",
-            },
-          },
-          {
-            $project: { _id: 1, displayName: { $first: "$account.full_name" } },
-          },
+          { $lookup: { from: "accounts", localField: "account_id", foreignField: "_id", as: "account" } },
+          { $project: { _id: 1, displayName: { $first: "$account.full_name" } } },
           { $sort: { displayName: 1, _id: 1 } },
         ],
         { session, maxTimeMS: 5000 },
@@ -92,16 +58,8 @@ export class AttendanceRepository {
       ? {
           ...filter,
           $or: [
-            {
-              trainer_id: {
-                $in: trainers
-                  .filter((trainer) => text.test(trainer.displayName ?? ""))
-                  .map((trainer) => trainer._id),
-              },
-            },
-            ...(/^[a-f\d]{24}$/i.test(id)
-              ? [{ _id: new Types.ObjectId(id) }]
-              : []),
+            { trainer_id: { $in: trainers.filter((trainer) => text.test(trainer.displayName ?? "")).map((trainer) => trainer._id) } },
+            ...(/^[a-f\d]{24}$/i.test(id) ? [{ _id: new Types.ObjectId(id) }] : []),
           ],
         }
       : filter;
@@ -112,22 +70,8 @@ export class AttendanceRepository {
           { $sort: { start_at: 1, _id: 1 } },
           { $skip: (page - 1) * limit },
           { $limit: limit },
-          {
-            $lookup: {
-              from: "trainer_attendance",
-              localField: "_id",
-              foreignField: "shift_id",
-              as: "attendance",
-            },
-          },
-          {
-            $lookup: {
-              from: "trainers",
-              localField: "trainer_id",
-              foreignField: "_id",
-              as: "trainer",
-            },
-          },
+          { $lookup: { from: "trainer_attendance", localField: "_id", foreignField: "shift_id", as: "attendance" } },
+          { $lookup: { from: "trainers", localField: "trainer_id", foreignField: "_id", as: "trainer" } },
           { $set: { trainerExists: { $gt: [{ $size: "$trainer" }, 0] } } },
         ],
         { session, maxTimeMS: 5000 },

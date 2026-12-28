@@ -27,13 +27,7 @@ const NOW = "2035-11-14T17:00:00.000Z",
   origin = "http://localhost:5173";
 type Actor = { id: string; token: string };
 describe("US-44: real replica set, HTTP guards, two processes and atomic handover", () => {
-  let mongo: MongoMemoryReplSet,
-    app: INestApplication,
-    connection: Connection,
-    staff: Actor,
-    admin: Actor,
-    member: Actor,
-    trainer: Actor;
+  let mongo: MongoMemoryReplSet, app: INestApplication, connection: Connection, staff: Actor, admin: Actor, member: Actor, trainer: Actor;
   const children: AppProcess[] = [],
     saved = { ...process.env },
     clock = new ServerClock();
@@ -42,27 +36,15 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
   clock.now = () => new Date(now);
   const db = () => connection.db!,
     http = () => request(app.getHttpServer());
-  const fulfill = (
-    id: string,
-    version = 0,
-    key: string = randomUUID(),
-    actor = staff,
-    child?: number,
-  ) =>
+  const fulfill = (id: string, version = 0, key: string = randomUUID(), actor = staff, child?: number) =>
     (child === undefined ? http() : request(children[child].url))
       .post(`/api/orders/${id}/fulfill`)
       .set("Authorization", `Bearer ${actor.token}`)
       .set("Idempotency-Key", key)
       .send({ version });
-  const get = (id: string) =>
-    http()
-      .get(`/api/orders/${id}`)
-      .set("Authorization", `Bearer ${staff.token}`);
+  const get = (id: string) => http().get(`/api/orders/${id}`).set("Authorization", `Bearer ${staff.token}`);
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger" },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       MONGODB_URI: mongo.getUri(),
@@ -85,9 +67,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     await ensureFinancialIntegrity(connection);
     await ensureRetailCatalogIntegrity(connection);
     for (let i = 0; i < 2; i++) {
@@ -108,13 +88,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
       await child.rpc("clear");
       await child.rpc("clock", NOW);
     }
-    for (const name of [
-      ...COLLECTIONS,
-      "members",
-      "categories",
-      "catalog_events",
-    ])
-      await db().collection(name).deleteMany({});
+    for (const name of [...COLLECTIONS, "members", "categories", "catalog_events"]) await db().collection(name).deleteMany({});
   });
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => {
@@ -123,9 +97,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
     await mongo?.stop();
     process.env = saved;
   });
-  async function login(
-    code: "STAFF" | "ADMIN" | "MEMBER" | "TRAINER",
-  ): Promise<Actor> {
+  async function login(code: "STAFF" | "ADMIN" | "MEMBER" | "TRAINER"): Promise<Actor> {
     const users = app.get(UsersRepository),
       role = await users.ensureRole(code, code),
       password = "US44 fixture password 123";
@@ -135,36 +107,14 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
       phone: `094400${String(++sequence).padStart(4, "0")}`,
       passwordHash: await app.get(PasswordService).hash(password),
     });
-    const result = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone: account.phone, password })
-      .expect(200);
-    return {
-      id: String(account._id),
-      token: result.body.accessToken as string,
-    };
+    const result = await http().post("/api/auth/login").set("Origin", origin).send({ phone: account.phone, password }).expect(200);
+    return { id: String(account._id), token: result.body.accessToken as string };
   }
   async function create(path: string, body: object, actor = admin) {
-    return (
-      await http()
-        .post(`/api${path}`)
-        .set("Authorization", `Bearer ${actor.token}`)
-        .set("Idempotency-Key", randomUUID())
-        .send(body)
-        .expect(201)
-    ).body as { id: string };
+    return (await http().post(`/api${path}`).set("Authorization", `Bearer ${actor.token}`).set("Idempotency-Key", randomUUID()).send(body).expect(201))
+      .body as { id: string };
   }
-  async function fixture(
-    options: {
-      paid?: boolean;
-      free?: boolean;
-      linked?: boolean;
-      channel?: string;
-      status?: string;
-      count?: number;
-    } = {},
-  ) {
+  async function fixture(options: { paid?: boolean; free?: boolean; linked?: boolean; channel?: string; status?: string; count?: number } = {}) {
     const linked =
       options.linked === false
         ? null
@@ -188,9 +138,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
           member_code: `HV-${memberId}`,
           service_revision: Long.ZERO,
           phone: `+84944${String(++sequence).padStart(6, "0")}`,
-          ...(options.linked === false
-            ? {}
-            : { account_id: new ObjectId(member.id) }),
+          ...(options.linked === false ? {} : { account_id: new ObjectId(member.id) }),
         });
     await db()
       .collection("transactions")
@@ -203,9 +151,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
         kind: "RETAIL",
         status: paid ? "SETTLED" : "PENDING",
         amount_due: Decimal128.fromString(total),
-        request_key: createHash("sha256")
-          .update(String(transactionId))
-          .digest("hex"),
+        request_key: createHash("sha256").update(String(transactionId)).digest("hex"),
         created_at: created,
         guard_revision: Long.ZERO,
         version: new Int32(0),
@@ -236,10 +182,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
         guard_revision: Long.ZERO,
       });
     // Catalog and stock receipts use their real HTTP writers. Only the missing US-41 reserve/create/settle is a persisted fixture.
-    const category = await create("/admin/categories", {
-      name: `US44 ${++sequence}`,
-      status: "ACTIVE",
-    });
+    const category = await create("/admin/categories", { name: `US44 ${++sequence}`, status: "ACTIVE" });
     const items: { itemId: ObjectId; productId: ObjectId; sku: string }[] = [];
     for (let i = 0; i < count; i++) {
       const sku = `US44_${++sequence}`,
@@ -250,21 +193,13 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
           price: options.free ? "0" : "25000",
           status: "ACTIVE",
         });
-      items.push({
-        itemId: new ObjectId(),
-        productId: new ObjectId(product.id),
-        sku,
-      });
+      items.push({ itemId: new ObjectId(), productId: new ObjectId(product.id), sku });
     }
     const receipt = await create(
       "/stock-receipts",
       {
         reason: "US44 FIXTURE nhập hàng kiểm thử, không hàng thật",
-        items: items.map((item) => ({
-          productId: String(item.productId),
-          quantity: 3,
-          unitCost: "1000",
-        })),
+        items: items.map((item) => ({ productId: String(item.productId), quantity: 3, unitCost: "1000" })),
       },
       staff,
     );
@@ -291,10 +226,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
         });
       await db()
         .collection("inventory")
-        .updateOne(
-          { product_id: item.productId },
-          { $set: { reserved: new Int32(1), version: new Int32(2) } },
-        );
+        .updateOne({ product_id: item.productId }, { $set: { reserved: new Int32(1), version: new Int32(2) } });
       await db()
         .collection("stock_movements")
         .insertOne({
@@ -350,29 +282,16 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
           });
       }
     }
-    return {
-      id: String(orderId),
-      orderId,
-      transactionId,
-      memberId,
-      items,
-      expires,
-    };
+    return { id: String(orderId), orderId, transactionId, memberId, items, expires };
   }
   async function snapshot() {
     const rows: Record<string, unknown[]> = {};
-    for (const name of [...COLLECTIONS, "members", "notification_counters"])
-      rows[name] = await db()
-        .collection(name)
-        .find()
-        .sort({ _id: 1 })
-        .toArray();
+    for (const name of [...COLLECTIONS, "members", "notification_counters"]) rows[name] = await db().collection(name).find().sort({ _id: 1 }).toArray();
     return rows;
   }
   async function oracle() {
     const rows = {} as Rows;
-    for (const name of COLLECTIONS)
-      rows[name] = await db().collection(name).find().toArray();
+    for (const name of COLLECTIONS) rows[name] = await db().collection(name).find().toArray();
     assertCommittedRows(rows);
   }
   it("TC01/04/05/06: paid/free, all SKU deltas, sequence, snapshots and audit; no second settlement or ISSUE", async () => {
@@ -385,19 +304,9 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
           .patch(`/api/admin/products/${item.productId}`)
           .set("Authorization", `Bearer ${admin.token}`)
           .set("Idempotency-Key", randomUUID())
-          .send({
-            version: 0,
-            status: "INACTIVE",
-            price: "999999",
-            name: "Tên hiện tại",
-          })
+          .send({ version: 0, status: "INACTIVE", price: "999999", name: "Tên hiện tại" })
           .expect(200);
-      const result = await fulfill(
-        row.id,
-        0,
-        randomUUID(),
-        free ? admin : staff,
-      ).expect(200);
+      const result = await fulfill(row.id, 0, randomUUID(), free ? admin : staff).expect(200);
       expect(result.body).toMatchObject({
         id: row.id,
         code: `ORD-${row.id}`,
@@ -410,11 +319,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
       });
       expect(result.body.movementIds).toHaveLength(2);
       for (const item of row.items) {
-        expect(
-          await db()
-            .collection("inventory")
-            .findOne({ product_id: item.productId }),
-        ).toMatchObject({ on_hand: 2, reserved: 0, version: 3 });
+        expect(await db().collection("inventory").findOne({ product_id: item.productId })).toMatchObject({ on_hand: 2, reserved: 0, version: 3 });
         expect(
           await db()
             .collection("stock_movements")
@@ -433,18 +338,8 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
         });
       }
       const after = await snapshot();
-      for (const name of [
-        "payments",
-        "invoices",
-        "stock_documents",
-        "stock_document_items",
-      ])
-        expect(after[name]).toEqual(money[name]);
-      expect(
-        await db()
-          .collection("order_events")
-          .findOne({ order_id: row.orderId }),
-      ).toMatchObject({
+      for (const name of ["payments", "invoices", "stock_documents", "stock_document_items"]) expect(after[name]).toEqual(money[name]);
+      expect(await db().collection("order_events").findOne({ order_id: row.orderId })).toMatchObject({
         action: "FULFILLED",
         event_key: `ORDER_COMPLETED:${row.id}`,
         before: { status: "CONFIRMED", version: 0 },
@@ -458,9 +353,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
         movementIds: result.body.movementIds,
         permittedActions: { fulfill: false },
       });
-      expect(JSON.stringify(detail.body)).not.toMatch(
-        /SECRET_TEST_REFERENCE|evidence_note|bank_reference|request_key|guard_revision/,
-      );
+      expect(JSON.stringify(detail.body)).not.toMatch(/SECRET_TEST_REFERENCE|evidence_note|bank_reference|request_key|guard_revision/);
       await oracle();
     }
   });
@@ -468,15 +361,9 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
     const row = await fixture(),
       pos = await fixture({ channel: "POS" }),
       before = await snapshot();
-    for (const actor of [member, trainer])
-      await fulfill(row.id, 0, randomUUID(), actor).expect(403);
-    await http()
-      .post(`/api/orders/${row.id}/fulfill`)
-      .send({ version: 0 })
-      .expect(401);
-    expect((await fulfill(pos.id).expect(409)).body.error.code).toBe(
-      "ORDER_CHANNEL_MISMATCH",
-    );
+    for (const actor of [member, trainer]) await fulfill(row.id, 0, randomUUID(), actor).expect(403);
+    await http().post(`/api/orders/${row.id}/fulfill`).send({ version: 0 }).expect(401);
+    expect((await fulfill(pos.id).expect(409)).body.error.code).toBe("ORDER_CHANNEL_MISMATCH");
     await fulfill("invalid").expect(400);
     await fulfill(String(new ObjectId())).expect(404);
     await fulfill(row.id, 0, "invalid").expect(400);
@@ -496,12 +383,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
         .expect(400);
     }
     const temp = await login("STAFF");
-    await http()
-      .post("/api/auth/logout")
-      .set("Authorization", `Bearer ${temp.token}`)
-      .set("Origin", origin)
-      .send({})
-      .expect(204);
+    await http().post("/api/auth/logout").set("Authorization", `Bearer ${temp.token}`).set("Origin", origin).send({}).expect(204);
     await fulfill(row.id, 0, randomUUID(), temp).expect(401);
     expect(await snapshot()).toEqual(before);
   });
@@ -519,19 +401,12 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
     const row = await fixture();
     await db()
       .collection("orders")
-      .updateOne(
-        { _id: row.orderId },
-        { $set: { reservation_state: "RELEASED" } },
-      );
-    expect((await fulfill(row.id).expect(409)).body.error.code).toBe(
-      "INVALID_RESERVATION_STATE",
-    );
+      .updateOne({ _id: row.orderId }, { $set: { reservation_state: "RELEASED" } });
+    expect((await fulfill(row.id).expect(409)).body.error.code).toBe("INVALID_RESERVATION_STATE");
     await db()
       .collection("orders")
       .updateOne({ _id: row.orderId }, { $set: { reservation_state: "HELD" } });
-    expect((await fulfill(row.id, 1).expect(409)).body.error.code).toBe(
-      "VERSION_CONFLICT",
-    );
+    expect((await fulfill(row.id, 1).expect(409)).body.error.code).toBe("VERSION_CONFLICT");
     for (const offset of [0, 1]) {
       now = new Date(row.expires.getTime() + offset).toISOString();
       const before = await snapshot();
@@ -541,78 +416,39 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
         reservationState: "HELD",
         permittedActions: { fulfill: false },
       });
-      expect((await fulfill(row.id).expect(409)).body.error.code).toBe(
-        "RESERVATION_EXPIRED",
-      );
+      expect((await fulfill(row.id).expect(409)).body.error.code).toBe("RESERVATION_EXPIRED");
       expect(await snapshot()).toEqual(before);
     }
     now = new Date(row.expires.getTime() - 1).toISOString();
     await fulfill(row.id).expect(200);
   });
   it("TC04: missing/wrong invoice/payment or zero-payment anomaly blocks handover without stock writes", async () => {
-    for (const kind of [
-      "invoice",
-      "invoiceAmount",
-      "payment",
-      "paymentAmount",
-      "zeroPayment",
-      "pendingZeroPayment",
-      "settledAt",
-    ]) {
-      const row = await fixture({
-        free: ["zeroPayment", "pendingZeroPayment"].includes(kind),
-      });
-      if (kind === "invoice")
-        await db()
-          .collection("invoices")
-          .deleteOne({ transaction_id: row.transactionId });
+    for (const kind of ["invoice", "invoiceAmount", "payment", "paymentAmount", "zeroPayment", "pendingZeroPayment", "settledAt"]) {
+      const row = await fixture({ free: ["zeroPayment", "pendingZeroPayment"].includes(kind) });
+      if (kind === "invoice") await db().collection("invoices").deleteOne({ transaction_id: row.transactionId });
       if (kind === "invoiceAmount")
         await db()
           .collection("invoices")
-          .updateOne(
-            { transaction_id: row.transactionId },
-            { $set: { total_amount: Decimal128.fromString("1") } },
-          );
-      if (kind === "payment")
-        await db()
-          .collection("payments")
-          .deleteOne({ transaction_id: row.transactionId });
+          .updateOne({ transaction_id: row.transactionId }, { $set: { total_amount: Decimal128.fromString("1") } });
+      if (kind === "payment") await db().collection("payments").deleteOne({ transaction_id: row.transactionId });
       if (kind === "paymentAmount")
         await db()
           .collection("payments")
-          .updateOne(
-            { transaction_id: row.transactionId },
-            { $set: { amount: Decimal128.fromString("1") } },
-          );
+          .updateOne({ transaction_id: row.transactionId }, { $set: { amount: Decimal128.fromString("1") } });
       if (kind === "zeroPayment")
         await db()
           .collection("payments")
-          .insertOne({
-            transaction_id: row.transactionId,
-            status: "SUCCEEDED",
-            reference: `FIXTURE:ZERO:${row.id}`,
-            amount: Decimal128.fromString("0"),
-          });
+          .insertOne({ transaction_id: row.transactionId, status: "SUCCEEDED", reference: `FIXTURE:ZERO:${row.id}`, amount: Decimal128.fromString("0") });
       if (kind === "pendingZeroPayment")
         await db()
           .collection("payments")
-          .insertOne({
-            transaction_id: row.transactionId,
-            status: "PENDING",
-            reference: `FIXTURE:ZERO:${row.id}`,
-            amount: Decimal128.fromString("0"),
-          });
+          .insertOne({ transaction_id: row.transactionId, status: "PENDING", reference: `FIXTURE:ZERO:${row.id}`, amount: Decimal128.fromString("0") });
       if (kind === "settledAt")
         await db()
           .collection("transactions")
-          .updateOne(
-            { _id: row.transactionId },
-            { $unset: { settled_at: "" } },
-          );
+          .updateOne({ _id: row.transactionId }, { $unset: { settled_at: "" } });
       const before = await snapshot();
-      expect((await fulfill(row.id).expect(409)).body.error.code).toBe(
-        "ORDER_INTEGRITY_ERROR",
-      );
+      expect((await fulfill(row.id).expect(409)).body.error.code).toBe("ORDER_INTEGRITY_ERROR");
       expect(await snapshot()).toEqual(before);
     }
   });
@@ -627,50 +463,29 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
         let calls = 0;
         jest.spyOn(writer, "apply").mockImplementation(async (...args) => {
           const result = await original(...args);
-          if (++calls === 2)
-            throw new ApplicationError(503, "TEST_FAILURE", "Second SKU");
+          if (++calls === 2) throw new ApplicationError(503, "TEST_FAILURE", "Second SKU");
           return result;
         });
       },
       () => {
-        jest
-          .spyOn(repository.orders, "findOneAndUpdate")
-          .mockImplementation(() => {
-            throw new ApplicationError(503, "TEST_FAILURE", "Order CAS");
-          });
+        jest.spyOn(repository.orders, "findOneAndUpdate").mockImplementation(() => {
+          throw new ApplicationError(503, "TEST_FAILURE", "Order CAS");
+        });
       },
       () => {
-        jest
-          .spyOn(repository.events, "create")
-          .mockRejectedValue(
-            new ApplicationError(503, "TEST_FAILURE", "Order audit"),
-          );
+        jest.spyOn(repository.events, "create").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Order audit"));
       },
       () => {
-        jest
-          .spyOn(notifications, "insertNotification")
-          .mockRejectedValue(
-            new ApplicationError(503, "TEST_FAILURE", "Notification"),
-          );
+        jest.spyOn(notifications, "insertNotification").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Notification"));
       },
       () => {
-        jest
-          .spyOn(notifications, "insertRecipients")
-          .mockRejectedValue(
-            new ApplicationError(503, "TEST_FAILURE", "Recipient"),
-          );
+        jest.spyOn(notifications, "insertRecipients").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Recipient"));
       },
       () => {
-        jest
-          .spyOn(notifications, "insertOutbox")
-          .mockRejectedValue(
-            new ApplicationError(503, "TEST_FAILURE", "Outbox"),
-          );
+        jest.spyOn(notifications, "insertOutbox").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Outbox"));
       },
       () => {
-        jest
-          .spyOn(app.get(OperationRequestsRepository), "insert")
-          .mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Key"));
+        jest.spyOn(app.get(OperationRequestsRepository), "insert").mockRejectedValue(new ApplicationError(503, "TEST_FAILURE", "Key"));
       },
     ];
     for (const inject of faults) {
@@ -685,56 +500,29 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
     await oracle();
   });
   it("TC08: missing inventory/reserve, insufficient reserved, reserved>onHand, false provenance and broken ledger reject with no repair", async () => {
-    for (const kind of [
-      "missing",
-      "reserve",
-      "insufficient",
-      "overflow",
-      "provenance",
-      "ledger",
-    ]) {
+    for (const kind of ["missing", "reserve", "insufficient", "overflow", "provenance", "ledger"]) {
       const row = await fixture(),
         item = row.items[1];
-      if (kind === "missing")
-        await db()
-          .collection("inventory")
-          .deleteOne({ product_id: item.productId });
-      if (kind === "reserve")
-        await db()
-          .collection("stock_movements")
-          .deleteOne({ order_item_id: item.itemId });
+      if (kind === "missing") await db().collection("inventory").deleteOne({ product_id: item.productId });
+      if (kind === "reserve") await db().collection("stock_movements").deleteOne({ order_item_id: item.itemId });
       if (kind === "insufficient")
         await db()
           .collection("inventory")
-          .updateOne(
-            { product_id: item.productId },
-            { $set: { reserved: new Int32(0) } },
-          );
+          .updateOne({ product_id: item.productId }, { $set: { reserved: new Int32(0) } });
       if (kind === "overflow")
         await db()
           .collection("inventory")
-          .updateOne(
-            { product_id: item.productId },
-            { $set: { reserved: new Int32(4) } },
-          );
+          .updateOne({ product_id: item.productId }, { $set: { reserved: new Int32(4) } });
       if (kind === "provenance")
         await db()
           .collection("stock_movements")
-          .updateOne(
-            { order_item_id: item.itemId },
-            { $set: { source_id: new ObjectId() } },
-          );
+          .updateOne({ order_item_id: item.itemId }, { $set: { source_id: new ObjectId() } });
       if (kind === "ledger")
         await db()
           .collection("stock_movements")
-          .updateOne(
-            { order_item_id: item.itemId },
-            { $set: { after_on_hand: new Int32(99) } },
-          );
+          .updateOne({ order_item_id: item.itemId }, { $set: { after_on_hand: new Int32(99) } });
       const before = await snapshot();
-      expect((await fulfill(row.id).expect(409)).body.error.code).toBe(
-        "INVENTORY_INTEGRITY_ERROR",
-      );
+      expect((await fulfill(row.id).expect(409)).body.error.code).toBe("INVENTORY_INTEGRITY_ERROR");
       expect(await snapshot()).toEqual(before);
     }
   });
@@ -743,33 +531,15 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
       const row = await fixture(),
         key = randomUUID();
       await Promise.all(children.map((child) => child.arm("guard")));
-      const pending = Promise.all(
-        Array.from({ length: 20 }, (_, i) =>
-          fulfill(row.id, 0, key, staff, (i + round) % 2),
-        ),
-      );
+      const pending = Promise.all(Array.from({ length: 20 }, (_, i) => fulfill(row.id, 0, key, staff, (i + round) % 2)));
       await Promise.all(children.map((child) => child.hit("guard")));
       await Promise.all(children.map((child) => child.rpc("release")));
       const results = await pending;
-      expect(results.map((result) => result.status)).toEqual(
-        Array(20).fill(200),
-      );
+      expect(results.map((result) => result.status)).toEqual(Array(20).fill(200));
       results.forEach((result) => expect(result.body).toEqual(results[0].body));
-      expect(
-        await db()
-          .collection("order_events")
-          .countDocuments({ order_id: row.orderId }),
-      ).toBe(1);
-      expect(
-        await db()
-          .collection("stock_movements")
-          .countDocuments({ source_id: row.orderId, kind: "ORDER_FULFILL" }),
-      ).toBe(2);
-      expect(
-        await db()
-          .collection("operation_requests")
-          .countDocuments({ client_key: key }),
-      ).toBe(1);
+      expect(await db().collection("order_events").countDocuments({ order_id: row.orderId })).toBe(1);
+      expect(await db().collection("stock_movements").countDocuments({ source_id: row.orderId, kind: "ORDER_FULFILL" })).toBe(2);
+      expect(await db().collection("operation_requests").countDocuments({ client_key: key })).toBe(1);
       await oracle();
     }
   }, 180000);
@@ -777,17 +547,12 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
     for (let round = 0; round < 10; round++) {
       const row = await fixture();
       await Promise.all(children.map((child) => child.arm("guard")));
-      const pending = Promise.all([
-        fulfill(row.id, 0, randomUUID(), staff, round % 2),
-        fulfill(row.id, 0, randomUUID(), staff, (round + 1) % 2),
-      ]);
+      const pending = Promise.all([fulfill(row.id, 0, randomUUID(), staff, round % 2), fulfill(row.id, 0, randomUUID(), staff, (round + 1) % 2)]);
       await Promise.all(children.map((child) => child.hit("guard")));
       await Promise.all(children.map((child) => child.rpc("release")));
       const results = await pending;
       expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
-      expect(
-        results.find((result) => result.status === 409)!.body.error,
-      ).toMatchObject({
+      expect(results.find((result) => result.status === 409)!.body.error).toMatchObject({
         code: "ORDER_ALREADY_COMPLETED",
         details: expect.arrayContaining([
           { field: "id", message: row.id },
@@ -801,44 +566,22 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
   }, 180000);
   it("TC10/11 subset: after a paused request, fixture cancellation/version/payment changes are rechecked; deadline clock refreshes on retry", async () => {
     // These fixture transitions are NOT the missing US-45 cancel/expiry or US-41 payment commands.
-    for (const change of [
-      "cancel",
-      "version",
-      "unsettled",
-      "deadline",
-      "retry",
-    ]) {
+    for (const change of ["cancel", "version", "unsettled", "deadline", "retry"]) {
       const row = await fixture();
-      await children[0].arm(
-        "guard",
-        change === "retry" ? "retry" : "pause",
-        row.expires.toISOString(),
-      );
-      const pending = fulfill(row.id, 0, randomUUID(), staff, 0).then(
-        (result) => result,
-      );
+      await children[0].arm("guard", change === "retry" ? "retry" : "pause", row.expires.toISOString());
+      const pending = fulfill(row.id, 0, randomUUID(), staff, 0).then((result) => result);
       await children[0].hit("guard");
-      if (change === "deadline")
-        await children[0].rpc("clock", row.expires.toISOString());
+      if (change === "deadline") await children[0].rpc("clock", row.expires.toISOString());
       else if (change === "unsettled")
         await db()
           .collection("transactions")
-          .updateOne(
-            { _id: row.transactionId },
-            { $set: { status: "PENDING" }, $inc: { guard_revision: Long.ONE } },
-          );
+          .updateOne({ _id: row.transactionId }, { $set: { status: "PENDING" }, $inc: { guard_revision: Long.ONE } });
       else if (change !== "retry")
         await db()
           .collection("orders")
           .updateOne(
             { _id: row.orderId },
-            {
-              $set:
-                change === "cancel"
-                  ? { status: "CANCELLED", reservation_state: "RELEASED" }
-                  : {},
-              $inc: { version: 1, guard_revision: Long.ONE },
-            },
+            { $set: change === "cancel" ? { status: "CANCELLED", reservation_state: "RELEASED" } : {}, $inc: { version: 1, guard_revision: Long.ONE } },
           );
       await children[0].rpc("release");
       const result = await pending;
@@ -852,11 +595,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
               ? "ORDER_NOT_SETTLED"
               : "RESERVATION_EXPIRED",
       );
-      expect(
-        await db()
-          .collection("stock_movements")
-          .countDocuments({ source_id: row.orderId, kind: "ORDER_FULFILL" }),
-      ).toBe(0);
+      expect(await db().collection("stock_movements").countDocuments({ source_id: row.orderId, kind: "ORDER_FULFILL" })).toBe(0);
       await children[0].rpc("clock", NOW);
     }
   });
@@ -870,65 +609,28 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
       },
       () => undefined,
     );
-    const lookup = await http()
-      .get(`/api/operations/ORDER_FULFILL_WEBSITE/${key}`)
-      .set("Authorization", `Bearer ${staff.token}`)
-      .expect(200);
-    expect((await fulfill(row.id, 0, key).expect(200)).body).toEqual(
-      lookup.body.responseBody,
-    );
-    expect((await fulfill(row.id, 1, key).expect(409)).body.error.code).toBe(
-      "IDEMPOTENCY_CONFLICT",
-    );
+    const lookup = await http().get(`/api/operations/ORDER_FULFILL_WEBSITE/${key}`).set("Authorization", `Bearer ${staff.token}`).expect(200);
+    expect((await fulfill(row.id, 0, key).expect(200)).body).toEqual(lookup.body.responseBody);
+    expect((await fulfill(row.id, 1, key).expect(409)).body.error.code).toBe("IDEMPOTENCY_CONFLICT");
     const other = await fixture();
-    expect((await fulfill(other.id, 0, key).expect(409)).body.error.code).toBe(
-      "IDEMPOTENCY_CONFLICT",
-    );
-    await http()
-      .get(`/api/operations/ORDER_FULFILL_WEBSITE/${key}`)
-      .set("Authorization", `Bearer ${admin.token}`)
-      .expect(404);
-    await http()
-      .get(`/api/operations/ORDER_FULFILL_WEBSITE/${key}`)
-      .set("Authorization", `Bearer ${member.token}`)
-      .expect(403);
-    const inbox = await http()
-      .get("/api/notifications/sync")
-      .set("Authorization", `Bearer ${member.token}`)
-      .expect(200);
-    expect(
-      inbox.body.items.some(
-        (item: { eventKey: string }) =>
-          item.eventKey === `ORDER_COMPLETED:${row.id}`,
-      ),
-    ).toBe(true);
-    expect(JSON.stringify(inbox.body)).not.toMatch(
-      /SECRET_TEST_REFERENCE|84901234567|Người nhận snapshot/,
-    );
+    expect((await fulfill(other.id, 0, key).expect(409)).body.error.code).toBe("IDEMPOTENCY_CONFLICT");
+    await http().get(`/api/operations/ORDER_FULFILL_WEBSITE/${key}`).set("Authorization", `Bearer ${admin.token}`).expect(404);
+    await http().get(`/api/operations/ORDER_FULFILL_WEBSITE/${key}`).set("Authorization", `Bearer ${member.token}`).expect(403);
+    const inbox = await http().get("/api/notifications/sync").set("Authorization", `Bearer ${member.token}`).expect(200);
+    expect(inbox.body.items.some((item: { eventKey: string }) => item.eventKey === `ORDER_COMPLETED:${row.id}`)).toBe(true);
+    expect(JSON.stringify(inbox.body)).not.toMatch(/SECRET_TEST_REFERENCE|84901234567|Người nhận snapshot/);
     const temp = await login("STAFF"),
       tempKey = randomUUID();
     await fulfill(other.id, 0, tempKey, temp).expect(200);
-    await http()
-      .post("/api/auth/logout")
-      .set("Authorization", `Bearer ${temp.token}`)
-      .set("Origin", origin)
-      .send({})
-      .expect(204);
+    await http().post("/api/auth/logout").set("Authorization", `Bearer ${temp.token}`).set("Origin", origin).send({}).expect(204);
     await fulfill(other.id, 0, tempKey, temp).expect(401);
-    await http()
-      .get(`/api/operations/ORDER_FULFILL_WEBSITE/${tempKey}`)
-      .set("Authorization", `Bearer ${temp.token}`)
-      .expect(401);
+    await http().get(`/api/operations/ORDER_FULFILL_WEBSITE/${tempKey}`).set("Authorization", `Bearer ${temp.token}`).expect(401);
     await oracle();
   });
   it("TC12: no linked account still commits audit/source/outbox and returns NO_LINKED_ACCOUNT", async () => {
     const row = await fixture({ linked: false });
-    expect((await fulfill(row.id).expect(200)).body.notificationState).toBe(
-      "NO_LINKED_ACCOUNT",
-    );
-    expect(
-      await db().collection("notification_recipients").countDocuments(),
-    ).toBe(0);
+    expect((await fulfill(row.id).expect(200)).body.notificationState).toBe("NO_LINKED_ACCOUNT");
+    expect(await db().collection("notification_recipients").countDocuments()).toBe(0);
     expect(
       await db()
         .collection("notification_outbox")
@@ -941,17 +643,11 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
       key = randomUUID(),
       original = await fulfill(completed.id, 0, key).expect(200),
       other = await fixture();
-    await db()
-      .collection("stock_movements")
-      .dropIndex("stock_movements_event_key_unique");
+    await db().collection("stock_movements").dropIndex("stock_movements_event_key_unique");
     try {
       const before = await snapshot();
-      expect((await fulfill(other.id).expect(503)).body.error.code).toBe(
-        "ORDERS_NOT_READY",
-      );
-      expect((await fulfill(completed.id, 0, key).expect(200)).body).toEqual(
-        original.body,
-      );
+      expect((await fulfill(other.id).expect(503)).body.error.code).toBe("ORDERS_NOT_READY");
+      expect((await fulfill(completed.id, 0, key).expect(200)).body).toEqual(original.body);
       expect(await snapshot()).toEqual(before);
     } finally {
       await connection.models.StockMovement.createIndexes();
@@ -967,9 +663,7 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
       return result;
     });
     const before = await snapshot();
-    expect((await fulfill(row.id).expect(409)).body.error.code).toBe(
-      "RESERVATION_EXPIRED",
-    );
+    expect((await fulfill(row.id).expect(409)).body.error.code).toBe("RESERVATION_EXPIRED");
     expect(await snapshot()).toEqual(before);
   });
   it("shared service accepts an anonymous POS policy with separate operation namespace; no POS HTTP adapter is exposed yet", async () => {
@@ -981,22 +675,10 @@ describe("US-44: real replica set, HTTP guards, two processes and atomic handove
       .collection("transactions")
       .updateOne({ _id: row.transactionId }, { $unset: { member_id: "" } });
     const key = randomUUID(),
-      result = await app
-        .get(FulfillOrderService)
-        .fulfill(staff.id, row.id, { version: 0 }, key, "POS");
-    expect(result.body).toMatchObject({
-      status: "COMPLETED",
-      reservationState: "CONSUMED",
-      notificationState: "NO_LINKED_ACCOUNT",
-    });
-    expect(
-      await db()
-        .collection("operation_requests")
-        .countDocuments({ operation: "ORDER_FULFILL_POS", client_key: key }),
-    ).toBe(1);
-    expect((await fulfill(row.id).expect(409)).body.error.code).toBe(
-      "ORDER_CHANNEL_MISMATCH",
-    );
+      result = await app.get(FulfillOrderService).fulfill(staff.id, row.id, { version: 0 }, key, "POS");
+    expect(result.body).toMatchObject({ status: "COMPLETED", reservationState: "CONSUMED", notificationState: "NO_LINKED_ACCOUNT" });
+    expect(await db().collection("operation_requests").countDocuments({ operation: "ORDER_FULFILL_POS", client_key: key })).toBe(1);
+    expect((await fulfill(row.id).expect(409)).body.error.code).toBe("ORDER_CHANNEL_MISMATCH");
     await oracle();
   });
 });

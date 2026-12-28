@@ -4,8 +4,7 @@ import type { PublicPlan } from '../services/services.api';
 
 export const CONSENT_VERSION = "us69-v1";
 // Backend không có API báo AI đang bật hay tắt, nên frontend đọc biến môi trường. Không khai báo thì coi như đang bật.
-export const chatbotEnabled = () =>
-  import.meta.env.VITE_CHATBOT_ENABLED !== "false";
+export const chatbotEnabled = () => import.meta.env.VITE_CHATBOT_ENABLED !== "false";
 export const PAUSED_TEXT = "Trợ lý đang tạm ngưng. Bạn vui lòng quay lại sau.";
 export interface ChatConsent {
   version: string;
@@ -51,39 +50,21 @@ interface Result {
   followUpQuestions: string[];
   warnings: string[];
   sources: Source[];
-  recommendations: (PublicPlan & {
-    reason: string;
-    tradeOff: string;
-    href: string;
-  })[];
-  nutritionEstimate?: {
-    restingEnergyKcal: number;
-    assumptions: string[];
-    sourceUri: string;
-    modelVersion: string;
-  };
+  recommendations: (PublicPlan & { reason: string; tradeOff: string; href: string })[];
+  nutritionEstimate?: { restingEnergyKcal: number; assumptions: string[]; sourceUri: string; modelVersion: string };
   trainingPlan?: {
     goal: string;
     equipment: string;
     daysPerWeek: number;
     assumptions: string[];
     adjustments: string[];
-    schedule: {
-      title: string;
-      exercises: { name: string; sets: number; reps: string }[];
-    }[];
+    schedule: { title: string; exercises: { name: string; sets: number; reps: string }[] }[];
   };
   foodReferences?: {
     fdcId: number;
     name: string;
     state: string;
-    per100g: {
-      energyKcal: number;
-      proteinG: number;
-      carbohydrateG: number;
-      fatG: number;
-      fiberG?: number;
-    };
+    per100g: { energyKcal: number; proteinG: number; carbohydrateG: number; fatG: number; fiberG?: number };
   }[];
 }
 export interface Turn {
@@ -113,13 +94,7 @@ export interface InBodyUpload {
   version: number;
   state: "PROCESSING" | "NEEDS_CONFIRMATION" | "CONFIRMED" | "FAILED";
   fields?: BodyFields;
-  evidence?: {
-    key: string;
-    label: string;
-    value: string;
-    unit: string;
-    page: number;
-  }[];
+  evidence?: { key: string; label: string; value: string; unit: string; page: number }[];
   warnings?: string[];
   errorCode?: string;
 }
@@ -131,20 +106,12 @@ interface MessageInput {
   profileInput?: ProfileFields;
   confirmedUploadId?: string;
 }
-const json = (body: unknown): RequestInit => ({
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify(body),
-});
+const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const root = "/chatbot";
-const conversationPath = (id: string) =>
-  root + "/conversations/" + encodeURIComponent(id);
-const uploadPath = (id: string) =>
-  root + "/inbody-uploads/" + encodeURIComponent(id);
-const read = <T>(path: string, signal?: AbortSignal) =>
-  apiClient.request<T>(path, { credentials: "include", signal });
-const write = <T>(path: string, init: RequestInit, timeout?: number) =>
-  apiClient.requestOnce<T>(path, init, timeout);
+const conversationPath = (id: string) => root + "/conversations/" + encodeURIComponent(id);
+const uploadPath = (id: string) => root + "/inbody-uploads/" + encodeURIComponent(id);
+const read = <T>(path: string, signal?: AbortSignal) => apiClient.request<T>(path, { credentials: "include", signal });
+const write = <T>(path: string, init: RequestInit, timeout?: number) => apiClient.requestOnce<T>(path, init, timeout);
 let opening: Promise<void> | undefined;
 
 export const chatbotApi = {
@@ -155,26 +122,13 @@ export const chatbotApi = {
     return opening;
   },
   list: () => read<{ items: ConversationSummary[] }>(root + "/conversations"),
-  create: (consent: ChatConsent) =>
-    write<Pick<Conversation, "id" | "version">>(
-      root + "/conversations",
-      json({ consent }),
-    ),
-  get: (id: string, offset = 0, signal?: AbortSignal) =>
-    read<Conversation>(conversationPath(id) + "?offset=" + offset, signal),
-  send: (id: string, input: MessageInput) =>
-    write<{ turn: Turn; version: number }>(
-      conversationPath(id) + "/messages",
-      json(input),
-    ),
-  claim: (id: string) =>
-    write<{ id: string }>(conversationPath(id) + "/claim", json({})),
-  delete: (id: string) =>
-    write<void>(conversationPath(id), { method: "DELETE" }),
-  deleteProfile: (id: string) =>
-    write<void>(conversationPath(id) + "/profile", { method: "DELETE" }),
-  revoke: (id: string) =>
-    write<void>(conversationPath(id) + "/revoke-consent", json({})),
+  create: (consent: ChatConsent) => write<Pick<Conversation, "id" | "version">>(root + "/conversations", json({ consent })),
+  get: (id: string, offset = 0, signal?: AbortSignal) => read<Conversation>(conversationPath(id) + "?offset=" + offset, signal),
+  send: (id: string, input: MessageInput) => write<{ turn: Turn; version: number }>(conversationPath(id) + "/messages", json(input)),
+  claim: (id: string) => write<{ id: string }>(conversationPath(id) + "/claim", json({})),
+  delete: (id: string) => write<void>(conversationPath(id), { method: "DELETE" }),
+  deleteProfile: (id: string) => write<void>(conversationPath(id) + "/profile", { method: "DELETE" }),
+  revoke: (id: string) => write<void>(conversationPath(id) + "/revoke-consent", json({})),
   upload: (id: string, file: File, requestId: string) => {
     const form = new FormData();
     form.set("file", file);
@@ -182,41 +136,22 @@ export const chatbotApi = {
     form.set("requestId", requestId);
     form.set("consentVersion", CONSENT_VERSION);
     form.set("fileConsent", "true");
-    return write<InBodyUpload>(
-      root + "/inbody-uploads",
-      { method: "POST", body: form },
-      25000,
-    );
+    return write<InBodyUpload>(root + "/inbody-uploads", { method: "POST", body: form }, 25000);
   },
-  getUpload: (id: string, signal?: AbortSignal) =>
-    read<InBodyUpload>(uploadPath(id), signal),
+  getUpload: (id: string, signal?: AbortSignal) => read<InBodyUpload>(uploadPath(id), signal),
   confirmUpload: (id: string, version: number, fields: BodyFields) =>
-    write<InBodyUpload>(
-      uploadPath(id) + "/confirm",
-      json({ version, ownData: true, fields }),
-    ),
-  deleteUpload: (id: string) =>
-    write<void>(uploadPath(id), { method: "DELETE" }),
+    write<InBodyUpload>(uploadPath(id) + "/confirm", json({ version, ownData: true, fields })),
+  deleteUpload: (id: string) => write<void>(uploadPath(id), { method: "DELETE" }),
 };
 
 // Đổi lỗi gọi API thành câu dễ hiểu cho người dùng chat.
 export function chatError(error: unknown) {
   if (error instanceof ApiError) {
     if (error.code === "CHATBOT_DISABLED") return PAUSED_TEXT;
-    const fields = error.details
-      ?.map((detail) => detail.field + " – " + detail.message)
-      .join(". ");
-    return [
-      error.message,
-      fields,
-      error.retryAfter ? "Thử lại sau " + error.retryAfter + " giây." : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const fields = error.details?.map((detail) => detail.field + " – " + detail.message).join(". ");
+    return [error.message, fields, error.retryAfter ? "Thử lại sau " + error.retryAfter + " giây." : ""].filter(Boolean).join(" ");
   }
-  return error instanceof Error
-    ? error.message
-    : "Yêu cầu chatbot gặp lỗi. Vui lòng thử lại.";
+  return error instanceof Error ? error.message : "Yêu cầu chatbot gặp lỗi. Vui lòng thử lại.";
 }
 
 // Đổi mã lỗi của một lượt chat thành câu tiếng Việt.

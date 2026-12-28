@@ -16,11 +16,7 @@ import { SmtpSandbox } from "./helpers/smtp-sandbox";
 const origin = "http://localhost:5173";
 const databaseName = "gym_management_test_us01_standalone";
 const url = "/api/auth/register/request-code";
-const input = {
-  fullName: "Nguyễn Văn A",
-  phone: "0901234567",
-  email: "khach.us01@example.com",
-};
+const input = { fullName: "Nguyễn Văn A", phone: "0901234567", email: "khach.us01@example.com" };
 
 describe("US-01 đăng ký có OTP – bước 2: MongoDB máy đơn (không có transaction)", () => {
   let mongo: MongoMemoryServer;
@@ -31,10 +27,7 @@ describe("US-01 đăng ký có OTP – bước 2: MongoDB máy đơn (không có
 
   beforeAll(async () => {
     await smtp.start();
-    mongo = await MongoMemoryServer.create({
-      binary: { version: "8.0.17" },
-      instance: { dbName: databaseName },
-    });
+    mongo = await MongoMemoryServer.create({ binary: { version: "8.0.17" }, instance: { dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -46,11 +39,7 @@ describe("US-01 đăng ký có OTP – bước 2: MongoDB máy đơn (không có
       ...smtp.env(),
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
@@ -61,9 +50,7 @@ describe("US-01 đăng ký có OTP – bước 2: MongoDB máy đơn (không có
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
     smtp.clear();
     const collections = await connection.db!.collections();
-    await Promise.all(
-      collections.map((collection) => collection.deleteMany({})),
-    );
+    await Promise.all(collections.map((collection) => collection.deleteMany({})));
     await app.get(UsersRepository).ensureRole("MEMBER", "Hội viên");
   });
 
@@ -77,18 +64,13 @@ describe("US-01 đăng ký có OTP – bước 2: MongoDB máy đơn (không có
   });
 
   function requestCode(body: object = input) {
-    return request(app.getHttpServer())
-      .post(url)
-      .set("Origin", origin)
-      .send(body);
+    return request(app.getHttpServer()).post(url).set("Origin", origin).send(body);
   }
 
   async function expectUnavailableAndNothingSent(response: request.Response) {
     expect(response.status).toBe(503);
     expect(response.body.error.code).toBe("SERVICE_UNAVAILABLE");
-    expect(
-      await connection.collection("registration_codes").countDocuments(),
-    ).toBe(0);
+    expect(await connection.collection("registration_codes").countDocuments()).toBe(0);
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(smtp.messages).toHaveLength(0);
   }
@@ -108,20 +90,14 @@ describe("US-01 đăng ký có OTP – bước 2: MongoDB máy đơn (không có
     });
 
     const conflict = await requestCode();
-    const valid = await requestCode({
-      ...input,
-      phone: "0907654321",
-      email: "khac@example.com",
-    });
+    const valid = await requestCode({ ...input, phone: "0907654321", email: "khac@example.com" });
 
     await expectUnavailableAndNothingSent(conflict);
     expect(conflict.body.error).toEqual(valid.body.error);
   });
 
   it("US-01-TC20: DB không có transaction, phone có hồ sơ chưa liên kết cũng nhận 503", async () => {
-    await connection
-      .collection("members")
-      .insertOne({ phone: "+84901234567", full_name: "Private Member" });
+    await connection.collection("members").insertOne({ phone: "+84901234567", full_name: "Private Member" });
 
     await expectUnavailableAndNothingSent(await requestCode());
   });

@@ -45,10 +45,7 @@ export const classesApi = {
     return apiGet<Subject[]>("/public-session-subjects");
   },
   list(query: PublicSessionQuery) {
-    const params = new URLSearchParams({
-      fromDate: query.fromDate,
-      toDate: query.toDate,
-    });
+    const params = new URLSearchParams({ fromDate: query.fromDate, toDate: query.toDate });
     if (query.subjectCode) params.set("subjectCode", query.subjectCode);
     if (query.page && query.page > 1) params.set("page", String(query.page));
     if (query.limit) params.set("limit", String(query.limit));

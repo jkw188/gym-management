@@ -25,15 +25,7 @@ function addMonths(month: string, n: number): string {
 }
 
 // Lịch lớp tập xem theo cả tháng.
-export function ClassesMonthView({
-  subjectCode,
-  reloadCount,
-  onOpen,
-}: {
-  subjectCode: string;
-  reloadCount: number;
-  onOpen: (id: string) => void;
-}) {
+export function ClassesMonthView({ subjectCode, reloadCount, onOpen }: { subjectCode: string; reloadCount: number; onOpen: (id: string) => void }) {
   const today = vietnamDate(new Date());
   // Tháng đang xem dạng "YYYY-MM", mặc định tháng hiện tại theo giờ Việt Nam.
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -59,12 +51,7 @@ export function ClassesMonthView({
         if (!ignore) setData(result);
       })
       .catch((failure) => {
-        if (!ignore)
-          setError(
-            failure instanceof ApiError
-              ? failure.message
-              : "Không tải được lịch lớp.",
-          );
+        if (!ignore) setError(failure instanceof ApiError ? failure.message : "Không tải được lịch lớp.");
       })
       .finally(() => {
         if (!ignore) setLoading(false);
@@ -78,30 +65,19 @@ export function ClassesMonthView({
   const weekdayOfFirst = new Date(`${firstDay}T00:00:00Z`).getUTCDay();
   const gridStart = addDays(firstDay, -((weekdayOfFirst + 6) % 7));
   // Đủ số tuần để phủ hết tháng (4–6 hàng).
-  const cellCount =
-    Math.ceil((((weekdayOfFirst + 6) % 7) + Number(lastDay.slice(8))) / 7) * 7;
-  const cells = Array.from({ length: cellCount }, (_, index) =>
-    addDays(gridStart, index),
-  );
+  const cellCount = Math.ceil((((weekdayOfFirst + 6) % 7) + Number(lastDay.slice(8))) / 7) * 7;
+  const cells = Array.from({ length: cellCount }, (_, index) => addDays(gridStart, index));
 
   return (
     <div className="month-view">
       <div className="month-head" role="group" aria-label="Chọn tháng">
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setMonth(addMonths(month, -1))}
-        >
+        <button type="button" className="secondary" onClick={() => setMonth(addMonths(month, -1))}>
           <Icon name="prev" label="Tháng trước" />
         </button>
         <span>
           Tháng {month.slice(5, 7)}/{month.slice(0, 4)}
         </span>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setMonth(addMonths(month, 1))}
-        >
+        <button type="button" className="secondary" onClick={() => setMonth(addMonths(month, 1))}>
           <Icon name="next" label="Tháng sau" />
         </button>
       </div>
@@ -117,17 +93,12 @@ export function ClassesMonthView({
       )}
       {data && data.total > data.items.length && (
         <p className="hint">
-          Tháng này có {data.total} lớp, lịch chỉ hiện {data.items.length} lớp
-          đầu tiên.
+          Tháng này có {data.total} lớp, lịch chỉ hiện {data.items.length} lớp đầu tiên.
         </p>
       )}
 
       {data && (
-        <div
-          className="month-grid"
-          role="grid"
-          aria-label={`Lịch lớp tháng ${month.slice(5, 7)}/${month.slice(0, 4)}`}
-        >
+        <div className="month-grid" role="grid" aria-label={`Lịch lớp tháng ${month.slice(5, 7)}/${month.slice(0, 4)}`}>
           {WEEKDAYS.map((name) => (
             <div key={name} className="month-weekday" role="columnheader">
               {name}
@@ -136,55 +107,24 @@ export function ClassesMonthView({
           {cells.map((day) => {
             const inMonth = day.slice(0, 7) === month;
             // Lớp của ngày này (theo ngày Việt Nam), giữ thứ tự server trả.
-            const sessions = inMonth
-              ? data.items.filter(
-                  (session) => vietnamDate(new Date(session.startAt)) === day,
-                )
-              : [];
-            const classNames = [
-              "month-cell",
-              inMonth ? "" : "month-cell-outside",
-              day === today ? "month-cell-today" : "",
-            ]
-              .join(" ")
-              .trim();
+            const sessions = inMonth ? data.items.filter((session) => vietnamDate(new Date(session.startAt)) === day) : [];
+            const classNames = ["month-cell", inMonth ? "" : "month-cell-outside", day === today ? "month-cell-today" : ""].join(" ").trim();
             return (
-              <div
-                key={day}
-                className={classNames}
-                role="gridcell"
-                aria-label={`Ngày ${day.slice(8, 10)}/${day.slice(5, 7)}`}
-              >
-                <span className="month-day-number">
-                  {Number(day.slice(8, 10))}
-                </span>
-                {(day === expandedDay
-                  ? sessions
-                  : sessions.slice(0, MAX_PER_DAY)
-                ).map((session) => (
+              <div key={day} className={classNames} role="gridcell" aria-label={`Ngày ${day.slice(8, 10)}/${day.slice(5, 7)}`}>
+                <span className="month-day-number">{Number(day.slice(8, 10))}</span>
+                {(day === expandedDay ? sessions : sessions.slice(0, MAX_PER_DAY)).map((session) => (
                   <button
                     key={session.id}
                     type="button"
-                    className={
-                      session.ended
-                        ? "month-event month-event-ended"
-                        : "month-event"
-                    }
+                    className={session.ended ? "month-event month-event-ended" : "month-event"}
                     onClick={() => onOpen(session.id)}
                     title={`${session.title} – ${session.location}`}
                   >
-                    <span className="month-event-time">
-                      {vietnamTime(session.startAt)}
-                    </span>{" "}
-                    {session.title}
+                    <span className="month-event-time">{vietnamTime(session.startAt)}</span> {session.title}
                   </button>
                 ))}
                 {sessions.length > MAX_PER_DAY && day !== expandedDay && (
-                  <button
-                    type="button"
-                    className="month-more"
-                    onClick={() => setExpandedDay(day)}
-                  >
+                  <button type="button" className="month-more" onClick={() => setExpandedDay(day)}>
                     +{sessions.length - MAX_PER_DAY} lớp khác
                   </button>
                 )}

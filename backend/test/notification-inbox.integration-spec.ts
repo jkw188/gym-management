@@ -30,10 +30,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -51,11 +48,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
@@ -67,8 +60,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Chỉ xóa dữ liệu, giữ index.
-    for (const collection of await connection.db!.collections())
-      await collection.deleteMany({});
+    for (const collection of await connection.db!.collections()) await collection.deleteMany({});
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -84,41 +76,25 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
 
   // Ghi thẳng một thông báo theo schema EN-03 (sequence Int64) để test điều khiển được sequence và created_at.
   let sequenceSeed = 1000n;
-  async function seedNotification(
-    options: {
-      title?: string;
-      body?: string;
-      sequence?: bigint;
-      createdAt?: Date;
-      memberId?: string;
-    } = {},
-  ) {
+  async function seedNotification(options: { title?: string; body?: string; sequence?: bigint; createdAt?: Date; memberId?: string } = {}) {
     const _id = new ObjectId();
     sequenceSeed += 1n;
     const doc = {
       _id,
       id: _id,
       title: options.title ?? "Gói tập đã được kích hoạt",
-      body:
-        options.body ??
-        "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001",
+      body: options.body ?? "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001",
       event_key: `SERVICE_SALE_SETTLED:${newId()}`,
       sequence: Long.fromBigInt(options.sequence ?? sequenceSeed),
       created_at: options.createdAt ?? new Date(),
-      ...(options.memberId
-        ? { member_id: new ObjectId(options.memberId) }
-        : {}),
+      ...(options.memberId ? { member_id: new ObjectId(options.memberId) } : {}),
     };
     await db().collection("notifications").insertOne(doc);
     return _id.toHexString();
   }
 
   // Một account nhận một thông báo; có thể đặt sẵn read_at/delivered_at.
-  async function addRecipient(
-    notificationId: string,
-    accountId: string,
-    state: { readAt?: Date; deliveredAt?: Date } = {},
-  ) {
+  async function addRecipient(notificationId: string, accountId: string, state: { readAt?: Date; deliveredAt?: Date } = {}) {
     await db()
       .collection("notification_recipients")
       .insertOne({
@@ -132,20 +108,13 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
   const recipientOf = (notificationId: string, accountId: string) =>
     db()
       .collection("notification_recipients")
-      .findOne({
-        notification_id: new ObjectId(notificationId),
-        account_id: new ObjectId(accountId),
-      });
+      .findOne({ notification_id: new ObjectId(notificationId), account_id: new ObjectId(accountId) });
 
   async function expectNotFound(action: Promise<unknown>) {
-    await expect(action).rejects.toMatchObject({
-      status: 404,
-      code: "NOT_FOUND",
-    });
+    await expect(action).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
   }
 
-  const all = (accountId: string, page = 1, limit = 20) =>
-    inbox.listOwn(accountId, { readState: "ALL", page, limit });
+  const all = (accountId: string, page = 1, limit = 20) => inbox.listOwn(accountId, { readState: "ALL", page, limit });
 
   // ---------- US-47-AC01: đúng recipient ----------
   describe("US-47-AC01: inbox/chi tiết chỉ đúng recipient", () => {
@@ -162,53 +131,29 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
 
       const result = await all(me);
 
-      expect(result.items.map((item) => item.id).sort()).toEqual(
-        [mine, shared].sort(),
-      );
-      expect(result).toMatchObject({
-        page: 1,
-        limit: 20,
-        total: 2,
-        totalPages: 1,
-        unreadCount: 2,
-      });
+      expect(result.items.map((item) => item.id).sort()).toEqual([mine, shared].sort());
+      expect(result).toMatchObject({ page: 1, limit: 20, total: 2, totalPages: 1, unreadCount: 2 });
       expect(typeof result.asOf).toBe("string");
       expect(Number.isNaN(Date.parse(result.asOf))).toBe(false);
       const item = result.items.find((entry) => entry.id === mine)!;
       expect(item.title).toBe("Của tôi");
       // US-47-D03: body ngắn hơn 120 ký tự, không xuống dòng thì preview giữ nguyên.
-      expect(item.bodyPreview).toBe(
-        "Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001",
-      );
+      expect(item.bodyPreview).toBe("Gói Gym 1 tháng, hạn dùng đến 2026-12-04, mã giao dịch GD0001");
       expect(Number.isNaN(Date.parse(item.createdAt))).toBe(false);
       expect(item.readAt ?? null).toBeNull();
     });
 
     it("US-47-TC01: detail trả body đầy đủ của thông báo mình nhận, không lộ người nhận hay event routing nội bộ", async () => {
       const me = newId();
-      const id = await seedNotification({
-        title: "Chi tiết",
-        body: "Nội dung đầy đủ của thông báo",
-      });
+      const id = await seedNotification({ title: "Chi tiết", body: "Nội dung đầy đủ của thông báo" });
       await addRecipient(id, me);
       await addRecipient(id, newId());
 
       const detail = await inbox.getOwn(me, id);
 
-      expect(detail).toMatchObject({
-        id,
-        title: "Chi tiết",
-        body: "Nội dung đầy đủ của thông báo",
-      });
+      expect(detail).toMatchObject({ id, title: "Chi tiết", body: "Nội dung đầy đủ của thông báo" });
       expect(Number.isNaN(Date.parse(detail.createdAt))).toBe(false);
-      for (const key of [
-        "recipients",
-        "accountId",
-        "account_id",
-        "eventKey",
-        "event_key",
-      ])
-        expect(detail).not.toHaveProperty(key);
+      for (const key of ["recipients", "accountId", "account_id", "eventKey", "event_key"]) expect(detail).not.toHaveProperty(key);
     });
 
     it("US-47-TC01: unread-count chỉ đếm recipient chưa đọc của account hiện hành", async () => {
@@ -218,9 +163,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       const read = await seedNotification();
       const othersOnly = await seedNotification();
       await addRecipient(unread, me);
-      await addRecipient(read, me, {
-        readAt: new Date("2026-11-01T01:00:00Z"),
-      });
+      await addRecipient(read, me, { readAt: new Date("2026-11-01T01:00:00Z") });
       await addRecipient(othersOnly, other);
       await addRecipient(unread, other);
 
@@ -255,9 +198,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
     });
 
     it("US-47-TC01: (D03) xuống dòng trong body được đổi thành dấu cách", async () => {
-      expect(await previewOf("Dòng một\nDòng hai\nDòng ba")).toBe(
-        "Dòng một Dòng hai Dòng ba",
-      );
+      expect(await previewOf("Dòng một\nDòng hai\nDòng ba")).toBe("Dòng một Dòng hai Dòng ba");
     });
 
     it("US-47-TC01: (D03) detail vẫn trả body gốc đầy đủ, không bị cắt hay đổi xuống dòng", async () => {
@@ -281,10 +222,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
 
     // US-47-D01: notificationId sai định dạng là dữ liệu sai → 400 INVALID_ID (khác với 404 của id đúng định dạng).
     async function expectInvalidId(action: Promise<unknown>) {
-      await expect(action).rejects.toMatchObject({
-        status: 400,
-        code: "INVALID_ID",
-      });
+      await expect(action).rejects.toMatchObject({ status: 400, code: "INVALID_ID" });
     }
 
     it("US-47-TC02: (D01) detail với notificationId sai định dạng trả 400 INVALID_ID", async () => {
@@ -305,9 +243,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       await expectInvalidId(inbox.markReadOwn(me, `${id}0`)); // 25 ký tự
 
       expect((await recipientOf(id, me))!.read_at).toBeUndefined();
-      expect(
-        await db().collection("notification_recipients").countDocuments({}),
-      ).toBe(1);
+      expect(await db().collection("notification_recipients").countDocuments({})).toBe(1);
     });
 
     it("US-47-TC02: đánh dấu đã đọc thông báo của người khác trả 404 và không đổi recipient của họ", async () => {
@@ -325,9 +261,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
     it("US-47-TC02: đánh dấu đã đọc notificationId không tồn tại trả 404 và không tạo recipient mới", async () => {
       const me = newId();
       await expectNotFound(inbox.markReadOwn(me, newId()));
-      expect(
-        await db().collection("notification_recipients").countDocuments({}),
-      ).toBe(0);
+      expect(await db().collection("notification_recipients").countDocuments({})).toBe(0);
     });
 
     it("US-47-TC04: notifications.member_id trùng nhưng không có recipient thì không thấy trong list/count/detail", async () => {
@@ -351,9 +285,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       expect((await all(me)).total).toBe(0);
       await expectNotFound(inbox.getOwn(me, beforeLink));
       // Inbox không tự sinh recipient hồi tố.
-      expect(
-        await db().collection("notification_recipients").countDocuments({}),
-      ).toBe(0);
+      expect(await db().collection("notification_recipients").countDocuments({})).toBe(0);
     });
   });
 
@@ -378,9 +310,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       const id = await seedNotification();
       await addRecipient(id, me);
 
-      await expect(notifications.acknowledge(me, id)).resolves.toEqual({
-        ok: true,
-      });
+      await expect(notifications.acknowledge(me, id)).resolves.toEqual({ ok: true });
 
       const recipient = await recipientOf(id, me);
       expect(recipient!.delivered_at).toBeInstanceOf(Date);
@@ -415,9 +345,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       expect(first.id).toBe(id);
       expect(Number.isNaN(Date.parse(first.readAt))).toBe(false);
       expect(second).toEqual(first);
-      expect((await recipientOf(id, me))!.read_at.toISOString()).toBe(
-        first.readAt,
-      );
+      expect((await recipientOf(id, me))!.read_at.toISOString()).toBe(first.readAt);
     });
 
     it("US-47-TC06: thông báo đã có read_at sẵn thì gọi read trả lại đúng timestamp cũ", async () => {
@@ -426,13 +354,8 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       const firstRead = new Date("2026-11-01T02:03:04.000Z");
       await addRecipient(id, me, { readAt: firstRead });
 
-      await expect(inbox.markReadOwn(me, id)).resolves.toEqual({
-        id,
-        readAt: firstRead.toISOString(),
-      });
-      expect((await recipientOf(id, me))!.read_at.toISOString()).toBe(
-        firstRead.toISOString(),
-      );
+      await expect(inbox.markReadOwn(me, id)).resolves.toEqual({ id, readAt: firstRead.toISOString() });
+      expect((await recipientOf(id, me))!.read_at.toISOString()).toBe(firstRead.toISOString());
     });
 
     it("US-47-TC06: hai tab đánh dấu đồng thời cùng nhận một read_at, chỉ recipient của mình đổi", async () => {
@@ -444,15 +367,10 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       await addRecipient(id, other);
       await addRecipient(sibling, me);
 
-      const [tabA, tabB] = await Promise.all([
-        inbox.markReadOwn(me, id),
-        inbox.markReadOwn(me, id),
-      ]);
+      const [tabA, tabB] = await Promise.all([inbox.markReadOwn(me, id), inbox.markReadOwn(me, id)]);
 
       expect(tabA.readAt).toBe(tabB.readAt);
-      expect((await recipientOf(id, me))!.read_at.toISOString()).toBe(
-        tabA.readAt,
-      );
+      expect((await recipientOf(id, me))!.read_at.toISOString()).toBe(tabA.readAt);
       expect((await recipientOf(id, other))!.read_at).toBeUndefined();
       expect((await recipientOf(sibling, me))!.read_at).toBeUndefined();
       expect(
@@ -464,10 +382,7 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
 
     it("US-47-TC07: sau khi mở detail rồi read, unreadCount giảm theo server, nội dung và lịch sử giữ nguyên", async () => {
       const me = newId();
-      const id = await seedNotification({
-        title: "Giữ nguyên",
-        body: "Nội dung không đổi",
-      });
+      const id = await seedNotification({ title: "Giữ nguyên", body: "Nội dung không đổi" });
       const another = await seedNotification();
       await addRecipient(id, me);
       await addRecipient(another, me);
@@ -486,18 +401,11 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
           .findOne({ _id: new ObjectId(id) }),
       ).toEqual(before);
       const detail = await inbox.getOwn(me, id);
-      expect(detail).toMatchObject({
-        id,
-        title: "Giữ nguyên",
-        body: "Nội dung không đổi",
-        readAt: read.readAt,
-      });
+      expect(detail).toMatchObject({ id, title: "Giữ nguyên", body: "Nội dung không đổi", readAt: read.readAt });
       const listed = await all(me);
       expect(listed.total).toBe(2);
       expect(listed.unreadCount).toBe(1);
-      expect(listed.items.find((item) => item.id === id)!.readAt).toBe(
-        read.readAt,
-      );
+      expect(listed.items.find((item) => item.id === id)!.readAt).toBe(read.readAt);
     });
 
     it("US-47-TC08: readState UNREAD/READ/ALL lọc đúng và unreadCount không phụ thuộc bộ lọc", async () => {
@@ -507,65 +415,36 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       const readC = await seedNotification();
       await addRecipient(unreadA, me);
       await addRecipient(unreadB, me);
-      await addRecipient(readC, me, {
-        readAt: new Date("2026-11-02T00:00:00Z"),
-      });
+      await addRecipient(readC, me, { readAt: new Date("2026-11-02T00:00:00Z") });
 
-      const unread = await inbox.listOwn(me, {
-        readState: "UNREAD",
-        page: 1,
-        limit: 20,
-      });
-      const read = await inbox.listOwn(me, {
-        readState: "READ",
-        page: 1,
-        limit: 20,
-      });
+      const unread = await inbox.listOwn(me, { readState: "UNREAD", page: 1, limit: 20 });
+      const read = await inbox.listOwn(me, { readState: "READ", page: 1, limit: 20 });
       const everything = await all(me);
 
-      expect(unread.items.map((item) => item.id).sort()).toEqual(
-        [unreadA, unreadB].sort(),
-      );
+      expect(unread.items.map((item) => item.id).sort()).toEqual([unreadA, unreadB].sort());
       expect(unread.total).toBe(2);
       expect(read.items.map((item) => item.id)).toEqual([readC]);
       expect(read.total).toBe(1);
       expect(everything.total).toBe(3);
-      for (const page of [unread, read, everything])
-        expect(page.unreadCount).toBe(2);
+      for (const page of [unread, read, everything]) expect(page.unreadCount).toBe(2);
     });
 
     it("US-47-TC08: sắp theo sequence giảm dần (không theo created_at), kể cả sequence Int64 vượt 2^53", async () => {
       const me = newId();
       // 2^53 và 2^53+1 đổi sang JS Number sẽ bằng nhau; created_at cố ý đặt ngược thứ tự sequence.
       const big = 9007199254740992n;
-      const low = await seedNotification({
-        sequence: big,
-        createdAt: new Date("2026-11-03T00:00:00Z"),
-      });
-      const high = await seedNotification({
-        sequence: big + 1n,
-        createdAt: new Date("2026-11-01T00:00:00Z"),
-      });
-      const highest = await seedNotification({
-        sequence: 9223372036854775806n,
-        createdAt: new Date("2026-10-01T00:00:00Z"),
-      });
+      const low = await seedNotification({ sequence: big, createdAt: new Date("2026-11-03T00:00:00Z") });
+      const high = await seedNotification({ sequence: big + 1n, createdAt: new Date("2026-11-01T00:00:00Z") });
+      const highest = await seedNotification({ sequence: 9223372036854775806n, createdAt: new Date("2026-10-01T00:00:00Z") });
       for (const id of [low, high, highest]) await addRecipient(id, me);
 
       const result = await all(me);
 
       expect(result.items.map((item) => item.id)).toEqual([highest, high, low]);
       // Nếu Builder có trả sequence thì phải là chuỗi số đúng chính xác, không phải JS Number.
-      const withSequence = result.items as Array<{
-        id: string;
-        sequence?: unknown;
-      }>;
+      const withSequence = result.items as Array<{ id: string; sequence?: unknown }>;
       if (withSequence[0].sequence !== undefined) {
-        expect(withSequence.map((item) => item.sequence)).toEqual([
-          "9223372036854775806",
-          String(big + 1n),
-          String(big),
-        ]);
+        expect(withSequence.map((item) => item.sequence)).toEqual(["9223372036854775806", String(big + 1n), String(big)]);
       }
     });
 
@@ -584,28 +463,16 @@ describe("US-47 bước 1: service inbox thông báo của chính member", () =>
       const page3 = await all(me, 3, 2);
       const page4 = await all(me, 4, 2);
 
-      for (const page of [page1, page2, page3, page4])
-        expect(page).toMatchObject({ limit: 2, total: 5, totalPages: 3 });
-      expect([page1.page, page2.page, page3.page, page4.page]).toEqual([
-        1, 2, 3, 4,
-      ]);
-      expect(
-        [...page1.items, ...page2.items, ...page3.items].map((item) => item.id),
-      ).toEqual(expectedOrder);
+      for (const page of [page1, page2, page3, page4]) expect(page).toMatchObject({ limit: 2, total: 5, totalPages: 3 });
+      expect([page1.page, page2.page, page3.page, page4.page]).toEqual([1, 2, 3, 4]);
+      expect([...page1.items, ...page2.items, ...page3.items].map((item) => item.id)).toEqual(expectedOrder);
       // US-47-D02: page lớn hơn totalPages vẫn trả bình thường, items rỗng, total/totalPages thật.
       expect(page4.items).toEqual([]);
     });
 
     it("US-47-TC08: inbox rỗng trả total 0, totalPages 0, unreadCount 0", async () => {
       const result = await all(newId());
-      expect(result).toMatchObject({
-        items: [],
-        page: 1,
-        limit: 20,
-        total: 0,
-        totalPages: 0,
-        unreadCount: 0,
-      });
+      expect(result).toMatchObject({ items: [], page: 1, limit: 20, total: 0, totalPages: 0, unreadCount: 0 });
     });
 
     it("US-47-TC08: recipient trỏ tới notification không còn hợp lệ thì không được đếm vào unreadCount/total", async () => {

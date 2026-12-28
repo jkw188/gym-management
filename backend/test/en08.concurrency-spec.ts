@@ -6,13 +6,7 @@ import { Call, En06Fixture, NOW, Outcome } from "./helpers/en06-fixture";
 import { inspectCommitted } from "./helpers/en06-oracle";
 import { inspectReturnSources } from "./helpers/en08-source-oracle";
 
-const extraCollections = [
-  "returns",
-  "return_items",
-  "refund_attempts",
-  "notification_broadcasts",
-  "reminder_occurrences",
-];
+const extraCollections = ["returns", "return_items", "refund_attempts", "notification_broadcasts", "reminder_occurrences"];
 interface RequestEvidence {
   pid: number;
   path: string;
@@ -38,8 +32,7 @@ class En08Fixture extends En06Fixture {
   active?: RoundEvidence;
   override async reset() {
     await super.reset();
-    for (const name of extraCollections)
-      await this.db.collection(name).deleteMany({});
+    for (const name of extraCollections) await this.db.collection(name).deleteMany({});
   }
   override async send(call: Call): Promise<Outcome> {
     const row: RequestEvidence = {
@@ -59,17 +52,10 @@ class En08Fixture extends En06Fixture {
   }
   async snapshot() {
     const base = await inspectCommitted(this.db, this.client);
-    const extras: Record<
-      string,
-      { count: number; hash: string; ids: string[] }
-    > = {};
+    const extras: Record<string, { count: number; hash: string; ids: string[] }> = {};
     for (const name of extraCollections) {
       const rows = await this.rows(name);
-      extras[name] = {
-        count: rows.length,
-        ids: rows.map((row) => String(row._id)),
-        hash: createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
-      };
+      extras[name] = { count: rows.length, ids: rows.map((row) => String(row._id)), hash: createHash("sha256").update(JSON.stringify(rows)).digest("hex") };
     }
     return { ...base, extras, returns: await inspectReturnSources(this.db) };
   }
@@ -79,12 +65,7 @@ class En08Fixture extends En06Fixture {
     try {
       for (let round = 0; round < 10; round++) {
         await this.reset();
-        this.active = {
-          round,
-          before: await this.snapshot(),
-          requests: [],
-          status: "FAIL",
-        };
+        this.active = { round, before: await this.snapshot(), requests: [], status: "FAIL" };
         tc.rounds.push(this.active);
         await work(round);
         this.active.after = await this.snapshot();
@@ -101,10 +82,7 @@ class En08Fixture extends En06Fixture {
     }
   }
   save() {
-    writeFileSync(
-      path.join(process.env.EN06_REPORT_DIR!, "s07-cases.json"),
-      JSON.stringify({ cases: this.evidence }, null, 2),
-    );
+    writeFileSync(path.join(process.env.EN06_REPORT_DIR!, "s07-cases.json"), JSON.stringify({ cases: this.evidence }, null, 2));
   }
 }
 
@@ -115,13 +93,7 @@ describe("EN-08 S07 source regression: two Node processes, 10 rounds, batches of
     expect(row.body.error).toBeUndefined();
     return row.body;
   };
-  const post = (
-    url: string,
-    body: object,
-    app = 0,
-    operation?: string,
-    key = f.key(),
-  ): Call => ({ app, actor: f.staff, path: url, body, operation, key });
+  const post = (url: string, body: object, app = 0, operation?: string, key = f.key()): Call => ({ app, actor: f.staff, path: url, body, operation, key });
   beforeAll(async () => {
     await f.start();
     const build = await f.db.admin().command({ buildInfo: 1 }),
@@ -136,8 +108,7 @@ describe("EN-08 S07 source regression: two Node processes, 10 rounds, batches of
           replicaSet: Boolean(hello.setName),
           timezone: "Asia/Ho_Chi_Minh",
           clock: NOW,
-          fixture:
-            "EN08 DEMO ONLY; real catalog/receipt/POS/payment/fulfill/return/payout/broadcast writers",
+          fixture: "EN08 DEMO ONLY; real catalog/receipt/POS/payment/fulfill/return/payout/broadcast writers",
           rounds: 10,
           batchSize: 20,
           observedAt: new Date().toISOString(),
@@ -154,69 +125,31 @@ describe("EN-08 S07 source regression: two Node processes, 10 rounds, batches of
     const products = await f.catalog(),
       receipt = await f.receipt(products, 3);
     ok(await f.send(f.postReceipt(String(receipt.id))));
-    const intent = {
-      buyerName: "EN08 DEMO ONLY",
-      preferredPaymentMethod: "CASH",
-      items: [{ productId: products[0], quantity: 1 }],
-    };
+    const intent = { buyerName: "EN08 DEMO ONLY", preferredPaymentMethod: "CASH", items: [{ productId: products[0], quantity: 1 }] };
     const quote = ok(await f.send(post("/pos/orders/preview", intent)));
-    const order = ok(
-      await f.send(
-        post(
-          "/pos/orders",
-          { ...intent, quoteToken: quote.quoteToken },
-          0,
-          "ORDER_CREATE_POS",
-        ),
-      ),
-      201,
-    );
+    const order = ok(await f.send(post("/pos/orders", { ...intent, quoteToken: quote.quoteToken }, 0, "ORDER_CREATE_POS")), 201);
     ok(
       await f.send(
         post(
           `/transactions/${order.transactionId}/confirm-payment`,
-          {
-            method: "CASH",
-            amount: "9000",
-            evidenceNote: "EN08 DEMO ONLY simulated cash receipt",
-          },
+          { method: "CASH", amount: "9000", evidenceNote: "EN08 DEMO ONLY simulated cash receipt" },
           0,
           "PAYMENT_CONFIRM",
         ),
       ),
     );
     const detail = ok(await f.get(`/orders/${order.id}`));
-    ok(
-      await f.send(
-        post(
-          `/pos/orders/${order.id}/fulfill`,
-          { version: detail.version },
-          0,
-          "ORDER_FULFILL_POS",
-        ),
-      ),
-    );
+    ok(await f.send(post(`/pos/orders/${order.id}/fulfill`, { version: detail.version }, 0, "ORDER_FULFILL_POS")));
     return ok(await f.get(`/orders/${order.id}`));
   }
-  function returnCall(
-    order: Record<string, unknown>,
-    app: number,
-    key = f.key(),
-  ): Call {
+  function returnCall(order: Record<string, unknown>, app: number, key = f.key()): Call {
     const items = order.items as { id: string }[];
     return post(
       `/orders/${order.id}/returns`,
       {
         version: order.version,
         reason: "EN08 DEMO ONLY customer return",
-        items: [
-          {
-            orderItemId: items[0].id,
-            quantity: 1,
-            restockable: true,
-            conditionNote: "EN08 DEMO ONLY inspected intact goods",
-          },
-        ],
+        items: [{ orderItemId: items[0].id, quantity: 1, restockable: true, conditionNote: "EN08 DEMO ONLY inspected intact goods" }],
       },
       app,
       "RETURN_RECEIVE",
@@ -243,9 +176,7 @@ describe("EN-08 S07 source regression: two Node processes, 10 rounds, batches of
     f.run("S07-RETURN", async (round) => {
       const order = await delivered(),
         key = f.key();
-      const calls = Array.from({ length: 20 }, (_, i) =>
-        returnCall(order, i % 2, round % 2 ? undefined : key),
-      );
+      const calls = Array.from({ length: 20 }, (_, i) => returnCall(order, i % 2, round % 2 ? undefined : key));
       const results = await f.race(calls, round);
       if (round % 2) {
         expect(results.filter((r) => r.status === 201)).toHaveLength(1);
@@ -258,9 +189,7 @@ describe("EN-08 S07 source regression: two Node processes, 10 rounds, batches of
       expect(await f.rows("returns")).toHaveLength(1);
       expect(await f.rows("return_items")).toHaveLength(1);
       expect(await f.rows("refunds")).toHaveLength(1);
-      expect(
-        await f.rows("stock_movements", { kind: "RETURN_RECEIVE" }),
-      ).toHaveLength(1);
+      expect(await f.rows("stock_movements", { kind: "RETURN_RECEIVE" })).toHaveLength(1);
       const refund = (await f.rows("refunds"))[0];
       expect(String(refund.amount)).toBe("9000");
       expect(refund.status).toBe("PENDING");
@@ -274,11 +203,7 @@ describe("EN-08 S07 source regression: two Node processes, 10 rounds, batches of
         round % 2 && i % 2
           ? post(
               `/refunds/${received.refundId}/fail`,
-              {
-                version: 0,
-                failureReason: "EN08 DEMO ONLY unconfirmed payout",
-                evidenceNote: "EN08 DEMO ONLY no debit observed",
-              },
+              { version: 0, failureReason: "EN08 DEMO ONLY unconfirmed payout", evidenceNote: "EN08 DEMO ONLY no debit observed" },
               1,
               "REFUND_FAIL",
             )
@@ -297,9 +222,7 @@ describe("EN-08 S07 source regression: two Node processes, 10 rounds, batches of
       const refund = (await f.rows("refunds"))[0];
       expect(["SUCCEEDED", "FAILED"]).toContain(refund.status);
       expect(await f.rows("returns")).toHaveLength(1);
-      expect(
-        await f.rows("stock_movements", { kind: "RETURN_RECEIVE" }),
-      ).toHaveLength(1);
+      expect(await f.rows("stock_movements", { kind: "RETURN_RECEIVE" })).toHaveLength(1);
       expect(String(refund.amount)).toBe("9000");
     }));
   it("S07-BROADCAST: batch20 same/different keys keeps one event and a unique recipient per account", async () =>
@@ -342,15 +265,7 @@ describe("EN-08 S07 source regression: two Node processes, 10 rounds, batches of
       expect(await f.rows("notification_outbox")).toHaveLength(1);
       const recipients = await f.rows("notification_recipients");
       expect(recipients).toHaveLength(f.members.length);
-      expect(new Set(recipients.map((r) => String(r.account_id))).size).toBe(
-        f.members.length,
-      );
-      expect(
-        (
-          await f.rows("notification_broadcasts", {
-            _id: new ObjectId(String(preview.previewId)),
-          })
-        )[0].status,
-      ).toBe("SENT");
+      expect(new Set(recipients.map((r) => String(r.account_id))).size).toBe(f.members.length);
+      expect((await f.rows("notification_broadcasts", { _id: new ObjectId(String(preview.previewId)) }))[0].status).toBe("SENT");
     }));
 });

@@ -7,18 +7,11 @@ export const NUTRITION_VERSION = "mifflin-st-jeor-rounded-v1";
 export const NUTRITION_SOURCE = "https://pubmed.ncbi.nlm.nih.gov/2305711/";
 export const MISSING_NUTRITION_POLICY =
   "Chưa có hệ số hoạt động, chính sách dinh dưỡng hoặc bảng thực phẩm được duyệt để tính mức ăn, dưỡng chất và thực đơn định lượng.";
-export const GENERAL_NUTRITION_ONLY =
-  "Trường hợp này phù hợp với thông tin chung. Hãy trao đổi với chuyên gia dinh dưỡng hoặc bác sĩ để có hướng dẫn cá nhân.";
+export const GENERAL_NUTRITION_ONLY = "Trường hợp này phù hợp với thông tin chung. Hãy trao đổi với chuyên gia dinh dưỡng hoặc bác sĩ để có hướng dẫn cá nhân.";
 
 // Kiểm tra chỉ số cơ thể có hợp lý với nhau không.
 export function validateBody(body: BodyInput, requireMeasurement = false) {
-  const {
-    weightKg,
-    bodyFatMassKg,
-    skeletalMuscleMassKg,
-    bodyFatPercent,
-    measuredAt,
-  } = body;
+  const { weightKg, bodyFatMassKg, skeletalMuscleMassKg, bodyFatPercent, measuredAt } = body;
   if (
     requireMeasurement &&
     body.weightKg == null &&
@@ -30,28 +23,17 @@ export function validateBody(body: BodyInput, requireMeasurement = false) {
   ) {
     invalidField("fields", "Cần xác nhận ít nhất một chỉ số đo");
   }
-  if (measuredAt && Date.parse(measuredAt) > Date.now())
-    invalidField("measuredAt", "Ngày đo không thể ở tương lai");
-  if (
-    weightKg != null &&
-    (bodyFatMassKg ?? 0) + (skeletalMuscleMassKg ?? 0) > weightKg
-  ) {
-    invalidField(
-      "fields",
-      "Khối lượng mỡ và cơ vượt cân nặng. Vui lòng xác nhận giá trị và đơn vị",
-    );
+  if (measuredAt && Date.parse(measuredAt) > Date.now()) invalidField("measuredAt", "Ngày đo không thể ở tương lai");
+  if (weightKg != null && (bodyFatMassKg ?? 0) + (skeletalMuscleMassKg ?? 0) > weightKg) {
+    invalidField("fields", "Khối lượng mỡ và cơ vượt cân nặng. Vui lòng xác nhận giá trị và đơn vị");
   }
   if (
     weightKg != null &&
     bodyFatPercent != null &&
     bodyFatMassKg != null &&
-    Math.abs(bodyFatMassKg - (weightKg * bodyFatPercent) / 100) >
-      Math.max(0.5, weightKg * 0.02)
+    Math.abs(bodyFatMassKg - (weightKg * bodyFatPercent) / 100) > Math.max(0.5, weightKg * 0.02)
   ) {
-    invalidField(
-      "bodyFatMassKg",
-      "Khối lượng mỡ và tỷ lệ mỡ không khớp. Vui lòng kiểm tra kg và %",
-    );
+    invalidField("bodyFatMassKg", "Khối lượng mỡ và tỷ lệ mỡ không khớp. Vui lòng kiểm tra kg và %");
   }
 }
 
@@ -72,11 +54,7 @@ export class NutritionCalculator {
     )
       return undefined;
     const { age, weightKg, heightCm, equationCategory } = profile;
-    const restingEnergyKcal =
-      10 * weightKg +
-      6.25 * heightCm -
-      5 * age +
-      (equationCategory === "MALE" ? 5 : -161);
+    const restingEnergyKcal = 10 * weightKg + 6.25 * heightCm - 5 * age + (equationCategory === "MALE" ? 5 : -161);
     return {
       restingEnergyKcal: Math.round(restingEnergyKcal * 100) / 100,
       modelVersion: NUTRITION_VERSION,

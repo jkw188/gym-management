@@ -96,20 +96,9 @@ const gift: PublicProduct = {
 };
 const ALL = [water, whey, shirt, gift];
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-const apiError = (code: string, message: string, status: number) =>
-  json({ error: { code, message }, requestId: "req-1" }, status);
-const pageOf = <T,>(items: T[]) => ({
-  items,
-  page: 1,
-  limit: 20,
-  total: items.length,
-  totalPages: items.length ? 1 : 0,
-});
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const apiError = (code: string, message: string, status: number) => json({ error: { code, message }, requestId: "req-1" }, status);
+const pageOf = <T,>(items: T[]) => ({ items, page: 1, limit: 20, total: items.length, totalPages: items.length ? 1 : 0 });
 const userOf = (roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN") => ({
   id: "650000000000000000000099",
   fullName: `Người dùng ${roleCode}`,
@@ -117,54 +106,34 @@ const userOf = (roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN") => ({
   roleCode,
 });
 
-type ListHandler = (
-  query: URLSearchParams,
-  callNo: number,
-) => Response | Promise<Response>;
+type ListHandler = (query: URLSearchParams, callNo: number) => Response | Promise<Response>;
 type DetailHandler = (id: string) => Response | Promise<Response>;
 
 // Máy chủ giả: mặc định Guest (refresh 401), list trả 4 sản phẩm, detail trả đúng sản phẩm theo id.
-function fakeServer(
-  options: {
-    list?: ListHandler;
-    detail?: DetailHandler;
-    role?: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN";
-  } = {},
-) {
+function fakeServer(options: { list?: ListHandler; detail?: DetailHandler; role?: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN" } = {}) {
   let listCalls = 0;
   return vi.fn<typeof fetch>(async (input) => {
     const target = new URL(String(input));
     const path = target.pathname;
     if (path.endsWith("/auth/refresh")) {
       return options.role
-        ? json({
-            accessToken: "token-x",
-            tokenType: "Bearer",
-            expiresIn: 900,
-            user: userOf(options.role),
-          })
+        ? json({ accessToken: "token-x", tokenType: "Bearer", expiresIn: 900, user: userOf(options.role) })
         : apiError("UNAUTHORIZED", "Cần xác thực", 401);
     }
     // Sau refresh, apiClient gọi /auth/me để lấy thông tin người dùng.
     if (path.endsWith("/auth/me")) {
-      return options.role
-        ? json(userOf(options.role))
-        : apiError("UNAUTHORIZED", "Cần xác thực", 401);
+      return options.role ? json(userOf(options.role)) : apiError("UNAUTHORIZED", "Cần xác thực", 401);
     }
     if (path.endsWith("/categories")) return json(pageOf([CLOTHES, DRINKS]));
     const detail = path.match(/\/products\/([^/]+)$/);
     if (detail) {
       if (options.detail) return options.detail(detail[1]);
       const found = ALL.find((product) => product.id === detail[1]);
-      return found
-        ? json(found)
-        : apiError("PRODUCT_NOT_AVAILABLE", "Sản phẩm không còn được bán", 404);
+      return found ? json(found) : apiError("PRODUCT_NOT_AVAILABLE", "Sản phẩm không còn được bán", 404);
     }
     if (path.endsWith("/products")) {
       listCalls += 1;
-      return options.list
-        ? options.list(target.searchParams, listCalls)
-        : json(pageOf(ALL));
+      return options.list ? options.list(target.searchParams, listCalls) : json(pageOf(ALL));
     }
     // Các API khác (thông báo, badge…) của layout: trả rỗng cho yên.
     return json(pageOf([]));
@@ -173,21 +142,14 @@ function fakeServer(
 type Fetcher = ReturnType<typeof fakeServer>;
 
 const requestsOf = (fetcher: Fetcher) =>
-  fetcher.mock.calls.map(([input, init]) => ({
-    url: new URL(String(input)),
-    method: (init?.method ?? "GET").toUpperCase(),
-  }));
+  fetcher.mock.calls.map(([input, init]) => ({ url: new URL(String(input)), method: (init?.method ?? "GET").toUpperCase() }));
 const productQueries = (fetcher: Fetcher) =>
   requestsOf(fetcher)
     .filter((r) => r.url.pathname.endsWith("/products"))
     .map((r) => r.url.searchParams);
 const lastProductQuery = (fetcher: Fetcher) => productQueries(fetcher).at(-1)!;
-const writeRequests = (fetcher: Fetcher) =>
-  requestsOf(fetcher).filter(
-    (r) => r.method !== "GET" && !r.url.pathname.includes("/auth/"),
-  );
-const memberApiCalls = (fetcher: Fetcher) =>
-  requestsOf(fetcher).filter((r) => r.url.pathname.includes("/me/cart"));
+const writeRequests = (fetcher: Fetcher) => requestsOf(fetcher).filter((r) => r.method !== "GET" && !r.url.pathname.includes("/auth/"));
+const memberApiCalls = (fetcher: Fetcher) => requestsOf(fetcher).filter((r) => r.url.pathname.includes("/me/cart"));
 
 // Nạp lại App với fetch giả (apiClient được tạo một lần lúc import) rồi mở đường dẫn.
 async function renderApp(fetcher: Fetcher, path = "/shop") {
@@ -199,8 +161,7 @@ async function renderApp(fetcher: Fetcher, path = "/shop") {
   render(<App />);
 }
 
-const productList = () =>
-  screen.findByRole("list", { name: "Danh sách sản phẩm" });
+const productList = () => screen.findByRole("list", { name: "Danh sách sản phẩm" });
 async function productItem(name: string) {
   const list = await productList();
   return within(list)
@@ -233,9 +194,7 @@ describe("US-35 bước 3: trang /shop", () => {
     const fetcher = fakeServer();
     await renderApp(fetcher);
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Cửa hàng" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Cửa hàng" })).toBeTruthy();
     const names = await itemNames();
     expect(names).toHaveLength(4);
     expect(names[0]).toContain("Nước suối");
@@ -244,12 +203,8 @@ describe("US-35 bước 3: trang /shop", () => {
     expect(names[3]).toContain("Quà tặng");
     expect((await productItem("Nước suối")).textContent).toMatch(/9\.000\s?₫/);
     expect((await productItem("Nước suối")).textContent).toContain("Còn hàng");
-    expect((await productItem("Whey Protein")).textContent).toContain(
-      "Hết hàng",
-    );
-    expect((await productItem("Áo thun")).textContent).toContain(
-      "Không khả dụng",
-    );
+    expect((await productItem("Whey Protein")).textContent).toContain("Hết hàng");
+    expect((await productItem("Áo thun")).textContent).toContain("Không khả dụng");
     // Không bị đẩy sang trang đăng nhập
     expect(window.location.pathname).toBe("/shop");
   });
@@ -267,16 +222,13 @@ describe("US-35 bước 3: trang /shop", () => {
     await renderApp(fetcher);
     await productList();
 
-    for (const [, value] of lastProductQuery(fetcher))
-      expect(value).not.toBe("");
+    for (const [, value] of lastProductQuery(fetcher)) expect(value).not.toBe("");
   });
 
   it('US-35-TC12: mỗi sản phẩm có liên kết "Xem chi tiết" tới /shop/:id', async () => {
     await renderApp(fakeServer());
 
-    const link = within(await productItem("Nước suối")).getByRole("link", {
-      name: "Xem chi tiết",
-    });
+    const link = within(await productItem("Nước suối")).getByRole("link", { name: "Xem chi tiết" });
     expect(link.getAttribute("href")).toBe(`/shop/${water.id}`);
   });
 
@@ -285,34 +237,19 @@ describe("US-35 bước 3: trang /shop", () => {
     await renderApp(fetcher);
     await productList();
 
-    await userEvent.type(
-      screen.getByRole("searchbox", { name: "Tìm sản phẩm" }),
-      "nước",
-    );
-    await waitFor(() =>
-      expect(lastProductQuery(fetcher).get("q")).toBe("nước"),
-    );
+    await userEvent.type(screen.getByRole("searchbox", { name: "Tìm sản phẩm" }), "nước");
+    await waitFor(() => expect(lastProductQuery(fetcher).get("q")).toBe("nước"));
 
     // Giao diện mới: danh mục/tình trạng nằm trong hộp thoại "Bộ lọc", chỉ gửi khi bấm "Áp dụng".
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
-    await userEvent.selectOptions(
-      await screen.findByRole("combobox", { name: "Danh mục" }),
-      "Đồ uống",
-    );
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Danh mục" }), "Đồ uống");
     await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
-    await waitFor(() =>
-      expect(lastProductQuery(fetcher).get("categoryId")).toBe(DRINKS.id),
-    );
+    await waitFor(() => expect(lastProductQuery(fetcher).get("categoryId")).toBe(DRINKS.id));
 
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
-    await userEvent.selectOptions(
-      await screen.findByRole("combobox", { name: "Tình trạng" }),
-      "Còn hàng",
-    );
+    await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Tình trạng" }), "Còn hàng");
     await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
-    await waitFor(() =>
-      expect(lastProductQuery(fetcher).get("availability")).toBe("IN_STOCK"),
-    );
+    await waitFor(() => expect(lastProductQuery(fetcher).get("availability")).toBe("IN_STOCK"));
     // Các điều kiện cũ vẫn giữ (AND), không tự bỏ filter
     expect(lastProductQuery(fetcher).get("q")).toBe("nước");
     expect(lastProductQuery(fetcher).get("categoryId")).toBe(DRINKS.id);
@@ -321,24 +258,15 @@ describe("US-35 bước 3: trang /shop", () => {
   it('US-35-TC12: không có kết quả hiện "Không tìm thấy sản phẩm phù hợp"', async () => {
     await renderApp(fakeServer({ list: () => json(pageOf([])) }));
 
-    expect(
-      await screen.findByText("Không tìm thấy sản phẩm phù hợp."),
-    ).toBeTruthy();
+    expect(await screen.findByText("Không tìm thấy sản phẩm phù hợp.")).toBeTruthy();
   });
 
   it('US-35-TC12: lỗi 503 hiện thông báo + "Thử lại", không hiện danh sách giả', async () => {
-    await renderApp(
-      fakeServer({
-        list: () =>
-          apiError("DATABASE_UNAVAILABLE", "Cơ sở dữ liệu chưa sẵn sàng", 503),
-      }),
-    );
+    await renderApp(fakeServer({ list: () => apiError("DATABASE_UNAVAILABLE", "Cơ sở dữ liệu chưa sẵn sàng", 503) }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
-    expect(
-      screen.queryByRole("list", { name: "Danh sách sản phẩm" }),
-    ).toBeNull();
+    expect(screen.queryByRole("list", { name: "Danh sách sản phẩm" })).toBeNull();
     expect(screen.queryByText(/0\s?₫/)).toBeNull();
   });
 
@@ -361,9 +289,7 @@ describe("US-35 bước 3: trang /shop", () => {
 
     failing = false;
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    await waitFor(() =>
-      expect(lastProductQuery(fetcher).get("q")).toBe("nước"),
-    );
+    await waitFor(() => expect(lastProductQuery(fetcher).get("q")).toBe("nước"));
     const names = await itemNames();
     expect(names).toHaveLength(1);
     expect(names[0]).toContain("Nước suối");
@@ -385,29 +311,16 @@ describe("US-35 bước 3: trang chi tiết /shop/:id", () => {
     const fetcher = fakeServer();
     await renderApp(fetcher, `/shop/${water.id}`);
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Nước suối" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Nước suối" })).toBeTruthy();
     expect(screen.queryByText("WATER_01", { exact: false })).toBeNull();
     expect(screen.getByText("Đồ uống", { exact: false })).toBeTruthy();
     expect(document.body.textContent).toMatch(/9\.000\s?₫/);
     expect(document.body.textContent).toContain("Còn hàng");
     expect(document.body.textContent).toContain("Cập nhật lúc");
     await userEvent.click(screen.getByRole("button", { name: "Ảnh cận cảnh" }));
-    expect(
-      screen.getByRole("button", { name: "Ảnh cận cảnh", pressed: true }),
-    ).toBeTruthy();
-    expect(
-      screen
-        .getByRole("img", { name: "Nước suối" })
-        .closest(".product-detail-media")
-        ?.getAttribute("data-zoomed"),
-    ).toBe("true");
-    expect(
-      requestsOf(fetcher).some((r) =>
-        r.url.pathname.endsWith(`/products/${water.id}`),
-      ),
-    ).toBe(true);
+    expect(screen.getByRole("button", { name: "Ảnh cận cảnh", pressed: true })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Nước suối" }).closest(".product-detail-media")?.getAttribute("data-zoomed")).toBe("true");
+    expect(requestsOf(fetcher).some((r) => r.url.pathname.endsWith(`/products/${water.id}`))).toBe(true);
   });
 
   it("US-35-TC04: mô tả hiện nguyên văn dạng chữ, không chèn HTML", async () => {
@@ -468,30 +381,15 @@ describe("US-35 bước 3: trang chi tiết /shop/:id", () => {
   it('US-35-TC02: sản phẩm ngừng bán (404 PRODUCT_NOT_AVAILABLE) hiện thông báo và liên kết "Quay lại cửa hàng"', async () => {
     await renderApp(fakeServer(), `/shop/${"6".repeat(24)}`);
 
-    expect((await screen.findByRole("alert")).textContent).toMatch(
-      /không còn được bán/i,
-    );
-    expect(
-      screen
-        .getByRole("link", { name: "Quay lại cửa hàng" })
-        .getAttribute("href"),
-    ).toBe("/shop");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/không còn được bán/i);
+    expect(screen.getByRole("link", { name: "Quay lại cửa hàng" }).getAttribute("href")).toBe("/shop");
     expect(screen.queryByRole("button", { name: "Thêm vào giỏ" })).toBeNull();
   });
 
   it('US-35-TC12: lỗi 503 ở chi tiết hiện thông báo + "Thử lại", không hiện giá giả', async () => {
     let failing = true;
     await renderApp(
-      fakeServer({
-        detail: () =>
-          failing
-            ? apiError(
-                "DATABASE_UNAVAILABLE",
-                "Cơ sở dữ liệu chưa sẵn sàng",
-                503,
-              )
-            : json(water),
-      }),
+      fakeServer({ detail: () => (failing ? apiError("DATABASE_UNAVAILABLE", "Cơ sở dữ liệu chưa sẵn sàng", 503) : json(water)) }),
       `/shop/${water.id}`,
     );
 
@@ -499,9 +397,7 @@ describe("US-35 bước 3: trang chi tiết /shop/:id", () => {
     expect(document.body.textContent).not.toMatch(/₫/);
     failing = false;
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Nước suối" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Nước suối" })).toBeTruthy();
   });
 });
 
@@ -514,12 +410,8 @@ describe("US-35-TC11: Guest, Member và vai trò khác", () => {
     await userEvent.click(await addButton());
 
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
-    expect(new URLSearchParams(window.location.search).get("returnTo")).toBe(
-      `/shop/${water.id}`,
-    );
-    expect(
-      await screen.findByRole("heading", { name: "Chào mừng trở lại" }),
-    ).toBeTruthy();
+    expect(new URLSearchParams(window.location.search).get("returnTo")).toBe(`/shop/${water.id}`);
+    expect(await screen.findByRole("heading", { name: "Chào mừng trở lại" })).toBeTruthy();
     expect(writeRequests(fetcher)).toEqual([]);
     expect(memberApiCalls(fetcher)).toEqual([]);
   });
@@ -530,23 +422,16 @@ describe("US-35-TC11: Guest, Member và vai trò khác", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
 
     const stored = [window.localStorage, window.sessionStorage]
-      .flatMap((storage) =>
-        Object.keys(storage).map((key) => `${key}=${storage.getItem(key)}`),
-      )
+      .flatMap((storage) => Object.keys(storage).map((key) => `${key}=${storage.getItem(key)}`))
       .join("\n");
     expect(stored).not.toMatch(/cart|giỏ|WATER_01|670000000000000000000001/i);
   });
 
   it("US-35-TC11: Member đăng nhập với returnTo=/shop/:id quay lại đúng trang chi tiết, KHÔNG tự gửi thêm giỏ", async () => {
     const fetcher = fakeServer({ role: "MEMBER" });
-    await renderApp(
-      fetcher,
-      `/login?returnTo=${encodeURIComponent(`/shop/${water.id}`)}`,
-    );
+    await renderApp(fetcher, `/login?returnTo=${encodeURIComponent(`/shop/${water.id}`)}`);
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Nước suối" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Nước suối" })).toBeTruthy();
     expect(window.location.pathname).toBe(`/shop/${water.id}`);
     // Member phải tự bấm lại; trang không tự gửi số lượng cũ
     expect(writeRequests(fetcher)).toEqual([]);
@@ -554,68 +439,38 @@ describe("US-35-TC11: Guest, Member và vai trò khác", () => {
     expect(((await addButton()) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it.each([
-    "https://evil.example/shop",
-    "//evil.example/shop",
-    "/shop/../admin",
-  ])(
-    "US-35-TC11: returnTo không an toàn (%s) không được dùng",
-    async (target) => {
-      await renderApp(
-        fakeServer({ role: "MEMBER" }),
-        `/login?returnTo=${encodeURIComponent(target)}`,
-      );
+  it.each(["https://evil.example/shop", "//evil.example/shop", "/shop/../admin"])("US-35-TC11: returnTo không an toàn (%s) không được dùng", async (target) => {
+    await renderApp(fakeServer({ role: "MEMBER" }), `/login?returnTo=${encodeURIComponent(target)}`);
 
-      await waitFor(() => expect(window.location.pathname).not.toBe("/login"));
-      expect(window.location.pathname.startsWith("/member")).toBe(true);
-    },
-  );
+    await waitFor(() => expect(window.location.pathname).not.toBe("/login"));
+    expect(window.location.pathname.startsWith("/member")).toBe(true);
+  });
 
-  it.each(["TRAINER", "STAFF", "ADMIN"] as const)(
-    'US-35-TC11: %s xem chi tiết không có nút "Thêm vào giỏ" và không gọi API giỏ Member',
-    async (role) => {
-      const fetcher = fakeServer({ role });
-      await renderApp(fetcher, `/shop/${water.id}`);
+  it.each(["TRAINER", "STAFF", "ADMIN"] as const)('US-35-TC11: %s xem chi tiết không có nút "Thêm vào giỏ" và không gọi API giỏ Member', async (role) => {
+    const fetcher = fakeServer({ role });
+    await renderApp(fetcher, `/shop/${water.id}`);
 
-      expect(
-        await screen.findByRole("heading", { level: 1, name: "Nước suối" }),
-      ).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Thêm vào giỏ" })).toBeNull();
-      expect(window.location.pathname).toBe(`/shop/${water.id}`);
-      expect(memberApiCalls(fetcher)).toEqual([]);
-      expect(writeRequests(fetcher)).toEqual([]);
-    },
-  );
+    expect(await screen.findByRole("heading", { level: 1, name: "Nước suối" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Thêm vào giỏ" })).toBeNull();
+    expect(window.location.pathname).toBe(`/shop/${water.id}`);
+    expect(memberApiCalls(fetcher)).toEqual([]);
+    expect(writeRequests(fetcher)).toEqual([]);
+  });
 });
 
 // =====================================================================
 describe("US-35-TC10: giá/trạng thái đổi sau khi đã xem danh sách", () => {
   it("US-35-TC10: mở chi tiết luôn hỏi lại server và hiện giá mới, không dùng giá cũ trong danh sách", async () => {
     let current = water;
-    const fetcher = fakeServer({
-      detail: (id) =>
-        id === water.id
-          ? json(current)
-          : apiError(
-              "PRODUCT_NOT_AVAILABLE",
-              "Sản phẩm không còn được bán",
-              404,
-            ),
-    });
+    const fetcher = fakeServer({ detail: (id) => (id === water.id ? json(current) : apiError("PRODUCT_NOT_AVAILABLE", "Sản phẩm không còn được bán", 404)) });
     await renderApp(fetcher);
     expect((await productItem("Nước suối")).textContent).toMatch(/9\.000\s?₫/);
 
     // Admin đổi giá sau khi Guest đã thấy danh sách
     current = { ...water, price: "12000", version: 1 };
-    await userEvent.click(
-      within(await productItem("Nước suối")).getByRole("link", {
-        name: "Xem chi tiết",
-      }),
-    );
+    await userEvent.click(within(await productItem("Nước suối")).getByRole("link", { name: "Xem chi tiết" }));
 
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Nước suối" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Nước suối" })).toBeTruthy();
     expect(document.body.textContent).toMatch(/12\.000\s?₫/);
     expect(document.body.textContent).not.toMatch(/9\.000\s?₫/);
   });
@@ -623,63 +478,35 @@ describe("US-35-TC10: giá/trạng thái đổi sau khi đã xem danh sách", ()
   it("US-35-TC10: quay lại cửa hàng rồi mở lại chi tiết thì gọi lại API detail (không cache)", async () => {
     const fetcher = fakeServer();
     await renderApp(fetcher);
-    const detailCalls = () =>
-      requestsOf(fetcher).filter((r) =>
-        r.url.pathname.endsWith(`/products/${water.id}`),
-      ).length;
+    const detailCalls = () => requestsOf(fetcher).filter((r) => r.url.pathname.endsWith(`/products/${water.id}`)).length;
 
-    await userEvent.click(
-      within(await productItem("Nước suối")).getByRole("link", {
-        name: "Xem chi tiết",
-      }),
-    );
+    await userEvent.click(within(await productItem("Nước suối")).getByRole("link", { name: "Xem chi tiết" }));
     await screen.findByRole("heading", { level: 1, name: "Nước suối" });
     expect(detailCalls()).toBe(1);
 
-    await userEvent.click(
-      screen.getAllByRole("link", { name: "Quay lại cửa hàng" })[0],
-    );
-    await userEvent.click(
-      within(await productItem("Nước suối")).getByRole("link", {
-        name: "Xem chi tiết",
-      }),
-    );
+    await userEvent.click(screen.getAllByRole("link", { name: "Quay lại cửa hàng" })[0]);
+    await userEvent.click(within(await productItem("Nước suối")).getByRole("link", { name: "Xem chi tiết" }));
     await screen.findByRole("heading", { level: 1, name: "Nước suối" });
     expect(detailCalls()).toBe(2);
   });
 
   it('US-35-TC10: sản phẩm bị ngừng sau khi đã xem danh sách → mở chi tiết hiện "không còn được bán", không có nút mua', async () => {
-    const fetcher = fakeServer({
-      detail: () =>
-        apiError("PRODUCT_NOT_AVAILABLE", "Sản phẩm không còn được bán", 404),
-    });
+    const fetcher = fakeServer({ detail: () => apiError("PRODUCT_NOT_AVAILABLE", "Sản phẩm không còn được bán", 404) });
     await renderApp(fetcher);
 
-    await userEvent.click(
-      within(await productItem("Nước suối")).getByRole("link", {
-        name: "Xem chi tiết",
-      }),
-    );
+    await userEvent.click(within(await productItem("Nước suối")).getByRole("link", { name: "Xem chi tiết" }));
 
-    expect((await screen.findByRole("alert")).textContent).toMatch(
-      /không còn được bán/i,
-    );
+    expect((await screen.findByRole("alert")).textContent).toMatch(/không còn được bán/i);
     expect(screen.queryByRole("button", { name: "Thêm vào giỏ" })).toBeNull();
     expect(document.body.textContent).not.toMatch(/9\.000\s?₫/);
   });
 
   it('US-35-TC10: hàng hết sau khi đã xem danh sách → chi tiết khóa nút "Thêm vào giỏ"', async () => {
-    const fetcher = fakeServer({
-      detail: () => json({ ...water, availability: "OUT_OF_STOCK" }),
-    });
+    const fetcher = fakeServer({ detail: () => json({ ...water, availability: "OUT_OF_STOCK" }) });
     await renderApp(fetcher);
     expect((await productItem("Nước suối")).textContent).toContain("Còn hàng");
 
-    await userEvent.click(
-      within(await productItem("Nước suối")).getByRole("link", {
-        name: "Xem chi tiết",
-      }),
-    );
+    await userEvent.click(within(await productItem("Nước suối")).getByRole("link", { name: "Xem chi tiết" }));
 
     await screen.findByRole("heading", { level: 1, name: "Nước suối" });
     expect(document.body.textContent).toContain("Hết hàng");

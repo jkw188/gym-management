@@ -22,28 +22,17 @@ export class VnpayReturnService {
   // Trả URL để redirect 302. US-68-TC18: chỉ về VNPAY_FRONTEND_RESULT_URL đã cấu hình; tham số lạ (returnUrl, next…) bị bỏ qua.
   async handle(query: Record<string, unknown>): Promise<string> {
     const vnpay = this.config.get<VnpayConfig | null>("vnpay");
-    if (!vnpay)
-      throw new ApplicationError(
-        503,
-        "VNPAY_NOT_CONFIGURED",
-        "Thanh toán VNPAY chưa được cấu hình",
-      );
+    if (!vnpay) throw new ApplicationError(503, "VNPAY_NOT_CONFIGURED", "Thanh toán VNPAY chưa được cấu hình");
     const result = new URL(vnpay.frontendResultUrl);
 
     // VNPAY chỉ ký các field vnp_*; field khác trên URL không thuộc chữ ký nên không được dùng.
     const vnpFields: Record<string, unknown> = {};
-    for (const key of Object.keys(query))
-      if (key.startsWith("vnp_")) vnpFields[key] = query[key];
+    for (const key of Object.keys(query)) if (key.startsWith("vnp_")) vnpFields[key] = query[key];
     // US-68-TC05: sai chữ ký (Return giả mạo) → chỉ về trang kết quả, không tìm attempt, không hỏi cổng.
     if (!verifyQuery(vnpFields, vnpay.hashSecret)) return result.href;
     const fields = vnpFields as Record<string, string>;
-    if (fields.vnp_TmnCode !== vnpay.tmnCode || !fields.vnp_TxnRef)
-      return result.href;
-    const attempt = await this.attempts.findByMerchantRef(
-      vnpay.environment,
-      vnpay.tmnCode,
-      fields.vnp_TxnRef,
-    );
+    if (fields.vnp_TmnCode !== vnpay.tmnCode || !fields.vnp_TxnRef) return result.href;
+    const attempt = await this.attempts.findByMerchantRef(vnpay.environment, vnpay.tmnCode, fields.vnp_TxnRef);
     if (!attempt) return result.href;
 
     // Trang kết quả nhận attemptId rồi tự gọi GET /me/payment-attempts/:id (có kiểm chủ sở hữu) – không lộ dữ liệu người khác.
@@ -54,9 +43,7 @@ export class VnpayReturnService {
       try {
         await this.reconcile.reconcileOnce(attempt);
       } catch {
-        this.logger.warn(
-          `attemptId=${attempt._id.toHexString()} code=VNPAY_RETURN_QUERY_FAILED`,
-        );
+        this.logger.warn(`attemptId=${attempt._id.toHexString()} code=VNPAY_RETURN_QUERY_FAILED`);
       }
     }
     return result.href;

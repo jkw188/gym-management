@@ -14,36 +14,12 @@ function safeImage(value: string | null) {
 export const DEFAULT_PRODUCT_IMAGE = "/images/jikang-product-default.jpg";
 
 // Hiện ảnh sản phẩm; địa chỉ sai hoặc tải lỗi thì dùng ảnh mặc định.
-export function RetailImage({
-  url,
-  name,
-}: {
-  url: string | null;
-  name: string;
-}) {
+export function RetailImage({ url, name }: { url: string | null; name: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   if (!safeImage(url) || failed === url) {
-    return (
-      <img
-        className="gm-retail-thumb"
-        src={DEFAULT_PRODUCT_IMAGE}
-        alt={`Ảnh mặc định ${name}`}
-        width={64}
-        height={64}
-        loading="lazy"
-      />
-    );
+    return <img className="gm-retail-thumb" src={DEFAULT_PRODUCT_IMAGE} alt={`Ảnh mặc định ${name}`} width={64} height={64} loading="lazy" />;
   }
   return (
-    <img
-      className="gm-retail-thumb"
-      src={url!}
-      alt={name}
-      width={64}
-      height={64}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(url)}
-    />
+    <img className="gm-retail-thumb" src={url!} alt={name} width={64} height={64} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(url)} />
   );
 }

@@ -4,19 +4,9 @@ import { GatewayReceipt } from './gateway-callback.types';
 import { fromVnpayAmount, parseVnpayDate } from './vnpay-signer';
 
 // Thiếu field bắt buộc → null (nơi gọi không áp dụng gì).
-export function toGatewayReceipt(
-  fields: Record<string, string>,
-  channel: GatewayReceipt["channel"],
-): GatewayReceipt | null {
-  const { vnp_TmnCode, vnp_TxnRef, vnp_ResponseCode, vnp_TransactionStatus } =
-    fields;
-  if (
-    !vnp_TmnCode ||
-    !vnp_TxnRef ||
-    !vnp_ResponseCode ||
-    !vnp_TransactionStatus
-  )
-    return null;
+export function toGatewayReceipt(fields: Record<string, string>, channel: GatewayReceipt["channel"]): GatewayReceipt | null {
+  const { vnp_TmnCode, vnp_TxnRef, vnp_ResponseCode, vnp_TransactionStatus } = fields;
+  if (!vnp_TmnCode || !vnp_TxnRef || !vnp_ResponseCode || !vnp_TransactionStatus) return null;
   return {
     channel,
     merchantCode: vnp_TmnCode,
@@ -26,14 +16,8 @@ export function toGatewayReceipt(
     responseCode: vnp_ResponseCode,
     transactionStatus: vnp_TransactionStatus,
     // Chỉ nhận mã có dạng hợp lệ để vừa với giới hạn độ dài trong schema payment; "0" nghĩa là cổng chưa cấp mã.
-    transactionNo:
-      /^\d{1,50}$/.test(fields.vnp_TransactionNo ?? "") &&
-      fields.vnp_TransactionNo !== "0"
-        ? fields.vnp_TransactionNo
-        : undefined,
-    bankCode: /^[A-Za-z0-9_]{1,20}$/.test(fields.vnp_BankCode ?? "")
-      ? fields.vnp_BankCode
-      : undefined,
+    transactionNo: /^\d{1,50}$/.test(fields.vnp_TransactionNo ?? "") && fields.vnp_TransactionNo !== "0" ? fields.vnp_TransactionNo : undefined,
+    bankCode: /^[A-Za-z0-9_]{1,20}$/.test(fields.vnp_BankCode ?? "") ? fields.vnp_BankCode : undefined,
     payDate: parseVnpayDate(fields.vnp_PayDate),
   };
 }

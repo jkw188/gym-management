@@ -12,9 +12,7 @@ export class OperationLookupParamsDto {
   // Idempotency-Key là UUID v4 do client tạo (EN-02-D01).
   @ApiProperty({ format: "uuid" })
   @IsUUID("4")
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.toLowerCase() : value,
-  )
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.toLowerCase() : value))
   key!: string;
 }
 

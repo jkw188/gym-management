@@ -22,8 +22,7 @@ import * as os from 'node:os';
         runtimeAdapters: { os },
         autoIndex: config.get("nodeEnv") !== "production",
         autoCreate: config.get("nodeEnv") !== "production",
-        connectionErrorFactory: (error) =>
-          new Error("DATABASE_CONNECTION_FAILED", { cause: error }),
+        connectionErrorFactory: (error) => new Error("DATABASE_CONNECTION_FAILED", { cause: error }),
       }),
     }),
   ],

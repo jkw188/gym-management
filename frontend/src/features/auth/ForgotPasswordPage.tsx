@@ -29,22 +29,12 @@ export function ForgotPasswordPage() {
     try {
       // Flow mới: không gửi challenge, server tạo challenge mới.
       const result = await passwordResetApi.requestCode({ identifier });
-      setFlow({
-        identifier,
-        challenge: result.challenge,
-        message: result.message,
-      });
+      setFlow({ identifier, challenge: result.challenge, message: result.message });
       navigate("/reset-password");
     } catch (failure) {
       // US-05-TC16: chỉ báo lỗi, không tự gửi lại.
-      if (failure instanceof ApiError && failure.retryAfter)
-        setError(retryMessage(failure.message, failure.retryAfter));
-      else
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "Không gửi được yêu cầu, hãy thử lại.",
-        );
+      if (failure instanceof ApiError && failure.retryAfter) setError(retryMessage(failure.message, failure.retryAfter));
+      else setError(failure instanceof Error ? failure.message : "Không gửi được yêu cầu, hãy thử lại.");
     } finally {
       submitting.current = false;
       setPending(false);
@@ -56,15 +46,8 @@ export function ForgotPasswordPage() {
       <h1 id="forgot-title">Quên mật khẩu</h1>
       <div className="auth-card jk-recovery-card">
         <h2>Nhận mã xác thực</h2>
-        <p>
-          Nhập số điện thoại hoặc email của tài khoản. Mã xác thực sẽ được gửi
-          đến email đã lưu.
-        </p>
-        <form
-          onSubmit={(event) => void submit(event)}
-          noValidate
-          aria-busy={pending}
-        >
+        <p>Nhập số điện thoại hoặc email của tài khoản. Mã xác thực sẽ được gửi đến email đã lưu.</p>
+        <form onSubmit={(event) => void submit(event)} noValidate aria-busy={pending}>
           <label htmlFor="reset-identifier">Số điện thoại hoặc email</label>
           <input
             id="reset-identifier"

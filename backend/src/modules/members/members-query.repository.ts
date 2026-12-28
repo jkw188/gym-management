@@ -59,10 +59,7 @@ export class MembersQueryRepository {
           localField: "transaction_id",
           foreignField: "_id",
           let: { owner: "$member_id" },
-          pipeline: [
-            { $match: { $expr: { $eq: ["$member_id", "$$owner"] } } },
-            { $project: { kind: 1, status: 1, created_at: 1 } },
-          ],
+          pipeline: [{ $match: { $expr: { $eq: ["$member_id", "$$owner"] } } }, { $project: { kind: 1, status: 1, created_at: 1 } }],
           as: "transaction",
         },
       },
@@ -78,30 +75,15 @@ export class MembersQueryRepository {
         localField: "_id",
         foreignField: "member_id",
         pipeline: [
-          {
-            $project: {
-              member_id: 1,
-              transaction_id: 1,
-              start_date: 1,
-              end_date: 1,
-            },
-          },
+          { $project: { member_id: 1, transaction_id: 1, start_date: 1, end_date: 1 } },
           ...this.transactionJoin(),
-          {
-            $match: {
-              "transaction.status": "SETTLED",
-              "transaction.kind": { $in: ["GYM", "PT"] },
-            },
-          },
+          { $match: { "transaction.status": "SETTLED", "transaction.kind": { $in: ["GYM", "PT"] } } },
           {
             $lookup: {
               from: "memberships",
               localField: "_id",
               foreignField: "service_sale_id",
-              pipeline: [
-                { $match: { status: "ACTIVE" } },
-                { $project: { _id: 1 } },
-              ],
+              pipeline: [{ $match: { status: "ACTIVE" } }, { $project: { _id: 1 } }],
               as: "membership",
             },
           },
@@ -113,10 +95,7 @@ export class MembersQueryRepository {
                 $addToSet: {
                   $switch: {
                     branches: [
-                      {
-                        case: { $gt: ["$start_date", today] },
-                        then: "SCHEDULED",
-                      },
+                      { case: { $gt: ["$start_date", today] }, then: "SCHEDULED" },
                       { case: { $lt: ["$end_date", today] }, then: "EXPIRED" },
                     ],
                     default: "CURRENT",
@@ -132,85 +111,44 @@ export class MembersQueryRepository {
   }
 
   // Tìm và lọc hội viên, có chia trang.
-  async list(
-    query: MembersQueryDto,
-    today: string,
-    search?: { literal: string; phone?: string },
-  ): Promise<MemberListFacet> {
+  async list(query: MembersQueryDto, today: string, search?: { literal: string; phone?: string }): Promise<MemberListFacet> {
     const pipeline: Document[] = [];
     if (search?.literal) {
-      const escape = (value: string) =>
-        value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       pipeline.push({
         $match: {
           $or: [
             { member_code: { $regex: escape(search.literal), $options: "i" } },
             { full_name: { $regex: escape(search.literal), $options: "i" } },
-            {
-              phone: {
-                $regex: escape(search.phone ?? search.literal),
-                $options: "i",
-              },
-            },
+            { phone: { $regex: escape(search.phone ?? search.literal), $options: "i" } },
           ],
         },
       });
     }
-    pipeline.push(
-      { $sort: { created_at: -1, _id: -1 } },
-      { $project: { member_code: 1, full_name: 1, phone: 1, account_id: 1 } },
-    );
+    pipeline.push({ $sort: { created_at: -1, _id: -1 } }, { $project: { member_code: 1, full_name: 1, phone: 1, account_id: 1 } });
     if (query.membershipState) {
       pipeline.push(this.entitlement(today));
       const kinds = query.kind ? [query.kind] : ["GYM", "PT"];
-      const scope = {
-        $filter: {
-          input: "$entitlement",
-          as: "entry",
-          cond: { $in: ["$$entry._id", kinds] },
-        },
-      };
+      const scope = { $filter: { input: "$entitlement", as: "entry", cond: { $in: ["$$entry._id", kinds] } } };
       pipeline.push({
         $match: {
           $expr:
             query.membershipState === "NONE"
               ? { $eq: [{ $size: scope }, 0] }
-              : {
-                  $anyElementTrue: [
-                    {
-                      $map: {
-                        input: scope,
-                        as: "entry",
-                        in: { $in: [query.membershipState, "$$entry.states"] },
-                      },
-                    },
-                  ],
-                },
+              : { $anyElementTrue: [{ $map: { input: scope, as: "entry", in: { $in: [query.membershipState, "$$entry.states"] } } }] },
         },
       });
     }
-    const entitlementStages = query.membershipState
-      ? []
-      : [this.entitlement(today)];
+    const entitlementStages = query.membershipState ? [] : [this.entitlement(today)];
     const page = this.facet(query, entitlementStages);
     pipeline.push({
       $facet: {
         ...page.$facet,
-        linked: [
-          { $match: { account_id: { $ne: null } } },
-          { $count: "total" },
-        ],
-        active: [
-          ...entitlementStages,
-          { $match: { "entitlement.states": "CURRENT" } },
-          { $count: "total" },
-        ],
+        linked: [{ $match: { account_id: { $ne: null } } }, { $count: "total" }],
+        active: [...entitlementStages, { $match: { "entitlement.states": "CURRENT" } }, { $count: "total" }],
       },
     });
-    const [result] = await this.connection
-      .collection("members")
-      .aggregate<MemberListFacet>(pipeline)
-      .toArray();
+    const [result] = await this.connection.collection("members").aggregate<MemberListFacet>(pipeline).toArray();
     return result;
   }
 
@@ -220,35 +158,18 @@ export class MembersQueryRepository {
       .collection("members")
       .aggregate<ReadMember>([
         { $match: { _id: id } },
-        {
-          $project: {
-            member_code: 1,
-            full_name: 1,
-            phone: 1,
-            birth_date: 1,
-            address: 1,
-            account_id: 1,
-            version: 1,
-            created_at: 1,
-            updated_at: 1,
-          },
-        },
+        { $project: { member_code: 1, full_name: 1, phone: 1, birth_date: 1, address: 1, account_id: 1, version: 1, created_at: 1, updated_at: 1 } },
         this.entitlement(today),
       ])
       .toArray();
     return member ?? null;
   }
   exists(id: ObjectId) {
-    return this.connection
-      .collection("members")
-      .findOne({ _id: id }, { projection: { _id: 1 } });
+    return this.connection.collection("members").findOne({ _id: id }, { projection: { _id: 1 } });
   }
 
   // Các gói GYM/PT của hội viên, có chia trang.
-  async memberships(
-    id: ObjectId,
-    query: MemberPaginationDto,
-  ): Promise<Facet<ReadMembership>> {
+  async memberships(id: ObjectId, query: MemberPaginationDto): Promise<Facet<ReadMembership>> {
     const [result] = await this.connection
       .collection("service_sales")
       .aggregate<Facet<ReadMembership>>([
@@ -288,41 +209,21 @@ export class MembersQueryRepository {
   }
 
   // Các giao dịch của hội viên, mới nhất trước.
-  async transactions(
-    id: ObjectId,
-    query: MemberPaginationDto,
-  ): Promise<Facet<ReadTransaction>> {
+  async transactions(id: ObjectId, query: MemberPaginationDto): Promise<Facet<ReadTransaction>> {
     const [result] = await this.connection
       .collection("transactions")
       .aggregate<Facet<ReadTransaction>>([
         { $match: { member_id: id } },
         { $sort: { created_at: -1, _id: -1 } },
         this.facet(query, [
-          {
-            $project: {
-              code: 1,
-              kind: 1,
-              status: 1,
-              amount_due: 1,
-              created_at: 1,
-            },
-          },
+          { $project: { code: 1, kind: 1, status: 1, amount_due: 1, created_at: 1 } },
           {
             $lookup: {
               from: "payments",
               localField: "_id",
               foreignField: "transaction_id",
               let: { settled: "$status" },
-              pipeline: [
-                {
-                  $match: {
-                    status: "SUCCEEDED",
-                    $expr: { $eq: ["$$settled", "SETTLED"] },
-                  },
-                },
-                { $project: { _id: 1 } },
-                { $limit: 1 },
-              ],
+              pipeline: [{ $match: { status: "SUCCEEDED", $expr: { $eq: ["$$settled", "SETTLED"] } } }, { $project: { _id: 1 } }, { $limit: 1 }],
               as: "payments",
             },
           },
@@ -342,19 +243,7 @@ export class MembersQueryRepository {
   }
 
   // Lấy một trang dữ liệu và tổng số dòng trong cùng một truy vấn.
-  private facet(
-    query: MemberPaginationDto,
-    afterPage: Document[] = [],
-  ): Document {
-    return {
-      $facet: {
-        items: [
-          { $skip: (query.page - 1) * query.limit },
-          { $limit: query.limit },
-          ...afterPage,
-        ],
-        count: [{ $count: "total" }],
-      },
-    };
+  private facet(query: MemberPaginationDto, afterPage: Document[] = []): Document {
+    return { $facet: { items: [{ $skip: (query.page - 1) * query.limit }, { $limit: query.limit }, ...afterPage], count: [{ $count: "total" }] } };
   }
 }

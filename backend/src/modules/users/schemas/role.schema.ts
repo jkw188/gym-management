@@ -21,17 +21,10 @@ export const RoleSchema = new Schema<Role>(
       default: function () {
         return this._id;
       },
-      validate: function (
-        this: Role | Query<unknown, Role>,
-        value: Types.ObjectId,
-      ) {
+      validate: function (this: Role | Query<unknown, Role>, value: Types.ObjectId) {
         if (this instanceof Query) {
           const update = this.getUpdate();
-          return (
-            !!update &&
-            !Array.isArray(update) &&
-            value.equals(update.$setOnInsert?._id ?? update.$set?._id)
-          );
+          return !!update && !Array.isArray(update) && value.equals(update.$setOnInsert?._id ?? update.$set?._id);
         }
         return value.equals(this._id);
       },
@@ -39,13 +32,7 @@ export const RoleSchema = new Schema<Role>(
     code: { type: String, enum: ROLE_CODES, required: true, maxlength: 20 },
     name: { type: String, required: true, trim: true, maxlength: 120 },
   },
-  {
-    collection: "roles",
-    id: false,
-    versionKey: false,
-    strict: "throw",
-    timestamps: { createdAt: "created_at", updatedAt: "updated_at" },
-  },
+  { collection: "roles", id: false, versionKey: false, strict: "throw", timestamps: { createdAt: "created_at", updatedAt: "updated_at" } },
 );
 RoleSchema.index({ id: 1 }, { unique: true, name: "roles_id_unique" });
 RoleSchema.index({ code: 1 }, { unique: true, name: "roles_code_unique" });

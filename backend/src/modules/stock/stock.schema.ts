@@ -68,24 +68,10 @@ export interface StockDocumentEvent {
   request_key: string;
 }
 const objectId = { type: Schema.Types.ObjectId, required: true };
-const unsigned = {
-  type: Schema.Types.Int32,
-  required: true,
-  min: 0,
-  max: 2147483647,
-};
-const signed = {
-  type: Schema.Types.Int32,
-  required: true,
-  min: -2147483647,
-  max: 2147483647,
-};
+const unsigned = { type: Schema.Types.Int32, required: true, min: 0, max: 2147483647 };
+const signed = { type: Schema.Types.Int32, required: true, min: -2147483647, max: 2147483647 };
 const money = { type: Schema.Types.Decimal128, required: true };
-const options = {
-  id: false as const,
-  versionKey: false as const,
-  strict: "throw" as const,
-};
+const options = { id: false as const, versionKey: false as const, strict: "throw" as const };
 const identity = {
   ...objectId,
   immutable: true,
@@ -100,11 +86,7 @@ export const StockDocumentSchema = new Schema<StockDocument>(
   {
     id: identity,
     code: { type: String, required: true, maxlength: 40 },
-    kind: {
-      type: String,
-      required: true,
-      enum: ["RECEIPT", "ISSUE", "ADJUSTMENT"],
-    },
+    kind: { type: String, required: true, enum: ["RECEIPT", "ISSUE", "ADJUSTMENT"] },
     status: { type: String, required: true, enum: ["DRAFT", "POSTED"] },
     reason: { type: String, required: true, minlength: 10, maxlength: 500 },
     source_reference: { type: String, maxlength: 100 },
@@ -119,14 +101,8 @@ export const StockDocumentSchema = new Schema<StockDocument>(
   },
   { ...options, collection: "stock_documents" },
 );
-StockDocumentSchema.index(
-  { code: 1 },
-  { unique: true, name: "stock_documents_code_unique" },
-);
-StockDocumentSchema.index(
-  { kind: 1, created_at: -1, _id: -1 },
-  { name: "stock_documents_kind_created_id" },
-);
+StockDocumentSchema.index({ code: 1 }, { unique: true, name: "stock_documents_code_unique" });
+StockDocumentSchema.index({ kind: 1, created_at: -1, _id: -1 }, { name: "stock_documents_kind_created_id" });
 export const StockDocumentItemSchema = new Schema<StockDocumentItem>(
   {
     id: identity,
@@ -146,24 +122,11 @@ export const StockDocumentItemSchema = new Schema<StockDocumentItem>(
 );
 // Receipt/issue lines do not have a count snapshot. An adjustment snapshot is all-or-nothing.
 StockDocumentItemSchema.pre("validate", function () {
-  const fields = [
-    this.counted_quantity,
-    this.base_on_hand,
-    this.base_inventory_version,
-    this.counted_at,
-  ];
+  const fields = [this.counted_quantity, this.base_on_hand, this.base_inventory_version, this.counted_at];
   if (
     fields.some((value) => value !== undefined) &&
-    (![
-      this.counted_quantity,
-      this.base_on_hand,
-      this.base_inventory_version,
-    ].every(
-      (value) =>
-        typeof value === "number" &&
-        Number.isInteger(value) &&
-        value >= 0 &&
-        value <= 2147483647,
+    (![this.counted_quantity, this.base_on_hand, this.base_inventory_version].every(
+      (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 2147483647,
     ) ||
       !(this.counted_at instanceof Date) ||
       !Number.isFinite(this.counted_at.getTime()) ||
@@ -172,10 +135,7 @@ StockDocumentItemSchema.pre("validate", function () {
     this.invalidate("counted_quantity", "Invalid adjustment count snapshot");
   }
 });
-StockDocumentItemSchema.index(
-  { document_id: 1, product_id: 1 },
-  { unique: true, name: "stock_items_document_product_unique" },
-);
+StockDocumentItemSchema.index({ document_id: 1, product_id: 1 }, { unique: true, name: "stock_items_document_product_unique" });
 export const StockMovementSchema = new Schema<StockMovement>(
   {
     product_id: objectId,
@@ -207,32 +167,15 @@ export const StockMovementSchema = new Schema<StockMovement>(
   },
   { ...options, collection: "stock_movements" },
 );
-StockMovementSchema.index(
-  { event_key: 1 },
-  { unique: true, name: "stock_movements_event_key_unique" },
-);
-StockMovementSchema.index(
-  { product_id: 1, sequence: 1 },
-  { unique: true, name: "stock_movements_product_sequence_unique" },
-);
-StockMovementSchema.index(
-  { product_id: 1, created_at: 1, sequence: 1 },
-  { name: "stock_movements_product_created_sequence" },
-);
-for (const field of ["document_item_id", "order_item_id", "return_item_id"])
-  StockMovementSchema.index(
-    { [field]: 1 },
-    { name: `stock_movements_${field}` },
-  );
+StockMovementSchema.index({ event_key: 1 }, { unique: true, name: "stock_movements_event_key_unique" });
+StockMovementSchema.index({ product_id: 1, sequence: 1 }, { unique: true, name: "stock_movements_product_sequence_unique" });
+StockMovementSchema.index({ product_id: 1, created_at: 1, sequence: 1 }, { name: "stock_movements_product_created_sequence" });
+for (const field of ["document_item_id", "order_item_id", "return_item_id"]) StockMovementSchema.index({ [field]: 1 }, { name: `stock_movements_${field}` });
 export const StockDocumentEventSchema = new Schema<StockDocumentEvent>(
   {
     document_id: objectId,
     actor_id: objectId,
-    action: {
-      type: String,
-      required: true,
-      enum: ["CREATED", "UPDATED", "POSTED"],
-    },
+    action: { type: String, required: true, enum: ["CREATED", "UPDATED", "POSTED"] },
     before: { type: Schema.Types.Mixed, default: null },
     after: { type: Schema.Types.Mixed, required: true },
     occurred_at: { type: Date, required: true },
@@ -240,17 +183,10 @@ export const StockDocumentEventSchema = new Schema<StockDocumentEvent>(
   },
   { ...options, collection: "stock_document_events", minimize: false },
 );
-StockDocumentEventSchema.index(
-  { request_key: 1 },
-  { unique: true, name: "stock_events_request_key_unique" },
-);
+StockDocumentEventSchema.index({ request_key: 1 }, { unique: true, name: "stock_events_request_key_unique" });
 StockDocumentEventSchema.index(
   { document_id: 1, action: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { action: "POSTED" },
-    name: "stock_events_posted_unique",
-  },
+  { unique: true, partialFilterExpression: { action: "POSTED" }, name: "stock_events_posted_unique" },
 );
 export const STOCK_MODELS = [
   { name: "StockDocument", schema: StockDocumentSchema },

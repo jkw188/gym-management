@@ -43,16 +43,10 @@ const ASOF = "2035-11-14T03:00:00.000Z";
 const PICKUP = "Quầy lễ tân tầng 1";
 const ACCOUNT_NUMBER = "9990001112";
 const REASON = "Tôi đổi ý, không cần mua nữa";
-const UUID_V4 =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-const apiError = (code: string, message: string, status: number) =>
-  json({ error: { code, message }, requestId: "req-1" }, status);
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const apiError = (code: string, message: string, status: number) => json({ error: { code, message }, requestId: "req-1" }, status);
 const failNetwork = () => Promise.reject(new TypeError("Failed to fetch"));
 
 // Dữ liệu theo bảng tên field spec 1.0.1.
@@ -97,16 +91,7 @@ const detailOf = (overrides: Record<string, unknown> = {}) => ({
   recipientName: "Người nhận A",
   recipientPhone: "+84901234567",
   pickupLocation: PICKUP,
-  items: [
-    {
-      id: "6a0000000000000000000001",
-      sku: "WATER_01",
-      name: "Nước suối",
-      unitPrice: "25000",
-      quantity: 2,
-      lineTotal: "50000",
-    },
-  ],
+  items: [{ id: "6a0000000000000000000001", sku: "WATER_01", name: "Nước suối", unitPrice: "25000", quantity: 2, lineTotal: "50000" }],
   total: "50000",
   transactionStatus: "PENDING",
   refundState: "NONE",
@@ -120,16 +105,9 @@ const instructionsOf = (overrides: Record<string, unknown> = {}) => ({
   amountDue: "50000",
   preferredPaymentMethod: "TRANSFER",
   pickupLocation: PICKUP,
-  cashInstructions:
-    "Thanh toán tiền mặt tại quầy nhận hàng trước hạn giữ hàng.",
+  cashInstructions: "Thanh toán tiền mặt tại quầy nhận hàng trước hạn giữ hàng.",
   transferOptions: [
-    {
-      receivingAccountCode: "GYM_MAIN",
-      bankName: "TEST ONLY Bank",
-      accountNumber: ACCOUNT_NUMBER,
-      accountName: "TEST ONLY GYM",
-      transferContent: TX_CODE,
-    },
+    { receivingAccountCode: "GYM_MAIN", bankName: "TEST ONLY Bank", accountNumber: ACCOUNT_NUMBER, accountName: "TEST ONLY GYM", transferContent: TX_CODE },
   ],
   ...overrides,
 });
@@ -159,30 +137,13 @@ const cancelledDetail = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   });
 
-type Call = {
-  path: string;
-  method: string;
-  query: URLSearchParams;
-  body?: Record<string, unknown>;
-  headers: Headers;
-};
+type Call = { path: string; method: string; query: URLSearchParams; body?: Record<string, unknown>; headers: Headers };
 type Reply = unknown | Response | (() => Response | Promise<Response>);
-const userOf = (id: string, fullName: string, roleCode = "MEMBER") => ({
-  id,
-  fullName,
-  phone: "0901234567",
-  roleCode,
-});
+const userOf = (id: string, fullName: string, roleCode = "MEMBER") => ({ id, fullName, phone: "0901234567", roleCode });
 
 // Máy chủ giả: Member A đăng nhập sẵn. Mỗi loại request trả lần lượt theo danh sách (hết thì giữ phần tử cuối).
 function fakeServer(
-  options: {
-    lists?: Reply[];
-    details?: Reply[];
-    instructions?: Reply[];
-    cancels?: Reply[];
-    role?: "MEMBER" | "STAFF" | "TRAINER" | "ADMIN";
-  } = {},
+  options: { lists?: Reply[]; details?: Reply[]; instructions?: Reply[]; cancels?: Reply[]; role?: "MEMBER" | "STAFF" | "TRAINER" | "ADMIN" } = {},
 ) {
   const calls: Call[] = [];
   const counters = { list: 0, detail: 0, instructions: 0, cancel: 0 };
@@ -190,8 +151,7 @@ function fakeServer(
     const next = list[Math.min(counters[key], list.length - 1)];
     counters[key] += 1;
     if (next instanceof Response) return next.clone();
-    if (typeof next === "function")
-      return (next as () => Response | Promise<Response>)();
+    if (typeof next === "function") return (next as () => Response | Promise<Response>)();
     return json(next);
   };
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
@@ -205,46 +165,24 @@ function fakeServer(
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     };
     calls.push(call);
-    const user = userOf(
-      "650000000000000000000001",
-      "Hội viên A",
-      options.role ?? "MEMBER",
-    );
-    if (call.path === "/auth/refresh")
-      return json({
-        accessToken: "token-a",
-        tokenType: "Bearer",
-        expiresIn: 900,
-        user,
-      });
+    const user = userOf("650000000000000000000001", "Hội viên A", options.role ?? "MEMBER");
+    if (call.path === "/auth/refresh") return json({ accessToken: "token-a", tokenType: "Bearer", expiresIn: 900, user });
     if (call.path === "/auth/me") return json(user);
-    if (call.path === "/me/orders" && method === "GET")
-      return pick(options.lists ?? [listOf([itemOf()])], "list");
-    if (call.path === `/me/orders/${ORDER_ID}` && method === "GET")
-      return pick(options.details ?? [detailOf()], "detail");
-    if (
-      call.path === `/me/orders/${ORDER_ID}/payment-instructions` &&
-      method === "GET"
-    )
+    if (call.path === "/me/orders" && method === "GET") return pick(options.lists ?? [listOf([itemOf()])], "list");
+    if (call.path === `/me/orders/${ORDER_ID}` && method === "GET") return pick(options.details ?? [detailOf()], "detail");
+    if (call.path === `/me/orders/${ORDER_ID}/payment-instructions` && method === "GET")
       return pick(options.instructions ?? [instructionsOf()], "instructions");
-    if (call.path === `/me/orders/${ORDER_ID}/cancel` && method === "POST")
-      return pick(options.cancels ?? [cancelResultOf()], "cancel");
+    if (call.path === `/me/orders/${ORDER_ID}/cancel` && method === "POST") return pick(options.cancels ?? [cancelResultOf()], "cancel");
     return json({ items: [], page: 1, limit: 20, total: 0, totalPages: 0 });
   });
   return { fetcher, calls };
 }
 type Server = ReturnType<typeof fakeServer>;
 
-const lists = (server: Server) =>
-  server.calls.filter((c) => c.path === "/me/orders" && c.method === "GET");
-const details = (server: Server) =>
-  server.calls.filter(
-    (c) => c.path === `/me/orders/${ORDER_ID}` && c.method === "GET",
-  );
-const instructionCalls = (server: Server) =>
-  server.calls.filter((c) => c.path.endsWith("/payment-instructions"));
-const cancels = (server: Server) =>
-  server.calls.filter((c) => c.path.endsWith("/cancel") && c.method === "POST");
+const lists = (server: Server) => server.calls.filter((c) => c.path === "/me/orders" && c.method === "GET");
+const details = (server: Server) => server.calls.filter((c) => c.path === `/me/orders/${ORDER_ID}` && c.method === "GET");
+const instructionCalls = (server: Server) => server.calls.filter((c) => c.path.endsWith("/payment-instructions"));
+const cancels = (server: Server) => server.calls.filter((c) => c.path.endsWith("/cancel") && c.method === "POST");
 
 async function renderApp(fetcher: typeof fetch, path = "/member/orders") {
   vi.resetModules();
@@ -255,32 +193,21 @@ async function renderApp(fetcher: typeof fetch, path = "/member/orders") {
   render(<App />);
 }
 const text = () => document.body.textContent ?? "";
-const noPaidClaimButton = () =>
-  expect(
-    screen.queryByRole("button", { name: /tôi đã|đã trả|đã chuyển/i }),
-  ).toBeNull();
+const noPaidClaimButton = () => expect(screen.queryByRole("button", { name: /tôi đã|đã trả|đã chuyển/i })).toBeNull();
 async function openDetail(server: Server) {
   await renderApp(server.fetcher);
-  await userEvent.click(
-    await screen.findByRole("button", { name: `Xem ${CODE}` }),
-  );
+  await userEvent.click(await screen.findByRole("button", { name: `Xem ${CODE}` }));
   await waitFor(() => expect(details(server).length).toBeGreaterThan(0));
 }
 // Form hủy của Member nằm trong cửa sổ nổi: bấm nút "Hủy đơn" để mở (cửa sổ đang mở rồi thì thôi).
 async function openCancel() {
-  if (!screen.queryByLabelText("Lý do hủy"))
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Hủy đơn" }),
-    );
+  if (!screen.queryByLabelText("Lý do hủy")) await userEvent.click(await screen.findByRole("button", { name: "Hủy đơn" }));
 }
 async function fillCancel(reason = `  ${REASON}  `) {
   await openCancel();
   await userEvent.type(await screen.findByLabelText("Lý do hủy"), reason);
 }
-const confirmCancel = () =>
-  screen.findByRole("button", {
-    name: "Xác nhận hủy đơn",
-  }) as Promise<HTMLButtonElement>;
+const confirmCancel = () => screen.findByRole("button", { name: "Xác nhận hủy đơn" }) as Promise<HTMLButtonElement>;
 
 afterEach(() => {
   cleanup();
@@ -305,20 +232,13 @@ describe("US-42 bước 3: trang /member/orders – danh sách và bộ lọc", 
     expect(await screen.findByText(/Đang tải/)).toBeTruthy();
     expect(screen.queryByText("Chưa có đơn hàng")).toBeNull();
     release(json(listOf([itemOf()])));
-    expect(
-      await screen.findByRole("button", { name: `Xem ${CODE}` }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("button", { name: `Xem ${CODE}` })).toBeTruthy();
   });
 
   it('US-42-TC12: không có đơn → "Chưa có đơn hàng", không có nút xem', async () => {
     const server = fakeServer({ lists: [listOf([])] });
     await renderApp(server.fetcher);
-    expect(
-      await screen.findByRole("heading", {
-        level: 2,
-        name: "Lịch sử đơn hàng",
-      }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Lịch sử đơn hàng" })).toBeTruthy();
     expect(await screen.findByText("Chưa có đơn hàng")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Xem ORD-/ })).toBeNull();
   });
@@ -336,44 +256,25 @@ describe("US-42 bước 3: trang /member/orders – danh sách và bộ lọc", 
       const server = fakeServer({ role });
       await renderApp(server.fetcher);
       expect(await screen.findByText("Không có quyền truy cập")).toBeTruthy();
-      expect(server.calls.some((c) => c.path.startsWith("/me/orders"))).toBe(
-        false,
-      );
+      expect(server.calls.some((c) => c.path.startsWith("/me/orders"))).toBe(false);
     },
   );
 
   it.each([
     ["lỗi mạng", failNetwork],
     ["503", () => apiError("SERVICE_UNAVAILABLE", "Hệ thống bận", 503)],
-  ])(
-    'US-42-TC12: GET danh sách bị %s → role="alert" + "Thử lại", không hiện đơn cũ; bấm thì tải lại được',
-    async (_label, error) => {
-      const server = fakeServer({ lists: [error, listOf([itemOf()])] });
-      await renderApp(server.fetcher);
-      expect(await screen.findByRole("alert")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: `Xem ${CODE}` })).toBeNull();
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Thử lại" }),
-      );
-      expect(
-        await screen.findByRole("button", { name: `Xem ${CODE}` }),
-      ).toBeTruthy();
-      expect(lists(server)).toHaveLength(2);
-    },
-  );
+  ])('US-42-TC12: GET danh sách bị %s → role="alert" + "Thử lại", không hiện đơn cũ; bấm thì tải lại được', async (_label, error) => {
+    const server = fakeServer({ lists: [error, listOf([itemOf()])] });
+    await renderApp(server.fetcher);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: `Xem ${CODE}` })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("button", { name: `Xem ${CODE}` })).toBeTruthy();
+    expect(lists(server)).toHaveLength(2);
+  });
 
   it('US-42-TC05: danh sách hiện riêng trạng thái đơn, tiền và hoàn – đơn hủy đã thu có khoản hoàn PENDING là "Chờ hoàn", không "Đã hoàn"/"Đã nhận hàng"', async () => {
-    const server = fakeServer({
-      lists: [
-        listOf([
-          itemOf({
-            status: "CANCELLED",
-            transactionStatus: "SETTLED",
-            refundState: "PENDING",
-          }),
-        ]),
-      ],
-    });
+    const server = fakeServer({ lists: [listOf([itemOf({ status: "CANCELLED", transactionStatus: "SETTLED", refundState: "PENDING" })])] });
     await renderApp(server.fetcher);
     await screen.findByRole("button", { name: `Xem ${CODE}` });
     // Chỉ xét chữ trong dòng đơn: ô lọc "Trạng thái đơn" có sẵn các lựa chọn như "Đã hủy"/"Đã nhận hàng",
@@ -393,25 +294,15 @@ describe("US-42 bước 3: trang /member/orders – danh sách và bộ lọc", 
     await screen.findByRole("button", { name: `Xem ${CODE}` });
     expect(lists(server)[0].query.has("q")).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
-    await userEvent.selectOptions(
-      screen.getByLabelText("Trạng thái đơn"),
-      "CANCELLED",
-    );
+    await userEvent.selectOptions(screen.getByLabelText("Trạng thái đơn"), "CANCELLED");
     await userEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
-    await userEvent.type(
-      screen.getByLabelText("Tìm mã đơn hoặc sản phẩm"),
-      "  abc01  ",
-    );
-    await waitFor(() =>
-      expect(lists(server).at(-1)?.query.get("q")).toBe("abc01"),
-    );
+    await userEvent.type(screen.getByLabelText("Tìm mã đơn hoặc sản phẩm"), "  abc01  ");
+    await waitFor(() => expect(lists(server).at(-1)?.query.get("q")).toBe("abc01"));
     const filtered = lists(server).at(-1)!;
     expect(filtered.query.get("status")).toBe("CANCELLED");
     expect(filtered.query.get("q")).toBe("abc01");
     await userEvent.clear(screen.getByLabelText("Tìm mã đơn hoặc sản phẩm"));
-    await waitFor(() =>
-      expect(lists(server).at(-1)?.query.has("q")).toBe(false),
-    );
+    await waitFor(() => expect(lists(server).at(-1)?.query.has("q")).toBe(false));
     expect(lists(server).at(-1)!.query.has("q")).toBe(false);
   });
 });
@@ -419,14 +310,7 @@ describe("US-42 bước 3: trang /member/orders – danh sách và bộ lọc", 
 describe("US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán", () => {
   it('US-42-TC05: chi tiết đơn CANCELLED + SETTLED + hoàn PENDING → "Đã hủy", "Đã thanh toán", "Chờ hoàn" 50.000 ₫; không form hủy, không gọi hướng dẫn thanh toán', async () => {
     const server = fakeServer({
-      details: [
-        cancelledDetail({
-          transactionStatus: "SETTLED",
-          refundState: "PENDING",
-          refundAmount: "50000",
-          invoiceId: "6b0000000000000000000001",
-        }),
-      ],
+      details: [cancelledDetail({ transactionStatus: "SETTLED", refundState: "PENDING", refundAmount: "50000", invoiceId: "6b0000000000000000000001" })],
     });
     await openDetail(server);
     await screen.findByText(/Chờ hoàn/);
@@ -440,20 +324,10 @@ describe("US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán", () 
 
   // US-68 bước 9: hướng dẫn thanh toán đơn WEBSITE có transactionId/transactionVersion/vnpayAvailable → nút VNPAY.
   it('US-68-TC05 (UI): đơn chờ thu, hướng dẫn có vnpayAvailable=true → có nút "Thanh toán qua VNPAY"', async () => {
-    const server = fakeServer({
-      instructions: [
-        instructionsOf({
-          transactionId: "690000000000000000000001",
-          transactionVersion: 0,
-          vnpayAvailable: true,
-        }),
-      ],
-    });
+    const server = fakeServer({ instructions: [instructionsOf({ transactionId: "690000000000000000000001", transactionVersion: 0, vnpayAvailable: true })] });
     await openDetail(server);
     await screen.findByText(new RegExp(TX_CODE));
-    expect(
-      await screen.findByRole("button", { name: "Thanh toán qua VNPAY" }),
-    ).toBeDefined();
+    expect(await screen.findByRole("button", { name: "Thanh toán qua VNPAY" })).toBeDefined();
   });
 
   it("Sửa lỗi chạy thử: đơn chọn tiền mặt → không có nút VNPAY dù VNPAY đã cấu hình", async () => {
@@ -474,20 +348,10 @@ describe("US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán", () 
   });
 
   it("US-68-TC05 (UI): đơn chờ thu, vnpayAvailable=false → không có nút VNPAY", async () => {
-    const server = fakeServer({
-      instructions: [
-        instructionsOf({
-          transactionId: "690000000000000000000001",
-          transactionVersion: 0,
-          vnpayAvailable: false,
-        }),
-      ],
-    });
+    const server = fakeServer({ instructions: [instructionsOf({ transactionId: "690000000000000000000001", transactionVersion: 0, vnpayAvailable: false })] });
     await openDetail(server);
     await screen.findByText(new RegExp(TX_CODE));
-    expect(
-      screen.queryByRole("button", { name: "Thanh toán qua VNPAY" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thanh toán qua VNPAY" })).toBeNull();
   });
 
   it('US-42-TC07: đơn chờ thu (paymentAllowed) → hiện mã giao dịch, số tiền, quầy, hướng dẫn tiền mặt và số tài khoản cấu hình; không có nút "Tôi đã chuyển khoản"', async () => {
@@ -505,9 +369,7 @@ describe("US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán", () 
   });
 
   it("US-42-TC07: thiếu cấu hình ngân hàng (không có transferOptions) → vẫn hiện hướng dẫn tiền mặt, không có số tài khoản", async () => {
-    const server = fakeServer({
-      instructions: [instructionsOf({ transferOptions: undefined })],
-    });
+    const server = fakeServer({ instructions: [instructionsOf({ transferOptions: undefined })] });
     await openDetail(server);
     await screen.findByText(/Thanh toán tiền mặt tại quầy/);
     expect(text()).not.toContain(ACCOUNT_NUMBER);
@@ -516,14 +378,7 @@ describe("US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán", () 
 
   it("US-42-TC07: đơn đã thanh toán (paymentAllowed=false) → không gọi hướng dẫn thanh toán, chỉ nhắc đến quầy nhận hàng", async () => {
     const server = fakeServer({
-      details: [
-        detailOf({
-          status: "CONFIRMED",
-          transactionStatus: "SETTLED",
-          paymentAllowed: false,
-          invoiceId: "6b0000000000000000000001",
-        }),
-      ],
+      details: [detailOf({ status: "CONFIRMED", transactionStatus: "SETTLED", paymentAllowed: false, invoiceId: "6b0000000000000000000001" })],
     });
     await openDetail(server);
     await screen.findByText(/Đã thanh toán/);
@@ -535,9 +390,7 @@ describe("US-42 bước 3: chi tiết đơn và hướng dẫn thanh toán", () 
   });
 
   it('US-42-TC08: đơn hết hạn (expired=true) mà worker chưa chạy → "Đã hết hạn giữ hàng", không gọi hướng dẫn thanh toán', async () => {
-    const server = fakeServer({
-      details: [detailOf({ expired: true, paymentAllowed: false })],
-    });
+    const server = fakeServer({ details: [detailOf({ expired: true, paymentAllowed: false })] });
     await openDetail(server);
     expect(await screen.findByText(/Đã hết hạn giữ hàng/)).toBeTruthy();
     expect(instructionCalls(server)).toEqual([]);
@@ -573,34 +426,17 @@ describe("US-42 bước 3: hủy đơn của mình", () => {
     expect(text()).not.toContain("Đã hủy đơn");
     finish(json(cancelResultOf()));
     expect(await screen.findByText(/Đã hủy đơn/)).toBeTruthy();
-    await waitFor(() =>
-      expect(details(server).length).toBeGreaterThanOrEqual(2),
-    );
+    await waitFor(() => expect(details(server).length).toBeGreaterThanOrEqual(2));
     expect(cancels(server)).toHaveLength(1);
   });
 
   it('US-42-TC09: đơn đã thu → form hủy nhắc rõ sẽ ghi khoản chờ hoàn, chưa phải tiền đã về; kết quả hiện "Chờ hoàn", không "Đã hoàn"', async () => {
     const server = fakeServer({
       details: [
-        detailOf({
-          status: "CONFIRMED",
-          transactionStatus: "SETTLED",
-          paymentAllowed: false,
-        }),
-        cancelledDetail({
-          transactionStatus: "SETTLED",
-          refundState: "PENDING",
-          refundAmount: "50000",
-        }),
+        detailOf({ status: "CONFIRMED", transactionStatus: "SETTLED", paymentAllowed: false }),
+        cancelledDetail({ transactionStatus: "SETTLED", refundState: "PENDING", refundAmount: "50000" }),
       ],
-      cancels: [
-        cancelResultOf({
-          transactionStatus: "SETTLED",
-          refundState: "PENDING",
-          refundAmount: "50000",
-          refundId: "6c0000000000000000000001",
-        }),
-      ],
+      cancels: [cancelResultOf({ transactionStatus: "SETTLED", refundState: "PENDING", refundAmount: "50000", refundId: "6c0000000000000000000001" })],
     });
     await openDetail(server);
     await openCancel();
@@ -627,19 +463,14 @@ describe("US-42 bước 3: hủy đơn của mình", () => {
       }),
     ],
     ["CANCELLED", cancelledDetail()],
-  ])(
-    "US-42-TC09: đơn %s (cancelAllowed=false) → không có form hủy",
-    async (_label, body) => {
-      const server = fakeServer({ details: [body] });
-      await openDetail(server);
-      await waitFor(() => expect(text()).toMatch(/Đã nhận hàng|Đã hủy/));
-      expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
-      expect(
-        screen.queryByRole("button", { name: "Xác nhận hủy đơn" }),
-      ).toBeNull();
-      expect(screen.queryByRole("button", { name: "Hủy đơn" })).toBeNull();
-    },
-  );
+  ])("US-42-TC09: đơn %s (cancelAllowed=false) → không có form hủy", async (_label, body) => {
+    const server = fakeServer({ details: [body] });
+    await openDetail(server);
+    await waitFor(() => expect(text()).toMatch(/Đã nhận hàng|Đã hủy/));
+    expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận hủy đơn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hủy đơn" })).toBeNull();
+  });
 
   // Cửa sổ hủy của Member: form ẩn tới khi bấm "Hủy đơn"; nút ✕ và phím Esc đóng mà không gửi gì.
   it('US-42-TC09: form hủy chỉ hiện sau khi bấm "Hủy đơn"; ✕ và Esc đóng cửa sổ, không gửi yêu cầu hủy', async () => {
@@ -649,11 +480,7 @@ describe("US-42 bước 3: hủy đơn của mình", () => {
     expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Hủy đơn" }));
-    await userEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
-        name: "Đóng",
-      }),
-    );
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Đóng" }));
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Hủy đơn" }));
@@ -691,22 +518,12 @@ describe("US-42 bước 3: hủy đơn của mình", () => {
     const server = fakeServer({
       details: [
         detailOf(),
-        detailOf({
-          status: "CONFIRMED",
-          version: 3,
-          transactionStatus: "SETTLED",
-          paymentAllowed: false,
-        }),
+        detailOf({ status: "CONFIRMED", version: 3, transactionStatus: "SETTLED", paymentAllowed: false }),
         cancelledDetail({ version: 4 }),
       ],
       cancels: [
         apiError("VERSION_CONFLICT", "Đơn đã thay đổi", 409),
-        cancelResultOf({
-          version: 4,
-          transactionStatus: "SETTLED",
-          refundState: "PENDING",
-          refundAmount: "50000",
-        }),
+        cancelResultOf({ version: 4, transactionStatus: "SETTLED", refundState: "PENDING", refundAmount: "50000" }),
       ],
     });
     await openDetail(server);
@@ -718,53 +535,36 @@ describe("US-42 bước 3: hủy đơn của mình", () => {
     expect(cancels(server)).toHaveLength(1);
     expect(text()).not.toContain("Đã hủy đơn");
     await screen.findByText(/Đã thanh toán/);
-    const reason = (await screen.findByLabelText(
-      "Lý do hủy",
-    )) as HTMLTextAreaElement;
+    const reason = (await screen.findByLabelText("Lý do hủy")) as HTMLTextAreaElement;
     if (!reason.value) await fillCancel();
     await userEvent.click(await confirmCancel());
     await waitFor(() => expect(cancels(server)).toHaveLength(2));
     const [first, second] = cancels(server);
     expect(second.body).toMatchObject({ version: 3, reason: REASON });
-    expect(second.headers.get("Idempotency-Key")).not.toBe(
-      first.headers.get("Idempotency-Key"),
-    );
+    expect(second.headers.get("Idempotency-Key")).not.toBe(first.headers.get("Idempotency-Key"));
   });
 
   it('US-42-TC11: mất mạng khi gửi hủy → role="alert", không báo "Đã hủy đơn"; bấm gửi lại dùng CÙNG key và cùng body', async () => {
-    const server = fakeServer({
-      details: [detailOf(), cancelledDetail()],
-      cancels: [failNetwork, cancelResultOf()],
-    });
+    const server = fakeServer({ details: [detailOf(), cancelledDetail()], cancels: [failNetwork, cancelResultOf()] });
     await openDetail(server);
     await fillCancel();
     await userEvent.click(await confirmCancel());
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(text()).not.toContain("Đã hủy đơn");
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Gửi lại/ }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: /Gửi lại/ }));
     expect(await screen.findByText(/Đã hủy đơn/)).toBeTruthy();
     const [first, second] = cancels(server);
-    expect(second.headers.get("Idempotency-Key")).toBe(
-      first.headers.get("Idempotency-Key"),
-    );
+    expect(second.headers.get("Idempotency-Key")).toBe(first.headers.get("Idempotency-Key"));
     expect(second.body).toEqual(first.body);
   });
 
   it("US-42-TC11: phiên bị thu hồi (401) khi gửi hủy → không báo thành công, có thông báo lỗi", async () => {
-    const server = fakeServer({
-      cancels: [
-        apiError("UNAUTHORIZED", "Phiên đăng nhập đã hết hiệu lực", 401),
-      ],
-    });
+    const server = fakeServer({ cancels: [apiError("UNAUTHORIZED", "Phiên đăng nhập đã hết hiệu lực", 401)] });
     await openDetail(server);
     await fillCancel();
     await userEvent.click(await confirmCancel());
     await waitFor(() => expect(cancels(server).length).toBeGreaterThan(0));
-    await waitFor(() =>
-      expect(text()).toMatch(/Phiên đăng nhập|đăng nhập lại|Cần xác thực/i),
-    );
+    await waitFor(() => expect(text()).toMatch(/Phiên đăng nhập|đăng nhập lại|Cần xác thực/i));
     expect(text()).not.toContain("Đã hủy đơn");
   });
 });
@@ -783,82 +583,43 @@ describe("US-42 bước 3: đổi tài khoản", () => {
         userB = userOf("650000000000000000000002", "Hội viên B");
       if (path === "/auth/refresh") {
         return loggedIn
-          ? json({
-              accessToken: `token-${loggedIn}`,
-              tokenType: "Bearer",
-              expiresIn: 900,
-              user: loggedIn === "a" ? userA : userB,
-            })
+          ? json({ accessToken: `token-${loggedIn}`, tokenType: "Bearer", expiresIn: 900, user: loggedIn === "a" ? userA : userB })
           : apiError("UNAUTHORIZED", "Cần xác thực", 401);
       }
-      if (path === "/auth/me")
-        return loggedIn
-          ? json(loggedIn === "a" ? userA : userB)
-          : apiError("UNAUTHORIZED", "Cần xác thực", 401);
+      if (path === "/auth/me") return loggedIn ? json(loggedIn === "a" ? userA : userB) : apiError("UNAUTHORIZED", "Cần xác thực", 401);
       if (path === "/auth/logout") {
         loggedIn = null;
         return new Response(null, { status: 204 });
       }
       if (path === "/auth/login") {
         loggedIn = "b";
-        return json({
-          accessToken: "token-b",
-          tokenType: "Bearer",
-          expiresIn: 900,
-          user: userB,
-        });
+        return json({ accessToken: "token-b", tokenType: "Bearer", expiresIn: 900, user: userB });
       }
       if (path === "/me/orders") {
-        if (auth === "Bearer token-a")
-          return json(listOf([itemOf({ id: A_ID, code: `ORD-${A_ID}` })]));
-        if (auth === "Bearer token-b")
-          return json(listOf([itemOf({ id: B_ID, code: `ORD-${B_ID}` })]));
+        if (auth === "Bearer token-a") return json(listOf([itemOf({ id: A_ID, code: `ORD-${A_ID}` })]));
+        if (auth === "Bearer token-b") return json(listOf([itemOf({ id: B_ID, code: `ORD-${B_ID}` })]));
         return apiError("UNAUTHORIZED", "Cần xác thực", 401);
       }
       return json({ items: [], page: 1, limit: 20, total: 0, totalPages: 0 });
     });
     await renderApp(fetcher);
-    expect(
-      await screen.findByRole("button", { name: `Xem ORD-${A_ID}` }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("button", { name: `Xem ORD-${A_ID}` })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Tài khoản" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Đăng xuất" }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: "Đăng xuất" }));
     await waitFor(() => expect(screen.queryByText(`ORD-${A_ID}`)).toBeNull());
     // Đăng xuất xong: storage trình duyệt không còn dữ liệu đơn của A.
-    const stored =
-      JSON.stringify({ ...sessionStorage }) +
-      JSON.stringify({ ...localStorage });
+    const stored = JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage });
     expect(stored).not.toContain(A_ID);
 
-    window.history.pushState(
-      {},
-      "",
-      `/login?returnTo=${encodeURIComponent("/member/orders")}`,
-    );
+    window.history.pushState({}, "", `/login?returnTo=${encodeURIComponent("/member/orders")}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
-    await userEvent.type(
-      await screen.findByLabelText("Số điện thoại"),
-      "0907654321",
-    );
-    await userEvent.type(
-      screen.getByLabelText("Mật khẩu"),
-      "Mật khẩu của B 123",
-    );
+    await userEvent.type(await screen.findByLabelText("Số điện thoại"), "0907654321");
+    await userEvent.type(screen.getByLabelText("Mật khẩu"), "Mật khẩu của B 123");
     await userEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
 
-    expect(
-      await screen.findByRole("button", { name: `Xem ORD-${B_ID}` }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("button", { name: `Xem ORD-${B_ID}` })).toBeTruthy();
     expect(screen.queryByText(`ORD-${A_ID}`)).toBeNull();
-    const afterLogin = calls.slice(
-      calls.findIndex((c) => c.path === "/auth/login"),
-    );
-    expect(
-      afterLogin
-        .filter((c) => c.path.startsWith("/me/orders"))
-        .every((c) => c.auth === "Bearer token-b"),
-    ).toBe(true);
+    const afterLogin = calls.slice(calls.findIndex((c) => c.path === "/auth/login"));
+    expect(afterLogin.filter((c) => c.path.startsWith("/me/orders")).every((c) => c.auth === "Bearer token-b")).toBe(true);
   });
 });

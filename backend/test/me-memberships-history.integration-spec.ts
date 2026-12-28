@@ -33,10 +33,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -53,29 +50,20 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
@@ -103,11 +91,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
       fullName: `US17 Member ${seq}`,
       passwordHash: await app.get(PasswordService).hash(password),
     });
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     const memberId = new ObjectId();
     const staffId = new ObjectId();
     await db()
@@ -124,19 +108,11 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
         created_by: staffId,
         updated_by: staffId,
       });
-    return {
-      accessToken: response.body.accessToken as string,
-      memberId,
-      accountId: account.id,
-      phone,
-    };
+    return { accessToken: response.body.accessToken as string, memberId, accountId: account.id, phone };
   }
 
   // Một lần mua gói đã thu tiền (thay cho US-14/22). Trả các id và dữ liệu nội bộ để kiểm không bị lộ.
-  async function insertPurchase(
-    memberId: ObjectId,
-    options: { createdAt?: Date; buyer?: string } = {},
-  ) {
+  async function insertPurchase(memberId: ObjectId, options: { createdAt?: Date; buyer?: string } = {}) {
     seq += 1;
     const planId = new ObjectId();
     const transactionId = new ObjectId();
@@ -146,11 +122,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
     const invoiceId = new ObjectId();
     const staffId = new ObjectId();
     const createdAt = options.createdAt ?? new Date();
-    const internal = {
-      reference: `VCB-NOI-BO-${seq}-998877`,
-      requestKey: `khoa-noi-bo-${seq}-${transactionId.toHexString()}`,
-      staffId,
-    };
+    const internal = { reference: `VCB-NOI-BO-${seq}-998877`, requestKey: `khoa-noi-bo-${seq}-${transactionId.toHexString()}`, staffId };
     await db()
       .collection("plans")
       .insertOne({
@@ -199,13 +171,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
         policy_snapshot: "Giá niêm yết",
         created_at: createdAt,
       });
-    await db().collection("memberships").insertOne({
-      _id: membershipId,
-      id: membershipId,
-      service_sale_id: saleId,
-      status: "ACTIVE",
-      sessions_used: 0,
-    });
+    await db().collection("memberships").insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 0 });
     await db()
       .collection("payments")
       .insertOne({
@@ -230,22 +196,13 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
         invoice_no: `HD-US17H-${seq}`,
         issued_at: new Date("2026-11-01T03:16:00.000Z"),
         total_amount: money(1500000),
-        buyer_snapshot:
-          options.buyer ?? `Nguyễn Văn Lúc Mua ${seq} - 0901234567`,
+        buyer_snapshot: options.buyer ?? `Nguyễn Văn Lúc Mua ${seq} - 0901234567`,
       });
     return { transactionId, saleId, membershipId, invoiceId, internal };
   }
 
-  function get(
-    user: Auth,
-    path: string,
-    query: Record<string, string | number> = {},
-  ) {
-    return http()
-      .get(path)
-      .query(query)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${user.accessToken}`);
+  function get(user: Auth, path: string, query: Record<string, string | number> = {}) {
+    return http().get(path).query(query).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`);
   }
 
   // Tìm mọi key (ở mọi tầng lồng nhau) của body JSON.
@@ -280,10 +237,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
   async function wholeDatabase() {
     const result: Record<string, unknown[]> = {};
     for (const collection of await db().collections()) {
-      result[collection.collectionName] = await collection
-        .find({})
-        .sort({ _id: 1 })
-        .toArray();
+      result[collection.collectionName] = await collection.find({}).sort({ _id: 1 }).toArray();
     }
     return result;
   }
@@ -297,27 +251,16 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
 
     it("US-17-TC09: sửa hồ sơ sau khi mua → chứng từ vẫn hiện người mua theo snapshot lúc lập", async () => {
       const me = await linkedMember();
-      const bought = await insertPurchase(me.memberId, {
-        buyer: "Nguyễn Văn Lúc Mua - 0901234567",
-      });
+      const bought = await insertPurchase(me.memberId, { buyer: "Nguyễn Văn Lúc Mua - 0901234567" });
       // Hội viên đổi tên và số điện thoại sau khi mua (US-04/US-09).
       await db()
         .collection("members")
-        .updateOne(
-          { _id: me.memberId },
-          { $set: { full_name: "Tên Mới Sau Khi Sửa", phone: "0999888777" } },
-        );
+        .updateOne({ _id: me.memberId }, { $set: { full_name: "Tên Mới Sau Khi Sửa", phone: "0999888777" } });
       await db()
         .collection("accounts")
-        .updateOne(
-          { _id: me.accountId },
-          { $set: { full_name: "Tên Mới Sau Khi Sửa" } },
-        );
+        .updateOne({ _id: me.accountId }, { $set: { full_name: "Tên Mới Sau Khi Sửa" } });
 
-      const response = await get(
-        me,
-        `/api/me/invoices/${bought.invoiceId.toHexString()}`,
-      ).expect(200);
+      const response = await get(me, `/api/me/invoices/${bought.invoiceId.toHexString()}`).expect(200);
 
       const text = JSON.stringify(response.body);
       expect(text).toContain("Nguyễn Văn Lúc Mua - 0901234567");
@@ -330,10 +273,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
       const me = await linkedMember();
       const bought = await insertPurchase(me.memberId);
 
-      for (const path of [
-        `/api/me/invoices/${bought.invoiceId.toHexString()}`,
-        `/api/me/transactions/${bought.transactionId.toHexString()}`,
-      ]) {
+      for (const path of [`/api/me/invoices/${bought.invoiceId.toHexString()}`, `/api/me/transactions/${bought.transactionId.toHexString()}`]) {
         const response = await get(me, path).expect(200);
         const text = JSON.stringify(response.body);
         expect(text).not.toContain(bought.internal.reference);
@@ -350,10 +290,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
       const me = await linkedMember();
       const bought = await insertPurchase(me.memberId);
 
-      const response = await get(
-        me,
-        `/api/me/transactions/${bought.transactionId.toHexString()}`,
-      ).expect(200);
+      const response = await get(me, `/api/me/transactions/${bought.transactionId.toHexString()}`).expect(200);
 
       const text = JSON.stringify(response.body);
       expect(text).toContain("TRANSFER");
@@ -367,10 +304,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
       const bought = await insertPurchase(me.memberId);
 
       const list = await get(me, "/api/me/service-sales").expect(200);
-      const detail = await get(
-        me,
-        `/api/me/service-sales/${bought.saleId.toHexString()}`,
-      ).expect(200);
+      const detail = await get(me, `/api/me/service-sales/${bought.saleId.toHexString()}`).expect(200);
       const memberships = await get(me, "/api/me/memberships").expect(200);
       for (const body of [list.body, detail.body, memberships.body]) {
         const text = JSON.stringify(body);
@@ -388,29 +322,14 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
       const me = await linkedMember();
       const sameTime = new Date("2026-11-01T02:00:00.000Z");
       const saleIds: string[] = [];
-      for (let index = 0; index < 25; index += 1)
-        saleIds.push(
-          (
-            await insertPurchase(me.memberId, { createdAt: sameTime })
-          ).saleId.toHexString(),
-        );
+      for (let index = 0; index < 25; index += 1) saleIds.push((await insertPurchase(me.memberId, { createdAt: sameTime })).saleId.toHexString());
 
       const seen: string[] = [];
       for (const page of [1, 2, 3]) {
-        const response = await get(me, "/api/me/service-sales", {
-          page,
-          limit: 10,
-        }).expect(200);
-        expect(response.body).toMatchObject({
-          page,
-          limit: 10,
-          total: 25,
-          totalPages: 3,
-        });
+        const response = await get(me, "/api/me/service-sales", { page, limit: 10 }).expect(200);
+        expect(response.body).toMatchObject({ page, limit: 10, total: 25, totalPages: 3 });
         expect(response.body.items).toHaveLength(page === 3 ? 5 : 10);
-        seen.push(
-          ...response.body.items.map((item: { id: string }) => item.id),
-        );
+        seen.push(...response.body.items.map((item: { id: string }) => item.id));
       }
       expect(new Set(seen).size).toBe(25);
       expect([...seen].sort()).toEqual([...saleIds].sort());
@@ -419,38 +338,24 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
     it("US-17-TC10: gọi lại cùng trang hai lần → cùng thứ tự (ổn định khi trùng ngày tạo)", async () => {
       const me = await linkedMember();
       const sameTime = new Date("2026-11-01T02:00:00.000Z");
-      for (let index = 0; index < 12; index += 1)
-        await insertPurchase(me.memberId, { createdAt: sameTime });
+      for (let index = 0; index < 12; index += 1) await insertPurchase(me.memberId, { createdAt: sameTime });
 
       for (const path of ["/api/me/service-sales", "/api/me/memberships"]) {
         const first = await get(me, path, { page: 2, limit: 5 }).expect(200);
         const second = await get(me, path, { page: 2, limit: 5 }).expect(200);
-        expect(
-          second.body.items.map((item: { id: string }) => item.id),
-        ).toEqual(first.body.items.map((item: { id: string }) => item.id));
+        expect(second.body.items.map((item: { id: string }) => item.id)).toEqual(first.body.items.map((item: { id: string }) => item.id));
       }
     });
 
     it("US-17-TC10: danh sách kỳ gói phân trang không trùng, không sót", async () => {
       const me = await linkedMember();
       const ids: string[] = [];
-      for (let index = 0; index < 7; index += 1)
-        ids.push(
-          (await insertPurchase(me.memberId)).membershipId.toHexString(),
-        );
+      for (let index = 0; index < 7; index += 1) ids.push((await insertPurchase(me.memberId)).membershipId.toHexString());
 
-      const first = await get(me, "/api/me/memberships", {
-        page: 1,
-        limit: 4,
-      }).expect(200);
-      const second = await get(me, "/api/me/memberships", {
-        page: 2,
-        limit: 4,
-      }).expect(200);
+      const first = await get(me, "/api/me/memberships", { page: 1, limit: 4 }).expect(200);
+      const second = await get(me, "/api/me/memberships", { page: 2, limit: 4 }).expect(200);
       expect(first.body).toMatchObject({ total: 7, totalPages: 2 });
-      const seen = [...first.body.items, ...second.body.items].map(
-        (item: { id: string }) => item.id,
-      );
+      const seen = [...first.body.items, ...second.body.items].map((item: { id: string }) => item.id);
       expect([...seen].sort()).toEqual([...ids].sort());
     });
 
@@ -459,33 +364,16 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
 
       for (const path of ["/api/me/memberships", "/api/me/service-sales"]) {
         const response = await get(me, path).expect(200);
-        expect(response.body).toMatchObject({
-          memberLinked: true,
-          items: [],
-          page: 1,
-          limit: 20,
-          total: 0,
-          totalPages: 0,
-        });
+        expect(response.body).toMatchObject({ memberLinked: true, items: [], page: 1, limit: 20, total: 0, totalPages: 0 });
       }
     });
 
     it("US-17-TC10: trang vượt quá số trang → items rỗng nhưng total/totalPages vẫn đúng", async () => {
       const me = await linkedMember();
-      for (let index = 0; index < 3; index += 1)
-        await insertPurchase(me.memberId);
+      for (let index = 0; index < 3; index += 1) await insertPurchase(me.memberId);
 
-      const response = await get(me, "/api/me/service-sales", {
-        page: 5,
-        limit: 2,
-      }).expect(200);
-      expect(response.body).toMatchObject({
-        items: [],
-        page: 5,
-        limit: 2,
-        total: 3,
-        totalPages: 2,
-      });
+      const response = await get(me, "/api/me/service-sales", { page: 5, limit: 2 }).expect(200);
+      expect(response.body).toMatchObject({ items: [], page: 5, limit: 2, total: 3, totalPages: 2 });
     });
 
     it.each([
@@ -498,11 +386,7 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
       const me = await linkedMember();
 
       for (const path of ["/api/me/memberships", "/api/me/service-sales"]) {
-        const response = await get(
-          me,
-          path,
-          query as Record<string, string | number>,
-        );
+        const response = await get(me, path, query as Record<string, string | number>);
         expect(response.status).toBe(400);
         expect(typeof response.body.error?.code).toBe("string");
       }
@@ -512,14 +396,8 @@ describe("US-17 bước 3: lịch sử, chứng từ và phân trang API cá nh�
       const me = await linkedMember();
       await insertPurchase(me.memberId);
 
-      const response = await get(me, "/api/me/service-sales", {
-        limit: 100,
-      }).expect(200);
-      expect(response.body).toMatchObject({
-        limit: 100,
-        total: 1,
-        totalPages: 1,
-      });
+      const response = await get(me, "/api/me/service-sales", { limit: 100 }).expect(200);
+      expect(response.body).toMatchObject({ limit: 100, total: 1, totalPages: 1 });
     });
 
     // ---------- TC11 (phần server) ----------

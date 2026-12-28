@@ -28,22 +28,13 @@ export class PlansController {
   // Tạo gói mới.
   @Post()
   @ApiCreatedResponse({ type: PlanDto })
-  create(
-    @CurrentUser() user: AuthPrincipal,
-    @Body() input: CreatePlanDto,
-    @Query() _query: EmptyPlanQueryDto,
-  ) {
+  create(@CurrentUser() user: AuthPrincipal, @Body() input: CreatePlanDto, @Query() _query: EmptyPlanQueryDto) {
     return this.service.create(user.id, input);
   }
   // Sửa gói hoặc đổi trạng thái bán.
   @Patch(":id")
   @ApiOkResponse({ type: PlanUpdateResultDto })
-  update(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") id: string,
-    @Body() input: UpdatePlanDto,
-    @Query() _query: EmptyPlanQueryDto,
-  ) {
+  update(@CurrentUser() user: AuthPrincipal, @Param("id") id: string, @Body() input: UpdatePlanDto, @Query() _query: EmptyPlanQueryDto) {
     return this.service.update(user.id, id, input);
   }
 }
@@ -62,22 +53,13 @@ export class PlanPoliciesController {
   // Tạo chính sách: gói nào được nâng cấp lên gói nào.
   @Post()
   @ApiCreatedResponse({ type: PolicyDto })
-  create(
-    @CurrentUser() user: AuthPrincipal,
-    @Body() input: CreatePolicyDto,
-    @Query() _query: EmptyPlanQueryDto,
-  ) {
+  create(@CurrentUser() user: AuthPrincipal, @Body() input: CreatePolicyDto, @Query() _query: EmptyPlanQueryDto) {
     return this.service.createPolicy(user.id, input);
   }
   // Sửa hoặc ngừng áp dụng một chính sách.
   @Patch(":id")
   @ApiOkResponse({ type: PolicyUpdateResultDto })
-  update(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") id: string,
-    @Body() input: UpdatePolicyDto,
-    @Query() _query: EmptyPlanQueryDto,
-  ) {
+  update(@CurrentUser() user: AuthPrincipal, @Param("id") id: string, @Body() input: UpdatePolicyDto, @Query() _query: EmptyPlanQueryDto) {
     return this.service.updatePolicy(user.id, id, input);
   }
 }

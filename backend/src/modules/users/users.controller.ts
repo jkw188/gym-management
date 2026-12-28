@@ -31,11 +31,7 @@ export class UsersController {
   @Patch(":id/role")
   @FixedPermission("accounts.changeRole")
   @ApiOkResponse({ type: ChangeSecurityResponseDto })
-  changeRole(
-    @Param("id") id: string,
-    @Body() input: ChangeRoleDto,
-    @Req() req: Request & { user: AuthPrincipal; requestId: string },
-  ) {
+  changeRole(@Param("id") id: string, @Body() input: ChangeRoleDto, @Req() req: Request & { user: AuthPrincipal; requestId: string }) {
     return this.security.changeRole(req.user, id, input, req.requestId);
   }
 
@@ -43,11 +39,7 @@ export class UsersController {
   @Patch(":id/status")
   @FixedPermission("accounts.changeStatus")
   @ApiOkResponse({ type: ChangeSecurityResponseDto })
-  changeStatus(
-    @Param("id") id: string,
-    @Body() input: ChangeStatusDto,
-    @Req() req: Request & { user: AuthPrincipal; requestId: string },
-  ) {
+  changeStatus(@Param("id") id: string, @Body() input: ChangeStatusDto, @Req() req: Request & { user: AuthPrincipal; requestId: string }) {
     return this.security.changeStatus(req.user, id, input, req.requestId);
   }
 

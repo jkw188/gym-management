@@ -21,18 +21,14 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
   const [draft, setDraft] = useState({ status: "", categoryId: "" });
   const [page, setPage] = useState(1),
     [revision, setRevision] = useState(0);
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), {
-    rowHeight: product ? 72 : 42,
-  });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: product ? 72 : 42 });
   const [data, setData] = useState<RetailPage<Category | Product>>(),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
   const [categories, setCategories] = useState<RetailPage<Category>>(),
     [categoryPage, setCategoryPage] = useState(1),
     [categoryError, setCategoryError] = useState("");
-  const [form, setForm] = useState<{ initial?: Category | Product } | null>(
-      null,
-    ),
+  const [form, setForm] = useState<{ initial?: Category | Product } | null>(null),
     [notice, setNotice] = useState("");
   const [detailLoading, setDetailLoading] = useState(false);
   const opening = useRef(false),
@@ -49,27 +45,12 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
     setLoading(true);
     setError("");
     retailApi
-      .list(
-        kind,
-        {
-          page,
-          limit: limit ?? 20,
-          q: search,
-          status,
-          ...(product ? { categoryId } : {}),
-        },
-        controller.signal,
-      )
+      .list(kind, { page, limit: limit ?? 20, q: search, status, ...(product ? { categoryId } : {}) }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((failure) => {
-        if (!controller.signal.aborted)
-          setError(
-            failure instanceof Error
-              ? failure.message
-              : "Không tải được danh sách.",
-          );
+        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Không tải được danh sách.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -81,21 +62,12 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
     const controller = new AbortController();
     setCategoryError("");
     retailApi
-      .list<Category>(
-        "categories",
-        { page: categoryPage, limit: 100 },
-        controller.signal,
-      )
+      .list<Category>("categories", { page: categoryPage, limit: 100 }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setCategories(result);
       })
       .catch((failure) => {
-        if (!controller.signal.aborted)
-          setCategoryError(
-            failure instanceof Error
-              ? failure.message
-              : "Không tải được danh mục.",
-          );
+        if (!controller.signal.aborted) setCategoryError(failure instanceof Error ? failure.message : "Không tải được danh mục.");
       });
     return () => controller.abort();
   }, [product, categoryPage, revision]);
@@ -111,12 +83,7 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
       const initial = await retailApi.detail(kind, id, controller.signal);
       if (!controller.signal.aborted) setForm({ initial });
     } catch (failure) {
-      if (!controller.signal.aborted)
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "Không tải được chi tiết.",
-        );
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Không tải được chi tiết.");
     } finally {
       if (!controller.signal.aborted) {
         opening.current = false;
@@ -130,15 +97,7 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
       {notice && <p role="status">{notice}</p>}
       {form && (
         <WorkspaceDialog
-          title={
-            form.initial
-              ? product
-                ? "Chỉnh sửa sản phẩm"
-                : "Chỉnh sửa danh mục"
-              : product
-                ? "Tạo sản phẩm"
-                : "Tạo danh mục"
-          }
+          title={form.initial ? (product ? "Chỉnh sửa sản phẩm" : "Chỉnh sửa danh mục") : product ? "Tạo sản phẩm" : "Tạo danh mục"}
           onClose={() => setForm(null)}
         >
           <RetailForm
@@ -176,12 +135,7 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
           }
           actions={
             <>
-              <button
-                type="button"
-                className="secondary"
-                title="Tải lại danh sách"
-                onClick={() => setRevision((value) => value + 1)}
-              >
+              <button type="button" className="secondary" title="Tải lại danh sách" onClick={() => setRevision((value) => value + 1)}>
                 <Icon name="retry" label="Tải lại danh sách" />
               </button>
               <button
@@ -200,12 +154,7 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
         >
           <label>
             Lọc trạng thái
-            <select
-              value={draft.status}
-              onChange={(event) =>
-                setDraft({ ...draft, status: event.target.value })
-              }
-            >
+            <select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
               <option value="">Tất cả</option>
               <option value="ACTIVE">Đang bán</option>
               <option value="INACTIVE">Ngừng bán</option>
@@ -215,19 +164,11 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
             <>
               <label>
                 Lọc danh mục
-                <select
-                  value={draft.categoryId}
-                  onChange={(event) =>
-                    setDraft({ ...draft, categoryId: event.target.value })
-                  }
-                >
+                <select value={draft.categoryId} onChange={(event) => setDraft({ ...draft, categoryId: event.target.value })}>
                   <option value="">Tất cả danh mục</option>
-                  {draft.categoryId &&
-                    !categories?.items.some(
-                      (category) => category.id === draft.categoryId,
-                    ) && (
-                      <option value={draft.categoryId}>Danh mục đã chọn</option>
-                    )}
+                  {draft.categoryId && !categories?.items.some((category) => category.id === draft.categoryId) && (
+                    <option value={draft.categoryId}>Danh mục đã chọn</option>
+                  )}
                   {categories?.items.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.name}
@@ -237,28 +178,16 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                 </select>
               </label>
               {categoryError && <p role="alert">{categoryError}</p>}
-              <button
-                type="button"
-                disabled={categoryPage <= 1}
-                onClick={() => setCategoryPage((value) => value - 1)}
-              >
+              <button type="button" disabled={categoryPage <= 1} onClick={() => setCategoryPage((value) => value - 1)}>
                 Danh mục trước
               </button>
-              <button
-                type="button"
-                disabled={!categories || categoryPage >= categories.totalPages}
-                onClick={() => setCategoryPage((value) => value + 1)}
-              >
+              <button type="button" disabled={!categories || categoryPage >= categories.totalPages} onClick={() => setCategoryPage((value) => value + 1)}>
                 Danh mục sau
               </button>
             </>
           )}
         </FilterBar>
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || detailLoading || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || detailLoading || undefined}>
           {(loading || detailLoading) && (
             <p className="sr-only" role="status">
               Đang tải…
@@ -273,18 +202,8 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                     <p>Không có {product ? "sản phẩm" : "danh mục"} phù hợp.</p>
                   </PuzzlerEmpty>
                 )}
-                <table
-                  className={
-                    product ? "puzzler-table puzzler-rows-72" : "puzzler-table"
-                  }
-                >
-                  <PuzzlerColGroup
-                    widths={
-                      product
-                        ? ["20%", "9%", "22%", "12%", "17%", "12%", "8%"]
-                        : ["58%", "26%", "16%"]
-                    }
-                  />
+                <table className={product ? "puzzler-table puzzler-rows-72" : "puzzler-table"}>
+                  <PuzzlerColGroup widths={product ? ["20%", "9%", "22%", "12%", "17%", "12%", "8%"] : ["58%", "26%", "16%"]} />
                   <thead>
                     <tr>
                       <th>Tên</th>
@@ -302,63 +221,31 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                   </thead>
                   <tbody>
                     {data?.items
-                      .filter((row) =>
-                        product ? "sku" in row : !("sku" in row),
-                      )
+                      .filter((row) => (product ? "sku" in row : !("sku" in row)))
                       .map((row) => (
                         <tr key={row.id}>
                           <td>{row.name}</td>
                           {"sku" in row && (
                             <>
                               <td>
-                                <RetailImage
-                                  url={row.imageUrl}
-                                  name={row.name}
-                                />
+                                <RetailImage url={row.imageUrl} name={row.name} />
                               </td>
                               <td>
                                 {row.sku}
                                 <br />
                                 {row.categoryName}
-                                {row.categoryStatus === "ACTIVE"
-                                  ? ""
-                                  : " (Ngừng bán)"}
+                                {row.categoryStatus === "ACTIVE" ? "" : " (Ngừng bán)"}
                               </td>
+                              <td>{new Intl.NumberFormat("vi-VN").format(BigInt(row.price))} ₫</td>
                               <td>
-                                {new Intl.NumberFormat("vi-VN").format(
-                                  BigInt(row.price),
-                                )}{" "}
-                                ₫
-                              </td>
-                              <td>
-                                <StatusChip
-                                  tone={
-                                    row.effectiveActive
-                                      ? "good"
-                                      : row.status === "ACTIVE"
-                                        ? "warn"
-                                        : "neutral"
-                                  }
-                                >
-                                  {row.effectiveActive
-                                    ? "Đang bán"
-                                    : row.status === "ACTIVE"
-                                      ? "Ẩn do danh mục ngừng bán"
-                                      : "Ngừng bán"}
+                                <StatusChip tone={row.effectiveActive ? "good" : row.status === "ACTIVE" ? "warn" : "neutral"}>
+                                  {row.effectiveActive ? "Đang bán" : row.status === "ACTIVE" ? "Ẩn do danh mục ngừng bán" : "Ngừng bán"}
                                 </StatusChip>
                               </td>
                             </>
                           )}
                           <td>
-                            <StatusChip
-                              tone={
-                                row.status === "ACTIVE" ? "good" : "neutral"
-                              }
-                            >
-                              {row.status === "ACTIVE"
-                                ? "Đang bán"
-                                : "Ngừng bán"}
-                            </StatusChip>
+                            <StatusChip tone={row.status === "ACTIVE" ? "good" : "neutral"}>{row.status === "ACTIVE" ? "Đang bán" : "Ngừng bán"}</StatusChip>
                           </td>
                           <td>
                             <button
@@ -375,19 +262,8 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                       ))}
                     <PuzzlerBlanks
                       columns={product ? 7 : 3}
-                      count={
-                        (limit ?? 5) -
-                        (data?.items.filter((row) =>
-                          product ? "sku" in row : !("sku" in row),
-                        ).length ?? 0)
-                      }
-                      loading={
-                        loading &&
-                        (!data ||
-                          data.items.some((row) =>
-                            product ? !("sku" in row) : "sku" in row,
-                          ))
-                      }
+                      count={(limit ?? 5) - (data?.items.filter((row) => (product ? "sku" in row : !("sku" in row))).length ?? 0)}
+                      loading={loading && (!data || data.items.some((row) => (product ? !("sku" in row) : "sku" in row)))}
                     />
                   </tbody>
                 </table>

@@ -18,9 +18,7 @@ import { usersApi, type UserAccount, type UserRole, type UsersPage as PageData, 
 import { Icon } from '../../components/Icon';
 import { localPhone } from '../../utils/phone';
 
-type Editor =
-  | { mode: "create" }
-  | { mode: "edit"; id: string; account?: UserAccount; error?: string };
+type Editor = { mode: "create" } | { mode: "edit"; id: string; account?: UserAccount; error?: string };
 
 // Trang danh sách tài khoản, có tìm kiếm, lọc và các hộp thao tác.
 export function UsersPage() {
@@ -29,18 +27,11 @@ export function UsersPage() {
   // Mở trang bằng link có ?q=… thì tìm sẵn theo chữ đó. Khi gõ tìm thì KHÔNG ghi lên URL vì có thể là số điện thoại, email.
   const [searchParams] = useSearchParams();
   const linkSearch = (searchParams.get("q") ?? "").trim().slice(0, 120);
-  const [query, setQuery] = useState<UsersQuery>({
-    page: 1,
-    limit: 20,
-    ...(linkSearch && { q: linkSearch }),
+  const [query, setQuery] = useState<UsersQuery>({ page: 1, limit: 20, ...(linkSearch && { q: linkSearch }) });
+  const { listRef, limit, ready } = useViewportList(() => setQuery((current) => (current.page === 1 ? current : { ...current, page: 1 })), {
+    rowHeight: 42,
+    headerHeight: 39,
   });
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setQuery((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 42, headerHeight: 39 },
-  );
   const [q, setQ] = useState(linkSearch);
   const [roleCode, setRoleCode] = useState("");
   const [status, setStatus] = useState("");
@@ -60,11 +51,8 @@ export function UsersPage() {
   const detailRequest = useRef<AbortController | null>(null);
 
   const message = (failure: unknown) => {
-    const text =
-      failure instanceof Error ? failure.message : "Không thể tải dữ liệu.";
-    return failure instanceof ApiError && failure.requestId
-      ? `${text} Mã tra cứu: ${failure.requestId}`
-      : text;
+    const text = failure instanceof Error ? failure.message : "Không thể tải dữ liệu.";
+    return failure instanceof ApiError && failure.requestId ? `${text} Mã tra cứu: ${failure.requestId}` : text;
   };
 
   useEffect(() => {
@@ -74,10 +62,7 @@ export function UsersPage() {
     setError(undefined);
     setData(null);
     void usersApi
-      .list(
-        { ...query, limit: Math.min(query.limit, limit ?? query.limit) },
-        controller.signal,
-      )
+      .list({ ...query, limit: Math.min(query.limit, limit ?? query.limit) }, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setData(result);
       })
@@ -119,16 +104,11 @@ export function UsersPage() {
       const account = await usersApi.detail(id, controller.signal);
       if (!controller.signal.aborted) setEditor({ mode: "edit", id, account });
     } catch (failure) {
-      if (!controller.signal.aborted)
-        setEditor({ mode: "edit", id, error: message(failure) });
+      if (!controller.signal.aborted) setEditor({ mode: "edit", id, error: message(failure) });
     }
   }
 
-  function saved(
-    account: UserAccount,
-    created: boolean,
-    identityChanged: boolean,
-  ) {
+  function saved(account: UserAccount, created: boolean, identityChanged: boolean) {
     if (!created && account.id === user?.id) {
       if (identityChanged) {
         // Kèm lý do để trang đăng nhập vẫn hiện thông báo khi ProtectedRoute chuyển trang trước.
@@ -145,20 +125,13 @@ export function UsersPage() {
       });
     }
     setEditor(null);
-    setNotice(
-      `${created ? "Đã tạo" : "Đã lưu"} tài khoản ${account.fullName}.`,
-    );
+    setNotice(`${created ? "Đã tạo" : "Đã lưu"} tài khoản ${account.fullName}.`);
     setRevision((value) => value + 1);
   }
 
   function filter(event: FormEvent, fromDialog: boolean) {
     event.preventDefault();
-    setQuery((current) => ({
-      ...current,
-      page: 1,
-      q: q.trim(),
-      ...(fromDialog && { roleCode, status, limit: draftLimit }),
-    }));
+    setQuery((current) => ({ ...current, page: 1, q: q.trim(), ...(fromDialog && { roleCode, status, limit: draftLimit }) }));
   }
 
   return (
@@ -189,16 +162,7 @@ export function UsersPage() {
                 ? `Đã phân quyền ${result.user.roleName} cho tài khoản ${result.user.fullName}. Các phiên cũ đã mất hiệu lực.`
                 : "Vai trò đã đúng, không có thay đổi.",
             );
-            setData((current) =>
-              current
-                ? {
-                    ...current,
-                    items: current.items.map((item) =>
-                      item.id === result.user.id ? result.user : item,
-                    ),
-                  }
-                : null,
-            );
+            setData((current) => (current ? { ...current, items: current.items.map((item) => (item.id === result.user.id ? result.user : item)) } : null));
             setRevision((value) => value + 1);
           }}
         />
@@ -225,16 +189,7 @@ export function UsersPage() {
                 ? `Đã ${result.user.status === "LOCKED" ? "khóa" : "mở khóa"} tài khoản ${result.user.fullName}.`
                 : "Trạng thái tài khoản đã đúng, không có thay đổi.",
             );
-            setData((current) =>
-              current
-                ? {
-                    ...current,
-                    items: current.items.map((item) =>
-                      item.id === result.user.id ? result.user : item,
-                    ),
-                  }
-                : null,
-            );
+            setData((current) => (current ? { ...current, items: current.items.map((item) => (item.id === result.user.id ? result.user : item)) } : null));
             setRevision((value) => value + 1);
           }}
         />
@@ -252,39 +207,20 @@ export function UsersPage() {
       {rolesError && (
         <div role="alert" className="form-error">
           {rolesError}{" "}
-          <button
-            type="button"
-            onClick={() => setRolesRevision((value) => value + 1)}
-          >
+          <button type="button" onClick={() => setRolesRevision((value) => value + 1)}>
             <Icon name="retry" label="Tải lại vai trò" showLabel />
           </button>
         </div>
       )}
-      {!rolesLoading && !rolesError && !roles.length && (
-        <p role="alert">
-          Chưa có vai trò. Cần chạy seed trước khi tạo tài khoản.
-        </p>
-      )}
+      {!rolesLoading && !rolesError && !roles.length && <p role="alert">Chưa có vai trò. Cần chạy seed trước khi tạo tài khoản.</p>}
       {editor?.mode === "create" && (
-        <WorkspaceDialog
-          title="Tạo tài khoản mới"
-          onClose={() => setEditor(null)}
-        >
-          <UserForm
-            roles={roles}
-            onClose={() => setEditor(null)}
-            onSaved={saved}
-            onReload={() => {}}
-          />
+        <WorkspaceDialog title="Tạo tài khoản mới" onClose={() => setEditor(null)}>
+          <UserForm roles={roles} onClose={() => setEditor(null)} onSaved={saved} onReload={() => {}} />
         </WorkspaceDialog>
       )}
       {editor?.mode === "edit" && (
         <WorkspaceDialog
-          title={
-            editor.account
-              ? `Chỉnh sửa tài khoản · ${editor.account.fullName}`
-              : "Chỉnh sửa tài khoản"
-          }
+          title={editor.account ? `Chỉnh sửa tài khoản · ${editor.account.fullName}` : "Chỉnh sửa tài khoản"}
           onClose={() => {
             detailRequest.current?.abort();
             setEditor(null);
@@ -347,26 +283,13 @@ export function UsersPage() {
           }
           actions={
             <>
-              <button
-                type="button"
-                className="secondary"
-                title="Tải lại danh sách"
-                disabled={loading}
-                onClick={() => setRevision((value) => value + 1)}
-              >
+              <button type="button" className="secondary" title="Tải lại danh sách" disabled={loading} onClick={() => setRevision((value) => value + 1)}>
                 <Icon name="retry" label="Tải lại danh sách" />
               </button>
               <button
                 type="button"
                 className="gm-primary"
-                disabled={
-                  !!editor ||
-                  !!statusTarget ||
-                  !!roleTarget ||
-                  rolesLoading ||
-                  !!rolesError ||
-                  !roles.length
-                }
+                disabled={!!editor || !!statusTarget || !!roleTarget || rolesLoading || !!rolesError || !roles.length}
                 onClick={() => setEditor({ mode: "create" })}
               >
                 <Icon name="plus" />
@@ -377,11 +300,7 @@ export function UsersPage() {
         >
           <div>
             <label htmlFor="users-role">Lọc vai trò</label>
-            <select
-              id="users-role"
-              value={roleCode}
-              onChange={(event) => setRoleCode(event.target.value)}
-            >
+            <select id="users-role" value={roleCode} onChange={(event) => setRoleCode(event.target.value)}>
               <option value="">Tất cả vai trò</option>
               {(Object.keys(roleNames) as RoleCode[]).map((code) => (
                 <option key={code} value={code}>
@@ -392,11 +311,7 @@ export function UsersPage() {
           </div>
           <div>
             <label htmlFor="users-status">Lọc trạng thái</label>
-            <select
-              id="users-status"
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
+            <select id="users-status" value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">Tất cả trạng thái</option>
               <option value="ACTIVE">Hoạt động</option>
               <option value="LOCKED">Đã khóa</option>
@@ -404,11 +319,7 @@ export function UsersPage() {
           </div>
           <div>
             <label htmlFor="users-limit">Tối đa mỗi trang</label>
-            <select
-              id="users-limit"
-              value={draftLimit}
-              onChange={(event) => setDraftLimit(Number(event.target.value))}
-            >
+            <select id="users-limit" value={draftLimit} onChange={(event) => setDraftLimit(Number(event.target.value))}>
               {[20, 50, 100].map((pageSize) => (
                 <option key={pageSize} value={pageSize}>
                   {pageSize} / trang
@@ -417,11 +328,7 @@ export function UsersPage() {
             </select>
           </div>
         </FilterBar>
-        <div
-          className="gm-viewport-list"
-          ref={listRef}
-          aria-busy={loading || undefined}
-        >
+        <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
           {loading && (
             <p role="status" className="sr-only">
               Đang tải danh sách…
@@ -443,9 +350,7 @@ export function UsersPage() {
                 )}
                 <table className="puzzler-table">
                   <caption className="sr-only">Danh sách tài khoản</caption>
-                  <PuzzlerColGroup
-                    widths={["18%", "12%", "20%", "13%", "12%", "25%"]}
-                  />
+                  <PuzzlerColGroup widths={["18%", "12%", "20%", "13%", "12%", "25%"]} />
                   <thead>
                     <tr>
                       <th scope="col">Họ tên</th>
@@ -464,22 +369,14 @@ export function UsersPage() {
                         <td>{account.email || "—"}</td>
                         <td>{account.roleName}</td>
                         <td>
-                          <StatusChip
-                            tone={account.status === "ACTIVE" ? "good" : "bad"}
-                          >
-                            {account.status === "ACTIVE"
-                              ? "Hoạt động"
-                              : "Đã khóa"}
-                          </StatusChip>
+                          <StatusChip tone={account.status === "ACTIVE" ? "good" : "bad"}>{account.status === "ACTIVE" ? "Hoạt động" : "Đã khóa"}</StatusChip>
                         </td>
                         <td>
                           <div className="gm-row-actions">
                             <button
                               type="button"
                               className="gm-row-link"
-                              disabled={
-                                !!editor || !!statusTarget || !!roleTarget
-                              }
+                              disabled={!!editor || !!statusTarget || !!roleTarget}
                               aria-label={`Xem và sửa ${account.fullName}`}
                               onClick={() => void edit(account.id)}
                             >
@@ -488,21 +385,16 @@ export function UsersPage() {
                             <button
                               type="button"
                               className="gm-row-link"
-                              disabled={
-                                !!editor || !!statusTarget || !!roleTarget
-                              }
+                              disabled={!!editor || !!statusTarget || !!roleTarget}
                               aria-label={`${account.status === "ACTIVE" ? "Khóa" : "Mở khóa"} ${account.fullName}`}
                               onClick={() => setStatusTarget(account.id)}
                             >
-                              {account.status === "ACTIVE" ? "Khóa" : "Mở khóa"}{" "}
-                              <Icon name="next" />
+                              {account.status === "ACTIVE" ? "Khóa" : "Mở khóa"} <Icon name="next" />
                             </button>
                             <button
                               type="button"
                               className="gm-row-link"
-                              disabled={
-                                !!editor || !!statusTarget || !!roleTarget
-                              }
+                              disabled={!!editor || !!statusTarget || !!roleTarget}
                               aria-label={`Phân quyền ${account.fullName}`}
                               onClick={() => setRoleTarget(account.id)}
                             >
@@ -515,11 +407,8 @@ export function UsersPage() {
                     <PuzzlerBlanks
                       columns={6}
                       count={
-                        (limit !== undefined
-                          ? Math.min(query.limit, limit)
-                          : data && data.totalPages > 1
-                            ? Math.min(query.limit, data.limit)
-                            : 5) - (data?.items.length ?? 0)
+                        (limit !== undefined ? Math.min(query.limit, limit) : data && data.totalPages > 1 ? Math.min(query.limit, data.limit) : 5) -
+                        (data?.items.length ?? 0)
                       }
                       loading={loading && !data}
                     />

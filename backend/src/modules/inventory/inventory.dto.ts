@@ -15,9 +15,7 @@ export class InventoryQueryDto extends ProductOptionsQueryDto {
   stockState?: string;
 }
 // History deliberately excludes q/categoryId: unknown query fields are rejected by the global pipe.
-export class MovementQueryDto extends OmitType(StockPageQueryDto, [
-  "q",
-] as const) {
+export class MovementQueryDto extends OmitType(StockPageQueryDto, ["q"] as const) {
   @ApiPropertyOptional() @ValidateIf(optional) @IsString() fromDate?: string;
   @ApiPropertyOptional() @ValidateIf(optional) @IsString() toDate?: string;
   @ApiPropertyOptional({ maxLength: 60 })

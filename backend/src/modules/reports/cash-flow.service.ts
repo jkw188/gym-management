@@ -13,20 +13,11 @@ export class CashFlowService {
     private readonly clock: ServerClock,
   ) {}
   // Phần chung: kiểm tra kỳ, đọc dữ liệu, tính báo cáo rồi lấy phần cần dùng qua select.
-  private read<T>(
-    query: CashFlowQueryDto,
-    select: (result: ReturnType<typeof resolveCashFlow>) => T,
-  ) {
+  private read<T>(query: CashFlowQueryDto, select: (result: ReturnType<typeof resolveCashFlow>) => T) {
     return this.repository.snapshot(async (session) => {
       const observedAt = this.clock.now();
       cashRange(query, observedAt); // Reject invalid ranges before reading sources.
-      return select(
-        resolveCashFlow(
-          await this.repository.sources(session),
-          query,
-          observedAt,
-        ),
-      );
+      return select(resolveCashFlow(await this.repository.sources(session), query, observedAt));
     });
   }
   summary(query: CashFlowQueryDto) {
@@ -34,8 +25,7 @@ export class CashFlowService {
   }
   // Danh sách từng khoản theo bộ lọc và từ khóa, có chia trang.
   events(query: CashFlowEventsQueryDto) {
-    if (!Number.isSafeInteger(query.page * query.limit))
-      invalidField("page", "Trang vượt giới hạn cho phép");
+    if (!Number.isSafeInteger(query.page * query.limit)) invalidField("page", "Trang vượt giới hạn cho phép");
     return this.read(query, ({ summary, events }) => {
       const q = query.q?.toLocaleLowerCase("vi-VN");
       const rows = events.filter(
@@ -58,10 +48,7 @@ export class CashFlowService {
       return {
         ...summary,
         eventFilter: { eventType: query.eventType, q: query.q ?? "" },
-        items: rows.slice(
-          (query.page - 1) * query.limit,
-          query.page * query.limit,
-        ),
+        items: rows.slice((query.page - 1) * query.limit, query.page * query.limit),
         page: query.page,
         limit: query.limit,
         total: rows.length,
@@ -75,24 +62,13 @@ export class CashFlowService {
       const observedAt = this.clock.now();
       cashRange(query, observedAt);
       const sources = await this.repository.sources(session);
-      const source = (
-        eventType === "RECEIPT" ? sources.payments : sources.refunds
-      ).find((row) => String(row._id) === id.toLowerCase());
-      const at =
-        eventType === "RECEIPT" ? source?.paid_at : source?.refunded_at;
+      const source = (eventType === "RECEIPT" ? sources.payments : sources.refunds).find((row) => String(row._id) === id.toLowerCase());
+      const at = eventType === "RECEIPT" ? source?.paid_at : source?.refunded_at;
       const selected =
-        !query.fromDate &&
-        !query.toDate &&
-        at instanceof Date &&
-        Number.isFinite(at.getTime()) &&
-        at <= observedAt
+        !query.fromDate && !query.toDate && at instanceof Date && Number.isFinite(at.getTime()) && at <= observedAt
           ? { ...query, fromDate: vnDate(at), toDate: vnDate(at) }
           : query;
-      const { summary, events } = resolveCashFlow(
-        sources,
-        selected,
-        observedAt,
-      );
+      const { summary, events } = resolveCashFlow(sources, selected, observedAt);
       return { ...summary, event: requireCashEvent(events, eventType, id) };
     });
   }

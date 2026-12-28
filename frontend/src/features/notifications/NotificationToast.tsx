@@ -28,25 +28,15 @@ function saveShownAt(accountId: string, createdAt: string) {
 // US-48: các vai trò ngoài Member dùng toast và sync/ack, không truy cập inbox Member.
 export function NotificationToast() {
   const { user } = useAuth();
-  return user && user.roleCode !== "MEMBER" ? (
-    <AccountToast key={user.id} accountId={user.id} role={user.roleCode} />
-  ) : null;
+  return user && user.roleCode !== "MEMBER" ? <AccountToast key={user.id} accountId={user.id} role={user.roleCode} /> : null;
 }
 // Nghe thông báo mới của một tài khoản và hiện tin mới nhất trong ô nổi.
-function AccountToast({
-  accountId,
-  role,
-}: {
-  accountId: string;
-  role: string;
-}) {
+function AccountToast({ accountId, role }: { accountId: string; role: string }) {
   const [item, setItem] = useState<NotificationItem>();
   useEffect(() => {
     const seen = new Set(notificationFeed.getItems().map((row) => row.id));
     return notificationFeed.subscribe(() => {
-      const incoming = notificationFeed
-        .getItems()
-        .filter((row) => !seen.has(row.id));
+      const incoming = notificationFeed.getItems().filter((row) => !seen.has(row.id));
       for (const row of incoming) seen.add(row.id);
       const latest = incoming[incoming.length - 1];
       // createdAt là chuỗi ISO nên so sánh chuỗi là đúng thứ tự thời gian.
@@ -66,11 +56,7 @@ function AccountToast({
     <aside role="status" className="auth-card notification-toast">
       <div className="notification-toast-head">
         <strong>{item.title}</strong>
-        <button
-          type="button"
-          className="close-x"
-          onClick={() => setItem(undefined)}
-        >
+        <button type="button" className="close-x" onClick={() => setItem(undefined)}>
           <Icon name="close" label="Đóng thông báo" />
         </button>
       </div>

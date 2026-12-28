@@ -39,9 +39,7 @@ type Pt = Auth & { trainerId: ObjectId; accountId: string };
 type Member = Auth & { memberId: ObjectId; accountId: string };
 type ListBody = {
   profileLinked: boolean;
-  items: Array<
-    Record<string, unknown> & { id: string; rating: number; comment: string }
-  >;
+  items: Array<Record<string, unknown> & { id: string; rating: number; comment: string }>;
   total: number;
   summary: { reviewCount: number; averageRating: number | null };
 };
@@ -56,12 +54,7 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
       // enableTestCommands=1 để dùng failpoint failCommand giả lập lỗi DB (US-31-TC11).
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -80,18 +73,12 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
@@ -99,24 +86,17 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     // US-65 gửi review tăng schedule_guards 'global'.revision trong transaction (khóa chung S07-P01).
-    await connection
-      .db!.collection<{ _id: string; revision: Long }>("schedule_guards")
-      .insertOne({ _id: "global", revision: Long.ZERO });
+    await connection.db!.collection<{ _id: string; revision: Long }>("schedule_guards").insertOne({ _id: "global", revision: Long.ZERO });
   });
 
   afterEach(async () => {
     jest.restoreAllMocks();
-    await connection
-      .db!.admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await connection.db!.admin().command({ configureFailPoint: "failCommand", mode: "off" });
   });
 
   afterAll(async () => {
@@ -129,12 +109,10 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
   const http = () => request(app.getHttpServer());
 
   // ---------- Thời gian theo lịch Việt Nam ----------
-  const vnDate = (instant: Date) =>
-    new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+  const vnDate = (instant: Date) => new Date(instant.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
   const vnDay = (days: number) => vnDate(new Date(Date.now() + days * DAY));
   // Thời điểm giờ VN chính xác: "2026-11-10", "23:59:59.999".
-  const vnInstant = (day: string, time: string) =>
-    new Date(`${day}T${time}+07:00`);
+  const vnInstant = (day: string, time: string) => new Date(`${day}T${time}+07:00`);
 
   // ---------- Tài khoản ----------
   let phoneSeq = 0;
@@ -144,21 +122,12 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0916000${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: String(created.id), phone };
   }
 
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -179,11 +148,7 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
         created_at: now,
         updated_at: now,
       });
-    return {
-      trainerId,
-      accountId: owner.accountId,
-      accessToken: await loginAs(owner.phone),
-    };
+    return { trainerId, accountId: owner.accountId, accessToken: await loginAs(owner.phone) };
   }
 
   // Member đã liên kết account (khuôn US-09), đăng nhập sẵn để gửi review qua API thật.
@@ -205,11 +170,7 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
         created_by: staffId,
         updated_by: staffId,
       });
-    return {
-      memberId,
-      accountId: owner.accountId,
-      accessToken: await loginAs(owner.phone),
-    };
+    return { memberId, accountId: owner.accountId, accessToken: await loginAs(owner.phone) };
   }
 
   // Gói PT (thay US-14/22) để booking có membership hợp lệ.
@@ -271,24 +232,14 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
         policy_snapshot: "Giá niêm yết",
         created_at: now,
       });
-    await db().collection("memberships").insertOne({
-      _id: membershipId,
-      id: membershipId,
-      service_sale_id: saleId,
-      status: "ACTIVE",
-      sessions_used: 3,
-      version: 0,
-    });
+    await db()
+      .collection("memberships")
+      .insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: 3, version: 0 });
     return membershipId;
   }
 
   // Buổi PT COMPLETED (thay US-28/US-64), kết thúc `daysAgo` ngày trước.
-  async function completedBooking(
-    memberId: ObjectId,
-    membershipId: ObjectId,
-    pt: Pt,
-    daysAgo = 2,
-  ) {
+  async function completedBooking(memberId: ObjectId, membershipId: ObjectId, pt: Pt, daysAgo = 2) {
     const id = new ObjectId();
     const end = new Date(Date.now() - daysAgo * DAY);
     await db()
@@ -319,27 +270,23 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
   }
 
   // Review ghi thẳng theo bảng trainer_reviews của US-65 (dùng cho biên thời gian và dữ liệu mồ côi).
-  async function rawReview(
-    trainerId: ObjectId,
-    bookingId: ObjectId,
-    rating: number,
-    createdAt: Date,
-    comment = `Danh gia ${rating} sao`,
-  ) {
+  async function rawReview(trainerId: ObjectId, bookingId: ObjectId, rating: number, createdAt: Date, comment = `Danh gia ${rating} sao`) {
     const reviewId = new ObjectId();
-    await db().collection("trainer_reviews").insertOne({
-      _id: reviewId,
-      id: reviewId,
-      booking_id: bookingId,
-      trainer_id: trainerId,
-      member_id: new ObjectId(),
-      created_by: new ObjectId(),
-      rating,
-      comment,
-      created_at: createdAt,
-      trainer_name_snapshot: PT_NAME,
-      member_display_name_snapshot: MEMBER_NAME,
-    });
+    await db()
+      .collection("trainer_reviews")
+      .insertOne({
+        _id: reviewId,
+        id: reviewId,
+        booking_id: bookingId,
+        trainer_id: trainerId,
+        member_id: new ObjectId(),
+        created_by: new ObjectId(),
+        rating,
+        comment,
+        created_at: createdAt,
+        trainer_name_snapshot: PT_NAME,
+        member_display_name_snapshot: MEMBER_NAME,
+      });
     return reviewId.toHexString();
   }
 
@@ -371,11 +318,7 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
   }
 
   // ---------- Gọi API ----------
-  function submitReview(
-    me: Member,
-    bookingId: ObjectId,
-    body: Record<string, unknown>,
-  ) {
+  function submitReview(me: Member, bookingId: ObjectId, body: Record<string, unknown>) {
     return http()
       .post(`/api/me/pt-bookings/${bookingId.toHexString()}/review`)
       .set("Origin", origin)
@@ -384,23 +327,13 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
       .send(body);
   }
   function list(user: Auth, query: Record<string, string | number> = {}) {
-    return http()
-      .get(base)
-      .query(query)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${user.accessToken}`);
+    return http().get(base).query(query).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`);
   }
-  async function listOk(
-    user: Auth,
-    query: Record<string, string | number> = {},
-  ): Promise<ListBody> {
+  async function listOk(user: Auth, query: Record<string, string | number> = {}): Promise<ListBody> {
     return (await list(user, query).expect(200)).body as ListBody;
   }
   function detail(user: Auth, id: string) {
-    return http()
-      .get(`${base}/${id}`)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${user.accessToken}`);
+    return http().get(`${base}/${id}`).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`);
   }
   const ids = (body: ListBody) => body.items.map((item) => item.id);
 
@@ -416,20 +349,12 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
   describe("US-31-TC03: account bị khóa hoặc phiên cũ", () => {
     it("US-31-TC03: account TRAINER bị khóa (LOCKED) dùng token cũ → 401 ở danh sách và chi tiết", async () => {
       const pt = await trainer();
-      const reviewId = await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 2 * DAY)),
-        5,
-        new Date(Date.now() - DAY),
-      );
+      const reviewId = await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 2 * DAY)), 5, new Date(Date.now() - DAY));
       await list(pt).expect(200);
 
       await db()
         .collection("accounts")
-        .updateOne(
-          { _id: new ObjectId(pt.accountId) },
-          { $set: { status: "LOCKED" } },
-        );
+        .updateOne({ _id: new ObjectId(pt.accountId) }, { $set: { status: "LOCKED" } });
 
       expectError(await list(pt), 401);
       expectError(await detail(pt, reviewId), 401);
@@ -441,10 +366,7 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
 
       await db()
         .collection("accounts")
-        .updateOne(
-          { _id: new ObjectId(pt.accountId) },
-          { $inc: { auth_version: 1 } },
-        );
+        .updateOne({ _id: new ObjectId(pt.accountId) }, { $inc: { auth_version: 1 } });
 
       expectError(await list(pt), 401);
     });
@@ -457,34 +379,11 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
       const pt = await trainer();
       const from = vnDay(-10);
       const to = vnDay(-8);
-      const booking = await bareBooking(
-        pt.trainerId,
-        new Date(Date.now() - 15 * DAY),
-      );
-      const firstMs = await rawReview(
-        pt.trainerId,
-        booking,
-        4,
-        vnInstant(from, "00:00:00.000"),
-      );
-      const lastMs = await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 15 * DAY)),
-        5,
-        vnInstant(to, "23:59:59.999"),
-      );
-      await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 15 * DAY)),
-        1,
-        vnInstant(vnDay(-11), "23:59:59.999"),
-      );
-      await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 15 * DAY)),
-        1,
-        vnInstant(vnDay(-7), "00:00:00.000"),
-      );
+      const booking = await bareBooking(pt.trainerId, new Date(Date.now() - 15 * DAY));
+      const firstMs = await rawReview(pt.trainerId, booking, 4, vnInstant(from, "00:00:00.000"));
+      const lastMs = await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 15 * DAY)), 5, vnInstant(to, "23:59:59.999"));
+      await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 15 * DAY)), 1, vnInstant(vnDay(-11), "23:59:59.999"));
+      await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 15 * DAY)), 1, vnInstant(vnDay(-7), "00:00:00.000"));
 
       const body = await listOk(pt, { fromDate: from, toDate: to });
 
@@ -495,39 +394,16 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
     it("US-31-TC08: 07:00 sáng giờ VN (00:00 UTC) thuộc ngày VN, 06:59:59.999 giờ VN vẫn cùng ngày VN đó", async () => {
       const pt = await trainer();
       const day = vnDay(-5);
-      const early = await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 9 * DAY)),
-        3,
-        vnInstant(day, "06:59:59.999"),
-      );
-      const utcMidnight = await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 9 * DAY)),
-        4,
-        vnInstant(day, "07:00:00.000"),
-      );
+      const early = await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 9 * DAY)), 3, vnInstant(day, "06:59:59.999"));
+      const utcMidnight = await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 9 * DAY)), 4, vnInstant(day, "07:00:00.000"));
 
-      expect(ids(await listOk(pt, { fromDate: day, toDate: day }))).toEqual([
-        utcMidnight,
-        early,
-      ]);
+      expect(ids(await listOk(pt, { fromDate: day, toDate: day }))).toEqual([utcMidnight, early]);
     });
 
     it("US-31-TC08: mặc định 30 ngày: 00:00 VN của 29 ngày trước có, 23:59:59.999 VN của 30 ngày trước không", async () => {
       const pt = await trainer();
-      const inside = await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 40 * DAY)),
-        5,
-        vnInstant(vnDay(-29), "00:00:00.000"),
-      );
-      await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 40 * DAY)),
-        1,
-        vnInstant(vnDay(-30), "23:59:59.999"),
-      );
+      const inside = await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 40 * DAY)), 5, vnInstant(vnDay(-29), "00:00:00.000"));
+      await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 40 * DAY)), 1, vnInstant(vnDay(-30), "23:59:59.999"));
 
       const body = await listOk(pt);
 
@@ -543,24 +419,10 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
       const pt = await trainer();
       const an = await linkedMember("Hội viên Nguyễn An");
       const binh = await linkedMember("Hội viên Trần Bình");
-      const anBooking = await completedBooking(
-        an.memberId,
-        await insertPlan(an.memberId),
-        pt,
-      );
-      const binhBooking = await completedBooking(
-        binh.memberId,
-        await insertPlan(binh.memberId),
-        pt,
-      );
-      await submitReview(an, anBooking.id, {
-        rating: 4,
-        comment: "PT nhiệt tình",
-      }).expect(201);
-      await submitReview(binh, binhBooking.id, {
-        rating: 5,
-        comment: "Rất hài lòng",
-      }).expect(201);
+      const anBooking = await completedBooking(an.memberId, await insertPlan(an.memberId), pt);
+      const binhBooking = await completedBooking(binh.memberId, await insertPlan(binh.memberId), pt);
+      await submitReview(an, anBooking.id, { rating: 4, comment: "PT nhiệt tình" }).expect(201);
+      await submitReview(binh, binhBooking.id, { rating: 5, comment: "Rất hài lòng" }).expect(201);
       return { pt, anBooking, binhBooking };
     }
 
@@ -570,17 +432,9 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
       const body = await listOk(pt);
 
       expect(body.summary).toEqual({ reviewCount: 2, averageRating: 4.5 });
-      const byComment = Object.fromEntries(
-        body.items.map((item) => [item.comment, item]),
-      );
-      expect(byComment["PT nhiệt tình"]).toMatchObject({
-        rating: 4,
-        memberDisplayName: "Hội viên Nguyễn An",
-      });
-      expect(byComment["Rất hài lòng"]).toMatchObject({
-        rating: 5,
-        memberDisplayName: "Hội viên Trần Bình",
-      });
+      const byComment = Object.fromEntries(body.items.map((item) => [item.comment, item]));
+      expect(byComment["PT nhiệt tình"]).toMatchObject({ rating: 4, memberDisplayName: "Hội viên Nguyễn An" });
+      expect(byComment["Rất hài lòng"]).toMatchObject({ rating: 5, memberDisplayName: "Hội viên Trần Bình" });
     });
 
     it("US-31-TC06: lọc rating=5 trên review thật → reviewCount=1, averageRating=5", async () => {
@@ -596,38 +450,19 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
       const { pt, anBooking } = await twoRealReviews();
       const sessionDay = vnDate(anBooking.start);
 
-      expect(
-        (await listOk(pt, { fromDate: sessionDay, toDate: sessionDay }))
-          .summary,
-      ).toEqual({ reviewCount: 0, averageRating: null });
-      expect(
-        (await listOk(pt, { fromDate: vnDay(0), toDate: vnDay(0) })).summary
-          .reviewCount,
-      ).toBe(2);
+      expect((await listOk(pt, { fromDate: sessionDay, toDate: sessionDay })).summary).toEqual({ reviewCount: 0, averageRating: null });
+      expect((await listOk(pt, { fromDate: vnDay(0), toDate: vnDay(0) })).summary.reviewCount).toBe(2);
     });
 
     it("US-31-TC07: review thật của PT khác không lẫn vào tổng điểm của mình", async () => {
       const { pt } = await twoRealReviews();
       const other = await trainer("PT Khác");
       const cuong = await linkedMember("Hội viên Lê Cường");
-      const booking = await completedBooking(
-        cuong.memberId,
-        await insertPlan(cuong.memberId),
-        other,
-      );
-      await submitReview(cuong, booking.id, {
-        rating: 1,
-        comment: "Chưa tốt",
-      }).expect(201);
+      const booking = await completedBooking(cuong.memberId, await insertPlan(cuong.memberId), other);
+      await submitReview(cuong, booking.id, { rating: 1, comment: "Chưa tốt" }).expect(201);
 
-      expect((await listOk(pt)).summary).toEqual({
-        reviewCount: 2,
-        averageRating: 4.5,
-      });
-      expect((await listOk(other)).summary).toEqual({
-        reviewCount: 1,
-        averageRating: 1,
-      });
+      expect((await listOk(pt)).summary).toEqual({ reviewCount: 2, averageRating: 4.5 });
+      expect((await listOk(other)).summary).toEqual({ reviewCount: 1, averageRating: 1 });
     });
   });
 
@@ -636,18 +471,8 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
   describe("US-31-TC04: nguồn mồ côi không được đoán chủ, không tính điểm", () => {
     it("US-31-TC04: review có booking_id không tồn tại → không ở danh sách, không vào summary, chi tiết 404", async () => {
       const pt = await trainer();
-      await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 3 * DAY)),
-        5,
-        new Date(Date.now() - DAY),
-      );
-      const orphan = await rawReview(
-        pt.trainerId,
-        new ObjectId(),
-        1,
-        new Date(Date.now() - DAY),
-      );
+      await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 3 * DAY)), 5, new Date(Date.now() - DAY));
+      const orphan = await rawReview(pt.trainerId, new ObjectId(), 1, new Date(Date.now() - DAY));
 
       const body = await listOk(pt);
 
@@ -659,16 +484,8 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
     it("US-31-TC04: review.trainer_id là PT A nhưng booking thuộc PT B → cả A và B đều không thấy, không tính điểm", async () => {
       const ptA = await trainer("PT A");
       const ptB = await trainer("PT B");
-      const bookingOfB = await bareBooking(
-        ptB.trainerId,
-        new Date(Date.now() - 3 * DAY),
-      );
-      const mismatch = await rawReview(
-        ptA.trainerId,
-        bookingOfB,
-        1,
-        new Date(Date.now() - DAY),
-      );
+      const bookingOfB = await bareBooking(ptB.trainerId, new Date(Date.now() - 3 * DAY));
+      const mismatch = await rawReview(ptA.trainerId, bookingOfB, 1, new Date(Date.now() - DAY));
 
       for (const pt of [ptA, ptB]) {
         const body = await listOk(pt);
@@ -684,15 +501,8 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
   describe("US-31-TC09: comment chứa script/HTML", () => {
     it("US-31-TC09: API trả nhận xét HTML nguyên văn (không cắt, không đổi) dạng JSON ở danh sách và chi tiết", async () => {
       const pt = await trainer();
-      const html =
-        '<script>alert("x")</script><img src=x onerror=alert(1)> & "trích dẫn"';
-      const reviewId = await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 3 * DAY)),
-        2,
-        new Date(Date.now() - DAY),
-        html,
-      );
+      const html = '<script>alert("x")</script><img src=x onerror=alert(1)> & "trích dẫn"';
+      const reviewId = await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 3 * DAY)), 2, new Date(Date.now() - DAY), html);
 
       const listed = await list(pt).expect(200);
       const shown = await detail(pt, reviewId).expect(200);
@@ -713,47 +523,28 @@ describe("US-31 bước 4: quyền, ngày VN, API thật US-65, dữ liệu thi�
         .command({
           configureFailPoint: "failCommand",
           mode: "alwaysOn",
-          data: {
-            failCommands: ["aggregate", "find"],
-            namespace: `${databaseName}.trainer_reviews`,
-            errorCode: 1,
-            errmsg: "Giả lập DB lỗi US-31-TC11",
-          },
+          data: { failCommands: ["aggregate", "find"], namespace: `${databaseName}.trainer_reviews`, errorCode: 1, errmsg: "Giả lập DB lỗi US-31-TC11" },
         });
     }
 
     it("US-31-TC11: đọc trainer_reviews lỗi → 503, không lộ lỗi MongoDB thô", async () => {
       const pt = await trainer();
-      const reviewId = await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 3 * DAY)),
-        4,
-        new Date(Date.now() - DAY),
-      );
+      const reviewId = await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 3 * DAY)), 4, new Date(Date.now() - DAY));
       await failAggregateOnReviews();
 
       for (const response of [await list(pt), await detail(pt, reviewId)]) {
         expectError(response, 503);
-        expect(JSON.stringify(response.body)).not.toMatch(
-          /Giả lập DB lỗi|MongoServerError|failCommand|stack/i,
-        );
+        expect(JSON.stringify(response.body)).not.toMatch(/Giả lập DB lỗi|MongoServerError|failCommand|stack/i);
       }
     });
 
     it("US-31-TC11: sau 503, DB ổn lại thì gọi lại được 200 đúng dữ liệu", async () => {
       const pt = await trainer();
-      const reviewId = await rawReview(
-        pt.trainerId,
-        await bareBooking(pt.trainerId, new Date(Date.now() - 3 * DAY)),
-        4,
-        new Date(Date.now() - DAY),
-      );
+      const reviewId = await rawReview(pt.trainerId, await bareBooking(pt.trainerId, new Date(Date.now() - 3 * DAY)), 4, new Date(Date.now() - DAY));
       await failAggregateOnReviews();
       expectError(await list(pt), 503);
 
-      await db()
-        .admin()
-        .command({ configureFailPoint: "failCommand", mode: "off" });
+      await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
 
       expect(ids(await listOk(pt))).toEqual([reviewId]);
     });

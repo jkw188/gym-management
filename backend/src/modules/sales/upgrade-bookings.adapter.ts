@@ -15,9 +15,7 @@ export interface UpgradeQuota {
 }
 @Injectable()
 export class UpgradeBookingsAdapter {
-  constructor(
-    @InjectModel("PtBooking") private readonly bookings: Model<PtBooking>,
-  ) {}
+  constructor(@InjectModel("PtBooking") private readonly bookings: Model<PtBooking>) {}
 
   // Đếm số buổi gói mới cần có (đã dùng + đã đặt) và tìm lý do khiến không chuyển được.
   async inspect(
@@ -39,22 +37,10 @@ export class UpgradeBookingsAdapter {
       .lean()
       .exec();
     const used = input.kind === "PT" ? input.used : 0;
-    if (!Number.isSafeInteger(used) || used < 0)
-      throw new ApplicationError(
-        409,
-        "SOURCE_CHANGED",
-        "Dữ liệu sử dụng kỳ nguồn không hợp lệ",
-      );
-    const quotaSummary: UpgradeQuota = {
-      used,
-      reserved: booked.length,
-      targetSessions: input.targetSessions,
-      requiredSessions: used + booked.length,
-    };
+    if (!Number.isSafeInteger(used) || used < 0) throw new ApplicationError(409, "SOURCE_CHANGED", "Dữ liệu sử dụng kỳ nguồn không hợp lệ");
+    const quotaSummary: UpgradeQuota = { used, reserved: booked.length, targetSessions: input.targetSessions, requiredSessions: used + booked.length };
     const periodStart = new Date(`${input.startDate}T00:00:00+07:00`),
-      periodEnd = new Date(
-        `${addCalendarDays(input.endDate, 1)}T00:00:00+07:00`,
-      );
+      periodEnd = new Date(`${addCalendarDays(input.endDate, 1)}T00:00:00+07:00`);
     // Buổi đã đặt phải là của hội viên này, chưa diễn ra và nằm trọn trong thời hạn gói mới.
     const invalid = booked.some(
       (row) =>
@@ -65,11 +51,7 @@ export class UpgradeBookingsAdapter {
         row.end_at > periodEnd ||
         row.end_at <= row.start_at,
     );
-    const blockingCode = invalid
-      ? "BOOKING_CONFLICT"
-      : quotaSummary.requiredSessions > input.targetSessions
-        ? "QUOTA_INSUFFICIENT"
-        : undefined;
+    const blockingCode = invalid ? "BOOKING_CONFLICT" : quotaSummary.requiredSessions > input.targetSessions ? "QUOTA_INSUFFICIENT" : undefined;
     return { quotaSummary, booked, blockingCode };
   }
 
@@ -85,24 +67,10 @@ export class UpgradeBookingsAdapter {
   ): Promise<void> {
     if (!ids.length) return;
     const changed = await this.bookings.updateMany(
-      {
-        _id: { $in: ids },
-        member_id: memberId,
-        membership_id: sourceId,
-        status: "BOOKED",
-        start_at: { $gt: now },
-      },
-      {
-        $set: { membership_id: targetId, updated_at: now },
-        $inc: { version: 1 },
-      },
+      { _id: { $in: ids }, member_id: memberId, membership_id: sourceId, status: "BOOKED", start_at: { $gt: now } },
+      { $set: { membership_id: targetId, updated_at: now }, $inc: { version: 1 } },
       { session, runValidators: true },
     );
-    if (changed.modifiedCount !== ids.length)
-      throw new ApplicationError(
-        409,
-        "BOOKING_CONFLICT",
-        "Lịch PT đã thay đổi. Hãy kiểm tra lại",
-      );
+    if (changed.modifiedCount !== ids.length) throw new ApplicationError(409, "BOOKING_CONFLICT", "Lịch PT đã thay đổi. Hãy kiểm tra lại");
   }
 }

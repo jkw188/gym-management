@@ -16,25 +16,9 @@ import { money, paymentError, timestamp } from './payments-format';
 import { useRecordId } from '../auth/OperationsRecordLink';
 import { InvoiceDetails, SettlementSummary } from './InvoiceDetails';
 
-const initialFilters: TransactionFilters = {
-  kind: "",
-  status: "",
-  memberId: "",
-  q: "",
-  createdFrom: "",
-  createdTo: "",
-  page: 1,
-};
-const statusLabels = {
-  PENDING: "Chờ thu",
-  SETTLED: "Đã hoàn tất",
-  CANCELLED: "Đã hủy",
-};
-const methodLabels: Record<string, string> = {
-  CASH: "Tiền mặt",
-  TRANSFER: "Chuyển khoản",
-  VNPAY: "VNPay",
-};
+const initialFilters: TransactionFilters = { kind: "", status: "", memberId: "", q: "", createdFrom: "", createdTo: "", page: 1 };
+const statusLabels = { PENDING: "Chờ thu", SETTLED: "Đã hoàn tất", CANCELLED: "Đã hủy" };
+const methodLabels: Record<string, string> = { CASH: "Tiền mặt", TRANSFER: "Chuyển khoản", VNPAY: "VNPay" };
 
 // Vỏ ngoài: đọc mã giao dịch/hóa đơn trên địa chỉ rồi dựng nội dung theo tài khoản.
 export function TransactionsPage() {
@@ -43,24 +27,14 @@ export function TransactionsPage() {
   const auth = useSyncExternalStore(apiClient.subscribe, apiClient.getSnapshot);
   const accountId = auth.status === "authenticated" ? auth.user?.id : undefined;
   return accountId ? (
-    <TransactionsContent
-      key={`${accountId}:${transactionId}:${invoiceId}`}
-      transactionId={transactionId}
-      invoiceId={invoiceId}
-    />
+    <TransactionsContent key={`${accountId}:${transactionId}:${invoiceId}`} transactionId={transactionId} invoiceId={invoiceId} />
   ) : (
     <p>Vui lòng đăng nhập để tra cứu thanh toán.</p>
   );
 }
 
 // Nội dung trang giao dịch: danh sách, bộ lọc, chi tiết và thu tiền.
-function TransactionsContent({
-  transactionId,
-  invoiceId,
-}: {
-  transactionId: string;
-  invoiceId: string;
-}) {
+function TransactionsContent({ transactionId, invoiceId }: { transactionId: string; invoiceId: string }) {
   const [focused, setFocused] = useState(Boolean(transactionId || invoiceId));
   const [form, setForm] = useState(initialFilters);
   const [filters, setFilters] = useState(initialFilters);
@@ -72,17 +46,9 @@ function TransactionsContent({
   const [detail, setDetail] = useState<TransactionDetail | null>(null);
   const [detailError, setDetailError] = useState("");
   const [detailRetry, setDetailRetry] = useState(0);
-  const [settlement, setSettlement] = useState<PaymentSettlementResult | null>(
-    null,
-  );
+  const [settlement, setSettlement] = useState<PaymentSettlementResult | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setFilters((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 42 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setFilters((current) => (current.page === 1 ? current : { ...current, page: 1 })), { rowHeight: 42 });
   const sequence = useRef(0);
 
   useEffect(() => {
@@ -118,8 +84,7 @@ function TransactionsContent({
           if (current === sequence.current) setDetail(result);
         },
         (reason) => {
-          if (current === sequence.current)
-            setDetailError(paymentError(reason));
+          if (current === sequence.current) setDetailError(paymentError(reason));
         },
       );
     return () => {
@@ -139,11 +104,7 @@ function TransactionsContent({
         <div role="alert" className="gm-form-alert">
           <p>{detailError}</p>
           <div className="jk-dialog-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setDetailRetry((value) => value + 1)}
-            >
+            <button type="button" className="secondary" onClick={() => setDetailRetry((value) => value + 1)}>
               Tải lại chi tiết
             </button>
           </div>
@@ -167,28 +128,12 @@ function TransactionsContent({
               <div>
                 <dt>Trạng thái</dt>
                 <dd>
-                  <StatusChip
-                    tone={
-                      tx.status === "SETTLED"
-                        ? "good"
-                        : tx.status === "CANCELLED"
-                          ? "bad"
-                          : "warn"
-                    }
-                  >
-                    {statusLabels[tx.status]}
-                  </StatusChip>
+                  <StatusChip tone={tx.status === "SETTLED" ? "good" : tx.status === "CANCELLED" ? "bad" : "warn"}>{statusLabels[tx.status]}</StatusChip>
                 </dd>
               </div>
               <div>
                 <dt>Khách hàng</dt>
-                <dd>
-                  {tx.member
-                    ? `${tx.member.fullName} (${tx.member.memberCode})`
-                    : tx.kind === "RETAIL"
-                      ? "Khách lẻ"
-                      : "Thiếu hồ sơ"}
-                </dd>
+                <dd>{tx.member ? `${tx.member.fullName} (${tx.member.memberCode})` : tx.kind === "RETAIL" ? "Khách lẻ" : "Thiếu hồ sơ"}</dd>
               </div>
               <div>
                 <dt>Nghiệp vụ</dt>
@@ -207,24 +152,15 @@ function TransactionsContent({
                   <div className="gm-facts-wide">
                     <dt>Gói dịch vụ</dt>
                     <dd>
-                      {detail.sale.planName} ·{" "}
-                      {formatDay(detail.sale.startDate)} –{" "}
-                      {formatDay(detail.sale.endDate)}
-                      {detail.sale.sessions
-                        ? ` (${detail.sale.sessions} buổi)`
-                        : ""}
+                      {detail.sale.planName} · {formatDay(detail.sale.startDate)} – {formatDay(detail.sale.endDate)}
+                      {detail.sale.sessions ? ` (${detail.sale.sessions} buổi)` : ""}
                     </dd>
                   </div>
                 </>
               )}
               <div>
                 <dt>Phương thức</dt>
-                <dd>
-                  {latestPayment
-                    ? (methodLabels[latestPayment.method] ??
-                      latestPayment.method)
-                    : "—"}
-                </dd>
+                <dd>{latestPayment ? (methodLabels[latestPayment.method] ?? latestPayment.method) : "—"}</dd>
               </div>
               <div>
                 <dt>Tham chiếu</dt>
@@ -232,11 +168,7 @@ function TransactionsContent({
               </div>
               <div>
                 <dt>Giờ đối chiếu</dt>
-                <dd>
-                  {latestPayment?.paidAt
-                    ? timestamp(latestPayment.paidAt)
-                    : "—"}
-                </dd>
+                <dd>{latestPayment?.paidAt ? timestamp(latestPayment.paidAt) : "—"}</dd>
               </div>
               <div>
                 <dt>Căn cứ</dt>
@@ -285,11 +217,7 @@ function TransactionsContent({
               Đóng
             </button>
             {canSettle && !reviewOpen && (
-              <button
-                type="button"
-                className="gm-primary"
-                onClick={() => setReviewOpen(true)}
-              >
+              <button type="button" className="gm-primary" onClick={() => setReviewOpen(true)}>
                 Đối chiếu khoản thu
               </button>
             )}
@@ -316,9 +244,7 @@ function TransactionsContent({
           Về danh sách giao dịch
         </button>
       )}
-      {focused && invoiceId && (
-        <InvoiceDetails id={invoiceId} initiallyOpen linkToOrder />
-      )}
+      {focused && invoiceId && <InvoiceDetails id={invoiceId} initiallyOpen linkToOrder />}
       {!focused && (
         <div className="gm-desk-list">
           <FilterBar
@@ -336,32 +262,18 @@ function TransactionsContent({
               />
             }
             actions={
-              <button
-                type="button"
-                className="secondary"
-                title="Tải lại danh sách"
-                onClick={() => setRetry((value) => value + 1)}
-              >
+              <button type="button" className="secondary" title="Tải lại danh sách" onClick={() => setRetry((value) => value + 1)}>
                 <Icon name="retry" label="Tải lại danh sách" />
               </button>
             }
-            onCancel={() =>
-              setForm((current) => ({ ...filters, q: current.q }))
-            }
+            onCancel={() => setForm((current) => ({ ...filters, q: current.q }))}
           >
             <label>
-              ID hội viên{" "}
-              <input
-                value={form.memberId}
-                onChange={(e) => setForm({ ...form, memberId: e.target.value })}
-              />
+              ID hội viên <input value={form.memberId} onChange={(e) => setForm({ ...form, memberId: e.target.value })} />
             </label>
             <label>
               Loại dịch vụ{" "}
-              <select
-                value={form.kind}
-                onChange={(e) => setForm({ ...form, kind: e.target.value })}
-              >
+              <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
                 <option value="">Tất cả</option>
                 <option value="GYM">Gói Gym</option>
                 <option value="PT">Gói PT</option>
@@ -370,10 +282,7 @@ function TransactionsContent({
             </label>
             <label>
               Trạng thái{" "}
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-              >
+              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
                 <option value="">Tất cả</option>
                 <option value="PENDING">Chờ thu</option>
                 <option value="SETTLED">Đã hoàn tất</option>
@@ -381,32 +290,14 @@ function TransactionsContent({
               </select>
             </label>
             <label>
-              Tạo từ ngày{" "}
-              <input
-                type="date"
-                value={form.createdFrom}
-                onChange={(e) =>
-                  setForm({ ...form, createdFrom: e.target.value })
-                }
-              />
+              Tạo từ ngày <input type="date" value={form.createdFrom} onChange={(e) => setForm({ ...form, createdFrom: e.target.value })} />
             </label>
             <label>
-              Tạo đến ngày{" "}
-              <input
-                type="date"
-                value={form.createdTo}
-                onChange={(e) =>
-                  setForm({ ...form, createdTo: e.target.value })
-                }
-              />
+              Tạo đến ngày <input type="date" value={form.createdTo} onChange={(e) => setForm({ ...form, createdTo: e.target.value })} />
             </label>
           </FilterBar>
           <section aria-label="Danh sách giao dịch">
-            <div
-              className="gm-viewport-list"
-              ref={listRef}
-              aria-busy={loading || undefined}
-            >
+            <div className="gm-viewport-list" ref={listRef} aria-busy={loading || undefined}>
               {loading && (
                 <p className="sr-only" role="status">
                   Đang tải danh sách…
@@ -414,10 +305,7 @@ function TransactionsContent({
               )}
               {error ? (
                 <div role="alert">
-                  {error}{" "}
-                  <button onClick={() => setRetry((value) => value + 1)}>
-                    Thử lại
-                  </button>
+                  {error} <button onClick={() => setRetry((value) => value + 1)}>Thử lại</button>
                 </div>
               ) : (
                 <>
@@ -428,17 +316,7 @@ function TransactionsContent({
                       </PuzzlerEmpty>
                     )}
                     <table className="puzzler-table">
-                      <PuzzlerColGroup
-                        widths={[
-                          "16%",
-                          "20%",
-                          "10%",
-                          "14%",
-                          "14%",
-                          "17%",
-                          "9%",
-                        ]}
-                      />
+                      <PuzzlerColGroup widths={["16%", "20%", "10%", "14%", "14%", "17%", "9%"]} />
                       <thead>
                         <tr>
                           <th>Mã giao dịch</th>
@@ -454,24 +332,11 @@ function TransactionsContent({
                         {page?.items.map((item) => (
                           <tr key={item.id}>
                             <td>{item.code}</td>
-                            <td>
-                              {item.member?.fullName ??
-                                (item.kind === "RETAIL"
-                                  ? "Khách lẻ"
-                                  : "Thiếu hồ sơ")}
-                            </td>
+                            <td>{item.member?.fullName ?? (item.kind === "RETAIL" ? "Khách lẻ" : "Thiếu hồ sơ")}</td>
                             <td>{kindLabel(item.kind)}</td>
                             <td>{money(item.amountDue)}</td>
                             <td>
-                              <StatusChip
-                                tone={
-                                  item.status === "SETTLED"
-                                    ? "good"
-                                    : item.status === "CANCELLED"
-                                      ? "bad"
-                                      : "warn"
-                                }
-                              >
+                              <StatusChip tone={item.status === "SETTLED" ? "good" : item.status === "CANCELLED" ? "bad" : "warn"}>
                                 {statusLabels[item.status]}
                               </StatusChip>
                             </td>
@@ -494,11 +359,7 @@ function TransactionsContent({
                             </td>
                           </tr>
                         ))}
-                        <PuzzlerBlanks
-                          columns={7}
-                          count={(limit ?? 5) - (page?.items.length ?? 0)}
-                          loading={loading && !page}
-                        />
+                        <PuzzlerBlanks columns={7} count={(limit ?? 5) - (page?.items.length ?? 0)} loading={loading && !page} />
                       </tbody>
                     </table>
                   </div>
@@ -507,9 +368,7 @@ function TransactionsContent({
                     totalPages={page?.totalPages ?? 1}
                     busy={loading || !page}
                     label="Phân trang giao dịch"
-                    onPage={(nextPage) =>
-                      setFilters((current) => ({ ...current, page: nextPage }))
-                    }
+                    onPage={(nextPage) => setFilters((current) => ({ ...current, page: nextPage }))}
                   />
                 </>
               )}
@@ -518,39 +377,20 @@ function TransactionsContent({
         </div>
       )}
       {selected && !focused && (
-        <WorkspaceDialog
-          wide={reviewOpen}
-          title={
-            detail
-              ? `Chi tiết · ${detail.transaction.code}`
-              : "Chi tiết giao dịch"
-          }
-          onClose={closeDetail}
-        >
+        <WorkspaceDialog wide={reviewOpen} title={detail ? `Chi tiết · ${detail.transaction.code}` : "Chi tiết giao dịch"} onClose={closeDetail}>
           {renderDetailBody()}
         </WorkspaceDialog>
       )}
       {selected && focused && (
-        <section
-          className="gm-panel gm-profile-panel"
-          aria-label="Chi tiết giao dịch"
-          style={{ marginTop: 12 }}
-        >
+        <section className="gm-panel gm-profile-panel" aria-label="Chi tiết giao dịch" style={{ marginTop: 12 }}>
           {renderDetailBody()}
-          {detail &&
-            detail.transaction.status === "PENDING" &&
-            detail.transaction.amountDue !== "0" &&
-            !reviewOpen && (
-              <div className="jk-dialog-actions">
-                <button
-                  type="button"
-                  className="gm-primary"
-                  onClick={() => setReviewOpen(true)}
-                >
-                  Đối chiếu khoản thu
-                </button>
-              </div>
-            )}
+          {detail && detail.transaction.status === "PENDING" && detail.transaction.amountDue !== "0" && !reviewOpen && (
+            <div className="jk-dialog-actions">
+              <button type="button" className="gm-primary" onClick={() => setReviewOpen(true)}>
+                Đối chiếu khoản thu
+              </button>
+            </div>
+          )}
         </section>
       )}
     </section>

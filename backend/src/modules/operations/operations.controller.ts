@@ -21,10 +21,7 @@ export class OperationsController {
   // Guard toàn cục đã kiểm token (401); quyền theo từng operation và quyền sở hữu do service kiểm.
   @Get(":operation/:key")
   @ApiOkResponse({ type: OperationLookupResponseDto })
-  lookup(
-    @CurrentUser() user: AuthPrincipal,
-    @Param() params: OperationLookupParamsDto,
-  ) {
+  lookup(@CurrentUser() user: AuthPrincipal, @Param() params: OperationLookupParamsDto) {
     return this.idempotency.lookup(user, params.operation, params.key);
   }
 }

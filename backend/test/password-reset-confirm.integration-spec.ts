@@ -41,10 +41,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
 
   beforeAll(async () => {
     await smtp.start();
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -56,11 +53,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
       ...smtp.env(),
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     accounts = app.get<Model<Account>>(getModelToken("Account"));
@@ -76,15 +69,11 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     }
     // Giống test US-67: mỗi test dùng limiter đăng nhập mới để số lần login của test trước không ảnh hưởng test sau.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     // Gỡ validator TC11 (nếu test trước lỗi giữa chừng) rồi xóa dữ liệu mọi collection.
     await removeValidators();
     const collections = await accounts.db.db!.collections();
-    await Promise.all(
-      collections.map((collection) => collection.deleteMany({})),
-    );
+    await Promise.all(collections.map((collection) => collection.deleteMany({})));
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -98,9 +87,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
 
   // ---------- Hàm hỗ trợ ----------
 
-  async function createAccount(
-    options: { phone?: string; email?: string } = {},
-  ) {
+  async function createAccount(options: { phone?: string; email?: string } = {}) {
     const repository = app.get(UsersRepository);
     const role = await repository.ensureRole("MEMBER", "MEMBER");
     const passwordHash = await app.get(PasswordService).hash(oldPassword);
@@ -115,34 +102,21 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
   }
 
   function requestReset(body: object) {
-    return request(app.getHttpServer())
-      .post("/api/auth/password-reset/request")
-      .set("Origin", origin)
-      .send(body);
+    return request(app.getHttpServer()).post("/api/auth/password-reset/request").set("Origin", origin).send(body);
   }
 
   function confirm(body: object, cookie?: string) {
-    const call = request(app.getHttpServer())
-      .post("/api/auth/password-reset/confirm")
-      .set("Origin", origin);
+    const call = request(app.getHttpServer()).post("/api/auth/password-reset/confirm").set("Origin", origin);
     if (cookie) call.set("Cookie", cookie);
     return call.send(body);
   }
 
   // Mở flow (hoặc resend nếu truyền challenge) rồi đọc OTP trong thư mới nhất của hộp thư sandbox.
-  async function openFlow(
-    identifier = memberPhone,
-    challenge?: string,
-  ): Promise<Flow> {
+  async function openFlow(identifier = memberPhone, challenge?: string): Promise<Flow> {
     const before = smtp.messages.length;
-    const response = await requestReset(
-      challenge ? { identifier, challenge } : { identifier },
-    ).expect(202);
+    const response = await requestReset(challenge ? { identifier, challenge } : { identifier }).expect(202);
     const mails = await smtp.waitForMessages(before + 1);
-    return {
-      challenge: response.body.challenge,
-      otp: extractOtp(mails[before])!,
-    };
+    return { challenge: response.body.challenge, otp: extractOtp(mails[before])! };
   }
 
   // Một OTP chắc chắn sai: cộng 1 vào mã đúng, vẫn giữ đủ 6 chữ số.
@@ -152,51 +126,31 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
 
   // Challenge ngẫu nhiên cùng dạng với challenge server trả (cùng độ dài, cùng kiểu mã hóa) nhưng không thuộc flow nào.
   function unknownChallengeLike(sample: string): string {
-    return /^[0-9a-f]{64}$/.test(sample)
-      ? randomBytes(32).toString("hex")
-      : randomBytes(32).toString("base64url");
+    return /^[0-9a-f]{64}$/.test(sample) ? randomBytes(32).toString("hex") : randomBytes(32).toString("base64url");
   }
 
   function login(password: string, phone = memberPhone) {
-    return request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password });
+    return request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone, password });
   }
 
   async function loginDevice(password = oldPassword, phone = memberPhone) {
     const response = await login(password, phone).expect(200);
-    return {
-      token: response.body.accessToken as string,
-      cookie: cookieOf(response),
-    };
+    return { token: response.body.accessToken as string, cookie: cookieOf(response) };
   }
 
   function cookieOf(response: request.Response) {
-    return (response.headers["set-cookie"] as unknown as string[])[0].split(
-      ";",
-    )[0];
+    return (response.headers["set-cookie"] as unknown as string[])[0].split(";")[0];
   }
 
   function refresh(cookie: string) {
-    return request(app.getHttpServer())
-      .post("/api/auth/refresh")
-      .set("Origin", origin)
-      .set("Cookie", cookie)
-      .send({});
+    return request(app.getHttpServer()).post("/api/auth/refresh").set("Origin", origin).set("Cookie", cookie).send({});
   }
 
   function me(token: string) {
-    return request(app.getHttpServer())
-      .get("/api/auth/me")
-      .set("Authorization", `Bearer ${token}`);
+    return request(app.getHttpServer()).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
   }
 
-  function changePassword(
-    token: string,
-    currentPassword: string,
-    nextPassword: string,
-  ) {
+  function changePassword(token: string, currentPassword: string, nextPassword: string) {
     return request(app.getHttpServer())
       .post("/api/auth/change-password")
       .set("Origin", origin)
@@ -205,18 +159,12 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
   }
 
   function readAccount(id: Types.ObjectId) {
-    return accounts.collection.findOne({ _id: id }) as Promise<
-      Record<string, any>
-    >;
+    return accounts.collection.findOne({ _id: id }) as Promise<Record<string, any>>;
   }
 
   // Record reset mới nhất của account.
   async function readReset(accountId: Types.ObjectId) {
-    const resets = await accounts.db
-      .collection("password_resets")
-      .find({ account_id: accountId })
-      .sort({ created_at: -1 })
-      .toArray();
+    const resets = await accounts.db.collection("password_resets").find({ account_id: accountId }).sort({ created_at: -1 }).toArray();
     return resets[0] as Record<string, any>;
   }
 
@@ -232,11 +180,9 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
         const shifted: Record<string, Date> = {};
         for (const field of fields) {
           const value = document[field];
-          if (value instanceof Date)
-            shifted[field] = new Date(value.getTime() - seconds * 1000);
+          if (value instanceof Date) shifted[field] = new Date(value.getTime() - seconds * 1000);
         }
-        if (Object.keys(shifted).length > 0)
-          await collection.updateOne({ _id: document._id }, { $set: shifted });
+        if (Object.keys(shifted).length > 0) await collection.updateOne({ _id: document._id }, { $set: shifted });
       }
     }
   }
@@ -253,25 +199,13 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
 
   // TC11: validator của collection làm MongoDB từ chối một lần ghi, giống DB lỗi thật ngay trong transaction.
   async function setValidator(collection: string, validator: object) {
-    await accounts.db.db!.command({
-      collMod: collection,
-      validator,
-      validationLevel: "strict",
-      validationAction: "error",
-    });
+    await accounts.db.db!.command({ collMod: collection, validator, validationLevel: "strict", validationAction: "error" });
   }
 
   async function removeValidators() {
-    const existing = (
-      await accounts.db.db!.listCollections({}, { nameOnly: true }).toArray()
-    ).map((item) => item.name);
+    const existing = (await accounts.db.db!.listCollections({}, { nameOnly: true }).toArray()).map((item) => item.name);
     for (const name of ["accounts", "password_resets"]) {
-      if (existing.includes(name))
-        await accounts.db.db!.command({
-          collMod: name,
-          validator: {},
-          validationLevel: "off",
-        });
+      if (existing.includes(name)) await accounts.db.db!.command({ collMod: name, validator: {}, validationLevel: "off" });
     }
   }
 
@@ -281,18 +215,13 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     await createAccount();
     const flow = await openFlow();
 
-    const response = await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    });
+    const response = await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword });
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ message: successMessage });
     expect(response.headers["cache-control"]).toContain("no-store");
     // Không tự đăng nhập: không có cookie phiên mới nào khác rỗng.
-    const cookies =
-      (response.headers["set-cookie"] as unknown as string[] | undefined) ?? [];
+    const cookies = (response.headers["set-cookie"] as unknown as string[] | undefined) ?? [];
     for (const cookie of cookies) expect(cookie).toMatch(/^gym_refresh=;/);
   });
 
@@ -303,11 +232,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const accountBefore = await readAccount(id);
     const resetBefore = await readReset(id);
 
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }).expect(200);
 
     const accountAfter = await readAccount(id);
     const resetAfter = await readReset(id);
@@ -315,13 +240,9 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     expect(accountAfter.password_hash).toMatch(/^\$argon2id\$/);
     expect(accountAfter.auth_version).toBe(accountBefore.auth_version + 1);
     expect(accountAfter.version).toBe(accountBefore.version + 1);
-    expect(accountAfter.recovery_revision).toBe(
-      accountBefore.recovery_revision + 1,
-    );
+    expect(accountAfter.recovery_revision).toBe(accountBefore.recovery_revision + 1);
     expect(accountAfter.password_changed_at).toBeInstanceOf(Date);
-    expect(accountAfter.updated_at.getTime()).toBeGreaterThan(
-      accountBefore.updated_at.getTime(),
-    );
+    expect(accountAfter.updated_at.getTime()).toBeGreaterThan(accountBefore.updated_at.getTime());
     expect(accountAfter.status).toBe("ACTIVE");
     expect(resetAfter.used_at).toBeInstanceOf(Date);
     expect(resetAfter.attempts).toBe(resetBefore.attempts + 1);
@@ -333,11 +254,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const deviceB = await loginDevice();
     const flow = await openFlow();
 
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }).expect(200);
 
     for (const device of [deviceA, deviceB]) {
       await me(device.token).expect(401);
@@ -349,11 +266,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     await createAccount();
     const flow = await openFlow();
 
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }).expect(200);
 
     const fresh = await login(newPassword).expect(200);
     await me(fresh.body.accessToken).expect(200);
@@ -366,10 +279,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const device = await loginDevice();
     const flow = await openFlow();
 
-    const response = await confirm(
-      { challenge: flow.challenge, otp: flow.otp, newPassword },
-      device.cookie,
-    ).expect(200);
+    const response = await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }, device.cookie).expect(200);
 
     const raw = (response.headers["set-cookie"] as unknown as string[])[0];
     expect(raw).toMatch(/^gym_refresh=;/);
@@ -384,10 +294,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const device = await loginDevice();
     const flow = await openFlow();
 
-    const response = await confirm(
-      { challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword },
-      device.cookie,
-    );
+    const response = await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword }, device.cookie);
 
     expectResetInvalid(response);
     expect(response.headers["set-cookie"]).toBeUndefined();
@@ -400,11 +307,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const id = await createAccount();
     const flow = await openFlow();
 
-    const response = await confirm({
-      challenge: flow.challenge,
-      otp: wrongOtp(flow.otp),
-      newPassword,
-    });
+    const response = await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword });
 
     expectResetInvalid(response);
     expect((await readReset(id)).attempts).toBe(1);
@@ -416,21 +319,13 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const flow = await openFlow();
 
     for (let attempt = 1; attempt <= 5; attempt += 1) {
-      expectResetInvalid(
-        await confirm({
-          challenge: flow.challenge,
-          otp: wrongOtp(flow.otp),
-          newPassword,
-        }),
-      );
+      expectResetInvalid(await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword }));
       expect((await readReset(id)).attempts).toBe(attempt);
     }
     const reset = await readReset(id);
     expect(reset.invalidated_at).toBeInstanceOf(Date);
 
-    expectResetInvalid(
-      await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }),
-    );
+    expectResetInvalid(await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }));
     await expectPasswordUnchanged();
   });
 
@@ -439,20 +334,10 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     await createAccount();
     const flow = await openFlow();
     for (let attempt = 1; attempt <= 4; attempt += 1) {
-      expectResetInvalid(
-        await confirm({
-          challenge: flow.challenge,
-          otp: wrongOtp(flow.otp),
-          newPassword,
-        }),
-      );
+      expectResetInvalid(await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword }));
     }
 
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }).expect(200);
 
     await login(newPassword).expect(200);
   });
@@ -461,30 +346,16 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const id = await createAccount();
     const flow = await openFlow();
     for (let attempt = 1; attempt <= 3; attempt += 1) {
-      await confirm({
-        challenge: flow.challenge,
-        otp: wrongOtp(flow.otp),
-        newPassword,
-      });
+      await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword });
     }
 
-    const results = await Promise.all(
-      [1, 2, 3, 4].map(() =>
-        confirm({
-          challenge: flow.challenge,
-          otp: wrongOtp(flow.otp),
-          newPassword,
-        }),
-      ),
-    );
+    const results = await Promise.all([1, 2, 3, 4].map(() => confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword })));
 
     for (const result of results) expectResetInvalid(result);
     const reset = await readReset(id);
     expect(reset.attempts).toBe(5);
     expect(reset.invalidated_at).toBeInstanceOf(Date);
-    expectResetInvalid(
-      await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }),
-    );
+    expectResetInvalid(await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }));
     await expectPasswordUnchanged();
   });
 
@@ -495,24 +366,13 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const flow = await openFlow();
     const resets = app.get(PasswordResetsRepository);
     const read = resets.findByChallengeHash.bind(resets);
-    jest
-      .spyOn(resets, "findByChallengeHash")
-      .mockImplementationOnce(async (hash) => {
-        const reset = await read(hash);
-        await accounts.collection.updateOne(
-          { _id: id },
-          { $inc: { auth_version: 1 } },
-        );
-        return reset;
-      });
+    jest.spyOn(resets, "findByChallengeHash").mockImplementationOnce(async (hash) => {
+      const reset = await read(hash);
+      await accounts.collection.updateOne({ _id: id }, { $inc: { auth_version: 1 } });
+      return reset;
+    });
 
-    expectResetInvalid(
-      await confirm({
-        challenge: flow.challenge,
-        otp: wrongOtp(flow.otp),
-        newPassword,
-      }),
-    );
+    expectResetInvalid(await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword }));
 
     expect((await readReset(id)).attempts).toBe(0);
   });
@@ -521,34 +381,16 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const id = await createAccount();
     const flow = await openFlow();
     for (let attempt = 0; attempt < 4; attempt++) {
-      expectResetInvalid(
-        await confirm({
-          challenge: flow.challenge,
-          otp: wrongOtp(flow.otp),
-          newPassword,
-        }),
-      );
+      expectResetInvalid(await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword }));
     }
-    await setValidator("password_resets", {
-      invalidated_at: { $exists: false },
-    });
-    const failed = await confirm({
-      challenge: flow.challenge,
-      otp: wrongOtp(flow.otp),
-      newPassword,
-    });
+    await setValidator("password_resets", { invalidated_at: { $exists: false } });
+    const failed = await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword });
     await removeValidators();
     expect(failed.status).toBe(503);
     expect((await readReset(id)).attempts).toBe(4);
     expect((await readReset(id)).invalidated_at).toBeUndefined();
 
-    expectResetInvalid(
-      await confirm({
-        challenge: flow.challenge,
-        otp: wrongOtp(flow.otp),
-        newPassword,
-      }),
-    );
+    expectResetInvalid(await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword }));
     const reset = await readReset(id);
     expect(reset.attempts).toBe(5);
     expect(reset.invalidated_at).toBeInstanceOf(Date);
@@ -560,11 +402,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
 
     await pretendSecondsPassed(601);
     expect(await readReset(id)).toBeDefined();
-    const response = await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    });
+    const response = await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword });
 
     expectResetInvalid(response);
     await expectPasswordUnchanged();
@@ -575,11 +413,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const flow = await openFlow();
 
     await pretendSecondsPassed(590);
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }).expect(200);
   });
 
   // ---------- US-05-TC08: OTP cũ sau resend, challenge cũ sau flow mới ----------
@@ -591,18 +425,8 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const second = await openFlow(memberPhone, first.challenge);
     expect(second.challenge).toBe(first.challenge);
 
-    expectResetInvalid(
-      await confirm({
-        challenge: first.challenge,
-        otp: first.otp,
-        newPassword,
-      }),
-    );
-    await confirm({
-      challenge: second.challenge,
-      otp: second.otp,
-      newPassword,
-    }).expect(200);
+    expectResetInvalid(await confirm({ challenge: first.challenge, otp: first.otp, newPassword }));
+    await confirm({ challenge: second.challenge, otp: second.otp, newPassword }).expect(200);
   });
 
   it("US-05-TC08: mở flow mới thì challenge cũ (kèm OTP cũ) bị vô hiệu hóa, flow mới dùng được", async () => {
@@ -612,72 +436,32 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const second = await openFlow();
     expect(second.challenge).not.toBe(first.challenge);
 
-    expectResetInvalid(
-      await confirm({
-        challenge: first.challenge,
-        otp: first.otp,
-        newPassword,
-      }),
-    );
-    await confirm({
-      challenge: second.challenge,
-      otp: second.otp,
-      newPassword,
-    }).expect(200);
+    expectResetInvalid(await confirm({ challenge: first.challenge, otp: first.otp, newPassword }));
+    await confirm({ challenge: second.challenge, otp: second.otp, newPassword }).expect(200);
   });
 
   // ---------- US-05-TC09: account đổi sau khi yêu cầu mã ----------
 
   describe("US-05-TC09: account thay đổi sau khi yêu cầu mã thì OTP đúng cũng bị từ chối", () => {
     // Spec: password/identity/role/khóa thay đổi auth_version; F06 còn kiểm email và trạng thái ACTIVE riêng.
-    const changes: {
-      name: string;
-      change: (id: Types.ObjectId) => Promise<unknown>;
-    }[] = [
+    const changes: { name: string; change: (id: Types.ObjectId) => Promise<unknown> }[] = [
       {
         name: "đổi phone (auth_version tăng)",
-        change: (id) =>
-          accounts.collection.updateOne(
-            { _id: id },
-            { $set: { phone: "0907777777" }, $inc: { auth_version: 1 } },
-          ),
+        change: (id) => accounts.collection.updateOne({ _id: id }, { $set: { phone: "0907777777" }, $inc: { auth_version: 1 } }),
       },
       {
         name: "đổi email (snapshot email không khớp)",
-        change: (id) =>
-          accounts.collection.updateOne(
-            { _id: id },
-            { $set: { email: "email.moi@example.com" } },
-          ),
+        change: (id) => accounts.collection.updateOne({ _id: id }, { $set: { email: "email.moi@example.com" } }),
       },
       {
         name: "đổi role (auth_version tăng)",
         change: async (id) => {
-          const trainer = await app
-            .get(UsersRepository)
-            .ensureRole("TRAINER", "TRAINER");
-          await accounts.collection.updateOne(
-            { _id: id },
-            { $set: { role_id: trainer._id }, $inc: { auth_version: 1 } },
-          );
+          const trainer = await app.get(UsersRepository).ensureRole("TRAINER", "TRAINER");
+          await accounts.collection.updateOne({ _id: id }, { $set: { role_id: trainer._id }, $inc: { auth_version: 1 } });
         },
       },
-      {
-        name: "bị khóa LOCKED",
-        change: (id) =>
-          accounts.collection.updateOne(
-            { _id: id },
-            { $set: { status: "LOCKED" } },
-          ),
-      },
-      {
-        name: "auth_version tăng vì lý do khác",
-        change: (id) =>
-          accounts.collection.updateOne(
-            { _id: id },
-            { $inc: { auth_version: 1 } },
-          ),
-      },
+      { name: "bị khóa LOCKED", change: (id) => accounts.collection.updateOne({ _id: id }, { $set: { status: "LOCKED" } }) },
+      { name: "auth_version tăng vì lý do khác", change: (id) => accounts.collection.updateOne({ _id: id }, { $inc: { auth_version: 1 } }) },
     ];
 
     it.each(changes)("US-05-TC09: $name", async ({ change }) => {
@@ -686,11 +470,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
       await change(id);
       const before = await readAccount(id);
 
-      const response = await confirm({
-        challenge: flow.challenge,
-        otp: flow.otp,
-        newPassword,
-      });
+      const response = await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword });
 
       expectResetInvalid(response);
       const after = await readAccount(id);
@@ -704,13 +484,9 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const device = await loginDevice();
     const flow = await openFlow();
     const changedPassword = "MậtKhẩuUS-67-Đổi-789";
-    await changePassword(device.token, oldPassword, changedPassword).expect(
-      200,
-    );
+    await changePassword(device.token, oldPassword, changedPassword).expect(200);
 
-    expectResetInvalid(
-      await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }),
-    );
+    expectResetInvalid(await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }));
 
     await login(changedPassword).expect(200);
     await login(newPassword).expect(401);
@@ -726,16 +502,8 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const passwordB = "MậtKhẩuMớiB-US05-222";
 
     const [first, second] = await Promise.all([
-      confirm({
-        challenge: flow.challenge,
-        otp: flow.otp,
-        newPassword: passwordA,
-      }),
-      confirm({
-        challenge: flow.challenge,
-        otp: flow.otp,
-        newPassword: passwordB,
-      }),
+      confirm({ challenge: flow.challenge, otp: flow.otp, newPassword: passwordA }),
+      confirm({ challenge: flow.challenge, otp: flow.otp, newPassword: passwordB }),
     ]);
 
     expect([first.status, second.status].sort()).toEqual([200, 400]);
@@ -752,19 +520,9 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
   it("US-05-TC10: OTP đã dùng thành công thì dùng lại lần nữa bị 400 RESET_INVALID", async () => {
     await createAccount();
     const flow = await openFlow();
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }).expect(200);
 
-    expectResetInvalid(
-      await confirm({
-        challenge: flow.challenge,
-        otp: flow.otp,
-        newPassword: "MậtKhẩuKhác-US05-333",
-      }),
-    );
+    expectResetInvalid(await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword: "MậtKhẩuKhác-US05-333" }));
 
     await login(newPassword).expect(200);
   });
@@ -777,15 +535,9 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const accountBefore = await readAccount(id);
     const resetBefore = await readReset(id);
     // MongoDB từ chối mọi lần ghi làm auth_version lớn hơn hiện tại (lần reset bắt buộc tăng auth_version).
-    await setValidator("accounts", {
-      $expr: { $lte: ["$auth_version", accountBefore.auth_version] },
-    });
+    await setValidator("accounts", { $expr: { $lte: ["$auth_version", accountBefore.auth_version] } });
 
-    const response = await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    });
+    const response = await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword });
 
     await removeValidators();
     expect(response.status).toBe(503);
@@ -793,11 +545,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     expect(await readAccount(id)).toEqual(accountBefore);
     expect(await readReset(id)).toEqual(resetBefore);
     // Không có gì được commit nên mã vẫn còn dùng được.
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }).expect(200);
   });
 
   it("US-05-TC11: lỗi ghi record reset trước commit thì trả 503, không đổi password, không ghi used_at", async () => {
@@ -808,11 +556,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     // MongoDB từ chối mọi lần ghi used_at vào password_resets.
     await setValidator("password_resets", { used_at: { $exists: false } });
 
-    const response = await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    });
+    const response = await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword });
 
     await removeValidators();
     expect(response.status).toBe(503);
@@ -836,11 +580,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
       const changedPassword = `MậtKhẩuUS67-${round}-Đổi`;
 
       const [reset, change] = await Promise.all([
-        confirm({
-          challenge: flow.challenge,
-          otp: flow.otp,
-          newPassword: resetPassword,
-        }),
+        confirm({ challenge: flow.challenge, otp: flow.otp, newPassword: resetPassword }),
         changePassword(device.token, oldPassword, changedPassword),
       ]);
 
@@ -850,12 +590,9 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
         expectResetInvalid(reset);
         expect(change.status).toBe(200);
       }
-      const finalPassword =
-        reset.status === 200 ? resetPassword : changedPassword;
+      const finalPassword = reset.status === 200 ? resetPassword : changedPassword;
       for (const candidate of [oldPassword, resetPassword, changedPassword]) {
-        await login(candidate, phone).expect(
-          candidate === finalPassword ? 200 : 401,
-        );
+        await login(candidate, phone).expect(candidate === finalPassword ? 200 : 401);
       }
     }
   }, 120000);
@@ -872,11 +609,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
 
       const [resend, reset] = await Promise.all([
         requestReset({ identifier: phone, challenge: first.challenge }),
-        confirm({
-          challenge: first.challenge,
-          otp: first.otp,
-          newPassword: resetPassword,
-        }),
+        confirm({ challenge: first.challenge, otp: first.otp, newPassword: resetPassword }),
       ]);
       expect(resend.status).toBe(202);
       await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -884,25 +617,14 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
 
       if (reset.status === 200) {
         // Confirm thắng: flow đã dùng, nếu resend vẫn gửi thư thì mã trong thư đó cũng không dùng được.
-        if (newMail)
-          expectResetInvalid(
-            await confirm({
-              challenge: first.challenge,
-              otp: extractOtp(newMail)!,
-              newPassword: "MậtKhẩuKhác-US05-999",
-            }),
-          );
+        if (newMail) expectResetInvalid(await confirm({ challenge: first.challenge, otp: extractOtp(newMail)!, newPassword: "MậtKhẩuKhác-US05-999" }));
         await login(resetPassword, phone).expect(200);
       } else {
         // Resend thắng: OTP cũ bị thay, mật khẩu chưa đổi, mã mới trong thư dùng được.
         expectResetInvalid(reset);
         await login(oldPassword, phone).expect(200);
         expect(newMail).toBeDefined();
-        await confirm({
-          challenge: first.challenge,
-          otp: extractOtp(newMail)!,
-          newPassword: resetPassword,
-        }).expect(200);
+        await confirm({ challenge: first.challenge, otp: extractOtp(newMail)!, newPassword: resetPassword }).expect(200);
       }
     }
   }, 120000);
@@ -912,113 +634,28 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
   describe("US-05-TC15: body confirm sai trả 400 VALIDATION_ERROR, không tốn lượt thử, không đổi mật khẩu", () => {
     // Mỗi ca chỉ sai MỘT chỗ; các field còn lại là challenge và OTP đúng của flow vừa mở.
     const cases: { name: string; body: (flow: Flow) => object }[] = [
-      {
-        name: "thiếu challenge",
-        body: (flow) => ({ otp: flow.otp, newPassword }),
-      },
-      {
-        name: "challenge sai cú pháp",
-        body: (flow) => ({ challenge: "abc", otp: flow.otp, newPassword }),
-      },
-      {
-        name: "thiếu otp",
-        body: (flow) => ({ challenge: flow.challenge, newPassword }),
-      },
-      {
-        name: "otp là số (không phải chuỗi)",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: Number(flow.otp),
-          newPassword,
-        }),
-      },
-      {
-        name: "otp 5 chữ số",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: flow.otp.slice(0, 5),
-          newPassword,
-        }),
-      },
-      {
-        name: "otp 7 chữ số",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: `${flow.otp}0`,
-          newPassword,
-        }),
-      },
-      {
-        name: "otp có chữ cái",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: `${flow.otp.slice(0, 5)}a`,
-          newPassword,
-        }),
-      },
-      {
-        name: "thiếu newPassword",
-        body: (flow) => ({ challenge: flow.challenge, otp: flow.otp }),
-      },
-      {
-        name: "newPassword là số",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: flow.otp,
-          newPassword: 123456789012,
-        }),
-      },
+      { name: "thiếu challenge", body: (flow) => ({ otp: flow.otp, newPassword }) },
+      { name: "challenge sai cú pháp", body: (flow) => ({ challenge: "abc", otp: flow.otp, newPassword }) },
+      { name: "thiếu otp", body: (flow) => ({ challenge: flow.challenge, newPassword }) },
+      { name: "otp là số (không phải chuỗi)", body: (flow) => ({ challenge: flow.challenge, otp: Number(flow.otp), newPassword }) },
+      { name: "otp 5 chữ số", body: (flow) => ({ challenge: flow.challenge, otp: flow.otp.slice(0, 5), newPassword }) },
+      { name: "otp 7 chữ số", body: (flow) => ({ challenge: flow.challenge, otp: `${flow.otp}0`, newPassword }) },
+      { name: "otp có chữ cái", body: (flow) => ({ challenge: flow.challenge, otp: `${flow.otp.slice(0, 5)}a`, newPassword }) },
+      { name: "thiếu newPassword", body: (flow) => ({ challenge: flow.challenge, otp: flow.otp }) },
+      { name: "newPassword là số", body: (flow) => ({ challenge: flow.challenge, otp: flow.otp, newPassword: 123456789012 }) },
       // EN01-F06: 12–128 ký tự Unicode, đếm theo ký tự (giống test US-67).
-      {
-        name: "newPassword 11 ký tự",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: flow.otp,
-          newPassword: "a".repeat(11),
-        }),
-      },
-      {
-        name: "newPassword 129 ký tự",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: flow.otp,
-          newPassword: "a".repeat(129),
-        }),
-      },
-      {
-        name: "newPassword 11 emoji",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: flow.otp,
-          newPassword: "😀".repeat(11),
-        }),
-      },
+      { name: "newPassword 11 ký tự", body: (flow) => ({ challenge: flow.challenge, otp: flow.otp, newPassword: "a".repeat(11) }) },
+      { name: "newPassword 129 ký tự", body: (flow) => ({ challenge: flow.challenge, otp: flow.otp, newPassword: "a".repeat(129) }) },
+      { name: "newPassword 11 emoji", body: (flow) => ({ challenge: flow.challenge, otp: flow.otp, newPassword: "😀".repeat(11) }) },
       {
         name: "newPassword 6 emoji (12 đơn vị UTF-16 nhưng chỉ 6 ký tự)",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: flow.otp,
-          newPassword: "😀".repeat(6),
-        }),
+        body: (flow) => ({ challenge: flow.challenge, otp: flow.otp, newPassword: "😀".repeat(6) }),
       },
       {
         name: "field thừa accountId",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: flow.otp,
-          newPassword,
-          accountId: new Types.ObjectId().toHexString(),
-        }),
+        body: (flow) => ({ challenge: flow.challenge, otp: flow.otp, newPassword, accountId: new Types.ObjectId().toHexString() }),
       },
-      {
-        name: "field thừa role",
-        body: (flow) => ({
-          challenge: flow.challenge,
-          otp: flow.otp,
-          newPassword,
-          role: "ADMIN",
-        }),
-      },
+      { name: "field thừa role", body: (flow) => ({ challenge: flow.challenge, otp: flow.otp, newPassword, role: "ADMIN" }) },
     ];
 
     it.each(cases)("US-05-TC15: $name", async ({ body }) => {
@@ -1045,11 +682,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
       await createAccount();
       const flow = await openFlow();
 
-      await confirm({
-        challenge: flow.challenge,
-        otp: flow.otp,
-        newPassword: password,
-      }).expect(200);
+      await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword: password }).expect(200);
 
       await login(password).expect(200);
     });
@@ -1061,11 +694,7 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const flow = await openFlow();
     const spaced = "  MậtKhẩuCóCách-US05  ";
 
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword: spaced,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword: spaced }).expect(200);
 
     await login(spaced).expect(200);
     await login(spaced.trim()).expect(401);
@@ -1075,38 +704,17 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
   it("US-05-TC15: challenge lạ, OTP sai, mã đã dùng, mã hết hạn đều trả lỗi 400 giống hệt nhau", async () => {
     await createAccount();
     const used = await openFlow();
-    await confirm({
-      challenge: used.challenge,
-      otp: used.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: used.challenge, otp: used.otp, newPassword }).expect(200);
     await pretendSecondsPassed(61);
     const active = await openFlow();
 
-    const unknown = await confirm({
-      challenge: unknownChallengeLike(active.challenge),
-      otp: active.otp,
-      newPassword,
-    });
-    const wrong = await confirm({
-      challenge: active.challenge,
-      otp: wrongOtp(active.otp),
-      newPassword,
-    });
-    const reused = await confirm({
-      challenge: used.challenge,
-      otp: used.otp,
-      newPassword,
-    });
+    const unknown = await confirm({ challenge: unknownChallengeLike(active.challenge), otp: active.otp, newPassword });
+    const wrong = await confirm({ challenge: active.challenge, otp: wrongOtp(active.otp), newPassword });
+    const reused = await confirm({ challenge: used.challenge, otp: used.otp, newPassword });
     await pretendSecondsPassed(601);
-    const expired = await confirm({
-      challenge: active.challenge,
-      otp: active.otp,
-      newPassword,
-    });
+    const expired = await confirm({ challenge: active.challenge, otp: active.otp, newPassword });
 
-    for (const response of [unknown, wrong, reused, expired])
-      expectResetInvalid(response);
+    for (const response of [unknown, wrong, reused, expired]) expectResetInvalid(response);
     expect(wrong.body.error).toEqual(unknown.body.error);
     expect(reused.body.error).toEqual(unknown.body.error);
     expect(expired.body.error).toEqual(unknown.body.error);
@@ -1119,20 +727,10 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     const flow = await openFlow();
     for (let attempt = 1; attempt <= 20; attempt += 1) {
       // Challenge lạ mỗi lần khác nhau để không chạm giới hạn 5 lần/challenge.
-      expectResetInvalid(
-        await confirm({
-          challenge: unknownChallengeLike(flow.challenge),
-          otp: flow.otp,
-          newPassword,
-        }),
-      );
+      expectResetInvalid(await confirm({ challenge: unknownChallengeLike(flow.challenge), otp: flow.otp, newPassword }));
     }
 
-    const response = await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    });
+    const response = await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword });
 
     expect(response.status).toBe(429);
     const retryAfter = Number(response.headers["retry-after"]);
@@ -1149,24 +747,10 @@ describe("US-05 quên mật khẩu – bước 3: xác nhận OTP và đặt m�
     await createAccount();
     const flow = await openFlow();
 
-    await confirm({
-      challenge: flow.challenge,
-      otp: wrongOtp(flow.otp),
-      newPassword,
-    });
-    await confirm({
-      challenge: flow.challenge,
-      otp: flow.otp,
-      newPassword,
-    }).expect(200);
+    await confirm({ challenge: flow.challenge, otp: wrongOtp(flow.otp), newPassword });
+    await confirm({ challenge: flow.challenge, otp: flow.otp, newPassword }).expect(200);
 
     const all = logs.join("\n");
-    for (const secret of [
-      flow.otp,
-      wrongOtp(flow.otp),
-      flow.challenge,
-      newPassword,
-    ])
-      expect(all).not.toContain(secret);
+    for (const secret of [flow.otp, wrongOtp(flow.otp), flow.challenge, newPassword]) expect(all).not.toContain(secret);
   });
 });

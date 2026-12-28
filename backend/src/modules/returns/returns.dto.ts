@@ -14,9 +14,7 @@ export class ReturnItemInputDto {
   quantity!: number;
   @ApiProperty() @IsBoolean() restockable!: boolean;
   @ApiProperty({ minLength: 10, maxLength: 500 })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.trim() : value,
-  )
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value))
   @IsString()
   @Length(10, 500)
   conditionNote!: string;
@@ -30,13 +28,7 @@ export class ReceiveReturnDto extends CancelOrderDto {
   @Type(() => ReturnItemInputDto)
   items!: ReturnItemInputDto[];
 }
-export class ReturnQueryDto extends PickType(RefundQueryDto, [
-  "orderId",
-  "fromDate",
-  "toDate",
-  "page",
-  "limit",
-] as const) {}
+export class ReturnQueryDto extends PickType(RefundQueryDto, ["orderId", "fromDate", "toDate", "page", "limit"] as const) {}
 export class ReceiveReturnResultDto {
   @ApiProperty() returnId!: string;
   @ApiProperty({ required: false }) refundId?: string;

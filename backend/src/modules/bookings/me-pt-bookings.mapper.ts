@@ -4,11 +4,7 @@ import { MePtBookingItem, ReviewProjection } from './me-pt-bookings.types';
 import { PtBooking } from './schemas/pt-booking.schema';
 
 // US-27-TC08: tên PT và địa điểm lấy snapshot lúc đặt, không đọc lại tên PT hiện tại.
-export function toMePtBookingItem(
-  booking: PtBooking,
-  cancelAllowed: boolean,
-  review: ReviewProjection,
-): MePtBookingItem {
+export function toMePtBookingItem(booking: PtBooking, cancelAllowed: boolean, review: ReviewProjection): MePtBookingItem {
   const item: MePtBookingItem = {
     id: booking._id.toHexString(),
     membershipId: booking.membership_id.toHexString(),

@@ -66,64 +66,43 @@ export interface ChangeRoleInput {
 
 export const usersApi = {
   accessRoles(signal?: AbortSignal) {
-    return apiClient.requestOnce<{ items: AccessRole[] }>("/access/roles", {
-      signal,
-    });
+    return apiClient.requestOnce<{ items: AccessRole[] }>("/access/roles", { signal });
   },
   changeRole(id: string, input: ChangeRoleInput) {
-    return apiClient.requestOnce<ChangeStatusResult>(
-      `/users/${encodeURIComponent(id)}/role`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-    );
+    return apiClient.requestOnce<ChangeStatusResult>(`/users/${encodeURIComponent(id)}/role`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
   },
   statusDetail(id: string, signal?: AbortSignal) {
-    return apiClient.requestOnce<UserAccount>(
-      `/users/${encodeURIComponent(id)}`,
-      { signal },
-    );
+    return apiClient.requestOnce<UserAccount>(`/users/${encodeURIComponent(id)}`, { signal });
   },
   changeStatus(id: string, input: ChangeStatusInput) {
-    return apiClient.requestOnce<ChangeStatusResult>(
-      `/users/${encodeURIComponent(id)}/status`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-    );
+    return apiClient.requestOnce<ChangeStatusResult>(`/users/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
   },
   list(query: UsersQuery, signal?: AbortSignal) {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query))
-      if (value !== undefined && value !== "") params.set(key, String(value));
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
     return apiClient.request<UsersPage>(`/users?${params}`, { signal });
   },
   // Đếm Admin đang hoạt động. Dùng requestOnce để 401 không tự làm mới phiên khi hộp khóa/phân quyền đang mở (US-07, US-08).
   async countActiveAdmins(signal?: AbortSignal) {
-    const page = await apiClient.requestOnce<UsersPage>(
-      "/users?page=1&limit=1&roleCode=ADMIN&status=ACTIVE",
-      { signal },
-    );
+    const page = await apiClient.requestOnce<UsersPage>("/users?page=1&limit=1&roleCode=ADMIN&status=ACTIVE", { signal });
     return page.total;
   },
   roles(signal?: AbortSignal) {
     return apiClient.request<{ items: UserRole[] }>("/users/roles", { signal });
   },
   detail(id: string, signal?: AbortSignal) {
-    return apiClient.request<UserAccount>(`/users/${encodeURIComponent(id)}`, {
-      signal,
-    });
+    return apiClient.request<UserAccount>(`/users/${encodeURIComponent(id)}`, { signal });
   },
   create(input: CreateUserInput) {
-    return apiClient.request<UserAccount>("/users", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    return apiClient.request<UserAccount>("/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
   },
   update(id: string, input: UpdateUserInput) {
     return apiClient.request<UserAccount>(`/users/${encodeURIComponent(id)}`, {

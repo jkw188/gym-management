@@ -14,10 +14,7 @@ export class MePtBookingsController {
   // US-27-TC07, US-27-TC08, US-27-TC10, US-27-TC11
   @Get("pt-bookings")
   @FixedPermission("ptBookings.readOwn")
-  list(
-    @CurrentUser() user: AuthPrincipal,
-    @Query() query: MePtBookingsQueryDto,
-  ) {
+  list(@CurrentUser() user: AuthPrincipal, @Query() query: MePtBookingsQueryDto) {
     return this.service.list(user.id, query);
   }
 

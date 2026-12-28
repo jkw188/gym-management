@@ -30,31 +30,13 @@ const origin = "http://localhost:5173";
 const databaseName = "gym_management_test_us31_own";
 const password = "MậtKhẩuUS-31-123";
 const base = "/api/me/trainer-reviews";
-const REVIEW_FIELDS = [
-  "booking",
-  "comment",
-  "createdAt",
-  "id",
-  "memberDisplayName",
-  "rating",
-];
+const REVIEW_FIELDS = ["booking", "comment", "createdAt", "id", "memberDisplayName", "rating"];
 const BOOKING_FIELDS = ["endAt", "id", "startAt"];
 
 type Auth = { accessToken: string };
 type Pt = Auth & { trainerId: ObjectId };
-type Member = {
-  memberId: ObjectId;
-  fullName: string;
-  phone: string;
-  email: string;
-};
-type Review = {
-  reviewId: ObjectId;
-  bookingId: ObjectId;
-  start: Date;
-  end: Date;
-  createdAt: Date;
-};
+type Member = { memberId: ObjectId; fullName: string; phone: string; email: string };
+type Review = { reviewId: ObjectId; bookingId: ObjectId; start: Date; end: Date; createdAt: Date };
 type Item = Record<string, unknown> & { id: string };
 
 describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
@@ -64,10 +46,7 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -85,30 +64,21 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
       SMTP_FROM: "no-reply@gym.test",
     });
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     const { configureHttp } = await import("../src/common/http/configure-http");
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ: mỗi test dùng bộ mới để không bị 429.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await connection.db!.collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
   });
 
@@ -127,30 +97,18 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
 
   // ---------- Tài khoản ----------
   let phoneSeq = 0;
-  async function account(
-    roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN",
-    fullName: string,
-  ) {
+  async function account(roleCode: "MEMBER" | "TRAINER" | "STAFF" | "ADMIN", fullName: string) {
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
     phoneSeq += 1;
     const phone = `0914000${String(phoneSeq).padStart(3, "0")}`;
-    const created = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName,
-      passwordHash,
-    });
+    const created = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName, passwordHash });
     return { accountId: created.id, phone };
   }
 
   async function loginAs(phone: string) {
-    const response = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
+    const response = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
     return response.body.accessToken as string;
   }
 
@@ -164,16 +122,18 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
     const owner = await account("TRAINER", name);
     const trainerId = new ObjectId();
     const now = new Date();
-    await db().collection("trainers").insertOne({
-      _id: trainerId,
-      id: trainerId,
-      account_id: owner.accountId,
-      specialty: "The hinh",
-      status: "ACTIVE",
-      version: 0,
-      created_at: now,
-      updated_at: now,
-    });
+    await db()
+      .collection("trainers")
+      .insertOne({
+        _id: trainerId,
+        id: trainerId,
+        account_id: owner.accountId,
+        specialty: "The hinh",
+        status: "ACTIVE",
+        version: 0,
+        created_at: now,
+        updated_at: now,
+      });
     return { trainerId, accessToken: await loginAs(owner.phone) };
   }
 
@@ -204,11 +164,7 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
   }
 
   // Buổi PT COMPLETED mẫu (thay US-28/US-64): khuôn pt_bookings của US-28 + completed_at của US-64.
-  async function completedBooking(
-    who: Member,
-    trainerId: ObjectId,
-    start: Date,
-  ) {
+  async function completedBooking(who: Member, trainerId: ObjectId, start: Date) {
     const id = new ObjectId();
     const end = new Date(start.getTime() + 60 * 60 * 1000);
     await db()
@@ -239,19 +195,9 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
   async function review(
     who: Member,
     trainerId: ObjectId,
-    options: {
-      rating: number;
-      comment: string;
-      createdAt: Date;
-      sessionStart: Date;
-      displayName?: string;
-    },
+    options: { rating: number; comment: string; createdAt: Date; sessionStart: Date; displayName?: string },
   ): Promise<Review> {
-    const booking = await completedBooking(
-      who,
-      trainerId,
-      options.sessionStart,
-    );
+    const booking = await completedBooking(who, trainerId, options.sessionStart);
     const reviewId = new ObjectId();
     await db()
       .collection("trainer_reviews")
@@ -268,27 +214,14 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
         trainer_name_snapshot: "PT Tran Van Binh",
         member_display_name_snapshot: options.displayName ?? who.fullName,
       });
-    return {
-      reviewId,
-      bookingId: booking.id,
-      start: booking.start,
-      end: booking.end,
-      createdAt: options.createdAt,
-    };
+    return { reviewId, bookingId: booking.id, start: booking.start, end: booking.end, createdAt: options.createdAt };
   }
 
   function list(user: Auth, query: Record<string, string | number> = {}) {
-    return http()
-      .get(base)
-      .query(query)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${user.accessToken}`);
+    return http().get(base).query(query).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`);
   }
   function detail(user: Auth, id: string) {
-    return http()
-      .get(`${base}/${id}`)
-      .set("Origin", origin)
-      .set("Authorization", `Bearer ${user.accessToken}`);
+    return http().get(`${base}/${id}`).set("Origin", origin).set("Authorization", `Bearer ${user.accessToken}`);
   }
   const ids = (body: { items: Item[] }) => body.items.map((item) => item.id);
 
@@ -300,13 +233,7 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
   }
 
   // Một review trả về phải đúng 6 field, đúng giá trị nguồn, không có thông tin liên hệ của hội viên.
-  function expectReviewView(
-    view: Record<string, unknown>,
-    source: Review,
-    rating: number,
-    comment: string,
-    displayName: string,
-  ) {
+  function expectReviewView(view: Record<string, unknown>, source: Review, rating: number, comment: string, displayName: string) {
     expect(Object.keys(view).sort()).toEqual(REVIEW_FIELDS);
     expect(view.id).toBe(source.reviewId.toHexString());
     expect(view.rating).toBe(rating);
@@ -339,13 +266,7 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
 
       expect(response.body.profileLinked).toBe(true);
       expect(response.body.items).toHaveLength(1);
-      expectReviewView(
-        response.body.items[0],
-        older,
-        4,
-        "PT nhiệt tình, chỉ kỹ thuật rõ",
-        "An Nguyen (snapshot)",
-      );
+      expectReviewView(response.body.items[0], older, 4, "PT nhiệt tình, chỉ kỹ thuật rõ", "An Nguyen (snapshot)");
     });
 
     it("US-31-TC01: danh sách sắp theo thời điểm gửi review mới nhất trước, không theo giờ buổi tập", async () => {
@@ -353,40 +274,20 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
       const an = await member("Nguyen Van An");
       const binh = await member("Le Thi Binh");
       // Buổi sớm hơn nhưng review gửi muộn hơn → phải đứng đầu.
-      const lateReview = await review(an, pt.trainerId, {
-        rating: 5,
-        comment: "Tốt",
-        createdAt: daysAgo(1),
-        sessionStart: daysAgo(10),
-      });
-      const earlyReview = await review(binh, pt.trainerId, {
-        rating: 3,
-        comment: "Ổn",
-        createdAt: daysAgo(3),
-        sessionStart: daysAgo(4),
-      });
+      const lateReview = await review(an, pt.trainerId, { rating: 5, comment: "Tốt", createdAt: daysAgo(1), sessionStart: daysAgo(10) });
+      const earlyReview = await review(binh, pt.trainerId, { rating: 3, comment: "Ổn", createdAt: daysAgo(3), sessionStart: daysAgo(4) });
 
       const response = await list(pt).expect(200);
 
-      expect(ids(response.body)).toEqual([
-        lateReview.reviewId.toHexString(),
-        earlyReview.reviewId.toHexString(),
-      ]);
+      expect(ids(response.body)).toEqual([lateReview.reviewId.toHexString(), earlyReview.reviewId.toHexString()]);
     });
 
     it("US-31-TC01: chi tiết 200 đúng 6 field", async () => {
       const pt = await trainer();
       const an = await member("Nguyen Van An");
-      const mine = await review(an, pt.trainerId, {
-        rating: 5,
-        comment: "Rất hài lòng",
-        createdAt: daysAgo(1),
-        sessionStart: daysAgo(2),
-      });
+      const mine = await review(an, pt.trainerId, { rating: 5, comment: "Rất hài lòng", createdAt: daysAgo(1), sessionStart: daysAgo(2) });
 
-      const response = await detail(pt, mine.reviewId.toHexString()).expect(
-        200,
-      );
+      const response = await detail(pt, mine.reviewId.toHexString()).expect(200);
 
       expectReviewView(response.body, mine, 5, "Rất hài lòng", "Nguyen Van An");
     });
@@ -394,17 +295,10 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
     it("US-31-TC01: không trả điện thoại, email của hội viên ở danh sách và chi tiết (F03)", async () => {
       const pt = await trainer();
       const an = await member("Nguyen Van An");
-      const mine = await review(an, pt.trainerId, {
-        rating: 4,
-        comment: "Ổn",
-        createdAt: daysAgo(1),
-        sessionStart: daysAgo(2),
-      });
+      const mine = await review(an, pt.trainerId, { rating: 4, comment: "Ổn", createdAt: daysAgo(1), sessionStart: daysAgo(2) });
 
       const listed = JSON.stringify((await list(pt).expect(200)).body);
-      const shown = JSON.stringify(
-        (await detail(pt, mine.reviewId.toHexString()).expect(200)).body,
-      );
+      const shown = JSON.stringify((await detail(pt, mine.reviewId.toHexString()).expect(200)).body);
 
       for (const text of [listed, shown]) {
         expect(text).not.toContain(an.phone);
@@ -418,25 +312,13 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
       const ptA = await trainer("PT A");
       const ptB = await trainer("PT B");
       const an = await member("Nguyen Van An");
-      const ofA = await review(an, ptA.trainerId, {
-        rating: 5,
-        comment: "Bí mật của PT A",
-        createdAt: daysAgo(1),
-        sessionStart: daysAgo(2),
-      });
-      const ofB = await review(an, ptB.trainerId, {
-        rating: 3,
-        comment: "Của PT B",
-        createdAt: daysAgo(1),
-        sessionStart: daysAgo(3),
-      });
+      const ofA = await review(an, ptA.trainerId, { rating: 5, comment: "Bí mật của PT A", createdAt: daysAgo(1), sessionStart: daysAgo(2) });
+      const ofB = await review(an, ptB.trainerId, { rating: 3, comment: "Của PT B", createdAt: daysAgo(1), sessionStart: daysAgo(3) });
 
       const response = await list(ptB).expect(200);
 
       expect(ids(response.body)).toEqual([ofB.reviewId.toHexString()]);
-      expect(JSON.stringify(response.body)).not.toContain(
-        ofA.reviewId.toHexString(),
-      );
+      expect(JSON.stringify(response.body)).not.toContain(ofA.reviewId.toHexString());
       expect(JSON.stringify(response.body)).not.toContain("Bí mật của PT A");
     });
 
@@ -444,12 +326,7 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
       const ptA = await trainer("PT A");
       const ptB = await trainer("PT B");
       const an = await member("Nguyen Van An");
-      const ofA = await review(an, ptA.trainerId, {
-        rating: 5,
-        comment: "Bí mật của PT A",
-        createdAt: daysAgo(1),
-        sessionStart: daysAgo(2),
-      });
+      const ofA = await review(an, ptA.trainerId, { rating: 5, comment: "Bí mật của PT A", createdAt: daysAgo(1), sessionStart: daysAgo(2) });
 
       const response = await detail(ptB, ofA.reviewId.toHexString());
 
@@ -462,16 +339,9 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
       const ptA = await trainer("PT A");
       const ptB = await trainer("PT B");
       const an = await member("Nguyen Van An");
-      await review(an, ptA.trainerId, {
-        rating: 5,
-        comment: "Bí mật của PT A",
-        createdAt: daysAgo(1),
-        sessionStart: daysAgo(2),
-      });
+      await review(an, ptA.trainerId, { rating: 5, comment: "Bí mật của PT A", createdAt: daysAgo(1), sessionStart: daysAgo(2) });
 
-      const response = await list(ptB, {
-        trainerId: ptA.trainerId.toHexString(),
-      });
+      const response = await list(ptB, { trainerId: ptA.trainerId.toHexString() });
 
       expectError(response, 400);
       expect(JSON.stringify(response.body)).not.toContain("Bí mật của PT A");
@@ -480,10 +350,7 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
     it("US-31-TC02: gửi trainerId của chính mình kèm bộ lọc hợp lệ → vẫn 400, không bỏ qua im lặng", async () => {
       const pt = await trainer();
 
-      expectError(
-        await list(pt, { trainerId: pt.trainerId.toHexString(), rating: 5 }),
-        400,
-      );
+      expectError(await list(pt, { trainerId: pt.trainerId.toHexString(), rating: 5 }), 400);
     });
 
     it("US-31-TC02: id chi tiết sai định dạng → 400; id hợp lệ nhưng không tồn tại → 404", async () => {
@@ -495,33 +362,20 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
   });
 
   describe("US-31-TC03: Member/Staff/Admin gọi route của PT", () => {
-    it.each(["MEMBER", "STAFF", "ADMIN"] as const)(
-      "US-31-TC03: %s gọi danh sách và chi tiết → 403",
-      async (roleCode) => {
-        const pt = await trainer();
-        const an = await member("Nguyen Van An");
-        const mine = await review(an, pt.trainerId, {
-          rating: 5,
-          comment: "Tốt",
-          createdAt: daysAgo(1),
-          sessionStart: daysAgo(2),
-        });
-        const other = await userOf(roleCode);
+    it.each(["MEMBER", "STAFF", "ADMIN"] as const)("US-31-TC03: %s gọi danh sách và chi tiết → 403", async (roleCode) => {
+      const pt = await trainer();
+      const an = await member("Nguyen Van An");
+      const mine = await review(an, pt.trainerId, { rating: 5, comment: "Tốt", createdAt: daysAgo(1), sessionStart: daysAgo(2) });
+      const other = await userOf(roleCode);
 
-        expectError(await list(other), 403);
-        expectError(await detail(other, mine.reviewId.toHexString()), 403);
-      },
-    );
+      expectError(await list(other), 403);
+      expectError(await detail(other, mine.reviewId.toHexString()), 403);
+    });
 
     it("US-31-TC03: không có phiên đăng nhập → 401", async () => {
       const response = await http().get(base).set("Origin", origin);
       expectError(response, 401);
-      expectError(
-        await http()
-          .get(`${base}/${new ObjectId().toHexString()}`)
-          .set("Origin", origin),
-        401,
-      );
+      expectError(await http().get(`${base}/${new ObjectId().toHexString()}`).set("Origin", origin), 401);
     });
   });
 
@@ -532,12 +386,7 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
       // Review của một PT khác tồn tại: PT chưa link không được thấy nhờ "rơi" về bộ lọc rỗng.
       const pt = await trainer();
       const an = await member("Nguyen Van An");
-      const ofOther = await review(an, pt.trainerId, {
-        rating: 5,
-        comment: "Tốt",
-        createdAt: daysAgo(1),
-        sessionStart: daysAgo(2),
-      });
+      const ofOther = await review(an, pt.trainerId, { rating: 5, comment: "Tốt", createdAt: daysAgo(1), sessionStart: daysAgo(2) });
 
       const response = await list(unlinked).expect(200);
 
@@ -556,9 +405,7 @@ describe("US-31 bước 1: PT xem đánh giá của chính mình", () => {
       expect(response.body.profileLinked).toBe(true);
       expect(response.body.items).toEqual([]);
       expect(JSON.stringify(response.body)).not.toMatch(/"rating":0/);
-      expect(await db().collection("trainer_reviews").countDocuments({})).toBe(
-        0,
-      );
+      expect(await db().collection("trainer_reviews").countDocuments({})).toBe(0);
     });
   });
 });

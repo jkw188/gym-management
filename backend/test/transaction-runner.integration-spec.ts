@@ -24,20 +24,8 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
   let runner: TransactionRunner;
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: mongoBinary,
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: "gym_management_test_en02",
-      },
-    });
-    connection = await mongoose
-      .createConnection(mongo.getUri(), {
-        dbName: "gym_management_test_en02",
-        runtimeAdapters: { os },
-      })
-      .asPromise();
+    mongo = await MongoMemoryReplSet.create({ binary: mongoBinary, replSet: { count: 1, storageEngine: "wiredTiger", dbName: "gym_management_test_en02" } });
+    connection = await mongoose.createConnection(mongo.getUri(), { dbName: "gym_management_test_en02", runtimeAdapters: { os } }).asPromise();
     runner = new TransactionRunner(connection);
   }, 600000);
 
@@ -60,12 +48,8 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
     const boom = new Error("cố ý lỗi trước commit");
     await expect(
       runner.run(async (session) => {
-        await connection
-          .collection("payments")
-          .insertOne({ amount: 1000 }, { session });
-        await connection
-          .collection("invoices")
-          .insertOne({ invoiceNo: "INV-1" }, { session });
+        await connection.collection("payments").insertOne({ amount: 1000 }, { session });
+        await connection.collection("invoices").insertOne({ invoiceNo: "INV-1" }, { session });
         throw boom;
       }),
     ).rejects.toBe(boom);
@@ -91,12 +75,8 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
     let usedSession: ClientSession | undefined;
     const result = await runner.run(async (session) => {
       usedSession = session;
-      await connection
-        .collection("payments")
-        .insertOne({ amount: 1000 }, { session });
-      await connection
-        .collection("invoices")
-        .insertOne({ invoiceNo: "INV-1" }, { session });
+      await connection.collection("payments").insertOne({ amount: 1000 }, { session });
+      await connection.collection("invoices").insertOne({ invoiceNo: "INV-1" }, { session });
       return "xong";
     });
 
@@ -111,9 +91,7 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
     let attempts = 0;
     await runner.run(async (session) => {
       attempts += 1;
-      await connection
-        .collection("payments")
-        .insertOne({ amount: 1000, attempt: attempts }, { session });
+      await connection.collection("payments").insertOne({ amount: 1000, attempt: attempts }, { session });
       if (attempts === 1) throw labeledError("TransientTransactionError");
     });
 
@@ -125,11 +103,7 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
 
   it("EN-02-TC03: lỗi nghiệp vụ không bị retry, callback chạy đúng một lần và lỗi được ném nguyên vẹn", async () => {
     let attempts = 0;
-    const businessError = new ApplicationError(
-      409,
-      "IDEMPOTENCY_CONFLICT",
-      "Trùng khóa",
-    );
+    const businessError = new ApplicationError(409, "IDEMPOTENCY_CONFLICT", "Trùng khóa");
     await expect(
       runner.run(async () => {
         attempts += 1;
@@ -142,17 +116,9 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
 
   // EN-02-F03: transaction phải dùng readConcern snapshot, writeConcern majority, readPreference primary.
   it("EN-02-TC03: transaction dùng readConcern snapshot, writeConcern majority, readPreference primary", async () => {
-    let options:
-      | {
-          readConcern?: { level?: string };
-          writeConcern?: { w?: unknown };
-          readPreference?: { mode?: string };
-        }
-      | undefined;
+    let options: { readConcern?: { level?: string }; writeConcern?: { w?: unknown }; readPreference?: { mode?: string } } | undefined;
     await runner.run(async (session) => {
-      options = (
-        session as unknown as { transaction: { options: typeof options } }
-      ).transaction.options;
+      options = (session as unknown as { transaction: { options: typeof options } }).transaction.options;
     });
 
     expect(options?.readConcern?.level).toBe("snapshot");
@@ -161,9 +127,7 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
   });
 
   it("EN-02-TC03: lỗi commit chưa rõ kết quả vẫn đóng session", async () => {
-    jest
-      .spyOn(ClientSession.prototype, "commitTransaction")
-      .mockRejectedValue(labeledError("UnknownTransactionCommitResult"));
+    jest.spyOn(ClientSession.prototype, "commitTransaction").mockRejectedValue(labeledError("UnknownTransactionCommitResult"));
     let usedSession: ClientSession | undefined;
 
     await runner
@@ -176,16 +140,12 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
   }, 30000);
 
   it("EN-02-TC03: lỗi commit chưa rõ kết quả thì dừng trong hạn 10 giây và trả 503 OPERATION_OUTCOME_UNKNOWN", async () => {
-    jest
-      .spyOn(ClientSession.prototype, "commitTransaction")
-      .mockRejectedValue(labeledError("UnknownTransactionCommitResult"));
+    jest.spyOn(ClientSession.prototype, "commitTransaction").mockRejectedValue(labeledError("UnknownTransactionCommitResult"));
 
     const startedAt = Date.now();
     const failure = await runner
       .run(async (session) => {
-        await connection
-          .collection("payments")
-          .insertOne({ amount: 1000 }, { session });
+        await connection.collection("payments").insertOne({ amount: 1000 }, { session });
       })
       .then(
         () => undefined,
@@ -194,9 +154,7 @@ describe("EN-02 bước 1: TransactionRunner trên replica set", () => {
 
     expect(failure).toBeInstanceOf(ApplicationError);
     expect((failure as ApplicationError).status).toBe(503);
-    expect((failure as ApplicationError).code).toBe(
-      "OPERATION_OUTCOME_UNKNOWN",
-    );
+    expect((failure as ApplicationError).code).toBe("OPERATION_OUTCOME_UNKNOWN");
     // Hạn theo spec là 10 giây; cho dư 2 giây sai số của máy chạy test.
     expect(Date.now() - startedAt).toBeLessThan(12000);
   }, 30000);
@@ -209,12 +167,7 @@ describe("EN-02 bước 1: TransactionRunner trên MongoDB standalone", () => {
 
   beforeAll(async () => {
     standalone = await MongoMemoryServer.create({ binary: mongoBinary });
-    connection = await mongoose
-      .createConnection(standalone.getUri(), {
-        dbName: "gym_management_test_en02_standalone",
-        runtimeAdapters: { os },
-      })
-      .asPromise();
+    connection = await mongoose.createConnection(standalone.getUri(), { dbName: "gym_management_test_en02_standalone", runtimeAdapters: { os } }).asPromise();
     runner = new TransactionRunner(connection);
   }, 600000);
 

@@ -32,8 +32,7 @@ const REASON_MIN_LENGTH = 10;
 const REASON_MAX_LENGTH = 500;
 
 // US-64-C03: không tự xóa review hay trừ gói khác để qua kiểm tra; người có quyền phải đối chiếu nguồn.
-const reconciliationRequired = (message: string) =>
-  new ApplicationError(409, "COMPLETION_RECONCILIATION_REQUIRED", message);
+const reconciliationRequired = (message: string) => new ApplicationError(409, "COMPLETION_RECONCILIATION_REQUIRED", message);
 
 @Injectable()
 export class CorrectBookingService {
@@ -47,56 +46,24 @@ export class CorrectBookingService {
 
   // Admin sửa kết quả buổi PT (mở lại hoặc xác nhận hoàn tất), bắt buộc có lý do.
   async correct(input: CorrectBookingInput): Promise<CorrectedPtBooking> {
-    if (!Types.ObjectId.isValid(input.actorId))
-      throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
+    if (!Types.ObjectId.isValid(input.actorId)) throw new ApplicationError(401, "UNAUTHENTICATED", "Cần đăng nhập lại");
     // US-64-TC10: kiểm lý do TRƯỚC khi mở transaction, không cần đọc DB.
     const reason = this.normalizeReason(input.reason);
     const bookingId = new Types.ObjectId(input.bookingId);
     const actorId = new Types.ObjectId(input.actorId);
-    const requestKey = transactionRequestKey(
-      input.actorId,
-      OPERATION,
-      input.idempotencyKey,
-    );
+    const requestKey = transactionRequestKey(input.actorId, OPERATION, input.idempotencyKey);
 
     // US-64-TC11 (EN-02): payload chuẩn hóa gồm id booking, version, hành động và lý do ĐÃ trim.
-    const payload = {
-      bookingId: bookingId.toHexString(),
-      version: input.version,
-      action: input.action,
-      reason,
-    };
+    const payload = { bookingId: bookingId.toHexString(), version: input.version, action: input.action, reason };
 
     const result = await this.idempotency.execute(
-      {
-        actorId: input.actorId,
-        operation: OPERATION,
-        clientKey: input.idempotencyKey,
-        payload,
-      },
+      { actorId: input.actorId, operation: OPERATION, clientKey: input.idempotencyKey, payload },
       async (session): Promise<WorkResult> => {
         const body: CorrectedPtBooking =
           input.action === "COMPLETE"
             ? // US-64-C01, US-64-TC10: cùng điều kiện quota/khóa với PT; lưu ADMIN_SUPPORT và lý do trong audit.
-              await this.completions.completeInSession(
-                session,
-                bookingId,
-                input.version,
-                {
-                  accountId: actorId,
-                  type: "ADMIN_SUPPORT",
-                  reason,
-                  requestKey,
-                },
-              )
-            : await this.reopenInSession(
-                session,
-                bookingId,
-                input.version,
-                actorId,
-                reason,
-                requestKey,
-              );
+              await this.completions.completeInSession(session, bookingId, input.version, { accountId: actorId, type: "ADMIN_SUPPORT", reason, requestKey })
+            : await this.reopenInSession(session, bookingId, input.version, actorId, reason, requestKey);
         return { status: 200, body: { ...body }, resultIds: { bookingId } };
       },
     );
@@ -121,41 +88,24 @@ export class CorrectBookingService {
     if (!booking) throw bookingNotFound();
 
     // US-64-TC11: chỉ buổi đang COMPLETED mới rút được; BOOKED/CANCELLED → 409.
-    if (booking.status !== "COMPLETED")
-      throw new ApplicationError(
-        409,
-        "INVALID_BOOKING_STATE",
-        "Chỉ rút xác nhận được buổi đã hoàn tất",
-      );
+    if (booking.status !== "COMPLETED") throw new ApplicationError(409, "INVALID_BOOKING_STATE", "Chỉ rút xác nhận được buổi đã hoàn tất");
     if (booking.version !== version) throw versionConflict();
 
     await this.guards.acquire(session, { members: [booking.member_id] });
 
     // US-64-C03, US-64-TC12: đã có đánh giá → không rút, giữ nguyên review.
     if (await this.repository.hasReview(bookingId, session)) {
-      throw reconciliationRequired(
-        "Buổi tập đã có đánh giá, cần đối chiếu trước khi rút xác nhận",
-      );
+      throw reconciliationRequired("Buổi tập đã có đánh giá, cần đối chiếu trước khi rút xác nhận");
     }
     // US-64-C02, US-64-TC12: booking phải còn tham chiếu đúng gói đã bị trừ lúc hoàn tất; đã chuyển gói (nâng cấp) → chặn.
-    if (
-      !booking.completion_membership_id ||
-      !booking.completion_membership_id.equals(booking.membership_id)
-    ) {
-      throw reconciliationRequired(
-        "Buổi tập đã chuyển sang gói khác, cần đối chiếu trước khi rút xác nhận",
-      );
+    if (!booking.completion_membership_id || !booking.completion_membership_id.equals(booking.membership_id)) {
+      throw reconciliationRequired("Buổi tập đã chuyển sang gói khác, cần đối chiếu trước khi rút xác nhận");
     }
     // US-64-C02, US-64-TC12: gói nguồn đã SUPERSEDED nghĩa là used đã được mang sang gói đích → chặn.
-    const membership = await this.repository.findMembership(
-      booking.membership_id,
-      session,
-    );
+    const membership = await this.repository.findMembership(booking.membership_id, session);
     if (!membership) throw dataIntegrityError();
     if (membership.status === "SUPERSEDED") {
-      throw reconciliationRequired(
-        "Gói tập đã được nâng cấp, cần đối chiếu trước khi rút xác nhận",
-      );
+      throw reconciliationRequired("Gói tập đã được nâng cấp, cần đối chiếu trước khi rút xác nhận");
     }
     // US-64-C02: dữ liệu nguồn nhất quán (gói đúng Member, PT, SETTLED, used + BOOKED ≤ quota) và sessions_used ≥ 1.
     const usedBefore = await this.completions.checkMembership(booking, session);
@@ -163,18 +113,11 @@ export class CorrectBookingService {
 
     // US-64-TC11: COMPLETED → BOOKED, version+1, completion_revision+1, bỏ completed_at/by hiện tại.
     // Buổi quá giờ quay lại giữ quota chờ hủy hỗ trợ hoặc xác nhận đúng lại; không mở lịch trống, không phạt Member.
-    const reopened = await this.repository.reopenBooking(
-      { bookingId, version: booking.version, now },
-      session,
-    );
+    const reopened = await this.repository.reopenBooking({ bookingId, version: booking.version, now }, session);
     if (!reopened) throw versionConflict();
 
     // US-64-TC11: used −1; số BOOKED tăng 1 vì booking vừa quay lại BOOKED, nên số buổi còn có thể đặt không đổi.
-    const usedAfter = await this.repository.addSessionsUsed(
-      booking.membership_id,
-      -1,
-      session,
-    );
+    const usedAfter = await this.repository.addSessionsUsed(booking.membership_id, -1, session);
     if (usedAfter === null) throw dataIntegrityError();
 
     // US-64-C04, US-64-TC11: dòng REOPEN append-only; dòng COMPLETE cũ giữ nguyên.
@@ -206,14 +149,8 @@ export class CorrectBookingService {
   // US-64-TC10: reason trim rồi kiểm 10–500 ký tự; trả bản đã trim để lưu.
   private normalizeReason(reason: string): string {
     const trimmed = reason.trim();
-    if (
-      trimmed.length < REASON_MIN_LENGTH ||
-      trimmed.length > REASON_MAX_LENGTH
-    ) {
-      invalidField(
-        "reason",
-        `Lý do phải dài từ ${REASON_MIN_LENGTH} đến ${REASON_MAX_LENGTH} ký tự`,
-      );
+    if (trimmed.length < REASON_MIN_LENGTH || trimmed.length > REASON_MAX_LENGTH) {
+      invalidField("reason", `Lý do phải dài từ ${REASON_MIN_LENGTH} đến ${REASON_MAX_LENGTH} ký tự`);
     }
     return trimmed;
   }

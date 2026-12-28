@@ -22,10 +22,7 @@ export class CreatePtReviewDto {
   rating!: number;
 
   // Trim, độ dài ≤ 1000 và ký tự điều khiển do ReviewService kiểm (luật nghiệp vụ F02 nằm ở service).
-  @ApiPropertyOptional({
-    example: "PT hướng dẫn kỹ",
-    description: "Tối đa 1000 ký tự sau khi bỏ khoảng trắng hai đầu",
-  })
+  @ApiPropertyOptional({ example: "PT hướng dẫn kỹ", description: "Tối đa 1000 ký tự sau khi bỏ khoảng trắng hai đầu" })
   @IsOptional()
   @IsString()
   comment?: string;

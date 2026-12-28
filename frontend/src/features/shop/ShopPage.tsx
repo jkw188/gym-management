@@ -14,10 +14,8 @@ import { AVAILABILITY_TEXT, canRetry, ShopImage } from './ShopParts';
 
 // Lỗi 400 có details thì hiện lý do cụ thể; lỗi khác hiện message của server hoặc câu chung.
 function errorText(error: unknown): string {
-  if (!(error instanceof ApiError))
-    return "Không kết nối được máy chủ. Bộ lọc vẫn được giữ, hãy thử lại.";
-  if (error.details && error.details.length > 0)
-    return error.details.map((detail) => detail.message).join(". ");
+  if (!(error instanceof ApiError)) return "Không kết nối được máy chủ. Bộ lọc vẫn được giữ, hãy thử lại.";
+  if (error.details && error.details.length > 0) return error.details.map((detail) => detail.message).join(". ");
   return error.message;
 }
 
@@ -28,10 +26,7 @@ export function ShopPage() {
   const [q, setQ] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [page, setPage] = useState(1);
-  const { listRef, limit, ready } = useViewportList(() => setPage(1), {
-    rowHeight: 280,
-    grid: { minWidth: 205, gap: 12 },
-  });
+  const { listRef, limit, ready } = useViewportList(() => setPage(1), { rowHeight: 280, grid: { minWidth: 205, gap: 12 } });
   const [availability, setAvailability] = useState("");
   const [draftCategoryId, setDraftCategoryId] = useState("");
   const [draftAvailability, setDraftAvailability] = useState("");
@@ -74,12 +69,7 @@ export function ShopPage() {
     // US-35-TC12: đang tải hoặc lỗi thì không hiện danh sách cũ như thể vẫn đúng.
     setData(null);
     shopApi
-      .listProducts(
-        withListLimit(
-          { q, categoryId, availability, ...(page > 1 ? { page } : {}) },
-          limit,
-        ),
-      )
+      .listProducts(withListLimit({ q, categoryId, availability, ...(page > 1 ? { page } : {}) }, limit))
       .then((result) => {
         if (!ignore) setData(result);
       })
@@ -129,10 +119,7 @@ export function ShopPage() {
         >
           <label>
             Danh mục
-            <select
-              value={draftCategoryId}
-              onChange={(event) => setDraftCategoryId(event.target.value)}
-            >
+            <select value={draftCategoryId} onChange={(event) => setDraftCategoryId(event.target.value)}>
               <option value="">Tất cả</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
@@ -143,10 +130,7 @@ export function ShopPage() {
           </label>
           <label>
             Tình trạng
-            <select
-              value={draftAvailability}
-              onChange={(event) => setDraftAvailability(event.target.value)}
-            >
+            <select value={draftAvailability} onChange={(event) => setDraftAvailability(event.target.value)}>
               <option value="">Tất cả</option>
               <option value="IN_STOCK">Còn hàng</option>
               <option value="OUT_OF_STOCK">Hết hàng</option>
@@ -161,54 +145,28 @@ export function ShopPage() {
             <div className="form-error" role="alert">
               <p>{error}</p>
               {retry && (
-                <button
-                  type="button"
-                  onClick={() => setReloadCount((count) => count + 1)}
-                >
+                <button type="button" onClick={() => setReloadCount((count) => count + 1)}>
                   <Icon name="retry" label="Thử lại" />
                 </button>
               )}
             </div>
           )}
 
-          {data && data.items.length === 0 && (
-            <p>Không tìm thấy sản phẩm phù hợp.</p>
-          )}
+          {data && data.items.length === 0 && <p>Không tìm thấy sản phẩm phù hợp.</p>}
 
           {data && data.items.length > 0 && (
             <ul aria-label="Danh sách sản phẩm" className="jk-catalog-grid">
               {data.items.map((product) => (
-                <li
-                  data-list-row
-                  key={product.id}
-                  className="jk-catalog-product"
-                >
+                <li data-list-row key={product.id} className="jk-catalog-product">
                   <div className="jk-catalog-media">
-                    <ShopImage
-                      url={product.imageUrl}
-                      name={product.name}
-                      size={320}
-                    />
+                    <ShopImage url={product.imageUrl} name={product.name} size={320} />
                   </div>
                   <div className="jk-catalog-copy">
                     <h2>{product.name}</h2>
                     <small>{product.category.name}</small>
-                    <span className="shop-price">
-                      {formatVnd(product.price)}
-                    </span>
-                    <span
-                      className={
-                        product.availability === "IN_STOCK"
-                          ? "status status-good"
-                          : "status"
-                      }
-                    >
-                      {AVAILABILITY_TEXT[product.availability]}
-                    </span>
-                    <Link
-                      className="jk-cart-continue"
-                      to={`/shop/${product.id}`}
-                    >
+                    <span className="shop-price">{formatVnd(product.price)}</span>
+                    <span className={product.availability === "IN_STOCK" ? "status status-good" : "status"}>{AVAILABILITY_TEXT[product.availability]}</span>
+                    <Link className="jk-cart-continue" to={`/shop/${product.id}`}>
                       Xem chi tiết
                     </Link>
                   </div>
@@ -217,12 +175,7 @@ export function ShopPage() {
             </ul>
           )}
           {data && (page > 1 || data.totalPages > 1) && (
-            <PuzzlerPagination
-              page={data.page}
-              totalPages={data.totalPages}
-              label="Phân trang cửa hàng"
-              onPage={setPage}
-            />
+            <PuzzlerPagination page={data.page} totalPages={data.totalPages} label="Phân trang cửa hàng" onPage={setPage} />
           )}
         </div>
       </div>

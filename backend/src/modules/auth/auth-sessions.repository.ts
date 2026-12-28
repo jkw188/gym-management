@@ -14,8 +14,7 @@ export class AuthSessionsRepository implements OnModuleInit {
 
   // Chạy khi backend khởi động: tạo index (trừ production) rồi kiểm tra index đã đủ, thiếu thì dừng.
   async onModuleInit(): Promise<void> {
-    if (this.config.get("nodeEnv") !== "production")
-      await this.sessions.createIndexes();
+    if (this.config.get("nodeEnv") !== "production") await this.sessions.createIndexes();
     const actual = await this.sessions.collection.listIndexes().toArray();
     for (const [key, options] of this.sessions.schema.indexes()) {
       if (
@@ -26,26 +25,14 @@ export class AuthSessionsRepository implements OnModuleInit {
             index.expireAfterSeconds === options.expireAfterSeconds,
         )
       ) {
-        throw new Error(
-          "DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes",
-        );
+        throw new Error("DATABASE_INDEXES_REQUIRED: run npm run ensure-indexes");
       }
     }
   }
 
   // Lưu phiên đăng nhập mới. Chỉ lưu bản băm của refresh token, không lưu token thật.
-  create(
-    accountId: string,
-    authVersion: number,
-    refreshHash: string,
-    expiresAt: Date,
-  ) {
-    return this.sessions.create({
-      account_id: new Types.ObjectId(accountId),
-      auth_version: authVersion,
-      refresh_hash: refreshHash,
-      expires_at: expiresAt,
-    });
+  create(accountId: string, authVersion: number, refreshHash: string, expiresAt: Date) {
+    return this.sessions.create({ account_id: new Types.ObjectId(accountId), auth_version: authVersion, refresh_hash: refreshHash, expires_at: expiresAt });
   }
   findById(id: string) {
     return this.sessions.findOne({ id: new Types.ObjectId(id) }).exec();
@@ -58,13 +45,7 @@ export class AuthSessionsRepository implements OnModuleInit {
     // The old verifier and validity predicates are part of the write: only one concurrent request wins.
     return this.sessions
       .findOneAndUpdate(
-        {
-          _id: session._id,
-          refresh_hash: previousHash,
-          revoked_at: null,
-          expires_at: { $gt: new Date() },
-          auth_version: session.auth_version,
-        },
+        { _id: session._id, refresh_hash: previousHash, revoked_at: null, expires_at: { $gt: new Date() }, auth_version: session.auth_version },
         { $set: { refresh_hash: nextHash } },
         { returnDocument: "after", runValidators: true },
       )

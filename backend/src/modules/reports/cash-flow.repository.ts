@@ -57,16 +57,7 @@ export class CashFlowRepository {
           session,
           readPreference: "primary",
           timeoutMS: 5000,
-          projection: {
-            _id: 1,
-            transaction_id: 1,
-            amount: 1,
-            status: 1,
-            method: 1,
-            paid_at: 1,
-            receipt_purpose: 1,
-            allocation_status: 1,
-          },
+          projection: { _id: 1, transaction_id: 1, amount: 1, status: 1, method: 1, paid_at: 1, receipt_purpose: 1, allocation_status: 1 },
         },
       )
       .toArray();
@@ -78,42 +69,15 @@ export class CashFlowRepository {
     // Explicit cursor CSOT covers every getMore batch, not just the first batch.
     const payments = await this.receipts(session);
     const read = (name: string, projection: Document, filter: Document = {}) =>
-      this.connection
-        .db!.collection<CashSource>(name)
-        .find(filter, {
-          session,
-          projection,
-          readPreference: "primary",
-          timeoutMS: 5000,
-        })
-        .toArray();
+      this.connection.db!.collection<CashSource>(name).find(filter, { session, projection, readPreference: "primary", timeoutMS: 5000 }).toArray();
     const refunds = await read(
       "refunds",
-      {
-        _id: 1,
-        payment_id: 1,
-        order_id: 1,
-        return_id: 1,
-        reference: 1,
-        amount: 1,
-        status: 1,
-        method: 1,
-        refunded_at: 1,
-      },
+      { _id: 1, payment_id: 1, order_id: 1, return_id: 1, reference: 1, amount: 1, status: 1, method: 1, refunded_at: 1 },
       { status: { $in: ["SUCCEEDED", "PENDING", "FAILED"] } },
     );
-    const transactions = await read("transactions", {
-      _id: 1,
-      kind: 1,
-      code: 1,
-      status: 1,
-    });
+    const transactions = await read("transactions", { _id: 1, kind: 1, code: 1, status: 1 });
     const orders = await read("orders", { _id: 1, transaction_id: 1, code: 1 });
-    const invoices = await read("invoices", {
-      _id: 1,
-      transaction_id: 1,
-      invoice_no: 1,
-    });
+    const invoices = await read("invoices", { _id: 1, transaction_id: 1, invoice_no: 1 });
     return { payments, refunds, transactions, orders, invoices };
   }
 }

@@ -6,10 +6,8 @@ import { CATALOG_STATUSES, CatalogStatus, PLAN_KINDS, PlanKind } from './schemas
 import { CONVERSION_RULE } from './schemas/plan-policy.schema';
 
 const present = (_object: unknown, value: unknown) => value !== undefined;
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
-const integerQuery = ({ value }: { value: unknown }) =>
-  typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
+const integerQuery = ({ value }: { value: unknown }) => (typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : value);
 
 export class CatalogPaginationDto {
   @ApiPropertyOptional({ default: 1, minimum: 1 })
@@ -45,15 +43,8 @@ export class PolicyListQueryDto extends CatalogPaginationDto {
 }
 export class EmptyPlanQueryDto {}
 export class CreatePlanDto {
-  @ApiProperty({
-    minLength: 3,
-    maxLength: 30,
-    pattern: "^[A-Z0-9_-]{3,30}$",
-    description: "Trim/uppercase; bất biến sau tạo.",
-  })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === "string" ? value.trim().toUpperCase() : value,
-  )
+  @ApiProperty({ minLength: 3, maxLength: 30, pattern: "^[A-Z0-9_-]{3,30}$", description: "Trim/uppercase; bất biến sau tạo." })
+  @Transform(({ value }: { value: unknown }) => (typeof value === "string" ? value.trim().toUpperCase() : value))
   @IsString()
   @Matches(/^[A-Z0-9_-]{3,30}$/)
   code!: string;
@@ -68,11 +59,7 @@ export class CreatePlanDto {
   @Min(1)
   @Max(3650)
   durationDays!: number;
-  @ApiProperty({
-    minimum: 0,
-    maximum: 10000,
-    description: "GYM = 0; PT = 1–10000.",
-  })
+  @ApiProperty({ minimum: 0, maximum: 10000, description: "GYM = 0; PT = 1–10000." })
   @IsInt()
   @Min(0)
   @Max(10000)
@@ -81,8 +68,7 @@ export class CreatePlanDto {
     type: String,
     pattern: "^0*\\d{1,12}$",
     example: "500000",
-    description:
-      "VND nguyên 0–999999999999; luôn là string; chuẩn hóa bỏ số 0 đầu theo EN-02.",
+    description: "VND nguyên 0–999999999999; luôn là string; chuẩn hóa bỏ số 0 đầu theo EN-02.",
   })
   @IsString()
   @Matches(/^0*\d{1,12}$/)
@@ -93,16 +79,9 @@ export class CreatePlanDto {
   @Length(1, 1000)
   benefits!: string;
 }
-export class UpdatePlanDto extends PartialType(
-  PickType(CreatePlanDto, [
-    "name",
-    "durationDays",
-    "sessionsQuota",
-    "price",
-    "benefits",
-  ] as const),
-  { skipNullProperties: false },
-) {
+export class UpdatePlanDto extends PartialType(PickType(CreatePlanDto, ["name", "durationDays", "sessionsQuota", "price", "benefits"] as const), {
+  skipNullProperties: false,
+}) {
   @ApiProperty({ minimum: 0, maximum: 2147483647 })
   @IsInt()
   @Min(0)
@@ -126,10 +105,7 @@ export class CreatePolicyDto {
   @MaxLength(500)
   note?: string;
 }
-export class UpdatePolicyDto extends PickType(CreatePolicyDto, [
-  "status",
-  "note",
-] as const) {
+export class UpdatePolicyDto extends PickType(CreatePolicyDto, ["status", "note"] as const) {
   @ApiProperty({ minimum: 0, maximum: 2147483647 })
   @IsInt()
   @Min(0)

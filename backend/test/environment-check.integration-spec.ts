@@ -19,18 +19,9 @@ describe("EN-02 bước 2: kiểm tra môi trường trên replica set", () => {
   beforeAll(async () => {
     mongo = await MongoMemoryReplSet.create({
       binary: mongoBinary,
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: "gym_management_test_en02_env",
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: "gym_management_test_en02_env" },
     });
-    connection = await mongoose
-      .createConnection(mongo.getUri(), {
-        dbName: "gym_management_test_en02_env",
-        runtimeAdapters: { os },
-      })
-      .asPromise();
+    connection = await mongoose.createConnection(mongo.getUri(), { dbName: "gym_management_test_en02_env", runtimeAdapters: { os } }).asPromise();
     check = new EnvironmentCheck(connection);
   }, 600000);
 
@@ -51,38 +42,22 @@ describe("EN-02 bước 2: kiểm tra môi trường trên replica set", () => {
     await ensureFinancialIntegrity(connection);
 
     await expect(check.assertReady()).resolves.toBeUndefined();
-    expect(
-      await connection.collection("operation_requests").countDocuments(),
-    ).toBe(0);
+    expect(await connection.collection("operation_requests").countDocuments()).toBe(0);
   });
 
   it("EN-02-TC02: thiếu index tài chính khác vẫn fail dù có operation_requests", async () => {
     await ensureFinancialIntegrity(connection);
-    await connection
-      .collection("payments")
-      .dropIndex("payments_applied_transaction_unique");
-    await expect(check.assertReady()).rejects.toThrow(
-      "payments_applied_transaction_unique",
-    );
-    expect(
-      await connection.collection("operation_requests").countDocuments(),
-    ).toBe(0);
+    await connection.collection("payments").dropIndex("payments_applied_transaction_unique");
+    await expect(check.assertReady()).rejects.toThrow("payments_applied_transaction_unique");
+    expect(await connection.collection("operation_requests").countDocuments()).toBe(0);
   });
 
   it("EN-02-D01: operation_requests có TTL bị từ chối, không tự xóa index để chữa", async () => {
     await ensureFinancialIntegrity(connection);
-    await connection
-      .collection("operation_requests")
-      .createIndex({ committed_at: 1 }, { expireAfterSeconds: 3600 });
+    await connection.collection("operation_requests").createIndex({ committed_at: 1 }, { expireAfterSeconds: 3600 });
     await expect(check.assertReady()).rejects.toThrow("operation_requests");
-    await expect(ensureFinancialIntegrity(connection)).rejects.toThrow(
-      "EN02_INDEX_CONFLICT",
-    );
-    expect(
-      (await connection.collection("operation_requests").indexes()).some(
-        (index) => index.expireAfterSeconds === 3600,
-      ),
-    ).toBe(true);
+    await expect(ensureFinancialIntegrity(connection)).rejects.toThrow("EN02_INDEX_CONFLICT");
+    expect((await connection.collection("operation_requests").indexes()).some((index) => index.expireAfterSeconds === 3600)).toBe(true);
   });
 
   it("EN-02-TC02: thiếu hẳn collection operation_requests (chưa tạo index) thì fail", async () => {
@@ -90,9 +65,7 @@ describe("EN-02 bước 2: kiểm tra môi trường trên replica set", () => {
   });
 
   it("EN-02-TC02: collection có nhưng thiếu unique index (actor_id, operation, client_key) thì fail", async () => {
-    await connection
-      .collection("operation_requests")
-      .insertOne({ note: "tạo collection nhưng chưa có index" });
+    await connection.collection("operation_requests").insertOne({ note: "tạo collection nhưng chưa có index" });
 
     await expect(check.assertReady()).rejects.toThrow();
   });
@@ -104,26 +77,20 @@ describe("EN-02 bước 2: kiểm tra môi trường trên replica set", () => {
   });
 
   it("EN-02-TC02: có unique index nhưng thiếu trường client_key thì fail", async () => {
-    await connection
-      .collection("operation_requests")
-      .createIndex({ actor_id: 1, operation: 1 }, { unique: true });
+    await connection.collection("operation_requests").createIndex({ actor_id: 1, operation: 1 }, { unique: true });
 
     await expect(check.assertReady()).rejects.toThrow();
   });
 
   // Fail là dừng hẳn: kiểm tra môi trường không được tự tạo index hay ghi dữ liệu để "chữa" lỗi.
   it("EN-02-TC02: khi fail không tự tạo index và không ghi dữ liệu nào", async () => {
-    await connection
-      .collection("operation_requests")
-      .insertOne({ note: "giữ nguyên" });
+    await connection.collection("operation_requests").insertOne({ note: "giữ nguyên" });
 
     await check.assertReady().catch(() => undefined);
 
     const indexes = await connection.collection("operation_requests").indexes();
     expect(indexes.map((index) => index.name)).toEqual(["_id_"]);
-    expect(
-      await connection.collection("operation_requests").countDocuments(),
-    ).toBe(1);
+    expect(await connection.collection("operation_requests").countDocuments()).toBe(1);
   });
 });
 
@@ -135,10 +102,7 @@ describe("EN-02 bước 2: kiểm tra môi trường trên MongoDB standalone", 
   beforeAll(async () => {
     standalone = await MongoMemoryServer.create({ binary: mongoBinary });
     connection = await mongoose
-      .createConnection(standalone.getUri(), {
-        dbName: "gym_management_test_en02_env_standalone",
-        runtimeAdapters: { os },
-      })
+      .createConnection(standalone.getUri(), { dbName: "gym_management_test_en02_env_standalone", runtimeAdapters: { os } })
       .asPromise();
     check = new EnvironmentCheck(connection);
   }, 600000);
@@ -150,9 +114,7 @@ describe("EN-02 bước 2: kiểm tra môi trường trên MongoDB standalone", 
 
   // Dù đã có đủ index, standalone vẫn không đủ điều kiện (không có transaction).
   it("EN-02-TC02: standalone dù đủ unique index vẫn fail", async () => {
-    await connection
-      .collection("operation_requests")
-      .createIndex(requiredKeys, { unique: true });
+    await connection.collection("operation_requests").createIndex(requiredKeys, { unique: true });
 
     await expect(check.assertReady()).rejects.toThrow();
   });

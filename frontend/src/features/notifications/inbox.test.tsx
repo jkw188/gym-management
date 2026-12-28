@@ -33,18 +33,8 @@ import { NotificationsPage } from "./NotificationsPage";
 // Không mở socket thật trong test.
 vi.mock("socket.io-client", () => ({ io: vi.fn(), default: vi.fn() }));
 
-const userA: AuthUser = {
-  id: "a".repeat(24),
-  fullName: "Hội viên A",
-  phone: "+84901234567",
-  roleCode: "MEMBER",
-};
-const userB: AuthUser = {
-  id: "b".repeat(24),
-  fullName: "Hội viên B",
-  phone: "+84907654321",
-  roleCode: "MEMBER",
-};
+const userA: AuthUser = { id: "a".repeat(24), fullName: "Hội viên A", phone: "+84901234567", roleCode: "MEMBER" };
+const userB: AuthUser = { id: "b".repeat(24), fullName: "Hội viên B", phone: "+84907654321", roleCode: "MEMBER" };
 const asOf = "2026-11-05T03:00:00.000Z";
 
 const item = (id: string, title: string, readAt?: string): InboxItem => ({
@@ -54,10 +44,7 @@ const item = (id: string, title: string, readAt?: string): InboxItem => ({
   createdAt: asOf,
   ...(readAt ? { readAt } : {}),
 });
-const page = (
-  items: InboxItem[],
-  extra: Partial<InboxPage> = {},
-): InboxPage => ({
+const page = (items: InboxItem[], extra: Partial<InboxPage> = {}): InboxPage => ({
   items,
   page: 1,
   limit: 20,
@@ -67,10 +54,7 @@ const page = (
   asOf,
   ...extra,
 });
-const detailOf = (
-  entry: InboxItem,
-  body = `Nội dung đầy đủ của ${entry.title}`,
-): InboxDetail => ({
+const detailOf = (entry: InboxItem, body = `Nội dung đầy đủ của ${entry.title}`): InboxDetail => ({
   id: entry.id,
   title: entry.title,
   body,
@@ -136,24 +120,15 @@ const bellLabel = (count: number) => `Thông báo: ${count} chưa đọc`;
 describe("US-47 bước 3: trang inbox và badge chuông", () => {
   // ---------- US-47-AC02: đọc/đã đọc trên giao diện ----------
   it("US-47-TC05: mở danh sách và nhận tín hiệu socket (toast) không tự gọi mark-read", async () => {
-    const list = vi
-      .spyOn(inboxApi, "list")
-      .mockResolvedValue(page([item("n1", "Gói tập kích hoạt")]));
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 1,
-      asOf,
-    });
+    const list = vi.spyOn(inboxApi, "list").mockResolvedValue(page([item("n1", "Gói tập kích hoạt")]));
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 1, asOf });
     const markRead = vi.spyOn(inboxApi, "markRead");
     const detail = vi.spyOn(inboxApi, "detail");
     renderPage();
-    expect(
-      await screen.findByRole("button", { name: /Gói tập kích hoạt/ }),
-    ).toBeDefined();
+    expect(await screen.findByRole("button", { name: /Gói tập kích hoạt/ })).toBeDefined();
 
     await socketSignal();
-    await waitFor(() =>
-      expect(list.mock.calls.length).toBeGreaterThanOrEqual(2),
-    );
+    await waitFor(() => expect(list.mock.calls.length).toBeGreaterThanOrEqual(2));
 
     expect(markRead).not.toHaveBeenCalled();
     expect(detail).not.toHaveBeenCalled();
@@ -163,40 +138,24 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
     const entry = item("n1", "Gói tập kích hoạt");
     // Server: trước khi read có 2 chưa đọc, sau khi read thành công còn 1 (list và unread-count cùng phản ánh).
     let readDone = false;
-    vi.spyOn(inboxApi, "list").mockImplementation(async () =>
-      page([
-        readDone ? { ...entry, readAt: asOf } : entry,
-        item("n2", "Thanh toán thành công"),
-      ]),
-    );
-    const unread = vi
-      .spyOn(inboxApi, "unreadCount")
-      .mockImplementation(async () => ({
-        unreadCount: readDone ? 1 : 2,
-        asOf,
-      }));
+    vi.spyOn(inboxApi, "list").mockImplementation(async () => page([readDone ? { ...entry, readAt: asOf } : entry, item("n2", "Thanh toán thành công")]));
+    const unread = vi.spyOn(inboxApi, "unreadCount").mockImplementation(async () => ({ unreadCount: readDone ? 1 : 2, asOf }));
     const order: string[] = [];
     vi.spyOn(inboxApi, "detail").mockImplementation(async (id: string) => {
       order.push(`detail:${id}`);
       return detailOf(entry, "Gói Gym 1 tháng, hạn dùng đến 2026-12-04");
     });
-    const markRead = vi
-      .spyOn(inboxApi, "markRead")
-      .mockImplementation(async (id: string) => {
-        order.push(`read:${id}`);
-        readDone = true;
-        return { id, readAt: asOf };
-      });
+    const markRead = vi.spyOn(inboxApi, "markRead").mockImplementation(async (id: string) => {
+      order.push(`read:${id}`);
+      readDone = true;
+      return { id, readAt: asOf };
+    });
     renderPage();
     expect(await screen.findByText("Chưa đọc: 2")).toBeDefined();
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Gói tập kích hoạt/ }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: /Gói tập kích hoạt/ }));
 
-    expect(
-      await screen.findByText("Gói Gym 1 tháng, hạn dùng đến 04/12/2026"),
-    ).toBeDefined();
+    expect(await screen.findByText("Gói Gym 1 tháng, hạn dùng đến 04/12/2026")).toBeDefined();
     await waitFor(() => expect(markRead).toHaveBeenCalledWith("n1"));
     expect(order).toEqual(["detail:n1", "read:n1"]);
     expect(await screen.findByText("Chưa đọc: 1")).toBeDefined();
@@ -204,29 +163,13 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
   });
 
   it("US-47-TC07: mở chi tiết lỗi thì KHÔNG gọi mark-read (chỉ đánh dấu khi đã thấy nội dung)", async () => {
-    vi.spyOn(inboxApi, "list").mockResolvedValue(
-      page([item("n1", "Gói tập kích hoạt")]),
-    );
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 1,
-      asOf,
-    });
-    vi.spyOn(inboxApi, "detail").mockRejectedValue(
-      new ApiError(
-        "Không tìm thấy thông báo",
-        404,
-        "req-1",
-        undefined,
-        undefined,
-        "NOT_FOUND",
-      ),
-    );
+    vi.spyOn(inboxApi, "list").mockResolvedValue(page([item("n1", "Gói tập kích hoạt")]));
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 1, asOf });
+    vi.spyOn(inboxApi, "detail").mockRejectedValue(new ApiError("Không tìm thấy thông báo", 404, "req-1", undefined, undefined, "NOT_FOUND"));
     const markRead = vi.spyOn(inboxApi, "markRead");
     renderPage();
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Gói tập kích hoạt/ }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: /Gói tập kích hoạt/ }));
 
     expect(await screen.findByRole("alert")).toBeDefined();
     expect(markRead).not.toHaveBeenCalled();
@@ -235,96 +178,45 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
 
   // ---------- US-47-TC08: lọc và phân trang ----------
   it('US-47-TC08: lần đầu tải readState ALL trang 1; bấm "Chưa đọc" thì tải UNREAD về trang 1', async () => {
-    const list = vi
-      .spyOn(inboxApi, "list")
-      .mockResolvedValue(page([item("n1", "Gói tập kích hoạt")]));
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 1,
-      asOf,
-    });
+    const list = vi.spyOn(inboxApi, "list").mockResolvedValue(page([item("n1", "Gói tập kích hoạt")]));
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 1, asOf });
     renderPage();
     await screen.findByRole("button", { name: /Gói tập kích hoạt/ });
-    expect(list).toHaveBeenLastCalledWith(
-      expect.objectContaining({ readState: "ALL", page: 1 }),
-    );
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ readState: "ALL", page: 1 }));
 
     await userEvent.click(screen.getByRole("button", { name: "Chưa đọc" }));
-    await waitFor(() =>
-      expect(list).toHaveBeenLastCalledWith(
-        expect.objectContaining({ readState: "UNREAD", page: 1 }),
-      ),
-    );
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ readState: "UNREAD", page: 1 })));
 
     await userEvent.click(screen.getByRole("button", { name: "Đã đọc" }));
-    await waitFor(() =>
-      expect(list).toHaveBeenLastCalledWith(
-        expect.objectContaining({ readState: "READ", page: 1 }),
-      ),
-    );
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ readState: "READ", page: 1 })));
   });
 
   it('US-47-TC08: phân trang "Trang sau"/"Trang trước" theo totalPages của server, nút bị khóa ở đầu/cuối', async () => {
     const list = vi
       .spyOn(inboxApi, "list")
-      .mockImplementation(
-        async (query: { readState: string; page: number; limit: number }) =>
-          page([item(`p${query.page}`, `Thông báo trang ${query.page}`)], {
-            page: query.page,
-            total: 3,
-            totalPages: 2,
-            limit: query.limit,
-          }),
+      .mockImplementation(async (query: { readState: string; page: number; limit: number }) =>
+        page([item(`p${query.page}`, `Thông báo trang ${query.page}`)], { page: query.page, total: 3, totalPages: 2, limit: query.limit }),
       );
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 3,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 3, asOf });
     renderPage();
     // Phân trang mới: nút số trang, trang hiện tại có aria-current="page"; có nút "Trang 2" nghĩa là tổng 2 trang.
-    const pager = await screen.findByRole("navigation", {
-      name: "Phân trang thông báo",
-    });
-    await waitFor(() =>
-      expect(
-        within(pager)
-          .getByRole("button", { name: "Trang 1" })
-          .getAttribute("aria-current"),
-      ).toBe("page"),
-    );
-    expect(
-      within(pager).getByRole("button", { name: "Trang 2" }),
-    ).toBeDefined();
+    const pager = await screen.findByRole("navigation", { name: "Phân trang thông báo" });
+    await waitFor(() => expect(within(pager).getByRole("button", { name: "Trang 1" }).getAttribute("aria-current")).toBe("page"));
+    expect(within(pager).getByRole("button", { name: "Trang 2" })).toBeDefined();
     expect(within(pager).queryByRole("button", { name: "Trang 3" })).toBeNull();
-    expect(
-      (screen.getByRole("button", { name: "Trang trước" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expect((screen.getByRole("button", { name: "Trang trước" }) as HTMLButtonElement).disabled).toBe(true);
 
     await userEvent.click(screen.getByRole("button", { name: "Trang sau" }));
 
-    await waitFor(() =>
-      expect(
-        within(pager)
-          .getByRole("button", { name: "Trang 2" })
-          .getAttribute("aria-current"),
-      ).toBe("page"),
-    );
-    expect(
-      await screen.findByRole("button", { name: /Thông báo trang 2/ }),
-    ).toBeDefined();
+    await waitFor(() => expect(within(pager).getByRole("button", { name: "Trang 2" }).getAttribute("aria-current")).toBe("page"));
+    expect(await screen.findByRole("button", { name: /Thông báo trang 2/ })).toBeDefined();
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
-    expect(
-      (screen.getByRole("button", { name: "Trang sau" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expect((screen.getByRole("button", { name: "Trang sau" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('US-47-TC08: inbox rỗng hiện "Chưa có thông báo nào."', async () => {
     vi.spyOn(inboxApi, "list").mockResolvedValue(page([]));
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 0,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 0, asOf });
     renderPage();
     expect(await screen.findByText("Chưa có thông báo nào.")).toBeDefined();
   });
@@ -337,57 +229,36 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
         resolve = done;
       }),
     );
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 1,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 1, asOf });
     renderPage();
 
     expect(screen.getByText(/Đang tải/)).toBeDefined();
     resolve(page([item("n1", "Thông báo cũ khi offline")]));
 
-    expect(
-      await screen.findByRole("button", { name: /Thông báo cũ khi offline/ }),
-    ).toBeDefined();
+    expect(await screen.findByRole("button", { name: /Thông báo cũ khi offline/ })).toBeDefined();
   });
 
   it("US-47-TC09: socket báo nhiều lần (event lặp/reconnect) thì tải lại từ REST, mỗi id chỉ hiện một lần", async () => {
     const list = vi
       .spyOn(inboxApi, "list")
       .mockResolvedValueOnce(page([item("n1", "Thông báo một")]))
-      .mockResolvedValue(
-        page([item("n2", "Thông báo hai"), item("n1", "Thông báo một")]),
-      );
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 2,
-      asOf,
-    });
+      .mockResolvedValue(page([item("n2", "Thông báo hai"), item("n1", "Thông báo một")]));
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 2, asOf });
     renderPage();
     await screen.findByRole("button", { name: /Thông báo một/ });
 
     await socketSignal();
     await socketSignal();
 
-    expect(
-      await screen.findByRole("button", { name: /Thông báo hai/ }),
-    ).toBeDefined();
-    expect(
-      screen.getAllByRole("button", { name: /Thông báo một/ }),
-    ).toHaveLength(1);
-    expect(
-      screen.getAllByRole("button", { name: /Thông báo hai/ }),
-    ).toHaveLength(1);
+    expect(await screen.findByRole("button", { name: /Thông báo hai/ })).toBeDefined();
+    expect(screen.getAllByRole("button", { name: /Thông báo một/ })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /Thông báo hai/ })).toHaveLength(1);
     expect(list.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it("US-47-TC10: event socket lặp chỉ tải lại dữ liệu đọc, không gửi lệnh ghi nào (không mark-read, không tạo sale/thu)", async () => {
-    vi.spyOn(inboxApi, "list").mockResolvedValue(
-      page([item("n1", "Gói tập kích hoạt")]),
-    );
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 1,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "list").mockResolvedValue(page([item("n1", "Gói tập kích hoạt")]));
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 1, asOf });
     const markRead = vi.spyOn(inboxApi, "markRead");
     // Mọi request đi qua apiClient: ghi lại method để chắc không có POST/PUT/PATCH/DELETE nào.
     const request = vi.spyOn(apiClient, "request");
@@ -397,29 +268,19 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
     for (let index = 0; index < 3; index += 1) await socketSignal();
 
     expect(markRead).not.toHaveBeenCalled();
-    for (const [, init] of request.mock.calls)
-      expect((init?.method ?? "GET").toUpperCase()).toBe("GET");
+    for (const [, init] of request.mock.calls) expect((init?.method ?? "GET").toUpperCase()).toBe("GET");
   });
 
   it("US-47-TC11: title/body chứa HTML và URL ngoài được hiện như chữ, không tạo thẻ HTML hay link ra ngoài", async () => {
     const entry = item("n1", "<b>Khuyến mãi</b>");
-    const body =
-      'Bấm <a href="https://evil.example/login">đây</a> <img src="x" onerror="alert(1)"> https://evil.example/pay';
+    const body = 'Bấm <a href="https://evil.example/login">đây</a> <img src="x" onerror="alert(1)"> https://evil.example/pay';
     vi.spyOn(inboxApi, "list").mockResolvedValue(page([entry]));
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 1,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 1, asOf });
     vi.spyOn(inboxApi, "detail").mockResolvedValue(detailOf(entry, body));
-    vi.spyOn(inboxApi, "markRead").mockResolvedValue({
-      id: "n1",
-      readAt: asOf,
-    });
+    vi.spyOn(inboxApi, "markRead").mockResolvedValue({ id: "n1", readAt: asOf });
     const { container } = renderPage();
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: /<b>Khuyến mãi<\/b>/ }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: /<b>Khuyến mãi<\/b>/ }));
 
     expect(await screen.findByText(body)).toBeDefined();
     expect(container.querySelector("img")).toBeNull();
@@ -429,30 +290,14 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
 
   it("US-47-TC12: mark-read lỗi (DB 503) thì không giảm số chưa đọc giả, hiện lỗi", async () => {
     const entry = item("n1", "Gói tập kích hoạt");
-    vi.spyOn(inboxApi, "list").mockResolvedValue(
-      page([entry, item("n2", "Thanh toán thành công")]),
-    );
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 2,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "list").mockResolvedValue(page([entry, item("n2", "Thanh toán thành công")]));
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 2, asOf });
     vi.spyOn(inboxApi, "detail").mockResolvedValue(detailOf(entry));
-    vi.spyOn(inboxApi, "markRead").mockRejectedValue(
-      new ApiError(
-        "Hệ thống tạm thời gián đoạn",
-        503,
-        "req-2",
-        undefined,
-        undefined,
-        "SERVICE_UNAVAILABLE",
-      ),
-    );
+    vi.spyOn(inboxApi, "markRead").mockRejectedValue(new ApiError("Hệ thống tạm thời gián đoạn", 503, "req-2", undefined, undefined, "SERVICE_UNAVAILABLE"));
     renderPage();
     expect(await screen.findByText("Chưa đọc: 2")).toBeDefined();
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Gói tập kích hoạt/ }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: /Gói tập kích hoạt/ }));
 
     expect(await screen.findByRole("alert")).toBeDefined();
     expect(screen.getByText("Chưa đọc: 2")).toBeDefined();
@@ -462,88 +307,54 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
   it('US-47-TC12: tải danh sách lỗi thì hiện lỗi và nút "Thử lại"; bấm thì tải lại được', async () => {
     const list = vi
       .spyOn(inboxApi, "list")
-      .mockRejectedValueOnce(
-        new ApiError(
-          "Hệ thống tạm thời gián đoạn",
-          503,
-          "req-3",
-          undefined,
-          undefined,
-          "SERVICE_UNAVAILABLE",
-        ),
-      )
+      .mockRejectedValueOnce(new ApiError("Hệ thống tạm thời gián đoạn", 503, "req-3", undefined, undefined, "SERVICE_UNAVAILABLE"))
       .mockResolvedValue(page([item("n1", "Gói tập kích hoạt")]));
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 1,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 1, asOf });
     renderPage();
 
     expect(await screen.findByRole("alert")).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
 
-    expect(
-      await screen.findByRole("button", { name: /Gói tập kích hoạt/ }),
-    ).toBeDefined();
+    expect(await screen.findByRole("button", { name: /Gói tập kích hoạt/ })).toBeDefined();
     expect(list).toHaveBeenCalledTimes(2);
   });
 
   it("US-47-TC12: đổi account thì không còn hiện thông báo của account trước, tải lại cho account mới", async () => {
     const list = vi
       .spyOn(inboxApi, "list")
-      .mockImplementation(async () =>
-        snapshot.user?.id === userA.id
-          ? page([item("a1", "Riêng của A")])
-          : page([item("b1", "Riêng của B")]),
-      );
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 1,
-      asOf,
-    });
+      .mockImplementation(async () => (snapshot.user?.id === userA.id ? page([item("a1", "Riêng của A")]) : page([item("b1", "Riêng của B")])));
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 1, asOf });
     renderPage();
     await screen.findByRole("button", { name: /Riêng của A/ });
 
     await switchAccount(userB);
 
-    expect(
-      await screen.findByRole("button", { name: /Riêng của B/ }),
-    ).toBeDefined();
+    expect(await screen.findByRole("button", { name: /Riêng của B/ })).toBeDefined();
     expect(screen.queryByText(/Riêng của A/)).toBeNull();
     expect(list.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   // ---------- Badge chuông ----------
   it("US-47-TC07: badge chuông hiện số chưa đọc lấy từ server", async () => {
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 3,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 3, asOf });
     renderBell();
     const link = await screen.findByRole("link", { name: bellLabel(3) });
     expect(link.getAttribute("href")).toBe("/member/notifications");
   });
 
   it("US-47-TC09: socket báo có thông báo mới thì badge tải lại số từ server (không tự cộng)", async () => {
-    const unread = vi
-      .spyOn(inboxApi, "unreadCount")
-      .mockResolvedValueOnce({ unreadCount: 1, asOf })
-      .mockResolvedValue({ unreadCount: 2, asOf });
+    const unread = vi.spyOn(inboxApi, "unreadCount").mockResolvedValueOnce({ unreadCount: 1, asOf }).mockResolvedValue({ unreadCount: 2, asOf });
     renderBell();
     await screen.findByRole("link", { name: bellLabel(1) });
 
     await socketSignal();
 
-    expect(
-      await screen.findByRole("link", { name: bellLabel(2) }),
-    ).toBeDefined();
+    expect(await screen.findByRole("link", { name: bellLabel(2) })).toBeDefined();
     expect(unread).toHaveBeenCalledTimes(2);
   });
 
   it("US-47-TC12: nhiều tab – quay lại tab (window focus) thì badge tải lại số từ server", async () => {
-    const unread = vi
-      .spyOn(inboxApi, "unreadCount")
-      .mockResolvedValueOnce({ unreadCount: 2, asOf })
-      .mockResolvedValue({ unreadCount: 0, asOf });
+    const unread = vi.spyOn(inboxApi, "unreadCount").mockResolvedValueOnce({ unreadCount: 2, asOf }).mockResolvedValue({ unreadCount: 0, asOf });
     renderBell();
     await screen.findByRole("link", { name: bellLabel(2) });
 
@@ -551,9 +362,7 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
       window.dispatchEvent(new Event("focus"));
     });
 
-    expect(
-      await screen.findByRole("link", { name: bellLabel(0) }),
-    ).toBeDefined();
+    expect(await screen.findByRole("link", { name: bellLabel(0) })).toBeDefined();
     expect(unread).toHaveBeenCalledTimes(2);
   });
 
@@ -561,16 +370,8 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
   it("US-47-TC07: đọc thông báo trong trang thì chuông cũng giảm số theo server, không cần tín hiệu socket/focus", async () => {
     const entry = item("n1", "Gói tập kích hoạt");
     let readDone = false;
-    vi.spyOn(inboxApi, "list").mockImplementation(async () =>
-      page([
-        readDone ? { ...entry, readAt: asOf } : entry,
-        item("n2", "Thanh toán thành công"),
-      ]),
-    );
-    vi.spyOn(inboxApi, "unreadCount").mockImplementation(async () => ({
-      unreadCount: readDone ? 1 : 2,
-      asOf,
-    }));
+    vi.spyOn(inboxApi, "list").mockImplementation(async () => page([readDone ? { ...entry, readAt: asOf } : entry, item("n2", "Thanh toán thành công")]));
+    vi.spyOn(inboxApi, "unreadCount").mockImplementation(async () => ({ unreadCount: readDone ? 1 : 2, asOf }));
     vi.spyOn(inboxApi, "detail").mockResolvedValue(detailOf(entry));
     vi.spyOn(inboxApi, "markRead").mockImplementation(async (id: string) => {
       readDone = true;
@@ -584,35 +385,17 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
     );
     await screen.findByRole("link", { name: bellLabel(2) });
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Gói tập kích hoạt/ }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: /Gói tập kích hoạt/ }));
 
-    expect(
-      await screen.findByRole("link", { name: bellLabel(1) }),
-    ).toBeDefined();
+    expect(await screen.findByRole("link", { name: bellLabel(1) })).toBeDefined();
   });
 
   it("US-47-TC12: mark-read lỗi thì chuông giữ nguyên số, không giảm giả", async () => {
     const entry = item("n1", "Gói tập kích hoạt");
-    vi.spyOn(inboxApi, "list").mockResolvedValue(
-      page([entry, item("n2", "Thanh toán thành công")]),
-    );
-    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({
-      unreadCount: 2,
-      asOf,
-    });
+    vi.spyOn(inboxApi, "list").mockResolvedValue(page([entry, item("n2", "Thanh toán thành công")]));
+    vi.spyOn(inboxApi, "unreadCount").mockResolvedValue({ unreadCount: 2, asOf });
     vi.spyOn(inboxApi, "detail").mockResolvedValue(detailOf(entry));
-    vi.spyOn(inboxApi, "markRead").mockRejectedValue(
-      new ApiError(
-        "Hệ thống tạm thời gián đoạn",
-        503,
-        "req-4",
-        undefined,
-        undefined,
-        "SERVICE_UNAVAILABLE",
-      ),
-    );
+    vi.spyOn(inboxApi, "markRead").mockRejectedValue(new ApiError("Hệ thống tạm thời gián đoạn", 503, "req-4", undefined, undefined, "SERVICE_UNAVAILABLE"));
     render(
       <MemoryRouter initialEntries={["/member/notifications"]}>
         <NotificationBell />
@@ -621,9 +404,7 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
     );
     await screen.findByRole("link", { name: bellLabel(2) });
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: /Gói tập kích hoạt/ }),
-    );
+    await userEvent.click(await screen.findByRole("button", { name: /Gói tập kích hoạt/ }));
 
     expect(await screen.findByRole("alert")).toBeDefined();
     expect(screen.getByRole("link", { name: bellLabel(2) })).toBeDefined();
@@ -631,18 +412,13 @@ describe("US-47 bước 3: trang inbox và badge chuông", () => {
   });
 
   it("US-47-TC12: đổi account thì badge không giữ số của account trước", async () => {
-    vi.spyOn(inboxApi, "unreadCount").mockImplementation(async () => ({
-      unreadCount: snapshot.user?.id === userA.id ? 5 : 0,
-      asOf,
-    }));
+    vi.spyOn(inboxApi, "unreadCount").mockImplementation(async () => ({ unreadCount: snapshot.user?.id === userA.id ? 5 : 0, asOf }));
     renderBell();
     await screen.findByRole("link", { name: bellLabel(5) });
 
     await switchAccount(userB);
 
-    expect(
-      await screen.findByRole("link", { name: bellLabel(0) }),
-    ).toBeDefined();
+    expect(await screen.findByRole("link", { name: bellLabel(0) })).toBeDefined();
     expect(screen.queryByRole("link", { name: bellLabel(5) })).toBeNull();
   });
 });

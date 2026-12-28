@@ -19,10 +19,7 @@ import { ReturnsService } from './returns.service';
     OperationsModule,
     InventoryModule,
     NotificationsModule,
-    MongooseModule.forFeature([
-      ...RETURN_MODELS,
-      { name: "Refund", schema: RefundSchema },
-    ]),
+    MongooseModule.forFeature([...RETURN_MODELS, { name: "Refund", schema: RefundSchema }]),
   ],
   controllers: [OrderReturnsController, ReturnsController],
   providers: [ReturnsService, ServerClock],

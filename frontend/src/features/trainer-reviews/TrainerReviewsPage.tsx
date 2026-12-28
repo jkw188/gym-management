@@ -10,12 +10,10 @@ import { SearchField } from '../../components/SearchField';
 import { formatAsOf, formatDate, formatRange } from '../pt-bookings/pt-booking-format';
 import { trainerReviewsApi, type TrainerReview, type TrainerReviewFilter, type TrainerReviewPage } from './trainer-reviews.api';
 
-const errorMessage = (error: unknown, fallback: string) =>
-  error instanceof ApiError && error.message ? error.message : fallback;
+const errorMessage = (error: unknown, fallback: string) => (error instanceof ApiError && error.message ? error.message : fallback);
 
 // Giờ buổi tập theo giờ Việt Nam: "09:00–10:00 18/11/2026".
-const sessionTime = (review: TrainerReview) =>
-  `${formatRange(review.booking.startAt, review.booking.endAt)} ${formatDate(review.booking.startAt)}`;
+const sessionTime = (review: TrainerReview) => `${formatRange(review.booking.startAt, review.booking.endAt)} ${formatDate(review.booking.startAt)}`;
 
 // US-31-TC08 (spec 1.4): lỗi 400 của bộ lọc → hiện đúng message trong details (vd "Chỉ xem tối đa 366 ngày mỗi lần").
 // Không có details thì dùng message chung của server.
@@ -29,12 +27,7 @@ function filterErrorText(error: ApiError): string {
 type DetailError = { text: string; retryReviewId?: string } | null;
 
 // Lần đầu không gửi ngày/điểm: server mặc định 30 ngày gần nhất, mọi điểm.
-const INITIAL_FILTER: TrainerReviewFilter = {
-  fromDate: "",
-  toDate: "",
-  rating: "",
-  page: 1,
-};
+const INITIAL_FILTER: TrainerReviewFilter = { fromDate: "", toDate: "", rating: "", page: 1 };
 
 // Vỏ ngoài: dựng nội dung theo tài khoản đang đăng nhập.
 export function TrainerReviewsPage() {
@@ -45,11 +38,7 @@ export function TrainerReviewsPage() {
   return (
     <section className="auth-card trainer-reviews">
       <h2 className="sr-only">Đánh giá của học viên</h2>
-      {accountId ? (
-        <TrainerReviewsContent key={accountId} />
-      ) : (
-        <p>Vui lòng đăng nhập để xem đánh giá.</p>
-      )}
+      {accountId ? <TrainerReviewsContent key={accountId} /> : <p>Vui lòng đăng nhập để xem đánh giá.</p>}
     </section>
   );
 }
@@ -63,19 +52,14 @@ function TrainerReviewsContent() {
   // Điều kiện tải danh sách: đổi object này (kể cả cùng giá trị) là tải lại. Lần đầu không gửi ngày/điểm (server mặc định 30 ngày).
   const [filter, setFilter] = useState<TrainerReviewFilter>(INITIAL_FILTER);
   const [search, setSearch] = useState("");
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setFilter((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 42, headerHeight: 39 },
-  );
+  const { listRef, limit, ready } = useViewportList(() => setFilter((current) => (current.page === 1 ? current : { ...current, page: 1 })), {
+    rowHeight: 42,
+    headerHeight: 39,
+  });
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const q = search.trim();
-      setFilter((current) =>
-        (current.q ?? "") === q ? current : { ...current, q, page: 1 },
-      );
+      setFilter((current) => ((current.q ?? "") === q ? current : { ...current, q, page: 1 }));
     }, 250);
     return () => window.clearTimeout(timer);
   }, [search]);
@@ -135,10 +119,7 @@ function TrainerReviewsContent() {
   // (bộ lọc vừa bấm "Lọc", giống nút "Thử lại"). Riêng khi bộ lọc đó bị 400 thì gửi lại vẫn sai → tải lại bộ lọc đang hiển thị.
   // Tạo object mới cùng giá trị để effect ở trên chạy lại. Rời trang thì gỡ listener để không gọi API nữa.
   useEffect(() => {
-    const reload = () =>
-      setFilter((current) => ({
-        ...(lastFilterRejected.current ? shownFilter.current : current),
-      }));
+    const reload = () => setFilter((current) => ({ ...(lastFilterRejected.current ? shownFilter.current : current) }));
     window.addEventListener("online", reload);
     return () => window.removeEventListener("online", reload);
   }, []);
@@ -165,10 +146,7 @@ function TrainerReviewsContent() {
         // US-31-TC12: review không còn thuộc PT này → thử lại cũng không ra nên không có nút "Thử lại".
         setDetailError({ text: "Không tìm thấy đánh giá." });
       } else {
-        setDetailError({
-          text: errorMessage(error, "Không tải được chi tiết đánh giá."),
-          retryReviewId: reviewId,
-        });
+        setDetailError({ text: errorMessage(error, "Không tải được chi tiết đánh giá."), retryReviewId: reviewId });
       }
     } finally {
       if (loadNumber === latestDetail.current) setDetailLoading(false);
@@ -212,29 +190,15 @@ function TrainerReviewsContent() {
       >
         <div className="review-field">
           <label htmlFor="review-from-date">Từ ngày</label>
-          <input
-            id="review-from-date"
-            type="date"
-            value={fromDate}
-            onChange={(event) => setFromDate(event.target.value)}
-          />
+          <input id="review-from-date" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
         </div>
         <div className="review-field">
           <label htmlFor="review-to-date">Đến ngày</label>
-          <input
-            id="review-to-date"
-            type="date"
-            value={toDate}
-            onChange={(event) => setToDate(event.target.value)}
-          />
+          <input id="review-to-date" type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
         </div>
         <div className="review-field">
           <label htmlFor="review-rating">Điểm</label>
-          <select
-            id="review-rating"
-            value={rating}
-            onChange={(event) => setRating(event.target.value)}
-          >
+          <select id="review-rating" value={rating} onChange={(event) => setRating(event.target.value)}>
             <option value="">Tất cả</option>
             {["1", "2", "3", "4", "5"].map((value) => (
               <option key={value} value={value}>
@@ -249,23 +213,12 @@ function TrainerReviewsContent() {
           {filterError}
         </p>
       )}
-      {filterError && list && (
-        <p className="review-filter-note">
-          Đang hiển thị kết quả của bộ lọc trước.
-        </p>
-      )}
+      {filterError && list && <p className="review-filter-note">Đang hiển thị kết quả của bộ lọc trước.</p>}
 
-      {list && !list.profileLinked && (
-        <p>
-          Tài khoản của bạn chưa được liên kết hồ sơ PT nên chưa có đánh giá.
-        </p>
-      )}
+      {list && !list.profileLinked && <p>Tài khoản của bạn chưa được liên kết hồ sơ PT nên chưa có đánh giá.</p>}
 
       <div className="jk-work-columns jk-review-columns">
-        <section
-          className="jk-glass-panel"
-          aria-labelledby="review-summary-title"
-        >
+        <section className="jk-glass-panel" aria-labelledby="review-summary-title">
           <h3 id="review-summary-title" className="sr-only">
             Tổng quan đánh giá
           </h3>
@@ -273,9 +226,7 @@ function TrainerReviewsContent() {
             <>
               <strong className="jk-review-score">
                 <span className="sr-only">Điểm trung bình: </span>
-                {list.summary.averageRating === null
-                  ? "Chưa có điểm"
-                  : list.summary.averageRating.toFixed(2) + " / 5"}
+                {list.summary.averageRating === null ? "Chưa có điểm" : list.summary.averageRating.toFixed(2) + " / 5"}
               </strong>
               <p>
                 <span className="sr-only">Số lượt: </span>
@@ -313,21 +264,14 @@ function TrainerReviewsContent() {
             </p>
           )}
           {!listError && (
-            <div
-              className="puzzler-shell"
-              ref={listRef}
-              aria-busy={loading || undefined}
-            >
+            <div className="puzzler-shell" ref={listRef} aria-busy={loading || undefined}>
               <div className="puzzler-scroll">
                 {!loading && list?.profileLinked && list.items.length === 0 && (
                   <PuzzlerEmpty>
                     <p>Chưa có đánh giá</p>
                   </PuzzlerEmpty>
                 )}
-                <table
-                  className="puzzler-table"
-                  aria-label="Đánh giá của học viên"
-                >
+                <table className="puzzler-table" aria-label="Đánh giá của học viên">
                   <PuzzlerColGroup widths={["36%", "16%", "30%", "18%"]} />
                   <thead>
                     <tr>
@@ -357,11 +301,7 @@ function TrainerReviewsContent() {
                         </td>
                       </tr>
                     ))}
-                    <PuzzlerBlanks
-                      columns={4}
-                      count={(limit ?? 5) - (list?.items.length ?? 0)}
-                      loading={loading && !list}
-                    />
+                    <PuzzlerBlanks columns={4} count={(limit ?? 5) - (list?.items.length ?? 0)} loading={loading && !list} />
                   </tbody>
                 </table>
               </div>
@@ -380,13 +320,7 @@ function TrainerReviewsContent() {
         Đang tải, lỗi và nội dung chi tiết đều hiện trong cùng cửa sổ này. */}
       {detailOpen && (
         <div className="modal-backdrop" onClick={closeDetail}>
-          <section
-            className="modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="review-detail-title"
-            onClick={(event) => event.stopPropagation()}
-          >
+          <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="review-detail-title" onClick={(event) => event.stopPropagation()}>
             <div className="modal-head">
               <h3 id="review-detail-title">Chi tiết đánh giá</h3>
               <button type="button" className="close-x" onClick={closeDetail}>

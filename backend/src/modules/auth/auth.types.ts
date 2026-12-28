@@ -4,11 +4,7 @@ import { RoleCode } from '../users/schemas/role.schema';
 export const ACCESS_CONTEXT = Symbol("accessContext");
 
 export interface AuthPrincipal {
-  [ACCESS_CONTEXT]?: {
-    sessionId: string;
-    authVersion: number;
-    expiresAt: number;
-  };
+  [ACCESS_CONTEXT]?: { sessionId: string; authVersion: number; expiresAt: number };
   id: string;
   fullName: string;
   phone: string;

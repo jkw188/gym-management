@@ -24,12 +24,7 @@ export class VnpayRefundController {
   @Post(":id/vnpay-refund")
   @FixedPermission("refunds.confirmPayout")
   @ApiHeader({ name: "Idempotency-Key", required: true })
-  async refund(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") id: string,
-    @IdempotencyKey() key: string,
-    @Res({ passthrough: true }) response: Response,
-  ) {
+  async refund(@CurrentUser() user: AuthPrincipal, @Param("id") id: string, @IdempotencyKey() key: string, @Res({ passthrough: true }) response: Response) {
     const result = await this.refunds.refundByStaff(user.id, id, key);
     response.status(result.status);
     return result.body;

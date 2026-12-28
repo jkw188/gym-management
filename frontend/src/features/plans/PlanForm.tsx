@@ -21,57 +21,27 @@ export function CatalogError({ error }: { error: ApiError | null }) {
   );
 }
 export const catalogError = (error: unknown) =>
-  error instanceof ApiError
-    ? error
-    : new ApiError(
-        "Không thể kết nối máy chủ. Hãy kiểm tra lại kết quả trước khi thử lại.",
-      );
+  error instanceof ApiError ? error : new ApiError("Không thể kết nối máy chủ. Hãy kiểm tra lại kết quả trước khi thử lại.");
 
 // Form tạo hoặc sửa gói. Có initial là đang sửa.
-export function PlanForm({
-  initial,
-  onClose,
-  onSaved,
-}: {
-  initial?: Plan;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
+export function PlanForm({ initial, onClose, onSaved }: { initial?: Plan; onClose: () => void; onSaved: () => void }) {
   const [plan, setPlan] = useState(initial);
-  const [draft, setDraft] = useState<PlanInput>(
-    initial ?? {
-      code: "",
-      name: "",
-      kind: "GYM",
-      durationDays: 30,
-      sessionsQuota: 0,
-      price: "",
-      benefits: "",
-    },
-  );
-  const [status, setStatus] = useState<CatalogStatus>(
-    initial?.status ?? "ACTIVE",
-  );
+  const [draft, setDraft] = useState<PlanInput>(initial ?? { code: "", name: "", kind: "GYM", durationDays: 30, sessionsQuota: 0, price: "", benefits: "" });
+  const [status, setStatus] = useState<CatalogStatus>(initial?.status ?? "ACTIVE");
   const [error, setError] = useState<ApiError | null>(null);
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [notice, setNotice] = useState("");
   const busy = useRef(false);
-  const fields = Object.fromEntries(
-    (error?.details ?? []).map((detail) => [detail.field, detail.message]),
-  );
-  const change = <K extends keyof PlanInput>(key: K, value: PlanInput[K]) =>
-    setDraft((current) => ({ ...current, [key]: value }));
+  const fields = Object.fromEntries((error?.details ?? []).map((detail) => [detail.field, detail.message]));
+  const change = <K extends keyof PlanInput>(key: K, value: PlanInput[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const fieldError = (field: string) =>
     fields[field] && (
       <p className="field-error" id={`plan-${field}-error`}>
         {fields[field]}
       </p>
     );
-  const fieldProps = (field: string) => ({
-    "aria-invalid": Boolean(fields[field]),
-    "aria-describedby": fields[field] ? `plan-${field}-error` : undefined,
-  });
+  const fieldProps = (field: string) => ({ "aria-invalid": Boolean(fields[field]), "aria-describedby": fields[field] ? `plan-${field}-error` : undefined });
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -83,25 +53,13 @@ export function PlanForm({
     try {
       if (plan) {
         const { name, durationDays, sessionsQuota, price, benefits } = draft;
-        await plansApi.update(plan.id, {
-          name,
-          durationDays,
-          sessionsQuota,
-          price,
-          benefits,
-          status,
-          version: plan.version,
-        });
+        await plansApi.update(plan.id, { name, durationDays, sessionsQuota, price, benefits, status, version: plan.version });
       } else await plansApi.create(draft);
       onSaved();
     } catch (failure) {
       const next = catalogError(failure);
       setError(next);
-      if (
-        !plan &&
-        (!next.status || next.status >= 500 || next.code === "PLAN_CODE_EXISTS")
-      )
-        setUncertain(true);
+      if (!plan && (!next.status || next.status >= 500 || next.code === "PLAN_CODE_EXISTS")) setUncertain(true);
     } finally {
       busy.current = false;
       setPending(false);
@@ -134,13 +92,8 @@ export function PlanForm({
         setPlan(found);
         setDraft(found);
         setStatus(found.status);
-        setNotice(
-          "Đã tìm thấy mã gói. Hãy đối chiếu dữ liệu trước khi chỉnh sửa.",
-        );
-      } else
-        setNotice(
-          "Chưa tìm thấy mã gói. Bạn có thể gửi lại sau khi kiểm tra dữ liệu.",
-        );
+        setNotice("Đã tìm thấy mã gói. Hãy đối chiếu dữ liệu trước khi chỉnh sửa.");
+      } else setNotice("Chưa tìm thấy mã gói. Bạn có thể gửi lại sau khi kiểm tra dữ liệu.");
       setUncertain(false);
       setError(null);
     } catch (failure) {
@@ -153,10 +106,7 @@ export function PlanForm({
   return (
     <section aria-label={plan ? "Sửa gói" : "Tạo gói"}>
       <h3>{plan ? `Sửa gói ${plan.code}` : "Tạo gói"}</h3>
-      <p className="gm-form-note">
-        Thay đổi chỉ áp dụng cho lần bán mới; giao dịch đã tạo giữ nguyên điều
-        khoản.
-      </p>
+      <p className="gm-form-note">Thay đổi chỉ áp dụng cho lần bán mới; giao dịch đã tạo giữ nguyên điều khoản.</p>
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={pending || uncertain}>
           <div className="gm-form-grid">
@@ -180,13 +130,7 @@ export function PlanForm({
                 id="plan-kind"
                 value={draft.kind}
                 disabled={Boolean(plan)}
-                onChange={(e) =>
-                  setDraft((current) => ({
-                    ...current,
-                    kind: e.target.value as Plan["kind"],
-                    sessionsQuota: e.target.value === "GYM" ? 0 : 1,
-                  }))
-                }
+                onChange={(e) => setDraft((current) => ({ ...current, kind: e.target.value as Plan["kind"], sessionsQuota: e.target.value === "GYM" ? 0 : 1 }))}
               >
                 <option value="GYM">GYM</option>
                 <option value="PT">PT</option>
@@ -246,9 +190,7 @@ export function PlanForm({
                   required
                   value={draft.sessionsQuota}
                   {...fieldProps("sessionsQuota")}
-                  onChange={(e) =>
-                    change("sessionsQuota", e.target.valueAsNumber)
-                  }
+                  onChange={(e) => change("sessionsQuota", e.target.valueAsNumber)}
                 />
                 {fieldError("sessionsQuota")}
               </div>
@@ -256,11 +198,7 @@ export function PlanForm({
             {plan && (
               <div className="gm-form-field">
                 <label htmlFor="plan-status">Trạng thái gói</label>
-                <select
-                  id="plan-status"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as CatalogStatus)}
-                >
+                <select id="plan-status" value={status} onChange={(e) => setStatus(e.target.value as CatalogStatus)}>
                   <option value="ACTIVE">Đang bán</option>
                   <option value="INACTIVE">Ngừng bán</option>
                 </select>
@@ -288,46 +226,24 @@ export function PlanForm({
         )}
         {error?.code === "VERSION_CONFLICT" && (
           <div className="gm-form-alert">
-            <p>
-              Bản nhập đang được giữ. Tải lại sẽ bỏ bản nhập và lấy dữ liệu mới.
-            </p>
-            <button
-              type="button"
-              className="secondary"
-              disabled={pending}
-              onClick={() => void reload()}
-            >
+            <p>Bản nhập đang được giữ. Tải lại sẽ bỏ bản nhập và lấy dữ liệu mới.</p>
+            <button type="button" className="secondary" disabled={pending} onClick={() => void reload()}>
               Bỏ bản nhập và tải lại gói
             </button>
           </div>
         )}
         {uncertain && (
           <div className="gm-form-alert">
-            <button
-              type="button"
-              className="secondary"
-              disabled={pending}
-              onClick={() => void lookup()}
-            >
+            <button type="button" className="secondary" disabled={pending} onClick={() => void lookup()}>
               Tra cứu mã gói trước khi thử lại
             </button>
           </div>
         )}
         <div className="jk-dialog-actions">
-          <button
-            type="button"
-            className="secondary"
-            disabled={pending}
-            onClick={onClose}
-          >
+          <button type="button" className="secondary" disabled={pending} onClick={onClose}>
             Quay lại
           </button>
-          <button
-            type="submit"
-            disabled={
-              pending || uncertain || error?.code === "VERSION_CONFLICT"
-            }
-          >
+          <button type="submit" disabled={pending || uncertain || error?.code === "VERSION_CONFLICT"}>
             {pending ? "Đang xử lý…" : "Lưu gói"}
           </button>
         </div>

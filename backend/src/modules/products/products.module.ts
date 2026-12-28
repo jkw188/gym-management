@@ -4,8 +4,5 @@ import { PublicCategoriesController, PublicProductsController } from './public-p
 import { PublicProductsRepository } from './public-products.repository';
 import { ProductPublicQueryService } from './product-public-query.service';
 
-@Module({
-  controllers: [PublicCategoriesController, PublicProductsController],
-  providers: [ProductPublicQueryService, PublicProductsRepository],
-})
+@Module({ controllers: [PublicCategoriesController, PublicProductsController], providers: [ProductPublicQueryService, PublicProductsRepository] })
 export class ProductsModule {}

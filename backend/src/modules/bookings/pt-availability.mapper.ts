@@ -6,19 +6,11 @@ import { AvailableTrainerRow, PtSlot, PtTrainerItem, SlotReason } from './pt-ava
 
 // US-27-F01: chỉ id, tên hiển thị, chuyên môn.
 export function toPtTrainerItem(row: AvailableTrainerRow): PtTrainerItem {
-  return {
-    id: row._id.toHexString(),
-    displayName: row.display_name,
-    specialty: row.specialty ?? "",
-  };
+  return { id: row._id.toHexString(), displayName: row.display_name, specialty: row.specialty ?? "" };
 }
 
 // US-27-F02: địa điểm lấy từ ca; thời điểm trả ISO UTC có Z. reason chỉ có khi slot chưa đặt được.
-export function toPtSlot(
-  shift: WorkShift,
-  slot: TimeInterval,
-  reason: SlotReason | undefined,
-): PtSlot {
+export function toPtSlot(shift: WorkShift, slot: TimeInterval, reason: SlotReason | undefined): PtSlot {
   const result: PtSlot = {
     shiftId: shift._id.toHexString(),
     startAt: slot.startAt.toISOString(),

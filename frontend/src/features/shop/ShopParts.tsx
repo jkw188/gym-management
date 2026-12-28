@@ -10,11 +10,7 @@ export function canRetry(error: unknown): boolean {
 }
 
 // US-35-TC03: nhãn hiển thị cho từng tình trạng kho.
-export const AVAILABILITY_TEXT: Record<Availability, string> = {
-  IN_STOCK: "Còn hàng",
-  OUT_OF_STOCK: "Hết hàng",
-  UNAVAILABLE: "Không khả dụng",
-};
+export const AVAILABILITY_TEXT: Record<Availability, string> = { IN_STOCK: "Còn hàng", OUT_OF_STOCK: "Hết hàng", UNAVAILABLE: "Không khả dụng" };
 
 // Chỉ hiện ảnh HTTPS hợp lệ (theo luật ảnh của US-34); URL lạ coi như không có ảnh.
 function isSafeImage(url: string | undefined): url is string {
@@ -30,38 +26,14 @@ function isSafeImage(url: string | undefined): url is string {
 export const DEFAULT_PRODUCT_IMAGE = "/images/jikang-product-default.jpg";
 
 // US-35-TC12: không có ảnh hoặc ảnh tải lỗi thì hiện ảnh mặc định thay cho ảnh vỡ.
-export function ShopImage({
-  url,
-  name,
-  size,
-}: {
-  url?: string;
-  name: string;
-  size: number;
-}) {
+export function ShopImage({ url, name, size }: { url?: string; name: string; size: number }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (!isSafeImage(url) || failedUrl === url)
     return (
       <span className="shop-image-placeholder">
-        <img
-          src={DEFAULT_PRODUCT_IMAGE}
-          alt=""
-          width={size}
-          height={size}
-          loading="lazy"
-        />
+        <img src={DEFAULT_PRODUCT_IMAGE} alt="" width={size} height={size} loading="lazy" />
         {name && <span className="sr-only">Không có ảnh</span>}
       </span>
     );
-  return (
-    <img
-      src={url}
-      alt={name}
-      width={size}
-      height={size}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailedUrl(url)}
-    />
-  );
+  return <img src={url} alt={name} width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedUrl(url)} />;
 }

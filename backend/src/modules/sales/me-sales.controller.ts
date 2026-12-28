@@ -68,10 +68,7 @@ export class MeSalesController {
   // US-18-TC07, TC08: hướng dẫn thanh toán của giao dịch đang chờ của chính mình.
   @Get("transactions/:id/payment-instructions")
   @FixedPermission("transactions.instructionsOwn")
-  paymentInstructions(
-    @CurrentUser() user: AuthPrincipal,
-    @Param("id") id: string,
-  ) {
+  paymentInstructions(@CurrentUser() user: AuthPrincipal, @Param("id") id: string) {
     return this.meSales.paymentInstructions(user.id, id);
   }
 }

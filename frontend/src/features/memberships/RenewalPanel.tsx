@@ -22,37 +22,25 @@ function formatDate(value: string): string {
 }
 
 // "300000" → "300.000 đ" (xử lý chuỗi, không đổi sang Number).
-const formatVnd = (value: string) =>
-  `${value.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ`;
+const formatVnd = (value: string) => `${value.replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ`;
 
-const codeOf = (error: unknown) =>
-  error instanceof ApiError ? error.code : undefined;
+const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
 
 // US-19-TC12: kỳ nguồn/gói đổi sau lúc tải trang → phải tải lại, không tự chọn nguồn mới.
-const STALE_CODES = [
-  "SOURCE_NOT_LATEST",
-  "SOURCE_NOT_ELIGIBLE",
-  "PLAN_CHANGED",
-];
+const STALE_CODES = ["SOURCE_NOT_LATEST", "SOURCE_NOT_ELIGIBLE", "PLAN_CHANGED"];
 
 // US-19-TC03: lý do không gia hạn được, theo mã server trả (blockingCode hoặc mã lỗi 409).
 const REASON_LABELS: Record<string, string> = {
-  PENDING_SALE_EXISTS:
-    "Bạn đang có một yêu cầu cùng loại chờ xác nhận thu. Hãy chờ quầy xác nhận hoặc hủy yêu cầu đó trước.",
-  PLAN_NOT_AVAILABLE:
-    "Gói này đã ngừng bán nên chưa gia hạn được. Vui lòng liên hệ quầy để chọn gói khác.",
-  MEMBER_PROFILE_REQUIRED:
-    "Tài khoản chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân.",
-  RECEIVING_ACCOUNTS_NOT_CONFIGURED:
-    'Phòng tập chưa nhận chuyển khoản. Hãy chọn "Tiền mặt tại quầy".',
+  PENDING_SALE_EXISTS: "Bạn đang có một yêu cầu cùng loại chờ xác nhận thu. Hãy chờ quầy xác nhận hoặc hủy yêu cầu đó trước.",
+  PLAN_NOT_AVAILABLE: "Gói này đã ngừng bán nên chưa gia hạn được. Vui lòng liên hệ quầy để chọn gói khác.",
+  MEMBER_PROFILE_REQUIRED: "Tài khoản chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân.",
+  RECEIVING_ACCOUNTS_NOT_CONFIGURED: 'Phòng tập chưa nhận chuyển khoản. Hãy chọn "Tiền mặt tại quầy".',
 };
 
 // Lỗi mạng hoặc 5xx: chưa biết server đã ghi nhận chưa, nên giữ key để "Thử lại" (US-19-TC12).
 function isUnknownOutcome(error: unknown) {
   if (!(error instanceof ApiError) || error.status === undefined) return true;
-  return (
-    error.status >= 500 && error.code !== "RECEIVING_ACCOUNTS_NOT_CONFIGURED"
-  );
+  return error.status >= 500 && error.code !== "RECEIVING_ACCOUNTS_NOT_CONFIGURED";
 }
 
 function messageOf(error: unknown, fallback: string) {
@@ -124,11 +112,7 @@ export function RenewalPanel({
   // US-19-TC01: Xem trước gửi ĐÚNG 3 field; chưa tạo gì.
   async function handlePreview() {
     resetQuote();
-    const input: RenewalInput = {
-      previousSaleId: target.previousSaleId,
-      planVersion: target.planVersion,
-      preferredPaymentMethod: toPreferredMethod(method),
-    };
+    const input: RenewalInput = { previousSaleId: target.previousSaleId, planVersion: target.planVersion, preferredPaymentMethod: toPreferredMethod(method) };
     try {
       const preview = await renewalsApi.preview(input);
       if (!alive.current) return;
@@ -147,27 +131,19 @@ export function RenewalPanel({
     setError("");
     setCanRetry(false);
     const payload = JSON.stringify(quotedInput);
-    if (pendingKey.current?.payload !== payload)
-      pendingKey.current = { payload, key: crypto.randomUUID() };
+    if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
     try {
-      const created = await renewalsApi.create(
-        quotedInput,
-        pendingKey.current.key,
-      );
+      const created = await renewalsApi.create(quotedInput, pendingKey.current.key);
       if (!alive.current) return;
       pendingKey.current = null;
       setQuote(null);
       setQuotedInput(null);
       setResult(created);
       // US-19-TC08: giá 0 đã hoàn tất, không cần hướng dẫn thanh toán.
-      const needsPayment =
-        created.transactionStatus === "PENDING" && created.amountDue !== "0";
+      const needsPayment = created.transactionStatus === "PENDING" && created.amountDue !== "0";
       // US-68 D27: chọn VNPAY → mở cổng VNPAY thay cho hướng dẫn số tài khoản ngân hàng.
       if (needsPayment && method === "VNPAY") {
-        void vnpay.payFromInstructions(
-          () => renewalsApi.paymentInstructions(created.transactionId),
-          created.transactionId,
-        );
+        void vnpay.payFromInstructions(() => renewalsApi.paymentInstructions(created.transactionId), created.transactionId);
       } else if (needsPayment) {
         void loadGuide(created.transactionId);
       }
@@ -176,9 +152,7 @@ export function RenewalPanel({
       if (!alive.current) return;
       if (isUnknownOutcome(rejection)) {
         // US-19-TC12: giữ báo giá và key; "Thử lại" gửi lại CÙNG key nên server không tạo hai kỳ.
-        setError(
-          `${messageOf(rejection, "Không gửi được yêu cầu gia hạn.")} Chưa rõ yêu cầu đã được ghi nhận chưa, bấm "Thử lại".`,
-        );
+        setError(`${messageOf(rejection, "Không gửi được yêu cầu gia hạn.")} Chưa rõ yêu cầu đã được ghi nhận chưa, bấm "Thử lại".`);
         setCanRetry(true);
       } else {
         pendingKey.current = null;
@@ -218,31 +192,16 @@ export function RenewalPanel({
           <fieldset>
             <legend>Cách thanh toán dự kiến</legend>
             <label>
-              <input
-                type="radio"
-                name="renewal-method"
-                checked={method === "CASH"}
-                onChange={() => changeMethod("CASH")}
-              />
+              <input type="radio" name="renewal-method" checked={method === "CASH"} onChange={() => changeMethod("CASH")} />
               Tiền mặt tại quầy
             </label>
             <label>
-              <input
-                type="radio"
-                name="renewal-method"
-                checked={method === "TRANSFER"}
-                onChange={() => changeMethod("TRANSFER")}
-              />
+              <input type="radio" name="renewal-method" checked={method === "TRANSFER"} onChange={() => changeMethod("TRANSFER")} />
               Chuyển khoản ngân hàng
             </label>
             {/* US-68 D27: lựa chọn thứ ba, gửi lên vẫn là TRANSFER rồi tự mở VNPAY sau khi tạo giao dịch. */}
             <label>
-              <input
-                type="radio"
-                name="renewal-method"
-                checked={method === "VNPAY"}
-                onChange={() => changeMethod("VNPAY")}
-              />
+              <input type="radio" name="renewal-method" checked={method === "VNPAY"} onChange={() => changeMethod("VNPAY")} />
               Chuyển khoản qua VNPAY
             </label>
           </fieldset>
@@ -255,30 +214,16 @@ export function RenewalPanel({
             <div>
               <p>Số tiền: {formatVnd(quote.amountDue)}</p>
               <p>
-                Kỳ mới dự kiến: {formatDate(quote.expectedStartDate)} –{" "}
-                {formatDate(quote.expectedEndDate)}
+                Kỳ mới dự kiến: {formatDate(quote.expectedStartDate)} – {formatDate(quote.expectedEndDate)}
               </p>
-              <p>
-                Ngày thực tế chốt khi{" "}
-                {method === "VNPAY"
-                  ? "VNPAY báo thanh toán thành công"
-                  : "quầy xác nhận thu"}
-                .
-              </p>
+              <p>Ngày thực tế chốt khi {method === "VNPAY" ? "VNPAY báo thanh toán thành công" : "quầy xác nhận thu"}.</p>
               {quote.canProceed ? (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleConfirm()}
-                >
+                <button type="button" disabled={submitting} onClick={() => void handleConfirm()}>
                   Xác nhận gia hạn
                 </button>
               ) : (
                 // US-19-TC03: không đủ điều kiện thì nói lý do, không có nút xác nhận.
-                <p>
-                  {(quote.blockingCode && REASON_LABELS[quote.blockingCode]) ||
-                    "Hiện chưa thể gia hạn gói này."}
-                </p>
+                <p>{(quote.blockingCode && REASON_LABELS[quote.blockingCode]) || "Hiện chưa thể gia hạn gói này."}</p>
               )}
             </div>
           )}
@@ -292,11 +237,7 @@ export function RenewalPanel({
                 </button>
               )}
               {canRetry && (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleConfirm()}
-                >
+                <button type="button" disabled={submitting} onClick={() => void handleConfirm()}>
                   Thử lại
                 </button>
               )}
@@ -318,9 +259,7 @@ export function RenewalPanel({
                 : "Gói mới chỉ có hiệu lực sau khi quầy xác nhận đã thu đủ."}
             </p>
           ) : (
-            <p>
-              Gia hạn đã hoàn tất. Kỳ mới đã có trong danh sách gói của bạn.
-            </p>
+            <p>Gia hạn đã hoàn tất. Kỳ mới đã có trong danh sách gói của bạn.</p>
           )}
           {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
           <VnpayRedirectStatus vnpay={vnpay} />
@@ -329,18 +268,11 @@ export function RenewalPanel({
               <p>{guide.cashInstruction}</p>
               {guide.transferOptions?.map((option) => (
                 <p key={option.receivingAccountCode}>
-                  {option.bankName} – {option.accountNumber} –{" "}
-                  {option.accountName}. Nội dung chuyển khoản:{" "}
-                  {option.transferContent}
+                  {option.bankName} – {option.accountNumber} – {option.accountName}. Nội dung chuyển khoản: {option.transferContent}
                 </p>
               ))}
               {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
-              {showVnpayButton(guide) && (
-                <VnpayPayButton
-                  transactionId={result.transactionId}
-                  transactionVersion={guide.transactionVersion ?? 0}
-                />
-              )}
+              {showVnpayButton(guide) && <VnpayPayButton transactionId={result.transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
             </div>
           )}
         </section>

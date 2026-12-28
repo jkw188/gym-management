@@ -35,111 +35,55 @@ export class VnpayAttemptsService {
   ) {}
 
   // Tạo một lần thanh toán VNPAY và đường dẫn để chuyển khách sang trang VNPAY.
-  async create(
-    accountId: string,
-    id: string,
-    dto: CreateVnpayAttemptDto,
-    key: string,
-    clientIp: string,
-  ) {
+  async create(accountId: string, id: string, dto: CreateVnpayAttemptDto, key: string, clientIp: string) {
     // US-68-TC01: thiếu mã merchant/secret thì VNPAY tắt → 503.
     const vnpay = this.config.get<VnpayConfig | null>("vnpay");
-    if (!vnpay)
-      throw new ApplicationError(
-        503,
-        "VNPAY_NOT_CONFIGURED",
-        "Thanh toán VNPAY chưa được cấu hình",
-      );
+    if (!vnpay) throw new ApplicationError(503, "VNPAY_NOT_CONFIGURED", "Thanh toán VNPAY chưa được cấu hình");
     const transactionId = parseTransactionId(id);
     try {
       // US-68-TC04: cùng Idempotency-Key gửi lại → trả đúng attemptId/paymentUrl đã lưu, không tạo thêm.
       return await this.commands.execute(
-        {
-          actorId: accountId,
-          operation: "VNPAY_ATTEMPT_CREATE",
-          clientKey: key,
-          targetId: transactionId.toHexString(),
-          payload: { version: dto.version },
-        },
+        { actorId: accountId, operation: "VNPAY_ATTEMPT_CREATE", clientKey: key, targetId: transactionId.toHexString(), payload: { version: dto.version } },
         async (session) => {
           // US-68-TC02: chủ giao dịch lấy từ account đang đăng nhập (resolver US-17). Chưa liên kết hoặc của người khác → 404.
-          const memberId = await this.owners.findMemberIdOfAccount(
-            accountId,
-            session,
-          );
-          const found = memberId
-            ? await this.query.transaction(transactionId, session)
-            : null;
+          const memberId = await this.owners.findMemberIdOfAccount(accountId, session);
+          const found = memberId ? await this.query.transaction(transactionId, session) : null;
           if (!memberId || !found || !found.member_id?.equals(memberId)) {
-            throw new ApplicationError(
-              404,
-              "TRANSACTION_NOT_FOUND",
-              "Không tìm thấy giao dịch",
-            );
+            throw new ApplicationError(404, "TRANSACTION_NOT_FOUND", "Không tìm thấy giao dịch");
           }
           // US-68-F02: khóa member → transaction (→ order nếu là đơn bán lẻ) theo EN-02 rồi đọc lại, để hai request không cùng tạo attempt.
           const orderId = await this.sources.orderIdToLock(found, session);
-          await this.guards.acquire(session, {
-            members: [memberId],
-            transactions: [transactionId],
-            ...(orderId ? { orders: [orderId] } : {}),
-          });
-          const transaction = (await this.query.transaction(
-            transactionId,
-            session,
-          ))!;
+          await this.guards.acquire(session, { members: [memberId], transactions: [transactionId], ...(orderId ? { orders: [orderId] } : {}) });
+          const transaction = (await this.query.transaction(transactionId, session))!;
 
           // US-68-TC03: kiểm theo cùng thứ tự với hướng dẫn thanh toán US-18 (0 đồng trước, rồi trạng thái).
           const amountDue = fromVndDecimal(transaction.amount_due);
-          if (amountDue === "0")
-            throw new ApplicationError(
-              409,
-              "NO_PAYMENT_REQUIRED",
-              "Giao dịch này không cần thanh toán",
-            );
+          if (amountDue === "0") throw new ApplicationError(409, "NO_PAYMENT_REQUIRED", "Giao dịch này không cần thanh toán");
           if (transaction.status !== "PENDING") throw invalidState();
           // D08: version gửi lên phải đúng version hiện tại của transaction.
           if ((transaction.version ?? 0) !== dto.version) {
-            throw new ApplicationError(
-              409,
-              "VERSION_CONFLICT",
-              "Giao dịch đã thay đổi. Hãy tải lại",
-            );
+            throw new ApplicationError(409, "VERSION_CONFLICT", "Giao dịch đã thay đổi. Hãy tải lại");
           }
           // US-68-TC21 (bước 8): nguồn hỗ trợ là gói REGISTER/RENEW/UPGRADE và đơn WEBSITE còn chờ thu, còn giữ hàng.
           const source = await this.sources.load(transaction, session);
-          if (
-            !source ||
-            (source.kind === "ORDER" &&
-              !this.sources.orderAwaitsPayment(source.order))
-          )
-            throw invalidState();
+          if (!source || (source.kind === "ORDER" && !this.sources.orderAwaitsPayment(source.order))) throw invalidState();
           // US-68-TC03 (bước 8): quote UPGRADE / giữ hàng đã hết hạn hoặc còn dưới 60 giây → 409, không tạo attempt.
           const now = this.clock.now();
           const deadline = this.sources.deadlineOf(source);
-          if (
-            deadline &&
-            deadline.at.getTime() - now.getTime() < MIN_REMAINING_MS
-          ) {
+          if (deadline && deadline.at.getTime() - now.getTime() < MIN_REMAINING_MS) {
             throw new ApplicationError(
               409,
               deadline.code,
-              deadline.code === "QUOTE_EXPIRED"
-                ? "Đề nghị nâng cấp đã hết hạn hoặc sắp hết hạn. Hãy báo giá lại"
-                : "Đơn hàng đã hết hoặc sắp hết hạn giữ hàng",
+              deadline.code === "QUOTE_EXPIRED" ? "Đề nghị nâng cấp đã hết hạn hoặc sắp hết hạn. Hãy báo giá lại" : "Đơn hàng đã hết hoặc sắp hết hạn giữ hàng",
             );
           }
           // US-68-TC04: đã có attempt chưa rõ kết quả (key khác) → không tạo thêm.
-          if (await this.attempts.findOpen(transactionId, session))
-            throw paymentInProgress();
+          if (await this.attempts.findOpen(transactionId, session)) throw paymentInProgress();
 
           // US-68-F02, F03: hạn URL = giờ server + VNPAY_EXPIRE_MINUTES, nhưng không vượt hạn nguồn (không nới hạn nguồn);
           // ngày gửi cổng theo GMT+7.
-          const urlLimit = new Date(
-            now.getTime() + vnpay.expireMinutes * 60 * 1000,
-          );
-          const expiresAt =
-            deadline && deadline.at < urlLimit ? deadline.at : urlLimit;
+          const urlLimit = new Date(now.getTime() + vnpay.expireMinutes * 60 * 1000);
+          const expiresAt = deadline && deadline.at < urlLimit ? deadline.at : urlLimit;
           const attemptId = new Types.ObjectId();
           // US-68-TC18 (bước 7, sinh viên chốt 09/12): vnp_TxnRef là chuỗi ngẫu nhiên riêng, KHÔNG trùng attemptId,
           // để API trạng thái trả attemptId mà không lộ mã tham chiếu gửi cổng.
@@ -187,40 +131,25 @@ export class VnpayAttemptsService {
           );
           return {
             status: 201,
-            body: {
-              attemptId: attemptId.toHexString(),
-              paymentUrl,
-              expiresAt: expiresAt.toISOString(),
-            },
+            body: { attemptId: attemptId.toHexString(), paymentUrl, expiresAt: expiresAt.toISOString() },
             resultIds: { attemptId, transactionId },
           };
         },
       );
     } catch (error) {
       // Hai request khác key chạy đua: index "một attempt chưa rõ mỗi transaction" chặn request thua.
-      if (
-        error instanceof MongoServerError &&
-        error.code === 11000 &&
-        error.keyPattern?.transaction_id === 1
-      )
-        throw paymentInProgress();
+      if (error instanceof MongoServerError && error.code === 11000 && error.keyPattern?.transaction_id === 1) throw paymentInProgress();
       throw error;
     }
   }
 }
 
 function invalidState() {
-  return new ApplicationError(
-    409,
-    "INVALID_TRANSACTION_STATE",
-    "Trạng thái giao dịch không cho phép thao tác",
-  );
+  return new ApplicationError(409, "INVALID_TRANSACTION_STATE", "Trạng thái giao dịch không cho phép thao tác");
 }
 
 // IP người dùng gửi VNPAY (Express đã tính theo TRUST_PROXY_HOPS). Đổi dạng IPv6 của IPv4 về IPv4.
 function toVnpayIp(ip: string): string {
   if (ip === "::1") return "127.0.0.1";
-  return ip.startsWith("::ffff:")
-    ? ip.slice("::ffff:".length)
-    : ip || "127.0.0.1";
+  return ip.startsWith("::ffff:") ? ip.slice("::ffff:".length) : ip || "127.0.0.1";
 }

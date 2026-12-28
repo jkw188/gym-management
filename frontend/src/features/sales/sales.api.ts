@@ -62,33 +62,15 @@ export interface PendingSales {
 const post = <T>(path: string, input: unknown, key?: string) =>
   apiClient.request<T>(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(key ? { "Idempotency-Key": key } : {}),
-    },
+    headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) },
     body: JSON.stringify(input),
   });
 export const salesApi = {
-  catalog: () =>
-    apiClient.request<{ items: SalePlan[] }>("/service-sales/plans"),
-  pending: (memberId: string, page = 1) =>
-    apiClient.request<PendingSales>(
-      `/service-sales?${new URLSearchParams({ memberId, page: String(page) })}`,
-    ),
-  preview: (input: SaleInput) =>
-    post<SalePreview>("/service-sales/preview", input),
-  create: (input: SaleInput, key: string) =>
-    post<SaleDetail>("/service-sales", input, key),
-  detail: (id: string) =>
-    apiClient.request<SaleDetail>(`/service-sales/${encodeURIComponent(id)}`),
-  cancel: (
-    id: string,
-    input: { version: number; reason: string },
-    key: string,
-  ) =>
-    post<{ saleId: string; transactionId: string; status: "CANCELLED" }>(
-      `/service-sales/${encodeURIComponent(id)}/cancel`,
-      input,
-      key,
-    ),
+  catalog: () => apiClient.request<{ items: SalePlan[] }>("/service-sales/plans"),
+  pending: (memberId: string, page = 1) => apiClient.request<PendingSales>(`/service-sales?${new URLSearchParams({ memberId, page: String(page) })}`),
+  preview: (input: SaleInput) => post<SalePreview>("/service-sales/preview", input),
+  create: (input: SaleInput, key: string) => post<SaleDetail>("/service-sales", input, key),
+  detail: (id: string) => apiClient.request<SaleDetail>(`/service-sales/${encodeURIComponent(id)}`),
+  cancel: (id: string, input: { version: number; reason: string }, key: string) =>
+    post<{ saleId: string; transactionId: string; status: "CANCELLED" }>(`/service-sales/${encodeURIComponent(id)}/cancel`, input, key),
 };

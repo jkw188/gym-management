@@ -54,9 +54,7 @@ export class VnpayIpnService {
       return RESPONSE_OF[await this.callbacks.apply(receipt)];
     } catch (error) {
       // US-68-TC15: lỗi trước commit đã rollback hết → 99 để VNPAY gửi lại. Chỉ log tên lỗi, không log query/chữ ký.
-      this.logger.error(
-        `IPN VNPAY lỗi, trả 99: ${error instanceof Error ? error.message : "không rõ"}`,
-      );
+      this.logger.error(`IPN VNPAY lỗi, trả 99: ${error instanceof Error ? error.message : "không rõ"}`);
       return RSP.unknownError;
     }
   }

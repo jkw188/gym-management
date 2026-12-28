@@ -11,21 +11,13 @@ import { Icon } from '../../components/Icon';
 import { retryMessage } from '../../utils/retry-message';
 
 // Thứ tự ô để focus vào ô lỗi đầu tiên.
-const step1Fields = [
-  "fullName",
-  "phone",
-  "email",
-  "password",
-  "confirmPassword",
-];
+const step1Fields = ["fullName", "phone", "email", "password", "confirmPassword"];
 const fieldOrder = [...step1Fields, "otp"];
 // US-01-TC22: phải chờ 60 giây mới được gửi lại mã (khớp cooldown của server).
 const RESEND_WAIT_MS = 60 * 1000;
 
 // Trang đăng ký tài khoản hội viên.
-export function RegisterPage({
-  embedded = false,
-}: { embedded?: boolean } = {}) {
+export function RegisterPage({ embedded = false }: { embedded?: boolean } = {}) {
   const auth = useAuth();
   const navigate = useNavigate();
   const form = useRef<HTMLFormElement>(null);
@@ -66,10 +58,7 @@ export function RegisterPage({
     const field = fieldOrder.find((name) => errors[name]);
     // Chờ React hiển thị lỗi và bỏ disabled trước khi chuyển focus.
     requestAnimationFrame(() => {
-      if (field)
-        (
-          form.current?.elements.namedItem(field) as HTMLInputElement | null
-        )?.focus();
+      if (field) (form.current?.elements.namedItem(field) as HTMLInputElement | null)?.focus();
       else errorBox.current?.focus();
     });
   }
@@ -78,46 +67,28 @@ export function RegisterPage({
   function checkStep1(): Record<string, string> {
     const invalid: Record<string, string> = {};
     const nameLength = Array.from(fullName.trim().replace(/\s+/g, " ")).length;
-    if (nameLength < 2 || nameLength > 120)
-      invalid.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
+    if (nameLength < 2 || nameLength > 120) invalid.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
     const digits = phone
       .replace(/[\s.()\-]/g, "")
       .replace(/^0/, "+84")
       .replace(/^84/, "+84");
-    if (
-      phone.length > 32 ||
-      !/^[+\d\s.()\-]+$/.test(phone) ||
-      !/^\+[1-9]\d{7,14}$/.test(digits)
-    )
-      invalid.phone = "Số điện thoại không hợp lệ.";
+    if (phone.length > 32 || !/^[+\d\s.()\-]+$/.test(phone) || !/^\+[1-9]\d{7,14}$/.test(digits)) invalid.phone = "Số điện thoại không hợp lệ.";
     // US-01-TC02: email bắt buộc (bản 1.0 là tùy chọn).
     if (!email.trim()) invalid.email = "Vui lòng nhập email.";
-    else if (
-      email.trim().length > 190 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    )
-      invalid.email = "Email không hợp lệ.";
-    if (Array.from(password).length < 12 || Array.from(password).length > 128)
-      invalid.password = "Mật khẩu phải từ 12 đến 128 ký tự.";
-    if (password !== confirmPassword)
-      invalid.confirmPassword = "Xác nhận mật khẩu không khớp.";
+    else if (email.trim().length > 190 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) invalid.email = "Email không hợp lệ.";
+    if (Array.from(password).length < 12 || Array.from(password).length > 128) invalid.password = "Mật khẩu phải từ 12 đến 128 ký tự.";
+    if (password !== confirmPassword) invalid.confirmPassword = "Xác nhận mật khẩu không khớp.";
     return invalid;
   }
 
   // US-01-TC13: lỗi thì giữ nguyên dữ liệu, hiện lỗi và focus vào ô lỗi (hoặc hộp lỗi). Không tự gửi lại.
   function showFailure(failure: unknown) {
-    const problem =
-      failure instanceof ApiError
-        ? failure
-        : new ApiError("Không kết nối được máy chủ.");
+    const problem = failure instanceof ApiError ? failure : new ApiError("Không kết nối được máy chủ.");
     const errors = Object.fromEntries(
-      (problem.details ?? [])
-        .filter((detail) => fieldOrder.includes(detail.field))
-        .map((detail) => [detail.field, detail.message]),
+      (problem.details ?? []).filter((detail) => fieldOrder.includes(detail.field)).map((detail) => [detail.field, detail.message]),
     );
     // Server báo lỗi ở ô của bước 1 (ví dụ password) thì quay lại bước 1 để sửa.
-    if (Object.keys(errors).some((name) => step1Fields.includes(name)))
-      setStep(1);
+    if (Object.keys(errors).some((name) => step1Fields.includes(name))) setStep(1);
     setError(problem);
     setFields(errors);
     focusError(errors);
@@ -128,11 +99,7 @@ export function RegisterPage({
     sending.current = true;
     setPending(true);
     try {
-      const sent = await registrationApi.requestCode({
-        fullName,
-        phone,
-        email,
-      });
+      const sent = await registrationApi.requestCode({ fullName, phone, email });
       setChallenge(sent.challenge);
       setOtp("");
       // US-01-TC22: khóa nút "Gửi lại mã" 60 giây kể từ khi gửi xong.
@@ -183,21 +150,11 @@ export function RegisterPage({
     setPending(true);
     try {
       // US-01-TC21: password gửi nguyên văn, không trim.
-      await registrationApi.register({
-        fullName,
-        phone,
-        email,
-        password,
-        challenge,
-        otp: otp.trim(),
-      });
+      await registrationApi.register({ fullName, phone, email, password, challenge, otp: otp.trim() });
       setPassword("");
       setConfirmPassword("");
       // Không tự đăng nhập: khách đăng nhập qua US-02.
-      navigate("/login?reason=registered", {
-        replace: true,
-        state: { phone: phone.trim() },
-      });
+      navigate("/login?reason=registered", { replace: true, state: { phone: phone.trim() } });
     } catch (failure) {
       showFailure(failure);
     } finally {
@@ -228,61 +185,34 @@ export function RegisterPage({
     );
 
   // US-01-TC13: lỗi mạng ở bước 2 thì chưa biết tài khoản đã tạo hay chưa, nên gợi ý đăng nhập thử trước khi gửi lại.
-  const unknownResult = (problem: ApiError) =>
-    problem.status === undefined ||
-    (problem.status >= 500 && problem.code !== "SERVICE_UNAVAILABLE");
+  const unknownResult = (problem: ApiError) => problem.status === undefined || (problem.status >= 500 && problem.code !== "SERVICE_UNAVAILABLE");
   const errorText = (problem: ApiError) => {
     if (unknownResult(problem)) {
       return step === 1
         ? 'Không gửi được mã. Vui lòng kiểm tra kết nối rồi bấm "Gửi mã" lại.'
         : 'Chưa xác định được kết quả đăng ký. Bạn có thể thử đăng nhập hoặc liên hệ quầy trước khi bấm "Xác nhận" lại.';
     }
-    return problem.retryAfter
-      ? retryMessage(problem.message, problem.retryAfter)
-      : problem.message;
+    return problem.retryAfter ? retryMessage(problem.message, problem.retryAfter) : problem.message;
   };
   const errorMessage = error && (
     <div ref={errorBox} tabIndex={-1} className="form-error" role="alert">
       <p>{errorText(error)}</p>
       {/* Nhập sai mã ở bước 2 thì tài khoản chưa có, không mời đăng nhập. */}
-      {(step === 1 || unknownResult(error)) && (
-        <Link to="/login">Chuyển sang đăng nhập</Link>
-      )}
+      {(step === 1 || unknownResult(error)) && <Link to="/login">Chuyển sang đăng nhập</Link>}
     </div>
   );
 
   return (
     <section className="auth-card" aria-labelledby="register-title">
-      {embedded ? (
-        <h1 id="register-title">Tạo tài khoản</h1>
-      ) : (
-        <h2 id="register-title">Đăng ký tài khoản</h2>
-      )}
+      {embedded ? <h1 id="register-title">Tạo tài khoản</h1> : <h2 id="register-title">Đăng ký tài khoản</h2>}
       {step === 1 ? (
         <>
-          <p>
-            {embedded
-              ? "Bắt đầu hành trình tập luyện cùng JiKang."
-              : "Tạo tài khoản để đăng nhập và đăng ký gói tập."}
-          </p>
-          <form
-            ref={form}
-            onSubmit={(event) => void submitStep1(event)}
-            noValidate
-            aria-busy={pending}
-          >
-            <fieldset
-              className={embedded ? "jk-register-fields" : undefined}
-              disabled={pending}
-            >
+          <p>{embedded ? "Bắt đầu hành trình tập luyện cùng JiKang." : "Tạo tài khoản để đăng nhập và đăng ký gói tập."}</p>
+          <form ref={form} onSubmit={(event) => void submitStep1(event)} noValidate aria-busy={pending}>
+            <fieldset className={embedded ? "jk-register-fields" : undefined} disabled={pending}>
               <div className="jk-register-field">
                 <label htmlFor="register-fullName">Họ tên</label>
-                <input
-                  {...attributes("fullName")}
-                  autoComplete="name"
-                  value={fullName}
-                  onChange={(event) => setFullName(event.target.value)}
-                />
+                <input {...attributes("fullName")} autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} />
                 {fieldError("fullName")}
               </div>
               <div className="jk-register-field">
@@ -300,13 +230,7 @@ export function RegisterPage({
               </div>
               <div className="jk-register-field">
                 <label htmlFor="register-email">Email</label>
-                <input
-                  {...attributes("email")}
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
+                <input {...attributes("email")} type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
                 {fieldError("email")}
               </div>
               <div className="jk-register-field">
@@ -326,18 +250,13 @@ export function RegisterPage({
                     aria-pressed={visible}
                     onClick={() => setVisible((value) => !value)}
                   >
-                    <Icon
-                      name={visible ? "eyeOff" : "eye"}
-                      label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                    />
+                    <Icon name={visible ? "eyeOff" : "eye"} label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"} />
                   </button>
                 </div>
                 {fieldError("password")}
               </div>
               <div className="jk-register-field">
-                <label htmlFor="register-confirmPassword">
-                  Xác nhận mật khẩu
-                </label>
+                <label htmlFor="register-confirmPassword">Xác nhận mật khẩu</label>
                 <input
                   {...attributes("confirmPassword")}
                   type={visible ? "text" : "password"}
@@ -358,19 +277,10 @@ export function RegisterPage({
       ) : (
         <>
           <p role="status">
-            Mã xác thực đã được gửi tới <strong>{email.trim()}</strong>. Mã có
-            hiệu lực 10 phút.
+            Mã xác thực đã được gửi tới <strong>{email.trim()}</strong>. Mã có hiệu lực 10 phút.
           </p>
-          <form
-            ref={form}
-            onSubmit={(event) => void submitStep2(event)}
-            noValidate
-            aria-busy={pending}
-          >
-            <fieldset
-              className={embedded ? "jk-register-fields" : undefined}
-              disabled={pending}
-            >
+          <form ref={form} onSubmit={(event) => void submitStep2(event)} noValidate aria-busy={pending}>
+            <fieldset className={embedded ? "jk-register-fields" : undefined} disabled={pending}>
               <div className="jk-register-field">
                 <label htmlFor="register-otp">Mã xác thực (6 số)</label>
                 <input
@@ -390,22 +300,10 @@ export function RegisterPage({
               {pending ? "Đang xác nhận…" : "Xác nhận"}
               {embedded && <span aria-hidden="true">↗</span>}
             </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={pending || waitSeconds > 0}
-              onClick={() => void resend()}
-            >
-              {waitSeconds > 0
-                ? `Gửi lại mã (${waitSeconds} giây)`
-                : "Gửi lại mã"}
+            <button type="button" className="secondary" disabled={pending || waitSeconds > 0} onClick={() => void resend()}>
+              {waitSeconds > 0 ? `Gửi lại mã (${waitSeconds} giây)` : "Gửi lại mã"}
             </button>
-            <button
-              type="button"
-              className="secondary"
-              disabled={pending}
-              onClick={editInfo}
-            >
+            <button type="button" className="secondary" disabled={pending} onClick={editInfo}>
               Sửa thông tin
             </button>
           </form>

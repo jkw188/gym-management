@@ -15,11 +15,7 @@ export interface Invoice {
 export const InvoiceSchema = new Schema<Invoice>(
   {
     id: { type: Schema.Types.ObjectId, required: true },
-    transaction_id: {
-      type: Schema.Types.ObjectId,
-      ref: "Transaction",
-      required: true,
-    },
+    transaction_id: { type: Schema.Types.ObjectId, ref: "Transaction", required: true },
     invoice_no: { type: String, required: true, maxlength: 40 },
     issued_at: { type: Date, required: true },
     total_amount: { type: Schema.Types.Decimal128, required: true },

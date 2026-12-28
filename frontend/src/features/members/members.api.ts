@@ -109,20 +109,13 @@ export interface MemberOperationResult {
   responseBody: Member | LinkResult;
 }
 const post = <T>(path: string, input: unknown, key: string) =>
-  apiClient.request<T>(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-    body: JSON.stringify(input),
-  });
+  apiClient.request<T>(path, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(input) });
 export const membersApi = {
   list: (query: MemberQuery, signal?: AbortSignal) => {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(query))
-      if (value !== undefined && value !== "") params.set(key, String(value));
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
     if (query.q) params.set("q", memberSearchTerm(query.q));
-    return apiClient.request<MemberPage<MemberListItem>>(`/members?${params}`, {
-      signal,
-    });
+    return apiClient.request<MemberPage<MemberListItem>>(`/members?${params}`, { signal });
   },
   memberships: (id: string, page: number, signal?: AbortSignal, limit = 20) =>
     apiClient.request<MemberPage<MemberMembership>>(
@@ -134,29 +127,15 @@ export const membersApi = {
       `/members/${encodeURIComponent(id)}/transactions?${new URLSearchParams({ page: String(page), limit: String(limit) })}`,
       { signal },
     ),
-  detail: (id: string, signal?: AbortSignal) =>
-    apiClient.request<MemberDetail>(`/members/${encodeURIComponent(id)}`, {
-      signal,
-    }),
+  detail: (id: string, signal?: AbortSignal) => apiClient.request<MemberDetail>(`/members/${encodeURIComponent(id)}`, { signal }),
   update: (id: string, input: MemberUpdateInput) =>
-    apiClient.requestOnce<{ member: Member; changed: boolean }>(
-      `/members/${encodeURIComponent(id)}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-    ),
-  create: (input: MemberInput, key: string) =>
-    post<Member>("/members", input, key),
-  candidates: (phone: string) =>
-    apiClient.request<{ items: LinkCandidate[] }>(
-      `/members/link-candidates?${new URLSearchParams({ phone })}`,
-    ),
-  link: (id: string, input: LinkInput, key: string) =>
-    post<LinkResult>(`/members/${encodeURIComponent(id)}/link`, input, key),
-  lookup: (operation: MemberOperation, key: string) =>
-    apiClient.request<MemberOperationResult>(
-      `/operations/${operation}/${encodeURIComponent(key)}`,
-    ),
+    apiClient.requestOnce<{ member: Member; changed: boolean }>(`/members/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  create: (input: MemberInput, key: string) => post<Member>("/members", input, key),
+  candidates: (phone: string) => apiClient.request<{ items: LinkCandidate[] }>(`/members/link-candidates?${new URLSearchParams({ phone })}`),
+  link: (id: string, input: LinkInput, key: string) => post<LinkResult>(`/members/${encodeURIComponent(id)}/link`, input, key),
+  lookup: (operation: MemberOperation, key: string) => apiClient.request<MemberOperationResult>(`/operations/${operation}/${encodeURIComponent(key)}`),
 };

@@ -44,12 +44,7 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
     // enableTestCommands=1 để dùng failpoint failCommand giả lập lỗi DB giữa transaction (US-09-TC12).
     mongo = await MongoMemoryReplSet.create({
       binary: { version: "8.0.17" },
-      replSet: {
-        count: 1,
-        storageEngine: "wiredTiger",
-        dbName: databaseName,
-        args: ["--setParameter", "enableTestCommands=1"],
-      },
+      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName, args: ["--setParameter", "enableTestCommands=1"] },
     });
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -69,23 +64,13 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
     });
     const { AppModule } = await import("../src/app.module");
     const { configureHttp } = await import("../src/common/http/configure-http");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     // Instance thứ hai: connection riêng, cùng DB (mô phỏng hai máy chủ chạy song song).
-    secondApp = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    secondApp = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     configureHttp(secondApp);
     await secondApp.init();
     expect(secondApp.get(getConnectionToken())).not.toBe(connection);
@@ -96,25 +81,17 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
     // Bộ giới hạn đăng nhập (US-02) lưu trong bộ nhớ từng instance: mỗi test dùng bộ mới để không bị 429.
     for (const instance of [app, secondApp]) {
       const limiter = new LoginLimiter();
-      jest
-        .spyOn(instance.get(LoginLimiter), "consume")
-        .mockImplementation(limiter.consume.bind(limiter));
+      jest.spyOn(instance.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     }
-    for (const collection of await connection.db!.collections())
-      await collection.deleteMany({});
+    for (const collection of await connection.db!.collections()) await collection.deleteMany({});
     // Danh mục quyền S01 (US-08 trả 503 nếu thiếu) và khóa quản trị US-07, như lệnh seed/ensure-indexes ở môi trường thật.
     await app.get(AccessCatalogService).seed();
-    await securityState().insertOne({
-      _id: ACCOUNT_ADMINISTRATION,
-      revision: Long.fromNumber(0),
-    });
+    await securityState().insertOne({ _id: ACCOUNT_ADMINISTRATION, revision: Long.fromNumber(0) });
   });
 
   afterEach(async () => {
     jest.restoreAllMocks();
-    await connection
-      .db!.admin()
-      .command({ configureFailPoint: "failCommand", mode: "off" });
+    await connection.db!.admin().command({ configureFailPoint: "failCommand", mode: "off" });
   });
 
   afterAll(async () => {
@@ -125,15 +102,9 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
   });
 
   const db = () => connection.db!;
-  const count = (name: string, filter: Record<string, unknown> = {}) =>
-    db().collection(name).countDocuments(filter);
-  const securityState = () =>
-    db().collection<{ _id: string; revision: Long }>("security_state");
-  const revision = async () =>
-    Number(
-      (await securityState().findOne({ _id: ACCOUNT_ADMINISTRATION }))!
-        .revision,
-    );
+  const count = (name: string, filter: Record<string, unknown> = {}) => db().collection(name).countDocuments(filter);
+  const securityState = () => db().collection<{ _id: string; revision: Long }>("security_state");
+  const revision = async () => Number((await securityState().findOne({ _id: ACCOUNT_ADMINISTRATION }))!.revision);
 
   // ---------- Chuẩn bị ----------
   let phoneSeq = 0;
@@ -146,23 +117,14 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
     const users = app.get(UsersRepository);
     const role = await users.ensureRole(roleCode, roleCode);
     const passwordHash = await app.get(PasswordService).hash(password);
-    const account = await users.createAccount({
-      roleId: role.id.toHexString(),
-      phone,
-      fullName: `US09 ${roleCode} ${phone}`,
-      passwordHash,
-    });
+    const account = await users.createAccount({ roleId: role.id.toHexString(), phone, fullName: `US09 ${roleCode} ${phone}`, passwordHash });
     return { accountId: account.id as ObjectId, phone };
   }
 
   // Đăng nhập thật qua API US-02 (token dùng được ở cả hai instance vì chung DB và secret).
   async function login(roleCode: RoleCode) {
     const account = await createAccount(roleCode);
-    const response = await request(app.getHttpServer())
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone: account.phone, password })
-      .expect(200);
+    const response = await request(app.getHttpServer()).post("/api/auth/login").set("Origin", origin).send({ phone: account.phone, password }).expect(200);
     return { ...account, accessToken: response.body.accessToken as string };
   }
 
@@ -177,33 +139,16 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
     return response.body.id as string;
   }
 
-  function link(
-    instance: INestApplication,
-    user: Auth,
-    memberId: string,
-    accountId: ObjectId,
-    key = randomUUID(),
-    version = 0,
-  ) {
+  function link(instance: INestApplication, user: Auth, memberId: string, accountId: ObjectId, key = randomUUID(), version = 0) {
     return request(instance.getHttpServer())
       .post(`/api/members/${memberId}/link`)
       .set("Origin", origin)
       .set("Authorization", `Bearer ${user.accessToken}`)
       .set("Idempotency-Key", key)
-      .send({
-        accountId: accountId.toHexString(),
-        version,
-        verificationMethod: "IN_PERSON_ACCOUNT",
-        verificationNote: note,
-      });
+      .send({ accountId: accountId.toHexString(), version, verificationMethod: "IN_PERSON_ACCOUNT", verificationNote: note });
   }
 
-  function changeRole(
-    instance: INestApplication,
-    admin: Auth,
-    accountId: ObjectId,
-    roleCode: RoleCode,
-  ) {
+  function changeRole(instance: INestApplication, admin: Auth, accountId: ObjectId, roleCode: RoleCode) {
     return request(instance.getHttpServer())
       .patch(`/api/users/${accountId.toHexString()}/role`)
       .set("Origin", origin)
@@ -211,11 +156,7 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
       .send({ roleCode, version: 0, reason });
   }
 
-  function lockAccount(
-    instance: INestApplication,
-    admin: Auth,
-    accountId: ObjectId,
-  ) {
+  function lockAccount(instance: INestApplication, admin: Auth, accountId: ObjectId) {
     return request(instance.getHttpServer())
       .patch(`/api/users/${accountId.toHexString()}/status`)
       .set("Origin", origin)
@@ -224,12 +165,8 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
   }
 
   async function roleOf(accountId: ObjectId) {
-    const account = await db()
-      .collection("accounts")
-      .findOne({ _id: accountId });
-    const role = await db()
-      .collection("roles")
-      .findOne({ _id: account!.role_id });
+    const account = await db().collection("accounts").findOne({ _id: accountId });
+    const role = await db().collection("roles").findOne({ _id: account!.role_id });
     return role!.code as RoleCode;
   }
   async function memberDoc(memberId: string) {
@@ -238,22 +175,14 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
       .findOne({ _id: new ObjectId(memberId) });
   }
 
-  function failNext(
-    command: "insert" | "findAndModify" | "update",
-    collection: string,
-  ) {
+  function failNext(command: "insert" | "findAndModify" | "update", collection: string) {
     // Mã 1 (InternalError): lỗi DB thường, không phải lỗi tạm thời nên không được tự chạy lại thành công.
     return db()
       .admin()
       .command({
         configureFailPoint: "failCommand",
         mode: "alwaysOn",
-        data: {
-          failCommands: [command],
-          namespace: `${databaseName}.${collection}`,
-          errorCode: 1,
-          errmsg: "Giả lập DB lỗi US-09-TC12",
-        },
+        data: { failCommands: [command], namespace: `${databaseName}.${collection}`, errorCode: 1, errmsg: "Giả lập DB lỗi US-09-TC12" },
       });
   }
 
@@ -277,21 +206,12 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
         const account = await createAccount("MEMBER");
         const memberId = await createMember(staffA, account.phone);
 
-        const responses = await Promise.all([
-          link(app, staffA, memberId, account.accountId),
-          link(secondApp, staffB, memberId, account.accountId),
-        ]);
+        const responses = await Promise.all([link(app, staffA, memberId, account.accountId), link(secondApp, staffB, memberId, account.accountId)]);
 
         expect(responses.map((item) => item.status).sort()).toEqual([200, 409]);
         const loser = responses.find((item) => item.status === 409)!;
-        expect(["MEMBER_ALREADY_LINKED", "VERSION_CONFLICT"]).toContain(
-          loser.body.error.code,
-        );
-        expect(
-          await count("member_link_events", {
-            member_id: new ObjectId(memberId),
-          }),
-        ).toBe(1);
+        expect(["MEMBER_ALREADY_LINKED", "VERSION_CONFLICT"]).toContain(loser.body.error.code);
+        expect(await count("member_link_events", { member_id: new ObjectId(memberId) })).toBe(1);
         expect((await memberDoc(memberId))!.version).toBe(1);
       }
     });
@@ -303,26 +223,15 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
         const memberA = await createMember(staff, account.phone);
         const memberB = await createMember(staff, nextPhone());
 
-        const responses = await Promise.all([
-          link(app, staff, memberA, account.accountId),
-          link(secondApp, staff, memberB, account.accountId),
-        ]);
+        const responses = await Promise.all([link(app, staff, memberA, account.accountId), link(secondApp, staff, memberB, account.accountId)]);
 
         expect(responses.filter((item) => item.status === 200)).toHaveLength(1);
-        for (const item of responses.filter(
-          (response) => response.status !== 200,
-        )) {
+        for (const item of responses.filter((response) => response.status !== 200)) {
           expect(item.status).toBe(409);
-          expect(["ACCOUNT_ALREADY_LINKED", "IDENTITY_MISMATCH"]).toContain(
-            item.body.error.code,
-          );
+          expect(["ACCOUNT_ALREADY_LINKED", "IDENTITY_MISMATCH"]).toContain(item.body.error.code);
         }
-        expect(await count("members", { account_id: account.accountId })).toBe(
-          1,
-        );
-        expect(
-          await count("member_link_events", { account_id: account.accountId }),
-        ).toBe(1);
+        expect(await count("members", { account_id: account.accountId })).toBe(1);
+        expect(await count("member_link_events", { account_id: account.accountId })).toBe(1);
       }
     });
 
@@ -332,15 +241,11 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
       const memberId = await createMember(staff, account.phone);
       const key = randomUUID();
 
-      const responses = await Promise.all([
-        link(app, staff, memberId, account.accountId, key),
-        link(secondApp, staff, memberId, account.accountId, key),
-      ]);
+      const responses = await Promise.all([link(app, staff, memberId, account.accountId, key), link(secondApp, staff, memberId, account.accountId, key)]);
 
       const succeeded = responses.filter((item) => item.status === 200);
       expect(succeeded.length).toBeGreaterThanOrEqual(1);
-      for (const item of succeeded)
-        expect(item.body).toEqual(succeeded[0].body);
+      for (const item of succeeded) expect(item.body).toEqual(succeeded[0].body);
       expect(await count("member_link_events")).toBe(1);
       expect((await memberDoc(memberId))!.version).toBe(1);
     });
@@ -356,10 +261,7 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
       await expect(
         db()
           .collection("members")
-          .updateOne(
-            { _id: new ObjectId(memberB) },
-            { $set: { account_id: account.accountId } },
-          ),
+          .updateOne({ _id: new ObjectId(memberB) }, { $set: { account_id: account.accountId } }),
       ).rejects.toMatchObject({ code: 11000 });
       expect(await count("members", { account_id: account.accountId })).toBe(1);
     });
@@ -396,11 +298,7 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
           expect(linked.body.error.code).toBe("ACCOUNT_NOT_ELIGIBLE");
           expect(isLinked).toBe(false);
           expect(role).toBe("TRAINER");
-          expect(
-            await count("member_link_events", {
-              member_id: new ObjectId(memberId),
-            }),
-          ).toBe(0);
+          expect(await count("member_link_events", { member_id: new ObjectId(memberId) })).toBe(0);
         }
         // Không bao giờ có hồ sơ hội viên gắn với account không phải MEMBER.
         expect(isLinked && role !== "MEMBER").toBe(false);
@@ -413,35 +311,20 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
         const account = await createAccount("MEMBER");
         const memberId = await createMember(staff, account.phone);
 
-        const [linked, locked] = await Promise.all([
-          link(app, staff, memberId, account.accountId),
-          lockAccount(secondApp, admin, account.accountId),
-        ]);
+        const [linked, locked] = await Promise.all([link(app, staff, memberId, account.accountId), lockAccount(secondApp, admin, account.accountId)]);
 
         expect(locked.status).toBe(200);
         const isLinked = "account_id" in (await memberDoc(memberId))!;
         if (linked.status === 200) {
           expect(isLinked).toBe(true);
-          expect(
-            await count("member_link_events", {
-              member_id: new ObjectId(memberId),
-            }),
-          ).toBe(1);
+          expect(await count("member_link_events", { member_id: new ObjectId(memberId) })).toBe(1);
         } else {
           expect(linked.status).toBe(409);
           expect(linked.body.error.code).toBe("ACCOUNT_NOT_ELIGIBLE");
           expect(isLinked).toBe(false);
-          expect(
-            await count("member_link_events", {
-              member_id: new ObjectId(memberId),
-            }),
-          ).toBe(0);
+          expect(await count("member_link_events", { member_id: new ObjectId(memberId) })).toBe(0);
         }
-        expect(
-          (await db()
-            .collection("accounts")
-            .findOne({ _id: account.accountId }))!.status,
-        ).toBe("LOCKED");
+        expect((await db().collection("accounts").findOne({ _id: account.accountId }))!.status).toBe("LOCKED");
       }
     });
 
@@ -451,10 +334,7 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
         const account = await createAccount("MEMBER");
         const memberId = await createMember(staff, account.phone);
 
-        const [linked, locked] = await Promise.all([
-          link(app, staff, memberId, account.accountId),
-          lockAccount(secondApp, admin, staff.accountId),
-        ]);
+        const [linked, locked] = await Promise.all([link(app, staff, memberId, account.accountId), lockAccount(secondApp, admin, staff.accountId)]);
 
         expect(locked.status).toBe(200);
         const isLinked = "account_id" in (await memberDoc(memberId))!;
@@ -463,11 +343,7 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
         } else {
           expect(linked.status).toBe(401);
           expect(isLinked).toBe(false);
-          expect(
-            await count("member_link_events", {
-              member_id: new ObjectId(memberId),
-            }),
-          ).toBe(0);
+          expect(await count("member_link_events", { member_id: new ObjectId(memberId) })).toBe(0);
         }
       }
     });
@@ -524,12 +400,8 @@ describe("US-09 bước 4: tranh chấp, đổi role cạnh tranh và rollback k
       const { staff, account, memberId } = await ready();
       const key = randomUUID();
       await failNext("insert", "member_link_events");
-      expect(
-        (await link(app, staff, memberId, account.accountId, key)).status,
-      ).toBe(503);
-      await db()
-        .admin()
-        .command({ configureFailPoint: "failCommand", mode: "off" });
+      expect((await link(app, staff, memberId, account.accountId, key)).status).toBe(503);
+      await db().admin().command({ configureFailPoint: "failCommand", mode: "off" });
 
       const lookup = await request(app.getHttpServer())
         .get(`/api/operations/MEMBER_LINK/${key}`)

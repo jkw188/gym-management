@@ -37,10 +37,7 @@ export class PublicProductsController {
   // Tham số query khai báo chỉ để ValidationPipe chặn ?status=... (US-35-TC02).
   @Get(":id")
   @Header("Cache-Control", "no-store")
-  detail(
-    @Param("id") id: string,
-    @Query() _query: PublicProductDetailQueryDto,
-  ) {
+  detail(@Param("id") id: string, @Query() _query: PublicProductDetailQueryDto) {
     return this.products.detail(id);
   }
 }

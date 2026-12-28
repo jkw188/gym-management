@@ -4,12 +4,7 @@ import { fromVndDecimal } from '../../common/utils/vnd-money';
 
 export const REFUND_STATUSES = ["PENDING", "SUCCEEDED", "FAILED"] as const;
 // US-68 bước 2: lý do hoàn mới cho tiền cổng đến muộn/thừa; refund GYM/PT không có order nên dùng transaction_id.
-export const REFUND_REASONS = [
-  "CANCELLATION",
-  "RETURN",
-  "LATE_GATEWAY_PAYMENT",
-  "EXCESS_GATEWAY_PAYMENT",
-] as const;
+export const REFUND_REASONS = ["CANCELLATION", "RETURN", "LATE_GATEWAY_PAYMENT", "EXCESS_GATEWAY_PAYMENT"] as const;
 export interface Refund {
   _id: Types.ObjectId;
   id: Types.ObjectId;
@@ -29,12 +24,7 @@ export interface Refund {
   version: number;
   method?: "CASH" | "TRANSFER" | "VNPAY";
   payout_reference_key?: string;
-  payout_evidence?: {
-    evidenceNote: string;
-    payoutAccountCode?: string;
-    bankReference?: string;
-    cashVoucherReference?: string;
-  };
+  payout_evidence?: { evidenceNote: string; payoutAccountCode?: string; bankReference?: string; cashVoucherReference?: string };
   verified_at?: Date;
   verified_by?: Types.ObjectId;
   failure_code?: string;
@@ -80,24 +70,13 @@ export const RefundSchema = new Schema<Refund>(
     created_by: Schema.Types.ObjectId,
     actor_type: { type: String, required: true, enum: ["USER", "SYSTEM"] },
     refunded_at: Date,
-    version: {
-      type: Schema.Types.Int32,
-      required: true,
-      default: 0,
-      min: 0,
-      max: 2147483647,
-    },
+    version: { type: Schema.Types.Int32, required: true, default: 0, min: 0, max: 2147483647 },
     method: { type: String, enum: ["CASH", "TRANSFER", "VNPAY"] },
     payout_reference_key: String,
     payout_evidence: {
       type: new Schema(
         {
-          evidenceNote: {
-            type: String,
-            required: true,
-            minlength: 10,
-            maxlength: 500,
-          },
+          evidenceNote: { type: String, required: true, minlength: 10, maxlength: 500 },
           payoutAccountCode: String,
           bankReference: String,
           cashVoucherReference: String,
@@ -111,32 +90,13 @@ export const RefundSchema = new Schema<Refund>(
   },
   { collection: "refunds", strict: "throw", versionKey: false, id: false },
 );
-RefundSchema.index(
-  { reference: 1 },
-  { unique: true, name: "refunds_reference_unique" },
-);
+RefundSchema.index({ reference: 1 }, { unique: true, name: "refunds_reference_unique" });
 RefundSchema.index(
   { payout_reference_key: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { payout_reference_key: { $type: "string" } },
-    name: "refunds_payout_reference_unique",
-  },
+  { unique: true, partialFilterExpression: { payout_reference_key: { $type: "string" } }, name: "refunds_payout_reference_unique" },
 );
-RefundSchema.index(
-  { obligation_key: 1 },
-  { unique: true, name: "refunds_obligation_unique" },
-);
-RefundSchema.index(
-  { order_id: 1, created_at: -1, _id: -1 },
-  { name: "refunds_order_created" },
-);
+RefundSchema.index({ obligation_key: 1 }, { unique: true, name: "refunds_obligation_unique" });
+RefundSchema.index({ order_id: 1, created_at: -1, _id: -1 }, { name: "refunds_order_created" });
 RefundSchema.index({ payment_id: 1 }, { name: "refunds_payment" });
-RefundSchema.index(
-  { status: 1, created_at: -1, _id: -1 },
-  { name: "refunds_status_created" },
-);
-RefundSchema.index(
-  { status: 1, refunded_at: -1, _id: -1 },
-  { name: "refunds_status_refunded" },
-);
+RefundSchema.index({ status: 1, created_at: -1, _id: -1 }, { name: "refunds_status_created" });
+RefundSchema.index({ status: 1, refunded_at: -1, _id: -1 }, { name: "refunds_status_refunded" });

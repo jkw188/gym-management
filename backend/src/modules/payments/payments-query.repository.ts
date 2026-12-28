@@ -64,25 +64,14 @@ export class PaymentsQueryRepository {
   // không phải import module orders, tránh phụ thuộc vòng).
   orderOfTransaction(transactionId: Types.ObjectId) {
     return this.connection
-      .db!.collection<{ code: string; pickup_location_snapshot: string }>(
-        "orders",
-      )
-      .findOne(
-        { transaction_id: transactionId },
-        {
-          projection: { _id: 0, code: 1, pickup_location_snapshot: 1 },
-          maxTimeMS: 5000,
-        },
-      );
+      .db!.collection<{ code: string; pickup_location_snapshot: string }>("orders")
+      .findOne({ transaction_id: transactionId }, { projection: { _id: 0, code: 1, pickup_location_snapshot: 1 }, maxTimeMS: 5000 });
   }
 
   // Danh sách giao dịch kèm lần bán gói, có chia trang.
   async page(filter: Record<string, unknown>, page: number, limit: number) {
     const [result] = await this.transactions
-      .aggregate<{
-        items: (Transaction & { sale_id?: Types.ObjectId })[];
-        count: { total: number }[];
-      }>([
+      .aggregate<{ items: (Transaction & { sale_id?: Types.ObjectId })[]; count: { total: number }[] }>([
         { $match: filter },
         { $sort: { created_at: -1, _id: -1 } },
         {
@@ -91,15 +80,7 @@ export class PaymentsQueryRepository {
               { $skip: (page - 1) * limit },
               { $limit: limit },
               { $project: transactionFields },
-              {
-                $lookup: {
-                  from: "service_sales",
-                  localField: "_id",
-                  foreignField: "transaction_id",
-                  pipeline: [{ $project: { _id: 1 } }],
-                  as: "sale",
-                },
-              },
+              { $lookup: { from: "service_sales", localField: "_id", foreignField: "transaction_id", pipeline: [{ $project: { _id: 1 } }], as: "sale" } },
               { $set: { sale_id: { $first: "$sale._id" } } },
               { $unset: "sale" },
             ],
@@ -133,10 +114,7 @@ export class PaymentsQueryRepository {
   // Đọc nhiều hội viên trong một truy vấn.
   memberRows(ids: Types.ObjectId[]) {
     return this.members
-      .find(
-        { _id: { $in: ids } },
-        { _id: 1, member_code: 1, full_name: 1, phone: 1 },
-      )
+      .find({ _id: { $in: ids } }, { _id: 1, member_code: 1, full_name: 1, phone: 1 })
       .maxTimeMS(5000)
       .lean<Member[]>()
       .exec();
@@ -144,10 +122,7 @@ export class PaymentsQueryRepository {
   // US-68 bước 7: khoản thu cổng ghi từ một attempt (mới nhất trước), để biết tiền đã áp dụng hay chưa.
   paymentOfAttempt(attemptId: Types.ObjectId) {
     return this.payments
-      .findOne(
-        { provider_attempt_id: attemptId },
-        { _id: 1, allocation_status: 1 },
-      )
+      .findOne({ provider_attempt_id: attemptId }, { _id: 1, allocation_status: 1 })
       .sort({ verified_at: -1, _id: -1 })
       .maxTimeMS(5000)
       .lean<Payment>()
@@ -201,16 +176,7 @@ export class PaymentsQueryRepository {
   // Tìm hóa đơn của một giao dịch.
   invoice(id: Types.ObjectId) {
     return this.invoices
-      .findOne(
-        { transaction_id: id },
-        {
-          _id: 1,
-          invoice_no: 1,
-          issued_at: 1,
-          total_amount: 1,
-          buyer_snapshot: 1,
-        },
-      )
+      .findOne({ transaction_id: id }, { _id: 1, invoice_no: 1, issued_at: 1, total_amount: 1, buyer_snapshot: 1 })
       .maxTimeMS(5000)
       .lean<Invoice>()
       .exec();

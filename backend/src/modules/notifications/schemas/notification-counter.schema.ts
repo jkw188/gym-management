@@ -8,9 +8,6 @@ export interface NotificationCounter {
 }
 
 export const NotificationCounterSchema = new Schema<NotificationCounter>(
-  {
-    _id: { type: String, required: true },
-    value: { type: Schema.Types.BigInt, required: true },
-  },
+  { _id: { type: String, required: true }, value: { type: Schema.Types.BigInt, required: true } },
   { collection: "notification_counters", versionKey: false, strict: "throw" },
 );

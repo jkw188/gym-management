@@ -20,12 +20,7 @@ export class AdminPtBookingsController {
   @Post(":id/corrections")
   @HttpCode(200)
   @FixedPermission("ptBookings.correct")
-  correct(
-    @CurrentUser() user: AuthPrincipal,
-    @Param() params: PtBookingIdParamDto,
-    @IdempotencyKey() key: string,
-    @Body() dto: CorrectPtBookingDto,
-  ) {
+  correct(@CurrentUser() user: AuthPrincipal, @Param() params: PtBookingIdParamDto, @IdempotencyKey() key: string, @Body() dto: CorrectPtBookingDto) {
     return this.corrections.correct({
       actorId: user.id,
       bookingId: params.id,

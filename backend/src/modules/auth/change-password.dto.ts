@@ -10,12 +10,7 @@ export class ChangePasswordDto {
   @MinLength(1)
   currentPassword!: string;
 
-  @ApiProperty({
-    format: "password",
-    writeOnly: true,
-    minLength: 12,
-    maxLength: 128,
-  })
+  @ApiProperty({ format: "password", writeOnly: true, minLength: 12, maxLength: 128 })
   @IsString()
   newPassword!: string;
 }

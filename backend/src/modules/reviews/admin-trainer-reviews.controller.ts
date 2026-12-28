@@ -15,9 +15,7 @@ export class AdminTrainerReviewsController {
 
   // Tổng hợp điểm đánh giá theo từng PT.
   @Get("summary")
-  @ApiOperation({
-    summary: "US-33 / UC-34: Tổng hợp theo PT, totals trên toàn tập lọc",
-  })
+  @ApiOperation({ summary: "US-33 / UC-34: Tổng hợp theo PT, totals trên toàn tập lọc" })
   @ApiOkResponse({ type: AdminTrainerSummaryPageDto })
   summary(@Query() query: AdminTrainerReviewsQueryDto) {
     return this.service.summary(query);
@@ -35,10 +33,7 @@ export class AdminTrainerReviewsController {
   @Get(":id")
   @ApiOperation({ summary: "US-33: Đối chiếu review và mã buổi, chỉ đọc" })
   @ApiOkResponse({ type: AdminTrainerReviewDetailDto })
-  detail(
-    @Param() params: TrainerReviewParamDto,
-    @Query() _query: EmptyReviewQueryDto,
-  ) {
+  detail(@Param() params: TrainerReviewParamDto, @Query() _query: EmptyReviewQueryDto) {
     return this.service.detail(params.id);
   }
 }

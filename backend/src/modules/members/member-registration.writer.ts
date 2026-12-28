@@ -11,18 +11,7 @@ export class MemberRegistrationWriter {
   constructor(private readonly members: MembersRepository) {}
 
   // Chạy trong transaction của nơi gọi. Người tạo (created_by/updated_by) chính là account mới, vì khách tự đăng ký.
-  async createForAccount(
-    input: { fullName: string; phone: string; accountId: Types.ObjectId },
-    session: ClientSession,
-  ): Promise<void> {
-    await this.members.insert(
-      {
-        fullName: input.fullName,
-        phone: input.phone,
-        accountId: input.accountId,
-      },
-      input.accountId,
-      session,
-    );
+  async createForAccount(input: { fullName: string; phone: string; accountId: Types.ObjectId }, session: ClientSession): Promise<void> {
+    await this.members.insert({ fullName: input.fullName, phone: input.phone, accountId: input.accountId }, input.accountId, session);
   }
 }

@@ -37,13 +37,7 @@ const RACE_ROUNDS = 5;
 
 type Role = "MEMBER" | "TRAINER" | "STAFF" | "ADMIN";
 type Actor = { accountId: string; token: string; phone: string };
-type Fixture = {
-  id: string;
-  orderId: ObjectId;
-  transactionId: ObjectId;
-  items: { itemId: ObjectId; productId: ObjectId }[];
-  expires: Date;
-};
+type Fixture = { id: string; orderId: ObjectId; transactionId: ObjectId; items: { itemId: ObjectId; productId: ObjectId }[]; expires: Date };
 
 describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", () => {
   const saved = { ...process.env };
@@ -62,10 +56,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger" },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       MONGODB_URI: mongo.getUri(),
@@ -90,9 +81,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     configureHttp(app);
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
     await ensureFinancialIntegrity(connection);
   }, 600000);
 
@@ -101,12 +90,9 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     // Mỗi test dùng bộ đếm đăng nhập mới để không bị 429 vì đăng nhập nhiều tài khoản fixture.
     const limiter = new LoginLimiter();
-    jest
-      .spyOn(app.get(LoginLimiter), "consume")
-      .mockImplementation(limiter.consume.bind(limiter));
+    jest.spyOn(app.get(LoginLimiter), "consume").mockImplementation(limiter.consume.bind(limiter));
     for (const collection of await db().collections()) {
-      if (!["roles", "security_state"].includes(collection.collectionName))
-        await collection.deleteMany({});
+      if (!["roles", "security_state"].includes(collection.collectionName)) await collection.deleteMany({});
     }
     await ensureRetailCatalogIntegrity(connection);
     admin = await login("ADMIN");
@@ -134,16 +120,8 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
       fullName: `${role} US42`,
       passwordHash: await app.get(PasswordService).hash(password),
     });
-    const result = await http()
-      .post("/api/auth/login")
-      .set("Origin", origin)
-      .send({ phone, password })
-      .expect(200);
-    return {
-      accountId: String(created.id),
-      token: result.body.accessToken as string,
-      phone,
-    };
+    const result = await http().post("/api/auth/login").set("Origin", origin).send({ phone, password }).expect(200);
+    return { accountId: String(created.id), token: result.body.accessToken as string, phone };
   }
   async function memberProfile(actor: Actor) {
     const id = new ObjectId(),
@@ -169,23 +147,10 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
 
   // ---------- Fixture: đơn 2 SKU x 25000, mỗi SKU nhập kho 3 và đang giữ 1 ----------
   async function create(path: string, body: object, actor = admin) {
-    return (
-      await http()
-        .post(`/api${path}`)
-        .set("Authorization", `Bearer ${actor.token}`)
-        .set("Idempotency-Key", randomUUID())
-        .send(body)
-        .expect(201)
-    ).body as { id: string };
+    return (await http().post(`/api${path}`).set("Authorization", `Bearer ${actor.token}`).set("Idempotency-Key", randomUUID()).send(body).expect(201))
+      .body as { id: string };
   }
-  async function fixture(
-    options: {
-      paid?: boolean;
-      status?: "PENDING" | "CONFIRMED";
-      channel?: "WEBSITE" | "POS";
-      owner?: ObjectId;
-    } = {},
-  ): Promise<Fixture> {
+  async function fixture(options: { paid?: boolean; status?: "PENDING" | "CONFIRMED"; channel?: "WEBSITE" | "POS"; owner?: ObjectId } = {}): Promise<Fixture> {
     const orderId = new ObjectId(),
       transactionId = new ObjectId(),
       created = new Date(now),
@@ -194,9 +159,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
       paid = options.paid === true,
       status = options.status ?? "CONFIRMED";
     // POS do Staff tạo nhưng gắn member; WEBSITE do chính Member tạo.
-    const createdBy = new ObjectId(
-      options.channel === "POS" ? staff.accountId : member.accountId,
-    );
+    const createdBy = new ObjectId(options.channel === "POS" ? staff.accountId : member.accountId);
     await db()
       .collection("transactions")
       .insertOne({
@@ -208,9 +171,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
         kind: "RETAIL",
         status: paid ? "SETTLED" : "PENDING",
         amount_due: Decimal128.fromString("50000"),
-        request_key: createHash("sha256")
-          .update(String(transactionId))
-          .digest("hex"),
+        request_key: createHash("sha256").update(String(transactionId)).digest("hex"),
         created_at: created,
         guard_revision: Long.ZERO,
         version: new Int32(0),
@@ -237,42 +198,20 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
         updated_at: created,
         version: new Int32(0),
         guard_revision: Long.ZERO,
-        ...(status === "CONFIRMED"
-          ? {
-              confirmed_at: created,
-              confirmed_by: new ObjectId(staff.accountId),
-            }
-          : {}),
+        ...(status === "CONFIRMED" ? { confirmed_at: created, confirmed_by: new ObjectId(staff.accountId) } : {}),
       });
-    const category = await create("/admin/categories", {
-      name: `US42 hủy ${++sequence}`,
-      status: "ACTIVE",
-    });
+    const category = await create("/admin/categories", { name: `US42 hủy ${++sequence}`, status: "ACTIVE" });
     const items: { itemId: ObjectId; productId: ObjectId; sku: string }[] = [];
     for (let i = 0; i < 2; i++) {
       const sku = `US42C_${++sequence}`;
-      const product = await create("/admin/products", {
-        categoryId: category.id,
-        sku,
-        name: "Tên snapshot",
-        price: "25000",
-        status: "ACTIVE",
-      });
-      items.push({
-        itemId: new ObjectId(),
-        productId: new ObjectId(product.id),
-        sku,
-      });
+      const product = await create("/admin/products", { categoryId: category.id, sku, name: "Tên snapshot", price: "25000", status: "ACTIVE" });
+      items.push({ itemId: new ObjectId(), productId: new ObjectId(product.id), sku });
     }
     const receipt = await create(
       "/stock-receipts",
       {
         reason: "US42 FIXTURE nhập hàng kiểm thử, không hàng thật",
-        items: items.map((item) => ({
-          productId: String(item.productId),
-          quantity: 3,
-          unitCost: "1000",
-        })),
+        items: items.map((item) => ({ productId: String(item.productId), quantity: 3, unitCost: "1000" })),
       },
       staff,
     );
@@ -299,10 +238,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
         });
       await db()
         .collection("inventory")
-        .updateOne(
-          { product_id: item.productId },
-          { $set: { reserved: new Int32(1), version: new Int32(2) } },
-        );
+        .updateOne({ product_id: item.productId }, { $set: { reserved: new Int32(1), version: new Int32(2) } });
       await db()
         .collection("stock_movements")
         .insertOne({
@@ -359,90 +295,42 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
   }
 
   // ---------- Gọi API ----------
-  const cancel = (
-    id: string,
-    version: number,
-    key: string = randomUUID(),
-    actor: Actor = member,
-    reason = REASON,
-  ) =>
-    http()
-      .post(`/api/me/orders/${id}/cancel`)
-      .set("Authorization", `Bearer ${actor.token}`)
-      .set("Idempotency-Key", key)
-      .send({ version, reason });
-  const detail = (id: string, actor: Actor = member) =>
-    http()
-      .get(`/api/me/orders/${id}`)
-      .set("Authorization", `Bearer ${actor.token}`);
+  const cancel = (id: string, version: number, key: string = randomUUID(), actor: Actor = member, reason = REASON) =>
+    http().post(`/api/me/orders/${id}/cancel`).set("Authorization", `Bearer ${actor.token}`).set("Idempotency-Key", key).send({ version, reason });
+  const detail = (id: string, actor: Actor = member) => http().get(`/api/me/orders/${id}`).set("Authorization", `Bearer ${actor.token}`);
   const staffCommand = (path: string, body: object) =>
-    http()
-      .post(`/api${path}`)
-      .set("Authorization", `Bearer ${staff.token}`)
-      .set("Idempotency-Key", randomUUID())
-      .send(body);
-  const prepare = (id: string, version: number) =>
-    staffCommand(`/orders/${id}/prepare`, { version });
-  const fulfill = (id: string, version: number) =>
-    staffCommand(`/orders/${id}/fulfill`, { version });
+    http().post(`/api${path}`).set("Authorization", `Bearer ${staff.token}`).set("Idempotency-Key", randomUUID()).send(body);
+  const prepare = (id: string, version: number) => staffCommand(`/orders/${id}/prepare`, { version });
+  const fulfill = (id: string, version: number) => staffCommand(`/orders/${id}/fulfill`, { version });
   const confirmCash = (transactionId: ObjectId) =>
-    staffCommand(`/transactions/${transactionId}/confirm-payment`, {
-      method: "CASH",
-      amount: "50000",
-      evidenceNote: "Đã đếm đủ tiền mặt thực nhận tại quầy",
-    });
-  const operation = (key: string, actor: Actor = member) =>
-    http()
-      .get(`/api/operations/ORDER_CANCEL_OWN/${key}`)
-      .set("Authorization", `Bearer ${actor.token}`);
+    staffCommand(`/transactions/${transactionId}/confirm-payment`, { method: "CASH", amount: "50000", evidenceNote: "Đã đếm đủ tiền mặt thực nhận tại quầy" });
+  const operation = (key: string, actor: Actor = member) => http().get(`/api/operations/ORDER_CANCEL_OWN/${key}`).set("Authorization", `Bearer ${actor.token}`);
 
   // ---------- Đọc DB để so sánh ----------
   async function snapshot() {
     const rows: Record<string, unknown[]> = {};
-    for (const name of [...COLLECTIONS, "members"])
-      rows[name] = await db()
-        .collection(name)
-        .find()
-        .sort({ _id: 1 })
-        .toArray();
+    for (const name of [...COLLECTIONS, "members"]) rows[name] = await db().collection(name).find().sort({ _id: 1 }).toArray();
     return rows;
   }
   // Bất biến tài chính/kho dùng chung EN-06 (không tiền/kho dở dang, không CONSUMED+RELEASED…).
   async function oracle() {
     const rows = {} as Rows;
-    for (const name of COLLECTIONS)
-      rows[name] = await db().collection(name).find().toArray();
+    for (const name of COLLECTIONS) rows[name] = await db().collection(name).find().toArray();
     assertCommittedRows(rows);
   }
-  const order = (row: Fixture) =>
-    db().collection("orders").findOne({ _id: row.orderId });
-  const refundsOf = (row: Fixture) =>
-    db().collection("refunds").find({ order_id: row.orderId }).toArray();
-  const releases = (row: Fixture) =>
-    db()
-      .collection("stock_movements")
-      .countDocuments({ source_id: row.orderId, kind: "ORDER_RELEASE" });
-  const cancelEvents = (row: Fixture) =>
-    db()
-      .collection("order_events")
-      .countDocuments({ order_id: row.orderId, action: "CANCELLED" });
+  const order = (row: Fixture) => db().collection("orders").findOne({ _id: row.orderId });
+  const refundsOf = (row: Fixture) => db().collection("refunds").find({ order_id: row.orderId }).toArray();
+  const releases = (row: Fixture) => db().collection("stock_movements").countDocuments({ source_id: row.orderId, kind: "ORDER_RELEASE" });
+  const cancelEvents = (row: Fixture) => db().collection("order_events").countDocuments({ order_id: row.orderId, action: "CANCELLED" });
   async function expectReleased(row: Fixture) {
     for (const item of row.items) {
-      expect(
-        await db()
-          .collection("inventory")
-          .findOne({ product_id: item.productId }),
-      ).toMatchObject({ on_hand: 3, reserved: 0 });
+      expect(await db().collection("inventory").findOne({ product_id: item.productId })).toMatchObject({ on_hand: 3, reserved: 0 });
     }
     expect(await releases(row)).toBe(row.items.length);
   }
   async function expectStillHeld(row: Fixture) {
     for (const item of row.items) {
-      expect(
-        await db()
-          .collection("inventory")
-          .findOne({ product_id: item.productId }),
-      ).toMatchObject({ on_hand: 3, reserved: 1 });
+      expect(await db().collection("inventory").findOne({ product_id: item.productId })).toMatchObject({ on_hand: 3, reserved: 1 });
     }
     expect(await releases(row)).toBe(0);
   }
@@ -493,10 +381,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     await expectReleased(row);
     const refunds = await refundsOf(row);
     expect(refunds).toHaveLength(1);
-    expect(refunds[0]).toMatchObject({
-      status: "PENDING",
-      reason: "CANCELLATION",
-    });
+    expect(refunds[0]).toMatchObject({ status: "PENDING", reason: "CANCELLATION" });
     expect(refunds[0].refunded_at).toBeUndefined();
     const after = await snapshot();
     expect(after.payments).toEqual(before.payments);
@@ -512,11 +397,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
 
   it("US-42-TC09: Member hủy được đơn POS do Staff tạo nhưng gắn member của mình", async () => {
     const row = await fixture({ channel: "POS" });
-    expect((await cancel(row.id, 0).expect(200)).body).toMatchObject({
-      id: row.id,
-      status: "CANCELLED",
-      reservationState: "RELEASED",
-    });
+    expect((await cancel(row.id, 0).expect(200)).body).toMatchObject({ id: row.id, status: "CANCELLED", reservationState: "RELEASED" });
     await expectReleased(row);
     await oracle();
   });
@@ -525,14 +406,9 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     const row = await fixture({ paid: true });
     await fulfill(row.id, 0).expect(200);
     const completed = (await detail(row.id).expect(200)).body;
-    expect(completed).toMatchObject({
-      status: "COMPLETED",
-      cancelAllowed: false,
-    });
+    expect(completed).toMatchObject({ status: "COMPLETED", cancelAllowed: false });
     const before = await snapshot();
-    expect(
-      (await cancel(row.id, completed.version).expect(409)).body.error.code,
-    ).toBe("ORDER_ALREADY_COMPLETED");
+    expect((await cancel(row.id, completed.version).expect(409)).body.error.code).toBe("ORDER_ALREADY_COMPLETED");
     expect(await snapshot()).toEqual(before);
     expect(await releases(row)).toBe(0);
     expect(await refundsOf(row)).toEqual([]);
@@ -541,15 +417,8 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
   it("US-42-TC09: đúng mốc hết hạn (worker chưa chạy) Member vẫn gửi hủy được, đơn CANCELLED/RELEASED, không mở lại nhận hàng", async () => {
     const row = await fixture({ status: "PENDING" });
     now = row.expires.toISOString();
-    expect((await detail(row.id).expect(200)).body).toMatchObject({
-      expired: true,
-      status: "PENDING",
-    });
-    expect((await cancel(row.id, 0).expect(200)).body).toMatchObject({
-      status: "CANCELLED",
-      reservationState: "RELEASED",
-      transactionStatus: "CANCELLED",
-    });
+    expect((await detail(row.id).expect(200)).body).toMatchObject({ expired: true, status: "PENDING" });
+    expect((await cancel(row.id, 0).expect(200)).body).toMatchObject({ status: "CANCELLED", reservationState: "RELEASED", transactionStatus: "CANCELLED" });
     await expectReleased(row);
     expect((await fulfill(row.id, 1)).status).toBe(409);
     await oracle();
@@ -566,11 +435,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
       .set("Idempotency-Key", randomUUID())
       .send({ reason: REASON })
       .expect(400);
-    await http()
-      .post(`/api/me/orders/${row.id}/cancel`)
-      .set("Authorization", `Bearer ${member.token}`)
-      .send({ version: 0, reason: REASON })
-      .expect(400);
+    await http().post(`/api/me/orders/${row.id}/cancel`).set("Authorization", `Bearer ${member.token}`).send({ version: 0, reason: REASON }).expect(400);
     await cancel(row.id, 0, "khong-phai-uuid").expect(400);
     expect(await snapshot()).toEqual(before);
   });
@@ -581,13 +446,10 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     await memberProfile(intruder);
     const trainer = await login("TRAINER");
     const before = await snapshot();
-    const response = await cancel(row.id, 0, randomUUID(), intruder).expect(
-      404,
-    );
+    const response = await cancel(row.id, 0, randomUUID(), intruder).expect(404);
     expect(JSON.stringify(response.body)).not.toContain("Người nhận snapshot");
     expect(JSON.stringify(response.body)).not.toContain("50000");
-    for (const actor of [staff, admin, trainer])
-      await cancel(row.id, 0, randomUUID(), actor).expect(403);
+    for (const actor of [staff, admin, trainer]) await cancel(row.id, 0, randomUUID(), actor).expect(403);
     expect(await snapshot()).toEqual(before);
   });
 
@@ -597,19 +459,11 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     const row = await fixture({ status: "PENDING" });
     await prepare(row.id, 0).expect(200);
     const before = await snapshot();
-    expect((await cancel(row.id, 0).expect(409)).body.error.code).toBe(
-      "VERSION_CONFLICT",
-    );
+    expect((await cancel(row.id, 0).expect(409)).body.error.code).toBe("VERSION_CONFLICT");
     expect(await snapshot()).toEqual(before);
     const fresh = (await detail(row.id).expect(200)).body;
     expect(fresh).toMatchObject({ status: "CONFIRMED", version: 1 });
-    expect(
-      (await cancel(row.id, fresh.version).expect(200)).body,
-    ).toMatchObject({
-      status: "CANCELLED",
-      transactionStatus: "CANCELLED",
-      refundState: "NONE",
-    });
+    expect((await cancel(row.id, fresh.version).expect(200)).body).toMatchObject({ status: "CANCELLED", transactionStatus: "CANCELLED", refundState: "NONE" });
     await oracle();
   });
 
@@ -617,15 +471,11 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     const row = await fixture();
     await confirmCash(row.transactionId).expect(200);
     const before = await snapshot();
-    expect((await cancel(row.id, 0).expect(409)).body.error.code).toBe(
-      "VERSION_CONFLICT",
-    );
+    expect((await cancel(row.id, 0).expect(409)).body.error.code).toBe("VERSION_CONFLICT");
     expect(await snapshot()).toEqual(before);
     const fresh = (await detail(row.id).expect(200)).body;
     expect(fresh).toMatchObject({ transactionStatus: "SETTLED" });
-    expect(
-      (await cancel(row.id, fresh.version).expect(200)).body,
-    ).toMatchObject({
+    expect((await cancel(row.id, fresh.version).expect(200)).body).toMatchObject({
       transactionStatus: "SETTLED",
       refundState: "PENDING",
       refundAmount: "50000",
@@ -636,26 +486,15 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
   it(`US-42-TC10: hủy và bàn giao gửi cùng lúc (${RACE_ROUNDS} vòng) → đúng một lệnh thắng, không vừa CONSUMED vừa RELEASED`, async () => {
     for (let round = 0; round < RACE_ROUNDS; round++) {
       const row = await fixture({ paid: true });
-      const [cancelled, fulfilled] = await Promise.all([
-        cancel(row.id, 0),
-        fulfill(row.id, 0),
-      ]);
+      const [cancelled, fulfilled] = await Promise.all([cancel(row.id, 0), fulfill(row.id, 0)]);
       expect([cancelled.status, fulfilled.status].sort()).toEqual([200, 409]);
       const saved = await order(row);
       if (cancelled.status === 200) {
-        expect(saved).toMatchObject({
-          status: "CANCELLED",
-          reservation_state: "RELEASED",
-        });
-        expect((await refundsOf(row)).map((refund) => refund.status)).toEqual([
-          "PENDING",
-        ]);
+        expect(saved).toMatchObject({ status: "CANCELLED", reservation_state: "RELEASED" });
+        expect((await refundsOf(row)).map((refund) => refund.status)).toEqual(["PENDING"]);
         await expectReleased(row);
       } else {
-        expect(saved).toMatchObject({
-          status: "COMPLETED",
-          reservation_state: "CONSUMED",
-        });
+        expect(saved).toMatchObject({ status: "COMPLETED", reservation_state: "CONSUMED" });
         expect(await refundsOf(row)).toEqual([]);
         expect(await releases(row)).toBe(0);
       }
@@ -666,33 +505,18 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
   it(`US-42-TC10: hủy và thu tiền gửi cùng lúc (${RACE_ROUNDS} vòng) → đúng một lệnh thắng; nếu đã thu mà đơn hủy thì phải có khoản hoàn PENDING`, async () => {
     for (let round = 0; round < RACE_ROUNDS; round++) {
       const row = await fixture({ status: "PENDING" });
-      const [cancelled, paid] = await Promise.all([
-        cancel(row.id, 0),
-        confirmCash(row.transactionId),
-      ]);
+      const [cancelled, paid] = await Promise.all([cancel(row.id, 0), confirmCash(row.transactionId)]);
       expect([cancelled.status, paid.status].sort()).toEqual([200, 409]);
       const saved = await order(row);
-      const transaction = await db()
-        .collection("transactions")
-        .findOne({ _id: row.transactionId });
+      const transaction = await db().collection("transactions").findOne({ _id: row.transactionId });
       if (cancelled.status === 200) {
         // Hủy trước: giao dịch CANCELLED, không có payment.
-        expect(saved).toMatchObject({
-          status: "CANCELLED",
-          reservation_state: "RELEASED",
-        });
+        expect(saved).toMatchObject({ status: "CANCELLED", reservation_state: "RELEASED" });
         expect(transaction).toMatchObject({ status: "CANCELLED" });
-        expect(
-          await db()
-            .collection("payments")
-            .countDocuments({ transaction_id: row.transactionId }),
-        ).toBe(0);
+        expect(await db().collection("payments").countDocuments({ transaction_id: row.transactionId })).toBe(0);
       } else {
         // Thu trước: hủy với version cũ bị chặn, đơn vẫn giữ hàng.
-        expect(saved).toMatchObject({
-          status: "PENDING",
-          reservation_state: "HELD",
-        });
+        expect(saved).toMatchObject({ status: "PENDING", reservation_state: "HELD" });
         expect(transaction).toMatchObject({ status: "SETTLED" });
         await expectStillHeld(row);
       }
@@ -720,17 +544,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     const key = randomUUID();
     await cancel(row.id, 0, key).expect(200);
     const after = await snapshot();
-    expect(
-      (
-        await cancel(
-          row.id,
-          0,
-          key,
-          member,
-          "Một lý do khác hẳn lý do ban đầu",
-        ).expect(409)
-      ).body.error.code,
-    ).toBe("IDEMPOTENCY_CONFLICT");
+    expect((await cancel(row.id, 0, key, member, "Một lý do khác hẳn lý do ban đầu").expect(409)).body.error.code).toBe("IDEMPOTENCY_CONFLICT");
     expect(await snapshot()).toEqual(after);
     expect((await order(row))!.cancellation_reason).toBe(REASON);
   });
@@ -738,13 +552,10 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
   it("US-42-TC11: 10 request cùng key gửi đồng thời → chỉ một lần hủy, không khoản hoàn trùng", async () => {
     const row = await fixture({ paid: true });
     const key = randomUUID();
-    const responses = await Promise.all(
-      Array.from({ length: 10 }, () => cancel(row.id, 0, key)),
-    );
+    const responses = await Promise.all(Array.from({ length: 10 }, () => cancel(row.id, 0, key)));
     const ok = responses.filter((response) => response.status === 200);
     expect(ok.length).toBeGreaterThanOrEqual(1);
-    for (const response of responses)
-      expect([200, 409]).toContain(response.status);
+    for (const response of responses) expect([200, 409]).toContain(response.status);
     for (const response of ok) expect(response.body).toEqual(ok[0].body);
     expect(await cancelEvents(row)).toBe(1);
     expect(await refundsOf(row)).toHaveLength(1);
@@ -757,14 +568,8 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     const key = randomUUID();
     const lost = await cancel(row.id, 0, key).expect(200);
     const lookup = await operation(key).expect(200);
-    expect(lookup.body).toMatchObject({
-      status: "COMMITTED",
-      responseStatus: 200,
-      responseBody: lost.body,
-    });
-    expect((await operation(randomUUID()).expect(404)).body.error.code).toBe(
-      "OPERATION_UNKNOWN",
-    );
+    expect(lookup.body).toMatchObject({ status: "COMMITTED", responseStatus: 200, responseBody: lost.body });
+    expect((await operation(randomUUID()).expect(404)).body.error.code).toBe("OPERATION_UNKNOWN");
     const other = await login("MEMBER");
     await memberProfile(other);
     await operation(key, other).expect(404);
@@ -774,12 +579,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
     const row = await fixture();
     const key = randomUUID();
     await cancel(row.id, 0, key).expect(200);
-    await http()
-      .post("/api/auth/logout")
-      .set("Authorization", `Bearer ${member.token}`)
-      .set("Origin", origin)
-      .send({})
-      .expect(204);
+    await http().post("/api/auth/logout").set("Authorization", `Bearer ${member.token}`).set("Origin", origin).send({}).expect(204);
     const after = await snapshot();
     await cancel(row.id, 0, key).expect(401);
     await operation(key).expect(401);
@@ -788,12 +588,7 @@ describe("US-42 bước 2: Member tự hủy đơn qua Cancel Order Service", ()
 
   it("US-42-TC11: phiên thu hồi TRƯỚC khi hủy → 401, đơn vẫn giữ hàng", async () => {
     const row = await fixture();
-    await http()
-      .post("/api/auth/logout")
-      .set("Authorization", `Bearer ${member.token}`)
-      .set("Origin", origin)
-      .send({})
-      .expect(204);
+    await http().post("/api/auth/logout").set("Authorization", `Bearer ${member.token}`).set("Origin", origin).send({}).expect(204);
     const before = await snapshot();
     await cancel(row.id, 0).expect(401);
     expect(await snapshot()).toEqual(before);

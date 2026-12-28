@@ -8,17 +8,7 @@ import { ConfigModule } from '@nestjs/config';
 
 @Module({
   imports: [ConfigModule],
-  providers: [
-    TransactionRunner,
-    DataGuardsService,
-    ServerClock,
-    ReceivingAccountPolicy,
-  ],
-  exports: [
-    TransactionRunner,
-    DataGuardsService,
-    ServerClock,
-    ReceivingAccountPolicy,
-  ],
+  providers: [TransactionRunner, DataGuardsService, ServerClock, ReceivingAccountPolicy],
+  exports: [TransactionRunner, DataGuardsService, ServerClock, ReceivingAccountPolicy],
 })
 export class TransactionModule {}

@@ -2,18 +2,10 @@
 import { Document, ObjectId } from 'mongodb';
 import { ActivityBooking, ActivityShift } from './trainer-activity.types';
 
-export const sourceId = (value: unknown): string | null =>
-  value instanceof ObjectId ? value.toHexString() : null;
-export const sourceDate = (value: unknown): string | null =>
-  value instanceof Date && Number.isFinite(value.getTime())
-    ? value.toISOString()
-    : null;
-const text = (value: unknown): string | null =>
-  typeof value === "string" ? value : null;
-const integer = (value: unknown): number | null =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : null;
+export const sourceId = (value: unknown): string | null => (value instanceof ObjectId ? value.toHexString() : null);
+export const sourceDate = (value: unknown): string | null => (value instanceof Date && Number.isFinite(value.getTime()) ? value.toISOString() : null);
+const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+const integer = (value: unknown): number | null => (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null);
 
 // Allowlist only: no operation keys, arbitrary audit payloads or source URLs from stored data.
 export function activityShift(row: Document): ActivityShift {
@@ -21,19 +13,11 @@ export function activityShift(row: Document): ActivityShift {
   const attendance = records[0];
   const checkInAt = sourceDate(attendance?.check_in_at);
   const checkOutAt = sourceDate(attendance?.check_out_at);
-  const state = !attendance
-    ? "MISSING"
-    : attendance.check_out_at == null
-      ? "OPEN"
-      : "CLOSED";
+  const state = !attendance ? "MISSING" : attendance.check_out_at == null ? "OPEN" : "CLOSED";
   const dataIssue: string[] = [];
   if (!row.trainerExists) dataIssue.push("TRAINER_MISSING");
   if (records.length > 1) dataIssue.push("DUPLICATE_ATTENDANCE");
-  if (
-    attendance &&
-    (sourceId(attendance.trainer_id) !== sourceId(row.trainer_id) ||
-      !sourceId(attendance.recorded_by))
-  )
+  if (attendance && (sourceId(attendance.trainer_id) !== sourceId(row.trainer_id) || !sourceId(attendance.recorded_by)))
     dataIssue.push("ATTENDANCE_SOURCE_INVALID");
   let actualMinutes: number | null = null;
   if (
@@ -45,12 +29,7 @@ export function activityShift(row: Document): ActivityShift {
     sourceId(attendance?.trainer_id) === sourceId(row.trainer_id)
   ) {
     actualMinutes = (Date.parse(checkOutAt) - Date.parse(checkInAt)) / 60000;
-  } else if (
-    attendance &&
-    (!checkInAt ||
-      (state === "CLOSED" &&
-        (!checkOutAt || Date.parse(checkOutAt) <= Date.parse(checkInAt))))
-  ) {
+  } else if (attendance && (!checkInAt || (state === "CLOSED" && (!checkOutAt || Date.parse(checkOutAt) <= Date.parse(checkInAt))))) {
     dataIssue.push("ATTENDANCE_TIME_INVALID");
   }
   return {
@@ -81,11 +60,7 @@ export function activityBooking(row: Document): ActivityBooking {
   if (!row.trainerExists) dataIssue.push("TRAINER_MISSING");
   if (!row.memberExists) dataIssue.push("MEMBER_MISSING");
   if (!row.shiftExists) dataIssue.push("SHIFT_MISSING");
-  if (
-    row.status === "COMPLETED" &&
-    (!sourceDate(row.completed_at) || !sourceId(row.completed_by))
-  )
-    dataIssue.push("COMPLETION_SOURCE_INVALID");
+  if (row.status === "COMPLETED" && (!sourceDate(row.completed_at) || !sourceId(row.completed_by))) dataIssue.push("COMPLETION_SOURCE_INVALID");
   return {
     id: sourceId(row._id)!,
     trainerId: sourceId(row.trainer_id),

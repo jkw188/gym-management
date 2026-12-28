@@ -9,8 +9,7 @@ const reasons: Record<string, string> = {
   ZERO_PAYMENT_NOT_REQUIRED: "Gói 0 đồng không cần khoản thu.",
   TRANSACTION_ALREADY_SETTLED: "Giao dịch đã hoàn tất.",
   INVALID_TRANSACTION_STATE: "Giao dịch không còn chờ thu.",
-  PAYMENT_REFERENCE_USED:
-    "Tham chiếu đã được sử dụng. Đối chiếu khoản thu gốc; không đổi mã để vượt xung đột.",
+  PAYMENT_REFERENCE_USED: "Tham chiếu đã được sử dụng. Đối chiếu khoản thu gốc; không đổi mã để vượt xung đột.",
   SALE_NOT_FOUND: "Không có lần bán dịch vụ.",
   INVALID_SALE_STATE: "Dữ liệu lần bán không đủ điều kiện cấp gói.",
   MEMBERSHIP_ALREADY_EXISTS: "Lần bán đã có gói hội viên.",
@@ -32,9 +31,7 @@ export function PaymentReviewForm({
   onLockedChange?: (locked: boolean) => void;
 }) {
   const [method, setMethod] = useState<"CASH" | "TRANSFER">("CASH");
-  const [amount, setAmount] = useState(
-    transaction.kind === "RETAIL" ? transaction.amountDue : "",
-  );
+  const [amount, setAmount] = useState(transaction.kind === "RETAIL" ? transaction.amountDue : "");
   const [note, setNote] = useState("");
   const [account, setAccount] = useState("");
   const [reference, setReference] = useState("");
@@ -62,13 +59,7 @@ export function PaymentReviewForm({
     method,
     amount,
     evidenceNote: note.trim(),
-    ...(method === "TRANSFER"
-      ? {
-          receivingAccountCode: account,
-          bankReference: reference.trim(),
-          receivedAt,
-        }
-      : {}),
+    ...(method === "TRANSFER" ? { receivingAccountCode: account, bankReference: reference.trim(), receivedAt } : {}),
   };
 
   async function preview() {
@@ -205,16 +196,11 @@ export function PaymentReviewForm({
                   invalidate();
                 }}
               />
-              {method === "CASH"
-                ? "Tôi đã thực đếm số tiền nhận."
-                : "Tôi đã kiểm tra báo có thực tế của tài khoản nhận; không chỉ dựa vào ảnh người mua."}
+              {method === "CASH" ? "Tôi đã thực đếm số tiền nhận." : "Tôi đã kiểm tra báo có thực tế của tài khoản nhận; không chỉ dựa vào ảnh người mua."}
             </label>
           </div>
         </div>
-        <div
-          className="jk-dialog-actions"
-          style={{ marginTop: 10, paddingTop: 10 }}
-        >
+        <div className="jk-dialog-actions" style={{ marginTop: 10, paddingTop: 10 }}>
           <button type="submit" disabled={!verified || note.trim().length < 10}>
             {pending ? "Đang đối chiếu…" : "Kiểm tra đối chiếu"}
           </button>
@@ -226,21 +212,11 @@ export function PaymentReviewForm({
         </p>
       )}
       {result && (
-        <div
-          role="status"
-          className="gm-form-meta"
-          style={{ marginTop: 12, marginBottom: 0 }}
-        >
+        <div role="status" className="gm-form-meta" style={{ marginTop: 12, marginBottom: 0 }}>
           <dl className="gm-facts">
             <div>
               <dt>Trạng thái kiểm tra</dt>
-              <dd>
-                {result.reviewState === "READY"
-                  ? "Đủ điều kiện"
-                  : result.reviewState === "NEEDS_REVIEW"
-                    ? "Cần đối chiếu lại"
-                    : "Bị chặn"}
-              </dd>
+              <dd>{result.reviewState === "READY" ? "Đủ điều kiện" : result.reviewState === "NEEDS_REVIEW" ? "Cần đối chiếu lại" : "Bị chặn"}</dd>
             </div>
             <div>
               <dt>Phải thu / Đối chiếu</dt>
@@ -256,14 +232,7 @@ export function PaymentReviewForm({
             )}
           </dl>
           {result.blockingCodes.length > 0 && (
-            <ul
-              style={{
-                margin: "8px 0 0",
-                paddingLeft: 18,
-                fontSize: 12,
-                color: "#9c2b3d",
-              }}
-            >
+            <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 12, color: "#9c2b3d" }}>
               {result.blockingCodes.map((code) => (
                 <li key={code}>{reasons[code] ?? code}</li>
               ))}
@@ -278,11 +247,7 @@ export function PaymentReviewForm({
         onSettled={onSettled}
         onRejected={(code) => {
           setResult(null);
-          if (
-            code === "TRANSACTION_ALREADY_SETTLED" ||
-            code === "INVALID_TRANSACTION_STATE"
-          )
-            onRefresh?.();
+          if (code === "TRANSACTION_ALREADY_SETTLED" || code === "INVALID_TRANSACTION_STATE") onRefresh?.();
         }}
       />
     </form>

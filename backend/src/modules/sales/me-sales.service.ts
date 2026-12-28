@@ -14,8 +14,7 @@ import { SalesRepository } from './sales.repository';
 import { SalesService, objectId } from './sales.service';
 
 // Hướng dẫn trả tiền mặt hiển thị cho mọi giao dịch còn phải trả (spec mục 2: cashInstruction).
-const CASH_INSTRUCTION =
-  "Thanh toán tiền mặt tại quầy lễ tân, đọc mã giao dịch cho nhân viên. Gói chỉ có hiệu lực sau khi nhân viên xác nhận đã thu đủ.";
+const CASH_INSTRUCTION = "Thanh toán tiền mặt tại quầy lễ tân, đọc mã giao dịch cho nhân viên. Gói chỉ có hiệu lực sau khi nhân viên xác nhận đã thu đủ.";
 
 @Injectable()
 export class MeSalesService {
@@ -38,42 +37,20 @@ export class MeSalesService {
   // US-18-TC09: owner được kiểm lại TRƯỚC khi tra key, nên replay sau khi gỡ liên kết vẫn bị 409.
   async create(accountId: string, dto: MeRegisterSaleDto, key: string) {
     const input = await this.toCounterInput(accountId, dto);
-    return this.sales.create(accountId, input, key, {
-      channel: "SELF_SERVICE",
-      preferredPaymentMethod: dto.preferredPaymentMethod,
-    });
+    return this.sales.create(accountId, input, key, { channel: "SELF_SERVICE", preferredPaymentMethod: dto.preferredPaymentMethod });
   }
 
   // US-18-F04, US-18-TC11: Member chỉ hủy sale SELF_SERVICE do chính account tạo; trạng thái/version/đã thu do SalesService.cancel kiểm.
-  async cancel(
-    accountId: string,
-    saleId: string,
-    dto: CancelSaleDto,
-    key: string,
-  ) {
+  async cancel(accountId: string, saleId: string, dto: CancelSaleDto, key: string) {
     const id = objectId(saleId);
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
     // Chưa liên kết hoặc sale của người khác → 404, không lộ là sale có tồn tại.
-    const sale = memberId
-      ? await this.repository.findOwnSale(memberId, id)
-      : null;
-    if (!sale)
-      throw new ApplicationError(
-        404,
-        "SALE_NOT_FOUND",
-        "Không tìm thấy lần mua gói",
-      );
-    const transaction = await this.repository.findOwnTransaction(
-      sale.member_id,
-      sale.transaction_id,
-    );
+    const sale = memberId ? await this.repository.findOwnSale(memberId, id) : null;
+    if (!sale) throw new ApplicationError(404, "SALE_NOT_FOUND", "Không tìm thấy lần mua gói");
+    const transaction = await this.repository.findOwnTransaction(sale.member_id, sale.transaction_id);
     // Sale tại quầy (hoặc không do chính account này tạo) phải để nhân viên hủy → 403. Cùng luật với canCancel của US-17.
     if (!isOwnSelfServiceRequest(sale, transaction, accountId)) {
-      throw new ApplicationError(
-        403,
-        "FORBIDDEN",
-        "Yêu cầu này do quầy tạo, hãy liên hệ nhân viên để hủy",
-      );
+      throw new ApplicationError(403, "FORBIDDEN", "Yêu cầu này do quầy tạo, hãy liên hệ nhân viên để hủy");
     }
     // US-68-TC12: selfService = true để chặn tự hủy khi còn lần thanh toán VNPAY chưa rõ kết quả.
     return this.sales.cancel(accountId, saleId, dto, key, true);
@@ -83,29 +60,13 @@ export class MeSalesService {
   async paymentInstructions(accountId: string, transactionId: string) {
     const id = objectId(transactionId);
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
-    const transaction = memberId
-      ? await this.repository.findOwnTransaction(memberId, id)
-      : null;
-    if (!transaction)
-      throw new ApplicationError(
-        404,
-        "TRANSACTION_NOT_FOUND",
-        "Không tìm thấy giao dịch",
-      );
+    const transaction = memberId ? await this.repository.findOwnTransaction(memberId, id) : null;
+    if (!transaction) throw new ApplicationError(404, "TRANSACTION_NOT_FOUND", "Không tìm thấy giao dịch");
     const amountDue = fromVndDecimal(transaction.amount_due);
     // Gói 0đ không cần trả; kiểm trước trạng thái vì giao dịch 0đ đã SETTLED ngay khi tạo.
-    if (amountDue === "0")
-      throw new ApplicationError(
-        409,
-        "NO_PAYMENT_REQUIRED",
-        "Giao dịch này không cần thanh toán",
-      );
+    if (amountDue === "0") throw new ApplicationError(409, "NO_PAYMENT_REQUIRED", "Giao dịch này không cần thanh toán");
     if (transaction.status !== "PENDING") {
-      throw new ApplicationError(
-        409,
-        "INVALID_TRANSACTION_STATE",
-        "Trạng thái giao dịch không cho phép thao tác",
-      );
+      throw new ApplicationError(409, "INVALID_TRANSACTION_STATE", "Trạng thái giao dịch không cho phép thao tác");
     }
     const sale = await this.repository.findSaleByTransaction(transaction._id);
     const preferred = sale?.preferred_payment_method;
@@ -113,13 +74,15 @@ export class MeSalesService {
     // Nội dung chuyển khoản = mã giao dịch của server, không dùng reference ngân hàng.
     const transferOptions =
       preferred === "TRANSFER"
-        ? this.accounts.transferAccounts().map((account) => ({
-            receivingAccountCode: account.code,
-            bankName: account.bankName,
-            accountNumber: account.accountNumber,
-            accountName: account.accountName,
-            transferContent: transaction.code,
-          }))
+        ? this.accounts
+            .transferAccounts()
+            .map((account) => ({
+              receivingAccountCode: account.code,
+              bankName: account.bankName,
+              accountNumber: account.accountNumber,
+              accountName: account.accountName,
+              transferContent: transaction.code,
+            }))
         : [];
     return {
       transactionCode: transaction.code,
@@ -134,26 +97,12 @@ export class MeSalesService {
   }
 
   // US-18-F01: memberId chỉ lấy từ members.account_id = principal (resolver US-17), không lấy từ body.
-  private async toCounterInput(
-    accountId: string,
-    dto: MeRegisterSaleDto,
-  ): Promise<RegisterSaleDto> {
+  private async toCounterInput(accountId: string, dto: MeRegisterSaleDto): Promise<RegisterSaleDto> {
     const memberId = await this.owners.findMemberIdOfAccount(accountId);
     // US-18-TC02: chưa liên kết → 409, không tự nối hồ sơ dù trùng số điện thoại.
-    if (!memberId)
-      throw new ApplicationError(
-        409,
-        "MEMBER_PROFILE_REQUIRED",
-        "Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy",
-      );
+    if (!memberId) throw new ApplicationError(409, "MEMBER_PROFILE_REQUIRED", "Tài khoản chưa được liên kết hồ sơ hội viên. Hãy liên hệ quầy");
     // US-18-TC08: chọn TRANSFER khi chưa cấu hình tài khoản nhận → 503 ngay ở preview/tạo, để chọn CASH trước.
-    if (dto.preferredPaymentMethod === "TRANSFER")
-      this.accounts.assertTransferAvailable();
-    return {
-      memberId: memberId.toHexString(),
-      planId: dto.planId,
-      planVersion: dto.planVersion,
-      startDate: dto.startDate,
-    };
+    if (dto.preferredPaymentMethod === "TRANSFER") this.accounts.assertTransferAvailable();
+    return { memberId: memberId.toHexString(), planId: dto.planId, planVersion: dto.planVersion, startDate: dto.startDate };
   }
 }

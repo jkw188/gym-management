@@ -5,9 +5,7 @@ import { Notification } from './schemas/notification.schema';
 import { InboxDetail, InboxItem, NotificationCreatedPayload, NotificationItem } from './notifications.types';
 
 // Nội dung worker gửi qua socket (EN-03 bước 2, sự kiện notification.created).
-export function toCreatedPayload(
-  notification: Notification,
-): NotificationCreatedPayload {
+export function toCreatedPayload(notification: Notification): NotificationCreatedPayload {
   return {
     ...sourceSnapshot(notification),
     id: notification._id.toHexString(),
@@ -19,9 +17,7 @@ export function toCreatedPayload(
 }
 
 // Đổi thông báo thành dữ liệu gửi qua socket và đồng bộ.
-export function toNotificationItem(
-  notification: Notification,
-): NotificationItem {
+export function toNotificationItem(notification: Notification): NotificationItem {
   return {
     ...sourceSnapshot(notification),
     id: notification._id.toHexString(),
@@ -47,23 +43,15 @@ export function toBodyPreview(body: string): string {
 }
 
 // Trạng thái của recipient: chỉ thêm field khi có giá trị (read_at vắng mặt = chưa đọc, US-47-F02).
-function recipientState(recipient: NotificationRecipient): {
-  readAt?: string;
-  deliveredAt?: string;
-} {
+function recipientState(recipient: NotificationRecipient): { readAt?: string; deliveredAt?: string } {
   return {
     ...(recipient.read_at ? { readAt: recipient.read_at.toISOString() } : {}),
-    ...(recipient.delivered_at
-      ? { deliveredAt: recipient.delivered_at.toISOString() }
-      : {}),
+    ...(recipient.delivered_at ? { deliveredAt: recipient.delivered_at.toISOString() } : {}),
   };
 }
 
 // Đổi thông báo thành một dòng trong hộp thư, chỉ kèm đoạn đầu nội dung.
-export function toInboxItem(
-  notification: Notification,
-  recipient: NotificationRecipient,
-): InboxItem {
+export function toInboxItem(notification: Notification, recipient: NotificationRecipient): InboxItem {
   return {
     id: notification._id.toHexString(),
     title: notification.title,
@@ -74,10 +62,7 @@ export function toInboxItem(
 }
 
 // US-47-TC01: chi tiết trả body gốc đầy đủ, không trả eventKey, member_id hay người nhận khác.
-export function toInboxDetail(
-  notification: Notification,
-  recipient: NotificationRecipient,
-): InboxDetail {
+export function toInboxDetail(notification: Notification, recipient: NotificationRecipient): InboxDetail {
   return {
     ...sourceSnapshot(notification),
     id: notification._id.toHexString(),
@@ -89,20 +74,7 @@ export function toInboxDetail(
 }
 
 // US-49: không nhận URL từ body; chỉ trả loại nguồn allowlist và mã nội bộ.
-function sourceSnapshot(
-  notification: Notification,
-): Pick<NotificationItem, "source"> {
-  if (
-    !["MEMBERSHIP", "PT_BOOKING"].includes(notification.source_type ?? "") ||
-    !notification.source_id ||
-    !notification.due_at
-  )
-    return {};
-  return {
-    source: {
-      type: notification.source_type!,
-      id: notification.source_id.toHexString(),
-      dueAt: notification.due_at.toISOString(),
-    },
-  };
+function sourceSnapshot(notification: Notification): Pick<NotificationItem, "source"> {
+  if (!["MEMBERSHIP", "PT_BOOKING"].includes(notification.source_type ?? "") || !notification.source_id || !notification.due_at) return {};
+  return { source: { type: notification.source_type!, id: notification.source_id.toHexString(), dueAt: notification.due_at.toISOString() } };
 }

@@ -3,13 +3,9 @@ import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class NotificationSourceDto {
-  @ApiProperty({ enum: ["MEMBERSHIP", "PT_BOOKING"] }) type!:
-    "MEMBERSHIP" | "PT_BOOKING";
+  @ApiProperty({ enum: ["MEMBERSHIP", "PT_BOOKING"] }) type!: "MEMBERSHIP" | "PT_BOOKING";
   @ApiProperty({ pattern: "^[a-f0-9]{24}$" }) id!: string;
-  @ApiProperty({
-    format: "date-time",
-    description: "Ảnh chụp mốc nhắc, không phải trạng thái hiện tại của nguồn",
-  })
+  @ApiProperty({ format: "date-time", description: "Ảnh chụp mốc nhắc, không phải trạng thái hiện tại của nguồn" })
   dueAt!: string;
 }
 export class NotificationDetailDto {

@@ -8,13 +8,7 @@ import { AccountChanges, UsersRepository } from '../users/users.repository';
 import { UpdateProfileDto } from './profile.dto';
 import { mapProfileResponse } from './profile.mapper';
 
-const EDITABLE_FIELDS = [
-  "fullName",
-  "phone",
-  "email",
-  "birthDate",
-  "address",
-] as const;
+const EDITABLE_FIELDS = ["fullName", "phone", "email", "birthDate", "address"] as const;
 
 // todayInVietnam xuất lại từ đây vì test US-04 (profile.integration-spec.ts) đang import từ file này.
 export { todayInVietnam };
@@ -32,33 +26,15 @@ export class ProfileService {
   // Sửa hồ sơ của mình: phải có ít nhất một thay đổi, chuẩn hóa từng ô rồi lưu.
   async update(user: AuthPrincipal, input: UpdateProfileDto) {
     if (EDITABLE_FIELDS.every((field) => input[field] === undefined)) {
-      invalidField(
-        "fields",
-        "Cần ít nhất một trường fullName, phone, email, birthDate hoặc address",
-      );
+      invalidField("fields", "Cần ít nhất một trường fullName, phone, email, birthDate hoặc address");
     }
 
     const requested: AccountChanges = {
-      fullName:
-        input.fullName === undefined
-          ? undefined
-          : normalizeFullName(input.fullName),
-      phone:
-        input.phone === undefined ? undefined : normalizePhone(input.phone),
-      email:
-        input.email === undefined
-          ? undefined
-          : input.email === null
-            ? null
-            : (normalizeEmail(input.email) ?? null),
-      birthDate:
-        input.birthDate === undefined
-          ? undefined
-          : normalizeBirthDate(input.birthDate),
-      address:
-        input.address === undefined
-          ? undefined
-          : normalizeAddress(input.address),
+      fullName: input.fullName === undefined ? undefined : normalizeFullName(input.fullName),
+      phone: input.phone === undefined ? undefined : normalizePhone(input.phone),
+      email: input.email === undefined ? undefined : input.email === null ? null : (normalizeEmail(input.email) ?? null),
+      birthDate: input.birthDate === undefined ? undefined : normalizeBirthDate(input.birthDate),
+      address: input.address === undefined ? undefined : normalizeAddress(input.address),
     };
 
     const account = await this.repository.findAccountById(user.id);
@@ -75,56 +51,27 @@ export class ProfileService {
     const changes: AccountChanges = {};
     for (const field of EDITABLE_FIELDS) {
       const value = requested[field];
-      if (value !== undefined && value !== current[field])
-        Object.assign(changes, { [field]: value });
+      if (value !== undefined && value !== current[field]) Object.assign(changes, { [field]: value });
     }
 
     if (!Object.keys(changes).length) {
-      const unchanged = await this.repository.findAccountAtVersion(
-        account._id.toHexString(),
-        input.version,
-      );
+      const unchanged = await this.repository.findAccountAtVersion(account._id.toHexString(), input.version);
       if (!unchanged) throw versionConflict();
-      return {
-        profile: mapProfileResponse(unchanged, user.roleCode),
-        reauthenticationRequired: false,
-      };
+      return { profile: mapProfileResponse(unchanged, user.roleCode), reauthenticationRequired: false };
     }
 
-    if (
-      changes.phone &&
-      (await this.repository.findIdentifier(
-        "phone",
-        changes.phone,
-        account._id.toHexString(),
-      ))
-    ) {
+    if (changes.phone && (await this.repository.findIdentifier("phone", changes.phone, account._id.toHexString()))) {
       throw duplicateIdentifier("phone");
     }
-    if (
-      changes.email &&
-      (await this.repository.findIdentifier(
-        "email",
-        changes.email,
-        account._id.toHexString(),
-      ))
-    ) {
+    if (changes.email && (await this.repository.findIdentifier("email", changes.email, account._id.toHexString()))) {
       throw duplicateIdentifier("email");
     }
 
     try {
-      const updated = await this.repository.updateAccount(
-        account._id.toHexString(),
-        input.version,
-        changes,
-      );
+      const updated = await this.repository.updateAccount(account._id.toHexString(), input.version, changes);
       if (!updated) throw versionConflict();
-      const reauthenticationRequired =
-        changes.phone !== undefined || changes.email !== undefined;
-      return {
-        profile: mapProfileResponse(updated, user.roleCode),
-        reauthenticationRequired,
-      };
+      const reauthenticationRequired = changes.phone !== undefined || changes.email !== undefined;
+      return { profile: mapProfileResponse(updated, user.roleCode), reauthenticationRequired };
     } catch (error) {
       return rethrowDuplicate(error);
     }

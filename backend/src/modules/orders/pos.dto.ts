@@ -5,8 +5,7 @@ import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsMongoI
 import { queryInteger } from '../../common/utils/query-integer';
 
 const optional = (_: unknown, value: unknown) => value !== undefined;
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" ? value.trim() : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 export class RetailOrderItemDto {
   @ApiProperty() @IsMongoId() productId!: string;
   @ApiProperty({ minimum: 1, maximum: 999 })
@@ -36,11 +35,7 @@ export class PosPreviewDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
-  @ArrayUnique((item: RetailOrderItemDto) =>
-    typeof item?.productId === "string"
-      ? item.productId.toLowerCase()
-      : item?.productId,
-  )
+  @ArrayUnique((item: RetailOrderItemDto) => (typeof item?.productId === "string" ? item.productId.toLowerCase() : item?.productId))
   @ValidateNested({ each: true })
   @Type(() => RetailOrderItemDto)
   items!: RetailOrderItemDto[];

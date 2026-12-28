@@ -45,11 +45,7 @@ import { AuthSessionSchema } from './schemas/auth-session.schema';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         secret: config.getOrThrow<string>("jwtAccessSecret"),
-        signOptions: {
-          algorithm: "HS256",
-          issuer: config.getOrThrow<string>("jwtIssuer"),
-          audience: config.getOrThrow<string>("jwtAudience"),
-        },
+        signOptions: { algorithm: "HS256", issuer: config.getOrThrow<string>("jwtIssuer"), audience: config.getOrThrow<string>("jwtAudience") },
       }),
     }),
   ],

@@ -38,24 +38,13 @@ export interface AdminReviewPage<T> {
 }
 const query = (filter: AdminReviewFilter, page: number) => {
   const params = new URLSearchParams({ page: String(page) });
-  for (const [key, value] of Object.entries(filter))
-    if (value) params.set(key, String(value));
+  for (const [key, value] of Object.entries(filter)) if (value) params.set(key, String(value));
   return params;
 };
 export const adminTrainerReviewsApi = {
   summary: (filter: AdminReviewFilter, page: number, signal?: AbortSignal) =>
-    apiClient.request<AdminReviewPage<AdminTrainerSummary>>(
-      `/admin/trainer-reviews/summary?${query(filter, page)}`,
-      { signal },
-    ),
+    apiClient.request<AdminReviewPage<AdminTrainerSummary>>(`/admin/trainer-reviews/summary?${query(filter, page)}`, { signal }),
   list: (filter: AdminReviewFilter, page: number, signal?: AbortSignal) =>
-    apiClient.request<AdminReviewPage<AdminReview>>(
-      `/admin/trainer-reviews?${query(filter, page)}`,
-      { signal },
-    ),
-  detail: (id: string, signal?: AbortSignal) =>
-    apiClient.request<AdminReview>(
-      `/admin/trainer-reviews/${encodeURIComponent(id)}`,
-      { signal },
-    ),
+    apiClient.request<AdminReviewPage<AdminReview>>(`/admin/trainer-reviews?${query(filter, page)}`, { signal }),
+  detail: (id: string, signal?: AbortSignal) => apiClient.request<AdminReview>(`/admin/trainer-reviews/${encodeURIComponent(id)}`, { signal }),
 };

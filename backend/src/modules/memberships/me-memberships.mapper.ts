@@ -10,18 +10,12 @@ import { ServiceSale } from './schemas/service-sale.schema';
 
 // US-17-F02, US-17-TC08: tên, quyền lợi, kỳ, quota lấy từ snapshot của sale, không đọc lại gói hiện tại.
 // state (timeState, quota PT) do service tính sẵn.
-export function toMeMembership(
-  membership: Membership,
-  sale: ServiceSale,
-  state: MeMembershipState,
-): MeMembershipDto {
+export function toMeMembership(membership: Membership, sale: ServiceSale, state: MeMembershipState): MeMembershipDto {
   return {
     id: membership._id.toHexString(),
     serviceSaleId: sale._id.toHexString(),
     transactionId: sale.transaction_id.toHexString(),
-    ...(sale.previous_sale_id
-      ? { previousSaleId: sale.previous_sale_id.toHexString() }
-      : {}),
+    ...(sale.previous_sale_id ? { previousSaleId: sale.previous_sale_id.toHexString() } : {}),
     operation: sale.operation,
     storedStatus: membership.status,
     planName: sale.plan_name_snapshot,
@@ -51,18 +45,10 @@ export function toMeServiceSale(
     id: sale._id.toHexString(),
     ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
     transactionId: sale.transaction_id.toHexString(),
-    ...(sale.previous_sale_id
-      ? { previousSaleId: sale.previous_sale_id.toHexString() }
-      : {}),
+    ...(sale.previous_sale_id ? { previousSaleId: sale.previous_sale_id.toHexString() } : {}),
     ...(membership ? { membershipId: membership._id.toHexString() } : {}),
     operation: sale.operation,
-    ...(transaction
-      ? {
-          status: transaction.status,
-          amountDue: fromVndDecimal(transaction.amount_due),
-          transactionVersion: transaction.version ?? 0,
-        }
-      : {}),
+    ...(transaction ? { status: transaction.status, amountDue: fromVndDecimal(transaction.amount_due), transactionVersion: transaction.version ?? 0 } : {}),
     channel: sale.channel ?? "COUNTER",
     canCancel,
     planName: sale.plan_name_snapshot,
@@ -77,12 +63,7 @@ export function toMeServiceSale(
 }
 
 // US-17-F04: của khoản thu chỉ trả method, amount, paidAt.
-export function toMeTransaction(
-  transaction: Transaction,
-  payment: Payment | null,
-  invoice: Invoice | null,
-  membership: Membership | null,
-): MeTransactionDto {
+export function toMeTransaction(transaction: Transaction, payment: Payment | null, invoice: Invoice | null, membership: Membership | null): MeTransactionDto {
   return {
     id: transaction._id.toHexString(),
     code: transaction.code,
@@ -91,15 +72,7 @@ export function toMeTransaction(
     amountDue: fromVndDecimal(transaction.amount_due),
     createdAt: transaction.created_at.toISOString(),
     ...(payment
-      ? {
-          payment: {
-            method: payment.method,
-            amount: fromVndDecimal(payment.amount),
-            ...(payment.paid_at
-              ? { paidAt: payment.paid_at.toISOString() }
-              : {}),
-          },
-        }
+      ? { payment: { method: payment.method, amount: fromVndDecimal(payment.amount), ...(payment.paid_at ? { paidAt: payment.paid_at.toISOString() } : {}) } }
       : {}),
     ...(invoice ? { invoiceId: invoice._id.toHexString() } : {}),
     ...(membership ? { membershipId: membership._id.toHexString() } : {}),

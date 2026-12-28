@@ -44,30 +44,12 @@ export function readVnpayConfig(env: NodeJS.ProcessEnv): VnpayConfig | null {
   if (!isHttpUrl(frontendResultUrl)) invalid.push("VNPAY_FRONTEND_RESULT_URL");
 
   // Hạn URL thanh toán: số phút nguyên từ 1 đến 15 (spec US-68-F02).
-  const expireText =
-    env.VNPAY_EXPIRE_MINUTES?.trim() || String(MAX_EXPIRE_MINUTES);
+  const expireText = env.VNPAY_EXPIRE_MINUTES?.trim() || String(MAX_EXPIRE_MINUTES);
   const expireMinutes = Number(expireText);
-  if (
-    !/^\d+$/.test(expireText) ||
-    expireMinutes < 1 ||
-    expireMinutes > MAX_EXPIRE_MINUTES
-  )
-    invalid.push("VNPAY_EXPIRE_MINUTES");
+  if (!/^\d+$/.test(expireText) || expireMinutes < 1 || expireMinutes > MAX_EXPIRE_MINUTES) invalid.push("VNPAY_EXPIRE_MINUTES");
 
-  if (invalid.length)
-    throw new ConfigurationError(
-      `Invalid environment variables: ${invalid.join(", ")}`,
-    );
-  return {
-    tmnCode,
-    hashSecret,
-    payUrl,
-    apiUrl,
-    returnUrl,
-    frontendResultUrl,
-    expireMinutes,
-    environment: "SANDBOX",
-  };
+  if (invalid.length) throw new ConfigurationError(`Invalid environment variables: ${invalid.join(", ")}`);
+  return { tmnCode, hashSecret, payUrl, apiUrl, returnUrl, frontendResultUrl, expireMinutes, environment: "SANDBOX" };
 }
 
 // Đúng giao thức https và đúng host sandbox; "sandbox.vnpayment.vn.evil.com" có host khác nên bị loại.

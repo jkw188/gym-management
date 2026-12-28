@@ -14,16 +14,7 @@ export const CartStateSchema = new Schema<CartState>(
     // _id = member_id: index _id mặc định đã unique nên mỗi Member chỉ có một state (US-40-TC03).
     _id: { type: Schema.Types.ObjectId, ref: "Member", required: true },
     // US-40-C01, US-40-TC03: version Int32 ≥ 0, tăng 1 sau mỗi mutation thành công.
-    version: {
-      type: Schema.Types.Int32,
-      required: true,
-      validate: (value: number) => Number.isInteger(value) && value >= 0,
-    },
+    version: { type: Schema.Types.Int32, required: true, validate: (value: number) => Number.isInteger(value) && value >= 0 },
   },
-  {
-    collection: "cart_states",
-    versionKey: false,
-    strict: "throw",
-    timestamps: { createdAt: "created_at", updatedAt: "updated_at" },
-  },
+  { collection: "cart_states", versionKey: false, strict: "throw", timestamps: { createdAt: "created_at", updatedAt: "updated_at" } },
 );

@@ -8,10 +8,7 @@ import { RefundSchema } from "../src/modules/refunds/refund.schema";
 
 const PaymentModel = model("US68Payment", PaymentSchema);
 const AttemptModel = model("US68PaymentAttempt", PaymentAttemptSchema);
-const CaseModel = model(
-  "US68ReconciliationCase",
-  GatewayReconciliationCaseSchema,
-);
+const CaseModel = model("US68ReconciliationCase", GatewayReconciliationCaseSchema);
 const RefundModel = model("US68Refund", RefundSchema);
 
 // Payment CASH kiểu cũ (US-22), không có field mới của US-68.
@@ -92,201 +89,116 @@ describe("US-68 bước 2 – payments mở rộng cho cổng thanh toán", () =
   });
 
   it("US-68-TC19: payment USER đã SUCCEEDED mà thiếu verified_by vẫn bị từ chối như trước", async () => {
-    const row = new PaymentModel({
-      ...legacyPayment(),
-      verified_by: undefined,
-    });
-    await expect(row.validate()).rejects.toMatchObject({
-      errors: { verified_by: expect.anything() },
-    });
+    const row = new PaymentModel({ ...legacyPayment(), verified_by: undefined });
+    await expect(row.validate()).rejects.toMatchObject({ errors: { verified_by: expect.anything() } });
   });
 
   it("US-68-TC06: payment VNPAY do SYSTEM xác nhận hợp lệ khi không có verified_by", async () => {
-    await expect(
-      new PaymentModel(gatewayPayment()).validate(),
-    ).resolves.toBeUndefined();
+    await expect(new PaymentModel(gatewayPayment()).validate()).resolves.toBeUndefined();
   });
 
   it("US-68-TC06: payment VNPAY SUCCEEDED vẫn bắt buộc paid_at (giờ cổng đã xác minh)", async () => {
     const row = new PaymentModel({ ...gatewayPayment(), paid_at: undefined });
-    await expect(row.validate()).rejects.toMatchObject({
-      errors: { paid_at: expect.anything() },
-    });
+    await expect(row.validate()).rejects.toMatchObject({ errors: { paid_at: expect.anything() } });
   });
 
   it("US-68-TC11: khoản thu cổng UNAPPLIED hợp lệ", async () => {
-    await expect(
-      new PaymentModel({
-        ...gatewayPayment(),
-        allocation_status: "UNAPPLIED",
-      }).validate(),
-    ).resolves.toBeUndefined();
+    await expect(new PaymentModel({ ...gatewayPayment(), allocation_status: "UNAPPLIED" }).validate()).resolves.toBeUndefined();
   });
 
   it.each([
     ["allocation_status", "PARTIAL"],
     ["verified_actor_type", "ADMIN"],
     ["method", "MOMO"],
-  ])(
-    "US-68-TC14: %s ngoài danh sách cho phép (%s) bị từ chối",
-    async (field, value) => {
-      const row = new PaymentModel({ ...gatewayPayment(), [field]: value });
-      await expect(row.validate()).rejects.toMatchObject({
-        errors: { [field]: expect.anything() },
-      });
-    },
-  );
+  ])("US-68-TC14: %s ngoài danh sách cho phép (%s) bị từ chối", async (field, value) => {
+    const row = new PaymentModel({ ...gatewayPayment(), [field]: value });
+    await expect(row.validate()).rejects.toMatchObject({ errors: { [field]: expect.anything() } });
+  });
 });
 
 describe("US-68 bước 2 – refunds cho khoản thu cổng", () => {
-  it.each(["LATE_GATEWAY_PAYMENT", "EXCESS_GATEWAY_PAYMENT"])(
-    "US-68-TC10/TC11: reason %s được chấp nhận",
-    async (reason) => {
-      await expect(
-        new RefundModel({ ...refund(), reason }).validate(),
-      ).resolves.toBeUndefined();
-    },
-  );
+  it.each(["LATE_GATEWAY_PAYMENT", "EXCESS_GATEWAY_PAYMENT"])("US-68-TC10/TC11: reason %s được chấp nhận", async (reason) => {
+    await expect(new RefundModel({ ...refund(), reason }).validate()).resolves.toBeUndefined();
+  });
 
   it("US-68-TC14: refund cho giao dịch GYM/PT không có order_id, chỉ có transaction_id", async () => {
-    const row = new RefundModel({
-      ...refund(),
-      reason: "EXCESS_GATEWAY_PAYMENT",
-      order_id: undefined,
-      transaction_id: new Types.ObjectId(),
-    });
+    const row = new RefundModel({ ...refund(), reason: "EXCESS_GATEWAY_PAYMENT", order_id: undefined, transaction_id: new Types.ObjectId() });
     await expect(row.validate()).resolves.toBeUndefined();
   });
 
   it("US-68-TC14: refund method VNPAY được chấp nhận", async () => {
-    await expect(
-      new RefundModel({ ...refund(), method: "VNPAY" }).validate(),
-    ).resolves.toBeUndefined();
+    await expect(new RefundModel({ ...refund(), method: "VNPAY" }).validate()).resolves.toBeUndefined();
   });
 
   it("US-68-TC19: refund CANCELLATION/RETURN kiểu cũ vẫn hợp lệ", async () => {
     await expect(new RefundModel(refund()).validate()).resolves.toBeUndefined();
-    await expect(
-      new RefundModel({
-        ...refund(),
-        reason: "RETURN",
-        return_id: new Types.ObjectId(),
-      }).validate(),
-    ).resolves.toBeUndefined();
+    await expect(new RefundModel({ ...refund(), reason: "RETURN", return_id: new Types.ObjectId() }).validate()).resolves.toBeUndefined();
   });
 });
 
 describe("US-68 bước 2 – payment_attempts", () => {
   it("US-68-TC01: attempt đủ field hợp lệ", async () => {
-    await expect(
-      new AttemptModel(attempt()).validate(),
-    ).resolves.toBeUndefined();
+    await expect(new AttemptModel(attempt()).validate()).resolves.toBeUndefined();
   });
 
-  it.each([
-    "transaction_id",
-    "owner_account_id",
-    "merchant_code",
-    "merchant_ref",
-    "expected_amount",
-    "expires_at",
-    "create_date",
-  ])("US-68-TC01: thiếu %s bị từ chối", async (field) => {
-    const row = new AttemptModel({ ...attempt(), [field]: undefined });
-    await expect(row.validate()).rejects.toMatchObject({
-      errors: { [field]: expect.anything() },
+  it.each(["transaction_id", "owner_account_id", "merchant_code", "merchant_ref", "expected_amount", "expires_at", "create_date"])(
+    "US-68-TC01: thiếu %s bị từ chối",
+    async (field) => {
+      const row = new AttemptModel({ ...attempt(), [field]: undefined });
+      await expect(row.validate()).rejects.toMatchObject({ errors: { [field]: expect.anything() } });
+    },
+  );
+
+  it.each(["CREATED", "PENDING", "UNKNOWN", "SUCCEEDED", "FAILED", "EXPIRED"])("US-68-TC17: status %s được chấp nhận", async (status) => {
+    await expect(new AttemptModel({ ...attempt(), status }).validate()).resolves.toBeUndefined();
+  });
+
+  it("US-68-TC17: status ngoài danh sách (SETTLED) bị từ chối", async () => {
+    await expect(new AttemptModel({ ...attempt(), status: "SETTLED" }).validate()).rejects.toMatchObject({ errors: { status: expect.anything() } });
+  });
+
+  it.each(["NONE", "SCHEDULED", "MANUAL", "RESOLVED"])("US-68-TC16: reconciliation_state %s được chấp nhận", async (state) => {
+    await expect(new AttemptModel({ ...attempt(), reconciliation_state: state }).validate()).resolves.toBeUndefined();
+  });
+
+  it("US-68-TC24: environment khác SANDBOX bị từ chối", async () => {
+    await expect(new AttemptModel({ ...attempt(), environment: "PRODUCTION" }).validate()).rejects.toMatchObject({
+      errors: { environment: expect.anything() },
     });
   });
 
-  it.each(["CREATED", "PENDING", "UNKNOWN", "SUCCEEDED", "FAILED", "EXPIRED"])(
-    "US-68-TC17: status %s được chấp nhận",
-    async (status) => {
-      await expect(
-        new AttemptModel({ ...attempt(), status }).validate(),
-      ).resolves.toBeUndefined();
-    },
-  );
-
-  it("US-68-TC17: status ngoài danh sách (SETTLED) bị từ chối", async () => {
-    await expect(
-      new AttemptModel({ ...attempt(), status: "SETTLED" }).validate(),
-    ).rejects.toMatchObject({ errors: { status: expect.anything() } });
-  });
-
-  it.each(["NONE", "SCHEDULED", "MANUAL", "RESOLVED"])(
-    "US-68-TC16: reconciliation_state %s được chấp nhận",
-    async (state) => {
-      await expect(
-        new AttemptModel({
-          ...attempt(),
-          reconciliation_state: state,
-        }).validate(),
-      ).resolves.toBeUndefined();
-    },
-  );
-
-  it("US-68-TC24: environment khác SANDBOX bị từ chối", async () => {
-    await expect(
-      new AttemptModel({ ...attempt(), environment: "PRODUCTION" }).validate(),
-    ).rejects.toMatchObject({ errors: { environment: expect.anything() } });
-  });
-
   it("US-68-TC24: provider khác VNPAY bị từ chối", async () => {
-    await expect(
-      new AttemptModel({ ...attempt(), provider: "MOMO" }).validate(),
-    ).rejects.toMatchObject({ errors: { provider: expect.anything() } });
+    await expect(new AttemptModel({ ...attempt(), provider: "MOMO" }).validate()).rejects.toMatchObject({ errors: { provider: expect.anything() } });
   });
 
-  it.each(["0", "-1", "1.5"])(
-    "US-68-TC03: expected_amount %s (không phải số nguyên dương) bị từ chối",
-    async (amount) => {
-      await expect(
-        new AttemptModel({ ...attempt(), expected_amount: amount }).validate(),
-      ).rejects.toMatchObject({
-        errors: { expected_amount: expect.anything() },
-      });
-    },
-  );
+  it.each(["0", "-1", "1.5"])("US-68-TC03: expected_amount %s (không phải số nguyên dương) bị từ chối", async (amount) => {
+    await expect(new AttemptModel({ ...attempt(), expected_amount: amount }).validate()).rejects.toMatchObject({
+      errors: { expected_amount: expect.anything() },
+    });
+  });
 });
 
 describe("US-68 bước 2 – gateway_reconciliation_cases", () => {
-  const reconciliationCase = () => ({
-    attempt_id: new Types.ObjectId(),
-    cause: "LATE_PAYMENT",
-    status: "OPEN",
-  });
+  const reconciliationCase = () => ({ attempt_id: new Types.ObjectId(), cause: "LATE_PAYMENT", status: "OPEN" });
 
-  it.each([
-    "LATE_PAYMENT",
-    "EXCESS_PAYMENT",
-    "AMOUNT_MISMATCH",
-    "MISSING_PAY_DATE",
-    "UNKNOWN_OUTCOME",
-    "CONFLICT",
-  ])("US-68-TC10: cause %s được chấp nhận", async (cause) => {
-    await expect(
-      new CaseModel({ ...reconciliationCase(), cause }).validate(),
-    ).resolves.toBeUndefined();
-  });
+  it.each(["LATE_PAYMENT", "EXCESS_PAYMENT", "AMOUNT_MISMATCH", "MISSING_PAY_DATE", "UNKNOWN_OUTCOME", "CONFLICT"])(
+    "US-68-TC10: cause %s được chấp nhận",
+    async (cause) => {
+      await expect(new CaseModel({ ...reconciliationCase(), cause }).validate()).resolves.toBeUndefined();
+    },
+  );
 
   it("US-68-TC10: thiếu attempt_id hoặc cause lạ bị từ chối", async () => {
-    await expect(
-      new CaseModel({
-        ...reconciliationCase(),
-        attempt_id: undefined,
-      }).validate(),
-    ).rejects.toMatchObject({ errors: { attempt_id: expect.anything() } });
-    await expect(
-      new CaseModel({ ...reconciliationCase(), cause: "OTHER" }).validate(),
-    ).rejects.toMatchObject({ errors: { cause: expect.anything() } });
+    await expect(new CaseModel({ ...reconciliationCase(), attempt_id: undefined }).validate()).rejects.toMatchObject({
+      errors: { attempt_id: expect.anything() },
+    });
+    await expect(new CaseModel({ ...reconciliationCase(), cause: "OTHER" }).validate()).rejects.toMatchObject({ errors: { cause: expect.anything() } });
   });
 
   it("US-68-TC10: status chỉ OPEN/RESOLVED, created_at tự có", async () => {
     const row = new CaseModel(reconciliationCase());
     await expect(row.validate()).resolves.toBeUndefined();
     expect(row.get("created_at")).toBeInstanceOf(Date);
-    await expect(
-      new CaseModel({ ...reconciliationCase(), status: "CLOSED" }).validate(),
-    ).rejects.toMatchObject({ errors: { status: expect.anything() } });
+    await expect(new CaseModel({ ...reconciliationCase(), status: "CLOSED" }).validate()).rejects.toMatchObject({ errors: { status: expect.anything() } });
   });
 });

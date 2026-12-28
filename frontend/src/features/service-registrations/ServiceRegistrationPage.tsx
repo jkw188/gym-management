@@ -18,40 +18,26 @@ import { isValidCancelReason, serviceRegistrationsApi, type CancelInput, type My
 // "2026-12-04" → "04/12/2026" (ngày đã là ngày Việt Nam do server tính).
 const formatDay = (day: string) => day.split("-").reverse().join("/");
 // Hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD, làm giá trị mặc định cho ô ngày bắt đầu.
-const todayVn = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
-    new Date(),
-  );
+const todayVn = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 
-const STATUS_LABELS: Record<SaleStatus, string> = {
-  PENDING: "Chờ xác nhận thu",
-  SETTLED: "Đã thanh toán",
-  CANCELLED: "Đã hủy",
-};
+const STATUS_LABELS: Record<SaleStatus, string> = { PENDING: "Chờ xác nhận thu", SETTLED: "Đã thanh toán", CANCELLED: "Đã hủy" };
 
 // US-18-TC03: lý do server báo chưa đăng ký được (preview canProceed=false).
 const BLOCKING_LABELS: Record<string, string> = {
-  CURRENT_SERVICE_EXISTS:
-    "Bạn đã có gói cùng loại đang hiệu lực hoặc sắp hiệu lực nên chưa thể đăng ký thêm.",
-  PENDING_SALE_EXISTS:
-    "Bạn đang có yêu cầu mua gói cùng loại chờ nhân viên xác nhận thu. Hãy thanh toán hoặc hủy yêu cầu đó trước.",
+  CURRENT_SERVICE_EXISTS: "Bạn đã có gói cùng loại đang hiệu lực hoặc sắp hiệu lực nên chưa thể đăng ký thêm.",
+  PENDING_SALE_EXISTS: "Bạn đang có yêu cầu mua gói cùng loại chờ nhân viên xác nhận thu. Hãy thanh toán hoặc hủy yêu cầu đó trước.",
 };
 
-const NOT_LINKED =
-  "Tài khoản của bạn chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân để được liên kết trước khi đăng ký gói.";
-const TRANSFER_UNAVAILABLE =
-  "Chuyển khoản hiện không khả dụng. Vui lòng chọn Tiền mặt.";
-const PLAN_CHANGED =
-  "Gói đã thay đổi hoặc ngừng bán. Danh mục đã được tải lại, hãy chọn lại gói và xem trước.";
+const NOT_LINKED = "Tài khoản của bạn chưa được liên kết hồ sơ hội viên. Vui lòng liên hệ quầy lễ tân để được liên kết trước khi đăng ký gói.";
+const TRANSFER_UNAVAILABLE = "Chuyển khoản hiện không khả dụng. Vui lòng chọn Tiền mặt.";
+const PLAN_CHANGED = "Gói đã thay đổi hoặc ngừng bán. Danh mục đã được tải lại, hãy chọn lại gói và xem trước.";
 
-const codeOf = (error: unknown) =>
-  error instanceof ApiError ? error.code : undefined;
+const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
 
 // 400 hiện message trong error.details (US-18-TC03); lỗi khác hiện message của server.
 function describeError(error: unknown, fallback: string) {
   if (error instanceof ApiError) {
-    if (error.status === 400 && error.details?.length)
-      return error.details.map((detail) => detail.message).join(" ");
+    if (error.status === 400 && error.details?.length) return error.details.map((detail) => detail.message).join(" ");
     if (error.message) return error.message;
   }
   return fallback;
@@ -62,9 +48,7 @@ function describeError(error: unknown, fallback: string) {
 function isUnknownOutcome(error: unknown) {
   if (!(error instanceof ApiError)) return true;
   if (error.status === undefined) return true;
-  return (
-    error.status >= 500 && error.code !== "RECEIVING_ACCOUNTS_NOT_CONFIGURED"
-  );
+  return error.status >= 500 && error.code !== "RECEIVING_ACCOUNTS_NOT_CONFIGURED";
 }
 
 // Hai nhóm trong ô chọn gói, thay cho đuôi (GYM)/(PT) sau tên gói.
@@ -78,8 +62,7 @@ export function ServiceRegistrationPage() {
   const accountId = useAccountId();
   const [params] = useSearchParams();
   const suggestedPlan = params.get("plan");
-  const initialPlan =
-    suggestedPlan && /^[a-f0-9]{24}$/i.test(suggestedPlan) ? suggestedPlan : "";
+  const initialPlan = suggestedPlan && /^[a-f0-9]{24}$/i.test(suggestedPlan) ? suggestedPlan : "";
 
   // Dữ liệu từ server.
   const [plans, setPlans] = useState<PublicPlan[] | null>(null);
@@ -97,9 +80,7 @@ export function ServiceRegistrationPage() {
 
   // Xem trước và tạo yêu cầu.
   const [quote, setQuote] = useState<RegistrationQuote | null>(null);
-  const [quotedInput, setQuotedInput] = useState<RegistrationInput | null>(
-    null,
-  );
+  const [quotedInput, setQuotedInput] = useState<RegistrationInput | null>(null);
   const [formError, setFormError] = useState("");
   const [canRetry, setCanRetry] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -111,9 +92,7 @@ export function ServiceRegistrationPage() {
   const [guide, setGuide] = useState<PaymentInstructions | null>(null);
   const [guideError, setGuideError] = useState("");
   // Hướng dẫn đang hiện là của giao dịch nào; null = không hiện vùng hướng dẫn.
-  const [guideTransactionId, setGuideTransactionId] = useState<string | null>(
-    null,
-  );
+  const [guideTransactionId, setGuideTransactionId] = useState<string | null>(null);
 
   // Tự hủy yêu cầu.
   const [cancelTarget, setCancelTarget] = useState<MySale | null>(null);
@@ -127,9 +106,7 @@ export function ServiceRegistrationPage() {
   const cancellingNow = useRef(false);
   // US-18-TC09: key gắn với nội dung yêu cầu; cùng nội dung (Thử lại) → cùng key, đổi nội dung → key mới.
   const pendingKey = useRef<{ payload: string; key: string } | null>(null);
-  const pendingCancelKey = useRef<{ payload: string; key: string } | null>(
-    null,
-  );
+  const pendingCancelKey = useRef<{ payload: string; key: string } | null>(null);
   // Số thứ tự lần tải, bỏ kết quả về muộn của lần tải cũ (hoặc của account cũ).
   const plansLoad = useRef(0);
   const historyLoad = useRef(0);
@@ -141,11 +118,9 @@ export function ServiceRegistrationPage() {
     if (!accountId) return;
     try {
       const page = await serviceRegistrationsApi.listPlans();
-      if (loadNumber === plansLoad.current)
-        setPlans([...page.items].sort(comparePlans));
+      if (loadNumber === plansLoad.current) setPlans([...page.items].sort(comparePlans));
     } catch (error) {
-      if (loadNumber === plansLoad.current)
-        setPlansError(describeError(error, "Không tải được danh mục gói."));
+      if (loadNumber === plansLoad.current) setPlansError(describeError(error, "Không tải được danh mục gói."));
     }
   }, [accountId]);
 
@@ -162,10 +137,7 @@ export function ServiceRegistrationPage() {
       setHistory(page.items);
       return page.items;
     } catch (error) {
-      if (loadNumber === historyLoad.current)
-        setHistoryError(
-          describeError(error, "Không tải được lịch sử mua gói."),
-        );
+      if (loadNumber === historyLoad.current) setHistoryError(describeError(error, "Không tải được lịch sử mua gói."));
       return null;
     }
   }, [accountId]);
@@ -176,15 +148,11 @@ export function ServiceRegistrationPage() {
     setGuideError("");
     setGuideTransactionId(transactionId);
     try {
-      const instructions =
-        await serviceRegistrationsApi.paymentInstructions(transactionId);
+      const instructions = await serviceRegistrationsApi.paymentInstructions(transactionId);
       if (loadNumber === guideLoad.current) setGuide(instructions);
     } catch (error) {
       // US-18-TC07: 404 → báo không tìm thấy giao dịch, không hiện hướng dẫn cũ.
-      if (loadNumber === guideLoad.current)
-        setGuideError(
-          describeError(error, "Không tải được hướng dẫn thanh toán."),
-        );
+      if (loadNumber === guideLoad.current) setGuideError(describeError(error, "Không tải được hướng dẫn thanh toán."));
     }
   }
 
@@ -258,12 +226,7 @@ export function ServiceRegistrationPage() {
       setFormError("Hãy chọn ngày bắt đầu.");
       return;
     }
-    const input: RegistrationInput = {
-      planId: plan.id,
-      planVersion: plan.version,
-      startDate,
-      preferredPaymentMethod: toPreferredMethod(method),
-    };
+    const input: RegistrationInput = { planId: plan.id, planVersion: plan.version, startDate, preferredPaymentMethod: toPreferredMethod(method) };
     try {
       const preview = await serviceRegistrationsApi.preview(input);
       setQuote(preview);
@@ -281,14 +244,10 @@ export function ServiceRegistrationPage() {
     setFormError("");
     setCanRetry(false);
     const payload = JSON.stringify(quotedInput);
-    if (pendingKey.current?.payload !== payload)
-      pendingKey.current = { payload, key: crypto.randomUUID() };
+    if (pendingKey.current?.payload !== payload) pendingKey.current = { payload, key: crypto.randomUUID() };
 
     try {
-      const created = await serviceRegistrationsApi.create(
-        quotedInput,
-        pendingKey.current.key,
-      );
+      const created = await serviceRegistrationsApi.create(quotedInput, pendingKey.current.key);
       // Xong một ý định: bỏ key, bỏ bản xem trước, hiện kết quả của server.
       pendingKey.current = null;
       setQuote(null);
@@ -299,15 +258,10 @@ export function ServiceRegistrationPage() {
       setGuideError("");
       setGuideTransactionId(null);
       // US-18-TC06: gói 0đ đã hoàn tất, không cần hướng dẫn thanh toán.
-      const needsPayment =
-        created.transactionStatus === "PENDING" && created.amountDue !== "0";
+      const needsPayment = created.transactionStatus === "PENDING" && created.amountDue !== "0";
       // US-68 D27: chọn VNPAY → mở cổng VNPAY thay cho cửa sổ số tài khoản ngân hàng.
       if (needsPayment && method === "VNPAY") {
-        void vnpay.payFromInstructions(
-          () =>
-            serviceRegistrationsApi.paymentInstructions(created.transactionId),
-          created.transactionId,
-        );
+        void vnpay.payFromInstructions(() => serviceRegistrationsApi.paymentInstructions(created.transactionId), created.transactionId);
       } else if (needsPayment) {
         void loadGuide(created.transactionId);
       }
@@ -315,9 +269,7 @@ export function ServiceRegistrationPage() {
     } catch (error) {
       if (isUnknownOutcome(error)) {
         // US-18-TC09: giữ bản xem trước và key; "Thử lại" gửi lại CÙNG key nên server không tạo hai yêu cầu.
-        setFormError(
-          `${describeError(error, "Không gửi được yêu cầu.")} Chưa rõ yêu cầu đã được ghi nhận chưa, bấm "Thử lại".`,
-        );
+        setFormError(`${describeError(error, "Không gửi được yêu cầu.")} Chưa rõ yêu cầu đã được ghi nhận chưa, bấm "Thử lại".`);
         setCanRetry(true);
       } else {
         pendingKey.current = null;
@@ -369,41 +321,22 @@ export function ServiceRegistrationPage() {
   // và ẩn "Hướng dẫn thanh toán" nếu đang hiện cho đúng giao dịch đó – không còn bảo Member trả tiền cho yêu cầu đã kết thúc.
   function applyFinalStatus(transactionId: string, status: SaleStatus) {
     if (status === "PENDING") return;
-    setResult((current) =>
-      current && current.transactionId === transactionId
-        ? { ...current, transactionStatus: status }
-        : current,
-    );
-    setGuideTransactionId((current) =>
-      current === transactionId ? null : current,
-    );
+    setResult((current) => (current && current.transactionId === transactionId ? { ...current, transactionStatus: status } : current));
+    setGuideTransactionId((current) => (current === transactionId ? null : current));
   }
 
   // US-18-TC11, TC12: gửi hủy với version của server và Idempotency-Key.
   async function handleCancel() {
-    if (
-      !cancelTarget ||
-      cancellingNow.current ||
-      !isValidCancelReason(cancelReason)
-    )
-      return;
+    if (!cancelTarget || cancellingNow.current || !isValidCancelReason(cancelReason)) return;
     cancellingNow.current = true;
     setCancelling(true);
     setCancelError("");
-    const input: CancelInput = {
-      version: cancelTarget.transactionVersion ?? 0,
-      reason: cancelReason.trim(),
-    };
+    const input: CancelInput = { version: cancelTarget.transactionVersion ?? 0, reason: cancelReason.trim() };
     const payload = JSON.stringify({ id: cancelTarget.id, ...input });
-    if (pendingCancelKey.current?.payload !== payload)
-      pendingCancelKey.current = { payload, key: crypto.randomUUID() };
+    if (pendingCancelKey.current?.payload !== payload) pendingCancelKey.current = { payload, key: crypto.randomUUID() };
 
     try {
-      await serviceRegistrationsApi.cancel(
-        cancelTarget.id,
-        input,
-        pendingCancelKey.current.key,
-      );
+      await serviceRegistrationsApi.cancel(cancelTarget.id, input, pendingCancelKey.current.key);
       pendingCancelKey.current = null;
       setCancelNotice(`Yêu cầu "${cancelTarget.planName}" đã được hủy.`);
       setCancelTarget(null);
@@ -418,11 +351,8 @@ export function ServiceRegistrationPage() {
         setCancelTarget(null);
         // Trạng thái thật (CANCELLED hay SETTLED) lấy từ lịch sử vừa tải lại, không tự đoán.
         const fresh = await loadHistory();
-        const latest = fresh?.find(
-          (sale) => sale.transactionId === cancelTarget.transactionId,
-        );
-        if (latest?.status)
-          applyFinalStatus(cancelTarget.transactionId, latest.status);
+        const latest = fresh?.find((sale) => sale.transactionId === cancelTarget.transactionId);
+        if (latest?.status) applyFinalStatus(cancelTarget.transactionId, latest.status);
       }
     } finally {
       cancellingNow.current = false;
@@ -477,10 +407,7 @@ export function ServiceRegistrationPage() {
                 }}
               />
             </label>
-            <fieldset
-              className="jk-payment-methods"
-              disabled={memberLinked === false}
-            >
+            <fieldset className="jk-payment-methods" disabled={memberLinked === false}>
               <legend>Phương thức thanh toán</legend>
               <label>
                 <input
@@ -520,12 +447,7 @@ export function ServiceRegistrationPage() {
                 Chuyển khoản qua VNPAY
               </label>
             </fieldset>
-            <button
-              type="button"
-              className="jk-work-primary"
-              disabled={memberLinked === false}
-              onClick={() => void handlePreview()}
-            >
+            <button type="button" className="jk-work-primary" disabled={memberLinked === false} onClick={() => void handlePreview()}>
               Xem trước
             </button>
             {formError && (
@@ -534,11 +456,7 @@ export function ServiceRegistrationPage() {
               </p>
             )}
             {canRetry && (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleConfirm()}
-              >
+              <button type="button" disabled={submitting} onClick={() => void handleConfirm()}>
                 Thử lại
               </button>
             )}
@@ -549,26 +467,15 @@ export function ServiceRegistrationPage() {
               <h3 id="registration-preview">Xem trước</h3>
               <p>Số tiền phải trả: {formatVnd(quote.amountDue)}</p>
               <p>
-                Thời gian dự kiến: {formatDay(quote.requestedStartDate)} –{" "}
-                {formatDay(quote.expectedEndDate)}
+                Thời gian dự kiến: {formatDay(quote.requestedStartDate)} – {formatDay(quote.expectedEndDate)}
               </p>
-              <p className="hint">
-                Số tiền và ngày do hệ thống tính. {activationText(method)}
-              </p>
+              <p className="hint">Số tiền và ngày do hệ thống tính. {activationText(method)}</p>
               {quote.canProceed ? (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleConfirm()}
-                >
+                <button type="button" disabled={submitting} onClick={() => void handleConfirm()}>
                   Xác nhận đăng ký
                 </button>
               ) : (
-                <p>
-                  {(quote.blockingCode &&
-                    BLOCKING_LABELS[quote.blockingCode]) ||
-                    "Hiện chưa thể đăng ký gói này."}
-                </p>
+                <p>{(quote.blockingCode && BLOCKING_LABELS[quote.blockingCode]) || "Hiện chưa thể đăng ký gói này."}</p>
               )}
             </section>
           )}
@@ -577,12 +484,9 @@ export function ServiceRegistrationPage() {
             <section aria-labelledby="registration-result">
               <h3 id="registration-result">Kết quả đăng ký</h3>
               <p>Mã giao dịch: {result.transactionCode}</p>
-              {result.transactionStatus !== "CANCELLED" && (
-                <p>Số tiền: {formatVnd(result.amountDue)}</p>
-              )}
+              {result.transactionStatus !== "CANCELLED" && <p>Số tiền: {formatVnd(result.amountDue)}</p>}
               <p>
-                Thời gian: {formatDay(result.startDate)} –{" "}
-                {formatDay(result.endDate)}
+                Thời gian: {formatDay(result.startDate)} – {formatDay(result.endDate)}
               </p>
               <p>{resultMessage(result, resultMethod)}</p>
               {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
@@ -593,27 +497,13 @@ export function ServiceRegistrationPage() {
         {/* Hướng dẫn thanh toán mở thành cửa sổ nổi; chỉ để đọc nên bấm nền tối cũng đóng. */}
         {guideTransactionId && (guide || guideError) && (
           <div className="modal-backdrop" onClick={closeGuide}>
-            <div
-              className="modal-card"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="payment-guide"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <PaymentGuide
-                guide={guide}
-                error={guideError}
-                onClose={closeGuide}
-                transactionId={guideTransactionId}
-              />
+            <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="payment-guide" onClick={(event) => event.stopPropagation()}>
+              <PaymentGuide guide={guide} error={guideError} onClose={closeGuide} transactionId={guideTransactionId} />
             </div>
           </div>
         )}
 
-        <section
-          className="jk-glass-panel"
-          aria-labelledby="registration-history"
-        >
+        <section className="jk-glass-panel" aria-labelledby="registration-history">
           <h3 id="registration-history" className="sr-only">
             Yêu cầu mua gói của tôi
           </h3>
@@ -629,40 +519,17 @@ export function ServiceRegistrationPage() {
             items={history ?? []}
             label="Yêu cầu mua gói"
             loading={history === null && !historyError}
-            emptyText={
-              history?.length === 0
-                ? "Bạn chưa có yêu cầu mua gói nào."
-                : undefined
-            }
+            emptyText={history?.length === 0 ? "Bạn chưa có yêu cầu mua gói nào." : undefined}
             columnWidths={["20%", "17%", "18%", "18%", "12%", "15%"]}
-            headers={[
-              "Gói tập",
-              "Trạng thái",
-              "Số tiền",
-              "Thời gian",
-              "Kênh",
-              "Thao tác",
-            ]}
-            row={(sale) => (
-              <SaleCard
-                key={sale.id}
-                sale={sale}
-                onShowGuide={() => void loadGuide(sale.transactionId)}
-                onOpenCancel={() => openCancel(sale)}
-              />
-            )}
+            headers={["Gói tập", "Trạng thái", "Số tiền", "Thời gian", "Kênh", "Thao tác"]}
+            row={(sale) => <SaleCard key={sale.id} sale={sale} onShowGuide={() => void loadGuide(sale.transactionId)} onOpenCancel={() => openCancel(sale)} />}
           />
         </section>
       </div>
       {/* Hủy yêu cầu mở thành cửa sổ nổi. Không đóng khi bấm nền tối để khỏi mất lý do đang gõ. */}
       {cancelTarget && (
         <div className="modal-backdrop">
-          <div
-            className="modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cancel-title"
-          >
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
             <CancelDialog
               sale={cancelTarget}
               reason={cancelReason}
@@ -689,12 +556,9 @@ function activationText(method: PaymentChoice) {
 
 // Dòng trạng thái của "Kết quả đăng ký" theo trạng thái giao dịch (US-18-TC05, TC06, TC11).
 function resultMessage(result: RegistrationResult, method: PaymentChoice) {
-  if (result.transactionStatus === "CANCELLED")
-    return "Yêu cầu đã hủy, không cần thanh toán.";
+  if (result.transactionStatus === "CANCELLED") return "Yêu cầu đã hủy, không cần thanh toán.";
   if (result.transactionStatus === "SETTLED") {
-    return result.amountDue === "0"
-      ? "Đăng ký hoàn tất: gói miễn phí đã có hiệu lực, không cần thanh toán."
-      : "Đã thu đủ tiền, gói đã được ghi nhận.";
+    return result.amountDue === "0" ? "Đăng ký hoàn tất: gói miễn phí đã có hiệu lực, không cần thanh toán." : "Đã thu đủ tiền, gói đã được ghi nhận.";
   }
   return `${method === "VNPAY" ? "Chờ thanh toán qua VNPAY." : "Chờ nhân viên xác nhận thu."} ${activationText(method)}`;
 }
@@ -726,10 +590,7 @@ function PaymentGuide({
           <p>Số tiền cần trả: {formatVnd(guide.amountDue)}</p>
           <p>{guide.cashInstruction}</p>
           {(guide.transferOptions ?? []).map((option) => (
-            <article
-              key={option.receivingAccountCode}
-              aria-label={option.bankName}
-            >
+            <article key={option.receivingAccountCode} aria-label={option.bankName}>
               <h4>{option.bankName}</h4>
               <p>Số tài khoản: {option.accountNumber}</p>
               <p>Chủ tài khoản: {option.accountName}</p>
@@ -738,18 +599,10 @@ function PaymentGuide({
           ))}
           {/* Khách chọn tiền mặt thì không nhắc chuyển khoản. */}
           {guide.preferredPaymentMethod !== "CASH" && (
-            <p className="hint">
-              Sau khi chuyển khoản ngân hàng, nhân viên sẽ đối chiếu và xác nhận
-              thu; trang này không tự xác nhận đã nhận tiền.
-            </p>
+            <p className="hint">Sau khi chuyển khoản ngân hàng, nhân viên sẽ đối chiếu và xác nhận thu; trang này không tự xác nhận đã nhận tiền.</p>
           )}
           {/* US-68-TC05: chỉ hiện nút VNPAY khi backend báo đã cấu hình (vnpayAvailable); thiếu cấu hình thì ẩn. */}
-          {showVnpayButton(guide) && (
-            <VnpayPayButton
-              transactionId={transactionId}
-              transactionVersion={guide.transactionVersion ?? 0}
-            />
-          )}
+          {showVnpayButton(guide) && <VnpayPayButton transactionId={transactionId} transactionVersion={guide.transactionVersion ?? 0} />}
         </>
       )}
     </section>
@@ -757,40 +610,18 @@ function PaymentGuide({
 }
 
 // Một lần mua trong lịch sử. Nút "Hủy yêu cầu" chỉ khi server báo canCancel (US-18-TC11).
-function SaleCard({
-  sale,
-  onShowGuide,
-  onOpenCancel,
-}: {
-  sale: MySale;
-  onShowGuide: () => void;
-  onOpenCancel: () => void;
-}) {
+function SaleCard({ sale, onShowGuide, onOpenCancel }: { sale: MySale; onShowGuide: () => void; onOpenCancel: () => void }) {
   return (
     <tr aria-label={sale.planName}>
       <td>
         <strong>{sale.planName}</strong>
       </td>
       <td>
-        <StatusChip
-          tone={
-            sale.status === "SETTLED"
-              ? "good"
-              : sale.status === "CANCELLED"
-                ? "bad"
-                : "warn"
-          }
-        >
+        <StatusChip tone={sale.status === "SETTLED" ? "good" : sale.status === "CANCELLED" ? "bad" : "warn"}>
           {sale.status ? STATUS_LABELS[sale.status] : "Chưa rõ trạng thái"}
         </StatusChip>
       </td>
-      <td>
-        {sale.amountDue !== undefined ? (
-          <>Số tiền: {formatVnd(sale.amountDue)}</>
-        ) : (
-          "—"
-        )}
-      </td>
+      <td>{sale.amountDue !== undefined ? <>Số tiền: {formatVnd(sale.amountDue)}</> : "—"}</td>
       <td>
         {formatDay(sale.startDate)} – {formatDay(sale.endDate)}
       </td>
@@ -798,22 +629,12 @@ function SaleCard({
       <td className="sale-actions">
         <div className="gm-row-actions">
           {sale.status === "PENDING" && (
-            <button
-              type="button"
-              className="gm-row-link"
-              aria-label="Xem hướng dẫn thanh toán"
-              onClick={onShowGuide}
-            >
+            <button type="button" className="gm-row-link" aria-label="Xem hướng dẫn thanh toán" onClick={onShowGuide}>
               Hướng dẫn <Icon name="next" />
             </button>
           )}
           {sale.canCancel && (
-            <button
-              type="button"
-              className="gm-row-link"
-              aria-label="Hủy yêu cầu"
-              onClick={onOpenCancel}
-            >
+            <button type="button" className="gm-row-link" aria-label="Hủy yêu cầu" onClick={onOpenCancel}>
               Hủy <Icon name="next" />
             </button>
           )}
@@ -839,12 +660,7 @@ function CancelDialog(props: CancelDialogProps) {
     <>
       <div className="modal-head">
         <h3 id="cancel-title">Hủy yêu cầu</h3>
-        <button
-          type="button"
-          className="close-x"
-          disabled={props.cancelling}
-          onClick={props.onClose}
-        >
+        <button type="button" className="close-x" disabled={props.cancelling} onClick={props.onClose}>
           <Icon name="close" label="Đóng" />
         </button>
       </div>
@@ -852,27 +668,14 @@ function CancelDialog(props: CancelDialogProps) {
       {props.error && <p role="alert">{props.error}</p>}
       <label>
         Lý do hủy
-        <textarea
-          value={props.reason}
-          maxLength={500}
-          onChange={(event) => props.onReasonChange(event.target.value)}
-        />
+        <textarea value={props.reason} maxLength={500} onChange={(event) => props.onReasonChange(event.target.value)} />
       </label>
       <p className="hint">Lý do dài 10–500 ký tự.</p>
       <div className="user-actions">
-        <button
-          type="button"
-          disabled={props.cancelling || !isValidCancelReason(props.reason)}
-          onClick={props.onConfirm}
-        >
+        <button type="button" disabled={props.cancelling || !isValidCancelReason(props.reason)} onClick={props.onConfirm}>
           Xác nhận hủy
         </button>
-        <button
-          type="button"
-          className="secondary"
-          disabled={props.cancelling}
-          onClick={props.onClose}
-        >
+        <button type="button" className="secondary" disabled={props.cancelling} onClick={props.onClose}>
           Đóng
         </button>
       </div>

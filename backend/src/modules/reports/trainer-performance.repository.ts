@@ -20,16 +20,7 @@ export interface PerformanceSources {
   linkedBookings: PerformanceSource[];
   members: PerformanceSource[];
 }
-const timeProjection = {
-  _id: 1,
-  trainer_id: 1,
-  start_at: 1,
-  end_at: 1,
-  status: 1,
-  created_at: 1,
-  updated_at: 1,
-  created_by: 1,
-};
+const timeProjection = { _id: 1, trainer_id: 1, start_at: 1, end_at: 1, status: 1, created_at: 1, updated_at: 1, created_by: 1 };
 @Injectable()
 export class TrainerPerformanceRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}
@@ -43,21 +34,9 @@ export class TrainerPerformanceRepository {
     }
   }
   // Đọc toàn bộ dữ liệu nguồn trong kỳ, lọc theo một PT nếu có.
-  async sources(
-    session: ClientSession,
-    range: ReturnType<typeof reportRange>,
-    trainerId?: string,
-  ): Promise<PerformanceSources> {
+  async sources(session: ClientSession, range: ReturnType<typeof reportRange>, trainerId?: string): Promise<PerformanceSources> {
     const read = (name: string, projection: Document, filter: Document = {}) =>
-      this.connection
-        .db!.collection<PerformanceSource>(name)
-        .find(filter, {
-          projection,
-          session,
-          readPreference: "primary",
-          timeoutMS: 5000,
-        })
-        .toArray();
+      this.connection.db!.collection<PerformanceSource>(name).find(filter, { projection, session, readPreference: "primary", timeoutMS: 5000 }).toArray();
     const trainer = trainerId ? { trainer_id: new ObjectId(trainerId) } : {};
     const start = new Date(range.start),
       end = new Date(range.effectiveTo);
@@ -70,46 +49,18 @@ export class TrainerPerformanceRepository {
         { $expr: { $lte: ["$end_at", "$start_at"] } },
       ],
     };
-    const trainers = await read(
-      "trainers",
-      { _id: 1, account_id: 1, status: 1 },
-      trainerId ? { _id: new ObjectId(trainerId) } : {},
-    );
-    const accounts = await read(
-      "accounts",
-      { _id: 1, full_name: 1 },
-      { _id: { $in: trainers.map((t) => t.account_id) } },
-    );
-    const shifts = await read("work_shifts", timeProjection, {
-      ...trainer,
-      status: { $in: ["CONFIRMED", "COMPLETED"] },
-      ...overlap,
-    });
+    const trainers = await read("trainers", { _id: 1, account_id: 1, status: 1 }, trainerId ? { _id: new ObjectId(trainerId) } : {});
+    const accounts = await read("accounts", { _id: 1, full_name: 1 }, { _id: { $in: trainers.map((t) => t.account_id) } });
+    const shifts = await read("work_shifts", timeProjection, { ...trainer, status: { $in: ["CONFIRMED", "COMPLETED"] }, ...overlap });
     const bookings = await read(
       "pt_bookings",
-      {
-        ...timeProjection,
-        shift_id: 1,
-        member_id: 1,
-        completed_at: 1,
-        completed_by: 1,
-      },
+      { ...timeProjection, shift_id: 1, member_id: 1, completed_at: 1, completed_by: 1 },
       { ...trainer, status: "COMPLETED", ...overlap },
     );
     // A CLOSED attendance can intersect W even when its planned shift does not (overtime).
     const attendance = await read(
       "trainer_attendance",
-      {
-        _id: 1,
-        shift_id: 1,
-        trainer_id: 1,
-        check_in_at: 1,
-        check_out_at: 1,
-        recorded_by: 1,
-        checked_out_by: 1,
-        created_at: 1,
-        updated_at: 1,
-      },
+      { _id: 1, shift_id: 1, trainer_id: 1, check_in_at: 1, check_out_at: 1, recorded_by: 1, checked_out_by: 1, created_at: 1, updated_at: 1 },
       {
         $or: [
           { shift_id: { $in: shifts.map((s) => s._id) } },
@@ -119,21 +70,8 @@ export class TrainerPerformanceRepository {
               { check_in_at: { $lt: end }, check_out_at: { $gt: start } },
               { check_in_at: { $lt: end }, check_out_at: null },
               { check_in_at: { $not: { $type: "date" } } },
-              {
-                check_out_at: {
-                  $exists: true,
-                  $ne: null,
-                  $not: { $type: "date" },
-                },
-              },
-              {
-                $expr: {
-                  $and: [
-                    { $ne: ["$check_out_at", null] },
-                    { $lte: ["$check_out_at", "$check_in_at"] },
-                  ],
-                },
-              },
+              { check_out_at: { $exists: true, $ne: null, $not: { $type: "date" } } },
+              { $expr: { $and: [{ $ne: ["$check_out_at", null] }, { $lte: ["$check_out_at", "$check_in_at"] }] } },
             ],
           },
         ],
@@ -141,62 +79,18 @@ export class TrainerPerformanceRepository {
     );
     const reviews = await read(
       "trainer_reviews",
-      {
-        _id: 1,
-        trainer_id: 1,
-        booking_id: 1,
-        member_id: 1,
-        rating: 1,
-        created_at: 1,
-        created_by: 1,
-      },
-      {
-        ...trainer,
-        $or: [
-          { created_at: { $gte: start, $lt: end } },
-          { created_at: { $not: { $type: "date" } } },
-        ],
-      },
+      { _id: 1, trainer_id: 1, booking_id: 1, member_id: 1, rating: 1, created_at: 1, created_by: 1 },
+      { ...trainer, $or: [{ created_at: { $gte: start, $lt: end } }, { created_at: { $not: { $type: "date" } } }] },
     );
     const linkedShifts = await read("work_shifts", timeProjection, {
-      _id: {
-        $in: [...bookings, ...attendance]
-          .map((b) => b.shift_id)
-          .filter((v) => v instanceof ObjectId),
-      },
+      _id: { $in: [...bookings, ...attendance].map((b) => b.shift_id).filter((v) => v instanceof ObjectId) },
     });
     const linkedBookings = await read(
       "pt_bookings",
       { ...timeProjection, member_id: 1 },
-      {
-        _id: {
-          $in: reviews
-            .map((r) => r.booking_id)
-            .filter((v) => v instanceof ObjectId),
-        },
-      },
+      { _id: { $in: reviews.map((r) => r.booking_id).filter((v) => v instanceof ObjectId) } },
     );
-    const members = await read(
-      "members",
-      { _id: 1 },
-      {
-        _id: {
-          $in: [...bookings, ...reviews]
-            .map((b) => b.member_id)
-            .filter((v) => v instanceof ObjectId),
-        },
-      },
-    );
-    return {
-      trainers,
-      accounts,
-      shifts,
-      attendance,
-      bookings,
-      reviews,
-      linkedShifts,
-      linkedBookings,
-      members,
-    };
+    const members = await read("members", { _id: 1 }, { _id: { $in: [...bookings, ...reviews].map((b) => b.member_id).filter((v) => v instanceof ObjectId) } });
+    return { trainers, accounts, shifts, attendance, bookings, reviews, linkedShifts, linkedBookings, members };
   }
 }

@@ -5,19 +5,13 @@ import { ArrayNotEmpty, IsArray, IsIn, IsInt, IsMongoId, IsOptional, IsString, M
 import { MeListQueryDto } from '../memberships/me-memberships.dto';
 import { ROLE_CODES, RoleCode } from '../users/schemas/role.schema';
 
-const trim = ({ value }: { value: unknown }) =>
-  typeof value === "string" && !/[\u0000-\u001f\u007f-\u009f]/u.test(value)
-    ? value.trim()
-    : value;
+const trim = ({ value }: { value: unknown }) => (typeof value === "string" && !/[\u0000-\u001f\u007f-\u009f]/u.test(value) ? value.trim() : value);
 export class PreviewBroadcastDto {
   @ApiProperty({ enum: ["ALL_ACTIVE", "ROLES"] })
   @IsIn(["ALL_ACTIVE", "ROLES"])
   audience!: "ALL_ACTIVE" | "ROLES";
   @ApiPropertyOptional({ enum: ROLE_CODES, isArray: true })
-  @ValidateIf(
-    (input: PreviewBroadcastDto) =>
-      input.audience === "ROLES" || input.roles !== undefined,
-  )
+  @ValidateIf((input: PreviewBroadcastDto) => input.audience === "ROLES" || input.roles !== undefined)
   @IsArray()
   @ArrayNotEmpty()
   @IsIn(ROLE_CODES, { each: true })

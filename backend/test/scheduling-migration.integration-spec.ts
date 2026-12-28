@@ -31,10 +31,7 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
   const savedEnv = { ...process.env };
 
   beforeAll(async () => {
-    mongo = await MongoMemoryReplSet.create({
-      binary: { version: "8.0.17" },
-      replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName },
-    });
+    mongo = await MongoMemoryReplSet.create({ binary: { version: "8.0.17" }, replSet: { count: 1, storageEngine: "wiredTiger", dbName: databaseName } });
     Object.assign(process.env, {
       NODE_ENV: "test",
       PORT: "3000",
@@ -53,23 +50,16 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
     // Khởi động app trước như test account-security: app tạo collection/index của các module đã có, rồi mới chạy lệnh CLI.
     // (Lệnh ensure-indexes hiện treo trên DB hoàn toàn trống – lỗi có sẵn ngoài phạm vi US-28, đã báo sinh viên.)
     const { AppModule } = await import("../src/app.module");
-    app = await NestFactory.create(AppModule, {
-      logger: false,
-      abortOnError: false,
-      bodyParser: false,
-    });
+    app = await NestFactory.create(AppModule, { logger: false, abortOnError: false, bodyParser: false });
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await Promise.all(
-      Object.values(connection.models).map((model) => model.init()),
-    );
+    await Promise.all(Object.values(connection.models).map((model) => model.init()));
   }, 600000);
 
   beforeEach(async () => {
     // Chỉ xóa dữ liệu, giữ index; xóa hẳn guard và index pt_bookings để mỗi test kiểm migration từ đầu.
     for (const collection of await db().collections()) {
-      if (collection.collectionName !== "roles")
-        await collection.deleteMany({});
+      if (collection.collectionName !== "roles") await collection.deleteMany({});
     }
     await db()
       .collection("schedule_guards")
@@ -90,10 +80,7 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
   const db = () => connection.db!;
   const bookings = () => db().collection("pt_bookings");
   // Đọc với promoteLongs: false để Int64 giữ nguyên kiểu Long (mặc định driver đổi Int64 nhỏ thành number), giống financial-integrity.
-  const guard = () =>
-    db()
-      .collection<{ _id: string; revision: Long }>("schedule_guards")
-      .findOne({ _id: "global" }, { promoteLongs: false });
+  const guard = () => db().collection<{ _id: string; revision: Long }>("schedule_guards").findOne({ _id: "global" }, { promoteLongs: false });
 
   // Chạy lệnh thật; trả { ok, output } thay vì ném lỗi để test kiểm cả trường hợp thất bại.
   // Phải chạy BẤT ĐỒNG BỘ (execFile): Jest đang giữ tiến trình mongod của MongoMemoryReplSet; nếu dùng execFileSync,
@@ -103,15 +90,8 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
       execFile(
         process.execPath,
         ["scripts/admin.cjs", "ensure-indexes"],
-        {
-          cwd: path.resolve(__dirname, ".."),
-          env: process.env,
-          encoding: "utf8",
-          timeout: 60000,
-          windowsHide: true,
-        },
-        (error, stdout, stderr) =>
-          resolve({ ok: !error, output: `${stdout}${stderr}` }),
+        { cwd: path.resolve(__dirname, ".."), env: process.env, encoding: "utf8", timeout: 60000, windowsHide: true },
+        (error, stdout, stderr) => resolve({ ok: !error, output: `${stdout}${stderr}` }),
       );
     });
   }
@@ -145,25 +125,12 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
     // US-14 đã khởi tạo version; suite này chỉ kiểm migration lịch của US-28.
     await db()
       .collection("memberships")
-      .insertOne({
-        _id: membershipId,
-        id: membershipId,
-        service_sale_id: saleId,
-        status: "ACTIVE",
-        sessions_used: used,
-        version: 0,
-      });
+      .insertOne({ _id: membershipId, id: membershipId, service_sale_id: saleId, status: "ACTIVE", sessions_used: used, version: 0 });
     return { memberId, membershipId };
   }
 
   // Booking cũ trước US-28: KHÔNG có version (trừ khi truyền), có thể chưa có member_id.
-  async function insertBooking(
-    membershipId: ObjectId,
-    trainerId: ObjectId,
-    from: string,
-    to: string,
-    options: { status?: string; version?: number } = {},
-  ) {
+  async function insertBooking(membershipId: ObjectId, trainerId: ObjectId, from: string, to: string, options: { status?: string; version?: number } = {}) {
     const id = new ObjectId();
     const doc: Record<string, unknown> = {
       _id: id,
@@ -184,11 +151,7 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
 
   const snapshot = async () => ({
     bookings: await bookings().find({}).sort({ _id: 1 }).toArray(),
-    memberships: await db()
-      .collection("memberships")
-      .find({})
-      .sort({ _id: 1 })
-      .toArray(),
+    memberships: await db().collection("memberships").find({}).sort({ _id: 1 }).toArray(),
   });
 
   describe("US-28-G01: guard global và index trước khi mở writer", () => {
@@ -205,10 +168,7 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
       expect((await ensureIndexes()).ok).toBe(true);
       await db()
         .collection<{ _id: string; revision: Long }>("schedule_guards")
-        .updateOne(
-          { _id: "global" },
-          { $inc: { revision: Long.fromNumber(7) } },
-        );
+        .updateOne({ _id: "global" }, { $inc: { revision: Long.fromNumber(7) } });
       expect((await ensureIndexes()).ok).toBe(true);
       expect((await guard())?.revision.toString()).toBe("7");
       expect(await db().collection("schedule_guards").countDocuments()).toBe(1);
@@ -227,39 +187,19 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
           { request_key: 1 },
         ]),
       );
-      expect(
-        indexes.find(
-          (index) =>
-            JSON.stringify(index.key) === JSON.stringify({ request_key: 1 }),
-        )?.unique,
-      ).toBe(true);
+      expect(indexes.find((index) => JSON.stringify(index.key) === JSON.stringify({ request_key: 1 }))?.unique).toBe(true);
     });
 
     it("US-28-G01: booking cũ thiếu version được đặt version = 0; booking đã có version giữ nguyên", async () => {
       const { membershipId } = await insertPtMembership(10, 0);
       const trainerId = new ObjectId();
-      const legacy = await insertBooking(
-        membershipId,
-        trainerId,
-        "08:00",
-        "09:00",
-      );
-      const versioned = await insertBooking(
-        membershipId,
-        trainerId,
-        "10:00",
-        "11:00",
-        { version: 3 },
-      );
+      const legacy = await insertBooking(membershipId, trainerId, "08:00", "09:00");
+      const versioned = await insertBooking(membershipId, trainerId, "10:00", "11:00", { version: 3 });
 
       expect((await ensureIndexes()).ok).toBe(true);
 
-      expect(Number((await bookings().findOne({ _id: legacy }))?.version)).toBe(
-        0,
-      );
-      expect(
-        Number((await bookings().findOne({ _id: versioned }))?.version),
-      ).toBe(3);
+      expect(Number((await bookings().findOne({ _id: legacy }))?.version)).toBe(0);
+      expect(Number((await bookings().findOne({ _id: versioned }))?.version)).toBe(3);
     });
   });
 
@@ -282,9 +222,7 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
     it("US-28-G01: BOOKED giao COMPLETED cùng PT cũng là vi phạm", async () => {
       const { membershipId } = await insertPtMembership(10, 1);
       const trainerId = new ObjectId();
-      await insertBooking(membershipId, trainerId, "08:00", "09:00", {
-        status: "COMPLETED",
-      });
+      await insertBooking(membershipId, trainerId, "08:00", "09:00", { status: "COMPLETED" });
       await insertBooking(membershipId, trainerId, "08:59", "09:59");
 
       const result = await ensureIndexes();
@@ -298,9 +236,7 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
       const trainerB = new ObjectId();
       await insertBooking(membershipId, trainerA, "08:00", "09:00");
       await insertBooking(membershipId, trainerA, "09:00", "10:00");
-      await insertBooking(membershipId, trainerA, "08:00", "09:00", {
-        status: "CANCELLED",
-      });
+      await insertBooking(membershipId, trainerA, "08:00", "09:00", { status: "CANCELLED" });
       // Buổi của PT B thuộc Member KHÁC: từ bước 2, cùng một Member trùng giờ trên hai PT là vi phạm (US-28-F04).
       const other = await insertPtMembership(10, 0);
       await insertBooking(other.membershipId, trainerB, "08:00", "09:00");
@@ -327,9 +263,7 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
     it("US-28-G01: used + BOOKED đúng bằng quota (9 + 1 = 10) → hợp lệ; booking CANCELLED không tính vào quota", async () => {
       const { membershipId } = await insertPtMembership(10, 9);
       await insertBooking(membershipId, new ObjectId(), "08:00", "09:00");
-      await insertBooking(membershipId, new ObjectId(), "10:00", "11:00", {
-        status: "CANCELLED",
-      });
+      await insertBooking(membershipId, new ObjectId(), "10:00", "11:00", { status: "CANCELLED" });
 
       expect((await ensureIndexes()).ok).toBe(true);
     });
@@ -338,19 +272,11 @@ describe("US-28 bước 1: migration lịch qua ensure-indexes", () => {
       const { membershipId } = await insertPtMembership(10, 0);
       const trainerId = new ObjectId();
       await insertBooking(membershipId, trainerId, "08:00", "09:00");
-      const second = await insertBooking(
-        membershipId,
-        trainerId,
-        "08:30",
-        "09:30",
-      );
+      const second = await insertBooking(membershipId, trainerId, "08:30", "09:30");
       expect((await ensureIndexes()).ok).toBe(false);
 
       // Người vận hành đối chiếu và hủy buổi sai (sửa tay, ngoài hệ thống).
-      await bookings().updateOne(
-        { _id: second },
-        { $set: { status: "CANCELLED" } },
-      );
+      await bookings().updateOne({ _id: second }, { $set: { status: "CANCELLED" } });
 
       expect((await ensureIndexes()).ok).toBe(true);
       expect((await guard())?.revision.toString()).toBe("0");
