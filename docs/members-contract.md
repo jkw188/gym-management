@@ -14,12 +14,12 @@ Không đồng bộ tự động thông tin liên hệ giữa account và member
 
 ## API
 
-| API | Input / output |
-| --- | --- |
-| `POST /api/members` | Key UUID v4; `{fullName,phone,birthDate?,address?}` → 201 MemberDto |
-| `GET /api/members/link-candidates?phone=...` | Chỉ số đầy đủ; tối đa một MEMBER ACTIVE → `{items:[{id,fullName,phone,canLink}]}` |
-| `POST /api/members/:id/link` | Key UUID v4; `{accountId,version,verificationMethod,verificationNote}` → 200 `{member:MemberDto,linked:true}` |
-| `GET /api/operations/:operation/:key` | EN-02: chỉ actor sở hữu và còn quyền operation đọc kết quả gốc |
+| API                                          | Input / output                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `POST /api/members`                          | Key UUID v4; `{fullName,phone,birthDate?,address?}` → 201 MemberDto                                           |
+| `GET /api/members/link-candidates?phone=...` | Chỉ số đầy đủ; tối đa một MEMBER ACTIVE → `{items:[{id,fullName,phone,canLink}]}`                             |
+| `POST /api/members/:id/link`                 | Key UUID v4; `{accountId,version,verificationMethod,verificationNote}` → 200 `{member:MemberDto,linked:true}` |
+| `GET /api/operations/:operation/:key`        | EN-02: chỉ actor sở hữu và còn quyền operation đọc kết quả gốc                                                |
 
 MemberDto: `id,memberCode,fullName,phone,birthDate?,address?,accountId?,version,createdAt,updatedAt`. Ngày giờ là ISO UTC. GET chi tiết dùng chung mapper, bổ sung tổng hợp quyền lợi theo hợp đồng US-11 bên dưới.
 
@@ -43,10 +43,10 @@ MongoDB phải hỗ trợ transaction (replica set). Chạy `npm run ensure-inde
 
 Nguồn: `Requirement_US-10.docx` phiên bản 1.0, 27/10/2026; US-10-F01–F05, AC01–AC04, TC01–TC14. Sơ đồ: [members-update-sequence.mmd](members-update-sequence.mmd), [members-class.mmd](members-class.mmd). Phần này không thay chính sách tạo/link US-09 hoặc tài khoản US-04/06.
 
-| API | Input / output |
-| --- | --- |
-| `GET /api/members/:id` | STAFF/ADMIN → `{member:MemberDto,entitlementSummary:{GYM:[state],PT:[state]},asOf:ISO UTC,businessDate:YYYY-MM-DD}` |
-| `PATCH /api/members/:id` | STAFF/ADMIN; `{version,fullName?,phone?,birthDate?,address?}` → `{member:MemberDto,changed:boolean}` |
+| API                      | Input / output                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/members/:id`   | STAFF/ADMIN → `{member:MemberDto,entitlementSummary:{GYM:[state],PT:[state]},asOf:ISO UTC,businessDate:YYYY-MM-DD}` |
+| `PATCH /api/members/:id` | STAFF/ADMIN; `{version,fullName?,phone?,birthDate?,address?}` → `{member:MemberDto,changed:boolean}`                |
 
 **Hợp đồng US-11:** `MembersQueryService` phụ trách GET hồ sơ/version và tổng hợp quyền lợi. `entitlementSummary` thay giá trị placeholder `null` trước đây bằng các mảng trạng thái theo loại; mapper và version hồ sơ US-09/10 giữ nguyên. Không dùng summary để ghi gói hoặc xác nhận thu tiền.
 
@@ -68,12 +68,12 @@ Nguồn: `Requirement_US-11.docx` v1.0 ngày 27/10/2026 được cung cấp tron
 
 Tất cả API sau chỉ STAFF/ADMIN có JWT/phiên hợp lệ. Member/PT không có quyền đọc nội bộ. OpenAPI tại `/api/docs` dùng DTO request/response cụ thể. Không thêm endpoint tự phục vụ nhận memberId.
 
-| Endpoint | Query / response |
-| --- | --- |
-| `GET /api/members` | `q?,kind?,membershipState?,page?,limit?`; items: `id,memberCode,fullName,phone,accountLinked,entitlementSummary` |
-| `GET /api/members/:id` | Không nhận query; `{member:MemberDto,entitlementSummary,asOf,businessDate}` |
-| `GET /api/members/:id/memberships` | `page?,limit?`; item: `membershipId,saleId,kind,planName,startDate,endDate,storedStatus,timeState,sessionsQuota,sessionsUsed,transactionStatus` |
-| `GET /api/members/:id/transactions` | `page?,limit?`; item: `id,code,kind,status,amountDue,createdAt,paymentId?,invoiceId?` |
+| Endpoint                            | Query / response                                                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/members`                  | `q?,kind?,membershipState?,page?,limit?`; items: `id,memberCode,fullName,phone,accountLinked,entitlementSummary`                                |
+| `GET /api/members/:id`              | Không nhận query; `{member:MemberDto,entitlementSummary,asOf,businessDate}`                                                                     |
+| `GET /api/members/:id/memberships`  | `page?,limit?`; item: `membershipId,saleId,kind,planName,startDate,endDate,storedStatus,timeState,sessionsQuota,sessionsUsed,transactionStatus` |
+| `GET /api/members/:id/transactions` | `page?,limit?`; item: `id,code,kind,status,amountDue,createdAt,paymentId?,invoiceId?`                                                           |
 
 Mỗi list/history trả `{items,page,limit,total,totalPages,asOf,businessDate}`. `asOf` giữ kiểu ISO UTC để tương thích US-10; `businessDate` là ngày Việt Nam YYYY-MM-DD tại chính thời điểm đó. Không nhận thời gian tính trạng thái từ client. Page mặc định 1, limit 20, tối đa 100; empty `totalPages=0`; vượt trang trả `items=[]` nhưng giữ total. Kiểm cả overflow offset. Query ngoài allowlist, enum/ID/type sai trả 400; member ID đúng không có trả 404 `MEMBER_NOT_FOUND`. Envelope EN01-D03 giữ nguyên; hạ tầng 503 không lộ lỗi MongoDB hoặc bí mật.
 

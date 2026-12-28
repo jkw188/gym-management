@@ -18,14 +18,14 @@ US-14 cung cấp API bán/hủy, hoàn tất gói miễn phí và activation por
 
 Mọi endpoint dưới `/api/service-sales` yêu cầu JWT STAFF/ADMIN; FixedPermission dùng catalog EN-02. Input lạ bị validation chung từ chối. Tiền luôn là chuỗi VND, ngày là YYYY-MM-DD Việt Nam. Lỗi theo `{error:{code,message,details?},requestId}`.
 
-| Endpoint | Input / đầu ra |
-| --- | --- |
-| GET `/plans` | `{items:[{id,name,kind,planVersion,durationDays,sessions,price,benefits}]}`; chỉ ACTIVE, không cung cấp API sửa catalog |
-| POST `/preview` | `{memberId,planId,planVersion,startDate}` → 200 `{planVersion,amountDue,kind,requestedStartDate,expectedEndDate,canProceed,blockingCode?}`; không ghi/giữ điều khoản |
-| POST `/` | Cùng input preview; `Idempotency-Key` UUID v4, SALE_REGISTER → 201 chi tiết sale |
-| GET `/:id` | Chi tiết snapshot, transactionStatus/transactionVersion, các ID đã có; đọc nhất quán trong một snapshot MongoDB |
-| GET `/?memberId=...&page=1` | Danh sách sale PENDING của member: `{items:[{saleId,transactionCode,kind}],page,total}`; 20 bản ghi/trang |
-| POST `/:id/cancel` | `{version,reason}`; lý do trim 10–500 ký tự; SALE_CANCEL → 200 `{saleId,transactionId,status:'CANCELLED'}` |
+| Endpoint                    | Input / đầu ra                                                                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET `/plans`                | `{items:[{id,name,kind,planVersion,durationDays,sessions,price,benefits}]}`; chỉ ACTIVE, không cung cấp API sửa catalog                                              |
+| POST `/preview`             | `{memberId,planId,planVersion,startDate}` → 200 `{planVersion,amountDue,kind,requestedStartDate,expectedEndDate,canProceed,blockingCode?}`; không ghi/giữ điều khoản |
+| POST `/`                    | Cùng input preview; `Idempotency-Key` UUID v4, SALE_REGISTER → 201 chi tiết sale                                                                                     |
+| GET `/:id`                  | Chi tiết snapshot, transactionStatus/transactionVersion, các ID đã có; đọc nhất quán trong một snapshot MongoDB                                                      |
+| GET `/?memberId=...&page=1` | Danh sách sale PENDING của member: `{items:[{saleId,transactionCode,kind}],page,total}`; 20 bản ghi/trang                                                            |
+| POST `/:id/cancel`          | `{version,reason}`; lý do trim 10–500 ký tự; SALE_CANCEL → 200 `{saleId,transactionId,status:'CANCELLED'}`                                                           |
 
 Chi tiết gồm saleId/memberId/planId/transactionId/transactionCode, transactionStatus/transactionVersion, amountDue/kind/operation, planName/benefits/sessions/listPrice/creditAmount/policySnapshot, requestedStartDate/startDate/endDate, durationDays/planVersion (nếu snapshot có), membershipId/invoiceId/invoiceNumber/paymentId (nếu đã có), notificationState và cancelReason (nếu có). Không trả request_key, revision, token hoặc MongoDB error.
 
@@ -50,12 +50,12 @@ US-22 kiểm lại căn cứ bằng PaymentReviewService rồi lưu payment SUCC
 
 ## Schema và migration
 
-| Collection | Bổ sung |
-| --- | --- |
-| plans | PlansModule sở hữu schema/read service dùng chung, chưa có CRUD/policies US-12. Theo US-12-F02: duration 1–3650, GYM quota0, PT quota1–10000; version Int32=0; guard_revision Int64=0. Không nhân bản schema trong SalesModule. Báo cáo cũ ghi duration ≥ 0 cần đồng bộ theo US-12 |
-| transactions | version=0; settled_at/cancelled_at/cancelled_by/cancel_reason; Int64 guard_revision giữ EN-02; code=`TX-`+ObjectId; unique code/request_key; index member_id/status/kind |
-| service_sales | requested_start_date/duration_days_snapshot/kind_snapshot/plan_version_snapshot/created_at; start/end dự kiến ở PENDING, thực tế ở SETTLED; policy_snapshot vẫn là JSON string REGISTER_V1 ≤ 2000; unique transaction_id; index member_id/kind_snapshot |
-| memberships | created_at, version=0, unique service_sale_id; quota/ngày đọc từ sale snapshot |
+| Collection    | Bổ sung                                                                                                                                                                                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| plans         | PlansModule sở hữu schema/read service dùng chung, chưa có CRUD/policies US-12. Theo US-12-F02: duration 1–3650, GYM quota0, PT quota1–10000; version Int32=0; guard_revision Int64=0. Không nhân bản schema trong SalesModule. Báo cáo cũ ghi duration ≥ 0 cần đồng bộ theo US-12 |
+| transactions  | version=0; settled_at/cancelled_at/cancelled_by/cancel_reason; Int64 guard_revision giữ EN-02; code=`TX-`+ObjectId; unique code/request_key; index member_id/status/kind                                                                                                           |
+| service_sales | requested_start_date/duration_days_snapshot/kind_snapshot/plan_version_snapshot/created_at; start/end dự kiến ở PENDING, thực tế ở SETTLED; policy_snapshot vẫn là JSON string REGISTER_V1 ≤ 2000; unique transaction_id; index member_id/kind_snapshot                            |
+| memberships   | created_at, version=0, unique service_sale_id; quota/ngày đọc từ sale snapshot                                                                                                                                                                                                     |
 
 Chạy `cd backend; npm run ensure-indexes` trước khi dùng với DB có sẵn. Lệnh dùng migration Int64 EN-02, tạo index và chỉ backfill version còn thiếu ở plans/transactions/memberships. Không sửa snapshot cũ hoặc suy đoán duration/version/requestedStart của sale lịch sử. Sale cũ thiếu snapshot REGISTER_V1 không thể tự kích hoạt bằng handler mới; cần đối chiếu điều khoản gốc để chuyển dữ liệu có kiểm soát. Không tự chạy migration vào DB người dùng trong lần triển khai source này.
 
@@ -77,10 +77,20 @@ UI lưu yêu cầu chưa rõ kết quả trong sessionStorage theo account và m
 ```javascript
 // Chỉ chạy trên DB phát triển đã chọn rõ; đổi code nếu fixture đã tồn tại.
 const planId = new ObjectId();
-db.plans.insertOne({ _id: planId, id: planId, code: 'US14-GYM-TEST', name: 'Gym thử nghiệm 30 ngày',
-  kind: 'GYM', duration_days: NumberInt(30), session_quota: NumberInt(0),
-  price: NumberDecimal('300000'), benefits: 'Tập Gym 30 ngày', status: 'ACTIVE',
-  version: 0, guard_revision: NumberLong(0) });
+db.plans.insertOne({
+  _id: planId,
+  id: planId,
+  code: "US14-GYM-TEST",
+  name: "Gym thử nghiệm 30 ngày",
+  kind: "GYM",
+  duration_days: NumberInt(30),
+  session_quota: NumberInt(0),
+  price: NumberDecimal("300000"),
+  benefits: "Tập Gym 30 ngày",
+  status: "ACTIVE",
+  version: 0,
+  guard_revision: NumberLong(0),
+});
 // Tạo fixture miễn phí với ObjectId/code mới và price: NumberDecimal('0').
 ```
 

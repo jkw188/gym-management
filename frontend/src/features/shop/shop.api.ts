@@ -1,8 +1,8 @@
 // Tầng giao diện – gọi API (US-35 bước 3): xem danh mục/sản phẩm bán lẻ công khai, chỉ có lệnh GET.
 // Dùng apiGet (không gắn access token) vì route public; Guest và Member nhận cùng dữ liệu (US-35-TC01).
-import { apiGet } from '../../api/client';
+import { apiGet } from "../../api/client";
 
-export type Availability = 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNAVAILABLE';
+export type Availability = "IN_STOCK" | "OUT_OF_STOCK" | "UNAVAILABLE";
 
 // Đúng các field ProductPublicDto backend trả (US-35-F03).
 export interface PublicProduct {
@@ -44,18 +44,24 @@ export const shopApi = {
   listProducts(query: ShopQuery) {
     // US-35-TC12: chỉ gửi tham số có giá trị, vì backend trả 400 cho "q=" hay "availability=" rỗng.
     const params = new URLSearchParams();
-    if (query.q) params.set('q', query.q);
-    if (query.categoryId) params.set('categoryId', query.categoryId);
-    if (query.availability) params.set('availability', query.availability);
-    if (query.page !== undefined && query.page > 1) params.set('page', String(query.page));
-    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    if (query.q) params.set("q", query.q);
+    if (query.categoryId) params.set("categoryId", query.categoryId);
+    if (query.availability) params.set("availability", query.availability);
+    if (query.page !== undefined && query.page > 1)
+      params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
     const text = params.toString();
-    return apiGet<PublicPage<PublicProduct>>(text ? `/products?${text}` : '/products');
+    return apiGet<PublicPage<PublicProduct>>(
+      text ? `/products?${text}` : "/products",
+    );
   },
   // Lấy tối đa 100 danh mục cho ô chọn (limit tối đa của API).
   listCategories(page = 1, signal?: AbortSignal) {
-    const pagination = page === 1 ? '' : `&page=${page}`;
-    return apiGet<PublicPage<PublicCategory>>(`/categories?limit=100${pagination}`, signal);
+    const pagination = page === 1 ? "" : `&page=${page}`;
+    return apiGet<PublicPage<PublicCategory>>(
+      `/categories?limit=100${pagination}`,
+      signal,
+    );
   },
   detail(id: string) {
     return apiGet<PublicProduct>(`/products/${encodeURIComponent(id)}`);

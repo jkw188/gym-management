@@ -8,15 +8,19 @@ export interface BusinessEventSource {
   memberId?: string;
   transactionId?: string;
   createdBy?: string;
-  sourceType?: 'MEMBERSHIP' | 'PT_BOOKING';
+  sourceType?: "MEMBERSHIP" | "PT_BOOKING";
   sourceId?: string;
   dueAt?: Date;
 }
 
-export interface NotificationSource { type: 'MEMBERSHIP' | 'PT_BOOKING'; id: string; dueAt: string }
+export interface NotificationSource {
+  type: "MEMBERSHIP" | "PT_BOOKING";
+  id: string;
+  dueAt: string;
+}
 
 // EN-03-F03: response sale chỉ báo đã lưu hay không có account nhận, không báo người dùng đã xem.
-export type NotificationState = 'STORED' | 'NO_LINKED_ACCOUNT';
+export type NotificationState = "STORED" | "NO_LINKED_ACCOUNT";
 
 export interface PersistedEvent {
   notificationId: string;
@@ -40,7 +44,12 @@ export interface DispatchMessage {
 }
 
 // Kết quả trả về cho callback ack của Socket.IO (EN-03 bước 3).
-export type AckResult = { ok: true } | { ok: false; error: { code: 'VALIDATION_ERROR' | 'NOT_FOUND' | 'UNAUTHORIZED' } };
+export type AckResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error: { code: "VALIDATION_ERROR" | "NOT_FOUND" | "UNAUTHORIZED" };
+    };
 
 // Response của GET /api/notifications/sync.
 export interface SyncResult {
@@ -63,7 +72,7 @@ export interface NotificationItem {
 // ----- Inbox thông báo của chính member (US-47). -----
 
 // US-47: bộ lọc trạng thái đọc của danh sách inbox.
-export type ReadState = 'ALL' | 'UNREAD' | 'READ';
+export type ReadState = "ALL" | "UNREAD" | "READ";
 
 export interface InboxQuery {
   readState: ReadState;

@@ -1,30 +1,69 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseFilters, UseGuards } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { ApiAcceptedResponse, ApiBearerAuth, ApiBody, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { CookieOptions, Request, Response } from 'express';
-import { ApplicationError } from '../../common/errors/application-error';
-import { ErrorResponseDto } from '../../common/http/error.dto';
-import { normalizePhone } from '../../common/utils/normalization';
-import { CurrentUser, Public, Roles } from './auth.decorators';
-import { AuthOriginGuard } from './auth.guards';
-import { AuthService } from './auth.service';
-import { extractAccessToken } from './jwt.strategy';
-import { AuthPrincipal } from './auth.types';
-import { ChangePasswordDto, ChangePasswordQueryDto, ChangePasswordResponseDto } from './change-password.dto';
-import { PasswordErrorFilter } from './password-error.filter';
-import { LoginLimiter } from './login-limiter.service';
-import { AuthResponseDto, LoginDto, PrincipalDto } from './login.dto';
-import { LOGOUT_BODY_SCHEMA } from './logout.dto';
-import { RegisterDto, RegisterResponseDto, RequestRegistrationCodeDto, RequestRegistrationCodeResponseDto } from './register.dto';
-import { RegistrationCodeService } from './registration-code.service';
-import { RegistrationGuard } from './registration.guard';
-import { UsersService } from '../users/users.service';
-import { FixedPermission } from '../users/access.policy';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseFilters,
+  UseGuards,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import {
+  ApiAcceptedResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiResponse,
+  ApiTags,
+} from "@nestjs/swagger";
+import { CookieOptions, Request, Response } from "express";
+import { ApplicationError } from "../../common/errors/application-error";
+import { ErrorResponseDto } from "../../common/http/error.dto";
+import { normalizePhone } from "../../common/utils/normalization";
+import { CurrentUser, Public, Roles } from "./auth.decorators";
+import { AuthOriginGuard } from "./auth.guards";
+import { AuthService } from "./auth.service";
+import { extractAccessToken } from "./jwt.strategy";
+import { AuthPrincipal } from "./auth.types";
+import {
+  ChangePasswordDto,
+  ChangePasswordQueryDto,
+  ChangePasswordResponseDto,
+} from "./change-password.dto";
+import { PasswordErrorFilter } from "./password-error.filter";
+import { LoginLimiter } from "./login-limiter.service";
+import { AuthResponseDto, LoginDto, PrincipalDto } from "./login.dto";
+import { LOGOUT_BODY_SCHEMA } from "./logout.dto";
+import {
+  RegisterDto,
+  RegisterResponseDto,
+  RequestRegistrationCodeDto,
+  RequestRegistrationCodeResponseDto,
+} from "./register.dto";
+import { RegistrationCodeService } from "./registration-code.service";
+import { RegistrationGuard } from "./registration.guard";
+import { UsersService } from "../users/users.service";
+import { FixedPermission } from "../users/access.policy";
 
-export function refreshCookieOptions(nodeEnv: string, frontendOrigin: string, expiresAt?: Date): CookieOptions {
+// Cấu hình cookie chứa refresh token gym_refresh
+export function refreshCookieOptions(
+  nodeEnv: string,
+  frontendOrigin: string,
+  expiresAt?: Date,
+): CookieOptions {
   const hostname = new URL(frontendOrigin).hostname;
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(hostname);
-  const options: CookieOptions = { httpOnly: true, sameSite: 'lax', path: '/api/auth', secure: nodeEnv === 'production' || !local };
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+  const options: CookieOptions = {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/api/auth",
+    secure: nodeEnv === "production" || !local,
+  };
   if (expiresAt) {
     options.expires = expiresAt;
   }
@@ -33,7 +72,7 @@ export function refreshCookieOptions(nodeEnv: string, frontendOrigin: string, ex
 
 function refreshCookie(req: Request): unknown {
   const cookies: unknown = req.cookies;
-  if (cookies && typeof cookies === 'object' && 'gym_refresh' in cookies) {
+  if (cookies && typeof cookies === "object" && "gym_refresh" in cookies) {
     return cookies.gym_refresh;
   }
   return undefined;
@@ -42,103 +81,225 @@ function refreshCookie(req: Request): unknown {
 function requireEmptyBody(body: Record<string, unknown>, endpoint: string) {
   const fieldCount = Object.keys(body).length;
   if (fieldCount > 0) {
-    throw new ApplicationError(400, 'VALIDATION_ERROR', `${endpoint} body phải là object rỗng`);
+    throw new ApplicationError(
+      400,
+      "VALIDATION_ERROR",
+      `${endpoint} body phải là object rỗng`,
+    );
   }
 }
 
-@ApiTags('auth')
+@ApiTags("auth")
 @ApiResponse({ status: 400, type: ErrorResponseDto })
 @ApiResponse({ status: 401, type: ErrorResponseDto })
 @ApiResponse({ status: 403, type: ErrorResponseDto })
 @ApiResponse({ status: 503, type: ErrorResponseDto })
-@Controller('auth')
+@Controller("auth")
 export class AuthController {
-  constructor(private readonly auth: AuthService, private readonly limiter: LoginLimiter, private readonly config: ConfigService,
-    private readonly users: UsersService, private readonly registrationCodes: RegistrationCodeService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly limiter: LoginLimiter,
+    private readonly config: ConfigService,
+    private readonly users: UsersService,
+    private readonly registrationCodes: RegistrationCodeService,
+  ) {}
 
   // US-01 bước 2 (F03): gửi mã OTP đăng ký về email. RegistrationGuard giới hạn 5 request/IP/60 giây (US-01-TC12)
   // và chặn body không phải JSON object (US-01-TC03).
   // PasswordErrorFilter: 429 kèm Retry-After (US-01-TC18), lỗi hạ tầng thành 503 SERVICE_UNAVAILABLE (US-01-TC20).
-  @Public() @UseGuards(RegistrationGuard) @UseFilters(PasswordErrorFilter) @Post('register/request-code') @HttpCode(202)
+  @Public()
+  @UseGuards(RegistrationGuard)
+  @UseFilters(PasswordErrorFilter)
+  @Post("register/request-code")
+  @HttpCode(202)
   @ApiAcceptedResponse({ type: RequestRegistrationCodeResponseDto })
-  @ApiResponse({ status: 409, type: ErrorResponseDto, description: 'REGISTRATION_CONFLICT / REGISTRATION_NEEDS_HELP / ROLE_NOT_CONFIGURED' })
-  @ApiResponse({ status: 429, type: ErrorResponseDto, headers: { 'Retry-After': { schema: { type: 'integer' } } } })
-  async requestRegistrationCode(@Body() dto: RequestRegistrationCodeDto, @Res({ passthrough: true }) res: Response) {
+  @ApiResponse({
+    status: 409,
+    type: ErrorResponseDto,
+    description:
+      "REGISTRATION_CONFLICT / REGISTRATION_NEEDS_HELP / ROLE_NOT_CONFIGURED",
+  })
+  @ApiResponse({
+    status: 429,
+    type: ErrorResponseDto,
+    headers: { "Retry-After": { schema: { type: "integer" } } },
+  })
+  async requestRegistrationCode(
+    @Body() dto: RequestRegistrationCodeDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const { response, deliver } = await this.registrationCodes.requestCode(dto);
     // US-01-TC19: chỉ gửi thư khi phản hồi 202 đã ghi xong (sự kiện finish), giống quên mật khẩu US-05.
-    const send = () => { if (res.statusCode === 202) void deliver(); };
-    res.once('finish', send);
+    const send = () => {
+      if (res.statusCode === 202) void deliver();
+    };
+    res.once("finish", send);
     // Kết nối bị hủy trước khi phản hồi xong thì bỏ thư, không gửi OTP cho một phản hồi khách không nhận được.
-    res.once('close', () => res.removeListener('finish', send));
+    res.once("close", () => res.removeListener("finish", send));
     return response;
   }
 
   // US-01 bước 3 (F04–F05): xác nhận OTP, tạo account MEMBER kèm hồ sơ hội viên. Cùng bộ đếm IP với gửi mã (US-01-TC12).
   // PasswordErrorFilter: mọi lỗi hạ tầng thành 503 SERVICE_UNAVAILABLE (US-01-TC11).
-  @Public() @UseGuards(RegistrationGuard) @UseFilters(PasswordErrorFilter) @Post('register')
+  @Public()
+  @UseGuards(RegistrationGuard)
+  @UseFilters(PasswordErrorFilter)
+  @Post("register")
   @ApiCreatedResponse({ type: RegisterResponseDto })
-  @ApiResponse({ status: 400, type: ErrorResponseDto, description: 'VALIDATION_ERROR / REGISTRATION_CODE_INVALID' })
-  @ApiResponse({ status: 409, type: ErrorResponseDto, description: 'REGISTRATION_CONFLICT / REGISTRATION_NEEDS_HELP / ROLE_NOT_CONFIGURED' })
-  @ApiResponse({ status: 429, type: ErrorResponseDto, headers: { 'Retry-After': { schema: { type: 'integer' } } } })
-  register(@Body() dto: RegisterDto) { return this.registrationCodes.confirm(dto); }
+  @ApiResponse({
+    status: 400,
+    type: ErrorResponseDto,
+    description: "VALIDATION_ERROR / REGISTRATION_CODE_INVALID",
+  })
+  @ApiResponse({
+    status: 409,
+    type: ErrorResponseDto,
+    description:
+      "REGISTRATION_CONFLICT / REGISTRATION_NEEDS_HELP / ROLE_NOT_CONFIGURED",
+  })
+  @ApiResponse({
+    status: 429,
+    type: ErrorResponseDto,
+    headers: { "Retry-After": { schema: { type: "integer" } } },
+  })
+  register(@Body() dto: RegisterDto) {
+    return this.registrationCodes.confirm(dto);
+  }
 
-  private respond(result: Awaited<ReturnType<AuthService['login']>>, response: Response) {
-    response.cookie('gym_refresh', result.refreshToken, refreshCookieOptions(this.config.getOrThrow<string>('nodeEnv'),
-      this.config.getOrThrow<string>('frontendOrigin'), result.expiresAt));
+  private respond(
+    result: Awaited<ReturnType<AuthService["login"]>>,
+    response: Response,
+  ) {
+    response.cookie(
+      "gym_refresh",
+      result.refreshToken,
+      refreshCookieOptions(
+        this.config.getOrThrow<string>("nodeEnv"),
+        this.config.getOrThrow<string>("frontendOrigin"),
+        result.expiresAt,
+      ),
+    );
     return result.body;
   }
 
-  @Public() @UseGuards(AuthOriginGuard) @Post('login') @HttpCode(200)
+  @Public()
+  @UseGuards(AuthOriginGuard)
+  @Post("login")
+  @HttpCode(200)
   @ApiOkResponse({ type: AuthResponseDto })
-  @ApiResponse({ status: 429, type: ErrorResponseDto, headers: { 'Retry-After': { schema: { type: 'integer' } } } })
-  async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  @ApiResponse({
+    status: 429,
+    type: ErrorResponseDto,
+    headers: { "Retry-After": { schema: { type: "integer" } } },
+  })
+  async login(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const phone = normalizePhone(dto.phone);
-    const retryAfter = this.limiter.consume(req.ip ?? req.socket.remoteAddress ?? 'unknown', phone);
+    const retryAfter = this.limiter.consume(
+      req.ip ?? req.socket.remoteAddress ?? "unknown",
+      phone,
+    );
     if (retryAfter) {
-      res.setHeader('Retry-After', retryAfter);
-      throw new ApplicationError(429, 'TOO_MANY_REQUESTS', 'Quá nhiều lần đăng nhập. Vui lòng thử lại sau');
+      res.setHeader("Retry-After", retryAfter);
+      throw new ApplicationError(
+        429,
+        "TOO_MANY_REQUESTS",
+        "Quá nhiều lần đăng nhập. Vui lòng thử lại sau",
+      );
     }
     return this.respond(await this.auth.login(phone, dto.password), res);
   }
 
-  @Public() @UseGuards(AuthOriginGuard) @Post('refresh') @HttpCode(200)
-  @ApiBody({ schema: { type: 'object', additionalProperties: false, maxProperties: 0 } })
+  @Public()
+  @UseGuards(AuthOriginGuard)
+  @Post("refresh")
+  @HttpCode(200)
+  @ApiBody({
+    schema: { type: "object", additionalProperties: false, maxProperties: 0 },
+  })
   @ApiOkResponse({ type: AuthResponseDto })
-  async refresh(@Body() body: Record<string, unknown>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    requireEmptyBody(body, 'Refresh');
+  async refresh(
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    requireEmptyBody(body, "Refresh");
     return this.respond(await this.auth.refresh(refreshCookie(req)), res);
   }
 
-  @Public() @FixedPermission('auth.logout') @UseGuards(AuthOriginGuard) @Post('logout') @HttpCode(204)
-  @ApiBearerAuth() @ApiBody({ schema: LOGOUT_BODY_SCHEMA }) @ApiNoContentResponse()
-  async logout(@Body() body: Record<string, unknown>, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
-    requireEmptyBody(body, 'Logout');
+  @Public()
+  @FixedPermission("auth.logout")
+  @UseGuards(AuthOriginGuard)
+  @Post("logout")
+  @HttpCode(204)
+  @ApiBearerAuth()
+  @ApiBody({ schema: LOGOUT_BODY_SCHEMA })
+  @ApiNoContentResponse()
+  async logout(
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    requireEmptyBody(body, "Logout");
 
     const authorization = req.headers.authorization;
     const refreshToken = refreshCookie(req);
     await this.auth.logout(authorization, refreshToken);
 
-    const nodeEnv = this.config.getOrThrow<string>('nodeEnv');
-    const frontendOrigin = this.config.getOrThrow<string>('frontendOrigin');
-    res.clearCookie('gym_refresh', refreshCookieOptions(nodeEnv, frontendOrigin));
+    const nodeEnv = this.config.getOrThrow<string>("nodeEnv");
+    const frontendOrigin = this.config.getOrThrow<string>("frontendOrigin");
+    res.clearCookie(
+      "gym_refresh",
+      refreshCookieOptions(nodeEnv, frontendOrigin),
+    );
   }
 
-  @Post('change-password') @HttpCode(200) @Roles('MEMBER', 'TRAINER') @ApiBearerAuth()
-  @UseFilters(PasswordErrorFilter) @ApiOkResponse({ type: ChangePasswordResponseDto })
-  @ApiResponse({ status: 429, type: ErrorResponseDto, headers: { 'Retry-After': { schema: { type: 'integer' } } } })
-  async changePassword(@CurrentUser() user: AuthPrincipal, @Body() dto: ChangePasswordDto, @Query() _query: ChangePasswordQueryDto,
-    @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  @Post("change-password")
+  @HttpCode(200)
+  @Roles("MEMBER", "TRAINER")
+  @ApiBearerAuth()
+  @UseFilters(PasswordErrorFilter)
+  @ApiOkResponse({ type: ChangePasswordResponseDto })
+  @ApiResponse({
+    status: 429,
+    type: ErrorResponseDto,
+    headers: { "Retry-After": { schema: { type: "integer" } } },
+  })
+  async changePassword(
+    @CurrentUser() user: AuthPrincipal,
+    @Body() dto: ChangePasswordDto,
+    @Query() _query: ChangePasswordQueryDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     // _query không dùng trong thân hàm, chỉ khai báo để ValidationPipe từ chối mọi query.
-    const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
-    const result = await this.auth.changePassword(user, extractAccessToken(req), ip, dto.currentPassword, dto.newPassword);
+    const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+    const result = await this.auth.changePassword(
+      user,
+      extractAccessToken(req),
+      ip,
+      dto.currentPassword,
+      dto.newPassword,
+    );
 
     // US-67-TC13: chỉ xóa cookie sau khi đổi thành công, cùng flags và path của US-02.
-    const nodeEnv = this.config.getOrThrow<string>('nodeEnv');
-    const frontendOrigin = this.config.getOrThrow<string>('frontendOrigin');
-    res.clearCookie('gym_refresh', refreshCookieOptions(nodeEnv, frontendOrigin));
+    const nodeEnv = this.config.getOrThrow<string>("nodeEnv");
+    const frontendOrigin = this.config.getOrThrow<string>("frontendOrigin");
+    res.clearCookie(
+      "gym_refresh",
+      refreshCookieOptions(nodeEnv, frontendOrigin),
+    );
     return result;
   }
 
-  @Get('me') @FixedPermission('auth.me') @ApiBearerAuth() @ApiOkResponse({ type: PrincipalDto })
-  me(@CurrentUser() user: AuthPrincipal) { return user; }
+  @Get("me")
+  @FixedPermission("auth.me")
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: PrincipalDto })
+  me(@CurrentUser() user: AuthPrincipal) {
+    return user;
+  }
 }

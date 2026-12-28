@@ -8,16 +8,16 @@ Nguồn: `PM/SPRINT6/[GM]Requirement_US-53.docx` v1.0; hợp đồng chung US-41
 
 ## API và quyền
 
-| API | Quyền | Kết quả |
-| --- | --- | --- |
-| `GET /api/pos/products?q=&categoryId=&page=1&limit=20` | `pos.create`, STAFF/ADMIN | Chỉ product/category ACTIVE, giá VND string, productVersion, available; không unitCost |
-| `POST /api/pos/orders/preview` | `pos.create` | DTO `{memberId?,buyerName?,recipientPhone?,preferredPaymentMethod,items:[{productId,quantity}]}`; quoteToken, quoteExpiresAt, items/total, buyer, pickupLocation, expiryPreview `{durationHours:24,startsAt:"CREATE"}` |
-| `POST /api/pos/orders` | `pos.create` | DTO preview + quoteToken; key `ORDER_CREATE_POS`; 201 CONFIRMED/HELD, transaction PENDING hoặc SETTLED/invoice0, version0 |
-| `POST /api/pos/orders/:id/fulfill` | `pos.fulfill` | `{version}`; key `ORDER_FULFILL_POS`; service US-44, policy POS |
-| `POST /api/transactions/:id/payment-preview` | `transactions.read` | Dispatch RETAIL trong API US-21, không ghi dữ liệu |
-| `POST /api/transactions/:id/confirm-payment` | `transactions.confirmPayment` | DTO US-22 và key PAYMENT_CONFIRM; RETAIL không cấp membership |
-| `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | `orders.read` / `orders.cancelSupport` | Query channel POS, snapshot, shared US-45 cancel/refund |
-| `GET /api/invoices/:id` | `invoices.read` | Snapshot buyer và retailLines; payment nếu có, trạng thái order/refund hiện tại |
+| API                                                                     | Quyền                                  | Kết quả                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/pos/products?q=&categoryId=&page=1&limit=20`                  | `pos.create`, STAFF/ADMIN              | Chỉ product/category ACTIVE, giá VND string, productVersion, available; không unitCost                                                                                                                                 |
+| `POST /api/pos/orders/preview`                                          | `pos.create`                           | DTO `{memberId?,buyerName?,recipientPhone?,preferredPaymentMethod,items:[{productId,quantity}]}`; quoteToken, quoteExpiresAt, items/total, buyer, pickupLocation, expiryPreview `{durationHours:24,startsAt:"CREATE"}` |
+| `POST /api/pos/orders`                                                  | `pos.create`                           | DTO preview + quoteToken; key `ORDER_CREATE_POS`; 201 CONFIRMED/HELD, transaction PENDING hoặc SETTLED/invoice0, version0                                                                                              |
+| `POST /api/pos/orders/:id/fulfill`                                      | `pos.fulfill`                          | `{version}`; key `ORDER_FULFILL_POS`; service US-44, policy POS                                                                                                                                                        |
+| `POST /api/transactions/:id/payment-preview`                            | `transactions.read`                    | Dispatch RETAIL trong API US-21, không ghi dữ liệu                                                                                                                                                                     |
+| `POST /api/transactions/:id/confirm-payment`                            | `transactions.confirmPayment`          | DTO US-22 và key PAYMENT_CONFIRM; RETAIL không cấp membership                                                                                                                                                          |
+| `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | `orders.read` / `orders.cancelSupport` | Query channel POS, snapshot, shared US-45 cancel/refund                                                                                                                                                                |
+| `GET /api/invoices/:id`                                                 | `invoices.read`                        | Snapshot buyer và retailLines; payment nếu có, trạng thái order/refund hiện tại                                                                                                                                        |
 
 Mỗi request qua JWT/session/account ACTIVE/role hiện hành. Dự án dùng permission cố định theo vai trò trong `ACCESS_POLICY`; không tạo cơ chế gán quyền riêng cho từng nhân viên. Các action có decorator/operation riêng; `pos.create` không được dùng thay permission thu/hủy/giao. Cần seed catalog quyền sau cập nhật.
 

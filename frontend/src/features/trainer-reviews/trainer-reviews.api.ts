@@ -1,6 +1,6 @@
 // Tầng giao diện – gọi API (US-31 bước 3): PT xem đánh giá học viên gửi cho mình qua /api/me/trainer-reviews (chỉ GET).
 // Không gửi trainerId/accountId: server lấy PT từ phiên đăng nhập (US-31-F01). Gọi backend qua apiClient (api/client.ts).
-import { apiClient } from '../../api/client';
+import { apiClient } from "../../api/client";
 
 // GET /api/me/trainer-reviews/:id và mỗi dòng danh sách: đúng 6 field, không có điện thoại/email (US-31-F03).
 export interface TrainerReview {
@@ -46,17 +46,21 @@ export const trainerReviewsApi = {
   // US-31-TC05, TC06: field để trống thì không gửi, server tự dùng mặc định (30 ngày gần nhất, mọi điểm).
   list(filter: TrainerReviewFilter) {
     const params = new URLSearchParams();
-    if (filter.fromDate) params.set('fromDate', filter.fromDate);
-    if (filter.toDate) params.set('toDate', filter.toDate);
-    if (filter.rating) params.set('rating', filter.rating);
-    if (filter.q) params.set('q', filter.q);
-    if (filter.limit !== undefined) params.set('limit', String(filter.limit));
-    params.set('page', String(filter.page));
-    return apiClient.request<TrainerReviewPage>(`/me/trainer-reviews?${params.toString()}`);
+    if (filter.fromDate) params.set("fromDate", filter.fromDate);
+    if (filter.toDate) params.set("toDate", filter.toDate);
+    if (filter.rating) params.set("rating", filter.rating);
+    if (filter.q) params.set("q", filter.q);
+    if (filter.limit !== undefined) params.set("limit", String(filter.limit));
+    params.set("page", String(filter.page));
+    return apiClient.request<TrainerReviewPage>(
+      `/me/trainer-reviews?${params.toString()}`,
+    );
   },
 
   // US-31-TC12: mỗi lần mở chi tiết đều hỏi lại server; server kiểm owner, review không còn thuộc PT này → 404.
   detail(id: string) {
-    return apiClient.request<TrainerReview>(`/me/trainer-reviews/${encodeURIComponent(id)}`);
+    return apiClient.request<TrainerReview>(
+      `/me/trainer-reviews/${encodeURIComponent(id)}`,
+    );
   },
 };

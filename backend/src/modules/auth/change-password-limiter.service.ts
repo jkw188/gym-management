@@ -1,9 +1,9 @@
 // Tầng nghiệp vụ: giới hạn số lần đổi mật khẩu theo US-67-F05, bộ đếm lưu trong MongoDB.
 // Tối đa 20 request/IP và 5 lần sai mật khẩu hiện tại/account+IP trong mỗi khung 15 phút.
-import { Injectable } from '@nestjs/common';
-import { createHash } from 'node:crypto';
-import { RateLimitedError } from '../../common/errors/application-error';
-import { AuthRateLimitsRepository } from './auth-rate-limits.repository';
+import { Injectable } from "@nestjs/common";
+import { createHash } from "node:crypto";
+import { RateLimitedError } from "../../common/errors/application-error";
+import { AuthRateLimitsRepository } from "./auth-rate-limits.repository";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_REQUESTS_PER_IP = 20;
@@ -31,17 +31,24 @@ export class ChangePasswordLimiter {
   private async consume(key: string, max: number): Promise<void> {
     const { count, expiresAt } = await this.limits.increment(key, WINDOW_MS);
     if (count > max) {
-      const retryAfter = Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((expiresAt.getTime() - Date.now()) / 1000),
+      );
       throw new RateLimitedError(retryAfter);
     }
   }
 
   // Chỉ lưu giá trị băm, không lưu IP hay id tài khoản thô trong bộ đếm.
   private requestKey(ip: string): string {
-    return createHash('sha256').update(`change-password:ip:${ip}`).digest('hex');
+    return createHash("sha256")
+      .update(`change-password:ip:${ip}`)
+      .digest("hex");
   }
 
   private attemptKey(accountId: string, ip: string): string {
-    return createHash('sha256').update(`change-password:attempt:${accountId}:${ip}`).digest('hex');
+    return createHash("sha256")
+      .update(`change-password:attempt:${accountId}:${ip}`)
+      .digest("hex");
   }
 }

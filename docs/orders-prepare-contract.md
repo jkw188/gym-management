@@ -13,12 +13,12 @@ nhúng. Tham chiếu schema refund của US-45 để chỉ trả summary an toà
 
 ## API và quyền
 
-| Endpoint | Quyền cố định | Hợp đồng |
-| --- | --- | --- |
-| `GET /api/orders` | `orders.read`, STAFF/ADMIN | channel, status, transactionStatus, q, memberId, fromDate, toDate, page, limit |
-| `GET /api/orders/:id` | `orders.read`, STAFF/ADMIN | snapshot items/recipient/quầy, states/version/deadline, invoice/refunds summary, permittedActions |
-| `POST /api/orders/:id/prepare` | `orders.prepare`, STAFF/ADMIN | `{version}`, UUID v4 Idempotency-Key, operation `ORDER_PREPARE`, HTTP 200 |
-| `GET /api/operations/ORDER_PREPARE/:key` | STAFF/ADMIN, chính actor | Kết quả commit gốc; không tìm thấy không chứng minh thất bại |
+| Endpoint                                 | Quyền cố định                 | Hợp đồng                                                                                          |
+| ---------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `GET /api/orders`                        | `orders.read`, STAFF/ADMIN    | channel, status, transactionStatus, q, memberId, fromDate, toDate, page, limit                    |
+| `GET /api/orders/:id`                    | `orders.read`, STAFF/ADMIN    | snapshot items/recipient/quầy, states/version/deadline, invoice/refunds summary, permittedActions |
+| `POST /api/orders/:id/prepare`           | `orders.prepare`, STAFF/ADMIN | `{version}`, UUID v4 Idempotency-Key, operation `ORDER_PREPARE`, HTTP 200                         |
+| `GET /api/operations/ORDER_PREPARE/:key` | STAFF/ADMIN, chính actor      | Kết quả commit gốc; không tìm thấy không chứng minh thất bại                                      |
 
 Guard hiện có kiểm JWT, account/session/auth_version và vai trò mỗi request,
 kể cả replay/lookup. Quyền read và prepare có metadata riêng; repo đang áp
@@ -105,15 +105,15 @@ HTTP/JWT/session Guard thật, không mutex memory. Fixture order/item/reservati
 payment là dữ liệu test được ghi rõ trong test vì chưa có US-41 factory.
 Các fixture này không chứng minh luồng tạo đơn hoặc thu RETAIL đã hoàn thành.
 
-| Requirement | Bằng chứng tự động được triển khai | Giới hạn |
-| --- | --- | --- |
-| TC01–05, TC08 | Quyền/kênh/DTO, pending/settled/free, snapshot/tổng/hạn, so DB trước–sau | Checkout/retail payment writer chưa có |
-| TC06 | Fault event/recipient/outbox/key, rollback cả status/guards và dữ liệu liên quan | Không giả rollback khoản thu thực ngoài hệ thống |
-| TC07 | Không account/offline vẫn source event; member REST sync đúng recipient | Dedupe socket dùng EN-03 hiện có |
-| TC09 | Pause trước khóa, fixture đổi version/cancelled hoặc clock rồi resume | Chưa phải race với command cancel/expiry/payment thật |
-| TC10 | 10 vòng ×20 cùng key, 10 vòng hai key, hai process; một event/key/transition | Không thay toàn bộ EN-06 |
-| TC11 | Mất response sau commit, lookup/replay, payload/target khác409, revoked401 | Không coi lookup404 là thất bại đã biết |
-| TC12 | API ngày VN/phân trang; frontend loading/empty/error/pending/permission/recovery | Chưa duyệt UI thủ công trên trình duyệt |
+| Requirement   | Bằng chứng tự động được triển khai                                               | Giới hạn                                              |
+| ------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| TC01–05, TC08 | Quyền/kênh/DTO, pending/settled/free, snapshot/tổng/hạn, so DB trước–sau         | Checkout/retail payment writer chưa có                |
+| TC06          | Fault event/recipient/outbox/key, rollback cả status/guards và dữ liệu liên quan | Không giả rollback khoản thu thực ngoài hệ thống      |
+| TC07          | Không account/offline vẫn source event; member REST sync đúng recipient          | Dedupe socket dùng EN-03 hiện có                      |
+| TC09          | Pause trước khóa, fixture đổi version/cancelled hoặc clock rồi resume            | Chưa phải race với command cancel/expiry/payment thật |
+| TC10          | 10 vòng ×20 cùng key, 10 vòng hai key, hai process; một event/key/transition     | Không thay toàn bộ EN-06                              |
+| TC11          | Mất response sau commit, lookup/replay, payload/target khác409, revoked401       | Không coi lookup404 là thất bại đã biết               |
+| TC12          | API ngày VN/phân trang; frontend loading/empty/error/pending/permission/recovery | Chưa duyệt UI thủ công trên trình duyệt               |
 
 Frontend: `npm test -- src/features/orders/orders.test.tsx`.
 US-43-AC01/02 có kiểm thử phạm vi chuẩn bị; **AC03 và Done vẫn chưa đủ bằng chứng**
@@ -128,12 +128,12 @@ Nguồn: `PM/SPRINT6/[GM]Requirement_US-44.docx` v1.0; đã đọc văn bản, t
 bảng và xác nhận không có drawing/object nhúng. Đối chiếu O01/H01 của US-41,
 US-45 và policy POS/operation của US-53. Không sửa hợp đồng nguồn DOCX.
 
-| API / policy | Hợp đồng |
-| --- | --- |
-| `POST /api/orders/:id/fulfill` | STAFF/ADMIN, `orders.fulfill`, `{version}`, UUID v4; HTTP200 FulfillmentResult |
-| `GET /api/operations/ORDER_FULFILL_WEBSITE/:key` | Chính actor còn quyền; kết quả HTTP/body gốc |
-| `GET /api/orders/:id` | Thêm fulfilledAt/fulfilledBy/movementIds và permittedActions.fulfill/fulfillBlockedReason |
-| Shared service POS | `FulfillOrderService.fulfill(..., 'POS')`, operation ORDER_FULFILL_POS, policy pos.fulfill được khai báo để US-53 tái sử dụng; chưa mở route POS |
+| API / policy                                     | Hợp đồng                                                                                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/orders/:id/fulfill`                   | STAFF/ADMIN, `orders.fulfill`, `{version}`, UUID v4; HTTP200 FulfillmentResult                                                                   |
+| `GET /api/operations/ORDER_FULFILL_WEBSITE/:key` | Chính actor còn quyền; kết quả HTTP/body gốc                                                                                                     |
+| `GET /api/orders/:id`                            | Thêm fulfilledAt/fulfilledBy/movementIds và permittedActions.fulfill/fulfillBlockedReason                                                        |
+| Shared service POS                               | `FulfillOrderService.fulfill(..., 'POS')`, operation ORDER_FULFILL_POS, policy pos.fulfill được khai báo để US-53 tái sử dụng; chưa mở route POS |
 
 FulfillmentResult: `{id, code, status:"COMPLETED", reservationState:"CONSUMED",
 version, fulfilledAt, fulfilledBy, movementIds, notificationState}`. Timestamp
@@ -211,13 +211,13 @@ cd ../frontend
 npm test -- src/features/orders/orders.test.tsx src/features/orders/order-fulfillment.test.tsx
 ```
 
-| Requirement | Kiểm thử đã triển khai | Giới hạn |
-| --- | --- | --- |
-| TC01–06 | JWT/role/session/channel/DTO; paid/free/chứng từ sai; hai SKU, snapshots và metadata; expiry−1/0/+1 ms | Order/reserve/retail payment dùng persisted fixture; catalog/receipt dùng API thật |
-| TC07–08 | Fault SKU2/CAS/audit/notification/recipient/outbox/key; DB trước/sau gồm guard và counter; kho/provenance/ledger sai | Không chứng minh writer tạo reservation US-41 |
-| TC09 | Hai process; 10 vòng ×20 cùng key và 10 vòng hai key khác; oracle EN-06 kiểm ledger/HELD/payment/terminal | Chỉ race handover, không thay TC11 EN-06 |
-| TC10–11 | Pause trước gate rồi đổi fixture cancel/version/payment; clock sau lock và retry | Race với command cancel/expiry/normal RETAIL payment thật chưa chạy được vì writer chưa tồn tại |
-| TC12–13 | Mất response sau commit, lookup/replay/auth thu hồi, REST offline/no-account; UI kiểm nhận/pending/conflict/remount | Cancel COMPLETED phải tích hợp và kiểm lại với US-45; chưa kiểm UI thủ công bằng browser |
+| Requirement | Kiểm thử đã triển khai                                                                                               | Giới hạn                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| TC01–06     | JWT/role/session/channel/DTO; paid/free/chứng từ sai; hai SKU, snapshots và metadata; expiry−1/0/+1 ms               | Order/reserve/retail payment dùng persisted fixture; catalog/receipt dùng API thật              |
+| TC07–08     | Fault SKU2/CAS/audit/notification/recipient/outbox/key; DB trước/sau gồm guard và counter; kho/provenance/ledger sai | Không chứng minh writer tạo reservation US-41                                                   |
+| TC09        | Hai process; 10 vòng ×20 cùng key và 10 vòng hai key khác; oracle EN-06 kiểm ledger/HELD/payment/terminal            | Chỉ race handover, không thay TC11 EN-06                                                        |
+| TC10–11     | Pause trước gate rồi đổi fixture cancel/version/payment; clock sau lock và retry                                     | Race với command cancel/expiry/normal RETAIL payment thật chưa chạy được vì writer chưa tồn tại |
+| TC12–13     | Mất response sau commit, lookup/replay/auth thu hồi, REST offline/no-account; UI kiểm nhận/pending/conflict/remount  | Cancel COMPLETED phải tích hợp và kiểm lại với US-45; chưa kiểm UI thủ công bằng browser        |
 
 CI EN-06 có bước riêng chạy hai suite US-43/44 sau build; chưa khẳng định CI
 từ xa đã chạy. Các AC US-44 có bằng chứng theo phạm vi suite; **chưa đánh dấu

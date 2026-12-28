@@ -20,17 +20,17 @@ Nếu `mongoError=MongoRuntimeError` ở `stage=connect` với template **Mongo 
 
 Dùng các giá trị demo đã chuẩn bị trong phần [MongoDB và biến môi trường](render.md#mongodb-và-biến-môi-trường) và khai báo trực tiếp ở **Variables** của Railway.
 
-| Biến | Giá trị |
-| --- | --- |
-| `PORT` | `10000` |
-| `MONGODB_URI` | URI MongoDB Atlas hoặc URI private của replica set trong cùng project Railway |
-| `MONGODB_DB` | `gym_uat_demo` |
-| `JWT_ACCESS_SECRET` | Chuỗi ngẫu nhiên ít nhất 32 byte |
-| `RETAIL_QUOTE_SECRET` | Chuỗi ngẫu nhiên độc lập ít nhất 32 byte |
-| `RENDER_UAT_BOOTSTRAP` | `1` trong lần khởi tạo database demo mới |
-| `SEED_ADMIN_PHONE` | Số điện thoại hợp lệ của tài khoản Admin demo |
-| `SEED_ADMIN_NAME` | Ví dụ `Admin Demo` |
-| `SEED_ADMIN_PASSWORD` | Mật khẩu từ 12 đến 128 ký tự |
+| Biến                   | Giá trị                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| `PORT`                 | `10000`                                                                       |
+| `MONGODB_URI`          | URI MongoDB Atlas hoặc URI private của replica set trong cùng project Railway |
+| `MONGODB_DB`           | `gym_uat_demo`                                                                |
+| `JWT_ACCESS_SECRET`    | Chuỗi ngẫu nhiên ít nhất 32 byte                                              |
+| `RETAIL_QUOTE_SECRET`  | Chuỗi ngẫu nhiên độc lập ít nhất 32 byte                                      |
+| `RENDER_UAT_BOOTSTRAP` | `1` trong lần khởi tạo database demo mới                                      |
+| `SEED_ADMIN_PHONE`     | Số điện thoại hợp lệ của tài khoản Admin demo                                 |
+| `SEED_ADMIN_NAME`      | Ví dụ `Admin Demo`                                                            |
+| `SEED_ADMIN_PASSWORD`  | Mật khẩu từ 12 đến 128 ký tự                                                  |
 
 Nếu dùng tên miền riêng, điền thêm `FRONTEND_ORIGIN` bằng URL HTTPS đầy đủ của tên miền đó và bỏ dấu `/` cuối. [Biến mặc định của Railway](https://docs.railway.com/variables/reference)
 

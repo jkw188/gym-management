@@ -11,21 +11,27 @@ services:
     environment:
       NODE_ENV: production
       DEPLOYMENT_ENV: uat
-      PORT: '3000'
+      PORT: "3000"
       FRONTEND_ORIGIN: https://${UAT_DOMAIN:?Set UAT_DOMAIN}
-      TRUST_PROXY_HOPS: '1'
+      TRUST_PROXY_HOPS: "1"
     init: true
     restart: unless-stopped
     stop_grace_period: 60s
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
     logging:
       driver: json-file
-      options: { max-size: '10m', max-file: '3' }
+      options: { max-size: "10m", max-file: "3" }
   web:
     image: gym-uat-web:${RELEASE_ID:?Set RELEASE_ID to the deployed commit}
     build:
@@ -36,14 +42,14 @@ services:
     environment:
       UAT_DOMAIN: ${UAT_DOMAIN:?Set UAT_DOMAIN}
       UAT_MAINTENANCE: ${UAT_MAINTENANCE:-1}
-    ports: ['80:80', '443:443', '443:443/udp']
+    ports: ["80:80", "443:443", "443:443/udp"]
     volumes: [caddy_data:/data, caddy_config:/config]
     depends_on:
       backend: { condition: service_healthy }
     restart: unless-stopped
     logging:
       driver: json-file
-      options: { max-size: '10m', max-file: '3' }
+      options: { max-size: "10m", max-file: "3" }
 volumes:
   caddy_data:
   caddy_config:

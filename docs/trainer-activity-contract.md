@@ -12,12 +12,12 @@ endpoint báo cáo. Chạy `npm run seed:access` để đồng bộ catalog.
 
 ## API và khoảng dữ liệu
 
-| GET `/api` | Query / kết quả |
-| --- | --- |
-| `/admin/trainers/activity` | trainerId?, fromDate?, toDate?, page=1, limit=20≤100; `{items,page,limit,total,totalPages,asOf,range,summary}`; phân trang PT |
-| `/admin/trainers/:id/activity` | fromDate?, toDate?, shiftPage=1, bookingPage=1, limit=20≤100; `{trainer,range,asOf,summary,shiftsPage,bookingsPage}`; total riêng từng nguồn |
-| `/work-shifts/:id/attendance` | US-63 attendance.read cho STAFF/ADMIN: `{asOf,state,shift,note,events?}`; chỉ Admin có audit events. Staff không được đọc dashboard/tổng US-32. |
-| `/admin/pt-bookings/:id` | Adapter Admin US-64: thời gian buổi, completedAt/By, completionRevision, quotaSource và events COMPLETE/REOPEN; cùng snapshot |
+| GET `/api`                     | Query / kết quả                                                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/admin/trainers/activity`     | trainerId?, fromDate?, toDate?, page=1, limit=20≤100; `{items,page,limit,total,totalPages,asOf,range,summary}`; phân trang PT                   |
+| `/admin/trainers/:id/activity` | fromDate?, toDate?, shiftPage=1, bookingPage=1, limit=20≤100; `{trainer,range,asOf,summary,shiftsPage,bookingsPage}`; total riêng từng nguồn    |
+| `/work-shifts/:id/attendance`  | US-63 attendance.read cho STAFF/ADMIN: `{asOf,state,shift,note,events?}`; chỉ Admin có audit events. Staff không được đọc dashboard/tổng US-32. |
+| `/admin/pt-bookings/:id`       | Adapter Admin US-64: thời gian buổi, completedAt/By, completionRevision, quotaSource và events COMPLETE/REOPEN; cùng snapshot                   |
 
 Ngày VN `YYYY-MM-DD` thật; `[00:00 fromDate +07:00, 00:00 ngày sau toDate +07:00)`.
 Thiếu toDate lấy hôm nay VN; thiếu fromDate lấy 29 ngày trước toDate. Tối đa 366
@@ -106,12 +106,12 @@ tác rút, hiển thị nguyên nhân và cung cấp ID booking, `membershipId` 
 
 ## Truy vết kiểm thử
 
-| AC / TC | Kiểm thử |
-| --- | --- |
-| AC01 / TC01–04 | trainer-activity.integration-spec.ts: JWT/role/session/status/auth_version, ID/filter, ngày VN và xác nhận muộn |
-| AC02 / TC05–08 | Integration MISSING/OPEN/CLOSED 90 phút, BOOKED quá giờ, ca COMPLETED, phân trang tổng độc lập và cập nhật đồng thời trong snapshot |
-| AC03 / TC09 | trainer-activity.integration-spec.ts kiểm COMPLETE/REOPEN US-64 và fixture nguồn; attendance.integration-spec.ts bổ sung checkout/correction US-63 thật rồi GET US-32, giữ booking/quota. |
-| AC03 / TC10–12 | Integration orphan/giờ sai/index unique/no mutation/lỗi DB; trainer-activity.test.tsx: hai vùng/filter/pagination/source allowlist/loading/error/retry/account/route |
+| AC / TC        | Kiểm thử                                                                                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC01 / TC01–04 | trainer-activity.integration-spec.ts: JWT/role/session/status/auth_version, ID/filter, ngày VN và xác nhận muộn                                                                           |
+| AC02 / TC05–08 | Integration MISSING/OPEN/CLOSED 90 phút, BOOKED quá giờ, ca COMPLETED, phân trang tổng độc lập và cập nhật đồng thời trong snapshot                                                       |
+| AC03 / TC09    | trainer-activity.integration-spec.ts kiểm COMPLETE/REOPEN US-64 và fixture nguồn; attendance.integration-spec.ts bổ sung checkout/correction US-63 thật rồi GET US-32, giữ booking/quota. |
+| AC03 / TC10–12 | Integration orphan/giờ sai/index unique/no mutation/lỗi DB; trainer-activity.test.tsx: hai vùng/filter/pagination/source allowlist/loading/error/retry/account/route                      |
 
 Chạy build/typecheck/test theo package.json. Hồi quy US-24/25, US-64, RBAC và EN-04
 theo kết quả thực tế từng lần chạy; browser/mobile cần xác minh riêng.

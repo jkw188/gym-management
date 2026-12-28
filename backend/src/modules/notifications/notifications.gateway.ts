@@ -1,37 +1,65 @@
 // Tầng API realtime (EN-03 bước 3): namespace Socket.IO /notifications, giống controller nhưng cho kết nối socket.
 // Kiểm Origin + access token lúc handshake, kiểm lại phiên trước mỗi emit và mỗi ack; luật nằm ở NotificationsService.
-import { ConfigService } from '@nestjs/config';
-import { ConnectedSocket, MessageBody, OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit,
-  SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
-import { Namespace, Socket } from 'socket.io';
-import { AuthPrincipal } from '../auth/auth.types';
-import { NotificationsService } from './notifications.service';
-import { AckResult, DispatchMessage } from './notifications.types';
+import { ConfigService } from "@nestjs/config";
+import {
+  ConnectedSocket,
+  MessageBody,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  OnGatewayInit,
+  SubscribeMessage,
+  WebSocketGateway,
+} from "@nestjs/websockets";
+import { Namespace, Socket } from "socket.io";
+import { AuthPrincipal } from "../auth/auth.types";
+import { NotificationsService } from "./notifications.service";
+import { AckResult, DispatchMessage } from "./notifications.types";
 
 // Dữ liệu server tự gắn vào socket sau handshake; client không sửa được.
-interface SocketData { accountId: string; accessToken: string; roleCode: AuthPrincipal['roleCode'] }
+interface SocketData {
+  accountId: string;
+  accessToken: string;
+  roleCode: AuthPrincipal["roleCode"];
+}
 
-@WebSocketGateway({ namespace: '/notifications' })
-export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
+@WebSocketGateway({ namespace: "/notifications" })
+export class NotificationsGateway
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
+{
   // EN-03-F06: gateway tự quản lý các socket đã xác thực theo account; không dùng room do client xin join.
   private readonly socketsByAccount = new Map<string, Set<Socket>>();
 
-  constructor(private readonly notifications: NotificationsService, private readonly config: ConfigService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly config: ConfigService,
+  ) {}
 
   // EN-03-TC09: middleware handshake chạy trước khi kết nối được chấp nhận; lỗi thì client nhận connect_error.
   afterInit(namespace: Namespace): void {
     namespace.use((socket, next) => {
-      this.authenticateHandshake(socket).then(() => next(), () => next(new Error('UNAUTHORIZED')));
+      this.authenticateHandshake(socket).then(
+        () => next(),
+        () => next(new Error("UNAUTHORIZED")),
+      );
     });
   }
 
   private async authenticateHandshake(socket: Socket): Promise<void> {
     // Origin phải đúng FRONTEND_ORIGIN như HTTP.
-    if (socket.handshake.headers.origin !== this.config.getOrThrow<string>('frontendOrigin')) throw new Error('INVALID_ORIGIN');
+    if (
+      socket.handshake.headers.origin !==
+      this.config.getOrThrow<string>("frontendOrigin")
+    )
+      throw new Error("INVALID_ORIGIN");
     // Chỉ đọc token từ auth.accessToken, không đọc query URL. accountId client tự khai bị bỏ qua (EN-03-TC11).
     const accessToken: unknown = socket.handshake.auth?.accessToken;
-    const principal = await this.notifications.authenticateRecipient(accessToken);
-    const data: SocketData = { accountId: principal.id, accessToken: accessToken as string, roleCode: principal.roleCode };
+    const principal =
+      await this.notifications.authenticateRecipient(accessToken);
+    const data: SocketData = {
+      accountId: principal.id,
+      accessToken: accessToken as string,
+      roleCode: principal.roleCode,
+    };
     socket.data = data;
   }
 
@@ -57,18 +85,25 @@ export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection,
       const sockets = [...(this.socketsByAccount.get(accountId) ?? [])];
       for (const socket of sockets) {
         const principal = await this.recheck(socket);
-        if (principal) socket.emit('notification.created', message.notification);
+        if (principal)
+          socket.emit("notification.created", message.notification);
       }
     }
   }
 
   // EN-03-TC13: client ack {notificationId}; giá trị trả về là phản hồi cho callback ack của Socket.IO.
   // Guard HTTP không chạy cho socket, nên gateway tự kiểm lại phiên ngay dưới đây.
-  @SubscribeMessage('notification.ack')
-  async handleAck(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<AckResult> {
+  @SubscribeMessage("notification.ack")
+  async handleAck(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: unknown,
+  ): Promise<AckResult> {
     const principal = await this.recheck(socket);
-    if (!principal) return { ok: false, error: { code: 'UNAUTHORIZED' } };
-    const notificationId = typeof body === 'object' && body !== null ? (body as { notificationId?: unknown }).notificationId : undefined;
+    if (!principal) return { ok: false, error: { code: "UNAUTHORIZED" } };
+    const notificationId =
+      typeof body === "object" && body !== null
+        ? (body as { notificationId?: unknown }).notificationId
+        : undefined;
     return this.notifications.acknowledge(principal.id, notificationId);
   }
 
@@ -77,8 +112,14 @@ export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection,
   private async recheck(socket: Socket): Promise<AuthPrincipal | null> {
     const data = socket.data as SocketData;
     try {
-      const principal = await this.notifications.authenticateRecipient(data.accessToken);
-      if (principal.id === data.accountId && principal.roleCode === data.roleCode) return principal;
+      const principal = await this.notifications.authenticateRecipient(
+        data.accessToken,
+      );
+      if (
+        principal.id === data.accountId &&
+        principal.roleCode === data.roleCode
+      )
+        return principal;
     } catch {
       // Gộp mọi lỗi vào nhánh ngắt kết nối bên dưới.
     }

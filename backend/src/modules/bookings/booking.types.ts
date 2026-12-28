@@ -2,10 +2,16 @@
 // và các kiểu dùng chung giữa BookingService và BookingRepository. Không có request_key, created_by, tên Member hay dữ liệu liên hệ.
 // US-64 bước 2: thêm kết quả và lệnh ghi của PT xác nhận buổi đã dạy; dòng audit có thêm revision, used/version trước–sau.
 // US-64 bước 3: thêm kết quả Admin xử lý sai (COMPLETE/REOPEN) và lệnh ghi rút xác nhận.
-import { Types } from 'mongoose';
-import { NotificationState } from '../notifications/notifications.types';
-import { BookingEventAction, BookingEventActorRole } from './schemas/booking-event.schema';
-import { CompletedActorType, PtBookingStatus } from './schemas/pt-booking.schema';
+import { Types } from "mongoose";
+import { NotificationState } from "../notifications/notifications.types";
+import {
+  BookingEventAction,
+  BookingEventActorRole,
+} from "./schemas/booking-event.schema";
+import {
+  CompletedActorType,
+  PtBookingStatus,
+} from "./schemas/pt-booking.schema";
 
 // US-28 bước 4: thông báo BOOKING_CREATED đã lưu cùng commit (STORED) hay không có account nhận (NO_LINKED_ACCOUNT) theo EN-03.
 export type BookingNotificationState = NotificationState;
@@ -20,7 +26,7 @@ export interface CreatedPtBooking {
   startAt: string;
   endAt: string;
   location: string;
-  status: 'BOOKED';
+  status: "BOOKED";
   version: number;
   notificationState: BookingNotificationState;
 }
@@ -60,7 +66,7 @@ export interface NewPtBooking {
 // US-29: kết quả hủy buổi PT (spec mục 2: {id, status, version, cancelledAt, notificationState}).
 export interface CancelledPtBooking {
   id: string;
-  status: 'CANCELLED';
+  status: "CANCELLED";
   version: number;
   cancelledAt: string;
   // US-29 bước 2: thông báo BOOKING_CANCELLED đã lưu cùng commit (STORED) theo EN-03.
@@ -92,7 +98,7 @@ export interface NewBookingEvent {
 // US-64 bước 2: kết quả PT xác nhận buổi đã dạy (spec mục 3: {id, status, version, completedAt, completionRevision, membershipId, sessionsUsed}).
 export interface CompletedPtBooking {
   id: string;
-  status: 'COMPLETED';
+  status: "COMPLETED";
   version: number;
   completedAt: string;
   completionRevision: number;
@@ -138,7 +144,7 @@ export interface ReopenPtBookingChange {
 // US-64 bước 3 (spec mục 3): 200 của POST /api/admin/pt-bookings/:id/corrections – trạng thái mới và nguồn quota.
 export interface CorrectedPtBooking {
   id: string;
-  status: 'COMPLETED' | 'BOOKED';
+  status: "COMPLETED" | "BOOKED";
   version: number;
   completionRevision: number;
   // Gói bị trừ buổi (COMPLETE) hoặc được hoàn lại buổi (REOPEN).

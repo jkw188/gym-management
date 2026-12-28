@@ -10,16 +10,16 @@ Không DELETE, sửa SKU, nhập tồn hay giá vốn trong catalog. Không thay
 `categories.manage`, `products.manage` chỉ ADMIN, dùng cùng `ACCESS_POLICY` cho Guard và seed.
 JWT/session/role hiện hành được kiểm cả ở mutation, replay và `/api/operations/:operation/:key`.
 
-| Endpoint dưới `/api/admin` | Input / kết quả |
-| --- | --- |
-| GET `/categories` | q?, status?, page=1, limit=20 (tối đa100); gồm cả INACTIVE |
-| GET `/categories/:id` | id, name, status, version, affectedActiveProductCount, createdAt, updatedAt |
-| POST `/categories` | name, status; CATEGORY_CREATE; 201 version0 |
-| PATCH `/categories/:id` | version, name?, status?; CATEGORY_UPDATE; 200 version+1 |
-| GET `/products` | q?, categoryId?, raw status?, page?, limit? |
-| GET `/products/:id` | id, categoryId/name/status, sku, name, description/imageUrl nullable, price, status, effectiveActive, version, timestamps |
-| POST `/products` | categoryId, sku, name, price, status, description?, imageUrl?; PRODUCT_CREATE; 201 |
-| PATCH `/products/:id` | version và ít nhất một field trong categoryId/name/price/status/description/imageUrl; PRODUCT_UPDATE; 200 |
+| Endpoint dưới `/api/admin` | Input / kết quả                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| GET `/categories`          | q?, status?, page=1, limit=20 (tối đa100); gồm cả INACTIVE                                                                |
+| GET `/categories/:id`      | id, name, status, version, affectedActiveProductCount, createdAt, updatedAt                                               |
+| POST `/categories`         | name, status; CATEGORY_CREATE; 201 version0                                                                               |
+| PATCH `/categories/:id`    | version, name?, status?; CATEGORY_UPDATE; 200 version+1                                                                   |
+| GET `/products`            | q?, categoryId?, raw status?, page?, limit?                                                                               |
+| GET `/products/:id`        | id, categoryId/name/status, sku, name, description/imageUrl nullable, price, status, effectiveActive, version, timestamps |
+| POST `/products`           | categoryId, sku, name, price, status, description?, imageUrl?; PRODUCT_CREATE; 201                                        |
+| PATCH `/products/:id`      | version và ít nhất một field trong categoryId/name/price/status/description/imageUrl; PRODUCT_UPDATE; 200                 |
 
 List trả `{items,page,limit,total,totalPages}`; rỗng totalPages=0. Sort name ASC, _id ASC bằng simple collation;
 q trim, tìm literal không phân biệt hoa/thường, tối đa120 ký tự. Không tự bỏ filter sai hoặc query lạ.
@@ -31,14 +31,14 @@ Không trả creator, name_key, guard revision, số dư hoặc cost trong DTO/r
 
 ## Schema mục 4.2 và quy tắc dùng chung
 
-| Collection | Bổ sung / ràng buộc |
-| --- | --- |
-| categories | `_id=id`, name NFC(trim), name_key lowercase có dấu, unique simple kể cả INACTIVE; status; version BSON Int32; timestamps/actor |
-| products | `_id=id`, category_id tồn tại; sku trim+uppercase ASCII, unique simple và bất biến; name trim; description≤2000; image_url≤500; price Decimal128; status/version/timestamps/actor |
-| inventory | Một product_id unique; on_hand/reserved/version Int32 bằng0, guard_revision Int64 bằng0, updated_at khi tạo product. Không movement khởi tạo |
-| catalog_events | entity_type/id, actor_id, action CREATED/UPDATED/ACTIVATED/DEACTIVATED, before/after DTO allowlist, occurred_at, request_key SHA256 unique |
-| catalog_state | Singleton `_id:"retail",revision:Int64≥0`, chỉ nội bộ; migration khởi tạo trước nhận ghi |
-| operation_requests | Thêm CATEGORY_CREATE/UPDATE, PRODUCT_CREATE/UPDATE; unique actor+operation+key, không TTL |
+| Collection         | Bổ sung / ràng buộc                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| categories         | `_id=id`, name NFC(trim), name_key lowercase có dấu, unique simple kể cả INACTIVE; status; version BSON Int32; timestamps/actor                                                   |
+| products           | `_id=id`, category_id tồn tại; sku trim+uppercase ASCII, unique simple và bất biến; name trim; description≤2000; image_url≤500; price Decimal128; status/version/timestamps/actor |
+| inventory          | Một product_id unique; on_hand/reserved/version Int32 bằng0, guard_revision Int64 bằng0, updated_at khi tạo product. Không movement khởi tạo                                      |
+| catalog_events     | entity_type/id, actor_id, action CREATED/UPDATED/ACTIVATED/DEACTIVATED, before/after DTO allowlist, occurred_at, request_key SHA256 unique                                        |
+| catalog_state      | Singleton `_id:"retail",revision:Int64≥0`, chỉ nội bộ; migration khởi tạo trước nhận ghi                                                                                          |
+| operation_requests | Thêm CATEGORY_CREATE/UPDATE, PRODUCT_CREATE/UPDATE; unique actor+operation+key, không TTL                                                                                         |
 
 `effectiveActive = product.status === ACTIVE && category.status === ACTIVE`.
 Ngừng/bật category giữ nguyên trạng thái từng SKU. Form lấy lại affectedActiveProductCount trước xác nhận đổi trạng thái category;

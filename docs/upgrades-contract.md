@@ -6,12 +6,12 @@ Nguồn: `docs/PM/SPRINT3/[GM]Requirement_US-16.docx`, v1.0 ngày 27/10/2026; Q0
 
 Staff/Admin chọn kỳ CURRENT của hội viên từ lịch sử, chọn đích theo cạnh policy ACTIVE, xem báo giá rồi xác nhận. Có phí tạo PENDING và thu qua US-21/22; phải thu0 hoàn tất ngay với chứng từ0, không payment0. Chỉ lúc commit hoàn tất mới thay gói và chuyển BOOKED; kỳ nguồn và lịch sử không bị ghi đè.
 
-| Endpoint | Hợp đồng |
-| --- | --- |
+| Endpoint                                                          | Hợp đồng                                                                                                                                                                                                   |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/service-upgrades/targets?memberId=&sourceMembershipId=` | STAFF/ADMIN; nguồn hiện hành với version và snapshot quyền lợi; danh sách đích/policy ACTIVE cùng kind, phiên bản và điều khoản. Reader bổ sung để Staff chọn policy mà không cấp quyền API quản trị US-12 |
-| `POST /api/service-upgrades/preview` | `{memberId,sourceMembershipId,sourceVersion,targetPlanId,targetPlanVersion,policyVersion}` → quote + quotaSummary, canProceed/blockingCode?; chỉ đọc snapshot, không giữ giá |
-| `POST /api/service-upgrades` | Cùng input, UUIDv4 Idempotency-Key, SALE_UPGRADE →201 SaleResult operation UPGRADE, sourceMembershipId, previousSaleId, quote, carriedSessionsUsed và các ID đã có |
-| Đọc/thu/hủy | Dùng GET service-sales/:id; POST transaction payment-preview/confirm-payment; POST service-sales/:id/cancel với SALE_CANCEL, version/lý do US-14 |
+| `POST /api/service-upgrades/preview`                              | `{memberId,sourceMembershipId,sourceVersion,targetPlanId,targetPlanVersion,policyVersion}` → quote + quotaSummary, canProceed/blockingCode?; chỉ đọc snapshot, không giữ giá                               |
+| `POST /api/service-upgrades`                                      | Cùng input, UUIDv4 Idempotency-Key, SALE_UPGRADE →201 SaleResult operation UPGRADE, sourceMembershipId, previousSaleId, quote, carriedSessionsUsed và các ID đã có                                         |
+| Đọc/thu/hủy                                                       | Dùng GET service-sales/:id; POST transaction payment-preview/confirm-payment; POST service-sales/:id/cancel với SALE_CANCEL, version/lý do US-14                                                           |
 
 Quầy luôn channel COUNTER, actor lấy từ phiên đăng nhập. Không nhận giá/credit, ngày báo giá/start/end, status/channel hoặc audit từ client. US-20 phải thêm adapter ownership rồi gọi cùng UpgradeService với SELF_SERVICE; chưa mở endpoint Member trong US-16. SALE_UPGRADE hash gồm actor, channel và input chuẩn hóa; lookup/replay cùng actor/key/payload không thực thi chuyển gói lần hai. Lookup404 giữ nguyên key vì request có thể chưa hoàn tất.
 
@@ -56,11 +56,11 @@ Chi tiết hội viên → Lịch sử gói → Nâng cấp kỳ CURRENT. UI so 
 
 409 nguồn/policy/quote không tự đổi đích hoặc số tiền: tải lại, preview và xác nhận mới. Mất response/503/401/403/key conflict giữ input/key trong memory/sessionStorage theo actor/member; tra cứu SALE_UPGRADE hoặc retry đúng key. Chặn gửi kép. Browser không lưu được storage thì yêu cầu giữ trang mở. Không có form thu0/hoàn dư.
 
-| AC/TC | Bằng chứng tự động |
-| --- | --- |
-| AC01 / TC01–04 | service-upgrades.integration: API/JWT/Guard thật, nguồn/ownership/current/future, policy/versions/kind, targets reader |
-| AC02 / TC05–09 | upgrade-valuation.spec và integration: HALF_UP ở .5/max VND, chain/cap/excess, invoice0, đúng00:00VN, snapshot bị ngừng sau tạo |
-| AC03 / TC10–14 | Replica set/hai app; PT fixtures, quota/BOOKED conflict, actual booking create/cancel/complete race, rollback sau ghi invoice/booking/outbox, REOPEN sau carry |
+| AC/TC          | Bằng chứng tự động                                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC01 / TC01–04 | service-upgrades.integration: API/JWT/Guard thật, nguồn/ownership/current/future, policy/versions/kind, targets reader                                          |
+| AC02 / TC05–09 | upgrade-valuation.spec và integration: HALF_UP ở .5/max VND, chain/cap/excess, invoice0, đúng00:00VN, snapshot bị ngừng sau tạo                                 |
+| AC03 / TC10–14 | Replica set/hai app; PT fixtures, quota/BOOKED conflict, actual booking create/cancel/complete race, rollback sau ghi invoice/booking/outbox, REOPEN sau carry  |
 | AC04 / TC15–17 | Upgrade/renew/counter/self-service port race, hai confirm, lost commit reply/replay; upgrades.test.tsx cho credit/excess/expiry/stale/submit kép/lookup/remount |
 
 Backend: `npm run test:integration -- --runTestsByPath test/service-upgrades.integration-spec.ts`; frontend: `npm test -- --pool=threads --maxWorkers=1 src/features/sales/upgrades.test.tsx`. Frontend dùng mock API/jsdom; không thay nghiệm thu trình duyệt/HTTPS triển khai thật. Sequence: [upgrades-sequence.mmd](upgrades-sequence.mmd).

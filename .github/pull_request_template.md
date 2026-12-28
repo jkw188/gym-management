@@ -6,8 +6,8 @@
 ## File và tác động
 
 | File | Thay đổi | Tác động API/schema/env/dependencies |
-| --- | --- | --- |
-| | | |
+| ---- | -------- | ------------------------------------ |
+|      |          |                                      |
 
 ## Kiểm tra
 

@@ -29,13 +29,13 @@ Chi tiết biến động hiển thị snapshot sản phẩm, sequence, delta v�
 liên kết nguồn chỉ mở loại nguồn được allowlist. Không có nút/API sửa số dư.
 UI tải lại khi người dùng bấm tải lại hoặc quay lại tab sau nhập kho.
 
-| Endpoint | Query và kết quả |
-| --- | --- |
-| GET `/api/inventory` | `q?,categoryId?,productStatus? ACTIVE/INACTIVE,stockState? IN_STOCK/OUT_OF_STOCK/ERROR,page?,limit?`; page + asOf |
-| GET `/api/inventory/:productId` | Identity, categoryId, productStatus raw, effectiveActive, inventoryState, onHand/reserved/available/version/asOf |
-| GET `/api/inventory/:productId/movements` | `fromDate?,toDate?,kind?,page?,limit?`; page + range `{fromDate,toDate,timeZone}` + asOf |
-| GET `/api/stock-movements/:id` | Allowlist của một movement, không có giá nhập hoặc chứng từ tài chính |
-| GET `/api/inventory/product-options` | Picker US-36: `q?,categoryId?,page?,limit?`; identity/status/effectiveActive/inventoryState, không balances/cost/price |
+| Endpoint                                  | Query và kết quả                                                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| GET `/api/inventory`                      | `q?,categoryId?,productStatus? ACTIVE/INACTIVE,stockState? IN_STOCK/OUT_OF_STOCK/ERROR,page?,limit?`; page + asOf      |
+| GET `/api/inventory/:productId`           | Identity, categoryId, productStatus raw, effectiveActive, inventoryState, onHand/reserved/available/version/asOf       |
+| GET `/api/inventory/:productId/movements` | `fromDate?,toDate?,kind?,page?,limit?`; page + range `{fromDate,toDate,timeZone}` + asOf                               |
+| GET `/api/stock-movements/:id`            | Allowlist của một movement, không có giá nhập hoặc chứng từ tài chính                                                  |
+| GET `/api/inventory/product-options`      | Picker US-36: `q?,categoryId?,page?,limit?`; identity/status/effectiveActive/inventoryState, không balances/cost/price |
 
 List trả `{items,page,limit,total,totalPages}`; mặc định trang 1, limit 20, tối đa 100,
 rỗng totalPages=0. Sản phẩm sắp name ASC rồi id ASC. q trim tối đa 120 ký tự, regex literal đã escape.
@@ -97,11 +97,11 @@ Thứ tự khóa mở rộng EN-02 khi cần: security_state → plans → catal
 → stock_documents theo id → notification_counters. Chỉ lấy khóa liên quan, không quay lại khóa trước,
 không Promise.all/nested transaction trong session. Luồng US-36 lấy catalog → inventory → CAS phiếu.
 
-| Collection | Ràng buộc/metadata |
-| --- | --- |
-| inventory | unique product_id; on_hand/reserved/version Int32; guard_revision Int64; updated_at; available không lưu |
-| stock_movements | unique event_key; unique(product_id,sequence); index(product_id,created_at,sequence), document_item_id, order_item_id, return_item_id |
-| stock_movements nguồn | document_item_id/order_item_id/return_item_id giữ tham chiếu nghiệp vụ; source_id/type/code là metadata điều hướng |
+| Collection            | Ràng buộc/metadata                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| inventory             | unique product_id; on_hand/reserved/version Int32; guard_revision Int64; updated_at; available không lưu                              |
+| stock_movements       | unique event_key; unique(product_id,sequence); index(product_id,created_at,sequence), document_item_id, order_item_id, return_item_id |
+| stock_movements nguồn | document_item_id/order_item_id/return_item_id giữ tham chiếu nghiệp vụ; source_id/type/code là metadata điều hướng                    |
 
 US-36 giờ ghi thêm source_type=`STOCK_RECEIPT`, source_code=code phiếu tại phát sinh.
 Hai field tùy chọn để tương thích movement đã có; đọc receipt cũ lấy code từ nguồn POSTED trong cùng snapshot.
@@ -128,13 +128,13 @@ Không có env hoặc dependency mới, không triển khai nghiệp vụ giữ/
 
 ## Truy vết kiểm thử
 
-| Requirement / TC | Bằng chứng source |
-| --- | --- |
-| F01/F02, TC01–04/10 | inventory.integration-spec: reserved thật/cart không tác động, inactive, quyền/phiên cũ, null và dữ liệu lỗi |
+| Requirement / TC       | Bằng chứng source                                                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F01/F02, TC01–04/10    | inventory.integration-spec: reserved thật/cart không tác động, inactive, quyền/phiên cũ, null và dữ liệu lỗi                                                      |
 | F03/I01, TC05–08/12–13 | inventory.integration-spec và stock-receipts.integration-spec: receipt thật, snapshot, nguồn/cost, race, fixture reserve/handover/cancel, rollback, legacy ledger |
-| F04, TC09/11 | inventory.integration-spec: mốc UTC/ngày VN, trang 2, kỳ mặc định, commit chen giữa count/items vẫn cùng snapshot |
-| F05, TC08/14 | inventory.integration-spec và inventory.test.tsx: allowlist không cost/URL ngoài, endpoint nguồn kiểm quyền riêng, route tĩnh picker |
-| UI, TC14 | inventory.test.tsx và stock-receipts.test.tsx: pending/empty/error/retry, số dư null, source navigation, route/returnTo và reload |
+| F04, TC09/11           | inventory.integration-spec: mốc UTC/ngày VN, trang 2, kỳ mặc định, commit chen giữa count/items vẫn cùng snapshot                                                 |
+| F05, TC08/14           | inventory.integration-spec và inventory.test.tsx: allowlist không cost/URL ngoài, endpoint nguồn kiểm quyền riêng, route tĩnh picker                              |
+| UI, TC14               | inventory.test.tsx và stock-receipts.test.tsx: pending/empty/error/retry, số dư null, source navigation, route/returnTo và reload                                 |
 
 ```powershell
 cd backend

@@ -9,13 +9,13 @@ Giữ nguyên mã US-45-AC01–03, TC01–16. Không sửa requirement gốc.
 
 ## Hợp đồng API và UC-24/UC-10
 
-| API | Quyền | Nội dung |
-| --- | --- | --- |
-| `POST /api/me/orders/:id/cancel` | MEMBER, `orders.cancelOwn`, owner qua `members.account_id` | `{version, reason}` trim 10–500; operation `ORDER_CANCEL_OWN` |
-| `POST /api/orders/:id/cancel` | STAFF/ADMIN, `orders.cancelSupport` | Cùng input, WEBSITE/POS; operation `ORDER_CANCEL_SUPPORT` |
-| `POST /api/orders/:id/late-receipts` | STAFF/ADMIN, `transactions.confirmPayment` | TRANSFER, amount chuỗi VND, evidenceNote 10–500, receivingAccountCode, bankReference, receivedAt ISO có timezone; operation `RETAIL_LATE_RECEIPT` |
-| `GET /api/refunds`, `GET /api/refunds/:id` | STAFF/ADMIN, `refunds.read` | Queue/detail chỉ đọc; filter orderId/status/fromDate/toDate/page/limit; ngày tạo theo giờ VN, mặc định 30 ngày, tối đa 366 ngày |
-| `GET /api/me/orders`, `GET /api/me/orders/:id` | MEMBER, `orders.readOwn` | Adapter tối thiểu hỗ trợ US45 trên đơn đã lưu, gồm POS linked. List status/page/limit; không trả bankref/evidence/guard hoặc thông tin nội bộ người xác minh |
+| API                                            | Quyền                                                      | Nội dung                                                                                                                                                     |
+| ---------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/me/orders/:id/cancel`               | MEMBER, `orders.cancelOwn`, owner qua `members.account_id` | `{version, reason}` trim 10–500; operation `ORDER_CANCEL_OWN`                                                                                                |
+| `POST /api/orders/:id/cancel`                  | STAFF/ADMIN, `orders.cancelSupport`                        | Cùng input, WEBSITE/POS; operation `ORDER_CANCEL_SUPPORT`                                                                                                    |
+| `POST /api/orders/:id/late-receipts`           | STAFF/ADMIN, `transactions.confirmPayment`                 | TRANSFER, amount chuỗi VND, evidenceNote 10–500, receivingAccountCode, bankReference, receivedAt ISO có timezone; operation `RETAIL_LATE_RECEIPT`            |
+| `GET /api/refunds`, `GET /api/refunds/:id`     | STAFF/ADMIN, `refunds.read`                                | Queue/detail chỉ đọc; filter orderId/status/fromDate/toDate/page/limit; ngày tạo theo giờ VN, mặc định 30 ngày, tối đa 366 ngày                              |
+| `GET /api/me/orders`, `GET /api/me/orders/:id` | MEMBER, `orders.readOwn`                                   | Adapter tối thiểu hỗ trợ US45 trên đơn đã lưu, gồm POS linked. List status/page/limit; không trả bankref/evidence/guard hoặc thông tin nội bộ người xác minh |
 
 Lệnh người dùng bắt buộc Idempotency-Key UUIDv4. Hash DTO chuẩn hóa + target/version/channel;
 record kết quả cùng transaction. Auth/session/role được kiểm mỗi request. Own command kiểm owner

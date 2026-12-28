@@ -15,14 +15,14 @@ Staff/Admin có `stockReceipts.manage` thao tác RECEIPT của toàn nhóm vận
 Backend dùng fixed RBAC từ ACCESS_POLICY, kiểm session hiện hành trước request/replay/lookup.
 Member/PT không được xem phiếu hoặc giá nhập. Không DELETE, sửa POSTED, hủy ghi sổ hoặc sửa tồn trực tiếp.
 
-| Endpoint | Nội dung |
-| --- | --- |
-| GET `/api/stock-receipts` | `status?,q?,fromDate?,toDate?,page?,limit?`; q literal code/sourceReference; createdAt DESC, id DESC |
-| GET `/api/stock-receipts/:id` | Header/version/items snapshot/tổng cost/postedBy/At; movementIds và movements allowlist của chính phiếu |
-| POST `/api/stock-receipts` | `{reason,sourceReference?,items:[{productId,quantity,unitCost}]}` → 201 DRAFT version 0 |
-| PUT `/api/stock-receipts/:id` | `{version,reason,sourceReference?,items:[...]}` → thay toàn bộ DRAFT, version +1 |
-| POST `/api/stock-receipts/:id/post` | Chỉ `{version}` → 200 POSTED kèm movementIds |
-| GET `/api/inventory/product-options` | Phần phụ thuộc US-37: `q?,categoryId?,page?,limit?`; gồm ACTIVE/INACTIVE, không cost/price/balances |
+| Endpoint                             | Nội dung                                                                                                |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| GET `/api/stock-receipts`            | `status?,q?,fromDate?,toDate?,page?,limit?`; q literal code/sourceReference; createdAt DESC, id DESC    |
+| GET `/api/stock-receipts/:id`        | Header/version/items snapshot/tổng cost/postedBy/At; movementIds và movements allowlist của chính phiếu |
+| POST `/api/stock-receipts`           | `{reason,sourceReference?,items:[{productId,quantity,unitCost}]}` → 201 DRAFT version 0                 |
+| PUT `/api/stock-receipts/:id`        | `{version,reason,sourceReference?,items:[...]}` → thay toàn bộ DRAFT, version +1                        |
+| POST `/api/stock-receipts/:id/post`  | Chỉ `{version}` → 200 POSTED kèm movementIds                                                            |
+| GET `/api/inventory/product-options` | Phần phụ thuộc US-37: `q?,categoryId?,page?,limit?`; gồm ACTIVE/INACTIVE, không cost/price/balances     |
 
 Picker nhận quyền `inventory.read` hoặc `stockReceipts.manage` (cả hai hiện là STAFF/ADMIN).
 Trả identity/status/effectiveActive/inventoryState VALID/MISSING/INCONSISTENT.
@@ -48,14 +48,14 @@ DB Date UTC; API ISO 8601; UI Asia/Ho_Chi_Minh. Trang mặc định 1/20, limit 
 
 ## MongoDB và S05-I01
 
-| Collection | Trường và constraint chính |
-| --- | --- |
-| stock_documents | `_id=id`; code RCV-ObjectId hex24 unique; RECEIPT/ISSUE/ADJUSTMENT; DRAFT/POSTED; reason/source_reference; version Int32; total_cost Decimal128; actor/time server |
-| stock_document_items | `_id=id`; document_id/product_id unique; quantity_delta Int32; unit_cost/line_total_cost Decimal128; sku_snapshot/name_snapshot |
-| inventory (US-34) | product_id unique; on_hand/reserved/version Int32; guard_revision Int64; updated_at; 0≤reserved≤on_hand≤2147483647 |
-| stock_movements | event_key unique RECEIPT_POST:documentItemId; unique(product_id,sequence); sequence=version mới; deltas/before/after; kind/source_id/document_item_id/actor_id; snapshot/Date server |
-| stock_document_events | CREATED/UPDATED/POSTED; before/after allowlist; actor/time; request_key unique; unique partial(document_id,action) khi POSTED |
-| operation_requests (EN-02) | Ba operation STOCK_RECEIPT_*; kết quả và business writes cùng commit; không TTL |
+| Collection                 | Trường và constraint chính                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| stock_documents            | `_id=id`; code RCV-ObjectId hex24 unique; RECEIPT/ISSUE/ADJUSTMENT; DRAFT/POSTED; reason/source_reference; version Int32; total_cost Decimal128; actor/time server                   |
+| stock_document_items       | `_id=id`; document_id/product_id unique; quantity_delta Int32; unit_cost/line_total_cost Decimal128; sku_snapshot/name_snapshot                                                      |
+| inventory (US-34)          | product_id unique; on_hand/reserved/version Int32; guard_revision Int64; updated_at; 0≤reserved≤on_hand≤2147483647                                                                   |
+| stock_movements            | event_key unique RECEIPT_POST:documentItemId; unique(product_id,sequence); sequence=version mới; deltas/before/after; kind/source_id/document_item_id/actor_id; snapshot/Date server |
+| stock_document_events      | CREATED/UPDATED/POSTED; before/after allowlist; actor/time; request_key unique; unique partial(document_id,action) khi POSTED                                                        |
+| operation_requests (EN-02) | Ba operation STOCK_RECEIPT_*; kết quả và business writes cùng commit; không TTL                                                                                                      |
 
 StockModule quản lý phiếu; InventoryModule export InventoryWriter cho writer kho tiếp theo.
 S07 US-38 tách luồng dùng chung sang StockDocumentsService, StockReceiptsService giữ kind RECEIPT

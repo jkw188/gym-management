@@ -1,13 +1,13 @@
 // Tầng giao diện – gọi API (US-13 bước 2): danh mục gói GYM/PT công khai, chỉ có lệnh GET.
 // Dùng apiGet (không gắn access token) vì route public; Guest và Member nhận cùng dữ liệu (US-13-TC01).
-import { apiGet } from '../../api/client';
+import { apiGet } from "../../api/client";
 
 // Đúng 9 field PublicPlanDto backend trả (US-13-F02).
 export interface PublicPlan {
   id: string;
   code: string;
   name: string;
-  kind: 'GYM' | 'PT';
+  kind: "GYM" | "PT";
   durationDays: number;
   sessionsQuota: number;
   price: string;
@@ -37,14 +37,16 @@ export const servicesApi = {
   list(query: ServicesQuery) {
     // US-13-TC01: chỉ gửi tham số có giá trị, vì backend trả 400 cho "kind=" hay "minPrice=" rỗng.
     const params = new URLSearchParams();
-    if (query.kind) params.set('kind', query.kind);
-    if (query.q) params.set('q', query.q);
-    if (query.minPrice) params.set('minPrice', query.minPrice);
-    if (query.maxPrice) params.set('maxPrice', query.maxPrice);
-    if (query.page > 1) params.set('page', String(query.page));
-    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    if (query.kind) params.set("kind", query.kind);
+    if (query.q) params.set("q", query.q);
+    if (query.minPrice) params.set("minPrice", query.minPrice);
+    if (query.maxPrice) params.set("maxPrice", query.maxPrice);
+    if (query.page > 1) params.set("page", String(query.page));
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
     const text = params.toString();
-    return apiGet<PublicPlanPage>(text ? `/catalog/plans?${text}` : '/catalog/plans');
+    return apiGet<PublicPlanPage>(
+      text ? `/catalog/plans?${text}` : "/catalog/plans",
+    );
   },
   detail(id: string) {
     return apiGet<PublicPlan>(`/catalog/plans/${encodeURIComponent(id)}`);

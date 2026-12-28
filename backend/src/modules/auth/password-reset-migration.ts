@@ -11,20 +11,18 @@ export async function ensurePasswordResetRevisions(
   connection: Connection,
 ): Promise<void> {
   for (const [name, field] of REVISIONS) {
-    const invalid = await connection
-      .collection(name)
-      .findOne(
-        {
-          [field]: { $exists: true },
-          $expr: {
-            $or: [
-              { $not: [{ $in: [{ $type: `$${field}` }, ["int", "long"]] }] },
-              { $lt: [`$${field}`, 0] },
-            ],
-          },
+    const invalid = await connection.collection(name).findOne(
+      {
+        [field]: { $exists: true },
+        $expr: {
+          $or: [
+            { $not: [{ $in: [{ $type: `$${field}` }, ["int", "long"]] }] },
+            { $lt: [`$${field}`, 0] },
+          ],
         },
-        { projection: { _id: 1 } },
-      );
+      },
+      { projection: { _id: 1 } },
+    );
     if (invalid) throw new Error(`US05_INVALID_REVISION: ${name}/${field}`);
   }
   await connection

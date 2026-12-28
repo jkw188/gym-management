@@ -21,14 +21,14 @@ Hồ sơ, audit và operation result luôn cùng transaction. Không có API DEL
 
 ## API
 
-| Endpoint | Đầu vào / kết quả |
-| --- | --- |
-| GET `/api/trainers` | `q?`, `status?`, `page=1`, `limit=20` (≤100); `{items,page,limit,total,totalPages}` |
-| GET `/api/trainers/:id` | Chi tiết hồ sơ và contact cho Admin; allowlist, không credentials/session/auth_version |
-| POST `/api/trainers` | `{accountId,specialty,status}`; operation TRAINER_CREATE; 201, version 0 |
-| PATCH `/api/trainers/:id` | `{version,specialty?,status?}`; operation TRAINER_UPDATE; ít nhất một giá trị thay đổi; 200, version +1 |
-| GET `/api/trainers/:id/deactivation-blockers` | `kind?` BOOKING/SHIFT/PUBLIC_SESSION, page/limit; `{items,counts,asOf,page,limit,total,totalPages}` |
-| GET `/api/operations/:operation/:key` | Tra cứu kết quả theo actor hiện hành; TRAINER_CREATE/TRAINER_UPDATE chỉ ADMIN |
+| Endpoint                                      | Đầu vào / kết quả                                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| GET `/api/trainers`                           | `q?`, `status?`, `page=1`, `limit=20` (≤100); `{items,page,limit,total,totalPages}`                     |
+| GET `/api/trainers/:id`                       | Chi tiết hồ sơ và contact cho Admin; allowlist, không credentials/session/auth_version                  |
+| POST `/api/trainers`                          | `{accountId,specialty,status}`; operation TRAINER_CREATE; 201, version 0                                |
+| PATCH `/api/trainers/:id`                     | `{version,specialty?,status?}`; operation TRAINER_UPDATE; ít nhất một giá trị thay đổi; 200, version +1 |
+| GET `/api/trainers/:id/deactivation-blockers` | `kind?` BOOKING/SHIFT/PUBLIC_SESSION, page/limit; `{items,counts,asOf,page,limit,total,totalPages}`     |
+| GET `/api/operations/:operation/:key`         | Tra cứu kết quả theo actor hiện hành; TRAINER_CREATE/TRAINER_UPDATE chỉ ADMIN                           |
 
 Item list: `{id,accountId,fullName,specialty,status,version}`. Chi tiết bổ sung
 `phone,email?,accountStatus,roleCode,createdAt,updatedAt`. Tên/contact lấy từ account hiện hành.
@@ -117,14 +117,14 @@ Không báo ngừng PT trước commit và không tự hủy lịch. Link hủy 
 
 Truy vết nghiệm thu:
 
-| US-23 TC | Bằng chứng kiểm thử |
-| --- | --- |
-| TC01–05 | `test/trainers.integration-spec.ts`: HTTP/auth thật, unique index thật, DTO, projection |
-| TC06 | API stale version; EN-05 TC10 hai process ghi cùng version |
+| US-23 TC   | Bằng chứng kiểm thử                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------- |
+| TC01–05    | `test/trainers.integration-spec.ts`: HTTP/auth thật, unique index thật, DTO, projection                         |
+| TC06       | API stale version; EN-05 TC10 hai process ghi cùng version                                                      |
 | TC07/08/12 | API ba nguồn blocker, đang diễn ra và endAt=now; deactivate/reactivate, giữ BOOKED cũ; Vitest form/list/blocker |
-| TC04/09 | EN-05 TC10: 20 create cùng account, version race, deactivate vs create/confirm shift/book qua API thật, 10 vòng |
-| TC10 | API inject lỗi audit sau insert để kiểm rollback; inject mất response sau commit để lookup/replay đúng key |
-| TC11 | Account role/status API US-07/08; regression US-27/28/29 cho locked/inactive, giữ lịch và hủy hỗ trợ |
+| TC04/09    | EN-05 TC10: 20 create cùng account, version race, deactivate vs create/confirm shift/book qua API thật, 10 vòng |
+| TC10       | API inject lỗi audit sau insert để kiểm rollback; inject mất response sau commit để lookup/replay đúng key      |
+| TC11       | Account role/status API US-07/08; regression US-27/28/29 cho locked/inactive, giữ lịch và hủy hỗ trợ            |
 
 `npm run test:integration -- --runTestsByPath test/trainers.integration-spec.ts`;
 `npm test -- src/features/trainers/trainers.test.tsx` tại frontend.

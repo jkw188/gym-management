@@ -14,13 +14,13 @@ Mọi endpoint yêu cầu JWT/session/account hiện hành và fixed policy `sto
 Picker hợp thêm policy này nhưng không trả cost hay cấp thêm quyền nhập kho.
 Seed quyền dùng `ACCESS_POLICY` hiện có.
 
-| Endpoint | Input / output |
-| --- | --- |
-| POST `/api/stock-issues` | Key `STOCK_ISSUE_CREATE`; `{reason,sourceReference?,items:[{productId,quantity,unitCost}]}` → 201 DRAFT version 0 |
-| PATCH `/api/stock-issues/:id` | Key `STOCK_ISSUE_UPDATE`; toàn bộ input tạo + version → 200, version +1 |
-| POST `/api/stock-issues/:id/post` | Key `STOCK_ISSUE_POST`; chỉ `{version}` → 200 POSTED, postedAt/By, totalCost, movementIds |
-| GET `/api/stock-issues` | status?,q?,fromDate?,toDate?,page?,limit? → summary phân trang, chỉ kind ISSUE |
-| GET `/api/stock-issues/:id` | header, quantity dương, snapshot SKU/tên/cost, movements, version, audit trước/sau |
+| Endpoint                          | Input / output                                                                                                    |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| POST `/api/stock-issues`          | Key `STOCK_ISSUE_CREATE`; `{reason,sourceReference?,items:[{productId,quantity,unitCost}]}` → 201 DRAFT version 0 |
+| PATCH `/api/stock-issues/:id`     | Key `STOCK_ISSUE_UPDATE`; toàn bộ input tạo + version → 200, version +1                                           |
+| POST `/api/stock-issues/:id/post` | Key `STOCK_ISSUE_POST`; chỉ `{version}` → 200 POSTED, postedAt/By, totalCost, movementIds                         |
+| GET `/api/stock-issues`           | status?,q?,fromDate?,toDate?,page?,limit? → summary phân trang, chỉ kind ISSUE                                    |
+| GET `/api/stock-issues/:id`       | header, quantity dương, snapshot SKU/tên/cost, movements, version, audit trước/sau                                |
 
 Lệnh ghi cần UUID v4 `Idempotency-Key`. DTO strict từ chối field lạ, actor/orderId/items tại post.
 Sai ID/filter/input: 400; phiên: 401; quyền: 403; không có/sai kind: 404; version/state/tồn: 409;
@@ -51,13 +51,13 @@ Version cũ chặn VERSION_CONFLICT; thiếu khả dụng chặn INSUFFICIENT_AV
 không tự giảm lượng, hủy reservation hay giảm reserved. MISSING/INCONSISTENT chặn, không upsert số dư.
 Một dòng/movement/audit/key lỗi rollback mọi ghi, kể cả guard. US-38 không phát sinh notification/outbox mới.
 
-| Collection | Hợp đồng US-38 trên schema/index US-36 |
-| --- | --- |
-| stock_documents | kind ISSUE, ISS-ObjectId code unique, DRAFT/POSTED, version, reason/source_reference, actors/times, total_cost Decimal128 |
-| stock_document_items | unique(document_id,product_id), quantity_delta âm, unit_cost/line_total_cost Decimal128, snapshots; item IDs giữ nguyên khi post |
-| stock_movements | ISSUE_POST:itemId event_key unique; unique(product_id,sequence), delta(−q,0), before/after, source_type STOCK_ISSUE, source_id/code, document_item_id; không order_item_id giả |
-| stock_document_events | CREATED/UPDATED/POSTED, before/after chứa version và reason, actor/time/request_key; POSTED duy nhất mỗi document |
-| operation_requests | STOCK_ISSUE_CREATE/UPDATE/POST, unique(actor_id,operation,client_key); hash chuẩn hóa gồm target/version, response gốc cùng transaction |
+| Collection            | Hợp đồng US-38 trên schema/index US-36                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| stock_documents       | kind ISSUE, ISS-ObjectId code unique, DRAFT/POSTED, version, reason/source_reference, actors/times, total_cost Decimal128                                                      |
+| stock_document_items  | unique(document_id,product_id), quantity_delta âm, unit_cost/line_total_cost Decimal128, snapshots; item IDs giữ nguyên khi post                                               |
+| stock_movements       | ISSUE_POST:itemId event_key unique; unique(product_id,sequence), delta(−q,0), before/after, source_type STOCK_ISSUE, source_id/code, document_item_id; không order_item_id giả |
+| stock_document_events | CREATED/UPDATED/POSTED, before/after chứa version và reason, actor/time/request_key; POSTED duy nhất mỗi document                                                              |
+| operation_requests    | STOCK_ISSUE_CREATE/UPDATE/POST, unique(actor_id,operation,client_key); hash chuẩn hóa gồm target/version, response gốc cùng transaction                                        |
 
 POSTED bất biến, không update/delete/reverse. Cùng key/payload replay HTTP/body gốc trước kiểm version hiện tại;
 payload khác trả IDEMPOTENCY_CONFLICT. Key mới trên POSTED trả kết quả đã ghi sổ,
@@ -77,13 +77,13 @@ UI đọc tồn thật và hiển thị thời điểm đọc; backend kiểm l�
 
 ## Truy vết kiểm thử và vận hành
 
-| Requirement / TC | Kiểm thử |
-| --- | --- |
-| F01/02, TC01–04/08 | stock-issues.integration-spec: nháp, quyền/phiên/role đổi, DTO/tiền, inactive, sai kind, Swagger |
-| F03/04, TC05–07 | Receipt/POS writer thật tạo 10/4, xuất 6 và chặn 7; rollback dòng cuối/movement/audit/key; ledger oracle |
-| F04/05, TC09–11 | Hai tiến trình Node: ISSUE/ISSUE, ISSUE/POS reserve, ISSUE/RECEIPT, ISSUE/POS fulfill; 20 same-key, key mới, CAS edit/post |
-| F05, TC12 | Mất phản hồi sau commit → lookup/replay; source navigation, immutable snapshot/audit |
-| UI, TC12 | stock-issues.test.tsx: confirmation, pending, unknown/lookup 404, conflict/reload, thiếu tồn, routing; inventory.test.tsx: link ISSUE đúng quyền |
+| Requirement / TC   | Kiểm thử                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| F01/02, TC01–04/08 | stock-issues.integration-spec: nháp, quyền/phiên/role đổi, DTO/tiền, inactive, sai kind, Swagger                                                 |
+| F03/04, TC05–07    | Receipt/POS writer thật tạo 10/4, xuất 6 và chặn 7; rollback dòng cuối/movement/audit/key; ledger oracle                                         |
+| F04/05, TC09–11    | Hai tiến trình Node: ISSUE/ISSUE, ISSUE/POS reserve, ISSUE/RECEIPT, ISSUE/POS fulfill; 20 same-key, key mới, CAS edit/post                       |
+| F05, TC12          | Mất phản hồi sau commit → lookup/replay; source navigation, immutable snapshot/audit                                                             |
+| UI, TC12           | stock-issues.test.tsx: confirmation, pending, unknown/lookup 404, conflict/reload, thiếu tồn, routing; inventory.test.tsx: link ISSUE đúng quyền |
 
 Suite integration dùng MongoMemoryReplSet 8.0.17, DB tạm `gym_test_us38`, hai Nest app và hai process
 qua harness `scripts/en05-app.cjs`; cần build backend trước. Fixture không dùng dữ liệu vận hành.
