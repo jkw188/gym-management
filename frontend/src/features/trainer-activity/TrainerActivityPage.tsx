@@ -24,6 +24,8 @@ import { ApiError, apiClient } from "../../api/client";
 import { useRecordId } from "../auth/OperationsRecordLink";
 import { BookingCorrectionForm } from "./BookingCorrectionForm";
 import { formatAsOf } from "../pt-bookings/pt-booking-format";
+import { formatDay } from "../../utils/day";
+import { shortId } from "../../utils/labels";
 import {
   trainerActivityApi,
   type ActivityDetail,
@@ -279,12 +281,12 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
               icon: "calendar",
             },
             {
-              label: "Đã ghi ra",
+              label: "Đã chấm công đủ",
               value: list?.summary.attendanceClosed ?? "—",
               icon: "clock",
             },
             {
-              label: "Chưa chấm công",
+              label: "Ca chưa có chấm công",
               value: list?.summary.attendanceMissing ?? "—",
               icon: "user",
             },
@@ -377,7 +379,8 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
               <div>
                 <dt>Kỳ báo cáo (VN)</dt>
                 <dd>
-                  {list.range.fromDate} – {list.range.toDate}
+                  {formatDay(list.range.fromDate)} –{" "}
+                  {formatDay(list.range.toDate)}
                 </dd>
               </div>
               <div>
@@ -389,15 +392,17 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                 <dd>{list.summary.shiftCount}</dd>
               </div>
               <div>
-                <dt>Đã ghi ra (CLOSED)</dt>
+                <dt>Đã chấm công đủ (có giờ vào và ra)</dt>
                 <dd>{list.summary.attendanceClosed}</dd>
               </div>
               <div>
-                <dt>Đang mở (OPEN)</dt>
+                <dt>Đã vào, chưa ra</dt>
                 <dd>{list.summary.attendanceOpen}</dd>
               </div>
               <div>
-                <dt>Chưa chấm công (MISSING)</dt>
+                <dt>
+                  Chưa có chấm công (tính cả ca đã hủy và ca chưa tới giờ)
+                </dt>
                 <dd>{list.summary.attendanceMissing}</dd>
               </div>
               <div>
@@ -407,14 +412,14 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                 </dd>
               </div>
               <div>
-                <dt>Chờ xác nhận (BOOKED) / Hủy</dt>
+                <dt>Chờ xác nhận / Hủy</dt>
                 <dd>
                   {list.summary.pendingCompletionCount} /{" "}
                   {list.summary.cancelledCount}
                 </dd>
               </div>
               <div className="gm-facts-wide">
-                <dt>Tổng giờ thực tế (CLOSED hợp lệ)</dt>
+                <dt>Tổng giờ thực tế (ca chấm công đủ, hợp lệ)</dt>
                 <dd>
                   {(list.summary.actualMinutesTotal / 60).toLocaleString(
                     "vi-VN",
@@ -477,7 +482,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                         </td>
                         <td>
                           <span className="gm-table-code" title={trainer.id}>
-                            {trainer.id}
+                            {shortId(trainer.id)}
                           </span>
                         </td>
                         <td>
@@ -575,11 +580,12 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                   <div>
                     <dt>Kỳ báo cáo (VN)</dt>
                     <dd>
-                      {detail.range.fromDate} – {detail.range.toDate}
+                      {formatDay(detail.range.fromDate)} –{" "}
+                      {formatDay(detail.range.toDate)}
                     </dd>
                   </div>
                   <div>
-                    <dt>Tổng ca / Đã ghi ra</dt>
+                    <dt>Tổng ca / Đã chấm công đủ</dt>
                     <dd>
                       {detail.summary.shiftCount} /{" "}
                       {detail.summary.attendanceClosed}
@@ -673,11 +679,14 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                             <>
                               {detail.shiftsPage.items.map((shift) => (
                                 <tr key={shift.id}>
+                                  {/* US-32-TC05: hiện đủ giờ bắt đầu và kết thúc ca, kèm cảnh báo dữ liệu nguồn. */}
                                   <td>
                                     <strong>{time(shift.startAt)}</strong>
                                     <small className="jk-table-date">
+                                      → {time(shift.endAt)} ·{" "}
                                       {shift.location || "—"}
                                     </small>
+                                    <Issues values={shift.dataIssue} inline />
                                   </td>
                                   <td>
                                     <StatusChip
@@ -709,15 +718,17 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                                     {time(shift.attendance.checkInAt)} –{" "}
                                     {time(shift.attendance.checkOutAt)}
                                   </td>
+                                  {/* US-32-TC03: thiếu phút không hiện thành 0. */}
                                   <td>
                                     {shift.attendance.actualMinutes === null
-                                      ? "—"
+                                      ? "Chưa có dữ liệu hợp lệ"
                                       : `${shift.attendance.actualMinutes} phút`}
                                   </td>
                                   <td>
                                     <button
                                       type="button"
                                       className="gm-row-link"
+                                      aria-label="Xem nguồn ca/chấm công"
                                       disabled={correctionLocked}
                                       onClick={() =>
                                         setSource({
@@ -796,6 +807,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                                     <small className="jk-table-date">
                                       → {time(booking.endAt)}
                                     </small>
+                                    <Issues values={booking.dataIssue} inline />
                                   </td>
                                   <td>
                                     <StatusChip
@@ -816,6 +828,7 @@ function ActivityContent({ bookingId }: { bookingId: string }) {
                                     <button
                                       type="button"
                                       className="gm-row-link"
+                                      aria-label="Xem nguồn buổi PT"
                                       disabled={correctionLocked}
                                       onClick={() =>
                                         setSource({

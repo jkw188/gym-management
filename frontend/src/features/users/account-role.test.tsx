@@ -85,15 +85,19 @@ function show(ownAccount = false, strict = false) {
   return callbacks;
 }
 async function fill() {
-  await screen.findByLabelText("Vai trò đích");
-  fireEvent.change(screen.getByLabelText("Vai trò đích"), {
+  await screen.findByLabelText("Vai trò đích *");
+  fireEvent.change(screen.getByLabelText("Vai trò đích *"), {
     target: { value: "STAFF" },
   });
-  fireEvent.change(screen.getByLabelText("Lý do đổi vai trò"), {
-    target: { value: `  ${reason}  ` },
-  });
+  fireEvent.change(
+    screen.getByLabelText("Lý do đổi vai trò (10–500 ký tự) *"),
+    { target: { value: `  ${reason}  ` } },
+  );
   fireEvent.click(screen.getByRole("checkbox"));
 }
+// Giao diện mới không in "phiên bản"; đọc vai trò hiện tại trong bảng thông tin tài khoản.
+const currentRole = () =>
+  screen.getByText("Vai trò hiện tại").nextElementSibling?.textContent;
 const submitButton = () =>
   screen.getByRole("button", {
     name: "Xác nhận phân quyền",
@@ -103,19 +107,20 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
   it("shows the current role/version, fixed matrix and a single role; validates reason and confirmation", async () => {
     const submit = vi.spyOn(usersApi, "changeRole").mockResolvedValue(changed);
     const callbacks = show();
-    await screen.findByLabelText("Vai trò đích");
+    await screen.findByLabelText("Vai trò đích *");
     expect(
       screen.getByRole("table", { name: "Ma trận quyền cố định" }),
     ).toBeDefined();
     expect(
-      (screen.getByLabelText("Vai trò đích") as HTMLSelectElement).multiple,
+      (screen.getByLabelText("Vai trò đích *") as HTMLSelectElement).multiple,
     ).toBe(false);
     expect(screen.getAllByRole("option")).toHaveLength(4);
     expect(submitButton().disabled).toBe(true);
     await fill();
-    fireEvent.change(screen.getByLabelText("Lý do đổi vai trò"), {
-      target: { value: " short " },
-    });
+    fireEvent.change(
+      screen.getByLabelText("Lý do đổi vai trò (10–500 ký tự) *"),
+      { target: { value: " short " } },
+    );
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
       false,
     );
@@ -123,9 +128,10 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
     fireEvent.click(submitButton());
     expect(submit).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("10–500");
-    fireEvent.change(screen.getByLabelText("Lý do đổi vai trò"), {
-      target: { value: `  ${reason}  ` },
-    });
+    fireEvent.change(
+      screen.getByLabelText("Lý do đổi vai trò (10–500 ký tự) *"),
+      { target: { value: `  ${reason}  ` } },
+    );
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(submitButton());
     await waitFor(() =>
@@ -136,6 +142,23 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
       version: 4,
       reason,
     });
+  });
+
+  it("Sửa lỗi chạy thử: Admin hoạt động cuối cùng không đổi được vai trò; còn Admin khác thì đổi được", async () => {
+    const count = vi.spyOn(usersApi, "countActiveAdmins").mockResolvedValue(1);
+    show();
+    await screen.findByText(/Admin đang hoạt động cuối cùng/);
+    expect(
+      (screen.getByLabelText("Vai trò đích *") as HTMLSelectElement).matches(
+        ":disabled",
+      ),
+    ).toBe(true);
+    cleanup();
+    count.mockResolvedValue(2);
+    show();
+    await fill();
+    expect(screen.queryByText(/Admin đang hoạt động cuối cùng/)).toBeNull();
+    expect(submitButton().disabled).toBe(false);
   });
 
   it("blocks duplicate submit/close while waiting and updates only after 200", async () => {
@@ -154,10 +177,10 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
     expect(submit).toHaveBeenCalledTimes(1);
     expect(callbacks.onSaved).not.toHaveBeenCalled();
     expect(
-      (screen.getByRole("button", { name: "Đóng" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: "Quay lại" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
-    expect(screen.getByText(/Admin — Hoạt động — phiên bản 4/)).toBeDefined();
+    expect(currentRole()).toBe("Admin");
     await act(async () => finish(changed));
     expect(callbacks.onSaved).toHaveBeenCalledWith(changed);
   });
@@ -178,14 +201,21 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
       show();
       await fill();
       fireEvent.click(submitButton());
-      await screen.findByText(new RegExp(`${code}.*request-us08`));
+      // ROLE_IN_USE hiện câu dễ hiểu thay cho câu của backend, vẫn kèm mã tra cứu.
+      const expectedText =
+        code === "ROLE_IN_USE"
+          ? "đang gắn với hồ sơ hội viên hoặc hồ sơ PT"
+          : code;
+      await screen.findByText(new RegExp(`${expectedText}.*request-us08`));
       expect(submitButton().disabled).toBe(true);
       expect(
-        (screen.getByLabelText("Vai trò đích") as HTMLSelectElement).value,
+        (screen.getByLabelText("Vai trò đích *") as HTMLSelectElement).value,
       ).toBe("STAFF");
       expect(
         (
-          screen.getByLabelText("Lý do đổi vai trò") as HTMLTextAreaElement
+          screen.getByLabelText(
+            "Lý do đổi vai trò (10–500 ký tự) *",
+          ) as HTMLTextAreaElement
         ).value.trim(),
       ).toBe(reason);
       vi.mocked(usersApi.statusDetail).mockResolvedValueOnce({
@@ -195,14 +225,26 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Tải lại tài khoản và quyền" }),
       );
-      await screen.findByText(/phiên bản 5/);
+      await waitFor(() =>
+        expect(usersApi.statusDetail).toHaveBeenCalledTimes(2),
+      );
       expect(submit).toHaveBeenCalledTimes(1);
       expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
         false,
       );
       expect(
-        (screen.getByLabelText("Vai trò đích") as HTMLSelectElement).value,
+        (screen.getByLabelText("Vai trò đích *") as HTMLSelectElement).value,
       ).toBe("STAFF");
+      // Xác nhận lại rồi gửi: lệnh mới phải mang version 5 vừa tải.
+      fireEvent.click(screen.getByRole("checkbox"));
+      fireEvent.click(submitButton());
+      await waitFor(() =>
+        expect(submit).toHaveBeenLastCalledWith(account.id, {
+          roleCode: "STAFF",
+          version: 5,
+          reason,
+        }),
+      );
     },
   );
 
@@ -222,7 +264,7 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Tải lại tài khoản và quyền" }),
       );
-      await screen.findByText(/Nhân viên — Hoạt động — phiên bản 5/);
+      await waitFor(() => expect(currentRole()).toBe("Nhân viên"));
       expect(submit).toHaveBeenCalledTimes(1);
       expect(callbacks.onSaved).not.toHaveBeenCalled();
     },
@@ -257,7 +299,7 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
     const submit = vi.spyOn(usersApi, "changeRole");
     show(false, true);
     await screen.findByText("PERMISSION_CATALOG_NOT_READY");
-    expect(screen.queryByLabelText("Vai trò đích")).toBeNull();
+    expect(screen.queryByLabelText("Vai trò đích *")).toBeNull();
     vi.mocked(usersApi.accessRoles).mockResolvedValueOnce({ items: [] });
     fireEvent.click(
       screen.getByRole("button", { name: "Tải lại tài khoản và quyền" }),
@@ -267,7 +309,7 @@ describe("US-08 TC16: role dialog and UsersPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Tải lại tài khoản và quyền" }),
     );
-    await screen.findByLabelText("Vai trò đích");
+    await screen.findByLabelText("Vai trò đích *");
     expect(submitButton().disabled).toBe(true);
     expect(submit).not.toHaveBeenCalled();
   });

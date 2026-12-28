@@ -96,6 +96,12 @@ afterEach(() => {
   vi.restoreAllMocks();
   window.history.pushState({}, "", "/");
 });
+// Giao diện mới (18/12): sổ biến động nằm ở tab "Biến động"; nút "Xem biến động WATER" trên dòng số dư mở thẳng tab này.
+async function openMovements() {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Xem biến động WATER" }),
+  );
+}
 
 describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty and protected source navigation", () => {
   it("chọn tên danh mục qua các trang và giữ lọc ID danh mục ngừng bán", async () => {
@@ -141,12 +147,14 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
     expect(screen.getByRole("status").textContent).toContain(
       "Đang tải tồn kho",
     );
-    await screen.findByRole("button", { name: "Xem kho WATER" });
-    const row = screen.getByText("WATER · Nước").closest("tr")!;
+    const row = (
+      await screen.findByRole("button", { name: "Xem số dư WATER" })
+    ).closest("tr")!;
+    expect(within(row).getByText("Nước")).toBeDefined();
     expect(within(row).getByText("10")).toBeDefined();
     expect(within(row).getByText("3")).toBeDefined();
     expect(within(row).getByText("7")).toBeDefined();
-    expect(within(row).getByText(/INACTIVE/)).toBeDefined();
+    expect(within(row).getByText("Đang ngừng bán")).toBeDefined();
     expect(screen.queryByRole("button", { name: /Sửa tồn/ })).toBeNull();
     vi.mocked(inventoryApi.list).mockResolvedValueOnce({
       ...page,
@@ -181,7 +189,7 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
     await userEvent.click(screen.getByRole("button", { name: "Tải lại kho" }));
     await screen.findByRole("alert");
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
-    await screen.findByRole("button", { name: "Xem kho WATER" });
+    await screen.findByRole("button", { name: "Xem số dư WATER" });
   });
   it.each(["MISSING", "INCONSISTENT"] as const)(
     "warns %s and displays unknown balances as dashes, never fabricated zero",
@@ -201,12 +209,13 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
       vi.mocked(inventoryApi.detail).mockResolvedValue(invalid);
       show();
       await userEvent.click(
-        await screen.findByRole("button", { name: "Xem kho WATER" }),
+        await screen.findByRole("button", { name: "Xem số dư WATER" }),
       );
       await screen.findByText(/Dữ liệu kho cần đối chiếu/);
+      // Hộp thoại số dư: tồn thực tế, đang giữ, khả dụng, phiên bản đều là "—".
       expect(
         within(
-          screen.getByRole("region", { name: "Chi tiết kho" }),
+          screen.getByRole("dialog", { name: "Chi tiết · WATER" }),
         ).getAllByText("—"),
       ).toHaveLength(4);
     },
@@ -218,15 +227,14 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
       totalPages: 2,
     });
     show();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Xem kho WATER" }),
-    );
-    const detail = await screen.findByRole("region", { name: "Chi tiết kho" });
-    await screen.findByText("Tên lúc nhập", { exact: false });
+    await openMovements();
+    await screen.findByRole("button", { name: "Xem biến động 2" });
     expect(
-      within(detail).getByText("Khả dụng hiện tại").nextElementSibling
-        ?.textContent,
-    ).toBe("7");
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "SPAN" && element.textContent === "Khả dụng: 7",
+      ),
+    ).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     fireEvent.change(screen.getByLabelText("Từ ngày biến động"), {
       target: { value: "2026-11-01" },
@@ -247,7 +255,9 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
       ),
     );
     await userEvent.click(
-      within(detail).getByRole("button", { name: "Trang sau" }),
+      within(
+        screen.getByRole("navigation", { name: "Phân trang biến động kho" }),
+      ).getByRole("button", { name: "Trang sau" }),
     );
     await waitFor(() =>
       expect(inventoryApi.history).toHaveBeenLastCalledWith(
@@ -256,12 +266,23 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
         expect.any(AbortSignal),
       ),
     );
-    expect(within(detail).getByText("5 / 3")).toBeDefined();
-    expect(within(detail).getByText("10 / 3")).toBeDefined();
+    // Số dư hiện tại không đổi theo kỳ/trang lọc.
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "SPAN" && element.textContent === "Khả dụng: 7",
+      ),
+    ).toBeDefined();
     await userEvent.click(
-      screen.getByRole("button", { name: "Xem biến động 2" }),
+      await screen.findByRole("button", { name: "Xem biến động 2" }),
     );
-    const link = await screen.findByRole("link", { name: "Mở phiếu nguồn" });
+    const dialog = await screen.findByRole("dialog", { name: "Chi tiết · #2" });
+    // Tồn trước/sau lấy đúng snapshot đã lưu của biến động.
+    expect(within(dialog).getByText("5 (giữ 3)")).toBeDefined();
+    expect(within(dialog).getByText("10 (giữ 3)")).toBeDefined();
+    const link = within(dialog).getByRole("link", {
+      name: "Mở nghiệp vụ nguồn",
+    });
     expect(link.getAttribute("href")).toBe(
       `/staff/stock-receipts?documentId=${sourceId}`,
     );
@@ -275,11 +296,15 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
       new ApiError("Không tải được số dư"),
     );
     show();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Xem kho WATER" }),
-    );
+    await openMovements();
     await screen.findByText("Không tải được sổ");
-    await screen.findByText("Không tải được số dư");
+    // Giao diện mới: đọc số dư lỗi thì giữ số dư vừa đọc từ danh sách (không quy về 0).
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "SPAN" && element.textContent === "Khả dụng: 7",
+      ),
+    ).toBeDefined();
     vi.mocked(inventoryApi.history).mockResolvedValue({
       ...history,
       items: [],
@@ -287,7 +312,7 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
       totalPages: 0,
     });
     await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại chi tiết kho" }),
+      screen.getByRole("button", { name: "Tải lại biến động" }),
     );
     await screen.findByText("Chưa có biến động trong kỳ đã chọn.");
     const count = vi.mocked(inventoryApi.list).mock.calls.length;
@@ -302,14 +327,14 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
       sourcePath: "https://untrusted.invalid/cost",
     });
     show();
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Xem kho WATER" }),
-    );
+    await openMovements();
     await userEvent.click(
       await screen.findByRole("button", { name: "Xem biến động 2" }),
     );
-    await screen.findByText(/Quyền xem phiếu và giá nhập/);
-    expect(screen.queryByRole("link", { name: "Mở phiếu nguồn" })).toBeNull();
+    await screen.findByRole("dialog", { name: "Chi tiết · #2" });
+    expect(
+      screen.queryByRole("link", { name: "Mở nghiệp vụ nguồn" }),
+    ).toBeNull();
   });
   it.each(["/admin", "/staff"])(
     "opens verified ISSUE source only for Admin (%s)",
@@ -325,14 +350,12 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
           <InventoryPage />
         </MemoryRouter>,
       );
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Xem kho WATER" }),
-      );
+      await openMovements();
       await userEvent.click(
         await screen.findByRole("button", { name: "Xem biến động 2" }),
       );
-      await screen.findByText(/Quyền xem phiếu và giá nhập/);
-      const link = screen.queryByRole("link", { name: "Mở phiếu nguồn" });
+      await screen.findByRole("dialog", { name: "Chi tiết · #2" });
+      const link = screen.queryByRole("link", { name: "Mở nghiệp vụ nguồn" });
       if (home === "/admin")
         expect(link?.getAttribute("href")).toBe(
           `/admin/stock-issues?documentId=${sourceId}`,
@@ -354,14 +377,12 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
           <InventoryPage />
         </MemoryRouter>,
       );
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Xem kho WATER" }),
-      );
+      await openMovements();
       await userEvent.click(
         await screen.findByRole("button", { name: "Xem biến động 2" }),
       );
-      await screen.findByText(/Quyền xem phiếu và giá nhập/);
-      const link = screen.queryByRole("link", { name: "Mở phiếu nguồn" });
+      await screen.findByRole("dialog", { name: "Chi tiết · #2" });
+      const link = screen.queryByRole("link", { name: "Mở nghiệp vụ nguồn" });
       if (home === "/admin")
         expect(link?.getAttribute("href")).toBe(
           `/admin/stock-adjustments?documentId=${sourceId}`,
@@ -391,7 +412,7 @@ describe("US-37 TC14: inventory UI, historical snapshots, loading/error/empty an
       expect(resolveReturnTo(path, roleCode)).toBe(path);
       window.history.pushState({}, "", path);
       render(<App />);
-      await screen.findByRole("button", { name: "Xem kho WATER" });
+      await screen.findByRole("button", { name: "Xem số dư WATER" });
       cleanup();
       vi.spyOn(stockReceiptsApi, "detail").mockRejectedValue(
         new ApiError("Không có quyền xem phiếu nguồn", 403),

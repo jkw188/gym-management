@@ -628,6 +628,9 @@ describe("US-68 bước 7 – Return, QUERYDR, trạng thái attempt, reconcile 
       "applicationState",
       "refundState",
       "expiresAt",
+      "sourceType",
+      "orderCode",
+      "pickupLocation",
     ];
     expect(
       Object.keys(view.body).filter((key) => !allowed.includes(key)),

@@ -13,7 +13,7 @@ import { ApiError, apiClient } from "../../api/client";
 import { resolveReturnTo } from "../auth/auth.routes";
 import { RetailCatalogPage } from "./RetailCatalogPage";
 import { RetailForm } from "./RetailForm";
-import { RetailImage } from "./RetailImage";
+import { DEFAULT_PRODUCT_IMAGE, RetailImage } from "./RetailImage";
 import {
   retailApi,
   type Category,
@@ -84,8 +84,10 @@ describe("US-34 admin retail UI", () => {
     fireEvent.change(screen.getByLabelText("Trạng thái"), {
       target: { value: "INACTIVE" },
     });
-    await userEvent.click(screen.getByRole("button", { name: "Xem trước" }));
-    await screen.findByText(/4 sản phẩm có trạng thái ACTIVE sẽ bị ẩn/);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xem trước & lưu" }),
+    );
+    await screen.findByText(/4 sản phẩm đang bán sẽ bị ẩn/);
     expect(save).not.toHaveBeenCalled();
     expect(retailApi.detail).toHaveBeenCalledWith("categories", category.id);
     await userEvent.click(screen.getByRole("button", { name: "Xác nhận lưu" }));
@@ -109,13 +111,15 @@ describe("US-34 admin retail UI", () => {
         onClose={vi.fn()}
       />,
     );
-    await screen.findByRole("option", { name: "Đồ uống (ACTIVE)" });
-    expect(screen.getByLabelText("SKU")).toHaveProperty("disabled", true);
+    await screen.findByRole("option", { name: "Đồ uống" });
+    expect(screen.getByLabelText("SKU *")).toHaveProperty("disabled", true);
     expect(
       screen.queryByLabelText(/Tồn kho|Giá vốn|reserved|onHand/i),
     ).toBeNull();
     fireEvent.change(screen.getByLabelText("Mô tả"), { target: { value: "" } });
-    await userEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xem trước & lưu" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Xác nhận lưu" }));
     expect(save).toHaveBeenCalledWith(
       "products",
@@ -144,28 +148,27 @@ describe("US-34 admin retail UI", () => {
         onClose={vi.fn()}
       />,
     );
-    await screen.findByRole("option", { name: "Đồ uống (ACTIVE)" });
-    fireEvent.change(screen.getByLabelText("Tên"), {
+    await screen.findByRole("option", { name: "Đồ uống" });
+    fireEvent.change(screen.getByLabelText("Tên *"), {
       target: { value: "Bản nhập" },
     });
-    await userEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xem trước & lưu" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Xác nhận lưu" }));
     await screen.findByText("Phiên bản cũ");
-    expect(screen.getByLabelText("Tên")).toHaveProperty("value", "Bản nhập");
-    expect(screen.getByRole("button", { name: "Xem trước" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(screen.getByLabelText("Tên *")).toHaveProperty("value", "Bản nhập");
+    expect(
+      screen.getByRole("button", { name: "Xem trước & lưu" }),
+    ).toHaveProperty("disabled", true);
     vi.mocked(retailApi.detail).mockResolvedValueOnce({
       ...product,
       name: "Bản mới",
       version: 1,
     });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại dữ liệu" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tải lại" }));
     await waitFor(() =>
-      expect(screen.getByLabelText("Tên")).toHaveProperty("value", "Bản mới"),
+      expect(screen.getByLabelText("Tên *")).toHaveProperty("value", "Bản mới"),
     );
   });
   it("network/unknown outcome freezes draft and reuses key/payload even after lookup 404", async () => {
@@ -185,13 +188,16 @@ describe("US-34 admin retail UI", () => {
     );
     const saved = vi.fn();
     render(<RetailForm kind="categories" onSaved={saved} onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Tên"), {
+    fireEvent.change(screen.getByLabelText("Tên *"), {
       target: { value: "Đồ uống" },
     });
-    await userEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xem trước & lưu" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Xác nhận lưu" }));
     await screen.findByText("Mất kết nối");
-    expect(screen.getByRole("button", { name: "Đóng form" })).toHaveProperty(
+    expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Quay lại sửa" })).toHaveProperty(
       "disabled",
       true,
     );
@@ -199,7 +205,8 @@ describe("US-34 admin retail UI", () => {
       screen.getByRole("button", { name: "Tra cứu kết quả" }),
     );
     await screen.findByText("Chưa thấy kết quả");
-    expect(screen.getByRole("button", { name: "Đóng form" })).toHaveProperty(
+    expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Quay lại sửa" })).toHaveProperty(
       "disabled",
       true,
     );
@@ -218,17 +225,19 @@ describe("US-34 admin retail UI", () => {
     );
     const saved = vi.fn();
     render(<RetailForm kind="products" onSaved={saved} onClose={vi.fn()} />);
-    await screen.findByRole("option", { name: "Đồ uống (ACTIVE)" });
-    fireEvent.change(screen.getByLabelText("Tên"), {
+    await screen.findByRole("option", { name: "Đồ uống" });
+    fireEvent.change(screen.getByLabelText("Tên *"), {
       target: { value: " Nước suối " },
     });
-    fireEvent.change(screen.getByLabelText("SKU"), {
+    fireEvent.change(screen.getByLabelText("SKU *"), {
       target: { value: "water" },
     });
-    fireEvent.change(screen.getByLabelText("Danh mục"), {
+    fireEvent.change(screen.getByLabelText("Danh mục *"), {
       target: { value: category.id },
     });
-    await userEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xem trước & lưu" }),
+    );
     expect(save).not.toHaveBeenCalled();
     await userEvent.dblClick(
       screen.getByRole("button", { name: "Xác nhận lưu" }),
@@ -301,11 +310,19 @@ describe("US-34 admin retail UI", () => {
     const { rerender, container } = render(
       <RetailImage url="javascript:alert(1)" name="Nước" />,
     );
-    expect(screen.getByRole("img").textContent).toBe("Chưa có ảnh");
-    expect(container.querySelector("img")).toBeNull();
+    // Giao diện mới: URL không an toàn hoặc ảnh lỗi thì dùng ảnh mặc định, không bao giờ nạp URL đó.
+    expect(screen.getByRole("img").getAttribute("src")).toBe(
+      DEFAULT_PRODUCT_IMAGE,
+    );
+    expect(container.querySelector('img[src^="javascript"]')).toBeNull();
     rerender(<RetailImage url="https://example.test/404.png" name="Nước" />);
+    expect(screen.getByRole("img").getAttribute("src")).toBe(
+      "https://example.test/404.png",
+    );
     fireEvent.error(screen.getByRole("img"));
-    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("img").getAttribute("src")).toBe(
+      DEFAULT_PRODUCT_IMAGE,
+    );
     cleanup();
     const form = render(
       <RetailForm
@@ -315,13 +332,15 @@ describe("US-34 admin retail UI", () => {
         onClose={vi.fn()}
       />,
     );
-    await screen.findByRole("option", { name: "Đồ uống (ACTIVE)" });
-    fireEvent.change(screen.getByLabelText("Tên"), {
+    await screen.findByRole("option", { name: "Đồ uống" });
+    fireEvent.change(screen.getByLabelText("Tên *"), {
       target: { value: "Tên mới" },
     });
-    await userEvent.click(screen.getByRole("button", { name: "Xem trước" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xem trước & lưu" }),
+    );
     expect(
-      screen.getByText("<b>nội dung</b>", { selector: "p" }),
+      screen.getByText("<b>nội dung</b>", { selector: "dd" }),
     ).toBeDefined();
     expect(form.container.querySelector("b")).toBeNull();
   });

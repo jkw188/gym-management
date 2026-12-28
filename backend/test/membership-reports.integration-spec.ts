@@ -262,6 +262,40 @@ describe("US-50 / UC-38 / S08-M01 (MongoDB replica set + real JWT)", () => {
       .collection("accounts")
       .updateOne({ _id: auth.MEMBER.id }, { $set: { status: "ACTIVE" } });
   });
+  it("Sửa lỗi chạy thử: hơn 101 hội viên và giao dịch vẫn xem được báo cáo, không trả 503", async () => {
+    // MongoDB trả đợt đầu tối đa 101 dòng; 120 dòng thì bản cũ phải đọc đợt thứ hai và bị lỗi.
+    const extra = Array.from({ length: 120 }, () => new ObjectId());
+    await db()
+      .collection("members")
+      .insertMany(
+        extra.map((_id, i) => ({
+          _id,
+          member_code: `HV-${_id}`,
+          full_name: `Thêm ${i}`,
+          phone: `0906${String(i).padStart(6, "0")}`,
+          created_at: new Date("2026-10-01T00:00:00+07:00"),
+        })),
+      );
+    await db()
+      .collection("transactions")
+      .insertMany(
+        extra.map((_id) => ({
+          _id,
+          code: `TX-${_id}`,
+          request_key: String(_id),
+          member_id: _id,
+          kind: "RETAIL",
+          status: "PENDING",
+        })),
+      );
+    expect((await get().expect(200)).body).toMatchObject({
+      totalMembers: 124,
+      activeMembers: 2,
+    });
+    expect(
+      (await get("/members").query({ limit: 1 }).expect(200)).body,
+    ).toMatchObject({ total: 124, activeMembers: 2 });
+  });
   it("TC05: literal search, activity, pagination never change whole-room KPI", async () => {
     const active = (
       await get("/members")

@@ -1,3 +1,5 @@
+import { formatDay } from "../../utils/day";
+import { kindLabel } from "../../utils/labels";
 import { useEffect, useRef, useState } from "react";
 import { OperationsRecordLink } from "../auth/OperationsRecordLink";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
@@ -243,12 +245,12 @@ export function ServiceRenewalPanel({
               <div>
                 <dt>Gói nguồn</dt>
                 <dd>
-                  {source.planName} ({source.kind})
+                  {source.planName} ({kindLabel(source.kind)})
                 </dd>
               </div>
               <div>
                 <dt>Hết hạn</dt>
-                <dd>{source.endDate}</dd>
+                <dd>{formatDay(source.endDate)}</dd>
               </div>
               {plan && (
                 <>
@@ -257,7 +259,7 @@ export function ServiceRenewalPanel({
                     <dd>{formatVnd(plan.price)}</dd>
                   </div>
                   <div>
-                    <dt>Thời hạn / Quota</dt>
+                    <dt>Thời hạn / Số buổi</dt>
                     <dd>
                       {plan.durationDays} ngày
                       {plan.sessions ? ` · ${plan.sessions} buổi` : ""}
@@ -317,7 +319,7 @@ export function ServiceRenewalPanel({
                 <dl className="gm-facts">
                   <div>
                     <dt>Ngày hết nguồn</dt>
-                    <dd>{preview.sourceEndDate}</dd>
+                    <dd>{formatDay(preview.sourceEndDate)}</dd>
                   </div>
                   <div>
                     <dt>Cần thu</dt>
@@ -326,7 +328,8 @@ export function ServiceRenewalPanel({
                   <div className="gm-facts-wide">
                     <dt>Kỳ dự kiến</dt>
                     <dd>
-                      {preview.expectedStartDate} → {preview.expectedEndDate}
+                      {formatDay(preview.expectedStartDate)} →{" "}
+                      {formatDay(preview.expectedEndDate)}
                     </dd>
                   </div>
                 </dl>
@@ -426,7 +429,7 @@ export function ServiceRenewalPanel({
                 <div>
                   <dt>Kỳ dự kiến / thực tế</dt>
                   <dd>
-                    {result.startDate} → {result.endDate}
+                    {formatDay(result.startDate)} → {formatDay(result.endDate)}
                   </dd>
                 </div>
                 {result.invoiceNumber && (

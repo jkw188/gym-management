@@ -10,10 +10,6 @@ import {
   PuzzlerEmpty,
   PuzzlerPagination,
 } from "../../components/Puzzler";
-import {
-  useViewportList,
-  withListLimit,
-} from "../../components/useViewportList";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../api/client";
@@ -42,6 +38,7 @@ import {
 } from "./pt-booking-format";
 import { Icon } from "../../components/Icon";
 import { PtReviewPanel, type ReviewMode } from "./PtReviewPanel";
+import { upcomingFirst } from "./booking-order";
 import { subscribeClassChanges } from "../classes/class-signals";
 
 // US-27-TC12: giải thích vì sao slot chưa đặt được.
@@ -50,6 +47,12 @@ const REASON_LABELS: Record<SlotReason, string> = {
   QUOTA_EXHAUSTED: "Gói đã hết số buổi",
   MEMBERSHIP_NOT_ELIGIBLE: "Gói không dùng được cho buổi này",
 };
+
+// Bảng "Lịch của tôi": tải một lần tối đa 100 buổi (mức server cho phép) của khoảng ngày đang xem, rồi chia 10 dòng mỗi trang.
+const BOOKINGS_LOADED = 100;
+const BOOKINGS_PER_PAGE = 10;
+// Ít buổi thì vẫn giữ bảng cao tối thiểu 3 dòng.
+const MIN_BOOKING_ROWS = 3;
 
 // Xem giờ trống trong 1, 3, 7 hoặc 14 ngày kể từ ngày đã chọn (mặc định 1 ngày như spec US-27).
 const SPAN_OPTIONS = [1, 3, 7, 14];
@@ -124,9 +127,12 @@ function BookingRow({
       className={`status-${booking.status.toLowerCase()}`}
       aria-label={`Buổi PT ${formatDate(booking.startAt)} ${formatRange(booking.startAt, booking.endAt)}`}
     >
+      {/* Ngày và giờ hai dòng để cột hẹp vẫn đọc đủ. */}
       <td>
-        {formatDate(booking.startAt)} ·{" "}
-        {formatRange(booking.startAt, booking.endAt)}
+        {formatDate(booking.startAt)}
+        <small className="jk-table-date">
+          {formatRange(booking.startAt, booking.endAt)}
+        </small>
       </td>
       <td>
         <strong>{booking.trainerName}</strong>
@@ -205,13 +211,7 @@ export function PtBookingsPage() {
     page: 1,
   });
   const [draftFilter, setDraftFilter] = useState(filter);
-  const { listRef, limit, ready } = useViewportList(
-    () =>
-      setFilter((current) =>
-        current.page === 1 ? current : { ...current, page: 1 },
-      ),
-    { rowHeight: 76, headerHeight: 39 },
-  );
+  const [bookingPage, setBookingPage] = useState(1);
   const [bookings, setBookings] = useState<{
     memberLinked: boolean;
     items: MyPtBooking[];
@@ -243,6 +243,11 @@ export function PtBookingsPage() {
 
   // US-28: slot đang xác nhận, trạng thái gửi, thông báo kết quả.
   const [confirmSlot, setConfirmSlot] = useState<PtSlot | null>(null);
+  const confirmBox = useRef<HTMLElement>(null);
+  // Giờ này có phải giờ đang chọn không (để tô màu và đặt bảng xác nhận ngay dưới ngày đó).
+  const isConfirming = (slot: PtSlot) =>
+    confirmSlot?.startAt === slot.startAt &&
+    confirmSlot.shiftId === slot.shiftId;
   const [submitting, setSubmitting] = useState(false);
   const [bookSuccess, setBookSuccess] = useState("");
   const [bookError, setBookError] = useState("");
@@ -276,15 +281,20 @@ export function PtBookingsPage() {
   const latestAvailability = useRef(0);
 
   const loadBookings = useCallback(async () => {
-    if (!accountId || !ready) return;
+    if (!accountId) return;
     const loadNumber = ++latestBookings.current;
     setBookingsLoading(true);
     setBookingsError("");
     try {
-      const result = await ptBookingsApi.listBookings(
-        withListLimit(filter, limit),
-      );
-      if (loadNumber === latestBookings.current) setBookings(result);
+      const result = await ptBookingsApi.listBookings({
+        ...filter,
+        limit: BOOKINGS_LOADED,
+      });
+      if (loadNumber === latestBookings.current)
+        setBookings({
+          ...result,
+          items: upcomingFirst(result.items, Date.now()),
+        });
     } catch (error) {
       // US-27-TC12: lỗi mạng/server là lỗi, không hiện như "chưa liên kết" hay "không có buổi nào".
       if (loadNumber === latestBookings.current)
@@ -292,7 +302,7 @@ export function PtBookingsPage() {
     } finally {
       if (loadNumber === latestBookings.current) setBookingsLoading(false);
     }
-  }, [accountId, filter, limit, ready]);
+  }, [accountId, filter]);
 
   const loadBase = useCallback(async () => {
     if (!accountId) return;
@@ -368,10 +378,16 @@ export function PtBookingsPage() {
       }),
     [loadAvailability],
   );
-  // US-28: đổi PT, ngày hoặc gói thì slot đang xác nhận không còn đúng lựa chọn → đóng bảng xác nhận.
+  // US-28: đổi PT, ngày hoặc gói thì slot đang xác nhận không còn đúng lựa chọn → đóng bảng xác nhận, bỏ câu kết quả của lần đặt trước.
   useEffect(() => {
     setConfirmSlot(null);
+    setBookSuccess("");
+    setBookError("");
   }, [trainerId, day, spanDays, membershipId]);
+  // Vừa chọn giờ thì cuộn tới bảng xác nhận nếu bảng còn nằm ngoài màn hình.
+  useEffect(() => {
+    if (confirmSlot) confirmBox.current?.scrollIntoView?.({ block: "nearest" });
+  }, [confirmSlot]);
 
   // Spec mục "Giao diện": sau đặt/hủy (US-28/29) tải lại lịch, số buổi (quota) và giờ trống; Member cũng bấm được để xem số mới nhất.
   async function refreshAll() {
@@ -508,7 +524,8 @@ export function PtBookingsPage() {
 
   // Đổi bộ lọc thì quay về trang 1.
   function changeFilter(change: Partial<BookingFilter>) {
-    setFilter((current) => ({ ...current, ...change, page: 1 }));
+    setFilter((current) => ({ ...current, ...change }));
+    setBookingPage(1);
   }
 
   // US-27-TC07: chưa liên kết hồ sơ là trạng thái bình thường, không phải lỗi.
@@ -516,6 +533,18 @@ export function PtBookingsPage() {
     bookings?.memberLinked === false || plans?.memberLinked === false;
   const selectedPlan = plans?.items.find((item) => item.id === membershipId);
   const selectedTrainer = trainers.find((trainer) => trainer.id === trainerId);
+
+  const bookingPages = Math.max(
+    1,
+    Math.ceil((bookings?.items.length ?? 0) / BOOKINGS_PER_PAGE),
+  );
+  // Hủy hoặc lọc bớt làm số trang giảm thì lùi về trang cuối còn dữ liệu.
+  const currentPage = Math.min(bookingPage, bookingPages);
+  const visibleBookings =
+    bookings?.items.slice(
+      (currentPage - 1) * BOOKINGS_PER_PAGE,
+      currentPage * BOOKINGS_PER_PAGE,
+    ) ?? [];
 
   return (
     <section className="auth-card pt-bookings">
@@ -655,6 +684,18 @@ export function PtBookingsPage() {
                 </div>
               )}
 
+              {/* Kết quả đặt lịch nằm trên danh sách giờ để không phải cuộn xuống mới thấy. */}
+              {bookSuccess && (
+                <p role="status" className="user-notice">
+                  {bookSuccess}
+                </p>
+              )}
+              {bookError && (
+                <p role="alert" className="form-error">
+                  {bookError}
+                </p>
+              )}
+
               {availabilityError && (
                 <div role="alert">
                   <p>{availabilityError}</p>
@@ -687,6 +728,7 @@ export function PtBookingsPage() {
                               {/* US-27-TC12: slot bookable=false bị khóa và có chữ giải thích. US-28: bấm slot mở bảng xác nhận. */}
                               <button
                                 type="button"
+                                aria-pressed={isConfirming(slot)}
                                 disabled={!slot.bookable || submitting}
                                 onClick={() => openConfirm(slot)}
                               >
@@ -702,53 +744,56 @@ export function PtBookingsPage() {
                             </li>
                           ))}
                         </ul>
+                        {/* US-28-TC01: xác nhận PT, ngày, giờ VN, địa điểm, gói và số buổi còn (số server, không trừ trước khi server commit). */}
+                        {confirmSlot && group.slots.some(isConfirming) && (
+                          <section
+                            ref={confirmBox}
+                            className="pt-confirm"
+                            aria-labelledby="pt-confirm-booking"
+                          >
+                            <h4 id="pt-confirm-booking">Xác nhận đặt lịch</h4>
+                            <ul>
+                              <li>PT: {selectedTrainer?.displayName}</li>
+                              <li>Ngày: {formatDate(confirmSlot.startAt)}</li>
+                              <li>
+                                Giờ:{" "}
+                                {formatRange(
+                                  confirmSlot.startAt,
+                                  confirmSlot.endAt,
+                                )}
+                              </li>
+                              <li>Địa điểm: {confirmSlot.location}</li>
+                              <li>Gói: {selectedPlan?.planName}</li>
+                              <li>
+                                Còn đặt được: {selectedPlan?.sessionsAvailable}{" "}
+                                buổi
+                              </li>
+                            </ul>
+                            {/* US-28-TC10: đang gửi thì khóa nút để không gửi kép. */}
+                            <div className="pt-confirm-actions">
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => void submitBooking()}
+                              >
+                                Xác nhận đặt
+                              </button>
+                              <button
+                                type="button"
+                                className="secondary"
+                                disabled={submitting}
+                                onClick={() => setConfirmSlot(null)}
+                              >
+                                <Icon name="close" label="Đóng" />
+                              </button>
+                            </div>
+                          </section>
+                        )}
                       </div>
                     ))
                   )}
                 </div>
               )}
-
-              {/* US-28-TC01: xác nhận PT, ngày, giờ VN, địa điểm, gói và số buổi còn (số server, không trừ trước khi server commit). */}
-              {confirmSlot && (
-                <section
-                  className="pt-confirm"
-                  aria-labelledby="pt-confirm-booking"
-                >
-                  <h4 id="pt-confirm-booking">Xác nhận đặt lịch</h4>
-                  <ul>
-                    <li>PT: {selectedTrainer?.displayName}</li>
-                    <li>Ngày: {formatDate(confirmSlot.startAt)}</li>
-                    <li>
-                      Giờ: {formatRange(confirmSlot.startAt, confirmSlot.endAt)}
-                    </li>
-                    <li>Địa điểm: {confirmSlot.location}</li>
-                    <li>Gói: {selectedPlan?.planName}</li>
-                    <li>
-                      Còn đặt được: {selectedPlan?.sessionsAvailable} buổi
-                    </li>
-                  </ul>
-                  {/* US-28-TC10: đang gửi thì khóa nút để không gửi kép. */}
-                  <div className="pt-confirm-actions">
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => void submitBooking()}
-                    >
-                      Xác nhận đặt
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={submitting}
-                      onClick={() => setConfirmSlot(null)}
-                    >
-                      <Icon name="close" label="Đóng" />
-                    </button>
-                  </div>
-                </section>
-              )}
-              {bookSuccess && <p role="status">{bookSuccess}</p>}
-              {bookError && <p role="alert">{bookError}</p>}
             </>
           )}
         </section>
@@ -822,7 +867,6 @@ export function PtBookingsPage() {
             </div>
           ) : (
             <div
-              ref={listRef}
               className="jk-booking-table puzzler-shell"
               aria-busy={bookingsLoading || undefined}
             >
@@ -836,7 +880,7 @@ export function PtBookingsPage() {
                     </PuzzlerEmpty>
                   )}
                 <table className="puzzler-table puzzler-rows-76">
-                  <PuzzlerColGroup widths={["24%", "24%", "16%", "36%"]} />
+                  <PuzzlerColGroup widths={["21%", "27%", "20%", "32%"]} />
                   <thead>
                     <tr>
                       <th scope="col">Ngày giờ</th>
@@ -846,7 +890,7 @@ export function PtBookingsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {bookings?.items.map((item) => (
+                    {visibleBookings.map((item) => (
                       <BookingRow
                         key={item.id}
                         booking={item}
@@ -858,22 +902,26 @@ export function PtBookingsPage() {
                     ))}
                     <PuzzlerBlanks
                       columns={4}
-                      count={(limit ?? 5) - (bookings?.items.length ?? 0)}
+                      count={MIN_BOOKING_ROWS - visibleBookings.length}
                       loading={bookingsLoading && !bookings}
                     />
                   </tbody>
                 </table>
               </div>
               <PuzzlerPagination
-                page={filter.page}
-                totalPages={bookings?.totalPages ?? 1}
+                page={currentPage}
+                totalPages={bookingPages}
                 busy={bookingsLoading || !bookings}
                 label="Phân trang lịch PT"
-                onPage={(page) =>
-                  setFilter((current) => ({ ...current, page }))
-                }
+                onPage={setBookingPage}
               />
             </div>
+          )}
+          {bookings && bookings.total > bookings.items.length && (
+            <p className="hint">
+              Đang hiện {bookings.items.length} trên {bookings.total} buổi. Hãy
+              chọn khoảng ngày ngắn hơn để xem đủ.
+            </p>
           )}
 
           {/* US-29-TC01: xác nhận hủy – PT, thời gian buổi và hạn hủy (giờ VN), lý do bắt buộc 10–500 ký tự.

@@ -6,6 +6,7 @@ import {
   type LateReceiptResult,
   type OrderCommand,
 } from "./order-cancellation.api";
+import { formatVnd } from "../../utils/money";
 import { orderMoney } from "./orders.api";
 import { Icon } from "../../components/Icon";
 
@@ -126,6 +127,13 @@ export function OrderCancellation({
       );
     }
   }
+  // Hội viên đọc câu đơn giản; nhân viên giữ câu có đủ thông tin đối soát.
+  function cancelledText(result: CancelResult) {
+    if (!own)
+      return `Đã hủy đơn. Khoản hoàn ${orderMoney(result.refundAmount)} · ${refundLabel(result.refundState)}.`;
+    if (result.refundState === "NONE") return "Đã hủy đơn.";
+    return `Đã hủy đơn. Số tiền hoàn: ${formatVnd(result.refundAmount)} · ${refundLabel(result.refundState)}.`;
+  }
   async function complete(result: CancelResult | LateReceiptResult) {
     if (("id" in result ? result.id : result.orderId) !== order.id)
       throw new ApiError("Kết quả chưa khớp đơn; giữ khóa để đối soát");
@@ -135,7 +143,7 @@ export function OrderCancellation({
     setOpen(false);
     setNotice(
       "refundAmount" in result
-        ? `Đã hủy đơn. Khoản hoàn ${orderMoney(result.refundAmount)} · ${refundLabel(result.refundState)}.`
+        ? cancelledText(result)
         : "Đã ghi khoản thu muộn và nghĩa vụ chờ hoàn. Đơn vẫn hủy; chưa thực chi hoàn tiền.",
     );
     try {
@@ -196,8 +204,9 @@ export function OrderCancellation({
   }
   function cancel(event: FormEvent) {
     event.preventDefault();
+    // Hội viên đã mở cửa sổ và nhập lý do nên không phải tích thêm ô xác nhận; nhân viên hủy hộ thì vẫn phải tích.
     if (
-      !checked ||
+      (!own && !checked) ||
       disabled ||
       denied ||
       reason.trim().length < REASON_MIN ||
@@ -246,10 +255,7 @@ export function OrderCancellation({
       )}
       {/* Trong cửa sổ nổi thì lỗi hiện ngay trong cửa sổ để người dùng thấy. */}
       {dialog && error && <p role="alert">{error}</p>}
-      <p>
-        Giải phóng hàng đang giữ. Khoản đã thu được ghi nghĩa vụ chờ hoàn để đối
-        soát.
-      </p>
+      <p>Sau khi hủy, phòng tập không giữ hàng cho đơn này nữa.</p>
       {/* US-42-TC09: đơn đã thu – nói rõ hủy chỉ ghi khoản chờ hoàn, chưa phải tiền đã về. Member và nhân viên nhận câu khác nhau theo người đọc. */}
       {order.transactionStatus === "SETTLED" &&
         (own ? (
@@ -296,19 +302,21 @@ export function OrderCancellation({
           Cần ít nhất {REASON_MIN} ký tự (hiện có {reason.trim().length}).
         </p>
       )}
-      <label>
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={pending || disabled || denied}
-          onChange={(event) => setChecked(event.target.checked)}
-        />
-        Tôi xác nhận hủy toàn bộ đơn chưa bàn giao
-      </label>
+      {!own && (
+        <label>
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={pending || disabled || denied}
+            onChange={(event) => setChecked(event.target.checked)}
+          />
+          Tôi xác nhận hủy toàn bộ đơn chưa bàn giao
+        </label>
+      )}
       <button
         type="submit"
         disabled={
-          !checked ||
+          (!own && !checked) ||
           reason.trim().length < REASON_MIN ||
           pending ||
           disabled ||

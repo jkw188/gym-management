@@ -240,7 +240,7 @@ export function PaymentReviewForm({
               <dt>Trạng thái kiểm tra</dt>
               <dd>
                 {result.reviewState === "READY"
-                  ? "Đủ điều kiện (READY)"
+                  ? "Đủ điều kiện"
                   : result.reviewState === "NEEDS_REVIEW"
                     ? "Cần đối chiếu lại"
                     : "Bị chặn"}

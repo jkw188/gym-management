@@ -5,7 +5,9 @@ import {
   useEffect,
   useRef,
   useState,
+  type FocusEvent,
   type KeyboardEvent,
+  type MouseEvent,
 } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../api/client";
@@ -57,7 +59,13 @@ export function CartPage() {
   const busyRef = useRef(false);
   // Số đang gõ trong ô số lượng của từng dòng (theo productId), chưa gửi.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [inputError, setInputError] = useState("");
+  // Lỗi của riêng một dòng (nhập sai số, vượt tồn…), hiện ngay tại sản phẩm đó.
+  const [lineError, setLineError] = useState<{
+    productId: string;
+    text: string;
+  } | null>(null);
+  // Đã chặn một lần bấm "Tiếp tục đặt hàng" để người mua kiểm tra lại số lượng.
+  const [checkQuantity, setCheckQuantity] = useState(false);
   // Chỉ nhận kết quả của lần tải mới nhất (bỏ kết quả cũ về muộn).
   const loadNo = useRef(0);
   // Giỏ đang hiện trên màn hình, để lần tải sau so đơn giá. Dùng ref vì loadCart không đọc lại state mới nhất.
@@ -106,6 +114,7 @@ export function CartPage() {
     shownCart.current = null;
     setPriceChanged([]);
     setAlert("");
+    setLineError(null);
     setFailedCommand(null);
     void loadCart();
     return () => {
@@ -119,7 +128,8 @@ export function CartPage() {
     busyRef.current = true;
     setBusy(true);
     setAlert("");
-    setInputError("");
+    setLineError(null);
+    setCheckQuantity(false);
     try {
       await cartApi.send(command);
       setFailedCommand(null);
@@ -143,8 +153,12 @@ export function CartPage() {
         setBusy(false);
         return;
       } else {
-        // Lỗi nghiệp vụ rõ ràng (ngừng bán, vượt tồn…): báo lý do của server rồi tải lại.
-        setAlert(message);
+        // Lỗi nghiệp vụ rõ ràng (ngừng bán, vượt tồn…): báo lý do của server tại sản phẩm đó rồi tải lại.
+        setLineError({
+          productId:
+            command.kind === "ADD" ? command.body.productId : command.productId,
+          text: message,
+        });
         setFailedCommand(null);
       }
     }
@@ -175,23 +189,61 @@ export function CartPage() {
     });
   }
 
-  // US-40-TC01, TC04: nhập số rồi Enter → PUT số tuyệt đối; sai định dạng thì báo, không gửi.
+  // US-40-TC01, TC04: nhập số rồi Enter hoặc rời ô → PUT số tuyệt đối; sai định dạng thì báo, không gửi.
+  function submitQuantity(item: CartItem) {
+    const text = (drafts[item.productId] ?? String(item.quantity)).trim();
+    const value = Number(text);
+    if (!/^\d+$/.test(text) || value < MIN_QUANTITY || value > MAX_QUANTITY) {
+      setLineError({
+        productId: item.productId,
+        text: `Số lượng từ ${MIN_QUANTITY} đến ${MAX_QUANTITY}. Muốn bỏ sản phẩm hãy bấm Xóa.`,
+      });
+      return;
+    }
+    setLineError(null);
+    if (value !== item.quantity) setQuantity(item, value);
+  }
+
+  // Báo ngay lúc đang gõ, chỉ để người mua biết sớm; server vẫn kiểm tồn khi nhận số lượng.
+  function isDraftOverStock(item: CartItem): boolean {
+    const draft = drafts[item.productId];
+    return (
+      draft !== undefined &&
+      item.availableQuantity !== null &&
+      Number(draft) > item.availableQuantity
+    );
+  }
+
   function onQuantityKey(
     event: KeyboardEvent<HTMLInputElement>,
     item: CartItem,
   ) {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    const text = (drafts[item.productId] ?? String(item.quantity)).trim();
-    const value = Number(text);
-    if (!/^\d+$/.test(text) || value < MIN_QUANTITY || value > MAX_QUANTITY) {
-      setInputError(
-        `Số lượng từ ${MIN_QUANTITY} đến ${MAX_QUANTITY}. Muốn bỏ sản phẩm hãy bấm Xóa.`,
-      );
-      return;
-    }
-    setInputError("");
-    if (value !== item.quantity) setQuantity(item, value);
+    submitQuantity(item);
+  }
+
+  // Gắn ở cả dòng sản phẩm: chuyển sang nút Tăng/Giảm/Xóa của dòng này thì để nút đó xử lý, rời khỏi dòng mới gửi số đang gõ.
+  function onLineBlur(event: FocusEvent<HTMLLIElement>, item: CartItem) {
+    if (drafts[item.productId] === undefined) return;
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    submitQuantity(item);
+  }
+
+  // Không sang trang đặt hàng khi số lượng đang gõ chưa được server nhận, hoặc vừa bị từ chối mà người mua chưa xem lại.
+  function onCheckoutClick(event: MouseEvent<HTMLAnchorElement>) {
+    const unsent = cart?.items.find((item) => {
+      const draft = drafts[item.productId];
+      return draft !== undefined && draft.trim() !== String(item.quantity);
+    });
+    const mustCheck =
+      busyRef.current ||
+      unsent !== undefined ||
+      (lineError !== null && !checkQuantity);
+    if (!mustCheck) return;
+    event.preventDefault();
+    if (unsent && !busyRef.current) submitQuantity(unsent);
+    setCheckQuantity(true);
   }
 
   // ---------- Hiển thị ----------
@@ -246,7 +298,13 @@ export function CartPage() {
           )}
         </div>
       )}
-      {inputError && <p className="form-error">{inputError}</p>}
+      {/* Sản phẩm bị lỗi không còn trong giỏ sau khi tải lại thì báo lỗi ở đầu trang. */}
+      {lineError &&
+        !cart.items.some((item) => item.productId === lineError.productId) && (
+          <p className="form-error" role="alert">
+            {lineError.text}
+          </p>
+        )}
       {/* Tải lại sau thao tác bị lỗi: giữ giỏ đang hiện và báo để người dùng tải lại trang. */}
       {loadError && (
         <p className="form-error">Chưa tải lại được giỏ hàng: {loadError}</p>
@@ -268,7 +326,11 @@ export function CartPage() {
               {cart.items.map((item) => {
                 const name = item.name ?? MISSING_NAME;
                 return (
-                  <li key={item.productId} className="cart-line">
+                  <li
+                    key={item.productId}
+                    className="cart-line"
+                    onBlur={(event) => onLineBlur(event, item)}
+                  >
                     {/* Ảnh sản phẩm: dùng lại ShopImage của Cửa hàng (không có ảnh hoặc ảnh lỗi thì hiện "Không có ảnh"). */}
                     <div className="cart-line-image">
                       <ShopImage
@@ -281,15 +343,19 @@ export function CartPage() {
                       <p className="cart-line-name">
                         <strong>{name}</strong>
                       </p>
-                      {item.sku && (
-                        <p className="cart-line-meta">Mã: {item.sku}</p>
-                      )}
                       <p className="cart-line-meta">
                         Đơn giá:{" "}
                         {item.unitPrice !== null
                           ? formatVnd(item.unitPrice)
                           : "Chưa có giá"}
                       </p>
+                      {/* Tồn hiện tại chỉ để chủ giỏ biết mà sửa số lượng; giỏ không giữ hàng. */}
+                      {item.lineState === "OK" &&
+                        item.availableQuantity !== null && (
+                          <p className="cart-line-meta">
+                            Còn {item.availableQuantity} sản phẩm
+                          </p>
+                        )}
                       {/* US-40-TC05: dòng bị chặn vẫn giữ trong giỏ và nói rõ lý do. */}
                       {item.reasons.map((reason) => (
                         <p key={reason} className="form-error">
@@ -304,7 +370,7 @@ export function CartPage() {
                       )}
                       <button
                         type="button"
-                        className="cart-remove"
+                        className="secondary cart-remove"
                         aria-label={`Xóa ${name}`}
                         disabled={busy}
                         onClick={() => remove(item)}
@@ -316,6 +382,7 @@ export function CartPage() {
                       {/* US-40-TC04, TC06: giảm khóa khi còn 1 (bỏ thì bấm Xóa); dòng bị chặn vẫn giảm được để dọn giỏ. */}
                       <button
                         type="button"
+                        className="secondary"
                         aria-label={`Giảm ${name}`}
                         disabled={busy || item.quantity <= MIN_QUANTITY}
                         onClick={() => setQuantity(item, item.quantity - 1)}
@@ -341,6 +408,7 @@ export function CartPage() {
                       {/* US-40-TC05: dòng bị chặn không được tăng; đủ 999 cũng khóa. */}
                       <button
                         type="button"
+                        className="secondary"
                         aria-label={`Tăng ${name}`}
                         disabled={
                           busy ||
@@ -361,6 +429,19 @@ export function CartPage() {
                         </strong>
                       </p>
                     </div>
+                    {/* Lỗi của dòng này nằm trọn một hàng bên dưới cho dễ đọc. */}
+                    {lineError?.productId === item.productId && (
+                      <p className="form-error cart-line-error" role="alert">
+                        {lineError.text}
+                      </p>
+                    )}
+                    {isDraftOverStock(item) &&
+                      lineError?.productId !== item.productId && (
+                        <p className="form-error cart-line-error" role="alert">
+                          Bạn nhập quá số hàng còn lại, chỉ còn{" "}
+                          {item.availableQuantity} sản phẩm.
+                        </p>
+                      )}
                   </li>
                 );
               })}
@@ -390,9 +471,19 @@ export function CartPage() {
           </dl>
           {/* US-41-TC18: chỉ có liên kết "Đặt hàng" khi server trả canCheckout true; giá và tồn vẫn được kiểm lại khi đặt. */}
           {cart.canCheckout && (
-            <Link className="button-link jk-work-primary" to="/member/checkout">
+            <Link
+              className="button-link jk-work-primary"
+              to="/member/checkout"
+              onClick={onCheckoutClick}
+            >
               Tiếp tục đặt hàng
             </Link>
+          )}
+          {checkQuantity && !busy && (
+            <p role="status">
+              Hãy kiểm tra lại số lượng trong giỏ rồi bấm "Tiếp tục đặt hàng"
+              lần nữa.
+            </p>
           )}
         </div>
       </div>

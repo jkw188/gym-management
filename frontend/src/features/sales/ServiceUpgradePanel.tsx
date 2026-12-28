@@ -1,3 +1,4 @@
+import { formatDay } from "../../utils/day";
 import { useEffect, useRef, useState } from "react";
 import { OperationsRecordLink } from "../auth/OperationsRecordLink";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
@@ -68,10 +69,21 @@ function QuoteDetails({ quote }: { quote: UpgradeQuote }) {
         <dt>Giá niêm yết đích</dt>
         <dd>{formatVnd(quote.targetListPrice)}</dd>
       </div>
+      {/* US-16 mục UI: hiện đủ khấu trừ tính được, khấu trừ áp dụng và phần dư không hoàn (không thành số dư/ví). */}
+      <div>
+        <dt>Khấu trừ tính được</dt>
+        <dd>{formatVnd(quote.rawCredit)}</dd>
+      </div>
       <div>
         <dt>Giá trị khấu trừ</dt>
         <dd>{formatVnd(quote.appliedCredit)}</dd>
       </div>
+      {quote.excessCredit !== "0" && (
+        <div>
+          <dt>Phần dư không hoàn</dt>
+          <dd>{formatVnd(quote.excessCredit)}</dd>
+        </div>
+      )}
       <div>
         <dt>Số tiền phải thu</dt>
         <dd>{formatVnd(quote.amountDue)}</dd>
@@ -328,7 +340,8 @@ export function ServiceUpgradePanel({
                     <div>
                       <dt>Kỳ hiện tại</dt>
                       <dd>
-                        {targets.source.startDate} → {targets.source.endDate}
+                        {formatDay(targets.source.startDate)} →{" "}
+                        {formatDay(targets.source.endDate)}
                       </dd>
                     </div>
                     <div className="gm-facts-wide">
@@ -337,6 +350,11 @@ export function ServiceUpgradePanel({
                         {targets.source.sessionsUsed} /{" "}
                         {targets.source.sessionsQuota} buổi
                       </dd>
+                    </div>
+                    {/* US-16 mục UI: so sánh quyền lợi gói cũ với gói đích. */}
+                    <div className="gm-facts-wide">
+                      <dt>Quyền lợi hiện tại</dt>
+                      <dd>{targets.source.benefits}</dd>
                     </div>
                   </dl>
                 </div>
@@ -488,7 +506,7 @@ export function ServiceUpgradePanel({
                 <div>
                   <dt>Kỳ mới</dt>
                   <dd>
-                    {result.startDate} → {result.endDate}
+                    {formatDay(result.startDate)} → {formatDay(result.endDate)}
                   </dd>
                 </div>
               </dl>

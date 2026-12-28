@@ -103,11 +103,13 @@ async function open() {
   await userEvent.click(
     await screen.findByRole("button", { name: `Xem chi tiết ${row.code}` }),
   );
-  await screen.findByRole("heading", { name: row.code });
+  await screen.findByRole("heading", { name: `Chi tiết · ${row.code}` });
 }
 async function check() {
   await userEvent.click(
-    screen.getByLabelText("Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế"),
+    screen.getByLabelText(
+      "Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế tại quầy",
+    ),
   );
 }
 describe("US-43 TC12: list/detail, command recovery and separate operational/payment states", () => {
@@ -125,18 +127,16 @@ describe("US-43 TC12: list/detail, command recovery and separate operational/pay
       </MemoryRouter>,
     );
     expect(
-      (
-        await screen.findByRole("link", { name: "Mở giao dịch thanh toán" })
-      ).getAttribute("href"),
+      (await screen.findByRole("link", { name: "Mở giao dịch" })).getAttribute(
+        "href",
+      ),
     ).toBe(`/staff/transactions?transactionId=${row.transactionId}`);
     expect(
-      screen
-        .getByRole("link", { name: "Tra cứu nhận hàng trả" })
-        .getAttribute("href"),
+      screen.getByRole("link", { name: "Nhận hàng trả" }).getAttribute("href"),
     ).toBe(`/staff/returns?orderId=${row.id}`);
     expect(
       screen
-        .getByRole("link", { name: "Mở nghĩa vụ hoàn tiền" })
+        .getByRole("link", { name: "Mở nghĩa vụ hoàn" })
         .getAttribute("href"),
     ).toBe(`/staff/refunds?refundId=${refundId}`);
   });
@@ -163,7 +163,7 @@ describe("US-43 TC12: list/detail, command recovery and separate operational/pay
       total: 0,
       totalPages: 0,
     });
-    fireEvent.change(screen.getByLabelText("Mã đơn"), {
+    fireEvent.change(screen.getByLabelText("Tìm đơn hàng"), {
       target: { value: " .* " },
     });
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
@@ -209,7 +209,7 @@ describe("US-43 TC12: list/detail, command recovery and separate operational/pay
     );
     expect(prepare).toHaveBeenCalledOnce();
     expect(prepare).toHaveBeenCalledWith(row.id, 0, expect.any(String));
-    expect(screen.getByRole("button", { name: "Về danh sách" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Đóng" })).toHaveProperty(
       "disabled",
       true,
     );
@@ -217,10 +217,13 @@ describe("US-43 TC12: list/detail, command recovery and separate operational/pay
     await screen.findByText(
       "Đã xác nhận chuẩn bị hàng. Thanh toán và bàn giao là các bước riêng.",
     );
+    const dialog = screen.getByRole("dialog", {
+      name: `Chi tiết · ${row.code}`,
+    });
     expect(
-      screen.getByText("Đã chuẩn bị", { selector: "strong" }),
+      within(dialog).getByText("Đã chuẩn bị", { selector: ".gm-chip" }),
     ).toBeDefined();
-    expect(screen.getByText("Chưa xác nhận thanh toán")).toBeDefined();
+    expect(within(dialog).getByText("Chưa xác nhận thanh toán")).toBeDefined();
     expect(
       screen.queryByRole("button", { name: "Xác nhận đã chuẩn bị" }),
     ).toBeNull();
@@ -243,10 +246,23 @@ describe("US-43 TC12: list/detail, command recovery and separate operational/pay
       screen.getByRole("button", { name: "Xác nhận đã chuẩn bị" }),
     );
     await screen.findByText("Đơn đã thay đổi");
-    await waitFor(() => expect(screen.getByText(/Phiên bản: 1/)).toBeDefined());
-    expect(
-      screen.getByLabelText("Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế"),
-    ).toHaveProperty("checked", false);
+    // Giao diện mới không in số phiên bản: kiểm tra lần gửi sau dùng version mới nhất (1) sau khi tải lại.
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText(
+          "Tôi đã kiểm tra và chuẩn bị đủ hàng thực tế tại quầy",
+        ),
+      ).toHaveProperty("checked", false),
+    );
+    await check();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xác nhận đã chuẩn bị" }),
+    );
+    expect(ordersApi.prepare).toHaveBeenLastCalledWith(
+      row.id,
+      1,
+      expect.any(String),
+    );
   });
   it("lost response preserves same key/version, lookup404 remains unresolved, same request replay resolves", async () => {
     const prepare = vi
@@ -271,7 +287,7 @@ describe("US-43 TC12: list/detail, command recovery and separate operational/pay
       screen.getByRole("button", { name: "Xác nhận đã chuẩn bị" }),
     );
     await screen.findByText("Mất kết nối");
-    expect(screen.getByRole("button", { name: "Về danh sách" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Đóng" })).toHaveProperty(
       "disabled",
       true,
     );
@@ -388,7 +404,9 @@ describe("US-43 TC12: list/detail, command recovery and separate operational/pay
     vi.mocked(ordersApi.detail).mockResolvedValue(completed);
     await open();
     expect(
-      screen.getByText("Đã bàn giao", { selector: "strong" }),
+      within(
+        screen.getByRole("dialog", { name: `Chi tiết · ${row.code}` }),
+      ).getByText("Đã bàn giao", { selector: ".gm-chip" }),
     ).toBeDefined();
     expect(screen.queryByText(/chờ xử lý hủy/)).toBeNull();
   });
@@ -465,11 +483,11 @@ describe("US-45: hủy đơn ở trang Đơn hàng nhân viên qua cửa sổ n�
 
     await userEvent.click(screen.getByRole("button", { name: "Hủy đơn" }));
     await userEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
-        name: "Đóng",
-      }),
+      within(
+        await screen.findByRole("dialog", { name: "Hủy đơn hàng" }),
+      ).getByRole("button", { name: "Đóng" }),
     );
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Hủy đơn hàng" })).toBeNull();
 
     vi.mocked(ordersApi.detail).mockResolvedValue({
       ...row,
@@ -499,7 +517,7 @@ describe("US-45: hủy đơn ở trang Đơn hàng nhân viên qua cửa sổ n�
         body: { version: 0, reason: "Khách yêu cầu hủy toàn bộ đơn" },
       },
     ]);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Hủy đơn hàng" })).toBeNull();
   });
 
   it("US-42-TC09: đơn đã thu → câu nhắc dành cho nhân viên (chờ hoàn cho khách), không dùng lời nói với Member", async () => {
@@ -509,7 +527,7 @@ describe("US-45: hủy đơn ở trang Đơn hàng nhân viên qua cửa sổ n�
     });
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Hủy đơn" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "Hủy đơn hàng" });
     expect(dialog.textContent).toContain(
       "khoản chờ hoàn cho khách, chưa thực chi hoàn tiền",
     );

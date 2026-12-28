@@ -12,6 +12,10 @@ import { validateObjectId } from "../../common/utils/normalization";
 import { fromVndDecimal, toVndDecimal } from "../../common/utils/vnd-money";
 import { TransactionRunner } from "../../infrastructure/transaction/transaction-runner";
 import { Payment } from "../payments/schemas/payment.schema";
+import {
+  RefundGatewayCheckRepository,
+  usesVnpayRefund,
+} from "./refund-gateway-check.repository";
 import { Refund } from "./refund.schema";
 import { RefundQueryDto } from "./refunds.dto";
 import { RefundAttempt } from "./refund-attempt.schema";
@@ -29,6 +33,7 @@ export class RefundsService {
     @InjectModel("Refund") readonly refunds: Model<Refund>,
     private readonly transactions: TransactionRunner,
     private readonly clock: ServerClock,
+    private readonly gatewayChecks: RefundGatewayCheckRepository,
   ) {}
 
   // The caller owns the transaction gate. FAILED remains an outstanding obligation; it is never replaced.
@@ -227,6 +232,9 @@ export class RefundsService {
         .find({ refund_id: row._id }, { session })
         .sort({ occurred_at: -1, _id: -1 })
         .toArray();
+      const vnpay = usesVnpayRefund(row.reason, payment?.method)
+        ? await this.gatewayChecks.summary(target, session)
+        : null;
       return {
         ...this.map(row),
         createdBy: row.created_by ? String(row.created_by) : null,
@@ -252,6 +260,7 @@ export class RefundsService {
         orderCode: order?.code ?? null,
         cancellationReason: order?.cancellation_reason ?? null,
         cancelledAt: order?.cancelled_at?.toISOString() ?? null,
+        vnpay,
         payment: payment
           ? {
               id: String(payment._id),

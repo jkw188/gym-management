@@ -427,6 +427,7 @@ export function StockDocumentEditor({
                             <td>
                               <strong>{stockMoney(item.lineTotalCost)}</strong>
                             </td>
+                            {/* US-36 luồng UI, US-38-TC12: movement phải truy về đúng phiếu nguồn (mã phiếu + mã movement). */}
                             <td>
                               {m ? (
                                 <>
@@ -437,6 +438,9 @@ export function StockDocumentEditor({
                                     ? `+${m.onHandDelta}`
                                     : m.onHandDelta}
                                   )
+                                  <small className="jk-table-date">
+                                    Nguồn: {m.sourceCode} · <code>{m.id}</code>
+                                  </small>
                                 </>
                               ) : (
                                 "—"
@@ -522,7 +526,11 @@ export function StockDocumentEditor({
                       Mã chứng từ nguồn
                       <input
                         maxLength={100}
-                        placeholder="Ví dụ HD-NCC-001"
+                        placeholder={
+                          issue
+                            ? "Ví dụ BB-HUY-001 (biên bản hủy hàng)"
+                            : "Ví dụ HD-NCC-001"
+                        }
                         value={sourceReference}
                         onChange={(event) =>
                           setSourceReference(event.target.value)
@@ -616,6 +624,7 @@ export function StockDocumentEditor({
                   <div className="gm-form-field gm-form-wide">
                     <div style={{ display: "flex", gap: 8 }}>
                       <select
+                        aria-label="Chọn SKU"
                         value={picked}
                         onChange={(event) => setPicked(event.target.value)}
                         disabled={pickerLoading || Boolean(pickerError)}
@@ -738,6 +747,14 @@ export function StockDocumentEditor({
                           {line.name}
                           {line.inactiveWarning ? " · Ngừng bán" : ""}
                         </small>
+                        {/* US-36-F01: SKU ngừng bán vẫn nhập/xuất được nhưng phải có cảnh báo rõ. */}
+                        {line.inactiveWarning && (
+                          <small>
+                            {issue
+                              ? "Hàng hoặc danh mục ngừng bán vẫn được xuất ngoài bán khi kho hợp lệ."
+                              : "Hàng hoặc danh mục đang ngừng bán. Nhập kho không tự bật bán lại."}
+                          </small>
+                        )}
                       </div>
                       <label>
                         SL
@@ -760,8 +777,14 @@ export function StockDocumentEditor({
                           }
                         />
                       </label>
-                      <label>
-                        {issue ? "Giá ghi nhận" : "Đơn giá ₫"}
+                      <label
+                        title={
+                          issue
+                            ? "Giá trị hàng xuất để ghi sổ; để 0 nếu không cần ghi giá trị"
+                            : undefined
+                        }
+                      >
+                        {issue ? "Giá ghi sổ ₫ (có thể để 0)" : "Đơn giá ₫"}
                         <input
                           required
                           inputMode="numeric"

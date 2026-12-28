@@ -302,28 +302,17 @@ export function ClassesPage() {
                     </PuzzlerEmpty>
                   )}
                   <table
-                    className="puzzler-table puzzler-rows-56"
+                    className="puzzler-table puzzler-rows-56 gm-class-table"
                     aria-label="Danh sách lớp"
                   >
                     <PuzzlerColGroup
-                      widths={[
-                        "19%",
-                        "12%",
-                        "15%",
-                        "9%",
-                        "12%",
-                        "13%",
-                        "12%",
-                        "8%",
-                      ]}
+                      widths={["25%", "21%", "14%", "16%", "14%", "10%"]}
                     />
                     <thead>
                       <tr>
                         <th>Tên lớp</th>
-                        <th>Bộ môn</th>
                         <th>Huấn luyện viên</th>
-                        <th>Ngày</th>
-                        <th>Giờ</th>
+                        <th>Thời gian</th>
                         <th>Địa điểm</th>
                         <th>Tình trạng</th>
                         <th>Thao tác</th>
@@ -332,15 +321,19 @@ export function ClassesPage() {
                     <tbody>
                       {data?.items.map((session) => (
                         <tr key={session.id}>
-                          <td>{session.title}</td>
-                          <td>{session.subjectLabel}</td>
-                          <td>{session.trainerName ?? "Chưa có tên"}</td>
-                          <td style={{ whiteSpace: "nowrap" }}>
-                            {shortDate(vietnamDate(new Date(session.startAt)))}
+                          <td>
+                            {session.title}{" "}
+                            <small className="jk-table-date">
+                              {session.subjectLabel}
+                            </small>
                           </td>
-                          <td style={{ whiteSpace: "nowrap" }}>
-                            {vietnamTime(session.startAt)} –{" "}
-                            {vietnamTime(session.endAt)}
+                          <td>{session.trainerName ?? "Chưa có tên"}</td>
+                          <td>
+                            {shortDate(vietnamDate(new Date(session.startAt)))}{" "}
+                            <small className="jk-table-date">
+                              {vietnamTime(session.startAt)} –{" "}
+                              {vietnamTime(session.endAt)}
+                            </small>
                           </td>
                           <td>{session.location}</td>
                           <td style={{ whiteSpace: "nowrap" }}>
@@ -363,7 +356,7 @@ export function ClassesPage() {
                         </tr>
                       ))}
                       <PuzzlerBlanks
-                        columns={8}
+                        columns={6}
                         count={slotCount - (data?.items.length ?? 0)}
                         loading={loading && !data}
                       />

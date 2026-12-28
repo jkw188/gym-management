@@ -58,11 +58,11 @@ async function verifiedPage() {
   );
   await user.click(await screen.findByRole("radio"));
   await user.selectOptions(
-    screen.getByLabelText("Cách đối chiếu"),
+    screen.getByLabelText("Cách đối chiếu *"),
     "IN_PERSON_ACCOUNT",
   );
   await user.type(
-    screen.getByLabelText("Ghi nhận đối chiếu"),
+    screen.getByLabelText("Ghi nhận đối chiếu (10–500 ký tự) *"),
     "Đối chiếu tài khoản trực tiếp tại quầy",
   );
   await user.click(screen.getByRole("checkbox"));
@@ -214,11 +214,11 @@ describe("US-09 AC04 / TC15: separate create/link with recoverable intentions", 
     ).toBe(true);
     await user.click(screen.getByRole("radio"));
     await user.selectOptions(
-      screen.getByLabelText("Cách đối chiếu"),
+      screen.getByLabelText("Cách đối chiếu *"),
       "IN_PERSON_DOCUMENT",
     );
     await user.type(
-      screen.getByLabelText("Ghi nhận đối chiếu"),
+      screen.getByLabelText("Ghi nhận đối chiếu (10–500 ký tự) *"),
       "Đối chiếu giấy tờ trực tiếp tại quầy",
     );
     expect(link).not.toHaveBeenCalled();
@@ -279,9 +279,7 @@ describe("US-09 AC04 / TC15: separate create/link with recoverable intentions", 
     await screen.findByRole("alert");
     expect(screen.getByText(member.memberCode)).toBeTruthy();
     await user.click(
-      screen.getByRole("button", {
-        name: "Tra cứu kết quả / thử lại cùng khóa",
-      }),
+      screen.getByRole("button", { name: "Tra cứu / thử lại cùng khóa" }),
     );
     await screen.findByText("Đã liên kết");
     expect(screen.queryByText(candidate.id)).toBeNull();

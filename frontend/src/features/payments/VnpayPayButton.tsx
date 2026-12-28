@@ -1,4 +1,4 @@
-// Tầng giao diện – trang: US-68 bước 9, nút "Thanh toán qua VNPAY (Sandbox)" trong hướng dẫn thanh toán.
+// Tầng giao diện – trang: US-68 bước 9, nút "Thanh toán qua VNPAY" trong hướng dẫn thanh toán.
 // Bấm → tạo attempt (Idempotency-Key) rồi chuyển trình duyệt tới URL đã ký do server trả; logic nằm ở useVnpayRedirect.
 import { useVnpayRedirect, VnpayRedirectStatus } from "./useVnpayRedirect";
 
@@ -17,7 +17,7 @@ export function VnpayPayButton({
         onClick={() => void vnpay.pay(transactionId, transactionVersion)}
         disabled={vnpay.sending}
       >
-        Thanh toán qua VNPAY (Sandbox)
+        Thanh toán qua VNPAY
       </button>
       <VnpayRedirectStatus vnpay={vnpay} />
     </div>

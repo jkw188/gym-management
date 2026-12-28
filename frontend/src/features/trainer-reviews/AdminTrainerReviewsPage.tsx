@@ -1,3 +1,4 @@
+import { shortId } from "../../utils/labels";
 import { FilterBar } from "../../components/FilterBar";
 import {
   PuzzlerBlanks,
@@ -95,8 +96,13 @@ function Pagination({
 function ReviewSource({ review }: { review: AdminReview }) {
   return (
     <dl className="gm-facts">
+      {/* US-33-TC10: chi tiết nguồn ghi rõ mã đánh giá và tên PT chụp lúc gửi (snapshot), không phải tên hiện tại. */}
       <div>
-        <dt>Huấn luyện viên</dt>
+        <dt>Mã đánh giá</dt>
+        <dd>{review.id}</dd>
+      </div>
+      <div>
+        <dt>PT lúc gửi</dt>
         <dd>{review.trainerNameSnapshot || "Chưa có tên snapshot"}</dd>
       </div>
       <div>
@@ -460,7 +466,7 @@ function ReviewContent() {
                               className="gm-table-code"
                               title={trainer.trainerId}
                             >
-                              {trainer.trainerId}
+                              Mã {shortId(trainer.trainerId)}
                             </small>
                           </td>
                           <td>

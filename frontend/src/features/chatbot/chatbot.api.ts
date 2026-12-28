@@ -2,6 +2,10 @@ import { ApiError, apiClient } from "../../api/client";
 import type { PublicPlan } from "../services/services.api";
 
 export const CONSENT_VERSION = "us69-v1";
+// Backend không có API báo AI đang bật hay tắt, nên frontend đọc biến môi trường. Không khai báo thì coi như đang bật.
+export const chatbotEnabled = () =>
+  import.meta.env.VITE_CHATBOT_ENABLED !== "false";
+export const PAUSED_TEXT = "Trợ lý đang tạm ngưng. Bạn vui lòng quay lại sau.";
 export interface ChatConsent {
   version: string;
   history: boolean;
@@ -196,6 +200,7 @@ export const chatbotApi = {
 
 export function chatError(error: unknown) {
   if (error instanceof ApiError) {
+    if (error.code === "CHATBOT_DISABLED") return PAUSED_TEXT;
     const fields = error.details
       ?.map((detail) => detail.field + " – " + detail.message)
       .join(". ");
@@ -215,7 +220,7 @@ export function chatError(error: unknown) {
 export function aiError(code?: string) {
   switch (code) {
     case "CHATBOT_DISABLED":
-      return "Tính năng AI đang tạm tắt hoặc chưa được cấu hình.";
+      return PAUSED_TEXT;
     case "CHATBOT_BUDGET_EXHAUSTED":
       return "Đã hết ngân sách AI cho phép.";
     case "TOO_MANY_REQUESTS":

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,6 +97,13 @@ describe("US-23 admin UI", () => {
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     await screen.findByText("PT An");
   });
+  it("Sửa lỗi chạy thử: tài khoản đã có hồ sơ PT thì không chọn được", async () => {
+    render(<TrainerForm onClose={vi.fn()} onSaved={vi.fn()} />);
+    const used = await screen.findByRole("option", {
+      name: /PT An.*đã có hồ sơ/,
+    });
+    expect(used).toHaveProperty("disabled", true);
+  });
   it("creates using an existing active trainer account, trims specialty and prevents double submission", async () => {
     let finish!: (result: Trainer) => void;
     const create = vi.spyOn(trainersApi, "create").mockReturnValue(
@@ -110,10 +118,10 @@ describe("US-23 admin UI", () => {
       expect.objectContaining({ roleCode: "TRAINER", status: "ACTIVE" }),
       expect.any(AbortSignal),
     );
-    fireEvent.change(screen.getByLabelText("Tài khoản PT"), {
+    fireEvent.change(screen.getByLabelText("Tài khoản PT *"), {
       target: { value: trainer.accountId },
     });
-    fireEvent.change(screen.getByLabelText("Chuyên môn"), {
+    fireEvent.change(screen.getByLabelText("Chuyên môn *"), {
       target: { value: "  Boxing  " },
     });
     fireEvent.change(screen.getByLabelText("Trạng thái PT"), {
@@ -136,16 +144,14 @@ describe("US-23 admin UI", () => {
       new ApiError("Không tải tài khoản"),
     );
     render(<TrainerForm onClose={vi.fn()} onSaved={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Chuyên môn"), {
+    fireEvent.change(screen.getByLabelText("Chuyên môn *"), {
       target: { value: "Boxing" },
     });
     await screen.findByText("Không tải tài khoản");
     vi.mocked(usersApi.list).mockResolvedValueOnce(page([]));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại tài khoản" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tải lại" }));
     await screen.findByText("Không có tài khoản PT đang hoạt động phù hợp.");
-    expect(screen.getByLabelText("Chuyên môn")).toHaveProperty(
+    expect(screen.getByLabelText("Chuyên môn *")).toHaveProperty(
       "value",
       "Boxing",
     );
@@ -165,14 +171,14 @@ describe("US-23 admin UI", () => {
       );
     const saved = vi.fn();
     render(<TrainerForm initial={trainer} onClose={vi.fn()} onSaved={saved} />);
-    expect(screen.queryByLabelText("Tài khoản PT")).toBeNull();
+    expect(screen.queryByLabelText("Tài khoản PT *")).toBeNull();
     expect(screen.queryByLabelText("Số điện thoại")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Chuyên môn"), {
+    fireEvent.change(screen.getByLabelText("Chuyên môn *"), {
       target: { value: "Boxing" },
     });
     await userEvent.click(screen.getByRole("button", { name: "Lưu hồ sơ PT" }));
     await screen.findByText("Hồ sơ đã đổi");
-    expect(screen.getByLabelText("Chuyên môn")).toHaveProperty(
+    expect(screen.getByLabelText("Chuyên môn *")).toHaveProperty(
       "value",
       "Boxing",
     );
@@ -191,11 +197,9 @@ describe("US-23 admin UI", () => {
       specialty: "Mới nhất",
       version: 1,
     });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tải lại hồ sơ" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tải lại" }));
     await waitFor(() =>
-      expect(screen.getByLabelText("Chuyên môn")).toHaveProperty(
+      expect(screen.getByLabelText("Chuyên môn *")).toHaveProperty(
         "value",
         "Mới nhất",
       ),
@@ -217,19 +221,17 @@ describe("US-23 admin UI", () => {
       .mockResolvedValueOnce({ ...trainer, specialty: "Boxing", version: 1 });
     const saved = vi.fn();
     render(<TrainerForm initial={trainer} onClose={vi.fn()} onSaved={saved} />);
-    fireEvent.change(screen.getByLabelText("Chuyên môn"), {
+    fireEvent.change(screen.getByLabelText("Chuyên môn *"), {
       target: { value: "Boxing" },
     });
     await userEvent.click(screen.getByRole("button", { name: "Lưu hồ sơ PT" }));
     await screen.findByText("Chưa xác định kết quả");
-    expect(screen.getByRole("button", { name: "Đóng form" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Quay lại" })).toHaveProperty(
       "disabled",
       true,
     );
     expect(saved).not.toHaveBeenCalled();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Gửi lại cùng yêu cầu" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Gửi lại" }));
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     expect(update.mock.calls[0]).toEqual(update.mock.calls[1]);
   });
@@ -252,19 +254,15 @@ describe("US-23 admin UI", () => {
       .mockResolvedValueOnce({ status: "COMMITTED", responseBody: trainer });
     const saved = vi.fn();
     render(<TrainerForm initial={trainer} onClose={vi.fn()} onSaved={saved} />);
-    fireEvent.change(screen.getByLabelText("Chuyên môn"), {
+    fireEvent.change(screen.getByLabelText("Chuyên môn *"), {
       target: { value: "Boxing" },
     });
     await userEvent.click(screen.getByRole("button", { name: "Lưu hồ sơ PT" }));
     await screen.findByText("Mất mạng");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tra cứu kết quả" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
     await screen.findByText("Chưa thấy kết quả");
     expect(saved).not.toHaveBeenCalled();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Tra cứu kết quả" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tra cứu" }));
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     expect(lookup).toHaveBeenCalledWith("TRAINER_UPDATE", expect.any(String));
     expect(lookup.mock.calls[0]).toEqual(lookup.mock.calls[1]);
@@ -320,7 +318,11 @@ describe("US-23 admin UI", () => {
     vi.mocked(trainersApi.blockers).mockRejectedValueOnce(
       new ApiError("Lỗi tải trở ngại"),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Trở ngại sau" }));
+    await userEvent.click(
+      within(
+        screen.getByRole("navigation", { name: "Phân trang trở ngại" }),
+      ).getByRole("button", { name: "Trang sau" }),
+    );
     await screen.findByText("Lỗi tải trở ngại");
     expect(trainersApi.blockers).toHaveBeenLastCalledWith(
       trainer.id,

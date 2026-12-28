@@ -32,9 +32,9 @@ import { WorkspaceDialog } from "../../components/WorkspaceDialog";
 // US-24-TC12: nhãn trạng thái rõ ràng cho PT.
 const STATUS_LABELS: Record<ShiftStatus, string> = {
   SCHEDULED: "Nháp",
-  CONFIRMED: "Công bố",
+  CONFIRMED: "Đã công bố",
   COMPLETED: "Hoàn tất",
-  CANCELLED: "Hủy",
+  CANCELLED: "Đã hủy",
 };
 
 // Số ca tối đa một lần tải (tối đa của API theo mục 2 spec). Mặc định server chỉ trả 20, không đủ cho một tuần.
@@ -60,6 +60,22 @@ interface ShiftForm {
   location: string;
 }
 
+// Câu báo khi để trống từng ô. Chỉ kiểm ô trống; luật giờ và chồng ca vẫn do server kiểm (US-24-F05).
+type ShiftField = "date" | "from" | "to" | "location";
+const EMPTY_MESSAGES: Record<ShiftField, string> = {
+  date: "Hãy chọn ngày.",
+  from: "Hãy chọn giờ bắt đầu.",
+  to: "Hãy chọn giờ kết thúc.",
+  location: "Hãy nhập địa điểm.",
+};
+function findEmptyFields(form: ShiftForm): Partial<Record<ShiftField, string>> {
+  const errors: Partial<Record<ShiftField, string>> = {};
+  for (const field of ["date", "from", "to", "location"] as const) {
+    if (!form[field].trim()) errors[field] = EMPTY_MESSAGES[field];
+  }
+  return errors;
+}
+
 // Chỉ ca nháp chưa bắt đầu mới sửa được (US-24-F04); ca đã công bố muốn đổi phải hủy theo US-25.
 const canEdit = (shift: Shift) =>
   shift.status === "SCHEDULED" && Date.parse(shift.startAt) > Date.now();
@@ -77,7 +93,7 @@ const MAX_REASON_LENGTH = 500;
 
 // US-25-TC12: PT không hủy lịch thay hội viên; hướng dẫn xử lý từng lịch theo US-29, không có "hủy tất cả".
 const BOOKING_GUIDE =
-  "Bạn không thể hủy lịch thay hội viên. Hãy đề nghị Member tự hủy hoặc nhờ Staff/Admin hủy từng lịch, sau đó thử hủy ca lại.";
+  "Bạn không thể hủy lịch thay hội viên. Hãy đề nghị hội viên tự hủy hoặc nhờ nhân viên, quản trị viên hủy từng lịch, sau đó thử hủy ca lại.";
 
 // US-25-TC03, TC10: ca đã bị đổi ở nơi khác, PT cần tải lại để thấy trạng thái/version mới.
 const needsReload = (error: ApiError) =>
@@ -107,6 +123,9 @@ export function ShiftsPage() {
   const [form, setForm] = useState<ShiftForm | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<ApiError | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<ShiftField, string>>
+  >({});
   const [notice, setNotice] = useState("");
   // Số thứ tự lần tải mới nhất: đổi tuần nhanh thì kết quả của tuần cũ về muộn bị bỏ qua.
   const latestLoad = useRef(0);
@@ -164,6 +183,7 @@ export function ShiftsPage() {
   function openForm(next: ShiftForm) {
     idempotencyKey.current = null;
     setFormError(null);
+    setFieldErrors({});
     setNotice("");
     setForm(next);
   }
@@ -189,11 +209,13 @@ export function ShiftsPage() {
   }
 
   // Sửa dữ liệu là một ý định mới: lần gửi sau dùng key mới.
-  function changeField(
-    field: "date" | "from" | "to" | "location",
-    value: string,
-  ) {
+  function changeField(field: ShiftField, value: string) {
     idempotencyKey.current = null;
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+    // Đã sửa ô thì bỏ lỗi của lần gửi trước; riêng "ca đã đổi" giữ lại vì còn nút "Tải lại ca".
+    setFormError((current) =>
+      current?.code === "VERSION_CONFLICT" ? current : null,
+    );
     setForm((current) => (current ? { ...current, [field]: value } : current));
   }
 
@@ -201,6 +223,13 @@ export function ShiftsPage() {
     event.preventDefault();
     // US-24-TC12: đang gửi thì bỏ qua các lần bấm thêm.
     if (!form || sending.current) return;
+    // Còn ô trống thì báo ngay dưới từng ô, không gửi lên server.
+    const emptyFields = findEmptyFields(form);
+    setFieldErrors(emptyFields);
+    if (Object.keys(emptyFields).length > 0) {
+      setFormError(null);
+      return;
+    }
     sending.current = true;
     setSubmitting(true);
     setFormError(null);
@@ -225,7 +254,10 @@ export function ShiftsPage() {
       idempotencyKey.current = null;
       setForm(null);
       setNotice("Đã lưu ca nháp. Ca chưa mở đặt cho hội viên.");
-      void loadList();
+      // Ca thuộc tuần khác thì chuyển sang tuần đó để thấy ca vừa lưu (đổi tuần sẽ tự tải lại).
+      const savedWeek = mondayOf(new Date(input.startAt));
+      if (savedWeek === weekStart) void loadList();
+      else setWeekStart(savedWeek);
     } catch (error) {
       // Giữ dữ liệu form và key; không tự gửi lại.
       setFormError(
@@ -490,17 +522,20 @@ export function ShiftsPage() {
           )}
 
           {/* US-25-TC04, TC12: dialog hủy ca có lý do và hướng dẫn khi ca còn lịch đặt. */}
+          {/* Chưa gõ lý do thì Esc đóng hộp; đã gõ thì Esc không đóng, để khỏi mất chữ. */}
           {cancelState && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="cancel-shift-title"
-              className="auth-card"
+            <WorkspaceDialog
+              title="Hủy ca"
+              busy={cancelling}
+              ignoreEscape={reason.trim() !== ""}
+              onClose={closeCancel}
             >
-              <h3 id="cancel-shift-title">Hủy ca</h3>
               <p>
-                {vietnamDate(new Date(cancelState.shift.startAt))} ·{" "}
-                {vietnamTime(cancelState.shift.startAt)}–
+                {vietnamDate(new Date(cancelState.shift.startAt))
+                  .split("-")
+                  .reverse()
+                  .join("/")}{" "}
+                · {vietnamTime(cancelState.shift.startAt)}–
                 {vietnamTime(cancelState.shift.endAt)} ·{" "}
                 {cancelState.shift.location}
               </p>
@@ -522,7 +557,7 @@ export function ShiftsPage() {
 
               {cancelState.detail && (
                 <form onSubmit={submitCancel} noValidate aria-busy={cancelling}>
-                  {/* US-25-TC12: còn lịch đặt thì không cho gửi, chỉ hướng dẫn xử lý từng lịch. */}
+                  {/* US-25-TC12: còn lịch đặt thì ẩn ô lý do và nút xác nhận, chỉ hướng dẫn xử lý từng lịch. */}
                   {bookedCount > 0 && (
                     <div className="form-error">
                       <p>
@@ -532,14 +567,18 @@ export function ShiftsPage() {
                     </div>
                   )}
 
-                  <label htmlFor="cancel-reason">Lý do hủy</label>
-                  <textarea
-                    id="cancel-reason"
-                    maxLength={MAX_REASON_LENGTH}
-                    value={reason}
-                    disabled={cancelling}
-                    onChange={(event) => changeReason(event.target.value)}
-                  />
+                  {bookedCount === 0 && (
+                    <>
+                      <label htmlFor="cancel-reason">Lý do hủy</label>
+                      <textarea
+                        id="cancel-reason"
+                        maxLength={MAX_REASON_LENGTH}
+                        value={reason}
+                        disabled={cancelling}
+                        onChange={(event) => changeReason(event.target.value)}
+                      />
+                    </>
+                  )}
                   {reasonError && (
                     <p className="form-error" role="alert">
                       {reasonError}
@@ -577,12 +616,11 @@ export function ShiftsPage() {
                   )}
 
                   <div className="user-actions">
-                    <button
-                      type="submit"
-                      disabled={cancelling || bookedCount > 0}
-                    >
-                      {cancelling ? "Đang hủy…" : "Xác nhận hủy ca"}
-                    </button>
+                    {bookedCount === 0 && (
+                      <button type="submit" disabled={cancelling}>
+                        {cancelling ? "Đang hủy…" : "Xác nhận hủy ca"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="secondary"
@@ -594,12 +632,13 @@ export function ShiftsPage() {
                   </div>
                 </form>
               )}
-            </div>
+            </WorkspaceDialog>
           )}
 
           {form && (
             <WorkspaceDialog
               title="Thông tin ca nháp"
+              ignoreEscape
               busy={submitting}
               onClose={closeForm}
             >
@@ -621,7 +660,16 @@ export function ShiftsPage() {
                       onChange={(event) =>
                         changeField("date", event.target.value)
                       }
+                      aria-invalid={Boolean(fieldErrors.date)}
+                      aria-describedby={
+                        fieldErrors.date ? "shift-date-error" : undefined
+                      }
                     />
+                    {fieldErrors.date && (
+                      <p id="shift-date-error" className="field-error">
+                        {fieldErrors.date}
+                      </p>
+                    )}
                   </div>
                   <div className="shift-field shift-field-time">
                     <label htmlFor="shift-from">Giờ bắt đầu</label>
@@ -632,7 +680,16 @@ export function ShiftsPage() {
                       onChange={(event) =>
                         changeField("from", event.target.value)
                       }
+                      aria-invalid={Boolean(fieldErrors.from)}
+                      aria-describedby={
+                        fieldErrors.from ? "shift-from-error" : undefined
+                      }
                     />
+                    {fieldErrors.from && (
+                      <p id="shift-from-error" className="field-error">
+                        {fieldErrors.from}
+                      </p>
+                    )}
                   </div>
                   <div className="shift-field shift-field-time">
                     <label htmlFor="shift-to">Giờ kết thúc</label>
@@ -643,7 +700,16 @@ export function ShiftsPage() {
                       onChange={(event) =>
                         changeField("to", event.target.value)
                       }
+                      aria-invalid={Boolean(fieldErrors.to)}
+                      aria-describedby={
+                        fieldErrors.to ? "shift-to-error" : undefined
+                      }
                     />
+                    {fieldErrors.to && (
+                      <p id="shift-to-error" className="field-error">
+                        {fieldErrors.to}
+                      </p>
+                    )}
                   </div>
                   <div className="shift-field shift-field-wide">
                     <label htmlFor="shift-location">Địa điểm</label>
@@ -657,7 +723,18 @@ export function ShiftsPage() {
                       onChange={(event) =>
                         changeField("location", event.target.value)
                       }
+                      aria-invalid={Boolean(fieldErrors.location)}
+                      aria-describedby={
+                        fieldErrors.location
+                          ? "shift-location-error"
+                          : undefined
+                      }
                     />
+                    {fieldErrors.location && (
+                      <p id="shift-location-error" className="field-error">
+                        {fieldErrors.location}
+                      </p>
+                    )}
                     <datalist id="shift-location-options">
                       {locationOptions.map((location) => (
                         <option key={location} value={location} />
@@ -805,10 +882,14 @@ export function ShiftsPage() {
                     Sửa <Icon name="next" />
                   </button>
                 )}
+                {/* aria-label giữ tên nút đúng spec US-25 ("Công bố ca", "Hủy ca"); chữ hiện trên dòng vẫn ngắn. */}
                 {canConfirm(shift) && (
                   <button
                     type="button"
                     className="gm-row-link"
+                    aria-label={
+                      confirmingId === shift.id ? undefined : "Công bố ca"
+                    }
                     onClick={() => void confirmShift(shift)}
                     disabled={confirmingId === shift.id}
                   >
@@ -825,6 +906,7 @@ export function ShiftsPage() {
                   <button
                     type="button"
                     className="gm-row-link"
+                    aria-label="Hủy ca"
                     onClick={() => void openCancel(shift)}
                     disabled={Boolean(cancelState)}
                   >

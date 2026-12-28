@@ -52,7 +52,7 @@ import { ServiceRegistrationPage } from "./ServiceRegistrationPage";
 const PAYMENT_RADIO = {
   CASH: "Tiền mặt tại quầy",
   TRANSFER: "Chuyển khoản ngân hàng",
-  VNPAY: "Chuyển khoản qua VNPAY (Sandbox)",
+  VNPAY: "Chuyển khoản qua VNPAY",
 } as const;
 type PayChoice = keyof typeof PAYMENT_RADIO;
 const userA: AuthUser = {
@@ -308,6 +308,29 @@ async function previewThenConfirm(
 }
 
 describe("US-18 bước 3: trang /member/service-registrations", () => {
+  it("Sửa lỗi chạy thử: gói xếp GYM trước PT rồi theo thời hạn, tên gói không có đuôi (GYM)/(PT)", async () => {
+    const yearPlan = {
+      ...gymPlan,
+      id: "3".repeat(24),
+      name: "Gym 12 tháng",
+      durationDays: 365,
+      price: "3000000",
+    };
+    handlers["GET /catalog/plans"] = () => page([yearPlan, ptPlan, gymPlan]);
+    renderPage();
+    await screen.findByRole("option", { name: /Gym 30 ngày/ });
+    const names = screen
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(names.map((name) => name?.split(" – ")[0])).toEqual([
+      "-- Chọn gói --",
+      "Gym 30 ngày",
+      "Gym 12 tháng",
+      "PT 10 buổi",
+    ]);
+    expect(names.join()).not.toMatch(/\((GYM|PT)\)/);
+  });
+
   // ---------------- TC01 ----------------
   it("US-18-TC01: Xem trước gửi đúng 4 field của gói đã chọn, hiện số tiền và ngày kết thúc từ server", async () => {
     const user = userEvent.setup();
@@ -358,8 +381,12 @@ describe("US-18 bước 3: trang /member/service-registrations", () => {
     expect(
       await screen.findByText(/chưa được liên kết hồ sơ hội viên/),
     ).toBeDefined();
-    expect(screen.getByText(/quầy/)).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Xem trước" })).toBeNull();
+    expect(screen.getByText(/liên hệ quầy/)).toBeDefined();
+    // Giao diện 18/12: nút "Xem trước" vẫn hiện nhưng bị khóa khi chưa liên kết (spec chỉ yêu cầu không cho đăng ký).
+    expect(screen.getByRole("button", { name: "Xem trước" })).toHaveProperty(
+      "disabled",
+      true,
+    );
     expect(callsTo("POST", "/me/service-registrations/preview")).toHaveLength(
       0,
     );
@@ -622,9 +649,12 @@ describe("US-18 bước 3: trang /member/service-registrations", () => {
   });
 
   // US-68 bước 9: hướng dẫn thanh toán có vnpayAvailable → hiện nút VNPayButton (src/features/payments/VnpayPayButton.tsx).
-  it('US-68-TC05 (UI): hướng dẫn thanh toán có vnpayAvailable=true → trong vùng hướng dẫn có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
+  it('US-68-TC05 (UI): hướng dẫn thanh toán có vnpayAvailable=true → trong vùng hướng dẫn có nút "Thanh toán qua VNPAY"', async () => {
     handlers["GET /me/transactions/:id/payment-instructions"] = () =>
-      cashInstructions({ vnpayAvailable: true });
+      cashInstructions({
+        preferredPaymentMethod: "TRANSFER",
+        vnpayAvailable: true,
+      });
     const user = userEvent.setup();
     renderPage();
     await previewThenConfirm(user);
@@ -632,9 +662,7 @@ describe("US-18 bước 3: trang /member/service-registrations", () => {
       name: "Hướng dẫn thanh toán",
     });
     expect(
-      within(guide).getByRole("button", {
-        name: "Thanh toán qua VNPAY (Sandbox)",
-      }),
+      within(guide).getByRole("button", { name: "Thanh toán qua VNPAY" }),
     ).toBeDefined();
   });
 
@@ -648,9 +676,7 @@ describe("US-18 bước 3: trang /member/service-registrations", () => {
       name: "Hướng dẫn thanh toán",
     });
     expect(
-      within(guide).queryByRole("button", {
-        name: "Thanh toán qua VNPAY (Sandbox)",
-      }),
+      within(guide).queryByRole("button", { name: "Thanh toán qua VNPAY" }),
     ).toBeNull();
   });
 
@@ -1173,7 +1199,7 @@ describe("US-18 bước 4: kết quả và hướng dẫn theo trạng thái m�
   });
 });
 
-// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY (Sandbox)" ở trang đăng ký gói ----------------
+// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY" ở trang đăng ký gói ----------------
 // Hợp đồng: radio thứ ba; xác nhận → tạo giao dịch với preferredPaymentMethod TRANSFER → GET payment-instructions
 // → nếu vnpayAvailable thì POST /me/transactions/:id/vnpay-attempts {version} + Idempotency-Key UUID v4 → window.location.assign(paymentUrl).
 describe("US-68 (D27): chọn VNPAY ngay ở trang đăng ký gói", () => {
@@ -1219,7 +1245,7 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang đăng ký gói", () => {
   });
   const routeOrder = () => calls.map((call) => `${call.method} ${call.route}`);
 
-  it('US-68-TC05 (UI, D27): có đủ 3 radio "Tiền mặt tại quầy" / "Chuyển khoản ngân hàng" / "Chuyển khoản qua VNPAY (Sandbox)"', async () => {
+  it('US-68-TC05 (UI, D27): có đủ 3 radio "Tiền mặt tại quầy" / "Chuyển khoản ngân hàng" / "Chuyển khoản qua VNPAY"', async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByLabelText("Gói tập");

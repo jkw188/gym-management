@@ -11,7 +11,7 @@
 //   Đang tải → chữ "Đang tải". Lỗi mạng/503 → role="alert" + nút "Thử lại"; KHÔNG hiện như danh sách trống.
 //   Bấm "Xem chi tiết" → GET /me/trainees/:id, /me/trainees/:id/bookings, /me/trainees/:id/memberships;
 //     vùng <section aria-labelledby> tên "Chi tiết học viên" có fullName, memberCode và hai vùng con:
-//     "Lịch với tôi": mỗi buổi một <article>, giờ "HH:mm–HH:mm dd/mm/yyyy" (giờ VN), nhãn "Đã đặt" / "Đã hoàn thành" / "Đã hủy".
+//     "Lịch với tôi": mỗi buổi một <article>, giờ "HH:mm–HH:mm dd/mm/yyyy" (giờ VN), nhãn "Đã đặt" / "Đã hoàn tất" / "Đã hủy".
 //     "Gói liên quan": mỗi gói một <article> theo thứ tự server trả, nhãn storedStatus "Đang hiệu lực" (ACTIVE) /
 //       "Đã được thay thế" (SUPERSEDED) / "Đã hủy" (CANCELLED); số liệu lấy NGUYÊN từ server: "Tổng: <quota>", "Đã dùng: <sessionsUsed>",
 //       "Đang giữ chỗ: <reserved>", "Còn lại: <available>"; quotaInvalid=true → chữ có "bất thường". Có "Cập nhật lúc HH:mm dd/mm/yyyy" theo asOf.
@@ -292,7 +292,7 @@ const switchAccount = (next: AuthSnapshot) =>
 async function openDetail(name = "Nguyễn Thị Hoa") {
   renderPage();
   await userEvent.click(
-    within(await card(name)).getByRole("button", { name: "Xem chi tiết" }),
+    within(await card(name)).getByRole("button", { name: /^Xem chi tiết/ }),
   );
   return detailRegion();
 }
@@ -382,7 +382,12 @@ describe("US-30 bước 3: danh sách và tìm kiếm học viên", () => {
     renderPage();
 
     expect(await screen.findByText("Danh sách học viên trống")).toBeDefined();
-    expect(within(await listRegion()).queryAllByRole("row")).toHaveLength(0);
+    // Bảng luôn có dòng tiêu đề; chỉ đếm dòng học viên trong tbody (dòng trống aria-hidden không tính).
+    expect(
+      within(await listRegion())
+        .queryAllByRole("row")
+        .filter((row) => row.closest("tbody")),
+    ).toHaveLength(0);
   });
 
   it("US-30-TC12: profileLinked=false → báo chưa được liên kết hồ sơ PT, không phải lỗi", async () => {
@@ -481,8 +486,48 @@ describe("US-30 bước 3: chi tiết học viên", () => {
     expect(sessions).toHaveLength(3);
     expect(sessions[0].textContent).toContain("09:00–10:00 25/11/2026");
     expect(within(sessions[0]).getByText("Đã đặt")).toBeDefined();
-    expect(within(sessions[1]).getByText("Đã hoàn thành")).toBeDefined();
+    expect(within(sessions[1]).getByText("Đã hoàn tất")).toBeDefined();
     expect(within(sessions[2]).getByText("Đã hủy")).toBeDefined();
+  });
+
+  it('Sửa lỗi chạy thử: "Xem buổi cũ hơn" tải 31 ngày trước tuần này, bấm nữa lùi tiếp; "Về tuần này" quay lại', async () => {
+    const day = (text: string) => Date.parse(text + "T00:00:00Z") / 86400000;
+    const lastRange = () =>
+      new URLSearchParams(
+        traineeCalls()
+          .filter((path) => path.includes("/bookings?"))
+          .at(-1)!
+          .split("?")[1],
+      );
+    const detail = await openDetail();
+    await userEvent.click(
+      await within(detail).findByRole("button", { name: "Xem buổi cũ hơn" }),
+    );
+    await within(detail).findByRole("button", { name: "Về tuần này" });
+    const first = lastRange();
+    expect(day(first.get("toDate")!) - day(first.get("fromDate")!)).toBe(30);
+    await userEvent.click(
+      within(detail).getByRole("button", { name: "Xem buổi cũ hơn" }),
+    );
+    await waitFor(() =>
+      expect(day(lastRange().get("toDate")!)).toBe(
+        day(first.get("fromDate")!) - 1,
+      ),
+    );
+    await userEvent.click(
+      await within(detail).findByRole("button", { name: "Về tuần này" }),
+    );
+    expect(within(detail).getByText("Tuần hiện tại.")).toBeDefined();
+  });
+
+  it("Sửa lỗi chạy thử: mã hội viên dài rút gọn trong bảng, rê chuột thấy đủ, chi tiết ghi đủ", async () => {
+    const code = "HV-6b08ef80aaaabbbbcccc12ef";
+    const hoa = { ...dataByAccount[ptA.id].items[0], memberCode: code };
+    dataByAccount[ptA.id].items[0] = hoa;
+    dataByAccount[ptA.id].details[HOA] = detailOf(hoa);
+    const detail = await openDetail();
+    expect(screen.getByText("HV-…cc12ef").getAttribute("title")).toBe(code);
+    expect(within(detail).getByText(code)).toBeDefined();
   });
 
   it('US-30-TC12: "Gói liên quan" hiện số liệu nguyên từ server và "Cập nhật lúc 10:05 20/11/2026"', async () => {
@@ -598,7 +643,7 @@ describe("US-30 bước 3: chi tiết học viên", () => {
     const row = await card("<img src=x onerror=alert(1)>");
     expect(within(row).getByText("<img src=x onerror=alert(1)>")).toBeDefined();
     await userEvent.click(
-      within(row).getByRole("button", { name: "Xem chi tiết" }),
+      within(row).getByRole("button", { name: /^Xem chi tiết/ }),
     );
     const detail = await detailRegion();
     expect(
@@ -616,7 +661,9 @@ describe("US-30 bước 3: chi tiết học viên", () => {
     delete dataByAccount[ptA.id].details[HOA];
     // Đóng popup rồi mở lại để xác nhận API đích kiểm quan hệ lần mới.
     await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Đóng" }),
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Đóng hộp thoại",
+      }),
     );
     await waitFor(() =>
       expect(
@@ -625,7 +672,7 @@ describe("US-30 bước 3: chi tiết học viên", () => {
     );
     await userEvent.click(
       within(await card("Nguyễn Thị Hoa")).getByRole("button", {
-        name: "Xem chi tiết",
+        name: /^Xem chi tiết/,
       }),
     );
 
@@ -657,7 +704,7 @@ describe("US-30 bước 3: chi tiết học viên", () => {
 
     await userEvent.click(
       within(await card("Trần Văn Minh")).getByRole("button", {
-        name: "Xem chi tiết",
+        name: /^Xem chi tiết/,
       }),
     );
 

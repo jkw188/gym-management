@@ -20,7 +20,8 @@ import {
   withListLimit,
 } from "../../components/useViewportList";
 import { apiClient } from "../../api/client";
-import { orderDate, orderMoney } from "../orders/orders.api";
+import { orderDate, orderIdFromCode, orderMoney } from "../orders/orders.api";
+import { channelLabel, orderStatusLabel, shortId } from "../../utils/labels";
 import { refundLabel } from "../orders/OrderCancellation";
 import {
   returnsApi,
@@ -154,7 +155,7 @@ function ReturnsWorkspace({
     setReason("");
     setReceived(undefined);
     try {
-      setOrder(await returnsApi.eligibility(orderId.trim()));
+      setOrder(await returnsApi.eligibility(orderIdFromCode(orderId)));
     } catch (cause) {
       setSourceError(
         cause instanceof Error ? cause.message : "Không tìm được đơn",
@@ -259,6 +260,7 @@ function ReturnsWorkspace({
               ID đơn gốc
               <input
                 required
+                placeholder="Dán mã đơn, ví dụ ORD-6b2b…"
                 value={orderId}
                 onChange={(event) => setOrderId(event.target.value)}
               />
@@ -266,81 +268,89 @@ function ReturnsWorkspace({
             <button disabled={loading || opening || locked}>Tìm đơn gốc</button>
           </form>
           {order && (
-            <section>
+            <section className="gm-panel jk-return-order">
               <h3>
-                {order.code} · {order.channel}
+                {order.code} · {channelLabel(order.channel)}
               </h3>
               <p>
-                Trạng thái: {order.status} · Bàn giao:{" "}
+                Trạng thái: {orderStatusLabel(order.status)} · Bàn giao:{" "}
                 {order.fulfilledAt ? orderDate(order.fulfilledAt) : "—"}
               </p>
               <p>
                 Nhận trả trước:{" "}
                 {order.returnDeadline ? orderDate(order.returnDeadline) : "—"}
               </p>
-              {!order.eligible ? (
+              {order.items.every((item) => item.remaining === 0) ? (
+                <p>Đơn đã trả hết, không còn sản phẩm để nhận trả.</p>
+              ) : !order.eligible ? (
                 <p>Đơn chưa đủ điều kiện hoặc đã hết hạn trả.</p>
               ) : (
                 <form onSubmit={receive}>
                   <fieldset disabled={locked || loading}>
-                    {order.items.map((item) => {
-                      const line = lines[item.id] ?? {
-                        quantity: 0,
-                        restockable: false,
-                        conditionNote: "",
-                      };
-                      const update = (patch: Partial<typeof line>) =>
-                        setLines((previous) => ({
-                          ...previous,
-                          [item.id]: { ...line, ...patch },
-                        }));
-                      return (
-                        <fieldset key={item.id}>
-                          <legend>
-                            {item.name} · {item.sku}
-                          </legend>
-                          <p>
-                            Còn trả: {item.remaining}/{item.quantity} · Giá gốc:{" "}
-                            {orderMoney(item.unitPrice)}
-                          </p>
-                          <label>
-                            Số nhận {item.sku}
-                            <input
-                              type="number"
-                              min="0"
-                              max={item.remaining}
-                              step="1"
-                              value={line.quantity}
-                              onChange={(event) =>
-                                update({ quantity: Number(event.target.value) })
-                              }
-                            />
-                          </label>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={line.restockable}
-                              onChange={(event) =>
-                                update({ restockable: event.target.checked })
-                              }
-                            />
-                            Đã kiểm tra, bán lại được
-                          </label>
-                          <label>
-                            Tình trạng {item.sku}
-                            <textarea
-                              required={line.quantity > 0}
-                              minLength={10}
-                              maxLength={500}
-                              value={line.conditionNote}
-                              onChange={(event) =>
-                                update({ conditionNote: event.target.value })
-                              }
-                            />
-                          </label>
-                        </fieldset>
-                      );
-                    })}
+                    {order.items
+                      .filter((item) => item.remaining > 0)
+                      .map((item) => {
+                        const line = lines[item.id] ?? {
+                          quantity: 0,
+                          restockable: false,
+                          conditionNote: "",
+                        };
+                        const update = (patch: Partial<typeof line>) =>
+                          setLines((previous) => ({
+                            ...previous,
+                            [item.id]: { ...line, ...patch },
+                          }));
+                        return (
+                          <fieldset key={item.id}>
+                            <legend>
+                              {item.name} · {item.sku}
+                            </legend>
+                            <p>
+                              Còn trả: {item.remaining}/{item.quantity} · Giá
+                              gốc: {orderMoney(item.unitPrice)}
+                            </p>
+                            <label>
+                              Số lượng nhận
+                              <input
+                                aria-label={`Số nhận ${item.sku}`}
+                                type="number"
+                                min="0"
+                                max={item.remaining}
+                                step="1"
+                                value={line.quantity}
+                                onChange={(event) =>
+                                  update({
+                                    quantity: Number(event.target.value),
+                                  })
+                                }
+                              />
+                            </label>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={line.restockable}
+                                onChange={(event) =>
+                                  update({ restockable: event.target.checked })
+                                }
+                              />
+                              Đã kiểm tra, bán lại được
+                            </label>
+                            <label>
+                              Tình trạng sản phẩm
+                              <textarea
+                                aria-label={`Tình trạng ${item.sku}`}
+                                required={line.quantity > 0}
+                                minLength={10}
+                                maxLength={500}
+                                value={line.conditionNote}
+                                onChange={(event) =>
+                                  update({ conditionNote: event.target.value })
+                                }
+                              />
+                            </label>
+                          </fieldset>
+                        );
+                      })}
                     <label>
                       Lý do nhận trả
                       <textarea
@@ -383,7 +393,11 @@ function ReturnsWorkspace({
             }
             onSubmit={(event) => {
               event.preventDefault();
-              setQuery({ ...filter, page: 1 });
+              setQuery({
+                ...filter,
+                orderId: orderIdFromCode(filter.orderId),
+                page: 1,
+              });
             }}
             search={
               <SearchField
@@ -464,8 +478,10 @@ function ReturnsWorkspace({
                 <tbody>
                   {history?.items.map((row) => (
                     <tr key={row.id}>
-                      <td>{row.id}</td>
-                      <td>{row.orderId}</td>
+                      <td title={row.id}>{shortId(row.id)}</td>
+                      <td title={`ORD-${row.orderId}`}>
+                        ORD-{shortId(row.orderId)}
+                      </td>
                       <td>{orderDate(row.receivedAt)}</td>
                       <td>{orderMoney(row.refundAmount)}</td>
                       <td>{orderMoney(row.refundedAmount)}</td>

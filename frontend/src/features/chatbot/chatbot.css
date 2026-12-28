@@ -150,7 +150,6 @@
 }
 .chatbot-history,
 .chatbot-tools,
-.chatbot-start,
 .chatbot-messages {
   flex: 1;
   overflow: auto;
@@ -179,34 +178,17 @@
 .chatbot-history li button[aria-current] {
   background: #e8f1ff;
 }
-.chatbot-start {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-  padding: 20px;
-}
-.chatbot-start .chatbot-brand-icon {
-  background: #e7efff;
-  color: #2159c8;
-  margin-top: auto;
-}
-.chatbot-start h3,
-.chatbot-start p {
-  margin: 0;
-}
-.chatbot-start p,
 .chatbot-note {
   color: var(--chat-muted);
 }
-.chatbot-start > button {
-  margin-bottom: auto;
+.chatbot-consent {
+  font-size: 0.78rem;
 }
-.chatbot-start label {
-  text-align: left;
-  max-width: 290px;
-  font-size: 0.85rem;
+.chatbot-workspace > .chatbot-paused {
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #fff4dc;
+  color: #6b4700;
 }
 .chatbot-menu {
   padding: 2px 14px 4px;
@@ -384,6 +366,9 @@
   border-radius: 50%;
   padding: 5px;
 }
+.chatbot-widget .chatbot-compose button {
+  margin: 0;
+}
 .chatbot-widget .chatbot-tool-toggle[aria-pressed="true"] {
   background: #dceafe;
 }
@@ -462,4 +447,13 @@
   .chatbot-typing i {
     animation: none;
   }
+}
+/* Trang /chatbot: khung chat nằm trong nội dung và chiếm cả trang, không nổi ở góc. */
+.chatbot-widget.chatbot-full {
+  position: static;
+  display: block;
+}
+.chatbot-full .chatbot-page {
+  width: 100%;
+  height: max(480px, calc(100dvh - 190px));
 }

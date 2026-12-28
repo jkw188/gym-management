@@ -1,3 +1,4 @@
+import { priceInputProps } from "../../utils/price-input";
 import { useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import {
@@ -84,9 +85,13 @@ export function PlanForm({
     setNotice("");
     try {
       if (plan) {
-        const { code: _code, kind: _kind, ...mutable } = draft;
+        const { name, durationDays, sessionsQuota, price, benefits } = draft;
         await plansApi.update(plan.id, {
-          ...mutable,
+          name,
+          durationDays,
+          sessionsQuota,
+          price,
+          benefits,
           status,
           version: plan.version,
         });
@@ -224,6 +229,7 @@ export function PlanForm({
                 id="plan-price"
                 inputMode="numeric"
                 pattern="0*[0-9]{1,12}"
+                {...priceInputProps}
                 required
                 value={draft.price}
                 {...fieldProps("price")}

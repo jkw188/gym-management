@@ -1,3 +1,4 @@
+import { formatDay } from "../../utils/day";
 import { FilterBar } from "../../components/FilterBar";
 import {
   PuzzlerBlanks,
@@ -9,6 +10,7 @@ import { SearchField } from "../../components/SearchField";
 import { StatusChip } from "../../components/StatusChip";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
 import { Icon } from "../../components/Icon";
+import { kindLabel } from "../../utils/labels";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   useViewportList,
@@ -201,7 +203,7 @@ function TransactionsContent({
               </div>
               <div>
                 <dt>Nghiệp vụ</dt>
-                <dd>{tx.kind}</dd>
+                <dd>{kindLabel(tx.kind)}</dd>
               </div>
               <div>
                 <dt>Phải thu</dt>
@@ -216,8 +218,9 @@ function TransactionsContent({
                   <div className="gm-facts-wide">
                     <dt>Gói dịch vụ</dt>
                     <dd>
-                      {detail.sale.planName} · {detail.sale.startDate} –{" "}
-                      {detail.sale.endDate}
+                      {detail.sale.planName} ·{" "}
+                      {formatDay(detail.sale.startDate)} –{" "}
+                      {formatDay(detail.sale.endDate)}
                       {detail.sale.sessions
                         ? ` (${detail.sale.sessions} buổi)`
                         : ""}
@@ -371,8 +374,8 @@ function TransactionsContent({
                 onChange={(e) => setForm({ ...form, kind: e.target.value })}
               >
                 <option value="">Tất cả</option>
-                <option value="GYM">GYM</option>
-                <option value="PT">PT</option>
+                <option value="GYM">Gói Gym</option>
+                <option value="PT">Gói PT</option>
                 <option value="RETAIL">Bán lẻ</option>
               </select>
             </label>
@@ -468,7 +471,7 @@ function TransactionsContent({
                                   ? "Khách lẻ"
                                   : "Thiếu hồ sơ")}
                             </td>
-                            <td>{item.kind}</td>
+                            <td>{kindLabel(item.kind)}</td>
                             <td>{money(item.amountDue)}</td>
                             <td>
                               <StatusChip

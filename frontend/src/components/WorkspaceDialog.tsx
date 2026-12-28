@@ -8,6 +8,7 @@ export function WorkspaceDialog({
   busy = false,
   filter = false,
   wide = false,
+  ignoreEscape = false,
 }: {
   title: string;
   onClose: () => void;
@@ -15,6 +16,8 @@ export function WorkspaceDialog({
   busy?: boolean;
   filter?: boolean;
   wide?: boolean;
+  // Form nhiều ô: phím Esc không đóng hộp, để không mất dữ liệu đang nhập; vẫn đóng được bằng nút X.
+  ignoreEscape?: boolean;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -47,9 +50,12 @@ export function WorkspaceDialog({
       ref={ref}
       className={cls}
       aria-labelledby={titleId}
+      onKeyDown={(event) => {
+        if (ignoreEscape && event.key === "Escape") event.preventDefault();
+      }}
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy) onClose();
+        if (!busy && !ignoreEscape) onClose();
       }}
     >
       <header className="jk-filter-heading">

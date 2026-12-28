@@ -70,10 +70,10 @@ afterEach(() => {
 });
 
 async function fillPlan(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Mã gói"), "PT_30");
-  await user.type(screen.getByLabelText("Tên gói"), "PT 30 ngày");
-  await user.type(screen.getByLabelText("Giá (VND)"), "900000");
-  await user.type(screen.getByLabelText("Quyền lợi"), "Huấn luyện cá nhân");
+  await user.type(screen.getByLabelText("Mã gói *"), "PT_30");
+  await user.type(screen.getByLabelText("Tên gói *"), "PT 30 ngày");
+  await user.type(screen.getByLabelText("Giá (VND) *"), "900000");
+  await user.type(screen.getByLabelText("Quyền lợi *"), "Huấn luyện cá nhân");
 }
 
 describe("US-12 TC15: catalog and forms", () => {
@@ -102,7 +102,29 @@ describe("US-12 TC15: catalog and forms", () => {
         name: `Sửa chính sách ${policy.id}`,
       }),
     ).toBeTruthy();
-    expect(screen.getByText(policy.ruleCode)).toBeTruthy();
+    expect(screen.getByText("Trừ tiền theo số ngày còn lại")).toBeTruthy();
+  });
+  it("Sửa lỗi chạy thử: tab Chuyển đổi hiện tên gói; giá sai định dạng báo câu dễ hiểu", async () => {
+    const user = userEvent.setup();
+    render(<PlansPage />);
+    vi.mocked(plansApi.list).mockResolvedValue(
+      page([{ ...gym, id: policy.fromPlanId, name: "Gói nguồn thử" }]),
+    );
+    await user.click(screen.getByRole("tab", { name: "Chuyển đổi" }));
+    expect(await screen.findByText(/Gói nguồn thử →/)).toBeTruthy();
+    expect(screen.getByText("Trừ tiền theo số ngày còn lại")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Gói tập" }));
+    await user.click(screen.getByRole("button", { name: "Tạo gói" }));
+    const price = (await screen.findByLabelText(
+      "Giá (VND) *",
+    )) as HTMLInputElement;
+    await user.clear(price);
+    await user.type(price, "abc");
+    price.checkValidity();
+    expect(price.validationMessage).toContain("Giá phải là số ≥ 0");
+    await user.clear(price);
+    await user.type(price, "5000");
+    expect(price.validationMessage).toBe("");
   });
   it("shows empty/error and retries loading", async () => {
     vi.mocked(plansApi.list)
@@ -124,14 +146,14 @@ describe("US-12 TC15: catalog and forms", () => {
       }),
     );
     render(<PlanForm onClose={vi.fn()} onSaved={saved} />);
-    expect(screen.queryByLabelText("Số buổi PT")).toBeNull();
+    expect(screen.queryByLabelText("Số buổi PT *")).toBeNull();
     await fillPlan(user);
     await user.selectOptions(screen.getByLabelText("Loại gói"), "PT");
-    fireEvent.change(screen.getByLabelText("Số buổi PT"), {
+    fireEvent.change(screen.getByLabelText("Số buổi PT *"), {
       target: { value: "12" },
     });
     await user.click(screen.getByRole("button", { name: "Lưu gói" }));
-    fireEvent.submit(screen.getByLabelText("Tên gói").closest("form")!);
+    fireEvent.submit(screen.getByLabelText("Tên gói *").closest("form")!);
     expect(create).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -169,10 +191,38 @@ describe("US-12 TC15: catalog and forms", () => {
     render(<PlanForm initial={gym} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Lưu gói" }));
     await screen.findByRole("alert");
-    const input = screen.getByLabelText("Giá (VND)") as HTMLInputElement;
+    const input = screen.getByLabelText("Giá (VND) *") as HTMLInputElement;
     expect(input.value).toBe("500000");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Mã tra cứu: req-12")).toBeTruthy();
+  });
+  it("TC_QT05: stopping an existing plan sends only fields accepted by PATCH", async () => {
+    const request = vi
+      .spyOn(apiClient, "requestOnce")
+      .mockResolvedValue({
+        plan: { ...gym, status: "INACTIVE" },
+        changed: true,
+      });
+    const saved = vi.fn();
+    const user = userEvent.setup();
+    render(<PlanForm initial={gym} onClose={vi.fn()} onSaved={saved} />);
+    await user.selectOptions(
+      screen.getByLabelText("Trạng thái gói"),
+      "INACTIVE",
+    );
+    await user.click(screen.getByRole("button", { name: "Lưu gói" }));
+    expect(request.mock.calls[0][0]).toBe(`/admin/plans/${gym.id}`);
+    expect(request.mock.calls[0][1]?.method).toBe("PATCH");
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({
+      name: gym.name,
+      durationDays: gym.durationDays,
+      sessionsQuota: gym.sessionsQuota,
+      price: gym.price,
+      benefits: gym.benefits,
+      status: "INACTIVE",
+      version: gym.version,
+    });
+    expect(saved).toHaveBeenCalledOnce();
   });
   it("409 keeps draft until explicit reload; immutable code/kind omitted from PATCH", async () => {
     const update = vi
@@ -192,7 +242,7 @@ describe("US-12 TC15: catalog and forms", () => {
       .mockResolvedValue({ ...gym, name: "Tên mới từ server", version: 1 });
     const user = userEvent.setup();
     render(<PlanForm initial={gym} onClose={vi.fn()} onSaved={vi.fn()} />);
-    const name = screen.getByLabelText("Tên gói") as HTMLInputElement;
+    const name = screen.getByLabelText("Tên gói *") as HTMLInputElement;
     await user.clear(name);
     await user.type(name, "Bản nhập đang sửa");
     await user.click(screen.getByRole("button", { name: "Lưu gói" }));
@@ -229,9 +279,9 @@ describe("US-12 TC15: catalog and forms", () => {
     );
     expect(await screen.findByText(/Đã tìm thấy mã gói/)).toBeTruthy();
     expect(create).toHaveBeenCalledOnce();
-    expect((screen.getByLabelText("Mã gói") as HTMLInputElement).disabled).toBe(
-      true,
-    );
+    expect(
+      (screen.getByLabelText("Mã gói *") as HTMLInputElement).disabled,
+    ).toBe(true);
   });
   it("POLICY_CONFLICT shows the edge to stop and keeps entered price", async () => {
     vi.spyOn(plansApi, "update").mockRejectedValue(
@@ -250,9 +300,9 @@ describe("US-12 TC15: catalog and forms", () => {
     expect(
       await screen.findByText(`policy: ${policy.id}: GYM_30 → GYM_90`),
     ).toBeTruthy();
-    expect((screen.getByLabelText("Giá (VND)") as HTMLInputElement).value).toBe(
-      gym.price,
-    );
+    expect(
+      (screen.getByLabelText("Giá (VND) *") as HTMLInputElement).value,
+    ).toBe(gym.price);
   });
   it("creates an INACTIVE policy draft without client-defined rule; pending prevents repeated POST", async () => {
     const user = userEvent.setup();

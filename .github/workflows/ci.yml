@@ -11,7 +11,8 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Toàn bộ cổng EN-04 (unit, frontend, 138 file integration, E2E) chạy tuần tự mất hơn 30 phút; bước integration được tối đa 60 phút.
+    timeout-minutes: 90
     env:
       NODE_ENV: test
       npm_config_cache: ${{ github.workspace }}/.cache/npm

@@ -29,6 +29,7 @@ import {
   type PosProduct,
   type PosQuote,
 } from "./pos.api";
+import { localPhone } from "../../utils/phone";
 
 type Recovery = { key: string } | { orderId: string };
 const message = (cause: unknown) =>
@@ -56,6 +57,51 @@ function recover(storageKey: string): Recovery | null {
     /* Keep the screen usable when storage is unavailable. */
   }
   return null;
+}
+
+// Ô gõ số lượng. Chữ đang gõ giữ riêng để được xóa trống tạm; chỉ số từ 1 tới số hàng còn mới ghi vào giỏ.
+function QuantityInput({
+  name,
+  value,
+  max,
+  onChange,
+}: {
+  name: string;
+  value: number;
+  max: number;
+  onChange: (value: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  const [capped, setCapped] = useState(false);
+  useEffect(() => {
+    setText(String(value));
+  }, [value]);
+  function type(next: string) {
+    if (!/^\d*$/.test(next)) return;
+    const wanted = Number(next);
+    setCapped(wanted > max);
+    const quantity = Math.min(wanted, max);
+    setText(next === "" ? "" : String(quantity));
+    if (quantity >= 1) onChange(quantity);
+  }
+  return (
+    <>
+      <input
+        className="gm-pos-qty-input"
+        inputMode="numeric"
+        aria-label={`Số lượng ${name}`}
+        value={text}
+        onChange={(event) => type(event.target.value)}
+        onBlur={() => setText(String(value))}
+      />
+      {/* Rời ô rồi vẫn giữ câu báo để nhân viên biết vì sao số bị giảm; đổi sang số khác thì câu này ẩn đi. */}
+      {capped && value === max && (
+        <small role="status" className="gm-pos-qty-note">
+          Chỉ còn {max}
+        </small>
+      )}
+    </>
+  );
 }
 
 export function PosPage() {
@@ -383,7 +429,8 @@ export function PosPage() {
           {error}
         </p>
       )}
-      {notice && (
+      {/* Đơn đã hủy thì câu "Đã lập đơn… thu tiền và bàn giao" không còn đúng nên ẩn; phần hủy đơn có câu báo riêng. */}
+      {notice && order?.status !== "CANCELLED" && (
         <p role="status" className="gm-form-note">
           {notice}
         </p>
@@ -434,8 +481,9 @@ export function PosPage() {
                 <small>
                   {order.recipient.name}
                   {order.recipient.phone
-                    ? ` · ${order.recipient.phone}`
-                    : ""} · {order.pickupLocation}
+                    ? ` · ${localPhone(order.recipient.phone)}`
+                    : ""}{" "}
+                  · {order.pickupLocation}
                 </small>
               </div>
               <button
@@ -747,7 +795,9 @@ export function PosPage() {
                     <dt>Người mua</dt>
                     <dd>
                       {quote.buyer.name}
-                      {quote.buyer.phone ? ` · ${quote.buyer.phone}` : ""}
+                      {quote.buyer.phone
+                        ? ` · ${localPhone(quote.buyer.phone)}`
+                        : ""}
                     </dd>
                   </div>
                   <div>
@@ -763,7 +813,7 @@ export function PosPage() {
                     <dd>{orderDate(quote.quoteExpiresAt)}</dd>
                   </div>
                   <div className="gm-facts-wide">
-                    <dt>Tổng tiền từ máy chủ</dt>
+                    <dt>Tổng tiền</dt>
                     <dd style={{ fontSize: 16, color: "#1b4cb8" }}>
                       {orderMoney(quote.total)}
                     </dd>
@@ -916,7 +966,7 @@ export function PosPage() {
                                 <div className="gm-pos-row-label">
                                   <strong>{item.fullName}</strong>
                                   <small>
-                                    {item.memberCode} · {item.phone}
+                                    {item.memberCode} · {localPhone(item.phone)}
                                   </small>
                                 </div>
                                 <button
@@ -987,7 +1037,7 @@ export function PosPage() {
                               <strong>
                                 {member.memberCode} · {member.fullName}
                               </strong>{" "}
-                              ({member.phone})
+                              ({localPhone(member.phone)})
                             </p>
                           )}
                         </>
@@ -1174,7 +1224,14 @@ export function PosPage() {
                         >
                           −
                         </button>
-                        <strong>{line.quantity}</strong>
+                        <QuantityInput
+                          name={line.product.name}
+                          value={line.quantity}
+                          max={Math.min(999, line.product.available)}
+                          onChange={(quantity) =>
+                            updateQty(line.product.id, quantity)
+                          }
+                        />
                         <button
                           type="button"
                           className="secondary gm-pos-qty-btn"

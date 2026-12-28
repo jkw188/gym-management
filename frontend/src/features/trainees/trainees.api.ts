@@ -88,10 +88,13 @@ export const traineesApi = {
     return apiClient.request<TraineeDetail>(memberPath(memberId));
   },
 
-  // Không gửi ngày → server mặc định tuần hiện tại từ thứ Hai (spec mục 2).
-  bookings(memberId: string) {
+  // Không gửi ngày → server mặc định tuần hiện tại từ thứ Hai (spec mục 2). Gửi range để xem buổi cũ, tối đa 31 ngày mỗi lần.
+  bookings(memberId: string, range?: { fromDate: string; toDate: string }) {
+    const query = range
+      ? `?${new URLSearchParams({ ...range, limit: "100" }).toString()}`
+      : "";
     return apiClient.request<TraineePage<TraineeBooking>>(
-      `${memberPath(memberId)}/bookings`,
+      `${memberPath(memberId)}/bookings${query}`,
     );
   },
 

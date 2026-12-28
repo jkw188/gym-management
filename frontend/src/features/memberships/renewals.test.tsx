@@ -42,7 +42,7 @@ import { MyMembershipsPage } from "./MyMembershipsPage";
 const PAYMENT_RADIO = {
   CASH: "Tiền mặt tại quầy",
   TRANSFER: "Chuyển khoản ngân hàng",
-  VNPAY: "Chuyển khoản qua VNPAY (Sandbox)",
+  VNPAY: "Chuyển khoản qua VNPAY",
 } as const;
 type PayChoice = keyof typeof PAYMENT_RADIO;
 const userA: AuthUser = {
@@ -259,6 +259,8 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     renderPage();
     const tail = await screen.findByRole("article", { name: planName });
     expect(within(tail).getByRole("button", { name: "Gia hạn" })).toBeDefined();
+    // Giao diện mới: gói đã kết thúc nằm ở nhóm "Đã kết thúc".
+    await userEvent.click(screen.getByRole("button", { name: "Đã kết thúc" }));
     const old = screen.getByRole("article", { name: "Gym tháng trước" });
     expect(within(old).queryByRole("button", { name: "Gia hạn" })).toBeNull();
   });
@@ -325,11 +327,11 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
   });
 
   // US-68 bước 9: hướng dẫn thanh toán của yêu cầu gia hạn có vnpayAvailable → nút VNPAY (VnpayPayButton).
-  it('US-68-TC05 (UI): gia hạn PENDING, hướng dẫn có vnpayAvailable=true → vùng kết quả có nút "Thanh toán qua VNPAY (Sandbox)"', async () => {
+  it('US-68-TC05 (UI): gia hạn PENDING, hướng dẫn có vnpayAvailable=true → vùng kết quả có nút "Thanh toán qua VNPAY"', async () => {
     handlers["GET /me/transactions/:id/payment-instructions"] = () => ({
       transactionCode: code,
       amountDue: "300000",
-      preferredPaymentMethod: "CASH",
+      preferredPaymentMethod: "TRANSFER",
       cashInstruction: "Thanh toán tiền mặt tại quầy lễ tân.",
       vnpayAvailable: true,
       transactionVersion: 0,
@@ -342,7 +344,7 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
     });
     expect(
       await within(result).findByRole("button", {
-        name: "Thanh toán qua VNPAY (Sandbox)",
+        name: "Thanh toán qua VNPAY",
       }),
     ).toBeDefined();
   });
@@ -365,9 +367,7 @@ describe("US-19 bước 3: gia hạn trên trang /member/memberships", () => {
       await within(result).findByText(/Thanh toán tiền mặt tại quầy lễ tân/),
     ).toBeDefined();
     expect(
-      within(result).queryByRole("button", {
-        name: "Thanh toán qua VNPAY (Sandbox)",
-      }),
+      within(result).queryByRole("button", { name: "Thanh toán qua VNPAY" }),
     ).toBeNull();
   });
 
@@ -603,7 +603,7 @@ describe("US-19 bước 4: gia hạn dưới React StrictMode", () => {
   });
 });
 
-// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY (Sandbox)" ở trang gia hạn ----------------
+// ---------------- US-68 (D27): chọn "Chuyển khoản qua VNPAY" ở trang gia hạn ----------------
 // Hợp đồng: radio thứ ba; xác nhận → tạo giao dịch với preferredPaymentMethod TRANSFER → GET payment-instructions
 // → nếu vnpayAvailable thì POST /me/transactions/:id/vnpay-attempts {version} + Idempotency-Key UUID v4 → window.location.assign(paymentUrl).
 describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
@@ -649,7 +649,7 @@ describe("US-68 (D27): chọn VNPAY ngay ở trang gia hạn", () => {
   });
   const routeOrder = () => calls.map((call) => `${call.method} ${call.route}`);
 
-  it('US-68-TC05 (UI, D27): có đủ 3 radio "Tiền mặt tại quầy" / "Chuyển khoản ngân hàng" / "Chuyển khoản qua VNPAY (Sandbox)"', async () => {
+  it('US-68-TC05 (UI, D27): có đủ 3 radio "Tiền mặt tại quầy" / "Chuyển khoản ngân hàng" / "Chuyển khoản qua VNPAY"', async () => {
     const user = userEvent.setup();
     renderPage();
     const card = await screen.findByRole("article", { name: planName });

@@ -6,6 +6,7 @@ import { Icon } from "../../components/Icon";
 import type { PaymentInstructions } from "../service-registrations/service-registrations.api";
 import { VnpayPayButton } from "../payments/VnpayPayButton";
 import {
+  showVnpayButton,
   toPreferredMethod,
   useVnpayRedirect,
   VnpayRedirectStatus,
@@ -252,7 +253,7 @@ export function RenewalPanel({
                 checked={method === "VNPAY"}
                 onChange={() => changeMethod("VNPAY")}
               />
-              Chuyển khoản qua VNPAY (Sandbox)
+              Chuyển khoản qua VNPAY
             </label>
           </fieldset>
           <button type="button" onClick={() => void handlePreview()}>
@@ -267,7 +268,13 @@ export function RenewalPanel({
                 Kỳ mới dự kiến: {formatDate(quote.expectedStartDate)} –{" "}
                 {formatDate(quote.expectedEndDate)}
               </p>
-              <p>Ngày thực tế chốt khi quầy xác nhận thu.</p>
+              <p>
+                Ngày thực tế chốt khi{" "}
+                {method === "VNPAY"
+                  ? "VNPAY báo thanh toán thành công"
+                  : "quầy xác nhận thu"}
+                .
+              </p>
               {quote.canProceed ? (
                 <button
                   type="button"
@@ -315,8 +322,10 @@ export function RenewalPanel({
           <p>Mã giao dịch: {result.transactionCode}</p>
           {result.transactionStatus === "PENDING" ? (
             <p>
-              Chờ xác nhận thu – {formatVnd(result.amountDue)}. Gói mới chỉ có
-              hiệu lực sau khi quầy xác nhận đã thu đủ.
+              Chờ xác nhận thu – {formatVnd(result.amountDue)}.{" "}
+              {method === "VNPAY"
+                ? "Gói mới được ghi nhận tự động khi VNPAY báo thanh toán thành công."
+                : "Gói mới chỉ có hiệu lực sau khi quầy xác nhận đã thu đủ."}
             </p>
           ) : (
             <p>
@@ -336,7 +345,7 @@ export function RenewalPanel({
                 </p>
               ))}
               {/* US-68-TC05: nút VNPAY chỉ hiện khi backend báo đã cấu hình; version giao dịch lấy từ server. */}
-              {guide.vnpayAvailable && (
+              {showVnpayButton(guide) && (
                 <VnpayPayButton
                   transactionId={result.transactionId}
                   transactionVersion={guide.transactionVersion ?? 0}

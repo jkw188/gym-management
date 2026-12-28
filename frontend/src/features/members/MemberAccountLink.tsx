@@ -9,6 +9,7 @@ import {
   type Member,
   type MemberOperation,
 } from "./members.api";
+import { localPhone } from "../../utils/phone";
 
 export function memberErrorMessage(cause: unknown) {
   const message =
@@ -285,7 +286,8 @@ export function MemberAccountLink({
                   }}
                 />
                 <span>
-                  <strong>{candidate.fullName}</strong> — {candidate.phone}
+                  <strong>{candidate.fullName}</strong> —{" "}
+                  {localPhone(candidate.phone)}
                   {!candidate.canLink && " (Không đủ điều kiện liên kết)"}
                 </span>
               </label>

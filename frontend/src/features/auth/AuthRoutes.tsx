@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   Link,
   Navigate,
@@ -9,12 +10,12 @@ import { SESSION_EXPIRED } from "../../api/client";
 import { useAuth } from "./AuthProvider";
 import { roleNames, rolePaths } from "./auth.routes";
 import type { RoleCode } from "./auth.types";
-import { NotificationBell } from "../notifications/NotificationBell";
 import { Icon } from "../../components/Icon";
 import { HomePage } from "../home/HomePage";
 import { TrainerDashboard } from "../home/TrainerDashboard";
 import { OperationsHome } from "../home/OperationsHome";
 import { OperationsBackLink } from "./OperationsRecordLink";
+import { localPhone } from "../../utils/phone";
 
 export function AuthChecking() {
   const auth = useAuth();
@@ -28,7 +29,6 @@ export function AuthChecking() {
       {auth.error && (
         <>
           <p role="alert">{auth.error}</p>
-          {auth.requestId && <small>Mã tra cứu: {auth.requestId}</small>}
           <button type="button" onClick={() => void auth.retry()}>
             <Icon name="retry" label="Thử lại" />
           </button>
@@ -72,12 +72,25 @@ export function LogoutPending() {
       {auth.error && (
         <>
           <p role="alert">{auth.error}</p>
-          {auth.requestId && <small>Mã tra cứu: {auth.requestId}</small>}
           <button type="button" onClick={() => void logout()}>
             <Icon name="retry" label="Thử lại" />
           </button>
         </>
       )}
+    </section>
+  );
+}
+
+// Đăng nhập rồi nhưng sai vai trò. Tự đặt tiêu đề tab vì PageEffects chỉ biết tên trang gốc, không biết trang bị chặn.
+function AccessDenied() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = "Không có quyền truy cập · JiKang";
+  }, [pathname]);
+  return (
+    <section className="auth-card">
+      <h2>Không có quyền truy cập</h2>
+      <p role="alert">Tài khoản của bạn không có quyền truy cập trang này.</p>
     </section>
   );
 }
@@ -102,13 +115,7 @@ export function ProtectedRoute({ role }: { role: RoleCode }) {
     return <Navigate to={`/login?reason=${auth.loginReason}`} replace />;
   if (!auth.user)
     return <Navigate to={`/login?returnTo=${returnTo}`} replace />;
-  if (auth.user.roleCode !== role)
-    return (
-      <section className="auth-card">
-        <h2>Không có quyền truy cập</h2>
-        <p role="alert">Tài khoản của bạn không có quyền truy cập trang này.</p>
-      </section>
-    );
+  if (auth.user.roleCode !== role) return <AccessDenied />;
   return (
     <>
       {(role === "ADMIN" || role === "STAFF") && <OperationsBackLink />}
@@ -207,7 +214,7 @@ export function AccountInfoPage({ role }: { role: RoleCode }) {
         </div>
         <div>
           <dt>Điện thoại</dt>
-          <dd>{user?.phone}</dd>
+          <dd>{user && localPhone(user.phone)}</dd>
         </div>
         <div>
           <dt>Email</dt>
@@ -220,61 +227,4 @@ export function AccountInfoPage({ role }: { role: RoleCode }) {
       </dl>
     </section>
   );
-}
-
-// Khối bên phải thanh header: Guest thấy "Đăng nhập" + "Đăng ký"; đã đăng nhập thấy chuông (member),
-// ô tên tài khoản (bấm vào mở trang thông tin tài khoản) và nút đăng xuất.
-export function HeaderAccount() {
-  const auth = useAuth();
-  if (auth.status === "checking") return null;
-  if (!auth.user)
-    return (
-      <div className="header-account">
-        <Link to="/login" className="header-link">
-          Đăng nhập
-        </Link>
-        <Link to="/register" className="button-link">
-          Đăng ký
-        </Link>
-      </div>
-    );
-  const role = auth.user.roleCode;
-  // Admin/Staff xem thông tin ở /account (chỉ đọc); Member/PT dùng /profile (sửa được, có đổi mật khẩu).
-  const accountPath =
-    role === "ADMIN" || role === "STAFF"
-      ? `${rolePaths[role]}/account`
-      : `${rolePaths[role]}/profile`;
-  // Chữ cái đầu của tên cuối (vd. "Lê Minh An" → "A") làm ảnh đại diện.
-  const initial =
-    auth.user.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase() ??
-    "?";
-  return (
-    <div className="header-account">
-      <MemberNotificationBell />
-      <Link
-        to={accountPath}
-        className="account-chip"
-        aria-label="Thông tin tài khoản"
-        title="Thông tin tài khoản"
-      >
-        <span className="account-avatar" aria-hidden="true">
-          {initial}
-        </span>
-        {/* Tên và vai trò xếp hai dòng như bản thiết kế; aria-label của link đã đọc "Thông tin tài khoản". */}
-        <span className="account-text" aria-hidden="true">
-          <strong className="account-name">{auth.user.fullName}</strong>
-          <span className="account-role">{roleNames[role]}</span>
-        </span>
-      </Link>
-      <LogoutButton />
-    </div>
-  );
-}
-
-// US-47: chuông thông báo nằm trên thanh điều hướng chung nên mọi trang của member đều thấy; role khác không hiện.
-export function MemberNotificationBell() {
-  const auth = useAuth();
-  if (auth.status !== "authenticated" || auth.user?.roleCode !== "MEMBER")
-    return null;
-  return <NotificationBell />;
 }

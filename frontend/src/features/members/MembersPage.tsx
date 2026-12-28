@@ -5,7 +5,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+} from "react-router-dom";
 import { ApiError } from "../../api/client";
 import {
   membersApi,
@@ -26,6 +31,7 @@ import {
   PuzzlerPagination,
 } from "../../components/Puzzler";
 import { Icon } from "../../components/Icon";
+import { localPhone } from "../../utils/phone";
 
 export function MembersPage() {
   const { pathname, search, key, state } = useLocation();
@@ -44,6 +50,9 @@ export function MembersPage() {
   const [params, setParams] = useSearchParams();
   const nextParams = useRef(params);
   const q = (params.get("q") ?? "").slice(0, 120);
+  // Ô tìm giữ chữ đang gõ trong state riêng. Nếu lấy thẳng từ URL thì gõ nhanh hoặc dán sẽ rơi ký tự, vì URL cập nhật chậm hơn.
+  const [searchText, setSearchText] = useState(q);
+  const navigationType = useNavigationType();
   const kindParam = params.get("kind");
   const kind = kindParam === "GYM" || kindParam === "PT" ? kindParam : "";
   const stateParam = params.get("membershipState");
@@ -65,6 +74,10 @@ export function MembersPage() {
   useLayoutEffect(() => {
     nextParams.current = params;
   }, [params, key]);
+  // Trang này tự ghi URL bằng REPLACE. Kiểu khác (bấm menu, nút Quay lại của trình duyệt) thì lấy lại từ khóa từ URL.
+  useEffect(() => {
+    if (navigationType !== "REPLACE") setSearchText(q);
+  }, [key, navigationType, q]);
   // Invalidate ngay khi nhập, kể cả trong khoảng debounce, không chờ request mới được gửi.
   const change = useCallback((update: () => void) => {
     round.current += 1;
@@ -207,10 +220,13 @@ export function MembersPage() {
               <input
                 id="member-search"
                 aria-label="Mã, tên hoặc số điện thoại"
-                value={q}
+                value={searchText}
                 maxLength={120}
                 placeholder="Mã, tên hoặc số điện thoại"
-                onChange={(event) => setFilter("q", event.target.value)}
+                onChange={(event) => {
+                  setSearchText(event.target.value);
+                  setFilter("q", event.target.value);
+                }}
               />
             </div>
           </div>
@@ -248,7 +264,10 @@ export function MembersPage() {
               type="button"
               className="secondary"
               disabled={!hasFilters && page === 1}
-              onClick={() => applyParams(new URLSearchParams())}
+              onClick={() => {
+                setSearchText("");
+                applyParams(new URLSearchParams());
+              }}
             >
               Xóa lọc
             </button>
@@ -349,8 +368,11 @@ export function MembersPage() {
                       <strong title={member.fullName}>{member.fullName}</strong>
                     </Link>
                   </td>
-                  <td className="gm-member-phone" title={member.phone}>
-                    {member.phone}
+                  <td
+                    className="gm-member-phone"
+                    title={localPhone(member.phone)}
+                  >
+                    {localPhone(member.phone)}
                   </td>
                   <td className="gm-member-link-state">
                     <span

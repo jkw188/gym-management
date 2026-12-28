@@ -24,6 +24,8 @@ import {
   type PlansQuery,
 } from "./plans.api";
 import { formatVnd } from "../../utils/money";
+import { shortId } from "../../utils/labels";
+import { ruleLabel, usePlanNames } from "./plan-names";
 import { Icon } from "../../components/Icon";
 
 export function PlansPage() {
@@ -50,6 +52,7 @@ export function PlansPage() {
   const [editingPlan, setEditingPlan] = useState<Plan | "new">();
   const [editingPolicy, setEditingPolicy] = useState<PlanPolicy | "new">();
   const [notice, setNotice] = useState("");
+  const planName = usePlanNames(tab === "policies");
   useEffect(() => {
     if (!ready) return;
     const controller = new AbortController();
@@ -414,12 +417,15 @@ export function PlansPage() {
                         <tr key={policy.id}>
                           <td>
                             <strong>
-                              {policy.fromPlanId} → {policy.toPlanId}
+                              {planName(policy.fromPlanId)} →{" "}
+                              {planName(policy.toPlanId)}
                             </strong>
-                            <small className="jk-table-date">{policy.id}</small>
+                            <small className="jk-table-date" title={policy.id}>
+                              Mã {shortId(policy.id)}
+                            </small>
                           </td>
                           <td>
-                            {policy.ruleCode}
+                            {ruleLabel(policy.ruleCode)}
                             {policy.note ? (
                               <small className="jk-table-date">
                                 {policy.note}

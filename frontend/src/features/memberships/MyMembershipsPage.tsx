@@ -343,6 +343,8 @@ export function MyMembershipsPage() {
   const memberships = data?.memberships ?? [];
   const sales = data?.sales ?? [];
   const pendingSales = sales.filter((sale) => sale.status === "PENDING");
+  // Chưa có gói và chưa mua lần nào: chỉ hiện một câu kèm nút đăng ký, không hiện các nhóm gói trống.
+  const isEmpty = memberships.length === 0 && sales.length === 0;
   const [screen, setScreen] = useState<"manage" | "history">("manage");
   const [group, setGroup] = useState<"current" | "scheduled" | "past">(
     "current",
@@ -362,7 +364,7 @@ export function MyMembershipsPage() {
             { value: "history", label: "Lịch sử mua" },
           ]}
         />
-        {screen === "manage" && (
+        {screen === "manage" && !(data?.memberLinked && isEmpty) && (
           <div className="jk-screen-actions">
             <Link
               to="/member/service-registrations"
@@ -427,7 +429,19 @@ export function MyMembershipsPage() {
                 {data.membershipsTotal}.
               </p>
             )}
-            {group === "current" && (
+            {/* US-17-TC12: đã liên kết nhưng chưa có gói và chưa mua lần nào → câu rỗng chung, không phải lỗi. */}
+            {isEmpty && (
+              <div className="jk-glass-panel jk-empty-membership">
+                <p>Bạn chưa có gói tập nào.</p>
+                <Link
+                  to="/member/service-registrations"
+                  className="button-link jk-work-primary"
+                >
+                  Đăng ký gói
+                </Link>
+              </div>
+            )}
+            {!isEmpty && group === "current" && (
               <MembershipGroup
                 title="Gói hiện hành"
                 id="memberships-current"
@@ -437,7 +451,7 @@ export function MyMembershipsPage() {
                 onRenew={openRenewal}
               />
             )}
-            {group === "scheduled" && (
+            {!isEmpty && group === "scheduled" && (
               <MembershipGroup
                 title="Gói chờ hiệu lực"
                 id="memberships-scheduled"
@@ -447,7 +461,7 @@ export function MyMembershipsPage() {
                 onRenew={openRenewal}
               />
             )}
-            {group === "past" && (
+            {!isEmpty && group === "past" && (
               <MembershipGroup
                 title="Lịch sử gói"
                 id="memberships-history"

@@ -1,5 +1,7 @@
+import { formatDay } from "../../utils/day";
 import { Icon } from "../../components/Icon";
 import { StatusChip } from "../../components/StatusChip";
+import { formatAsOf } from "../pt-bookings/pt-booking-format";
 import type {
   EntitlementSummary,
   MembershipState,
@@ -74,11 +76,8 @@ export function MemberEntitlements({
 export function MemberReadTime({ time }: { time: ReadTime }) {
   return (
     <p className="gm-read-time">
-      Đọc lúc{" "}
-      {new Date(time.asOf).toLocaleString("vi-VN", {
-        timeZone: "Asia/Ho_Chi_Minh",
-      })}{" "}
-      · ngày Việt Nam: {time.businessDate}.
+      Đọc lúc {formatAsOf(time.asOf)} · Ngày tính quyền lợi:{" "}
+      {formatDay(time.businessDate)}.
     </p>
   );
 }

@@ -1,3 +1,5 @@
+import { formatDay } from "../../utils/day";
+import { shortId } from "../../utils/labels";
 import { FilterBar } from "../../components/FilterBar";
 import {
   PuzzlerBlanks,
@@ -98,6 +100,64 @@ function QualityBanner({
       {value.invalidRecordCount} bản ghi bất thường.
       {value.warningCodes.length > 0 && <> ({value.warningCodes.join(", ")})</>}
     </p>
+  );
+}
+// US-52: tách giờ ca công bố / ca hoàn tất / buổi hoàn tất / giờ công; null hiện "Chưa đủ dữ liệu" (không thành 0), ghi rõ PARTIAL.
+function Summary({ value }: { value: PerformanceMetrics }) {
+  return (
+    <dl
+      className="gm-facts"
+      aria-label="Chỉ số hiệu suất"
+      style={{ marginTop: 12 }}
+    >
+      <div>
+        <dt>Giờ ca công bố</dt>
+        <dd>
+          {hours(value.plannedHours)} ({value.shiftCount ?? "Chưa xác định số"}{" "}
+          ca)
+        </dd>
+      </div>
+      <div>
+        <dt>Giờ ca hoàn tất (COMPLETED)</dt>
+        <dd>
+          {hours(value.completedShiftHours)} (
+          {value.completedShiftCount ?? "Chưa xác định số"} ca)
+        </dd>
+      </div>
+      <div>
+        <dt>Giờ buổi hoàn tất</dt>
+        <dd>
+          {hours(value.completedBookingHours)} (
+          {value.completedBookingCount ?? "Chưa xác định số"} buổi)
+        </dd>
+      </div>
+      <div>
+        <dt>Tỷ lệ sử dụng ca</dt>
+        <dd>
+          <Rate value={value} />
+        </dd>
+      </div>
+      <div>
+        <dt>Tổng giờ công thực tế</dt>
+        <dd>{hours(value.actualTotalHours)}</dd>
+      </div>
+      <div>
+        <dt>Giờ công đã biết (CLOSED)</dt>
+        <dd>
+          {hours(value.knownActualHours)}; thiếu {value.missingCount} ca, đang
+          mở {value.openCount} ca
+        </dd>
+      </div>
+      <div className="gm-facts-wide">
+        <dt>Chất lượng dữ liệu</dt>
+        <dd>
+          {value.dataQuality} · {value.invalidRecordCount} bản ghi bất thường
+          {value.warningCodes.length > 0
+            ? ` (${value.warningCodes.join(", ")})`
+            : ""}
+        </dd>
+      </div>
+    </dl>
   );
 }
 const trainerStatusLabel = (status: string | null) =>
@@ -376,7 +436,8 @@ function PerformanceContent() {
               <div>
                 <dt>Kỳ báo cáo (VN)</dt>
                 <dd>
-                  {list.range.fromDate} – {list.range.toDate}
+                  {formatDay(list.range.fromDate)} –{" "}
+                  {formatDay(list.range.toDate)}
                 </dd>
               </div>
               <div>
@@ -391,32 +452,17 @@ function PerformanceContent() {
                 <dt>Bộ lọc PT</dt>
                 <dd>{list.filter.trainerId ?? "Tất cả"}</dd>
               </div>
-              <div>
-                <dt>Giờ ca dự kiến</dt>
-                <dd>{hours(list.totals.plannedHours)}</dd>
-              </div>
-              <div>
-                <dt>Giờ ca hoàn tất</dt>
-                <dd>{hours(list.totals.completedShiftHours)}</dd>
-              </div>
-              <div>
-                <dt>Thời lượng dạy PT</dt>
-                <dd>
-                  {hours(list.totals.completedBookingHours)} (
-                  {list.totals.completedBookingCount ?? "—"} buổi)
-                </dd>
-              </div>
-              <div>
-                <dt>Giờ công thực tế</dt>
-                <dd>{hours(list.totals.actualTotalHours)}</dd>
-              </div>
               {list.range.isOngoing && (
                 <div className="gm-facts-wide">
                   <dt>Ghi chú kỳ đang diễn ra</dt>
-                  <dd>Chỉ tính tới {time(list.range.effectiveTo)}</dd>
+                  <dd>
+                    Kỳ chưa kết thúc; chỉ tính tới{" "}
+                    {time(list.range.effectiveTo)}
+                  </dd>
                 </div>
               )}
             </dl>
+            <Summary value={list.totals} />
             <p
               className="gm-form-note"
               style={{ marginTop: 12, marginBottom: 0 }}
@@ -483,7 +529,7 @@ function PerformanceContent() {
                         <td>
                           <strong>{row.displayName ?? row.id}</strong>
                           <small className="gm-table-code" title={row.id}>
-                            {row.id}
+                            Mã {shortId(row.id)}
                           </small>
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>
@@ -638,6 +684,11 @@ function PerformanceContent() {
                   </div>
                 </dl>
                 <QualityBanner value={detail.summary} />
+                {/* US-52: chi tiết là request riêng, ghi rõ thời điểm snapshot. */}
+                <p className="gm-form-note" style={{ marginTop: 10 }}>
+                  Snapshot chi tiết: {time(detail.observedAt)}. Request chi tiết
+                  có thể thấy nguồn mới hơn bảng tổng.
+                </p>
                 <div className="gm-dialog-links" style={{ marginTop: 10 }}>
                   <Link
                     to={`/admin/trainers/activity?trainerId=${detail.trainer.id}`}
@@ -708,16 +759,23 @@ function PerformanceContent() {
                                         {s.id}
                                       </small>
                                     </td>
+                                    {/* US-52: hiện thời lượng gốc và phần giao kỳ (ms) để đối chiếu cách tính. */}
                                     <td>
                                       {time(s.startAt)}
                                       <small className="jk-table-date">
-                                        → {time(s.endAt)}
+                                        → {time(s.endAt)} ·{" "}
+                                        {s.rawMilliseconds === null
+                                          ? "Chưa có interval đầy đủ"
+                                          : `${s.rawMilliseconds} ms`}
                                       </small>
                                     </td>
                                     <td>
                                       {time(s.clippedStartAt)}
                                       <small className="jk-table-date">
-                                        → {time(s.clippedEndAt)}
+                                        → {time(s.clippedEndAt)} ·{" "}
+                                        {s.clippedMilliseconds === null
+                                          ? "Chưa có dữ liệu"
+                                          : `${s.clippedMilliseconds} ms`}
                                       </small>
                                     </td>
                                     <td>

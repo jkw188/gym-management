@@ -1,7 +1,22 @@
-import { useState, type FormEvent } from "react";
+import { refundLabel } from "../orders/OrderCancellation";
+import { useRef, useState, type FormEvent } from "react";
+import { ApiError } from "../../api/client";
 import { orderDate, orderMoney } from "../orders/orders.api";
 import { CommandRecovery, useReturnCommand } from "../returns/useReturnCommand";
-import type { RefundDetail } from "./refunds.api";
+import {
+  refundsApi,
+  type RefundDetail,
+  type VnpayRefundResult,
+} from "./refunds.api";
+
+const VNPAY_RESULTS: Record<VnpayRefundResult["status"], string> = {
+  CREATED: "Lệnh hoàn đang chờ gửi qua VNPay.",
+  ACCEPTED: "VNPay đã tiếp nhận lệnh hoàn và đang xử lý.",
+  PENDING: "VNPay đang xử lý lệnh hoàn.",
+  UNKNOWN: "Chưa xác minh được kết quả hoàn tiền từ VNPay.",
+  SUCCEEDED: "VNPay đã xác nhận hoàn tiền thành công.",
+  FAILED: "VNPay đã từ chối lệnh hoàn. Nghĩa vụ vẫn còn phải trả.",
+};
 
 export function RefundPayout({
   refund,
@@ -25,10 +40,83 @@ export function RefundPayout({
     state.pending ||
     state.denied ||
     refund.status === "SUCCEEDED";
+  const viaVnpay = Boolean(
+    refund.vnpay ||
+    refund.payment?.method === "VNPAY" ||
+    ["LATE_GATEWAY_PAYMENT", "EXCESS_GATEWAY_PAYMENT"].includes(refund.source),
+  );
+  const gatewayOpen = Boolean(refund.vnpay?.open);
+  const [gatewayResult, setGatewayResult] = useState<VnpayRefundResult | null>(
+    null,
+  );
+  const [gatewayError, setGatewayError] = useState("");
+  const [gatewayBusy, setGatewayBusy] = useState(false);
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const gatewayKey = useRef<string | null>(null);
+  const gatewayRequest = useRef(false);
+  const canPayManually =
+    !viaVnpay ||
+    (Boolean(refund.vnpay?.failed) &&
+      !gatewayOpen &&
+      !gatewayBusy &&
+      !needsRefresh &&
+      !gatewayKey.current);
+
+  async function updateRefund() {
+    try {
+      await onChanged();
+      setNeedsRefresh(false);
+    } catch {
+      setNeedsRefresh(true);
+      setGatewayError("Chưa tải lại được nghĩa vụ hoàn tiền.");
+    }
+  }
+
+  async function runGateway(refreshOnly = false) {
+    if (
+      gatewayRequest.current ||
+      (!refreshOnly &&
+        (locked || refund.status !== "PENDING" || gatewayOpen || needsRefresh))
+    )
+      return;
+    gatewayRequest.current = true;
+    setGatewayBusy(true);
+    setGatewayError("");
+    try {
+      if (!refreshOnly) {
+        setGatewayResult(null);
+        gatewayKey.current ??= crypto.randomUUID();
+        const result = await refundsApi.refundViaVnpay(
+          refund.id,
+          gatewayKey.current,
+        );
+        gatewayKey.current = null;
+        setGatewayResult(result);
+      }
+      await updateRefund();
+      if (refreshOnly) setGatewayResult(null);
+    } catch (cause) {
+      if (
+        cause instanceof ApiError &&
+        ((cause.status && cause.status < 500) ||
+          cause.code === "VNPAY_NOT_CONFIGURED")
+      ) {
+        gatewayKey.current = null;
+        if (cause.status === 409) await updateRefund();
+        setGatewayError(cause.message);
+      } else
+        setGatewayError(
+          "Chưa nhận được kết quả. Gửi lại cùng yêu cầu để kiểm tra lệnh hoàn.",
+        );
+    } finally {
+      gatewayRequest.current = false;
+      setGatewayBusy(false);
+    }
+  }
 
   function confirm(event: FormEvent) {
     event.preventDefault();
-    if (!checked || locked) return;
+    if (!checked || locked || !canPayManually || gatewayRequest.current) return;
     state.submit(
       {
         version: refund.version ?? 0,
@@ -49,7 +137,7 @@ export function RefundPayout({
   }
   function fail(event: FormEvent) {
     event.preventDefault();
-    if (!locked)
+    if (!locked && canPayManually && !gatewayRequest.current)
       state.submit(
         {
           version: refund.version ?? 0,
@@ -64,7 +152,45 @@ export function RefundPayout({
   return (
     <section aria-label="Đối soát thực chi">
       <CommandRecovery state={state} />
-      {refund.status !== "SUCCEEDED" && (
+      {viaVnpay &&
+        (refund.status !== "SUCCEEDED" || gatewayResult || needsRefresh) && (
+          <div className="gm-form-meta">
+            <strong>Hoàn tiền qua VNPay</strong>
+            {refund.status !== "SUCCEEDED" && (
+              <p>Số tiền hoàn {orderMoney(refund.amount)}.</p>
+            )}
+            {gatewayBusy && <p role="status">Đang xử lý yêu cầu VNPay…</p>}
+            {gatewayResult && (
+              <p role="status">{VNPAY_RESULTS[gatewayResult.status]}</p>
+            )}
+            {gatewayError && <p role="alert">{gatewayError}</p>}
+            {gatewayOpen && !gatewayResult && (
+              <p role="status">Đang có lệnh hoàn qua VNPay chờ kết quả.</p>
+            )}
+            {refund.status === "PENDING" && !gatewayOpen && !needsRefresh && (
+              <button
+                type="button"
+                disabled={locked || gatewayBusy}
+                onClick={() => void runGateway()}
+              >
+                {gatewayKey.current
+                  ? "Gửi lại cùng yêu cầu VNPay"
+                  : "Gửi lệnh hoàn qua VNPay"}
+              </button>
+            )}
+            {(gatewayOpen || needsRefresh) && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={gatewayBusy}
+                onClick={() => void runGateway(true)}
+              >
+                Tải lại nghĩa vụ
+              </button>
+            )}
+          </div>
+        )}
+      {refund.status !== "SUCCEEDED" && canPayManually && (
         <div className="gm-form-meta" style={{ marginBottom: 0 }}>
           <div
             style={{
@@ -296,8 +422,9 @@ export function RefundPayout({
               key={attempt.id}
               style={{ margin: "6px 0 0", fontSize: 12, color: "#425a79" }}
             >
-              <b>{orderDate(attempt.occurredAt)}</b> · {attempt.statusBefore} →{" "}
-              {attempt.statusAfter} · {attempt.evidenceNote}
+              <b>{orderDate(attempt.occurredAt)}</b> ·{" "}
+              {refundLabel(attempt.statusBefore)} →{" "}
+              {refundLabel(attempt.statusAfter)} · {attempt.evidenceNote}
               {attempt.failureReason ? ` (${attempt.failureReason})` : ""}
             </p>
           ))}

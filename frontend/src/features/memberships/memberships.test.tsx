@@ -287,7 +287,10 @@ describe("US-17 bước 3: trang /member/memberships", () => {
       { name: "PT 10 buổi chờ thu" },
     );
     expect(within(pending).getByText(/Chờ xác nhận thu/)).toBeDefined();
-    // Gói chờ thu không được hiện như gói đang có (F02).
+    // Gói chờ thu không được hiện như gói đang có (F02). Giao diện mới chỉ hiện một nhóm mỗi lúc: quay lại "Đang hiệu lực".
+    await userEvent.click(
+      screen.getByRole("button", { name: "Đang hiệu lực" }),
+    );
     expect(
       within(region("Gói hiện hành")).queryByText("PT 10 buổi chờ thu"),
     ).toBeNull();
@@ -465,7 +468,7 @@ describe("US-17 bước 3: trang /member/memberships", () => {
     ).findByRole("row", { name: "GYM 1 tháng" });
 
     await userEvent.click(
-      within(purchase).getByRole("button", { name: "Xem giao dịch" }),
+      within(purchase).getByRole("button", { name: /^Xem giao dịch/ }),
     );
     expect(await screen.findByText(/GD-2026-0001/)).toBeDefined();
     expect(screen.getAllByText(/1\.500\.000/).length).toBeGreaterThan(0);

@@ -1,3 +1,4 @@
+import { formatDay } from "../../utils/day";
 import { useEffect, useState } from "react";
 import {
   PuzzlerBlanks,
@@ -10,6 +11,8 @@ import {
   type PaymentSettlementResult,
 } from "./payments.api";
 import { OperationsRecordLink } from "../auth/OperationsRecordLink";
+import { refundLabel } from "../orders/OrderCancellation";
+import { kindLabel, orderStatusLabel } from "../../utils/labels";
 import { buyerLabel, money, paymentError, timestamp } from "./payments-format";
 
 const methodLabels: Record<string, string> = {
@@ -34,6 +37,14 @@ export function InvoiceDetails({
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [linePage, setLinePage] = useState(1);
+  const [printing, setPrinting] = useState(false);
+  // Khi in thì bỏ phân trang để giấy có đủ mọi dòng hàng; hộp in đóng lại thì trở về như cũ.
+  const linesPerPage = printing ? 1000 : 4;
+  useEffect(() => {
+    if (!printing) return;
+    window.print();
+    setPrinting(false);
+  }, [printing]);
   useEffect(() => {
     let active = true;
     setInvoice(null);
@@ -77,7 +88,10 @@ export function InvoiceDetails({
         ) : !invoice ? (
           <p role="status">Đang tải chứng từ…</p>
         ) : (
-          <article style={headless ? undefined : { marginTop: 12 }}>
+          <article
+            className={printing ? "jk-invoice-print" : undefined}
+            style={headless ? undefined : { marginTop: 12 }}
+          >
             <dl className="gm-facts">
               <div>
                 <dt>Số chứng từ</dt>
@@ -103,7 +117,10 @@ export function InvoiceDetails({
                 <div className="gm-facts-wide">
                   <dt>Đơn hàng</dt>
                   <dd>
-                    {invoice.orderCode} · {invoice.orderStatus}{" "}
+                    {invoice.orderCode}
+                    {invoice.orderStatus
+                      ? ` · ${orderStatusLabel(invoice.orderStatus)}`
+                      : ""}{" "}
                     {linkToOrder && (
                       <OperationsRecordLink record="order" id={invoice.orderId}>
                         Mở đơn hàng
@@ -117,15 +134,20 @@ export function InvoiceDetails({
                   <div>
                     <dt>Gói dịch vụ</dt>
                     <dd>
-                      {invoice.serviceLine.planName} ({invoice.serviceLine.kind}
-                      )
+                      {invoice.serviceLine.planName} (
+                      {kindLabel(invoice.serviceLine.kind)})
                     </dd>
+                  </div>
+                  {/* US-21-TC17: chứng từ giữ quyền lợi gói theo snapshot lúc thu, không đọc lại gói hiện tại. */}
+                  <div className="gm-facts-wide">
+                    <dt>Quyền lợi lúc bán</dt>
+                    <dd>{invoice.serviceLine.benefits}</dd>
                   </div>
                   <div>
                     <dt>Kỳ dịch vụ</dt>
                     <dd>
-                      {invoice.serviceLine.startDate} –{" "}
-                      {invoice.serviceLine.endDate}
+                      {formatDay(invoice.serviceLine.startDate)} –{" "}
+                      {formatDay(invoice.serviceLine.endDate)}
                     </dd>
                   </div>
                   <div>
@@ -189,11 +211,14 @@ export function InvoiceDetails({
                     {(() => {
                       const safeLinePage = Math.min(
                         linePage,
-                        Math.max(1, Math.ceil(invoice.retailLines.length / 4)),
+                        Math.max(
+                          1,
+                          Math.ceil(invoice.retailLines.length / linesPerPage),
+                        ),
                       );
                       const visibleLines = invoice.retailLines.slice(
-                        (safeLinePage - 1) * 4,
-                        safeLinePage * 4,
+                        (safeLinePage - 1) * linesPerPage,
+                        safeLinePage * linesPerPage,
                       );
                       return (
                         <tbody key={safeLinePage}>
@@ -223,7 +248,7 @@ export function InvoiceDetails({
                     })()}
                   </table>
                 </div>
-                {invoice.retailLines.length > 4 && (
+                {invoice.retailLines.length > linesPerPage && (
                   <PuzzlerPagination
                     page={Math.min(
                       linePage,
@@ -245,9 +270,18 @@ export function InvoiceDetails({
                   style={{ marginTop: 10, marginBottom: 0 }}
                 >
                   Nghĩa vụ hoàn: <strong>{money(refund.amount)}</strong> ·{" "}
-                  {refund.status}
+                  {refundLabel(refund.status)}
                 </p>
               ))}
+            <div className="jk-dialog-actions jk-no-print">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setPrinting(true)}
+              >
+                In / Lưu PDF
+              </button>
+            </div>
           </article>
         ))}
     </section>
@@ -284,7 +318,7 @@ export function SettlementSummary({
             <div>
               <dt>Kỳ gói thực tế</dt>
               <dd>
-                {result.startDate} – {result.endDate}
+                {formatDay(result.startDate)} – {formatDay(result.endDate)}
               </dd>
             </div>
             <div>

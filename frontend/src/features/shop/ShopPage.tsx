@@ -106,10 +106,7 @@ export function ShopPage() {
   return (
     <section className="auth-card classes-page jk-catalog-page">
       <h1>Cửa hàng</h1>
-      <p>
-        Giá và tình trạng hàng tại thời điểm xem. Xem sản phẩm không giữ hàng
-        hay giữ giá.
-      </p>
+      <p>Đặt trên website, nhận sản phẩm tại quầy JiKang.</p>
 
       <div className="gm-desk-list">
         <FilterBar
@@ -130,7 +127,7 @@ export function ShopPage() {
           search={
             <SearchField
               label="Tìm sản phẩm"
-              placeholder="Nhập tên hoặc mã sản phẩm"
+              placeholder="Nhập tên sản phẩm"
               maxLength={120}
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
@@ -202,9 +199,7 @@ export function ShopPage() {
                   </div>
                   <div className="jk-catalog-copy">
                     <h2>{product.name}</h2>
-                    <small>
-                      {product.category.name} · {product.sku}
-                    </small>
+                    <small>{product.category.name}</small>
                     <span className="shop-price">
                       {formatVnd(product.price)}
                     </span>

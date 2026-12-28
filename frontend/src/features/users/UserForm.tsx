@@ -8,6 +8,7 @@ import {
 } from "./users.api";
 import type { RoleCode } from "../auth/auth.types";
 import { Icon } from "../../components/Icon";
+import { localPhone } from "../../utils/phone";
 
 interface Props {
   account?: UserAccount;
@@ -29,7 +30,7 @@ export function UserForm({
   onReload,
 }: Props) {
   const [fullName, setFullName] = useState(account?.fullName ?? "");
-  const [phone, setPhone] = useState(account?.phone ?? "");
+  const [phone, setPhone] = useState(localPhone(account?.phone ?? ""));
   const [email, setEmail] = useState(account?.email ?? "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -64,7 +65,7 @@ export function UserForm({
       if (confirmPassword !== password)
         errors.confirmPassword = "Xác nhận mật khẩu không khớp.";
       if (!roles.some((role) => role.code === roleCode))
-        errors.roleCode = "Chọn vai trò đã được cấu hình.";
+        errors.roleCode = "Vui lòng chọn vai trò.";
     }
     setFields(errors);
     if (Object.keys(errors).length) return;
@@ -76,7 +77,7 @@ export function UserForm({
       if (account) {
         const input: UpdateUserInput = { version: account.version };
         if (fullName !== account.fullName) input.fullName = fullName;
-        if (phone !== account.phone) input.phone = phone;
+        if (phone !== localPhone(account.phone)) input.phone = phone;
         if (email !== (account.email ?? ""))
           input.email = email.trim() ? email : null;
         // A form with no edits still uses the API's version-checked no-op contract.
@@ -145,10 +146,6 @@ export function UserForm({
             <div>
               <dt>Trạng thái</dt>
               <dd>{account.status === "ACTIVE" ? "Hoạt động" : "Đã khóa"}</dd>
-            </div>
-            <div>
-              <dt>Phiên bản</dt>
-              <dd>{account.version}</dd>
             </div>
             <div>
               <dt>Cập nhật</dt>
@@ -253,7 +250,10 @@ export function UserForm({
         </fieldset>
         {error && (
           <div className="gm-form-alert" role="alert">
-            <p>{error.message}</p>
+            {/* Lỗi đã hiện ngay dưới ô nhập thì không lặp lại câu đó ở đây. */}
+            {!error.details?.some(
+              (detail) => detail.message === error.message,
+            ) && <p>{error.message}</p>}
             {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
             {!account && error.status === undefined && (
               <p>

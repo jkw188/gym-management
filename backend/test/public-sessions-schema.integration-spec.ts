@@ -359,13 +359,16 @@ describe("US-26 bước 2: schema và index của public_sessions", () => {
         "trainer_attendance",
         "attendance_events",
       ]);
+      // registration_codes (US-01) lưu mã OTP đăng ký TÀI KHOẢN, không phải đăng ký chỗ trong lớp → không tính là vi phạm.
+      const accountRegistration = new Set(["registration_codes"]);
       const models = Object.values(connection.models);
       const names = models.map((model) => model.collection.collectionName);
       expect(
         names.filter(
           (name) =>
             /enroll|registration|attendance/i.test(name) &&
-            !shiftAttendance.has(name),
+            !shiftAttendance.has(name) &&
+            !accountRegistration.has(name),
         ),
       ).toEqual([]);
       for (const model of models.filter((model) =>

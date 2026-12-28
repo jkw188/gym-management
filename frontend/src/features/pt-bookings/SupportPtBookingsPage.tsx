@@ -1,3 +1,4 @@
+import { shortId } from "../../utils/labels";
 import { FilterBar } from "../../components/FilterBar";
 import { SearchField } from "../../components/SearchField";
 import { StatusChip } from "../../components/StatusChip";
@@ -351,7 +352,7 @@ function SupportBookingsContent({
                     />
                     <thead>
                       <tr>
-                        <th scope="col">Booking</th>
+                        <th scope="col">Mã buổi</th>
                         <th scope="col">Huấn luyện viên</th>
                         <th scope="col">Hội viên</th>
                         <th scope="col">Ngày</th>
@@ -368,7 +369,7 @@ function SupportBookingsContent({
                         >
                           <td>
                             <span className="gm-table-code" title={item.id}>
-                              {item.id}
+                              {shortId(item.id)}
                             </span>
                           </td>
                           <td>{item.trainerName}</td>
@@ -440,7 +441,11 @@ function SupportBookingsContent({
 
       {!bookingId && detailId && (
         <WorkspaceDialog
-          title={detail ? `Chi tiết · ${detail.id}` : "Thông tin buổi PT"}
+          title={
+            detail
+              ? `Chi tiết buổi PT · ${detail.memberName}`
+              : "Thông tin buổi PT"
+          }
           busy={cancelling}
           onClose={() => {
             setDetailId("");
@@ -487,7 +492,7 @@ function SupportBookingsContent({
           <>
             <dl className="gm-facts">
               <div>
-                <dt>Mã booking</dt>
+                <dt>Mã buổi</dt>
                 <dd>{detail.id}</dd>
               </div>
               <div>

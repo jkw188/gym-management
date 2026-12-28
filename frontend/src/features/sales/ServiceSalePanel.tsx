@@ -1,3 +1,4 @@
+import { formatDay } from "../../utils/day";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiClient, ApiError } from "../../api/client";
 import { vietnamDate } from "../shifts/shift-time";
@@ -373,7 +374,8 @@ function SaleWizard({
             <div>
               <dt>Kỳ dự kiến</dt>
               <dd>
-                {preview.requestedStartDate} → {preview.expectedEndDate}
+                {formatDay(preview.requestedStartDate)} →{" "}
+                {formatDay(preview.expectedEndDate)}
               </dd>
             </div>
             <div>
@@ -472,7 +474,7 @@ function SaleWizard({
             <div>
               <dt>Kỳ tập</dt>
               <dd>
-                {result.startDate} → {result.endDate}
+                {formatDay(result.startDate)} → {formatDay(result.endDate)}
               </dd>
             </div>
           </dl>

@@ -524,6 +524,11 @@ function ReportContent() {
           {detail && (
             <>
               <Quality data={detail} />
+              {/* US-50: chi tiết là một lần đọc riêng, không coi là cùng snapshot với bảng. */}
+              <p className="gm-form-note">
+                Chi tiết được đọc bằng request riêng, có observedAt riêng; không
+                coi là cùng snapshot với bảng.
+              </p>
               {!detail.memberships.length ? (
                 <p className="gm-form-note">
                   Hội viên chưa có quyền gói được cấp.
@@ -575,6 +580,7 @@ function ReportContent() {
                                 <td>
                                   {source.startDate} – {source.endDate}
                                 </td>
+                                {/* US-50: ghi rõ vì sao nguồn được/không được tính tại mốc chọn (mã lý do từ server). */}
                                 <td>
                                   <StatusChip
                                     tone={
@@ -591,6 +597,11 @@ function ReportContent() {
                                         ? "Được tính"
                                         : "Không được tính"}
                                   </StatusChip>
+                                  {source.reasonCodes.length > 0 && (
+                                    <small className="jk-table-date">
+                                      {source.reasonCodes.join(", ")}
+                                    </small>
+                                  )}
                                 </td>
                                 <td>
                                   {source.currentStatus ?? "Thiếu"} ·{" "}

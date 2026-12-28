@@ -9,6 +9,7 @@ import {
   type VerificationMethod,
 } from "./members.api";
 import { Icon } from "../../components/Icon";
+import { localPhone } from "../../utils/phone";
 
 // Lỗi mạng (không có status) hoặc server báo chưa rõ kết quả: chưa biết lệnh đã chạy hay chưa, phải gửi lại cùng key.
 const isOutcomeUnknown = (error: ApiError) =>
@@ -288,7 +289,7 @@ export function MemberCreatePage() {
                 <ul>
                   {candidates.map((candidate) => (
                     <li key={candidate.id}>
-                      {candidate.fullName} – {candidate.phone}
+                      {candidate.fullName} – {localPhone(candidate.phone)}
                       {!candidate.canLink &&
                         " (đã gắn hồ sơ khác hoặc là PT)"}{" "}
                       {/* Không chọn sẵn dù khớp: nhân viên phải tự bấm sau khi đối chiếu đúng người. */}
@@ -306,7 +307,8 @@ export function MemberCreatePage() {
               {selected && (
                 <div>
                   <p>
-                    Tài khoản đã chọn: {selected.fullName} – {selected.phone}
+                    Tài khoản đã chọn: {selected.fullName} –{" "}
+                    {localPhone(selected.phone)}
                   </p>
                   <fieldset>
                     <legend>Cách đối chiếu</legend>

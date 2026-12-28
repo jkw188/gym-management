@@ -13,7 +13,8 @@ import { apiClient, ApiError } from "../../api/client";
 import { ReturnsPage } from "./ReturnsPage";
 import { returnsApi } from "./returns.api";
 import { RefundPayout } from "../refunds/RefundPayout";
-import type { RefundDetail } from "../refunds/refunds.api";
+import { RefundsPage } from "../refunds/RefundsPage";
+import { refundsApi, type RefundDetail } from "../refunds/refunds.api";
 import { resolveReturnTo } from "../auth/auth.routes";
 
 const id = "a".repeat(24),
@@ -89,18 +90,19 @@ async function fillReturn() {
   );
 }
 async function fillPayout() {
-  fireEvent.change(screen.getByLabelText("Bằng chứng đối soát"), {
-    target: { value: "Đã kiểm tra phiếu chi thực tế" },
-  });
-  fireEvent.change(screen.getByLabelText("Thời điểm thực chi (giờ Việt Nam)"), {
+  fireEvent.change(
+    screen.getByLabelText("Bằng chứng đối soát (10–500 ký tự) *"),
+    { target: { value: "Đã kiểm tra phiếu chi thực tế" } },
+  );
+  fireEvent.change(screen.getByLabelText("Thời điểm thực chi (VN) *"), {
     target: { value: "2026-11-17T09:00" },
   });
-  fireEvent.change(screen.getByLabelText("Số phiếu chi"), {
+  fireEvent.change(screen.getByLabelText("Số phiếu chi *"), {
     target: { value: "PC-0001" },
   });
   await userEvent.click(
     screen.getByLabelText(
-      "Đã xác minh tiền được trả thật, chứng từ chưa dùng khoản khác",
+      "Đã xác minh tiền được trả thật, chứng từ chưa dùng cho khoản khác",
     ),
   );
   await userEvent.click(
@@ -108,6 +110,104 @@ async function fillPayout() {
   );
 }
 describe("US46 UI", () => {
+  it.each([
+    [
+      "SUCCEEDED",
+      "SUCCEEDED",
+      { open: 0, failed: 0 },
+      "VNPay đã xác nhận hoàn tiền thành công.",
+      "Đã hoàn",
+    ],
+    [
+      "UNKNOWN",
+      "PENDING",
+      { open: 1, failed: 0 },
+      "Chưa xác minh được kết quả hoàn tiền từ VNPay.",
+      "Chờ hoàn",
+    ],
+    [
+      "FAILED",
+      "PENDING",
+      { open: 0, failed: 1 },
+      "VNPay đã từ chối lệnh hoàn.",
+      "Chờ hoàn",
+    ],
+  ])(
+    "TC_NV11: hiển thị kết quả %s và tải lại chi tiết nghĩa vụ",
+    async (status, refundStatus, vnpay, message, label) => {
+      const pending = {
+        ...refund,
+        source: "LATE_GATEWAY_PAYMENT",
+        vnpay: { open: 0, failed: 0 },
+      };
+      const request = vi
+        .spyOn(apiClient, "request")
+        .mockResolvedValueOnce(pending)
+        .mockResolvedValueOnce({
+          refundId,
+          attemptId: itemId,
+          status,
+          refundStatus,
+        })
+        .mockResolvedValueOnce({ ...pending, status: refundStatus, vnpay });
+      render(
+        <MemoryRouter initialEntries={[`/staff/refunds?refundId=${refundId}`]}>
+          <RefundsPage />
+        </MemoryRouter>,
+      );
+      expect(
+        screen.queryByRole("button", { name: "Xác nhận đã chi" }),
+      ).toBeNull();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Gửi lệnh hoàn qua VNPay" }),
+      );
+      expect(
+        await screen.findByText((text) => text.startsWith(message)),
+      ).toBeTruthy();
+      expect(
+        await screen.findByText(label, { selector: ".gm-chip" }),
+      ).toBeTruthy();
+      expect(request.mock.calls[1]).toEqual([
+        `/refunds/${refundId}/vnpay-refund`,
+        { method: "POST", headers: { "Idempotency-Key": expect.any(String) } },
+      ]);
+      expect(request.mock.calls[2][0]).toBe(`/refunds/${refundId}`);
+      if (status === "FAILED")
+        expect(
+          screen.getByRole("button", { name: "Xác nhận đã chi" }),
+        ).toBeTruthy();
+      else
+        expect(
+          screen.queryByRole("button", { name: "Gửi lệnh hoàn qua VNPay" }),
+        ).toBeNull();
+    },
+  );
+
+  it("TC_NV11: giữ Idempotency-Key khi chưa nhận được phản hồi", async () => {
+    const request = vi
+      .spyOn(apiClient, "request")
+      .mockRejectedValueOnce(new ApiError("Mất phản hồi"))
+      .mockResolvedValueOnce({
+        refundId,
+        attemptId: itemId,
+        status: "UNKNOWN",
+        refundStatus: "PENDING",
+      });
+    render(
+      <RefundPayout
+        refund={{ ...refund, source: "EXCESS_GATEWAY_PAYMENT" }}
+        onChanged={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Gửi lệnh hoàn qua VNPay" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Gửi lại cùng yêu cầu VNPay" }),
+    );
+    expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
+  });
+
   it("tự tải điều kiện trả hàng và lọc lịch sử theo đơn từ liên kết", async () => {
     const history = vi
       .spyOn(returnsApi, "list")
@@ -123,10 +223,83 @@ describe("US46 UI", () => {
     await screen.findByText(/Còn trả: 1\/2/);
     expect(screen.getByLabelText("ID đơn gốc")).toHaveProperty("value", id);
     expect(find).toHaveBeenCalledWith(id, expect.any(AbortSignal));
+    // Giao diện mới: lịch sử nằm ở thẻ "Lịch sử", mở thẻ mới tải (vẫn lọc theo đơn từ liên kết).
+    await userEvent.click(screen.getByRole("button", { name: "Lịch sử" }));
+    await waitFor(() => expect(history).toHaveBeenCalled());
     expect(history).toHaveBeenCalledWith(
       expect.objectContaining({ orderId: id }),
       expect.any(AbortSignal),
     );
+  });
+  it("Sửa lỗi chạy thử: dán mã ORD-… đang hiện trên màn hình vẫn tìm được đơn", async () => {
+    const find = vi
+      .spyOn(returnsApi, "eligibility")
+      .mockResolvedValue(eligibility);
+    render(
+      <MemoryRouter initialEntries={["/staff/returns"]}>
+        <ReturnsPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(await screen.findByLabelText("ID đơn gốc"), {
+      target: { value: ` ORD-${id} ` },
+    });
+    fireEvent.submit(screen.getByLabelText("ID đơn gốc").closest("form")!);
+    await screen.findByText(/Còn trả: 1\/2/);
+    expect(find).toHaveBeenCalledWith(id);
+  });
+  it("Sửa lỗi chạy thử: đơn đã trả hết thì không hiện form nhận trả", async () => {
+    vi.spyOn(returnsApi, "eligibility").mockResolvedValue({
+      ...eligibility,
+      items: [{ ...eligibility.items[0], remaining: 0 }],
+    });
+    render(
+      <MemoryRouter initialEntries={[`/staff/returns?orderId=${id}`]}>
+        <ReturnsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Đơn đã trả hết/)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Xác nhận nhận hàng" }),
+    ).toBeNull();
+  });
+  it("Sửa lỗi chạy thử: trang hoàn tiền ghi rõ đang xem gì; mã RF: mở chi tiết; mã sai báo tại chỗ, bảng còn nguyên", async () => {
+    const list = vi
+      .spyOn(refundsApi, "list")
+      .mockResolvedValue({ items: [refund], total: 1, totalPages: 1 });
+    const detail = vi.spyOn(refundsApi, "detail").mockResolvedValue(refund);
+    render(
+      <MemoryRouter initialEntries={["/staff/refunds"]}>
+        <RefundsPage />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByText(/Đang xem: Chờ hoàn · 30 ngày gần nhất/),
+    ).toBeTruthy();
+    const search = screen.getByLabelText("ID đơn");
+    const find = (value: string) => {
+      fireEvent.change(search, { target: { value } });
+      fireEvent.submit(search.closest("form")!);
+    };
+    await screen.findByText(/Trả hàng/);
+    find("RF:123");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Mã chưa đúng",
+    );
+    expect(screen.getByText(/Trả hàng/)).toBeTruthy();
+    expect(list).toHaveBeenCalledTimes(1);
+    find(`RF:${refundId}`);
+    await screen.findByRole("heading", { name: `Chi tiết · RF:${refundId}` });
+    expect(detail).toHaveBeenCalledWith(refundId);
+    expect(list).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xem mọi trạng thái" }));
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: "" }),
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(screen.getByText(/Đang xem: Tất cả trạng thái/)).toBeTruthy();
   });
   it("routes only Staff/Admin to returns", () => {
     expect(resolveReturnTo("/staff/returns", "STAFF")).toBe("/staff/returns");
@@ -155,7 +328,7 @@ describe("US46 UI", () => {
         <ReturnsPage />
       </MemoryRouter>,
     );
-    await screen.findByText("Chưa có phiếu trả phù hợp.");
+    await screen.findByLabelText("ID đơn gốc");
     await fillReturn();
     await screen.findByText(
       "Đã nhận hàng trả. Khoản hoàn được đối soát và xác minh thực chi riêng.",
@@ -255,7 +428,7 @@ describe("US46 UI", () => {
         <ReturnsPage />
       </MemoryRouter>,
     );
-    await screen.findByText("Chưa có phiếu trả phù hợp.");
+    await screen.findByLabelText("ID đơn gốc");
     fireEvent.change(screen.getByLabelText("ID đơn gốc"), {
       target: { value: id },
     });

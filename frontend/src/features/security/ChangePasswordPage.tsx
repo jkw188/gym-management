@@ -4,16 +4,27 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, apiClient } from "../../api/client";
 import { PasswordNotSentError, securityApi } from "./security.api";
+import { retryMessage } from "../../utils/retry-message";
 
 type FieldName = "currentPassword" | "newPassword" | "confirmPassword";
 
-const FIELDS: { name: FieldName; label: string; autoComplete: string }[] = [
+const FIELDS: {
+  name: FieldName;
+  label: string;
+  autoComplete: string;
+  hint?: string;
+}[] = [
   {
     name: "currentPassword",
     label: "Mật khẩu hiện tại",
     autoComplete: "current-password",
   },
-  { name: "newPassword", label: "Mật khẩu mới", autoComplete: "new-password" },
+  {
+    name: "newPassword",
+    label: "Mật khẩu mới",
+    autoComplete: "new-password",
+    hint: "Tối thiểu 12 ký tự.",
+  },
   {
     name: "confirmPassword",
     label: "Xác nhận mật khẩu mới",
@@ -88,7 +99,7 @@ export function ChangePasswordPage({
     if (failure.status === 429) {
       setFormError(
         failure.retryAfter
-          ? `${failure.message} Thử lại sau ${failure.retryAfter} giây.`
+          ? retryMessage(failure.message, failure.retryAfter)
           : failure.message,
       );
       return;
@@ -169,7 +180,13 @@ export function ChangePasswordPage({
                   }
                   disabled={pending}
                   aria-invalid={!!error}
-                  aria-describedby={error ? `${id}-error` : undefined}
+                  aria-describedby={
+                    error
+                      ? `${id}-error`
+                      : field.hint
+                        ? `${id}-hint`
+                        : undefined
+                  }
                   required
                 />
                 {/* Chữ trên nút ngắn ("Hiện"/"Ẩn") để ô nhập đủ rộng; aria-label giữ tên đầy đủ cho trình đọc màn hình. */}
@@ -190,6 +207,11 @@ export function ChangePasswordPage({
                   {shown ? "Ẩn" : "Hiện"}
                 </button>
               </div>
+              {field.hint && (
+                <p id={`${id}-hint`} className="hint">
+                  {field.hint}
+                </p>
+              )}
               {error && (
                 <p id={`${id}-error`} className="field-error" role="alert">
                   {error}

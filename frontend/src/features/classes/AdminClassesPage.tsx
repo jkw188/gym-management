@@ -4,9 +4,11 @@ import {
   withListLimit,
 } from "../../components/useViewportList";
 import { ApiError } from "../../api/client";
+import { formatDay } from "../../utils/day";
 import {
   addDays,
   mondayOf,
+  toVietnamIso,
   vietnamDate,
   vietnamTime,
 } from "../shifts/shift-time";
@@ -39,7 +41,7 @@ const statuses = {
   CANCELLED: "Đã hủy",
 };
 const time = (value: string) =>
-  `${vietnamDate(new Date(value))} ${vietnamTime(value)}`;
+  `${formatDay(vietnamDate(new Date(value)))} ${vietnamTime(value)}`;
 export function AdminClassesPage() {
   const [query, setQuery] = useState<ClassQuery>(() => ({
     fromDate: mondayOf(new Date()),
@@ -65,6 +67,7 @@ export function AdminClassesPage() {
     row: AdminClass;
     action: "publish" | "cancel" | "detail";
   }>();
+  const [publishConflicts, setPublishConflicts] = useState<string[]>([]);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
@@ -109,6 +112,35 @@ export function AdminClassesPage() {
     },
     [],
   );
+  // Mở hộp Công bố thì kiểm tra lịch bận của PT ngay, để báo trước khi bấm xác nhận.
+  useEffect(() => {
+    setPublishConflicts([]);
+    if (selected?.action !== "publish") return;
+    let active = true;
+    const { id, title, trainerId, subjectCode, location, startAt, endAt } =
+      selected.row;
+    const vietnamIso = (value: string) =>
+      toVietnamIso(vietnamDate(new Date(value)), vietnamTime(value));
+    adminClassesApi
+      .preview({
+        sessionId: id,
+        title,
+        trainerId,
+        subjectCode,
+        location,
+        startAt: vietnamIso(startAt),
+        endAt: vietnamIso(endAt),
+      })
+      .then((result) => {
+        if (active) setPublishConflicts(result.conflictCodes);
+      })
+      .catch(() => {
+        /* Không kiểm tra trước được thì backend vẫn kiểm lại khi công bố. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [selected]);
   function saved() {
     command.current = undefined;
     setUnknown(false);
@@ -441,7 +473,7 @@ export function AdminClassesPage() {
                         <td>{row.subjectLabel}</td>
                         <td>{row.trainerName ?? "Chưa có tên"}</td>
                         <td style={{ whiteSpace: "nowrap" }}>
-                          {vietnamDate(new Date(row.startAt))}
+                          {formatDay(vietnamDate(new Date(row.startAt)))}
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}>
                           {vietnamTime(row.startAt)} – {vietnamTime(row.endAt)}
@@ -641,6 +673,21 @@ export function AdminClassesPage() {
                 "Hãy kiểm tra bộ môn Khác trước khi công bố."}
             </p>
           )}
+          {selected.action === "publish" && publishConflicts.length > 0 && (
+            <div
+              role="alert"
+              className="gm-form-alert"
+              style={{ marginTop: 12 }}
+            >
+              {publishConflicts.map((code) => (
+                <p key={code}>{classConflictLabels[code] ?? code}</p>
+              ))}
+              <p>
+                Chưa công bố được lớp này. Hãy đóng hộp rồi bấm Sửa để đổi giờ
+                hoặc đổi huấn luyện viên.
+              </p>
+            </div>
+          )}
           {selected.action === "cancel" && (
             <div style={{ marginTop: 12 }}>
               <label htmlFor="class-cancel-reason">
@@ -672,7 +719,7 @@ export function AdminClassesPage() {
               <button
                 type="button"
                 className="gm-primary"
-                disabled={blocked}
+                disabled={blocked || publishConflicts.length > 0}
                 onClick={() =>
                   submit({
                     operation: "PUBLIC_SESSION_PUBLISH",

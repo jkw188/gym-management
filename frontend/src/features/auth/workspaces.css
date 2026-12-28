@@ -1469,6 +1469,12 @@
     --gm-member-row-height: 44px;
   }
 }
+/* Khung hẹp hiện mỗi hội viên thành thẻ 4 dòng: cần cao 160px, nếu giữ 44px thì chữ đè nhau. */
+@container (max-width:820px) {
+  .gm-members .gm-table-wrap {
+    --gm-member-row-height: 160px;
+  }
+}
 @media (max-width: 720px) {
   .jk-workspace-main :is(.jk-booking-columns, .jk-cart-columns) {
     grid-template-columns: 1fr;
@@ -1722,7 +1728,7 @@
   border-radius: 8px;
   background: #e8eef8;
 }
-.gm-main .jk-desk-tabs button {
+:is(.gm-main, .jk-public) .jk-desk-tabs button {
   padding: 5px 10px;
   min-height: 30px;
   border: 0;
@@ -1731,7 +1737,7 @@
   color: #335378;
   box-shadow: none;
 }
-.gm-main
+:is(.gm-main, .jk-public)
   .jk-desk-tabs
   button:is([aria-pressed="true"], [aria-selected="true"]) {
   background: white;
@@ -1756,6 +1762,57 @@
 .jk-receive-form input {
   display: block;
   max-width: 360px;
+}
+.jk-receive-form input,
+.jk-return-order :is(input[type="number"], textarea) {
+  border: 1px solid #c5d5e8;
+  border-radius: 8px;
+  background: #fff;
+}
+.jk-return-order {
+  max-width: 760px;
+  margin-top: 14px;
+  padding: 18px;
+}
+.jk-return-order fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.jk-return-order fieldset fieldset {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #d8e8fb;
+  border-radius: 12px;
+}
+.jk-return-order legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.jk-return-order label {
+  display: block;
+  margin-top: 10px;
+}
+.jk-return-order input[type="number"] {
+  display: block;
+  width: 120px;
+  margin-top: 4px;
+}
+.jk-return-order input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+.jk-return-order textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  margin-top: 4px;
+}
+.jk-return-order button {
+  margin-top: 14px;
 }
 
 .gm-desk-list {
@@ -1852,6 +1909,64 @@
 }
 .gm-classes-bar .jk-desk-tabs {
   margin: 0;
+}
+/* Lịch lớp trên màn hình hẹp: mỗi dòng của bảng thành một thẻ, không phải cuộn ngang. */
+@media (max-width: 760px) {
+  .puzzler-scroll:has(> .gm-class-table) {
+    min-height: 160px;
+  }
+  :is(.gm-main, .jk-public) .puzzler-table.gm-class-table {
+    display: block;
+    min-width: 0;
+  }
+  .gm-class-table > :is(colgroup, thead),
+  .gm-class-table .puzzler-blank:not(.puzzler-skeleton) {
+    display: none;
+  }
+  .gm-class-table > tbody {
+    display: block;
+  }
+  :is(.gm-main, .jk-public)
+    .puzzler-table.gm-class-table
+    > tbody
+    > tr:not(.puzzler-blank) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    height: auto;
+    padding: 12px 14px;
+    border-bottom: 1px solid #e8edf4;
+  }
+  :is(.gm-main, .jk-public)
+    .puzzler-table.gm-class-table
+    > tbody
+    > tr:not(.puzzler-blank)
+    > td {
+    grid-column: 1;
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+    white-space: normal;
+  }
+  :is(.gm-main, .jk-public)
+    .puzzler-table.gm-class-table
+    > tbody
+    > tr:not(.puzzler-blank)
+    > td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  :is(.gm-main, .jk-public)
+    .puzzler-table.gm-class-table
+    > tbody
+    > tr:not(.puzzler-blank)
+    > td:nth-child(6) {
+    grid-column: 2;
+    grid-row: 2 / span 3;
+    align-self: end;
+    justify-self: end;
+  }
 }
 .gm-week-picker {
   display: inline-flex;
@@ -2093,6 +2208,19 @@
   align-items: center;
   gap: 7px;
   flex: none;
+}
+.gm-pos-qty-input {
+  width: 52px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 6px;
+  text-align: center;
+  font-weight: 700;
+}
+.gm-pos-qty-note {
+  color: #b42318;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .gm-pos-qty strong {
   min-width: 18px;
@@ -3386,6 +3514,15 @@
 .jk-workspace-main .jk-screen-bar .view-switch button {
   border-radius: 999px;
 }
+.jk-trainer-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 8px;
+  color: #44627e;
+  font-size: 13px;
+}
 .jk-workspace-main .jk-trainer-bookings-bar > .jk-filter-bar {
   margin-inline-start: auto;
 }
@@ -3718,4 +3855,175 @@
     transition: none !important;
     transform: none !important;
   }
+}
+
+/* Trang 404: chừa lề để chữ không dính mép thẻ. */
+.page-frame > .auth-card.jk-not-found {
+  padding: 32px;
+}
+
+/* Giỏ hàng: ô số lượng đủ chỗ cho 3 chữ số; nút Xóa màu đỏ nhạt, không giống nút chính. */
+.jk-cart-items .cart-line .cart-qty input {
+  width: 84px;
+  min-width: 84px;
+  padding-inline: 6px;
+}
+.jk-cart-items .cart-line button.cart-remove {
+  align-self: flex-start;
+  min-height: 30px;
+  padding: 2px 12px;
+  border: 1px solid #e3b5bd;
+  background: #fff;
+  color: #a32638;
+  box-shadow: none;
+}
+.jk-cart-items .cart-line button.cart-remove:hover:not(:disabled) {
+  background: #fdf0f2;
+  color: #7f1d2d;
+}
+.jk-cart-items .cart-line .cart-line-error {
+  grid-column: 1/-1;
+}
+.jk-cart-items .cart-line-total {
+  min-width: 100px;
+}
+@media (max-width: 1000px) {
+  .jk-workspace-main .jk-cart-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Lịch PT: giờ trống viền xanh, giờ đang chọn nền xanh đậm; bảng lịch đủ chỗ, màn hình hẹp xếp dọc. */
+.jk-workspace-main .pt-slot-list button {
+  padding-inline: 6px;
+  white-space: nowrap;
+  border: 1px solid #9dbdf0;
+  background: #fff;
+  color: #1b4cb8;
+}
+.jk-workspace-main .pt-slot-list button:hover:not(:disabled) {
+  background: #eaf2ff;
+}
+.jk-workspace-main .pt-slot-list button[aria-pressed="true"] {
+  border-color: #1b4cb8;
+  background: #1b4cb8;
+  color: #fff;
+}
+.jk-workspace-main .jk-booking-table .puzzler-table {
+  --puzzler-min-width: 460px;
+}
+@media (max-width: 1100px) {
+  .jk-workspace-main .jk-booking-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Hộp thư: dòng xem trước một hàng, dài thì cắt bằng dấu ba chấm. */
+.notification-preview {
+  display: block;
+  overflow: hidden;
+  color: #5a6f88;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jk-empty-membership {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+/* Menu tài khoản mở từ avatar ở thanh trên. */
+.jk-account-menu {
+  position: relative;
+}
+.jk-member-quick .jk-account-toggle {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  min-height: 0;
+  padding: 7px;
+  border: 1px solid #a7d3fa67;
+  border-radius: 50%;
+  background: #0c2946b0;
+  box-shadow: none;
+}
+.jk-workspace .jk-member-quick .jk-account-toggle {
+  background: #fbfdffe8;
+  border-color: #d7e8fa;
+}
+.jk-member-quick .jk-account-toggle[aria-current="page"] {
+  outline: 2px solid #537ed0;
+}
+.jk-account-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  gap: 4px;
+  width: 190px;
+  padding: 8px;
+  border: 1px solid #d7e8fa;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 30px #1b365e2e;
+}
+.jk-account-panel a {
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: #172e50;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.jk-account-panel a:hover {
+  background: #eaf2ff;
+}
+.jk-account-panel button {
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 675px) {
+  .jk-member-quick .jk-account-toggle {
+    width: 35px;
+    height: 35px;
+    padding: 5px;
+  }
+}
+
+/* In chứng từ: chỉ in phần chứng từ, ẩn mọi thứ khác của trang và các nút. */
+@media print {
+  body:has(.jk-invoice-print) * {
+    visibility: hidden;
+  }
+  body:has(.jk-invoice-print) :has(.jk-invoice-print) {
+    position: static;
+    max-height: none;
+    height: auto;
+    overflow: visible;
+    transform: none;
+  }
+  .jk-invoice-print,
+  body .jk-invoice-print * {
+    visibility: visible;
+  }
+  body .jk-invoice-print {
+    position: absolute;
+    inset: 0 0 auto 0;
+    padding: 16px;
+  }
+  .jk-invoice-print :is(.jk-no-print, .gm-row-link, a, .puzzler-pagination) {
+    display: none;
+  }
+}
+
+.jk-refund-viewing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0 14px 8px;
 }

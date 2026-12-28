@@ -8,6 +8,7 @@ import {
   recoverMemberOperation,
 } from "./MemberAccountLink";
 import { membersApi, type Member, type MemberInput } from "./members.api";
+import { localPhone } from "../../utils/phone";
 
 type Intent = { key: string; input: MemberInput };
 
@@ -177,7 +178,7 @@ export function NewMemberPage({
             <dt>Họ tên</dt>
             <dd>{member.fullName}</dd>
             <dt>Số điện thoại</dt>
-            <dd>{member.phone}</dd>
+            <dd>{localPhone(member.phone)}</dd>
             <dt>Tài khoản</dt>
             <dd>{member.accountId ? "Đã liên kết" : "Chưa liên kết"}</dd>
           </dl>

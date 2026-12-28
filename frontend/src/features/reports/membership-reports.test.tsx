@@ -129,8 +129,16 @@ describe("US-50 TC15: membership report UI", () => {
       </MemoryRouter>,
     );
     await screen.findByText("50%");
-    expect(screen.getByText(/không phải số người đã check-in/)).toBeTruthy();
-    expect(screen.getByText(/10:30:00,000/)).toBeTruthy();
+    // Giao diện mới: mốc thời gian và cách tính nằm trong hộp thoại "Số liệu kỳ".
+    await userEvent.click(screen.getByRole("button", { name: "Số liệu kỳ" }));
+    const info = screen.getByRole("dialog", {
+      name: "Thời điểm và cách tính hội viên",
+    });
+    expect(
+      within(info).getByText(/không phải số người đã check-in/),
+    ).toBeTruthy();
+    expect(within(info).getByText(/10:30:00,000/)).toBeTruthy();
+    await userEvent.click(within(info).getByRole("button", { name: "Đóng" }));
     expect(screen.getByText("Chưa liên kết")).toBeTruthy();
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(
       2,
@@ -176,16 +184,21 @@ describe("US-50 TC15: membership report UI", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Xem quyền nguồn Hội viên A" }),
     );
-    const region = await screen.findByRole("region", { name: "Quyền nguồn" });
+    const region = await screen.findByRole("dialog", { name: /^Quyền nguồn/ });
     expect(
-      within(region).getByText(/request riêng, có observedAt riêng/),
+      await within(region).findByText(/request riêng, có observedAt riêng/),
     ).toBeTruthy();
+    // Bảng nguồn: cột "Trạng thái nguồn" là trạng thái hiện tại; cột "Tại mốc chọn" có kết quả và mã lý do.
+    const source = within(region).getByRole("table", {
+      name: "Quyền gói nguồn",
+    });
     expect(
-      within(region).getByText(/Trạng thái hiện tại.*SUPERSEDED/),
+      within(source).getByRole("columnheader", { name: "Trạng thái nguồn" }),
     ).toBeTruthy();
+    expect(within(source).getByText(/SUPERSEDED/)).toBeTruthy();
     expect(
-      within(region).getByText(/Không được tính.*OUTSIDE_EFFECTIVE_INTERVAL/),
-    ).toBeTruthy();
+      within(source).getByText("Không được tính").closest("td")?.textContent,
+    ).toContain("OUTSIDE_EFFECTIVE_INTERVAL");
     expect(new URLSearchParams(paths.at(-1)?.split("?")[1]).get("asOfAt")).toBe(
       at,
     );
@@ -229,10 +242,14 @@ describe("US-50 TC15: membership report UI", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Không áp dụng")).toBeTruthy();
+    expect(screen.getByText("Không có hội viên phù hợp.")).toBeTruthy();
+    const pager = screen.getByRole("navigation", {
+      name: "Phân trang báo cáo hội viên",
+    });
+    expect(within(pager).queryByRole("button", { name: "Trang 2" })).toBeNull();
     expect(
-      screen.getByText("Không có hội viên phù hợp bộ lọc bảng."),
-    ).toBeTruthy();
-    expect(screen.getByText("0 hội viên; trang 0/0")).toBeTruthy();
+      within(pager).getByRole("button", { name: "Trang sau" }),
+    ).toHaveProperty("disabled", true);
   });
   it("loading/503/refresh and logout clear previous source data", async () => {
     let reject!: (error: unknown) => void;

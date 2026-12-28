@@ -271,7 +271,8 @@
           "testCases": ["US-01-TC01", "US-01-TC02"],
           "suiteCandidates": [
             "frontend/src/features/auth/registration.test.tsx",
-            "backend/test/registration.integration-spec.ts"
+            "backend/test/registration-request-code.integration-spec.ts",
+            "backend/test/registration-confirm.integration-spec.ts"
           ],
           "status": "NOT_RUN",
           "coverage": "NEEDS_AC_REVIEW",
@@ -284,7 +285,8 @@
           "testCases": ["US-01-TC03", "US-01-TC05"],
           "suiteCandidates": [
             "frontend/src/features/auth/registration.test.tsx",
-            "backend/test/registration.integration-spec.ts"
+            "backend/test/registration-request-code.integration-spec.ts",
+            "backend/test/registration-confirm.integration-spec.ts"
           ],
           "status": "NOT_RUN",
           "coverage": "NEEDS_AC_REVIEW",
@@ -295,7 +297,10 @@
           "condition": "Chống trùng và chuyển hồ sơ ngoại tuyến đúng.",
           "requirementTests": "06–09",
           "testCases": ["US-01-TC06", "US-01-TC09"],
-          "suiteCandidates": ["backend/test/registration.integration-spec.ts"],
+          "suiteCandidates": [
+            "backend/test/registration-request-code.integration-spec.ts",
+            "backend/test/registration-confirm.integration-spec.ts"
+          ],
           "status": "NOT_RUN",
           "coverage": "NEEDS_AC_REVIEW",
           "evidence": []
@@ -307,7 +312,10 @@
           "testCases": ["US-01-TC10", "US-01-TC13"],
           "suiteCandidates": [
             "frontend/src/features/auth/registration.test.tsx",
-            "backend/test/registration.integration-spec.ts"
+            "backend/test/registration-request-code.integration-spec.ts",
+            "backend/test/registration-confirm.integration-spec.ts",
+            "backend/test/registration-request-code-no-pepper.integration-spec.ts",
+            "backend/test/registration-request-code-standalone.integration-spec.ts"
           ],
           "status": "NOT_RUN",
           "coverage": "NEEDS_AC_REVIEW",
@@ -322,7 +330,11 @@
       ],
       "testCandidates": [
         "frontend/src/features/auth/registration.test.tsx",
-        "backend/test/registration.integration-spec.ts",
+        "backend/test/registration-codes.integration-spec.ts",
+        "backend/test/registration-request-code.integration-spec.ts",
+        "backend/test/registration-confirm.integration-spec.ts",
+        "backend/test/registration-request-code-no-pepper.integration-spec.ts",
+        "backend/test/registration-request-code-standalone.integration-spec.ts",
         "backend/test/s01.e2e-spec.ts"
       ],
       "coverage": "NEEDS_AC_REVIEW",
@@ -357,7 +369,7 @@
             "backend/test/pt-availability-api.integration-spec.ts",
             "backend/test/pt-availability-membership.integration-spec.ts",
             "backend/test/public-sessions-api.integration-spec.ts",
-            "backend/test/registration.integration-spec.ts",
+            "backend/test/registration-confirm.integration-spec.ts",
             "backend/test/trainees-detail.integration-spec.ts",
             "backend/test/trainees-list.integration-spec.ts",
             "backend/test/trainer-reviews-own.integration-spec.ts",
@@ -388,7 +400,7 @@
             "backend/test/pt-availability-api.integration-spec.ts",
             "backend/test/pt-availability-membership.integration-spec.ts",
             "backend/test/public-sessions-api.integration-spec.ts",
-            "backend/test/registration.integration-spec.ts",
+            "backend/test/registration-confirm.integration-spec.ts",
             "backend/test/trainees-detail.integration-spec.ts",
             "backend/test/trainees-list.integration-spec.ts",
             "backend/test/trainees-relation.integration-spec.ts",
@@ -422,7 +434,7 @@
             "backend/test/pt-availability-membership.integration-spec.ts",
             "backend/test/pt-bookings-own-api.integration-spec.ts",
             "backend/test/public-sessions-api.integration-spec.ts",
-            "backend/test/registration.integration-spec.ts",
+            "backend/test/registration-confirm.integration-spec.ts",
             "backend/test/trainees-detail.integration-spec.ts",
             "backend/test/trainees-relation.integration-spec.ts",
             "backend/test/trainer-reviews-filter.integration-spec.ts",
@@ -450,7 +462,7 @@
             "backend/test/password-reset-confirm.integration-spec.ts",
             "backend/test/pt-bookings-own-api.integration-spec.ts",
             "backend/test/public-sessions-api.integration-spec.ts",
-            "backend/test/registration.integration-spec.ts",
+            "backend/test/registration-confirm.integration-spec.ts",
             "backend/test/trainees-detail.integration-spec.ts",
             "backend/test/trainer-reviews-filter.integration-spec.ts",
             "backend/test/trainer-reviews-hardening.integration-spec.ts",
@@ -539,7 +551,7 @@
         "backend/test/pt-availability-membership.integration-spec.ts",
         "backend/test/pt-bookings-own-api.integration-spec.ts",
         "backend/test/public-sessions-api.integration-spec.ts",
-        "backend/test/registration.integration-spec.ts",
+        "backend/test/registration-confirm.integration-spec.ts",
         "backend/test/s01.e2e-spec.ts",
         "backend/test/trainees-detail.integration-spec.ts",
         "backend/test/trainees-list.integration-spec.ts",

@@ -76,32 +76,39 @@ describe("US-48: giao diện preview/confirm/resolve", () => {
       expiresAt: new Date(Date.now() - 1000).toISOString(),
     });
     mount(`/admin/notifications/${preview.previewId}`);
-    expect(await screen.findByText(/Hết hạn: .*Đã hết hạn/)).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Soạn thông báo" }).getAttribute("href"),
-    ).toBe("/admin/notifications/new");
-    expect(screen.queryByRole("button", { name: "Xác nhận Gửi" })).toBeNull();
+      (await screen.findByText("Hết hạn xem trước")).nextElementSibling
+        ?.textContent,
+    ).toMatch(/Đã hết hạn$/);
+    // Giao diện mới: "Soạn thông báo" là nút mở hộp thoại soạn (không còn là link).
+    expect(
+      screen.getAllByRole("button", { name: "Soạn thông báo" }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Xác nhận gửi" })).toBeNull();
   });
   it("chỉ gửi sau preview; nguyên văn HTML là text; sửa input phải xem trước lại", async () => {
     mount();
     fill();
-    expect(screen.queryByRole("button", { name: "Xác nhận Gửi" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận gửi" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
-    await screen.findByRole("button", { name: "Xác nhận Gửi" });
-    expect(screen.getByRole("heading", { level: 4 }).textContent).toBe(
-      "<b>Lịch</b>",
-    );
+    await screen.findByRole("button", { name: "Xác nhận gửi" });
+    expect(
+      screen.getByText("<b>Lịch</b>", { selector: "strong" }).textContent,
+    ).toBe("<b>Lịch</b>");
     expect(document.querySelector("script")).toBeNull();
     fireEvent.change(screen.getByLabelText("Nội dung"), {
       target: { value: "Đổi nội dung" },
     });
-    expect(screen.queryByRole("button", { name: "Xác nhận Gửi" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận gửi" })).toBeNull();
     expect(api.send).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
-    await screen.findByRole("button", { name: "Xác nhận Gửi" });
-    fireEvent.click(screen.getByRole("button", { name: "Xác nhận Gửi" }));
-    await screen.findByText("Đã lưu cho 3 tài khoản");
-    expect(screen.getByText(/đã nhận \(ack\): 0; đã đọc: 0/)).toBeTruthy();
+    await screen.findByRole("button", { name: "Xác nhận gửi" });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận gửi" }));
+    await screen.findByText(/Đã lưu cho 3 tài khoản/);
+    expect(
+      screen.getByText("Đã nhận (ack) / Đã đọc").nextElementSibling
+        ?.textContent,
+    ).toBe("0 / 0");
     expect(api.send).toHaveBeenCalledWith(
       preview.previewId,
       0,
@@ -124,7 +131,7 @@ describe("US-48: giao diện preview/confirm/resolve", () => {
     fill();
     fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "Xác nhận Gửi" }),
+      await screen.findByRole("button", { name: "Xác nhận gửi" }),
     );
     await screen.findByRole("button", { name: "Tra cứu kết quả" });
     expect(screen.getByLabelText("Tiêu đề").matches(":disabled")).toBe(true);
@@ -148,7 +155,7 @@ describe("US-48: giao diện preview/confirm/resolve", () => {
       ).toBe(false),
     );
     fireEvent.click(screen.getByRole("button", { name: "Tra cứu kết quả" }));
-    await screen.findByText("Đã lưu cho 3 tài khoản");
+    await screen.findByText(/Đã lưu cho 3 tài khoản/);
     expect(api.lookup).toHaveBeenLastCalledWith(key);
     expect(api.preview).toHaveBeenCalledTimes(1);
   });
@@ -163,7 +170,7 @@ describe("US-48: giao diện preview/confirm/resolve", () => {
     expect(
       (
         (await screen.findByRole("button", {
-          name: "Xác nhận Gửi",
+          name: "Xác nhận gửi",
         })) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -179,7 +186,7 @@ describe("US-48: giao diện preview/confirm/resolve", () => {
     mount();
     expect(screen.getByLabelText("Tiêu đề").matches(":disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Tra cứu kết quả" }));
-    await screen.findByText("Đã lưu cho 3 tài khoản");
+    await screen.findByText(/Đã lưu cho 3 tài khoản/);
     expect(api.lookup).toHaveBeenCalledWith(key);
     expect(api.preview).not.toHaveBeenCalled();
     expect(pendingBroadcast.read("admin-a")).toBeNull();
@@ -211,10 +218,10 @@ describe("US-48: giao diện preview/confirm/resolve", () => {
     fill();
     fireEvent.click(screen.getByRole("button", { name: "Xem trước" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "Xác nhận Gửi" }),
+      await screen.findByRole("button", { name: "Xác nhận gửi" }),
     );
     await screen.findByText("Hãy xem trước lại");
-    expect(screen.queryByRole("button", { name: "Xác nhận Gửi" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận gửi" })).toBeNull();
   });
   it("đổi account xóa preview và bỏ response về muộn", async () => {
     let resolve!: (value: typeof preview) => void;
@@ -231,7 +238,7 @@ describe("US-48: giao diện preview/confirm/resolve", () => {
     view.rerender(tree());
     resolve(preview);
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Xác nhận Gửi" })).toBeNull(),
+      expect(screen.queryByRole("button", { name: "Xác nhận gửi" })).toBeNull(),
     );
     expect((screen.getByLabelText("Tiêu đề") as HTMLInputElement).value).toBe(
       "",

@@ -65,7 +65,7 @@ async function edit() {
   mount();
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Chỉnh sửa" }));
-  await screen.findByRole("button", { name: "Lưu" });
+  await screen.findByRole("button", { name: "Lưu thay đổi" });
   return user;
 }
 
@@ -75,11 +75,13 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
     const user = await edit();
     expect(membersApi.detail).toHaveBeenCalledTimes(2);
     expect(screen.getByText(member.memberCode)).toBeTruthy();
-    expect(screen.getByText(member.accountId!)).toBeTruthy();
+    expect(screen.getByText("Tài khoản").nextElementSibling?.textContent).toBe(
+      "Đã liên kết",
+    );
     expect(document.querySelector('input[name="accountId"]')).toBeNull();
     await user.clear(screen.getByLabelText("Họ tên *"));
     await user.type(screen.getByLabelText("Họ tên *"), "Bản chưa lưu");
-    await user.click(screen.getByRole("button", { name: "Hủy sửa" }));
+    await user.click(screen.getByRole("button", { name: "Quay lại" }));
     expect(screen.getByText(member.fullName)).toBeTruthy();
     expect(patch).not.toHaveBeenCalled();
   });
@@ -99,11 +101,11 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
       );
     const user = await edit();
     await user.clear(screen.getByLabelText("Họ tên *"));
-    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Họ tên *"));
     expect(patch).not.toHaveBeenCalled();
     await user.type(screen.getByLabelText("Họ tên *"), "Tên mới");
-    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(
       await screen.findByText("Số điện thoại đã có hồ sơ hội viên."),
     ).toBeTruthy();
@@ -128,7 +130,7 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
       ]),
     );
     const user = await edit();
-    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText("Ngày không hợp lệ")).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByLabelText("Ngày sinh")),
@@ -145,7 +147,7 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
     const user = await edit();
     await user.clear(screen.getByLabelText("Ngày sinh"));
     await user.clear(screen.getByLabelText("Địa chỉ"));
-    const button = screen.getByRole("button", { name: "Lưu" });
+    const button = screen.getByRole("button", { name: "Lưu thay đổi" });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(patch).toHaveBeenCalledTimes(1);
@@ -190,19 +192,21 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
     const user = await edit();
     await user.clear(screen.getByLabelText("Họ tên *"));
     await user.type(screen.getByLabelText("Họ tên *"), "Bản chưa lưu");
-    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect((screen.getByLabelText("Họ tên *") as HTMLInputElement).value).toBe(
       "Bản chưa lưu",
     );
     expect(
       (
         screen
-          .getByRole("button", { name: "Lưu" })
+          .getByRole("button", { name: "Lưu thay đổi" })
           .closest("fieldset") as HTMLFieldSetElement
       ).disabled,
     ).toBe(true);
     await user.click(screen.getByRole("button", { name: "Tải lại hồ sơ" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      screen.getByRole("dialog", { name: "Xác nhận tải lại" }),
+    ).toBeTruthy();
     expect(membersApi.detail).toHaveBeenCalledTimes(2);
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Xác nhận tải lại" }),
@@ -216,7 +220,9 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
       screen.getByRole("button", { name: "Xác nhận tải lại" }),
     );
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.queryByRole("dialog", { name: "Xác nhận tải lại" }),
+    ).toBeNull();
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Tải lại hồ sơ" }),
     );
@@ -243,9 +249,13 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
         .spyOn(membersApi, "update")
         .mockRejectedValue(new ApiError("Chưa xác định kết quả", status));
       const user = await edit();
-      await user.click(screen.getByRole("button", { name: "Lưu" }));
-      expect(await screen.findByRole("alert")).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+      await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+      expect(
+        (await screen.findAllByRole("alert")).some((alert) =>
+          alert.textContent?.includes("Chưa xác định kết quả"),
+        ),
+      ).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
       expect(patch).toHaveBeenCalledTimes(1);
       expect(membersApi.detail).toHaveBeenCalledTimes(2);
       vi.mocked(membersApi.detail).mockResolvedValue(
@@ -269,9 +279,9 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
         new ApiError("Không được tiếp tục", status),
       );
       const user = await edit();
-      await user.click(screen.getByRole("button", { name: "Lưu" }));
+      await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
       expect(await screen.findByText(/Đã dừng thao tác/)).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Lưu" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Lưu thay đổi" })).toBeNull();
     },
   );
 
@@ -287,7 +297,7 @@ describe("US-10 AC04 / TC13–14: deliberate profile edits and recovery", () => 
       changed: false,
     });
     const user = await edit();
-    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    await user.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText("Thông tin không thay đổi.")).toBeTruthy();
   });
 

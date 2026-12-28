@@ -25,8 +25,10 @@ import {
   type OwnPaymentInstructions,
 } from "./my-orders.api";
 import { OrderCancellation } from "./OrderCancellation";
+import { showVnpayButton } from "../payments/useVnpayRedirect";
 import { VnpayPayButton } from "../payments/VnpayPayButton";
 import { orderDate } from "./orders.api";
+import { localPhone } from "../../utils/phone";
 
 // US-42-F02, TC05: nhãn riêng cho từng lớp trạng thái để không nhầm "đã trả" với "đã nhận hàng".
 const ORDER_LABEL: Record<string, string> = {
@@ -404,15 +406,15 @@ function OwnOrderDetailView({
           <ul>
             {order.items.map((item) => (
               <li key={item.id}>
-                {item.name} ({item.sku}) · {formatVnd(item.unitPrice)} ×{" "}
-                {item.quantity} = {formatVnd(item.lineTotal)}
+                {item.name} · {formatVnd(item.unitPrice)} × {item.quantity} ={" "}
+                {formatVnd(item.lineTotal)}
               </li>
             ))}
           </ul>
           <p>Tổng: {moneyOrUnknown(order.total)}</p>
           <p>
             Người nhận: {order.recipientName}
-            {order.recipientPhone && ` · ${order.recipientPhone}`}
+            {order.recipientPhone && ` · ${localPhone(order.recipientPhone)}`}
           </p>
           <p>Quầy nhận hàng: {order.pickupLocation}</p>
           {/* US-42-F05: đã thu và còn hạn → chỉ nhắc đến quầy nhận hàng. */}
@@ -525,8 +527,8 @@ function PaymentInstructionsView({
           ))}
         </ul>
       )}
-      {/* US-68-TC05: đơn WEBSITE trả qua VNPAY Sandbox khi backend báo đã cấu hình. */}
-      {value.vnpayAvailable && value.transactionId && (
+      {/* US-68-TC05: đơn WEBSITE trả qua VNPAY khi backend báo đã cấu hình và khách không chọn tiền mặt. */}
+      {showVnpayButton(value) && value.transactionId && (
         <VnpayPayButton
           transactionId={value.transactionId}
           transactionVersion={value.transactionVersion ?? 0}

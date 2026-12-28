@@ -2,8 +2,13 @@
 // Hiện attempt chưa rõ quá hạn/cần xử lý tay và case OPEN; nút "Đối soát" nhờ backend hỏi QUERYDR (TC16, TC18).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../../api/client";
+import { attemptStatusLabel, shortId } from "../../utils/labels";
 import { formatVnd } from "../../utils/money";
-import { vnpayApi, type ReconciliationItem } from "./vnpay.api";
+import {
+  vnpayApi,
+  type ReconciliationItem,
+  type ReconciliationResult,
+} from "./vnpay.api";
 import { LocalPuzzlerTable } from "../../components/LocalPuzzlerTable";
 import { Icon } from "../../components/Icon";
 import { SearchField } from "../../components/SearchField";
@@ -24,11 +29,21 @@ const STATE_LABELS: Record<string, string> = {
   MANUAL: "Cần xử lý tay",
   RESOLVED: "Đã xử lý",
 };
+const RESULT_LABELS: Record<ReconciliationResult["result"], string> = {
+  NO_ANSWER: "Chưa nhận được kết quả xác thực từ VNPay.",
+  CONFIRMED: "Đã xác nhận thanh toán.",
+  ALREADY_CONFIRMED: "Kết quả thanh toán đã được ghi nhận trước đó.",
+  INVALID_AMOUNT: "Số tiền từ VNPay không khớp với lần thanh toán.",
+  NOT_FOUND: "Không tìm thấy lần thanh toán khớp với kết quả từ VNPay.",
+  RECORDED: "Đã ghi nhận phản hồi từ VNPay.",
+};
 
 export function ReconciliationQueuePage() {
   const [items, setItems] = useState<ReconciliationItem[] | null>(null);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
+  const [reconcileError, setReconcileError] = useState("");
+  const [result, setResult] = useState<ReconciliationResult | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const visibleItems = useMemo(() => {
@@ -36,7 +51,7 @@ export function ReconciliationQueuePage() {
     const term = search.trim().toLowerCase();
     if (!term) return list;
     return list.filter((item) =>
-      `${item.attemptId} ${item.transactionId} ${item.status} ${STATE_LABELS[item.reconciliationState] ?? item.reconciliationState} ${item.openCases.map((found) => CASE_LABELS[found.cause] ?? found.cause).join(" ")}`
+      `${item.attemptId} ${item.transactionId} ${attemptStatusLabel(item.status)} ${STATE_LABELS[item.reconciliationState] ?? item.reconciliationState} ${item.openCases.map((found) => CASE_LABELS[found.cause] ?? found.cause).join(" ")}`
         .toLowerCase()
         .includes(term),
     );
@@ -61,22 +76,39 @@ export function ReconciliationQueuePage() {
   // US-68-TC16: mỗi lần bấm một Idempotency-Key mới; xong thì tải lại hàng đợi để thấy trạng thái mới.
   async function reconcile(attemptId: string) {
     setBusyId(attemptId);
+    setReconcileError("");
+    setResult(null);
     try {
-      await vnpayApi.reconcile(attemptId, crypto.randomUUID());
+      setResult(await vnpayApi.reconcile(attemptId, crypto.randomUUID()));
     } catch (caught) {
-      setError(
+      setReconcileError(
         caught instanceof ApiError ? caught.message : "Không đối soát được.",
       );
     } finally {
-      setBusyId(null);
       await load();
+      setBusyId(null);
     }
   }
 
   return (
     <section aria-labelledby="reconciliation-queue">
       <h2 id="reconciliation-queue">Hàng đợi đối soát VNPay</h2>
+      {/* US-68 bước 9: nhãn "Sandbox" để Staff biết đây là môi trường thử nghiệm. */}
+      <p className="gm-form-note">
+        Môi trường thử nghiệm VNPAY Sandbox. Chỉ backend xác nhận đã thu; nút
+        Đối soát hỏi lại VNPay kết quả.
+      </p>
       {error && <p role="alert">{error}</p>}
+      {reconcileError && <p role="alert">{reconcileError}</p>}
+      {result && (
+        <p role="status">
+          {result.attemptId} · {RESULT_LABELS[result.result]} Trạng thái{" "}
+          {attemptStatusLabel(result.status)} ·{" "}
+          {STATE_LABELS[result.reconciliationState] ??
+            result.reconciliationState}
+          .
+        </p>
+      )}
       <div className="gm-desk-list">
         <div className="jk-filter-bar">
           <div className="jk-filter-search">
@@ -112,8 +144,8 @@ export function ReconciliationQueuePage() {
           ]}
           row={(item) => (
             <tr key={item.attemptId} aria-label={item.attemptId}>
-              <td>{item.attemptId}</td>
-              <td>{item.transactionId}</td>
+              <td title={item.attemptId}>{shortId(item.attemptId)}</td>
+              <td title={item.transactionId}>{shortId(item.transactionId)}</td>
               <td>{formatVnd(item.expectedAmount)}</td>
               <td>
                 <StatusChip
@@ -125,7 +157,7 @@ export function ReconciliationQueuePage() {
                         : "warn"
                   }
                 >
-                  {item.status}
+                  {attemptStatusLabel(item.status)}
                 </StatusChip>
               </td>
               <td>
@@ -155,7 +187,8 @@ export function ReconciliationQueuePage() {
                   disabled={busyId !== null}
                   onClick={() => void reconcile(item.attemptId)}
                 >
-                  Đối soát <Icon name="next" />
+                  {busyId === item.attemptId ? "Đang đối soát…" : "Đối soát"}{" "}
+                  <Icon name="next" />
                 </button>
               </td>
             </tr>

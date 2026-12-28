@@ -245,7 +245,6 @@ export function ProductDetailPage() {
         </div>
 
         <div className="product-detail-info">
-          <span className="jk-product-sku">{product.sku}</span>
           <h1>{product.name}</h1>
           <p className="jk-product-category">{product.category.name}</p>
           <span
@@ -307,8 +306,8 @@ export function ProductDetailPage() {
           )}
 
           <p className="hint">
-            Cập nhật lúc {formatTime(product.asOf)}. Giá và tồn có thể đổi khi
-            thêm vào giỏ.
+            Cập nhật lúc {formatTime(product.asOf)}. Giá được xác nhận khi bạn
+            đặt hàng.
           </p>
         </div>
       </div>

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,10 +84,13 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+// Giao diện mới: nút "Chọn ca <id>" mở hộp thoại "Chấm công ca · <trạng thái>" (MISSING = "Chưa chấm công").
 async function select() {
   render(<TrainerAttendancePage />);
-  await userEvent.click(await screen.findByRole("button", { name: "Chọn ca" }));
-  await screen.findByText("Ca đã chọn — MISSING");
+  await userEvent.click(
+    await screen.findByRole("button", { name: /^Chọn ca/ }),
+  );
+  await screen.findByRole("dialog", { name: "Chấm công ca · Chưa chấm công" });
 }
 const verify = () => userEvent.click(screen.getByRole("checkbox"));
 
@@ -110,6 +114,10 @@ describe("US-63 attendance UI", () => {
       expect.any(AbortSignal),
     );
   });
+  it("Sửa lỗi chạy thử: giờ ca cùng ngày chỉ ghi ngày một lần", async () => {
+    render(<TrainerAttendancePage />);
+    expect(await screen.findByText("17/11/2026 08:00–11:00")).toBeTruthy();
+  });
   it("allows returning after login only to the attendance page for the current Staff/Admin role", () => {
     expect(resolveReturnTo("/staff/trainer-attendance", "STAFF")).toBe(
       "/staff/trainer-attendance",
@@ -127,11 +135,11 @@ describe("US-63 attendance UI", () => {
   it("TC01/04/12: MISSING is not zero hours; Staff verifies and sends only note with no client time/source", async () => {
     await select();
     expect(
-      screen.getByText("Thời lượng thực tế: Chưa có dữ liệu"),
-    ).toBeTruthy();
-    expect(screen.queryByLabelText("Giờ vào mới")).toBeNull();
+      screen.getByText("Thời lượng thực tế").nextElementSibling?.textContent,
+    ).toBe("Chưa có dữ liệu");
+    expect(screen.queryByLabelText("Giờ vào mới *")).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Sửa sai / bổ sung bỏ sót" }),
+      screen.queryByRole("button", { name: "Sửa sai / bổ sung" }),
     ).toBeNull();
     expect(
       (screen.getByRole("button", { name: "Ghi vào" }) as HTMLButtonElement)
@@ -159,9 +167,9 @@ describe("US-63 attendance UI", () => {
     });
     render(<TrainerAttendancePage />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Chọn ca" }),
+      await screen.findByRole("button", { name: /^Chọn ca/ }),
     );
-    await screen.findByText("Ca đã chọn — OPEN");
+    await screen.findByRole("dialog", { name: "Chấm công ca · Đã ghi vào" });
     await verify();
     await userEvent.click(screen.getByRole("button", { name: "Ghi ra" }));
     await waitFor(() => expect(attendanceApi.send).toHaveBeenCalled());
@@ -175,20 +183,26 @@ describe("US-63 attendance UI", () => {
     await select();
     await verify();
     await userEvent.click(
-      screen.getByRole("button", { name: "Sửa sai / bổ sung bỏ sót" }),
+      screen.getByRole("button", { name: "Sửa sai / bổ sung" }),
     );
+    // Giao diện mới: form sửa sai là nhóm "Sửa sai chấm công (UTC+7)" trong hộp thoại; giá trị cũ ở dòng "Giờ thực tế".
     expect(
-      screen.getByRole("dialog", { name: "Sửa sai chấm công" }),
+      screen.getByRole("group", { name: "Sửa sai chấm công (UTC+7)" }),
     ).toBeTruthy();
-    expect(screen.getByText(/Giá trị cũ:/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Giờ vào mới"), {
+    expect(
+      within(screen.getByRole("dialog", { name: /^Chấm công ca/ })).getByText(
+        "Giờ thực tế",
+        { selector: "dt" },
+      ).nextElementSibling?.textContent,
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Giờ vào mới *"), {
       target: { value: "2026-11-17T08:00" },
     });
-    fireEvent.change(screen.getByLabelText("Giờ ra mới (bỏ trống để OPEN)"), {
+    fireEvent.change(screen.getByLabelText("Giờ ra mới (trống = OPEN)"), {
       target: { value: "2026-11-17T09:00" },
     });
     await userEvent.type(
-      screen.getByLabelText("Lý do sửa sai"),
+      screen.getByLabelText("Lý do sửa sai *"),
       "Bổ sung công bị bỏ sót",
     );
     await userEvent.click(screen.getByRole("button", { name: "Lưu sửa sai" }));
@@ -250,7 +264,7 @@ describe("US-63 attendance UI", () => {
       auth = { ...auth, user: { ...auth.user!, id: "d".repeat(24) } };
       listeners.forEach((fn) => fn());
     });
-    expect(screen.queryByText("Ca đã chọn — MISSING")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /^Chấm công ca/ })).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });

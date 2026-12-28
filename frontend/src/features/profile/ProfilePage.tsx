@@ -11,6 +11,7 @@ import { rolePaths } from "../auth/auth.routes";
 import type { RoleCode } from "../auth/auth.types";
 import { profileApi, type Profile } from "./profile.api";
 import { Icon } from "../../components/Icon";
+import { localPhone } from "../../utils/phone";
 
 interface Draft {
   fullName: string;
@@ -22,7 +23,7 @@ interface Draft {
 
 const toDraft = (profile: Profile): Draft => ({
   fullName: profile.fullName,
-  phone: profile.phone,
+  phone: localPhone(profile.phone),
   email: profile.email ?? "",
   birthDate: profile.birthDate ?? "",
   address: profile.address ?? "",
@@ -51,12 +52,28 @@ function validate(draft: Draft): Record<string, string> {
   return errors;
 }
 
+// Email/số điện thoại đã có người dùng: báo trung tính để không lộ dữ liệu của tài khoản khác,
+// giống cách trang đăng nhập và đăng ký đang làm.
+const IDENTIFIER_TAKEN: Record<string, { field: string; message: string }> = {
+  PHONE_ALREADY_EXISTS: {
+    field: "phone",
+    message:
+      "Không thể dùng số điện thoại này. Hãy kiểm tra lại hoặc liên hệ quầy.",
+  },
+  EMAIL_ALREADY_EXISTS: {
+    field: "email",
+    message: "Không thể dùng email này. Hãy kiểm tra lại hoặc liên hệ quầy.",
+  },
+};
+
 export function ProfilePage({ role }: { role: RoleCode }) {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
+  // Tăng 1 mỗi lần có kết quả kiểm tra mới.
+  const [errorRound, setErrorRound] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -94,22 +111,37 @@ export function ProfilePage({ role }: { role: RoleCode }) {
     return () => request.current?.abort();
   }, [load]);
 
+  // Chỉ đưa con trỏ tới ô lỗi khi vừa kiểm tra xong, không giật con trỏ lúc người dùng đang gõ sửa.
   useEffect(() => {
     const first = Object.keys(fields)[0];
     if (first) document.getElementById(`profile-${first}`)?.focus();
-  }, [fields]);
+  }, [errorRound]);
+
+  function showFieldErrors(errors: Record<string, string>) {
+    setFields(errors);
+    setErrorRound((round) => round + 1);
+  }
 
   function change(field: keyof Draft, value: string) {
     setDraft((current) => current && { ...current, [field]: value });
     setNotice("");
     setConfirming(false);
+    // Sửa ô nào thì bỏ lỗi cũ của ô đó.
+    if (fields[field]) {
+      setFields(
+        Object.fromEntries(
+          Object.entries(fields).filter(([name]) => name !== field),
+        ),
+      );
+      setError(null);
+    }
   }
 
   function review(event: FormEvent) {
     event.preventDefault();
     if (!draft || error?.code === "VERSION_CONFLICT") return;
     const errors = validate(draft);
-    setFields(errors);
+    showFieldErrors(errors);
     if (!Object.keys(errors).length) setConfirming(true);
   }
 
@@ -123,13 +155,18 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       const result = await profileApi.update({
         version: profile.version,
         fullName: draft.fullName,
-        phone: draft.phone,
+        // Không sửa số thì gửi lại đúng số server đang lưu.
+        phone:
+          draft.phone === localPhone(profile.phone)
+            ? profile.phone
+            : draft.phone,
         email: draft.email.trim() ? draft.email : null,
         birthDate: draft.birthDate || null,
         address: draft.address.trim() ? draft.address : null,
       });
       if (result.reauthenticationRequired) {
-        apiClient.requireLogin();
+        // Kèm lý do để trang đăng nhập vẫn hiện thông báo khi ProtectedRoute chuyển trang trước.
+        apiClient.requireLogin("identity-changed");
         navigate("/login?reason=identity-changed", { replace: true });
         return;
       }
@@ -150,12 +187,11 @@ export function ProfilePage({ role }: { role: RoleCode }) {
           ? failure
           : new ApiError("Không thể lưu thông tin tài khoản.");
       setError(problem);
-      setFields(
+      const taken = IDENTIFIER_TAKEN[problem.code ?? ""];
+      const details = taken ? [taken] : (problem.details ?? []);
+      showFieldErrors(
         Object.fromEntries(
-          (problem.details ?? []).map((detail) => [
-            detail.field,
-            detail.message,
-          ]),
+          details.map((detail) => [detail.field, detail.message]),
         ),
       );
     } finally {
@@ -185,9 +221,6 @@ export function ProfilePage({ role }: { role: RoleCode }) {
       <section className="auth-card" aria-labelledby="profile-title">
         <h2 id="profile-title">Thông tin tài khoản</h2>
         <p role="alert">{loadError.message}</p>
-        {loadError.requestId && (
-          <small>Mã tra cứu: {loadError.requestId}</small>
-        )}
         <button type="button" onClick={() => void load()}>
           <Icon name="retry" label="Thử lại" />
         </button>
@@ -259,10 +292,10 @@ export function ProfilePage({ role }: { role: RoleCode }) {
             </div>
           </details>
         </fieldset>
-        {error && (
+        {/* Lỗi đã hiện ngay dưới ô nhập thì không nhắc lại ở đây. */}
+        {error && !Object.keys(fields).some((name) => name in draft) && (
           <div className="form-error" role="alert">
             <p>{error.message}</p>
-            {error.requestId && <small>Mã tra cứu: {error.requestId}</small>}
             {error.status === undefined && (
               <>
                 <p>
@@ -306,7 +339,7 @@ export function ProfilePage({ role }: { role: RoleCode }) {
         {confirming ? (
           <div className="user-actions" role="group" aria-label="Xác nhận lưu">
             <p>Lưu các thay đổi này?</p>
-            {(draft.phone.trim() !== profile.phone ||
+            {(draft.phone.trim() !== localPhone(profile.phone) ||
               draft.email.trim() !== (profile.email ?? "")) && (
               <p>
                 Nếu số điện thoại hoặc email thay đổi, bạn sẽ cần đăng nhập lại

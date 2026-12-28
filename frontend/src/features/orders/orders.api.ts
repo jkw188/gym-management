@@ -143,6 +143,9 @@ export const ordersApi = {
     }>(`/operations/ORDER_FULFILL_${channel}/${encodeURIComponent(key)}`);
   },
 };
+// Màn hình hiện mã "ORD-<id>" còn API trả hàng/hoàn tiền nhận id: bỏ "ORD-" và khoảng trắng để dán mã nào cũng được.
+export const orderIdFromCode = (value: string) =>
+  value.trim().replace(/^ORD-/i, "");
 export const orderDate = (value: string) =>
   new Intl.DateTimeFormat("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",
@@ -153,7 +156,7 @@ export const orderDate = (value: string) =>
     minute: "2-digit",
   }).format(new Date(value));
 export const orderMoney = (value: string) =>
-  `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} VND`;
+  `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} ₫`;
 export const orderStatus = {
   PENDING: "Chờ chuẩn bị",
   CONFIRMED: "Đã chuẩn bị",

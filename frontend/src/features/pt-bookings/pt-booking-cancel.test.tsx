@@ -446,9 +446,9 @@ describe("US-29 bước 3: Member hủy buổi PT trên trang /member/pt-booking
       expect(
         screen.getByRole("region", { name: "Xác nhận hủy lịch" }),
       ).toBeDefined();
-      expect(within(await myBookings()).getAllByRole("article")).toHaveLength(
-        1,
-      );
+      expect(
+        within(await myBookings()).getAllByRole("row", { name: /^Buổi PT/ }),
+      ).toHaveLength(1);
       expect(posts).toHaveLength(1);
       await userEvent.click(confirmButton(dialog));
       await waitFor(() => expect(posts).toHaveLength(2));
@@ -511,7 +511,9 @@ describe("US-29 bước 3: Member hủy buổi PT trên trang /member/pt-booking
         bookingsBefore,
       ),
     );
-    expect(within(await myBookings()).getAllByRole("article")).toHaveLength(1);
+    expect(
+      within(await myBookings()).getAllByRole("row", { name: /^Buổi PT/ }),
+    ).toHaveLength(1);
 
     await waitFor(() =>
       expect(
@@ -525,7 +527,7 @@ describe("US-29 bước 3: Member hủy buổi PT trên trang /member/pt-booking
       within(await bookingCard()).getByRole("button", { name: "Hủy lịch" }),
     );
     const again = await confirmRegion();
-    fireEvent.change(within(again).getByLabelText("Lý do hủy"), {
+    fireEvent.change(within(again).getByLabelText(/^Lý do hủy/), {
       target: { value: REASON },
     });
     await userEvent.click(confirmButton(again));

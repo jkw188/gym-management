@@ -10,7 +10,9 @@ import { useAccountId } from "../notifications/inbox-signals";
 import { formatVnd } from "../../utils/money";
 import { Icon } from "../../components/Icon";
 import { VnpayPayButton } from "../payments/VnpayPayButton";
+import { comparePlans } from "../services/plan-order";
 import {
+  showVnpayButton,
   toPreferredMethod,
   useVnpayRedirect,
   VnpayRedirectStatus,
@@ -81,6 +83,12 @@ function isUnknownOutcome(error: unknown) {
   );
 }
 
+// Hai nhóm trong ô chọn gói, thay cho đuôi (GYM)/(PT) sau tên gói.
+const PLAN_GROUPS = [
+  { kind: "GYM", label: "Gói Gym" },
+  { kind: "PT", label: "Gói PT" },
+] as const;
+
 export function ServiceRegistrationPage() {
   const accountId = useAccountId();
   const [params] = useSearchParams();
@@ -111,6 +119,8 @@ export function ServiceRegistrationPage() {
   const [canRetry, setCanRetry] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<RegistrationResult | null>(null);
+  // Cách trả của yêu cầu vừa tạo; giữ riêng vì khách có thể đổi lựa chọn trên form sau đó.
+  const [resultMethod, setResultMethod] = useState<PaymentChoice>("CASH");
 
   // Hướng dẫn thanh toán.
   const [guide, setGuide] = useState<PaymentInstructions | null>(null);
@@ -146,7 +156,8 @@ export function ServiceRegistrationPage() {
     if (!accountId) return;
     try {
       const page = await serviceRegistrationsApi.listPlans();
-      if (loadNumber === plansLoad.current) setPlans(page.items);
+      if (loadNumber === plansLoad.current)
+        setPlans([...page.items].sort(comparePlans));
     } catch (error) {
       if (loadNumber === plansLoad.current)
         setPlansError(describeError(error, "Không tải được danh mục gói."));
@@ -298,6 +309,7 @@ export function ServiceRegistrationPage() {
       setQuote(null);
       setQuotedInput(null);
       setResult(created);
+      setResultMethod(method);
       setGuide(null);
       setGuideError("");
       setGuideTransactionId(null);
@@ -455,10 +467,16 @@ export function ServiceRegistrationPage() {
                 }}
               >
                 <option value="">-- Chọn gói --</option>
-                {(plans ?? []).map((plan) => (
-                  <option key={plan.id} value={plan.id}>
-                    {plan.name} ({plan.kind}) – {formatVnd(plan.price)}
-                  </option>
+                {PLAN_GROUPS.map((group) => (
+                  <optgroup key={group.kind} label={group.label}>
+                    {(plans ?? [])
+                      .filter((plan) => plan.kind === group.kind)
+                      .map((plan) => (
+                        <option key={plan.id} value={plan.id}>
+                          {plan.name} – {formatVnd(plan.price)}
+                        </option>
+                      ))}
+                  </optgroup>
                 ))}
               </select>
             </label>
@@ -514,7 +532,7 @@ export function ServiceRegistrationPage() {
                     clearQuote();
                   }}
                 />{" "}
-                Chuyển khoản qua VNPAY (Sandbox)
+                Chuyển khoản qua VNPAY
               </label>
             </fieldset>
             <button
@@ -525,7 +543,11 @@ export function ServiceRegistrationPage() {
             >
               Xem trước
             </button>
-            {formError && <p role="alert">{formError}</p>}
+            {formError && (
+              <p className="form-error" role="alert">
+                {formError}
+              </p>
+            )}
             {canRetry && (
               <button
                 type="button"
@@ -546,8 +568,7 @@ export function ServiceRegistrationPage() {
                 {formatDay(quote.expectedEndDate)}
               </p>
               <p className="hint">
-                Số tiền và ngày do hệ thống tính. Gói chỉ có hiệu lực sau khi
-                nhân viên xác nhận đã thu đủ tiền.
+                Số tiền và ngày do hệ thống tính. {activationText(method)}
               </p>
               {quote.canProceed ? (
                 <button
@@ -578,7 +599,7 @@ export function ServiceRegistrationPage() {
                 Thời gian: {formatDay(result.startDate)} –{" "}
                 {formatDay(result.endDate)}
               </p>
-              <p>{resultMessage(result)}</p>
+              <p>{resultMessage(result, resultMethod)}</p>
               {/* US-68 D27 (TC04, TC05): đang chuyển sang VNPAY, VNPAY không khả dụng, hoặc lỗi + "Thử lại" cùng key. */}
               <VnpayRedirectStatus vnpay={vnpay} />
             </section>
@@ -674,16 +695,23 @@ export function ServiceRegistrationPage() {
   );
 }
 
+// Gói được kích hoạt khi nào: VNPAY thì hệ thống tự ghi nhận, tiền mặt/chuyển khoản thì chờ nhân viên thu.
+function activationText(method: PaymentChoice) {
+  return method === "VNPAY"
+    ? "Gói được ghi nhận tự động khi VNPAY báo thanh toán thành công."
+    : "Gói chỉ có hiệu lực sau khi nhân viên xác nhận đã thu đủ tiền.";
+}
+
 // Dòng trạng thái của "Kết quả đăng ký" theo trạng thái giao dịch (US-18-TC05, TC06, TC11).
-function resultMessage(result: RegistrationResult) {
+function resultMessage(result: RegistrationResult, method: PaymentChoice) {
   if (result.transactionStatus === "CANCELLED")
     return "Yêu cầu đã hủy, không cần thanh toán.";
   if (result.transactionStatus === "SETTLED") {
     return result.amountDue === "0"
       ? "Đăng ký hoàn tất: gói miễn phí đã có hiệu lực, không cần thanh toán."
-      : "Nhân viên đã xác nhận thu đủ tiền, gói đã được ghi nhận.";
+      : "Đã thu đủ tiền, gói đã được ghi nhận.";
   }
-  return "Chờ nhân viên xác nhận thu. Gói chỉ có hiệu lực sau khi nhân viên xác nhận đã thu đủ tiền.";
+  return `${method === "VNPAY" ? "Chờ thanh toán qua VNPAY." : "Chờ nhân viên xác nhận thu."} ${activationText(method)}`;
 }
 
 // US-18-TC07, TC08: hướng dẫn thanh toán; mỗi tài khoản nhận là một thẻ. Không có transferOptions thì không hiện tài khoản nào.
@@ -723,12 +751,15 @@ function PaymentGuide({
               <p>Nội dung chuyển khoản: {option.transferContent}</p>
             </article>
           ))}
-          <p className="hint">
-            Sau khi chuyển khoản, nhân viên sẽ đối chiếu và xác nhận thu; trang
-            này không tự xác nhận đã nhận tiền.
-          </p>
+          {/* Khách chọn tiền mặt thì không nhắc chuyển khoản. */}
+          {guide.preferredPaymentMethod !== "CASH" && (
+            <p className="hint">
+              Sau khi chuyển khoản ngân hàng, nhân viên sẽ đối chiếu và xác nhận
+              thu; trang này không tự xác nhận đã nhận tiền.
+            </p>
+          )}
           {/* US-68-TC05: chỉ hiện nút VNPAY khi backend báo đã cấu hình (vnpayAvailable); thiếu cấu hình thì ẩn. */}
-          {guide.vnpayAvailable && (
+          {showVnpayButton(guide) && (
             <VnpayPayButton
               transactionId={transactionId}
               transactionVersion={guide.transactionVersion ?? 0}

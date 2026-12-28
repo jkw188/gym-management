@@ -121,8 +121,8 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
     const save = vi.spyOn(stockReceiptsApi, "save").mockResolvedValue(saved),
       post = vi.spyOn(stockReceiptsApi, "post");
     render(<ReceiptEditor onClose={vi.fn()} onChanged={vi.fn()} />);
-    await screen.findByRole("option", { name: /WATER · Nước · Ngừng bán/ });
-    fireEvent.change(screen.getByLabelText("Lý do / chứng từ nguồn"), {
+    await screen.findByRole("option", { name: /WATER · Nước \(Ngừng bán\)/ });
+    fireEvent.change(screen.getByLabelText("Lý do / căn cứ (10–500 ký tự) *"), {
       target: { value: " Hàng tặng theo chứng từ " },
     });
     fireEvent.change(screen.getByLabelText("Mã chứng từ nguồn"), {
@@ -131,10 +131,10 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
     fireEvent.change(screen.getByLabelText("Chọn SKU"), {
       target: { value: option.id },
     });
-    await userEvent.click(screen.getByRole("button", { name: "Thêm dòng" }));
+    await userEvent.click(screen.getByRole("button", { name: "Thêm" }));
     expect(screen.getByText(/Nhập kho không tự bật bán lại/)).toBeDefined();
     expect(
-      screen.getByRole("option", { name: /WATER · Nước · Ngừng bán/ }),
+      screen.getByRole("option", { name: /WATER · Nước \(Ngừng bán\)/ }),
     ).toHaveProperty("disabled", true);
     await userEvent.click(screen.getByRole("button", { name: "Lưu nháp" }));
     expect(save).toHaveBeenCalledWith(
@@ -148,7 +148,9 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
     );
     await screen.findByText("Đã lưu nháp. Tồn kho chưa thay đổi.");
     expect(post).not.toHaveBeenCalled();
-    expect(screen.getByText("0 VND", { selector: "strong" })).toBeDefined();
+    expect(
+      screen.getByText("Tổng đã lưu").nextElementSibling?.textContent,
+    ).toMatch(/^0\D/);
   });
   it("requires confirmation and disables double posting while pending, then shows immutable receipt and movement source", async () => {
     let finish!: (result: PostedReceipt) => void;
@@ -169,16 +171,19 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
     );
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith(row.id, 0, expect.any(String));
-    expect(screen.getByRole("button", { name: "Đóng form" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    // Đang ghi sổ: mọi nút "Quay lại" (đóng form và đóng xác nhận) đều bị khóa.
+    expect(
+      screen
+        .getAllByRole("button", { name: "Quay lại" })
+        .every((button) => (button as HTMLButtonElement).disabled),
+    ).toBe(true);
     finish(posted);
     await screen.findByText("Đã ghi sổ. Tồn kho đã được cập nhật.");
     expect(screen.queryByRole("button", { name: "Lưu nháp" })).toBeNull();
-    expect(
-      screen.getByLabelText("Lý do / chứng từ nguồn").matches(":disabled"),
-    ).toBe(true);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("Lý do").nextElementSibling?.textContent).toBe(
+      row.reason,
+    );
     expect(screen.getByText(posted.movementIds[0])).toBeDefined();
     expect(screen.getByText(/Nguồn:/).textContent).toContain(row.code);
   });
@@ -222,17 +227,16 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
       screen.getByRole("button", { name: "Tra cứu kết quả" }),
     );
     await screen.findByText("Chưa thấy kết quả");
-    expect(screen.getByRole("button", { name: "Đóng form" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(
+      screen
+        .getAllByRole("button", { name: "Quay lại" })
+        .every((button) => (button as HTMLButtonElement).disabled),
+    ).toBe(true);
     expect(stockReceiptsApi.lookup).toHaveBeenCalledWith(
       "STOCK_RECEIPT_POST",
       post.mock.calls[0][2],
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Gửi lại cùng yêu cầu" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Gửi lại" }));
     await screen.findByText("Đã ghi sổ. Tồn kho đã được cập nhật.");
     expect(post.mock.calls[1]).toEqual(post.mock.calls[0]);
   });
@@ -296,7 +300,7 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
     render(
       <ReceiptEditor initial={row} onClose={vi.fn()} onChanged={vi.fn()} />,
     );
-    fireEvent.change(screen.getByLabelText("Lý do / chứng từ nguồn"), {
+    fireEvent.change(screen.getByLabelText("Lý do / căn cứ (10–500 ký tự) *"), {
       target: { value: "Lý do mới từ chứng từ" },
     });
     await userEvent.click(screen.getByRole("button", { name: "Lưu nháp" }));
@@ -306,7 +310,7 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
     );
     await screen.findByText("Đã lưu nháp. Tồn kho chưa thay đổi.");
     expect(save).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Đóng form" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Quay lại" })).toHaveProperty(
       "disabled",
       false,
     );
@@ -348,7 +352,7 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: `Mở ${row.code}` }),
     );
-    await screen.findByRole("heading", { name: row.code });
+    await screen.findByRole("dialog", { name: `Phiếu nhập · ${row.code}` });
     expect(stockReceiptsApi.detail).toHaveBeenCalledWith(row.id);
   });
   it("opens the exact committed receipt from inventory source navigation", async () => {
@@ -360,7 +364,7 @@ describe("US-36 TC16: receipt UI and operation recovery", () => {
         <StockReceiptsPage />
       </MemoryRouter>,
     );
-    await screen.findByRole("heading", { name: row.code });
+    await screen.findByRole("dialog", { name: `Phiếu nhập · ${row.code}` });
     expect(stockReceiptsApi.detail).toHaveBeenCalledWith(
       row.id,
       expect.any(AbortSignal),

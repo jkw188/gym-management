@@ -32,7 +32,7 @@ export function PuzzlerPagination({
         onClick={() => onPage(active - 1)}
         aria-label={context ? `Trang trước — ${context}` : "Trang trước"}
       >
-        ‹ Previous
+        ‹ Trước
       </button>
       <div className="puzzler-pages">
         {pages.map((value, index) => (
@@ -60,7 +60,7 @@ export function PuzzlerPagination({
         onClick={() => onPage(active + 1)}
         aria-label={context ? `Trang sau — ${context}` : "Trang sau"}
       >
-        Next ›
+        Sau ›
       </button>
     </nav>
   );

@@ -9,6 +9,7 @@ import {
   type TrainerStatus,
   type UpdateTrainerInput,
 } from "./trainers.api";
+import { localPhone } from "../../utils/phone";
 
 interface Props {
   initial?: Trainer;
@@ -43,6 +44,8 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
   const [error, setError] = useState<ApiError | null>(null);
   const [unknown, setUnknown] = useState(false);
   const [showBlockers, setShowBlockers] = useState(false);
+  // Tài khoản đã có hồ sơ PT: vẫn hiện trong danh sách nhưng không chọn được, kèm lý do.
+  const [usedAccounts, setUsedAccounts] = useState<string[]>([]);
   const command = useRef<PendingCommand | null>(null);
   const busy = useRef(false);
   useEffect(() => {
@@ -73,6 +76,30 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
       });
     return () => controller.abort();
   }, [trainer, search, accountPage, accountRevision]);
+
+  useEffect(() => {
+    if (trainer) return;
+    const controller = new AbortController();
+    async function loadUsedAccounts() {
+      const used: string[] = [];
+      let page = 1;
+      let totalPages = 1;
+      while (page <= totalPages) {
+        const result = await trainersApi.list(
+          { page, limit: 100 },
+          controller.signal,
+        );
+        used.push(...result.items.map((item) => item.accountId));
+        totalPages = result.totalPages;
+        page++;
+      }
+      if (!controller.signal.aborted) setUsedAccounts(used);
+    }
+    loadUsedAccounts().catch(() => {
+      /* Không tải được thì vẫn chọn được; backend báo nếu tài khoản đã có hồ sơ. */
+    });
+    return () => controller.abort();
+  }, [trainer]);
 
   async function send(savedCommand: PendingCommand) {
     if (busy.current) return;
@@ -181,7 +208,7 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
           <dl className="gm-facts">
             <div>
               <dt>Điện thoại</dt>
-              <dd>{trainer.phone}</dd>
+              <dd>{localPhone(trainer.phone)}</dd>
             </div>
             <div>
               <dt>Email</dt>
@@ -190,12 +217,12 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
             <div>
               <dt>Tài khoản</dt>
               <dd>
-                {trainer.accountStatus} · {trainer.roleCode}
+                {trainer.accountStatus === "ACTIVE"
+                  ? "Hoạt động"
+                  : trainer.accountStatus === "LOCKED"
+                    ? "Đã khóa"
+                    : "Không tìm thấy tài khoản"}
               </dd>
-            </div>
-            <div>
-              <dt>Phiên bản</dt>
-              <dd>v{trainer.version}</dd>
             </div>
           </dl>
         </div>
@@ -268,12 +295,28 @@ export function TrainerForm({ initial, onClose, onSaved }: Props) {
                       >
                         <option value="">Chọn tài khoản</option>
                         {accounts?.items.map((account) => (
-                          <option key={account.id} value={account.id}>
-                            {account.fullName} — {account.phone}
+                          <option
+                            key={account.id}
+                            value={account.id}
+                            disabled={usedAccounts.includes(account.id)}
+                          >
+                            {account.fullName} — {localPhone(account.phone)}
+                            {usedAccounts.includes(account.id)
+                              ? " (đã có hồ sơ)"
+                              : ""}
                           </option>
                         ))}
                       </select>
                     </div>
+                    {/* Trạng thái rỗng phải nói rõ, không để ô chọn trống không giải thích. */}
+                    {accounts?.items.length === 0 && (
+                      <p
+                        className="gm-form-wide gm-form-note"
+                        style={{ margin: 0 }}
+                      >
+                        Không có tài khoản PT đang hoạt động phù hợp.
+                      </p>
+                    )}
                     {(accounts?.totalPages ?? 0) > 1 && (
                       <div className="gm-form-wide gm-form-inline-pager">
                         <span>

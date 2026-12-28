@@ -101,6 +101,14 @@ export const usersApi = {
       if (value !== undefined && value !== "") params.set(key, String(value));
     return apiClient.request<UsersPage>(`/users?${params}`, { signal });
   },
+  // Đếm Admin đang hoạt động. Dùng requestOnce để 401 không tự làm mới phiên khi hộp khóa/phân quyền đang mở (US-07, US-08).
+  async countActiveAdmins(signal?: AbortSignal) {
+    const page = await apiClient.requestOnce<UsersPage>(
+      "/users?page=1&limit=1&roleCode=ADMIN&status=ACTIVE",
+      { signal },
+    );
+    return page.total;
+  },
   roles(signal?: AbortSignal) {
     return apiClient.request<{ items: UserRole[] }>("/users/roles", { signal });
   },

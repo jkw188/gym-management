@@ -8,6 +8,7 @@ import {
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { membersApi, type Member, type MemberDetail } from "./members.api";
+import { formatDay } from "../../utils/day";
 import { MemberEntitlements, MemberReadTime } from "./MemberEntitlements";
 import { OperationsRecordLink } from "../auth/OperationsRecordLink";
 import { MemberHistory } from "./MemberHistory";
@@ -15,6 +16,7 @@ import { ServiceSalePanel } from "../sales/ServiceSalePanel";
 import { Icon } from "../../components/Icon";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
 import { MemberAccountLink } from "./MemberAccountLink";
+import { isValidPhone, localPhone } from "../../utils/phone";
 
 const fields = ["fullName", "phone", "birthDate", "address"] as const;
 type Field = (typeof fields)[number];
@@ -22,7 +24,7 @@ type Draft = Record<Field, string>;
 type FieldErrors = Partial<Record<Field, string>>;
 const draftOf = (member: Member): Draft => ({
   fullName: member.fullName,
-  phone: member.phone,
+  phone: localPhone(member.phone),
   birthDate: member.birthDate ?? "",
   address: member.address ?? "",
 });
@@ -43,23 +45,7 @@ function validate(draft: Draft): FieldErrors {
   const length = Array.from(draft.fullName.trim().replace(/\s+/g, " ")).length;
   if (length < 2 || length > 120)
     errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
-  let depth = 0;
-  let balanced = true;
-  for (const char of draft.phone) {
-    if (char === "(" && ++depth > 1) balanced = false;
-    if (char === ")" && --depth < 0) balanced = false;
-  }
-  let phone = draft.phone.replace(/[\s.()\-]/g, "");
-  if (/^0\d{9,10}$/.test(phone)) phone = `+84${phone.slice(1)}`;
-  else if (/^84\d{9,10}$/.test(phone)) phone = `+${phone}`;
-  if (
-    draft.phone.length > 32 ||
-    !/^[+\d\s.()\-]+$/.test(draft.phone) ||
-    !/^\+[1-9]\d{7,14}$/.test(phone) ||
-    !balanced ||
-    depth !== 0 ||
-    /\(\s*\)/.test(draft.phone)
-  )
+  if (draft.phone.length > 32 || !isValidPhone(draft.phone))
     errors.phone = "Số điện thoại không hợp lệ.";
   if (draft.birthDate) {
     const date = new Date(`${draft.birthDate}T00:00:00.000Z`);
@@ -257,7 +243,9 @@ function MemberProfileEditor({ id }: { id: string }) {
       const result = await membersApi.update(id, {
         version: member.version,
         fullName: draft.fullName,
-        phone: draft.phone,
+        // Không sửa số thì gửi lại đúng số server đang lưu.
+        phone:
+          draft.phone === localPhone(member.phone) ? member.phone : draft.phone,
         birthDate: draft.birthDate || null,
         address: draft.address.trim() || null,
       });
@@ -363,7 +351,8 @@ function MemberProfileEditor({ id }: { id: string }) {
                 <div>
                   <h2>{member.fullName}</h2>
                   <p>
-                    <span>{member.memberCode}</span> · {member.phone}
+                    <span>{member.memberCode}</span> ·{" "}
+                    {localPhone(member.phone)}
                   </p>
                 </div>
                 <span
@@ -424,11 +413,11 @@ function MemberProfileEditor({ id }: { id: string }) {
             <dl className="gm-facts">
               <div>
                 <dt>Số điện thoại</dt>
-                <dd>{member.phone}</dd>
+                <dd>{localPhone(member.phone)}</dd>
               </div>
               <div>
                 <dt>Ngày sinh</dt>
-                <dd>{member.birthDate ?? "Chưa cập nhật"}</dd>
+                <dd>{formatDay(member.birthDate) || "Chưa cập nhật"}</dd>
               </div>
               <div>
                 <dt>Địa chỉ</dt>
@@ -436,7 +425,7 @@ function MemberProfileEditor({ id }: { id: string }) {
               </div>
               <div>
                 <dt>Tài khoản</dt>
-                <dd>{member.accountId ?? "Chưa liên kết"}</dd>
+                <dd>{member.accountId ? "Đã liên kết" : "Chưa liên kết"}</dd>
               </div>
             </dl>
             {editing && (

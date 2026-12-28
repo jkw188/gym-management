@@ -9,6 +9,8 @@ import {
   type RetailPage,
   type RetailStatus,
 } from "./retail.api";
+import { formatVnd } from "../../utils/money";
+import { priceInputProps } from "../../utils/price-input";
 import { RetailImage } from "./RetailImage";
 
 const issueOf = (failure: unknown) =>
@@ -212,16 +214,9 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
       <h3>
         {row ? "Sửa" : "Tạo"} {product ? "sản phẩm" : "danh mục"}
       </h3>
-      {row && (
+      {row && product && (
         <p className="gm-form-note">
-          Phiên bản hiện tại: <strong>v{row.version}</strong>
-          {product ? (
-            <>
-              {" "}
-              · Hiệu lực bán dự kiến:{" "}
-              <strong>{effective ? "Đang bán" : "Ẩn"}</strong>
-            </>
-          ) : null}
+          Hiệu lực bán dự kiến: <strong>{effective ? "Đang bán" : "Ẩn"}</strong>
         </p>
       )}
       <form onSubmit={(event) => void prepare(event)}>
@@ -287,12 +282,16 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
                           (category) => category.id === existing.categoryId,
                         ) && (
                           <option value={existing.categoryId}>
-                            {existing.categoryName} ({existing.categoryStatus})
+                            {existing.categoryName}
+                            {existing.categoryStatus === "ACTIVE"
+                              ? ""
+                              : " (Ngừng bán)"}
                           </option>
                         )}
                       {categories?.items.map((category) => (
                         <option key={category.id} value={category.id}>
-                          {category.name} ({category.status})
+                          {category.name}
+                          {category.status === "ACTIVE" ? "" : " (Ngừng bán)"}
                         </option>
                       ))}
                     </select>
@@ -305,6 +304,7 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
                       required
                       inputMode="numeric"
                       pattern="[0-9]{1,12}"
+                      {...priceInputProps}
                       maxLength={12}
                       value={price}
                       onChange={(event) => setPrice(event.target.value)}
@@ -435,7 +435,7 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
                   </div>
                   <div>
                     <dt>Giá bán</dt>
-                    <dd>{price} VND</dd>
+                    <dd>{formatVnd(price)}</dd>
                   </div>
                 </>
               )}
@@ -453,7 +453,7 @@ export function RetailForm({ kind, initial, onSaved, onClose }: Props) {
             )}
             {!product && row && status !== row.status && (
               <p style={{ margin: "10px 0 0", fontSize: 12 }}>
-                {affected} sản phẩm có trạng thái ACTIVE sẽ{" "}
+                {affected} sản phẩm đang bán sẽ{" "}
                 {status === "ACTIVE" ? "xuất hiện lại" : "bị ẩn"}.
               </p>
             )}

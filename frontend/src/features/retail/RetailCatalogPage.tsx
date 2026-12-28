@@ -239,7 +239,8 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                     )}
                   {categories?.items.map((category) => (
                     <option key={category.id} value={category.id}>
-                      {category.name} ({category.status})
+                      {category.name}
+                      {category.status === "ACTIVE" ? "" : " (Ngừng bán)"}
                     </option>
                   ))}
                 </select>
@@ -289,8 +290,8 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                   <PuzzlerColGroup
                     widths={
                       product
-                        ? ["18%", "9%", "20%", "12%", "16%", "11%", "6%", "8%"]
-                        : ["50%", "22%", "14%", "14%"]
+                        ? ["20%", "9%", "22%", "12%", "17%", "12%", "8%"]
+                        : ["58%", "26%", "16%"]
                     }
                   />
                   <thead>
@@ -305,7 +306,6 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                         </>
                       )}
                       <th>Trạng thái</th>
-                      <th>Phiên bản</th>
                       <th>Thao tác</th>
                     </tr>
                   </thead>
@@ -328,7 +328,10 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                               <td>
                                 {row.sku}
                                 <br />
-                                {row.categoryName} ({row.categoryStatus})
+                                {row.categoryName}
+                                {row.categoryStatus === "ACTIVE"
+                                  ? ""
+                                  : " (Ngừng bán)"}
                               </td>
                               <td>
                                 {new Intl.NumberFormat("vi-VN").format(
@@ -366,7 +369,6 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                                 : "Ngừng bán"}
                             </StatusChip>
                           </td>
-                          <td>{row.version}</td>
                           <td>
                             <button
                               type="button"
@@ -381,7 +383,7 @@ export function RetailCatalogPage({ kind }: { kind: CatalogKind }) {
                         </tr>
                       ))}
                     <PuzzlerBlanks
-                      columns={product ? 8 : 4}
+                      columns={product ? 7 : 3}
                       count={
                         (limit ?? 5) -
                         (data?.items.filter((row) =>

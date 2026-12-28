@@ -10,6 +10,7 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { inboxApi, type InboxItem } from "./inbox.api";
 import { useAccountId, useReloadSignals } from "./inbox-signals";
+import { formatNotificationBody } from "./notification-text";
 import { formatNotificationTime } from "./notification-time";
 
 // Số thông báo hiện trong dropdown; muốn xem hết thì bấm "Xem tất cả thông báo".
@@ -181,7 +182,7 @@ export function NotificationBell({ iconSrc }: { iconSrc?: string } = {}) {
                     onClick={() => openItem(item.id)}
                   >
                     <span className="notification-text">
-                      {item.bodyPreview}
+                      {formatNotificationBody(item.bodyPreview)}
                     </span>
                     <time dateTime={item.createdAt}>
                       {formatNotificationTime(item.createdAt)}

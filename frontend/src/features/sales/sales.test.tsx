@@ -68,13 +68,13 @@ async function open() {
   const user = userEvent.setup();
   render(<ServiceSalePanel memberId={memberId} />, { wrapper: MemoryRouter });
   await user.click(screen.getByRole("button", { name: "Đăng ký gói" }));
-  await screen.findByRole("option", { name: "Gym 30 (GYM)" });
-  await user.selectOptions(screen.getByLabelText("Gói đang bán"), plan.id);
-  fireEvent.change(screen.getByLabelText("Ngày bắt đầu yêu cầu (Việt Nam)"), {
+  await screen.findByRole("option", { name: /^Gym 30 \(GYM\)/ });
+  await user.selectOptions(screen.getByLabelText("Gói đang bán *"), plan.id);
+  fireEvent.change(screen.getByLabelText("Ngày bắt đầu (VN) *"), {
     target: { value: "2026-11-11" },
   });
-  await user.click(screen.getByRole("button", { name: "Xem trước đăng ký" }));
-  await screen.findByRole("button", { name: "Xác nhận tạo đăng ký" });
+  await user.click(screen.getByRole("button", { name: "Xem báo giá" }));
+  await screen.findByRole("button", { name: "Lập giao dịch chờ" });
   return user;
 }
 
@@ -88,9 +88,7 @@ describe("US14 TC16: confirmation, pending/free states and safe retries", () => 
       planVersion: 2,
       startDate: "2026-11-11",
     });
-    await user.click(
-      screen.getByRole("button", { name: "Xác nhận tạo đăng ký" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Lập giao dịch chờ" }));
     expect(
       await screen.findByText("Chờ thu tiền — chưa cấp gói."),
     ).toBeTruthy();
@@ -113,7 +111,7 @@ describe("US14 TC16: confirmation, pending/free states and safe retries", () => 
         }),
     );
     await open();
-    const button = screen.getByRole("button", { name: "Xác nhận tạo đăng ký" });
+    const button = screen.getByRole("button", { name: "Lập giao dịch chờ" });
     fireEvent.click(button);
     fireEvent.click(button);
     expect(create).toHaveBeenCalledTimes(1);
@@ -127,13 +125,11 @@ describe("US14 TC16: confirmation, pending/free states and safe retries", () => 
       .mockRejectedValueOnce(new ApiError("Mất kết nối"))
       .mockResolvedValue(result);
     const user = await open();
-    await user.click(
-      screen.getByRole("button", { name: "Xác nhận tạo đăng ký" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Lập giao dịch chờ" }));
     await screen.findByRole("button", {
       name: "Kiểm tra / gửi lại cùng yêu cầu",
     });
-    expect(screen.getByLabelText("Gói đang bán").matches(":disabled")).toBe(
+    expect(screen.getByLabelText("Gói đang bán *").matches(":disabled")).toBe(
       true,
     );
     cleanup();
@@ -172,17 +168,11 @@ describe("US14 TC16: confirmation, pending/free states and safe retries", () => 
       notificationState: "NO_LINKED_ACCOUNT",
     });
     const user = await open();
-    expect(screen.getByText(/Miễn phí theo giá 0/)).toBeTruthy();
-    await user.click(
-      screen.getByRole("button", { name: "Xác nhận tạo đăng ký" }),
-    );
-    expect(
-      await screen.findByText(/Kỳ thực tế: 2026-11-12 → 2026-12-11/),
-    ).toBeTruthy();
-    expect(screen.getByText("Chứng từ: INV-test")).toBeTruthy();
-    expect(
-      screen.getByText("Thông báo đã lưu; hội viên chưa có tài khoản nhận."),
-    ).toBeTruthy();
+    expect(screen.getByText(/Miễn phí 0 đồng/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Lập giao dịch chờ" }));
+    expect(await screen.findByText("12/11/2026 → 11/12/2026")).toBeTruthy();
+    expect(screen.getByText(/Chứng từ: INV-test/)).toBeTruthy();
+    // Giao diện 18/12 không còn in trạng thái thông báo; NO_LINKED_ACCOUNT do backend kiểm (US-14-TC07).
     expect(
       screen.queryByRole("button", { name: "Hủy đăng ký chờ" }),
     ).toBeNull();
@@ -201,19 +191,19 @@ describe("US14 TC16: confirmation, pending/free states and safe retries", () => 
       ),
     );
     const user = await open();
-    fireEvent.change(screen.getByLabelText("Ngày bắt đầu yêu cầu (Việt Nam)"), {
+    fireEvent.change(screen.getByLabelText("Ngày bắt đầu (VN) *"), {
       target: { value: "2026-11-12" },
     });
     expect(
-      screen.queryByRole("button", { name: "Xác nhận tạo đăng ký" }),
+      screen.queryByRole("button", { name: "Lập giao dịch chờ" }),
     ).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Xem trước đăng ký" }));
+    await user.click(screen.getByRole("button", { name: "Xem báo giá" }));
     await user.click(
-      await screen.findByRole("button", { name: "Xác nhận tạo đăng ký" }),
+      await screen.findByRole("button", { name: "Lập giao dịch chờ" }),
     );
     expect(await screen.findByText(/Điều khoản đã đổi/)).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: "Xác nhận tạo đăng ký" }),
+      screen.queryByRole("button", { name: "Lập giao dịch chờ" }),
     ).toBeNull();
   });
 
@@ -242,7 +232,7 @@ describe("US14 TC16: confirmation, pending/free states and safe retries", () => 
         status: "CANCELLED",
       });
     const user = await open();
-    await user.click(screen.getByRole("button", { name: "Mở đăng ký chờ" }));
+    await user.click(screen.getByRole("button", { name: "Mở" }));
     await user.click(
       await screen.findByRole("button", { name: "Hủy đăng ký chờ" }),
     );

@@ -10,6 +10,7 @@ import {
   type PlanPolicy,
 } from "./plans.api";
 import { formatVnd } from "../../utils/money";
+import { usePlanNames } from "./plan-names";
 import { Icon } from "../../components/Icon";
 
 // Search/page rather than truncating the selectable catalog to its first 100 entries.
@@ -73,7 +74,7 @@ export function PlanPicker({
           {result?.items.map((plan) => (
             <option key={plan.id} value={plan.id}>
               {plan.code} — {plan.kind} — {formatVnd(plan.price)} —{" "}
-              {plan.status}
+              {plan.status === "ACTIVE" ? "Đang bán" : "Ngừng bán"}
             </option>
           ))}
         </select>
@@ -121,6 +122,7 @@ export function PolicyForm({
   onSaved: () => void;
 }) {
   const [policy, setPolicy] = useState(initial);
+  const planName = usePlanNames(Boolean(policy));
   const [from, setFrom] = useState(initial?.fromPlanId ?? "");
   const [to, setTo] = useState(initial?.toPlanId ?? "");
   const [status, setStatus] = useState<CatalogStatus>(
@@ -204,8 +206,9 @@ export function PolicyForm({
     <section aria-label="Chính sách chuyển đổi">
       <h3>{policy ? "Sửa chính sách" : "Tạo chính sách"}</h3>
       <p className="gm-form-note">
-        Công thức cố định: PRORATED_REMAINING_DAYS_V1. Bật khi hai gói đang bán,
-        cùng loại, giá đích cao hơn; quota PT đích không thấp hơn.
+        Cách tính cố định: trừ tiền theo số ngày còn lại của gói cũ. Bật khi hai
+        gói đang bán, cùng loại, giá đích cao hơn; số buổi PT của gói đích không
+        thấp hơn.
       </p>
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={pending || uncertain}>
@@ -216,11 +219,11 @@ export function PolicyForm({
                   <dl className="gm-facts">
                     <div>
                       <dt>Gói nguồn</dt>
-                      <dd>{from}</dd>
+                      <dd>{planName(from)}</dd>
                     </div>
                     <div>
                       <dt>Gói đích</dt>
-                      <dd>{to}</dd>
+                      <dd>{planName(to)}</dd>
                     </div>
                   </dl>
                 </div>

@@ -1580,6 +1580,7 @@ button:not(
     :where(
       .chatbot-widget button,
       .jk-shop-pagination button,
+      .jk-account-toggle,
       .jk-class-carousel button,
       .puzzler-pagination button,
       .jk-pill-tabs button,
@@ -1608,6 +1609,7 @@ button:not(
     :where(
       .chatbot-widget button,
       .jk-shop-pagination button,
+      .jk-account-toggle,
       .jk-class-carousel button,
       .puzzler-pagination button,
       .jk-pill-tabs button,

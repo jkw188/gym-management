@@ -26,7 +26,9 @@ import {
   withListLimit,
 } from "../../components/useViewportList";
 import { refundsApi, type RefundDetail, type RefundQuery } from "./refunds.api";
-import { orderDate, orderMoney } from "../orders/orders.api";
+import { orderDate, orderIdFromCode, orderMoney } from "../orders/orders.api";
+import { formatDay } from "../../utils/day";
+import { refundSourceLabel, shortId } from "../../utils/labels";
 import { refundLabel } from "../orders/OrderCancellation";
 
 const initial: RefundQuery = {
@@ -121,10 +123,39 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
       setOpening(false);
     }
   }
-  function apply(event: FormEvent) {
-    event.preventDefault();
-    setQuery({ ...filter, page: 1 });
+  async function refreshRefund(id: string) {
+    setRevision((value) => value + 1);
+    const detail = await refundsApi.detail(id);
+    setRow((current) => (current?.id === id ? detail : current));
   }
+  // Ô tìm nhận 2 loại mã. Mã hoàn "RF:<id>" thì mở thẳng chi tiết (API danh sách chỉ lọc được theo đơn);
+  // mã đơn "ORD-<id>" hoặc ID đơn thì lọc danh sách. Mã sai dạng thì báo tại chỗ, giữ nguyên bảng đang xem.
+  function apply(event: FormEvent, fromDialog: boolean) {
+    event.preventDefault();
+    const code = filter.orderId.trim();
+    const isRefundCode = /^RF:/i.test(code);
+    const recordId = isRefundCode ? code.slice(3) : orderIdFromCode(code);
+    setDetailError("");
+    const validId = /^[0-9a-f]{24}$/i.test(recordId);
+    // Bấm Áp dụng trong hộp Bộ lọc: ô tìm không phải mã đơn thì chỉ đổi trạng thái và ngày.
+    if (fromDialog && recordId && (isRefundCode || !validId)) {
+      setQuery({ ...filter, orderId: query.orderId, page: 1 });
+      return;
+    }
+    if (recordId && !validId) {
+      setDetailError("Mã chưa đúng. Dán đủ mã hoàn RF:… hoặc mã đơn ORD-….");
+      return;
+    }
+    if (isRefundCode) {
+      void open(recordId);
+      return;
+    }
+    setQuery({ ...filter, orderId: recordId, page: 1 });
+  }
+  const viewingDays =
+    query.fromDate || query.toDate
+      ? `${query.fromDate ? `từ ${formatDay(query.fromDate)}` : ""} ${query.toDate ? `đến ${formatDay(query.toDate)}` : ""}`.trim()
+      : "30 ngày gần nhất";
   return (
     <section>
       <h2>Nghĩa vụ hoàn tiền</h2>
@@ -173,7 +204,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
                 </div>
                 <div>
                   <dt>Nguồn</dt>
-                  <dd>{row.source}</dd>
+                  <dd>{refundSourceLabel(row.source)}</dd>
                 </div>
                 <div>
                   <dt>Đơn hàng</dt>
@@ -247,10 +278,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
               <RefundPayout
                 key={row.id}
                 refund={row}
-                onChanged={async () => {
-                  setRow(await refundsApi.detail(row.id));
-                  setRevision((value) => value + 1);
-                }}
+                onChanged={() => refreshRefund(row.id)}
               />
             </div>
           </div>
@@ -320,7 +348,7 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
               search={
                 <SearchField
                   label="ID đơn"
-                  placeholder="Mã hoàn hoặc ID đơn"
+                  placeholder="Mã hoàn RF:… hoặc mã đơn ORD-…"
                   value={filter.orderId}
                   onChange={(event) =>
                     setFilter({ ...filter, orderId: event.target.value })
@@ -369,6 +397,28 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
                 ngày.
               </p>
             </FilterBar>
+            <p className="gm-form-note jk-refund-viewing">
+              Đang xem:{" "}
+              {query.status ? refundLabel(query.status) : "Tất cả trạng thái"} ·{" "}
+              {viewingDays}
+              {query.status && (
+                <button
+                  type="button"
+                  className="gm-row-link"
+                  disabled={loading}
+                  onClick={() => {
+                    setFilter((current) => ({ ...current, status: "" }));
+                    setQuery((current) => ({
+                      ...current,
+                      status: "",
+                      page: 1,
+                    }));
+                  }}
+                >
+                  Xem mọi trạng thái
+                </button>
+              )}
+            </p>
             <div
               className="gm-viewport-list"
               ref={listRef}
@@ -400,9 +450,18 @@ function RefundsWorkspace({ refundId }: { refundId: string }) {
                         {data?.items.map((item) => (
                           <tr key={item.id}>
                             <td>
-                              {item.reference} · {item.source}
+                              {item.reference} ·{" "}
+                              {refundSourceLabel(item.source)}
                             </td>
-                            <td>{item.orderId}</td>
+                            <td
+                              title={
+                                item.orderId ? `ORD-${item.orderId}` : undefined
+                              }
+                            >
+                              {item.orderId
+                                ? `ORD-${shortId(item.orderId)}`
+                                : "—"}
+                            </td>
                             <td>{orderMoney(item.amount)}</td>
                             <td>
                               <StatusChip

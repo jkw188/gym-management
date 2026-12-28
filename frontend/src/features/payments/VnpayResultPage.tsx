@@ -155,6 +155,12 @@ export function VnpayResultPage() {
             Làm mới
           </button>
         )}
+        {/* Trả tiền gói thành công thì có lối sang thẳng trang gói tập. */}
+        {view?.sourceType === "SERVICE" && isSuccess(view) && (
+          <Link to="/member/memberships" className="jk-cart-continue">
+            Gói tập của tôi
+          </Link>
+        )}
         <Link to="/member/orders" className="jk-cart-continue">
           Đơn hàng của tôi
         </Link>

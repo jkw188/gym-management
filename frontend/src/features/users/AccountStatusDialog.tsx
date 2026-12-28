@@ -5,9 +5,11 @@ import {
   type ChangeStatusResult,
   type UserAccount,
 } from "./users.api";
+import { LAST_ADMIN_MESSAGE, useIsLastAdmin } from "./last-admin";
 import { Icon } from "../../components/Icon";
 import { StatusChip } from "../../components/StatusChip";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+import { localPhone } from "../../utils/phone";
 
 interface Props {
   id: string;
@@ -116,7 +118,9 @@ export function AccountStatusDialog({
     }
   }
 
+  const isLastAdmin = useIsLastAdmin(account);
   const locking = account?.status === "ACTIVE";
+  const lastAdminBlocked = locking && isLastAdmin;
   const title = !account
     ? "Khóa / Mở khóa tài khoản"
     : locking
@@ -145,7 +149,7 @@ export function AccountStatusDialog({
               </div>
               <div>
                 <dt>Số điện thoại</dt>
-                <dd>{account.phone}</dd>
+                <dd>{localPhone(account.phone)}</dd>
               </div>
               <div>
                 <dt>Trạng thái hiện tại</dt>
@@ -157,17 +161,22 @@ export function AccountStatusDialog({
                   </StatusChip>
                 </dd>
               </div>
-              <div>
-                <dt>Phiên bản</dt>
-                <dd>v{account.version}</dd>
-              </div>
             </dl>
           </div>
           <p className="gm-form-note">
             Thao tác chỉ thay đổi quyền truy cập. Hồ sơ, gói tập, lịch hẹn và
             đơn hàng vẫn được giữ nguyên.
           </p>
-          {ownAccount && locking && (
+          {lastAdminBlocked && (
+            <p
+              role="alert"
+              className="gm-form-alert"
+              style={{ marginBottom: 10 }}
+            >
+              {LAST_ADMIN_MESSAGE}
+            </p>
+          )}
+          {ownAccount && locking && !lastAdminBlocked && (
             <p
               role="alert"
               className="gm-form-alert"
@@ -178,7 +187,7 @@ export function AccountStatusDialog({
             </p>
           )}
           <form onSubmit={submit}>
-            <fieldset disabled={pending || loading}>
+            <fieldset disabled={pending || loading || lastAdminBlocked}>
               <div className="gm-form-grid">
                 <div className="gm-form-field gm-form-wide">
                   <label htmlFor="account-status-reason">
@@ -200,10 +209,10 @@ export function AccountStatusDialog({
                       disabled={blocked}
                       onChange={(event) => setConfirmed(event.target.checked)}
                     />
-                    Tôi xác nhận {locking ? "khóa" : "mở khóa"} tài khoản
+                    Tôi xác nhận {locking ? "khóa" : "mở khóa"} tài khoản{" "}
                     {ownAccount && locking
-                      ? " của mình và mất quyền truy cập"
-                      : ""}
+                      ? "của mình và mất quyền truy cập"
+                      : account.fullName}
                     .
                   </label>
                 </div>
@@ -230,7 +239,13 @@ export function AccountStatusDialog({
               <button
                 type="submit"
                 className={locking ? "danger" : "gm-primary"}
-                disabled={pending || loading || blocked || !confirmed}
+                disabled={
+                  pending ||
+                  loading ||
+                  blocked ||
+                  !confirmed ||
+                  lastAdminBlocked
+                }
               >
                 {pending
                   ? "Đang xử lý…"

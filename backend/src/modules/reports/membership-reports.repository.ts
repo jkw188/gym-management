@@ -44,6 +44,10 @@ export interface MembershipReportSources {
   transactions: ReportTransactionSource[];
 }
 
+// Lấy hết dữ liệu trong một đợt. Mặc định MongoDB chỉ trả 101 dòng ở đợt đầu; đợt sau (getMore) bị từ chối
+// vì TransactionRunner đặt timeoutMS cho transaction, làm báo cáo trả 503. Vượt 10.000 dòng thì cần đổi cách đọc.
+const REPORT_BATCH_SIZE = 10_000;
+
 @Injectable()
 export class MembershipReportsRepository {
   constructor(@InjectConnection() private readonly connection: Connection) {}
@@ -56,6 +60,7 @@ export class MembershipReportsRepository {
         {
           session,
           maxTimeMS: 5000,
+          batchSize: REPORT_BATCH_SIZE,
           projection: {
             _id: 1,
             member_code: 1,
@@ -74,7 +79,15 @@ export class MembershipReportsRepository {
     const read = <T extends Document>(name: string, projection: Document) =>
       this.connection
         .db!.collection<T>(name)
-        .find({}, { session, projection, maxTimeMS: 5000 })
+        .find(
+          {},
+          {
+            session,
+            projection,
+            maxTimeMS: 5000,
+            batchSize: REPORT_BATCH_SIZE,
+          },
+        )
         .toArray();
     const members = await this.members(session);
     const sales = await read<ReportSaleSource>("service_sales", {

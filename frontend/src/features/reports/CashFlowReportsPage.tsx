@@ -1,3 +1,4 @@
+import { formatDay } from "../../utils/day";
 import { FilterBar } from "../../components/FilterBar";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
 import { Icon } from "../../components/Icon";
@@ -79,6 +80,7 @@ const kindLabels: Record<string, string> = {
   GYM: "Gym",
   PT: "PT",
   RETAIL: "Bán lẻ",
+  UNKNOWN: "Chưa xác định",
   ALL: "Tất cả",
 };
 const methodLabel = (method: string) => methodLabels[method] ?? method;
@@ -155,7 +157,7 @@ function CashFlowChart({
                       key={key}
                       data-series={key}
                       style={{ height: height + "%" }}
-                      title={`${day.date} · ${label}: ${money(value)}`}
+                      title={`${formatDay(day.date)} · ${label}: ${money(value)}`}
                     >
                       <span className="sr-only">
                         {label} {money(value)}
@@ -309,7 +311,8 @@ function CashFlowContent() {
             <>
               Kỳ đang hiển thị:{" "}
               <strong>
-                {data.range.fromDate} – {data.range.toDate}
+                {formatDay(data.range.fromDate)} –{" "}
+                {formatDay(data.range.toDate)}
               </strong>{" "}
               (VN)
               {data.filter.kind !== "ALL" && (
@@ -506,7 +509,7 @@ function CashFlowContent() {
               <div className="gm-cash-bento">
                 <CashFlowChart
                   days={data.byDate}
-                  rangeLabel={`${data.range.fromDate} – ${data.range.toDate} (VN)`}
+                  rangeLabel={`${formatDay(data.range.fromDate)} – ${formatDay(data.range.toDate)} (VN)`}
                 />
                 <div className="gm-cash-side">
                   <section className="gm-panel gm-report-overview-card">
@@ -720,7 +723,7 @@ function CashFlowContent() {
                           {days.map((row) => (
                             <tr key={row.date}>
                               <th>
-                                {row.date}
+                                {formatDay(row.date)}
                                 {!row.isComplete && " (chưa kết thúc)"}
                               </th>
                               <MoneyCells metrics={row} />
@@ -810,7 +813,7 @@ function CashFlowContent() {
                 </div>
                 <div>
                   <dt>Loại dịch vụ</dt>
-                  <dd>{data.filter.kind}</dd>
+                  <dd>{kindLabel(data.filter.kind)}</dd>
                 </div>
                 <div>
                   <dt>Phương thức thu / chi</dt>
@@ -983,7 +986,7 @@ function CashFlowContent() {
                 <div>
                   <dt>Loại / Trạng thái</dt>
                   <dd>
-                    {detail.event.kind} · {detail.event.status}
+                    {kindLabel(detail.event.kind)} · {detail.event.status}
                   </dd>
                 </div>
                 <div>
@@ -1037,6 +1040,14 @@ function CashFlowContent() {
                   </div>
                 )}
               </dl>
+              {/* US-51: chi tiết nguồn là một lần đọc riêng, ghi rõ thời điểm quan sát, không coi là cùng snapshot với báo cáo. */}
+              <p
+                className="gm-form-note"
+                style={{ marginTop: 12, marginBottom: 0 }}
+              >
+                Chi tiết đọc bằng request riêng, có snapshot riêng, observedAt:{" "}
+                {timestamp(detail.observedAt)}.
+              </p>
               {detail.event.lateReceipt && (
                 <p
                   className="gm-form-note"

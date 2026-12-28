@@ -8,6 +8,7 @@ import { servicesApi, type PublicPlan } from "../services/services.api";
 import { shopApi, type PublicProduct } from "../shop/shop.api";
 import { canRetry } from "../shop/ShopParts";
 
+// Xếp gói ngắn trước, gói dài sau (1 → 3 → 12 tháng) cho dễ so sánh.
 const loadPlans = async () =>
   (
     await servicesApi.list({
@@ -18,7 +19,9 @@ const loadPlans = async () =>
       page: 1,
       limit: 3,
     })
-  ).items.slice(0, 3);
+  ).items
+    .slice(0, 3)
+    .sort((a, b) => a.durationDays - b.durationDays);
 const loadProducts = async () =>
   (
     await shopApi.listProducts({

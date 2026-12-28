@@ -257,10 +257,12 @@ describe("TC02/17–19/22: login and role routes", () => {
     async (role) => {
       mockAuth({ status: "authenticated", user: { ...user, roleCode: role } });
       routes("/login");
-      expect(await screen.findByRole("status")).toHaveProperty(
-        "textContent",
-        "Đăng nhập thành công.",
-      );
+      // Trang chủ hội viên còn có <output> (số trang) cũng mang role status, nên tìm đúng câu thông báo.
+      expect(
+        await screen.findByText("Đăng nhập thành công.", {
+          selector: '[role="status"]',
+        }),
+      ).toBeDefined();
       expect(screen.queryByRole("heading", { name: "Đăng nhập" })).toBeNull();
     },
   );
@@ -514,15 +516,18 @@ describe("shared navigation", () => {
     ["MEMBER", "goi tap cua toi", "Gói tập của tôi", "/member/memberships"],
     ["TRAINER", "ca lam viec", "Ca làm việc", "/trainer/shifts"],
   ] as const)(
-    "opens a permitted page from the %s search bar",
-    async (role, keyword, label, path) => {
+    "opens a permitted page from the %s workspace menu",
+    async (role, _keyword, label, path) => {
+      // Từ giao diện 18/12, Member/PT dùng thanh tab "Menu chức năng" (không còn ô "Tìm trang");
+      // trang chủ /member là trang công khai nên test bắt đầu ở trang hồ sơ của vai trò.
       mockAuth({ status: "authenticated", user: { ...user, roleCode: role } });
+      const start = `${rolePaths[role]}/profile`;
       render(
-        <MemoryRouter initialEntries={[rolePaths[role]]}>
+        <MemoryRouter initialEntries={[start]}>
           <AuthProvider>
             <AppLayout>
               <Routes>
-                <Route path={rolePaths[role]} element={<h1>Trang chính</h1>} />
+                <Route path={start} element={<h1>Trang chính</h1>} />
                 <Route path={path} element={<h1>{label}</h1>} />
               </Routes>
             </AppLayout>
@@ -536,11 +541,8 @@ describe("shared navigation", () => {
       expect(
         within(nav).queryByRole("link", { name: "Quản lý tài khoản" }),
       ).toBeNull();
-      const browser = userEvent.setup();
-      await browser.type(
-        screen.getByRole("searchbox", { name: "Tìm trang" }),
-        `${keyword}{Enter}`,
-      );
+      expect(link.getAttribute("aria-current")).toBeNull();
+      await userEvent.setup().click(link);
       expect(screen.getByRole("heading", { name: label })).toBeDefined();
       expect(link.getAttribute("aria-current")).toBe("page");
     },

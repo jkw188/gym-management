@@ -152,6 +152,14 @@ const summaryRegion = () =>
   screen.getByRole("region", { name: "Tổng hợp theo PT" });
 const listRegion = () => screen.getByRole("region", { name: "Nhận xét gốc" });
 const ready = () => screen.findByText("PT hiện tại");
+// Giao diện mới: nhãn và giá trị nằm ở cặp dt/dd; đọc giá trị ngay sau nhãn.
+const fact = (container: HTMLElement, label: string) =>
+  within(container).getByText(label, { selector: "dt" }).nextElementSibling
+    ?.textContent;
+const openInfo = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "Phân bố điểm" }));
+  return screen.getByRole("dialog", { name: "Kỳ gửi và phân bố điểm" });
+};
 const showReviews = () =>
   userEvent.click(screen.getByRole("button", { name: "Đánh giá" }));
 const showTrainers = () =>
@@ -168,8 +176,10 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
     const totals = screen.getByLabelText("Tổng toàn tập lọc");
     expect(within(totals).getByText("4")).toBeTruthy();
     expect(within(totals).getByText("2.00")).toBeTruthy();
-    await userEvent.click(screen.getByText("Kỳ gửi và phân bố điểm"));
-    expect(screen.getByText(/1 sao: 3.*5 sao: 1/)).toBeTruthy();
+    const info = await openInfo();
+    expect(fact(info, "1 sao")).toBe("3 lượt");
+    expect(fact(info, "5 sao")).toBe("1 lượt");
+    await userEvent.click(within(info).getByRole("button", { name: "Đóng" }));
     expect(screen.getByText(/Ngừng hoạt động/)).toBeTruthy();
     expect(screen.getByText("Chưa có đánh giá")).toBeTruthy();
     expect(screen.queryByText("Điểm trung bình: 0.00")).toBeNull();
@@ -182,7 +192,7 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
     render(<AdminTrainerReviewsPage />);
     await ready();
     await showReviews();
-    await screen.findByRole("button", { name: "Mở đánh giá gốc" });
+    await screen.findByRole("button", { name: /^Mở đánh giá gốc/ });
     await userEvent.click(
       within(listRegion()).getByRole("button", { name: "Trang sau" }),
     );
@@ -192,7 +202,7 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
     expect(
       calls.filter((path) => path.startsWith("/admin/trainer-reviews/summary")),
     ).toHaveLength(1);
-    await screen.findByRole("button", { name: "Mở đánh giá gốc" });
+    await screen.findByRole("button", { name: /^Mở đánh giá gốc/ });
     await showTrainers();
     await userEvent.click(
       within(summaryRegion()).getByRole("button", { name: "Trang sau" }),
@@ -225,28 +235,40 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
     fireEvent.change(screen.getByLabelText("Điểm"), { target: { value: "5" } });
     await applyFilters();
     await ready();
-    for (const path of calls.slice(-2)) {
-      const params = new URLSearchParams(path.split("?")[1]);
-      expect(Object.fromEntries(params)).toEqual({
-        trainerId,
-        fromDate: "2026-11-01",
-        toDate: "2026-11-17",
-        rating: "5",
-        page: "1",
-      });
-    }
-    expect(
-      screen.getByText(`Bộ lọc áp dụng: PT ${trainerId} · Điểm 5.`),
-    ).toBeTruthy();
+    // Giao diện mới: thẻ "Đánh giá" chỉ tải danh sách khi mở → kiểm summary trước, list sau khi mở thẻ.
+    const expected = {
+      trainerId,
+      fromDate: "2026-11-01",
+      toDate: "2026-11-17",
+      rating: "5",
+      page: "1",
+    };
+    const lastQuery = (route: string) =>
+      Object.fromEntries(
+        new URLSearchParams(
+          calls
+            .filter((path) => path.startsWith(`${route}?`))
+            .at(-1)
+            ?.split("?")[1],
+        ),
+      );
+    expect(lastQuery("/admin/trainer-reviews/summary")).toEqual(expected);
+    const info = await openInfo();
+    expect(fact(info, "Bộ lọc PT / Điểm")).toBe(`${trainerId} · 5 sao`);
+    await userEvent.click(within(info).getByRole("button", { name: "Đóng" }));
     await showReviews();
+    await screen.findByRole("button", { name: /^Mở đánh giá gốc/ });
+    expect(lastQuery("/admin/trainer-reviews")).toEqual(expected);
     expect(within(listRegion()).getByText(/10:00 10\/11\/2026/)).toBeTruthy();
     await userEvent.click(
-      screen.getByRole("button", { name: "Mở đánh giá gốc" }),
+      screen.getByRole("button", { name: /^Mở đánh giá gốc/ }),
     );
     expect(
       await within(
-        screen.getByRole("dialog", { name: "Chi tiết đánh giá" }),
-      ).findByText(/Buổi tập: 09:00 01\/09\/2026/),
+        screen.getByRole("dialog", {
+          name: /^(Chi tiết đánh giá|Đánh giá · )/,
+        }),
+      ).findByText(/^09:00 01\/09\/2026/, { selector: "dd" }),
     ).toBeTruthy();
   });
 
@@ -255,15 +277,16 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
     await ready();
     await showReviews();
     await userEvent.click(
-      screen.getByRole("button", { name: "Mở đánh giá gốc" }),
+      screen.getByRole("button", { name: /^Mở đánh giá gốc/ }),
     );
     const detail = await screen.findByRole("dialog", {
-      name: "Chi tiết đánh giá",
+      name: /^(Chi tiết đánh giá|Đánh giá · )/,
     });
-    await within(detail).findByText(`Mã đánh giá: ${reviewId}`);
+    await within(detail).findByText(reviewId, { selector: "dd" });
+    expect(fact(detail, "Mã đánh giá")).toBe(reviewId);
     expect(calls).toContain(`/admin/trainer-reviews/${reviewId}`);
-    expect(within(detail).getByText(`Mã buổi: ${bookingId}`)).toBeTruthy();
-    expect(within(detail).getByText(/PT lúc gửi: PT lúc gửi/)).toBeTruthy();
+    expect(fact(detail, "Mã buổi")).toBe(bookingId);
+    expect(fact(detail, "PT lúc gửi")).toBe("PT lúc gửi");
     expect(within(detail).getByText(review.comment)).toBeTruthy();
     expect(view.container.querySelector("img,script")).toBeNull();
     expect(
@@ -275,10 +298,10 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
     rejectDetail = true;
     await userEvent.click(within(detail).getByRole("button", { name: "Đóng" }));
     await userEvent.click(
-      screen.getByRole("button", { name: "Mở đánh giá gốc" }),
+      screen.getByRole("button", { name: /^Mở đánh giá gốc/ }),
     );
     const failedDetail = screen.getByRole("dialog", {
-      name: "Chi tiết đánh giá",
+      name: /^(Chi tiết đánh giá|Đánh giá · )/,
     });
     await within(failedDetail).findByRole("alert");
     expect(within(failedDetail).queryByText(review.comment)).toBeNull();
@@ -352,9 +375,9 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
     await ready();
     await showReviews();
     await userEvent.click(
-      screen.getByRole("button", { name: "Mở đánh giá gốc" }),
+      screen.getByRole("button", { name: /^Mở đánh giá gốc/ }),
     );
-    await screen.findByText(`Mã đánh giá: ${reviewId}`);
+    await screen.findByText(reviewId, { selector: "dd" });
     let release!: () => void;
     hold = new Promise<void>((resolve) => {
       release = resolve;
@@ -370,7 +393,7 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
       };
       subscribers.forEach((listener) => listener());
     });
-    expect(screen.queryByText(`Mã đánh giá: ${reviewId}`)).toBeNull();
+    expect(screen.queryByText(reviewId, { selector: "dd" })).toBeNull();
     expect(screen.queryByText("PT hiện tại")).toBeNull();
     act(() => {
       snapshot = { status: "anonymous", user: null };
@@ -385,9 +408,9 @@ describe("US-33: Admin summary và nhận xét gốc", () => {
     render(<AdminTrainerReviewsPage />);
     await ready();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Xem nhận xét của PT" })[0],
+      screen.getAllByRole("button", { name: /^Xem nhận xét của PT/ })[0],
     );
-    await screen.findByRole("button", { name: "Mở đánh giá gốc" });
+    await screen.findByRole("button", { name: /^Mở đánh giá gốc/ });
     for (const path of calls.slice(-2))
       expect(new URLSearchParams(path.split("?")[1]).get("trainerId")).toBe(
         trainerId,

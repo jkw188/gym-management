@@ -10,7 +10,7 @@ import { FilterBar } from "../../components/FilterBar";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
 import { SearchField } from "../../components/SearchField";
 import { StatusChip } from "../../components/StatusChip";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, apiClient } from "../../api/client";
 import { useAuth } from "../auth/AuthProvider";
 import { roleNames } from "../auth/auth.routes";
@@ -26,6 +26,7 @@ import {
   type UsersQuery,
 } from "./users.api";
 import { Icon } from "../../components/Icon";
+import { localPhone } from "../../utils/phone";
 
 type Editor =
   | { mode: "create" }
@@ -34,7 +35,14 @@ type Editor =
 export function UsersPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [query, setQuery] = useState<UsersQuery>({ page: 1, limit: 20 });
+  // Mở trang bằng link có ?q=… thì tìm sẵn theo chữ đó. Khi gõ tìm thì KHÔNG ghi lên URL vì có thể là số điện thoại, email.
+  const [searchParams] = useSearchParams();
+  const linkSearch = (searchParams.get("q") ?? "").trim().slice(0, 120);
+  const [query, setQuery] = useState<UsersQuery>({
+    page: 1,
+    limit: 20,
+    ...(linkSearch && { q: linkSearch }),
+  });
   const { listRef, limit, ready } = useViewportList(
     () =>
       setQuery((current) =>
@@ -42,7 +50,7 @@ export function UsersPage() {
       ),
     { rowHeight: 42, headerHeight: 39 },
   );
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(linkSearch);
   const [roleCode, setRoleCode] = useState("");
   const [status, setStatus] = useState("");
   const [draftLimit, setDraftLimit] = useState(query.limit);
@@ -132,7 +140,8 @@ export function UsersPage() {
   ) {
     if (!created && account.id === user?.id) {
       if (identityChanged) {
-        apiClient.requireLogin();
+        // Kèm lý do để trang đăng nhập vẫn hiện thông báo khi ProtectedRoute chuyển trang trước.
+        apiClient.requireLogin("identity-changed");
         navigate("/login?reason=identity-changed", { replace: true });
         return;
       }
@@ -145,7 +154,9 @@ export function UsersPage() {
       });
     }
     setEditor(null);
-    setNotice(`${created ? "Đã tạo" : "Đã lưu"} tài khoản ${account.id}.`);
+    setNotice(
+      `${created ? "Đã tạo" : "Đã lưu"} tài khoản ${account.fullName}.`,
+    );
     setRevision((value) => value + 1);
   }
 
@@ -184,7 +195,7 @@ export function UsersPage() {
             setRoleTarget(undefined);
             setNotice(
               result.changed
-                ? `Đã phân quyền ${result.user.roleName} cho tài khoản ${result.user.id}. Các phiên cũ đã mất hiệu lực.`
+                ? `Đã phân quyền ${result.user.roleName} cho tài khoản ${result.user.fullName}. Các phiên cũ đã mất hiệu lực.`
                 : "Vai trò đã đúng, không có thay đổi.",
             );
             setData((current) =>
@@ -220,7 +231,7 @@ export function UsersPage() {
             setStatusTarget(undefined);
             setNotice(
               result.changed
-                ? `Đã ${result.user.status === "LOCKED" ? "khóa" : "mở khóa"} tài khoản ${result.user.id}.`
+                ? `Đã ${result.user.status === "LOCKED" ? "khóa" : "mở khóa"} tài khoản ${result.user.fullName}.`
                 : "Trạng thái tài khoản đã đúng, không có thay đổi.",
             );
             setData((current) =>
@@ -458,7 +469,7 @@ export function UsersPage() {
                     {data?.items.map((account) => (
                       <tr key={account.id}>
                         <td>{account.fullName}</td>
-                        <td>{account.phone}</td>
+                        <td>{localPhone(account.phone)}</td>
                         <td>{account.email || "—"}</td>
                         <td>{account.roleName}</td>
                         <td>
@@ -489,10 +500,11 @@ export function UsersPage() {
                               disabled={
                                 !!editor || !!statusTarget || !!roleTarget
                               }
-                              aria-label={`Khóa / Mở khóa ${account.fullName}`}
+                              aria-label={`${account.status === "ACTIVE" ? "Khóa" : "Mở khóa"} ${account.fullName}`}
                               onClick={() => setStatusTarget(account.id)}
                             >
-                              Khóa / Mở khóa <Icon name="next" />
+                              {account.status === "ACTIVE" ? "Khóa" : "Mở khóa"}{" "}
+                              <Icon name="next" />
                             </button>
                             <button
                               type="button"

@@ -21,7 +21,10 @@ import { OperationRequestSchema } from "../operations/schemas/operation-request.
 import { Order } from "../orders/order.schema";
 import { Payment } from "../payments/schemas/payment.schema";
 import { Transaction } from "../payments/schemas/transaction.schema";
-import { RefundGatewayCheckRepository } from "./refund-gateway-check.repository";
+import {
+  RefundGatewayCheckRepository,
+  usesVnpayRefund,
+} from "./refund-gateway-check.repository";
 import { Refund, RefundSchema } from "./refund.schema";
 import { RefundAttempt, RefundAttemptSchema } from "./refund-attempt.schema";
 import {
@@ -134,11 +137,7 @@ export class RefundPayoutService {
             now = this.clock.now();
           // US-68-D26: refund của khoản thu VNPAY (kể cả tiền cổng muộn/thừa) chỉ được giải quyết tay khi cổng đã từ chối
           // ít nhất một lệnh (FAILED) và không còn lệnh chưa rõ; ngược lại phải hoàn qua cổng (POST /refunds/:id/vnpay-refund).
-          const viaGateway =
-            row.reason === "LATE_GATEWAY_PAYMENT" ||
-            row.reason === "EXCESS_GATEWAY_PAYMENT" ||
-            payment.method === "VNPAY";
-          if (viaGateway) {
+          if (usesVnpayRefund(row.reason, payment.method)) {
             const attempts = await this.gatewayChecks.summary(target, session);
             if (attempts.open > 0 || attempts.failed === 0) {
               throw new ApplicationError(

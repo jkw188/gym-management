@@ -18,6 +18,7 @@ export interface RefundDetail extends RefundSummary {
   refundAmount?: string;
   refundedAmount?: string;
   outstandingRefundAmount?: string;
+  vnpay?: { open: number; failed: number } | null;
   payoutEvidence?: {
     evidenceNote: string;
     bankReference?: string;
@@ -49,6 +50,13 @@ export interface RefundDetail extends RefundSummary {
     evidenceNote: string | null;
   } | null;
 }
+export interface VnpayRefundResult {
+  refundId: string;
+  attemptId: string;
+  status:
+    "CREATED" | "ACCEPTED" | "PENDING" | "UNKNOWN" | "SUCCEEDED" | "FAILED";
+  refundStatus: string;
+}
 export interface RefundQuery {
   status: string;
   orderId: string;
@@ -72,6 +80,15 @@ export const refundsApi = {
     return apiClient.request<RefundDetail>(
       `/refunds/${encodeURIComponent(id)}`,
       { signal },
+    );
+  },
+  refundViaVnpay(id: string, key: string) {
+    return apiClient.request<VnpayRefundResult>(
+      `/refunds/${encodeURIComponent(id)}/vnpay-refund`,
+      {
+        method: "POST",
+        headers: { "Idempotency-Key": key },
+      },
     );
   },
 };

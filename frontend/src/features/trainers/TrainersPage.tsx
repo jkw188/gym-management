@@ -185,15 +185,12 @@ export function TrainersPage() {
                   </PuzzlerEmpty>
                 )}
                 <table className="puzzler-table">
-                  <PuzzlerColGroup
-                    widths={["24%", "30%", "20%", "13%", "13%"]}
-                  />
+                  <PuzzlerColGroup widths={["28%", "37%", "20%", "15%"]} />
                   <thead>
                     <tr>
                       <th>PT</th>
                       <th>Chuyên môn</th>
                       <th>Trạng thái</th>
-                      <th>Phiên bản</th>
                       <th>Thao tác</th>
                     </tr>
                   </thead>
@@ -213,7 +210,6 @@ export function TrainersPage() {
                               : "Ngừng hoạt động"}
                           </StatusChip>
                         </td>
-                        <td>{trainer.version}</td>
                         <td>
                           <button
                             type="button"
@@ -228,7 +224,7 @@ export function TrainersPage() {
                       </tr>
                     ))}
                     <PuzzlerBlanks
-                      columns={5}
+                      columns={4}
                       count={(limit ?? 5) - (data?.items.length ?? 0)}
                       loading={loading && !data}
                     />

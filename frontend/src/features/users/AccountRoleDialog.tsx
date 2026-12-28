@@ -7,6 +7,7 @@ import {
   type ChangeStatusResult,
   type UserAccount,
 } from "./users.api";
+import { LAST_ADMIN_MESSAGE, useIsLastAdmin } from "./last-admin";
 import { Icon } from "../../components/Icon";
 import {
   PuzzlerBlanks,
@@ -15,6 +16,7 @@ import {
 } from "../../components/Puzzler";
 import { StatusChip } from "../../components/StatusChip";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
+import { localPhone } from "../../utils/phone";
 
 interface Props {
   id: string;
@@ -128,12 +130,16 @@ export function AccountRoleDialog({
         uncertain || (failure instanceof ApiError && failure.status === 409),
       );
       const explanations: Record<string, string> = {
-        ROLE_IN_USE:
-          "Cần xử lý hồ sơ hội viên/PT liên kết qua module quản trị trước khi đổi vai trò.",
         LAST_ACTIVE_ADMIN: "Cần giữ ít nhất một Admin đang hoạt động.",
         ROLE_NOT_CONFIGURED:
           "Vai trò đích chưa được seed. Cần kiểm tra cấu hình.",
       };
+      if (failure instanceof ApiError && failure.code === "ROLE_IN_USE") {
+        setError(
+          `Tài khoản này đang gắn với hồ sơ hội viên hoặc hồ sơ PT nên không đổi vai trò được.${failure.requestId ? ` Mã tra cứu: ${failure.requestId}` : ""}`,
+        );
+        return;
+      }
       setError(
         `${uncertain ? "Chưa xác định được kết quả thao tác. Hãy tải lại tài khoản hoặc đăng nhập lại trước khi quyết định gửi lại. " : ""}${message(failure)} ${failure instanceof ApiError ? (explanations[failure.code ?? ""] ?? "") : ""}${failure instanceof ApiError && failure.status === 409 ? " Hãy tải lại để kiểm tra phiên bản và xác nhận lại." : ""}`,
       );
@@ -143,6 +149,8 @@ export function AccountRoleDialog({
     }
   }
 
+  // Admin cuối cùng: vẫn mở được để xem quyền, nhưng không đổi sang vai trò khác được.
+  const isLastAdmin = useIsLastAdmin(account);
   const permissions = [
     ...new Map(
       roles
@@ -190,7 +198,7 @@ export function AccountRoleDialog({
                   </div>
                   <div>
                     <dt>Số điện thoại</dt>
-                    <dd>{account.phone}</dd>
+                    <dd>{localPhone(account.phone)}</dd>
                   </div>
                   <div>
                     <dt>Vai trò hiện tại</dt>
@@ -212,13 +220,18 @@ export function AccountRoleDialog({
                 Đổi vai trò sẽ thu hồi mọi phiên đăng nhập cũ. Tài khoản đã khóa
                 vẫn giữ trạng thái khóa.
               </p>
-              {ownAccount && roleCode !== "ADMIN" && (
+              {isLastAdmin && (
+                <p role="alert" className="gm-form-alert" style={{ margin: 0 }}>
+                  {LAST_ADMIN_MESSAGE}
+                </p>
+              )}
+              {ownAccount && roleCode !== "ADMIN" && !isLastAdmin && (
                 <p role="alert" className="gm-form-alert" style={{ margin: 0 }}>
                   Bạn đang tự hạ quyền Admin. Sau khi lưu, bạn sẽ cần đăng nhập
                   lại bằng vai trò mới.
                 </p>
               )}
-              <fieldset disabled={loading || pending}>
+              <fieldset disabled={loading || pending || isLastAdmin}>
                 <div className="gm-form-grid">
                   <div className="gm-form-field gm-form-wide">
                     <label htmlFor="account-role-code">Vai trò đích *</label>
@@ -298,10 +311,9 @@ export function AccountRoleDialog({
                       {visiblePermissions.map((permission) => (
                         <tr key={permission.code}>
                           <td>
-                            <strong>{permission.name}</strong>
-                            <small className="jk-table-date">
-                              {permission.code}
-                            </small>
+                            <strong title={permission.code}>
+                              {permission.name}
+                            </strong>
                           </td>
                           {roles.map((role) => {
                             const has = role.permissions.some(
@@ -363,7 +375,9 @@ export function AccountRoleDialog({
             </button>
             <button
               type="submit"
-              disabled={loading || pending || blocked || !confirmed}
+              disabled={
+                loading || pending || blocked || !confirmed || isLastAdmin
+              }
             >
               {pending ? "Đang xử lý…" : "Xác nhận phân quyền"}
             </button>

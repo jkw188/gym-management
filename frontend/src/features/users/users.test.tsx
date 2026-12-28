@@ -48,19 +48,19 @@ afterEach(() => {
 });
 
 function fillCreate() {
-  fireEvent.change(screen.getByLabelText("Họ tên"), {
+  fireEvent.change(screen.getByLabelText("Họ tên *"), {
     target: { value: "New Member" },
   });
-  fireEvent.change(screen.getByLabelText("Số điện thoại"), {
+  fireEvent.change(screen.getByLabelText("Số điện thoại *"), {
     target: { value: "0901234568" },
   });
-  fireEvent.change(screen.getByLabelText("Vai trò"), {
+  fireEvent.change(screen.getByLabelText("Vai trò *"), {
     target: { value: "MEMBER" },
   });
-  fireEvent.change(screen.getByLabelText("Mật khẩu ban đầu"), {
+  fireEvent.change(screen.getByLabelText("Mật khẩu ban đầu *"), {
     target: { value: password },
   });
-  fireEvent.change(screen.getByLabelText("Xác nhận mật khẩu"), {
+  fireEvent.change(screen.getByLabelText("Xác nhận mật khẩu *"), {
     target: { value: password },
   });
 }
@@ -107,7 +107,7 @@ describe("US-06 create/edit form", () => {
       />,
     );
     fillCreate();
-    fireEvent.change(screen.getByLabelText("Xác nhận mật khẩu"), {
+    fireEvent.change(screen.getByLabelText("Xác nhận mật khẩu *"), {
       target: { value: "wrong confirmation" },
     });
     await userEvent.click(
@@ -115,7 +115,7 @@ describe("US-06 create/edit form", () => {
     );
     expect(create).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("không khớp");
-    fireEvent.change(screen.getByLabelText("Xác nhận mật khẩu"), {
+    fireEvent.change(screen.getByLabelText("Xác nhận mật khẩu *"), {
       target: { value: password },
     });
     await userEvent.dblClick(
@@ -173,14 +173,14 @@ describe("US-06 create/edit form", () => {
       );
       await waitFor(() =>
         expect(
-          screen.getByLabelText("Số điện thoại").getAttribute("aria-invalid"),
+          screen.getByLabelText("Số điện thoại *").getAttribute("aria-invalid"),
         ).toBe("true"),
       );
-      expect(screen.getByLabelText("Số điện thoại")).toHaveProperty(
+      expect(screen.getByLabelText("Số điện thoại *")).toHaveProperty(
         "value",
         "0901234568",
       );
-      expect(screen.getByLabelText("Họ tên")).toHaveProperty(
+      expect(screen.getByLabelText("Họ tên *")).toHaveProperty(
         "value",
         "New Member",
       );
@@ -203,8 +203,8 @@ describe("US-06 create/edit form", () => {
         onReload={vi.fn()}
       />,
     );
-    expect(screen.queryByLabelText("Mật khẩu ban đầu")).toBeNull();
-    expect(screen.queryByLabelText("Vai trò")).toBeNull();
+    expect(screen.queryByLabelText("Mật khẩu ban đầu *")).toBeNull();
+    expect(screen.queryByLabelText("Vai trò *")).toBeNull();
     expect(screen.queryByLabelText("Trạng thái")).toBeNull();
     fireEvent.change(screen.getByLabelText("Email (tùy chọn)"), {
       target: { value: "" },
@@ -241,12 +241,12 @@ describe("US-06 create/edit form", () => {
         onReload={reload}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Họ tên"), {
+    fireEvent.change(screen.getByLabelText("Họ tên *"), {
       target: { value: "My Unsaved Name" },
     });
     await userEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
     expect(await screen.findByText("Tài khoản đã thay đổi")).toBeDefined();
-    expect(screen.getByLabelText("Họ tên")).toHaveProperty(
+    expect(screen.getByLabelText("Họ tên *")).toHaveProperty(
       "value",
       "My Unsaved Name",
     );
@@ -286,7 +286,7 @@ describe("US-06 create/edit form", () => {
       await screen.findByText(/Yêu cầu có thể đã được xử lý/),
     ).toBeDefined();
     expect(create).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText("Họ tên")).toHaveProperty(
+    expect(screen.getByLabelText("Họ tên *")).toHaveProperty(
       "value",
       "New Member",
     );
@@ -370,7 +370,7 @@ describe("US-06 Admin route and list/detail integration", () => {
     );
   });
 
-  it("shows created ID even when the following list load fails, and reload never repeats POST", async () => {
+  it("shows created account name even when the following list load fails, and reload never repeats POST", async () => {
     const create = vi
       .spyOn(usersApi, "create")
       .mockResolvedValue({ ...account, id: "b".repeat(24) });
@@ -387,7 +387,7 @@ describe("US-06 Admin route and list/detail integration", () => {
       screen.getByRole("button", { name: "Tạo tài khoản" }),
     );
     expect(
-      await screen.findByText(`Đã tạo tài khoản ${"b".repeat(24)}.`),
+      await screen.findByText(`Đã tạo tài khoản ${account.fullName}.`),
     ).toBeDefined();
     expect(await screen.findByRole("alert")).toHaveProperty(
       "textContent",
@@ -419,7 +419,7 @@ describe("US-06 Admin route and list/detail integration", () => {
       );
       fireEvent.change(
         await screen.findByLabelText(
-          field === "phone" ? "Số điện thoại" : "Email (tùy chọn)",
+          field === "phone" ? "Số điện thoại *" : "Email (tùy chọn)",
         ),
         { target: { value } },
       );
@@ -448,15 +448,34 @@ describe("US-06 Admin route and list/detail integration", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Xem và sửa Test Admin" }),
     );
-    fireEvent.change(await screen.findByLabelText("Họ tên"), {
+    fireEvent.change(await screen.findByLabelText("Họ tên *"), {
       target: { value: "New Admin Name" },
     });
     await userEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
-    await screen.findByText(`Đã lưu tài khoản ${account.id}.`);
+    await screen.findByText("Đã lưu tài khoản New Admin Name.");
     expect(requireLogin).not.toHaveBeenCalled();
     expect(updateCurrentUser).toHaveBeenCalledWith(
       expect.objectContaining({ fullName: "New Admin Name" }),
     );
+  });
+
+  it("Sửa lỗi chạy thử: mở link có ?q= thì tìm sẵn theo chữ đó", async () => {
+    render(
+      <MemoryRouter initialEntries={["/admin/users?q=An"]}>
+        <AuthProvider>
+          <UsersPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(usersApi.list).toHaveBeenLastCalledWith(
+        { page: 1, limit: 20, q: "An" },
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(
+      screen.getByLabelText("Tìm tên, email hoặc số điện thoại"),
+    ).toHaveProperty("value", "An");
   });
 
   it("handles an empty list and allows retry when roles are unavailable", async () => {

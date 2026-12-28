@@ -110,6 +110,9 @@ afterEach(() => {
   vi.restoreAllMocks();
   sessionStorage.clear();
 });
+// Đọc giá trị một dòng thông tin (dt → dd) trong báo giá.
+const fact = (label: string) =>
+  screen.getByText(label).nextElementSibling?.textContent ?? "";
 const mount = () =>
   render(
     <MemoryRouter initialEntries={[`/admin/members/${props.memberId}`]}>
@@ -120,29 +123,26 @@ async function open() {
   mount();
   const user = userEvent.setup();
   await user.selectOptions(
-    await screen.findByLabelText("Gói nâng cấp theo chính sách"),
+    await screen.findByLabelText("Gói nâng cấp theo chính sách *"),
     target.planId,
   );
-  await user.click(screen.getByRole("button", { name: "Xem trước nâng cấp" }));
-  await screen.findByRole("button", { name: "Xác nhận tạo nâng cấp" });
+  await user.click(screen.getByRole("button", { name: "Xem báo giá" }));
+  await screen.findByRole("button", { name: "Lập giao dịch nâng cấp" });
   return user;
 }
 describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
   it("compares source/target and displays server credit, quota and expiry before explicit confirmation", async () => {
     const create = vi.spyOn(upgradesApi, "create").mockResolvedValue(sale);
     const user = await open();
-    expect(screen.getByText(/Quyền lợi cũ: Quyền lợi nguồn/)).toBeTruthy();
-    expect(
-      screen.getByText(/Khấu trừ tính được: 450000 VND · Áp dụng: 450000 VND/),
-    ).toBeTruthy();
-    expect(screen.getByText(/Phải thu: 1050000 VND/)).toBeTruthy();
-    expect(
-      screen.getByText(/Buổi đã dùng: 3 · BOOKED: 2 · Quota đích: 12/),
-    ).toBeTruthy();
+    expect(fact("Quyền lợi hiện tại")).toBe("Quyền lợi nguồn");
+    expect(fact("Khấu trừ tính được")).toMatch(/450\.000/);
+    expect(fact("Giá trị khấu trừ")).toMatch(/450\.000/);
+    expect(fact("Số tiền phải thu")).toMatch(/1\.050\.000/);
+    expect(fact("Buổi đã dùng / giữ")).toBe("3 / 2 (quota đích 12)");
     expect(upgradesApi.preview).toHaveBeenCalledWith(input);
     expect(create).not.toHaveBeenCalled();
     await user.click(
-      screen.getByRole("button", { name: "Xác nhận tạo nâng cấp" }),
+      screen.getByRole("button", { name: "Lập giao dịch nâng cấp" }),
     );
     expect(
       await screen.findByText(
@@ -151,11 +151,11 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
     ).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Đối chiếu và thu nâng cấp" })
+        .getByRole("link", { name: "Đối chiếu thanh toán" })
         .getAttribute("href"),
     ).toBe(`/admin/transactions?transactionId=${sale.transactionId}`);
     expect(create.mock.calls[0][0]).toEqual(input);
-    expect(screen.queryByText(/Đã thay thế gói nguồn/)).toBeNull();
+    expect(screen.queryByText(/Đã chuyển sang gói mới/)).toBeNull();
   });
   it("shows capped excess without refund/wallet and invoice0 with carried used, not reset0", async () => {
     const free = {
@@ -177,15 +177,13 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
       membershipId: "new",
     });
     const user = await open();
-    expect(screen.getByText(/Phần dư không hoàn: 100000 VND/)).toBeTruthy();
-    expect(screen.getByText(/không tạo khoản thu 0/)).toBeTruthy();
+    expect(fact("Phần dư không hoàn")).toMatch(/100\.000/);
+    expect(screen.getByText(/Không phải thu thêm/)).toBeTruthy();
     await user.click(
-      screen.getByRole("button", { name: "Xác nhận tạo nâng cấp" }),
+      screen.getByRole("button", { name: "Lập giao dịch nâng cấp" }),
     );
     expect(await screen.findByText(/Buổi đã dùng mang sang: 3/)).toBeTruthy();
-    expect(
-      screen.getByText(/Đã thay thế gói nguồn \(SUPERSEDED\)/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Đã chuyển sang gói mới/)).toBeTruthy();
     expect(screen.queryByLabelText(/Số tiền thu/)).toBeNull();
   });
   it("blocks double clicks while the command is in flight", async () => {
@@ -198,7 +196,7 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
     );
     await open();
     const button = screen.getByRole("button", {
-      name: "Xác nhận tạo nâng cấp",
+      name: "Lập giao dịch nâng cấp",
     });
     fireEvent.click(button);
     fireEvent.click(button);
@@ -216,19 +214,19 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
       .mockRejectedValue(new ApiError("Unknown", 404));
     const user = await open();
     await user.click(
-      screen.getByRole("button", { name: "Xác nhận tạo nâng cấp" }),
+      screen.getByRole("button", { name: "Lập giao dịch nâng cấp" }),
     );
-    await screen.findByRole("button", { name: "Tra cứu kết quả nâng cấp" });
+    await screen.findByRole("button", { name: "Tra cứu kết quả" });
     cleanup();
     mount();
     await user.click(
-      await screen.findByRole("button", { name: "Tra cứu kết quả nâng cấp" }),
+      await screen.findByRole("button", { name: "Tra cứu kết quả" }),
     );
     await screen.findByText(/yêu cầu có thể vẫn đang xử lý/);
     expect(create).toHaveBeenCalledTimes(1);
     expect(lookup).toHaveBeenCalledWith(create.mock.calls[0][1]);
     await user.click(
-      screen.getByRole("button", { name: "Gửi lại cùng yêu cầu nâng cấp" }),
+      screen.getByRole("button", { name: "Gửi lại cùng yêu cầu" }),
     );
     await screen.findByText(sale.transactionCode);
     expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
@@ -243,16 +241,16 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
         );
       const user = await open();
       await user.click(
-        screen.getByRole("button", { name: "Xác nhận tạo nâng cấp" }),
+        screen.getByRole("button", { name: "Lập giao dịch nâng cấp" }),
       );
       await screen.findByRole("alert");
       expect(
-        screen.queryByRole("button", { name: "Xác nhận tạo nâng cấp" }),
+        screen.queryByRole("button", { name: "Lập giao dịch nâng cấp" }),
       ).toBeNull();
       expect(
         (
           screen.getByRole("button", {
-            name: "Xem trước nâng cấp",
+            name: "Xem báo giá",
           }) as HTMLButtonElement
         ).disabled,
       ).toBe(true);
@@ -265,7 +263,7 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
         expect(
           (
             screen.getByLabelText(
-              "Gói nâng cấp theo chính sách",
+              "Gói nâng cấp theo chính sách *",
             ) as HTMLSelectElement
           ).disabled,
         ).toBe(false),
@@ -281,7 +279,7 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
     const create = vi.spyOn(upgradesApi, "create").mockResolvedValue(sale);
     const user = await open();
     const button = screen.getByRole("button", {
-      name: "Xác nhận tạo nâng cấp",
+      name: "Lập giao dịch nâng cấp",
     });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await user.click(button);
@@ -298,16 +296,16 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
     expect(
       (
         screen.getByRole("button", {
-          name: "Xác nhận tạo nâng cấp",
+          name: "Lập giao dịch nâng cấp",
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
     await user.selectOptions(
-      screen.getByLabelText("Gói nâng cấp theo chính sách"),
+      screen.getByLabelText("Gói nâng cấp theo chính sách *"),
       "",
     );
     expect(
-      screen.queryByRole("button", { name: "Xác nhận tạo nâng cấp" }),
+      screen.queryByRole("button", { name: "Lập giao dịch nâng cấp" }),
     ).toBeNull();
   });
   it("lookup committed result does not submit another upgrade", async () => {
@@ -321,10 +319,10 @@ describe("US-16-TC17 upgrade UI and immutable financial commands", () => {
     });
     const user = await open();
     await user.click(
-      screen.getByRole("button", { name: "Xác nhận tạo nâng cấp" }),
+      screen.getByRole("button", { name: "Lập giao dịch nâng cấp" }),
     );
     await user.click(
-      await screen.findByRole("button", { name: "Tra cứu kết quả nâng cấp" }),
+      await screen.findByRole("button", { name: "Tra cứu kết quả" }),
     );
     await screen.findByText(sale.transactionCode);
     expect(create).toHaveBeenCalledTimes(1);

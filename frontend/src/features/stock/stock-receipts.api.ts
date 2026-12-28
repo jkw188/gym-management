@@ -145,10 +145,13 @@ export const stockReceiptsApi = {
   },
 };
 export const stockMoney = (value: string) =>
-  `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} VND`;
+  `${new Intl.NumberFormat("vi-VN").format(BigInt(value))} ₫`;
 export const stockDate = (value: string) =>
   new Intl.DateTimeFormat("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",
-    dateStyle: "short",
-    timeStyle: "short",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
   }).format(new Date(value));

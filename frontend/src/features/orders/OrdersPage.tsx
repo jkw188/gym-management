@@ -31,6 +31,7 @@ import {
 } from "../auth/OperationsRecordLink";
 import { OrderFulfillment } from "./OrderFulfillment";
 import { OrderCancellation } from "./OrderCancellation";
+import { localPhone } from "../../utils/phone";
 
 const initialQuery: OrderQuery = {
   channel: "WEBSITE",
@@ -298,7 +299,9 @@ function OrdersWorkspace({ orderId }: { orderId: string }) {
                   <dt>Người nhận</dt>
                   <dd>
                     {row.recipient.name}
-                    {row.recipient.phone ? ` · ${row.recipient.phone}` : ""}
+                    {row.recipient.phone
+                      ? ` · ${localPhone(row.recipient.phone)}`
+                      : ""}
                   </dd>
                 </div>
                 <div>
@@ -311,7 +314,7 @@ function OrdersWorkspace({ orderId }: { orderId: string }) {
                 </div>
                 {row.paymentMethod && (
                   <div>
-                    <dt>Phương thức</dt>
+                    <dt>Cách trả</dt>
                     <dd>{paymentMethodLabel[row.paymentMethod]}</dd>
                   </div>
                 )}

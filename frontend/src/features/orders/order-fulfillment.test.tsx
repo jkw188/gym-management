@@ -1,5 +1,11 @@
 import { MemoryRouter } from "react-router-dom";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient, ApiError } from "../../api/client";
@@ -107,7 +113,7 @@ async function open() {
   await userEvent.click(
     await screen.findByRole("button", { name: `Xem chi tiết ${row.code}` }),
   );
-  await screen.findByRole("heading", { name: row.code });
+  await screen.findByRole("heading", { name: `Chi tiết · ${row.code}` });
 }
 async function submit() {
   await userEvent.click(screen.getByLabelText(acknowledgment));
@@ -139,7 +145,7 @@ describe("US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     );
     expect(fulfill).toHaveBeenCalledOnce();
     expect(fulfill).toHaveBeenCalledWith(row.id, 2, expect.any(String));
-    expect(screen.getByRole("button", { name: "Về danh sách" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Đóng" })).toHaveProperty(
       "disabled",
       true,
     );
@@ -150,9 +156,11 @@ describe("US-44 TC13: physical handover acknowledgement, pending, conflicts and 
       `Đã bàn giao đủ sản phẩm lúc ${orderDate(fulfilled.fulfilledAt)} · Nhân viên: ${fulfilled.fulfilledBy}.`,
     );
     expect(
-      screen.getByText("Đã bàn giao", { selector: "strong" }),
-    ).toBeDefined();
-    expect(screen.getByText(/Trả hàng cần quy trình riêng/)).toBeDefined();
+      within(
+        screen.getByRole("dialog", { name: `Chi tiết · ${row.code}` }),
+      ).getByText("Đã bàn giao", { selector: ".gm-chip" }),
+    ).toBeDefined(); // Trả hàng là quy trình riêng: đơn đã bàn giao chỉ dẫn sang trang nhận hàng trả.
+    expect(screen.getByRole("link", { name: "Nhận hàng trả" })).toBeDefined();
     expect(
       screen.queryByRole("button", { name: "Xác nhận đã bàn giao" }),
     ).toBeNull();
@@ -182,22 +190,22 @@ describe("US-44 TC13: physical handover acknowledgement, pending, conflicts and 
       screen.getByText(/Không giao lại sản phẩm vì mất phản hồi/),
     ).toBeDefined();
     await userEvent.click(
-      screen.getByRole("button", { name: "Tra cứu kết quả bàn giao" }),
+      screen.getByRole("button", { name: "Tra cứu kết quả" }),
     );
     await screen.findByText("Chưa thấy kết quả");
     expect(lookup).toHaveBeenCalledWith(fulfill.mock.calls[0][2]);
     vi.mocked(ordersApi.detail).mockResolvedValue(completed);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Kiểm tra trạng thái đơn" }),
+    await userEvent.click(screen.getByRole("button", { name: "Kiểm tra đơn" }));
+    await screen.findByText(
+      (_, element) =>
+        element?.tagName === "P" &&
+        /Trạng thái hiện tại: Đã bàn giao/.test(element.textContent ?? ""),
     );
-    await screen.findByText(/Trạng thái hiện tại: Đã bàn giao/);
     expect(sessionStorage.length).toBe(1);
     expect(
       screen.queryByRole("button", { name: "Xác nhận đã bàn giao" }),
     ).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Gửi lại cùng yêu cầu bàn giao" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Gửi lại" }));
     await screen.findByText(/Đã bàn giao đủ sản phẩm lúc/);
     expect(fulfill.mock.calls[1]).toEqual(fulfill.mock.calls[0]);
     expect(sessionStorage.length).toBe(0);
@@ -218,7 +226,7 @@ describe("US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     expect(screen.getByText(new RegExp(key))).toBeDefined();
     vi.mocked(ordersApi.detail).mockResolvedValue(completed);
     await userEvent.click(
-      screen.getByRole("button", { name: "Tra cứu kết quả bàn giao" }),
+      screen.getByRole("button", { name: "Tra cứu kết quả" }),
     );
     await screen.findByText(/Đã bàn giao đủ sản phẩm lúc/);
     expect(lookup).toHaveBeenCalledWith(key);
@@ -249,7 +257,7 @@ describe("US-44 TC13: physical handover acknowledgement, pending, conflicts and 
       await waitFor(() => expect(ordersApi.detail).toHaveBeenCalledTimes(2));
       expect(screen.getByText("Cần tải lại và đối chiếu")).toBeDefined();
       if (code === "ORDER_ALREADY_COMPLETED")
-        await screen.findByText("Đã bàn giao", { selector: "strong" });
+        await screen.findByText("Đã bàn giao", { selector: ".gm-chip" });
       else {
         await screen.findByLabelText(acknowledgment);
         expect(screen.getByLabelText(acknowledgment)).toHaveProperty(
@@ -277,9 +285,10 @@ describe("US-44 TC13: physical handover acknowledgement, pending, conflicts and 
       await open();
       await submit();
       await screen.findByText("Phiên hoặc quyền đã thay đổi");
-      expect(
-        screen.getByRole("button", { name: "Gửi lại cùng yêu cầu bàn giao" }),
-      ).toHaveProperty("disabled", true);
+      expect(screen.getByRole("button", { name: "Gửi lại" })).toHaveProperty(
+        "disabled",
+        true,
+      );
       expect(
         screen.queryByRole("button", { name: "Xác nhận đã bàn giao" }),
       ).toBeNull();
@@ -345,7 +354,7 @@ describe("US-44 TC13: physical handover acknowledgement, pending, conflicts and 
     await submit();
     await screen.findByText("Mất phản hồi");
     await userEvent.click(
-      screen.getByRole("button", { name: "Tra cứu kết quả bàn giao" }),
+      screen.getByRole("button", { name: "Tra cứu kết quả" }),
     );
     await screen.findByText(
       "Kết quả chưa khớp đơn. Giữ nguyên khóa để đối chiếu.",
@@ -370,7 +379,7 @@ describe('US-68-TC19 (D28): chi tiết đơn của nhân viên hiện "Cách tr�
       } as OrderDetail);
       await open();
       expect(document.body.textContent).toMatch(
-        new RegExp(`Cách trả:\\s*${label}`),
+        new RegExp(`Cách trả:?\\s*${label}`),
       );
     },
   );

@@ -78,7 +78,7 @@ describe("US-66 admin UI", () => {
   it("filters, shows VN time, handles empty/error and reloads without stale data", async () => {
     render(<AdminClassesPage />);
     await screen.findByRole("button", { name: "Chi tiết Yoga sáng" });
-    expect(screen.getByText("2035-11-16")).toBeDefined();
+    expect(screen.getByText("16/11/2035")).toBeDefined();
     expect(screen.getByText("08:00 – 08:45")).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Bộ lọc" }));
     await screen.findByLabelText("Lọc trạng thái lớp");
@@ -127,25 +127,25 @@ describe("US-66 admin UI", () => {
       expect.objectContaining({ status: "ACTIVE" }),
       expect.any(AbortSignal),
     );
-    fireEvent.change(screen.getByLabelText("Tên lớp"), {
+    fireEvent.change(screen.getByLabelText("Tên lớp *"), {
       target: { value: "  Zumba tối  " },
     });
     fireEvent.change(screen.getByLabelText("Huấn luyện viên"), {
       target: { value: trainerId },
     });
-    fireEvent.change(screen.getByLabelText("Bộ môn của lớp"), {
+    fireEvent.change(screen.getByLabelText("Bộ môn *"), {
       target: { value: "YOGA" },
     });
-    fireEvent.change(screen.getByLabelText("Địa điểm"), {
+    fireEvent.change(screen.getByLabelText("Địa điểm *"), {
       target: { value: " Phòng 2 " },
     });
-    fireEvent.change(screen.getByLabelText("Ngày Việt Nam"), {
+    fireEvent.change(screen.getByLabelText("Ngày (VN) *"), {
       target: { value: "2035-11-16" },
     });
-    fireEvent.change(screen.getByLabelText("Giờ bắt đầu (VN)"), {
+    fireEvent.change(screen.getByLabelText("Giờ bắt đầu *"), {
       target: { value: "23:15" },
     });
-    fireEvent.change(screen.getByLabelText("Giờ kết thúc (VN)"), {
+    fireEvent.change(screen.getByLabelText("Giờ kết thúc *"), {
       target: { value: "00:00" },
     });
     await userEvent.dblClick(
@@ -209,11 +209,53 @@ describe("US-66 admin UI", () => {
         input: expect.objectContaining({ version: 2 }),
       }),
     );
-    fireEvent.change(screen.getByLabelText("Giờ bắt đầu (VN)"), {
+    fireEvent.change(screen.getByLabelText("Giờ bắt đầu *"), {
       target: { value: "09:00" },
     });
     expect(screen.getByRole("checkbox")).toHaveProperty("checked", false);
     expect(screen.queryByText("PT bận lịch đặt riêng.")).toBeNull();
+  });
+  it("Sửa lỗi chạy thử: PT bận thì lưu nháp phải tích xác nhận, và hộp Công bố báo trước rồi khóa nút", async () => {
+    vi.spyOn(adminClassesApi, "preview").mockResolvedValue({
+      startAt: row.startAt,
+      endAt: row.endAt,
+      conflictCodes: ["BOOKING_CONFLICT"],
+    });
+    const submit = vi.fn();
+    render(
+      <ClassForm
+        initial={row}
+        subjects={subjects}
+        disabled={false}
+        onSubmit={submit}
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByText(/Khung giờ này đang vướng lịch/);
+    expect(
+      screen.getByRole("button", { name: "Lưu thay đổi lớp" }),
+    ).toHaveProperty("disabled", true);
+    await userEvent.click(screen.getByLabelText("Tôi vẫn muốn lưu nháp"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Lưu thay đổi lớp" }),
+    );
+    expect(submit).toHaveBeenCalledTimes(1);
+    cleanup();
+    render(<AdminClassesPage />);
+    await screen.findByText("Yoga sáng");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Công bố Yoga sáng" }),
+    );
+    await screen.findByText(/Chưa công bố được lớp này/);
+    expect(
+      screen.getByRole("button", { name: "Xác nhận công bố" }),
+    ).toHaveProperty("disabled", true);
+    expect(adminClassesApi.preview).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sessionId: row.id,
+        startAt: "2035-11-16T08:00:00+07:00",
+      }),
+    );
   });
   it("publishes using fresh detail/version; unknown outcome retains exact key/payload and permits lookup", async () => {
     vi.mocked(adminClassesApi.detail).mockResolvedValue({ ...row, version: 3 });
@@ -247,9 +289,10 @@ describe("US-66 admin UI", () => {
       screen.getByRole("button", { name: "Xác nhận công bố" }),
     );
     await screen.findByText(/Chưa xác định kết quả/);
-    expect(
-      screen.getByRole("button", { name: "Đóng chi tiết" }),
-    ).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Đóng" })).toHaveProperty(
+      "disabled",
+      true,
+    );
     await userEvent.click(
       screen.getByRole("button", { name: "Tra cứu kết quả" }),
     );
@@ -325,14 +368,14 @@ describe("US-66 admin UI", () => {
       screen.getByRole("button", { name: "Sửa Yoga sáng" }),
     );
     await screen.findByRole("form", { name: "Thông tin lớp" });
-    fireEvent.change(screen.getByLabelText("Tên lớp"), {
+    fireEvent.change(screen.getByLabelText("Tên lớp *"), {
       target: { value: "Yoga mới" },
     });
     await userEvent.click(
       screen.getByRole("button", { name: "Lưu thay đổi lớp" }),
     );
     await screen.findByText("Lớp đã thay đổi");
-    expect(screen.getByLabelText("Tên lớp")).toHaveProperty(
+    expect(screen.getByLabelText("Tên lớp *")).toHaveProperty(
       "value",
       "Yoga mới",
     );
@@ -343,7 +386,7 @@ describe("US-66 admin UI", () => {
       screen.getByRole("button", { name: "Tải lại lớp để đối chiếu" }),
     );
     await screen.findByText("Yoga sáng");
-    expect(screen.queryByLabelText("Tên lớp")).toBeNull();
+    expect(screen.queryByLabelText("Tên lớp *")).toBeNull();
   });
   it("cross-tab and focus changes notify subscribers; cleanup stops refresh", () => {
     const refresh = vi.fn(),

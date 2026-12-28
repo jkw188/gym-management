@@ -1,3 +1,4 @@
+import { formatDay } from "../../utils/day";
 import { useEffect, useState } from "react";
 import { useViewportList } from "../../components/useViewportList";
 import { ApiError } from "../../api/client";
@@ -282,8 +283,9 @@ function MemberTransactionDialog({
                   <div className="gm-facts-wide">
                     <dt>Gói dịch vụ</dt>
                     <dd>
-                      {detail.sale.planName} · {detail.sale.startDate} –{" "}
-                      {detail.sale.endDate}
+                      {detail.sale.planName} ·{" "}
+                      {formatDay(detail.sale.startDate)} –{" "}
+                      {formatDay(detail.sale.endDate)}
                       {detail.sale.sessions
                         ? ` (${detail.sale.sessions} buổi)`
                         : ""}
@@ -527,7 +529,7 @@ function HistoryPage({
                         </small>
                       </td>
                       <td>
-                        {item.startDate} – {item.endDate}
+                        {formatDay(item.startDate)} – {formatDay(item.endDate)}
                       </td>
                       <td>
                         <StatusChip

@@ -138,7 +138,11 @@ const requiredTests = {
   ],
   "integration.json": [
     "foundation",
-    "registration",
+    "registration-codes",
+    "registration-request-code",
+    "registration-request-code-no-pepper",
+    "registration-request-code-standalone",
+    "registration-confirm",
     "auth",
     "logout",
     "profile",

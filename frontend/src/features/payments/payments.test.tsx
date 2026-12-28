@@ -105,9 +105,9 @@ afterEach(() => {
 
 async function fillCash() {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Số tiền đối chiếu (VND)"), "300000");
+  await user.type(screen.getByLabelText("Số tiền đối chiếu (VND) *"), "300000");
   await user.type(
-    screen.getByLabelText("Căn cứ kiểm tra thực tế"),
+    screen.getByLabelText("Căn cứ kiểm tra thực tế *"),
     "Đã đếm đủ tiền mặt thực nhận",
   );
   await user.click(screen.getByRole("checkbox"));
@@ -140,7 +140,12 @@ describe("US21 staff lookup and manual review", () => {
         <TransactionsPage />
       </MemoryRouter>,
     );
-    await screen.findByRole("heading", { name: "Chứng từ INV-001" });
+    // Giao diện mới: chứng từ hiện trong vùng "Chứng từ nội bộ", số chứng từ ở dòng "Số chứng từ".
+    expect(
+      within(
+        await screen.findByRole("region", { name: "Chứng từ nội bộ" }),
+      ).getByText("Số chứng từ").nextElementSibling?.textContent,
+    ).toBe("INV-001");
     expect(invoice).toHaveBeenCalledWith(invoiceId);
     expect(
       screen.getByRole("link", { name: "Mở đơn hàng" }).getAttribute("href"),
@@ -157,7 +162,13 @@ describe("US21 staff lookup and manual review", () => {
     const detailRegion = await screen.findByRole("region", {
       name: "Chi tiết giao dịch",
     });
-    await within(detailRegion).findByText(/TX-001 · Chờ thu/);
+    expect(
+      (await within(detailRegion).findByText("Mã giao dịch")).nextElementSibling
+        ?.textContent,
+    ).toBe("TX-001");
+    expect(
+      within(detailRegion).getByText("Chờ thu", { selector: ".gm-chip" }),
+    ).toBeTruthy();
     expect(paymentsApi.detail).toHaveBeenCalledWith(item.id);
     expect(paymentsApi.list).not.toHaveBeenCalled();
   });
@@ -169,8 +180,9 @@ describe("US21 staff lookup and manual review", () => {
       </MemoryRouter>,
     );
     await screen.findByRole("button", { name: "Chi tiết TX-001" });
+    // Từ giao diện 18/12 danh sách mặc định lấy mọi trạng thái (spec US-21 TC02 chỉ yêu cầu lọc được PENDING/SETTLED).
     expect(paymentsApi.list).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "PENDING", page: 1 }),
+      expect.objectContaining({ status: "", page: 1 }),
     );
     await user.click(screen.getByRole("button", { name: "Trang sau" }));
     await waitFor(() =>
@@ -179,12 +191,13 @@ describe("US21 staff lookup and manual review", () => {
       ),
     );
     await user.type(screen.getByLabelText("Mã giao dịch"), "TX-00");
+    await user.click(screen.getByRole("button", { name: "Bộ lọc" }));
     await user.selectOptions(screen.getByLabelText("Loại dịch vụ"), "PT");
     await user.selectOptions(screen.getByLabelText("Trạng thái"), "SETTLED");
     fireEvent.change(screen.getByLabelText("Tạo đến ngày"), {
       target: { value: "2026-11-30" },
     });
-    await user.click(screen.getByRole("button", { name: "Tìm" }));
+    await user.click(screen.getByRole("button", { name: "Áp dụng" }));
     await waitFor(() =>
       expect(paymentsApi.list).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -199,17 +212,23 @@ describe("US21 staff lookup and manual review", () => {
     await user.click(
       await screen.findByRole("button", { name: "Chi tiết TX-001" }),
     );
-    const section = await screen.findByRole("region", {
-      name: "Chi tiết giao dịch",
+    const section = await screen.findByRole("dialog", {
+      name: "Chi tiết · TX-001",
     });
-    expect(await within(section).findByText(/Gói: Gym 30 ngày/)).toBeTruthy();
-    expect(within(section).getByText(/Điều khoản gốc/)).toBeTruthy();
+    // Snapshot gói của giao dịch: tên gói và kỳ lúc bán.
+    expect(
+      (await within(section).findByText("Gói dịch vụ")).nextElementSibling
+        ?.textContent,
+    ).toBe("Gym 30 ngày · 14/11/2026 – 13/12/2026");
   });
 
   it("TC04/06/14: screenshot-only is not sufficient; no auto confirmation after READY; edit invalidates result", async () => {
     const requests = vi.spyOn(apiClient, "request");
     render(<PaymentReviewForm transaction={item} />);
-    expect(screen.getByText(/Chưa đủ căn cứ/)).toBeTruthy();
+    // Chưa xác nhận đã đếm tiền/kiểm báo có thì chưa đủ căn cứ: ô xác nhận trống, nút kiểm tra bị khóa.
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
+      false,
+    );
     expect(
       (
         screen.getByRole("button", {
@@ -221,7 +240,7 @@ describe("US21 staff lookup and manual review", () => {
     await user.click(
       screen.getByRole("button", { name: "Kiểm tra đối chiếu" }),
     );
-    expect(await screen.findByText(/Đủ điều kiện tại thời điểm/)).toBeTruthy();
+    expect(await screen.findByText("Đủ điều kiện")).toBeTruthy();
     expect(paymentsApi.preview).toHaveBeenCalledWith(item.id, {
       method: "CASH",
       amount: "300000",
@@ -235,10 +254,13 @@ describe("US21 staff lookup and manual review", () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
-    await user.clear(screen.getByLabelText("Số tiền đối chiếu (VND)"));
-    await user.type(screen.getByLabelText("Số tiền đối chiếu (VND)"), "299999");
-    expect(screen.queryByText(/Đủ điều kiện tại thời điểm/)).toBeNull();
-    expect(screen.getByText("300.000 đ")).toBeTruthy();
+    await user.clear(screen.getByLabelText("Số tiền đối chiếu (VND) *"));
+    await user.type(
+      screen.getByLabelText("Số tiền đối chiếu (VND) *"),
+      "299999",
+    );
+    expect(screen.queryByText("Đủ điều kiện")).toBeNull();
+    expect(screen.getByText("300.000 ₫")).toBeTruthy();
   });
 
   it("TC05/08/14: sends the actual transfer timestamp/reference and renders blocking reasons", async () => {
@@ -254,16 +276,13 @@ describe("US21 staff lookup and manual review", () => {
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
       false,
     );
+    await user.type(screen.getByLabelText("Mã tài khoản nhận *"), "GYM_MAIN");
     await user.type(
-      screen.getByLabelText("Mã tài khoản nhận đã cấu hình"),
-      "GYM_MAIN",
-    );
-    await user.type(
-      screen.getByLabelText("Tham chiếu ngân hàng thực tế"),
+      screen.getByLabelText("Tham chiếu ngân hàng *"),
       " AbC-01 ",
     );
     await user.type(
-      screen.getByLabelText("Thời điểm báo có (ISO8601 kèm múi giờ)"),
+      screen.getByLabelText("Thời điểm báo có (ISO8601) *"),
       "2026-11-14T10:00:00+07:00",
     );
     await user.click(screen.getByRole("checkbox"));
@@ -319,12 +338,15 @@ describe("US21 staff lookup and manual review", () => {
     );
     await screen.findByRole("alert");
     expect(
-      (screen.getByLabelText("Số tiền đối chiếu (VND)") as HTMLInputElement)
+      (screen.getByLabelText("Số tiền đối chiếu (VND) *") as HTMLInputElement)
         .value,
     ).toBe("300000");
     expect(
-      (screen.getByLabelText("Căn cứ kiểm tra thực tế") as HTMLTextAreaElement)
-        .value,
+      (
+        screen.getByLabelText(
+          "Căn cứ kiểm tra thực tế *",
+        ) as HTMLTextAreaElement
+      ).value,
     ).toContain("Đã đếm đủ");
     let finish!: (value: typeof ready) => void;
     vi.mocked(paymentsApi.preview).mockImplementationOnce(
@@ -337,10 +359,10 @@ describe("US21 staff lookup and manual review", () => {
       screen.getByRole("button", { name: "Kiểm tra đối chiếu" }),
     );
     expect(
-      screen.getByLabelText("Số tiền đối chiếu (VND)").matches(":disabled"),
+      screen.getByLabelText("Số tiền đối chiếu (VND) *").matches(":disabled"),
     ).toBe(true);
     await act(async () => finish(ready));
-    await screen.findByText(/Đủ điều kiện tại thời điểm/);
+    await screen.findByText("Đủ điều kiện");
   });
 
   it("clears sensitive data on logout/account change and ignores late responses", async () => {
@@ -366,7 +388,7 @@ describe("US21 staff lookup and manual review", () => {
     });
     await act(async () => resolve(detail));
     expect(screen.queryByText(/Nguyễn An/)).toBeNull();
-    expect(screen.queryByText(/Điều khoản gốc/)).toBeNull();
+    expect(screen.queryByText(/Gym 30 ngày/)).toBeNull();
   });
 
   it.each(["MEMBER", "TRAINER"] as const)(

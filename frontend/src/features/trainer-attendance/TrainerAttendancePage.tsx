@@ -1,3 +1,8 @@
+import {
+  formatAsOf,
+  formatDate,
+  formatRange,
+} from "../pt-bookings/pt-booking-format";
 import { FilterBar } from "../../components/FilterBar";
 import { WorkspaceDialog } from "../../components/WorkspaceDialog";
 import { Icon } from "../../components/Icon";
@@ -30,12 +35,14 @@ import {
 } from "./attendance.api";
 
 const time = (value?: string | null) =>
-  value
-    ? new Date(value).toLocaleString("vi-VN", {
-        timeZone: "Asia/Ho_Chi_Minh",
-        hour12: false,
-      })
-    : "Chưa có dữ liệu";
+  value ? formatAsOf(value) : "Chưa có dữ liệu";
+// Hai mốc giờ cùng ngày thì chỉ ghi ngày một lần: "21/12/2026 07:00–11:00".
+const timeRange = (start?: string | null, end?: string | null) => {
+  if (!start && !end) return "Chưa có dữ liệu";
+  if (start && end && formatDate(start) === formatDate(end))
+    return `${formatDate(start)} ${formatRange(start, end)}`;
+  return `${time(start)} – ${time(end)}`;
+};
 const localTime = (value?: string | null) =>
   value
     ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 23)
@@ -319,7 +326,20 @@ function AttendanceContent({ admin }: { admin: boolean }) {
               Đang tải ca…
             </p>
           )}
-          {listError && <p role="alert">{listError}</p>}
+          {/* US-63-TC12: lỗi tải danh sách phải có nút tải lại, không hiện như danh sách rỗng. */}
+          {listError && (
+            <div role="alert">
+              <p>{listError}</p>
+              <button
+                type="button"
+                className="secondary"
+                disabled={locked || loading}
+                onClick={() => setRevision((v) => v + 1)}
+              >
+                Tải lại
+              </button>
+            </div>
+          )}
           {!listError && (
             <>
               <div className="puzzler-scroll">
@@ -349,9 +369,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                           {list.trainers.find((t) => t.id === shift.trainerId)
                             ?.displayName ?? shift.trainerId}
                         </td>
-                        <td>
-                          {time(shift.startAt)} – {time(shift.endAt)}
-                        </td>
+                        <td>{timeRange(shift.startAt, shift.endAt)}</td>
                         <td>
                           <StatusChip
                             tone={
@@ -386,8 +404,10 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                           </StatusChip>
                         </td>
                         <td>
-                          {time(shift.attendance.checkInAt)} –{" "}
-                          {time(shift.attendance.checkOutAt)}
+                          {timeRange(
+                            shift.attendance.checkInAt,
+                            shift.attendance.checkOutAt,
+                          )}
                         </td>
                         <td>
                           <button
@@ -461,9 +481,7 @@ function AttendanceContent({ admin }: { admin: boolean }) {
               <dl className="gm-facts">
                 <div className="gm-facts-wide">
                   <dt>Giờ ca</dt>
-                  <dd>
-                    {time(detail.shift.startAt)} – {time(detail.shift.endAt)}
-                  </dd>
+                  <dd>{timeRange(detail.shift.startAt, detail.shift.endAt)}</dd>
                 </div>
                 <div>
                   <dt>Địa điểm</dt>
@@ -488,8 +506,10 @@ function AttendanceContent({ admin }: { admin: boolean }) {
                 <div>
                   <dt>Giờ thực tế</dt>
                   <dd>
-                    {time(detail.shift.attendance.checkInAt)} –{" "}
-                    {time(detail.shift.attendance.checkOutAt)}
+                    {timeRange(
+                      detail.shift.attendance.checkInAt,
+                      detail.shift.attendance.checkOutAt,
+                    )}
                   </dd>
                 </div>
                 <div>

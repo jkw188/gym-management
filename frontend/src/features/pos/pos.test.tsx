@@ -129,14 +129,15 @@ afterEach(() => {
 async function preview() {
   await userEvent.click(screen.getByRole("button", { name: "Sản phẩm" }));
   await userEvent.click(
-    await screen.findByRole("button", { name: "Thêm WATER" }),
+    await screen.findByRole("button", { name: "Thêm Nước uống" }),
   );
-  await userEvent.click(
-    screen.getByRole("button", { name: "Xem báo giá POS" }),
-  );
-  await screen.findByRole("heading", {
-    name: "Xác nhận giá trước khi lập đơn",
-  });
+  await userEvent.click(screen.getByRole("button", { name: "Xem báo giá" }));
+  await screen.findByRole("region", { name: "Báo giá POS" });
+}
+// Giao diện mới: trạng thái đơn hiện bằng 2 chip "Đơn hàng" và "Thanh toán" trong vùng "Đơn POS hiện tại".
+async function orderChip(text: string) {
+  const card = await screen.findByRole("region", { name: "Đơn POS hiện tại" });
+  return within(card).findByText(text, { selector: ".gm-chip" });
 }
 describe("US-53 TC14 POS counter workflow", () => {
   it("anonymous buyer allows empty contacts; create is separate from payment and handover, CASH amount is server due", async () => {
@@ -151,12 +152,22 @@ describe("US-53 TC14 POS counter workflow", () => {
       items: [{ productId, quantity: 1 }],
     });
     await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận lập POS" }),
+      screen.getByRole("button", { name: "Xác nhận lập đơn" }),
     );
-    await screen.findByText("Đã lập POS · Chưa bàn giao");
+    await orderChip("Chờ bàn giao");
+    expect(await orderChip("Chờ thu")).toBeDefined();
+    // Form đối chiếu nằm trong hộp thoại mở bằng nút "Xác nhận thu tiền" của đơn.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xác nhận thu tiền" }),
+    );
     expect(
-      screen.getByText("Chưa xác nhận thanh toán · 25.000 VND"),
+      within(
+        await screen.findByRole("dialog", { name: "Đối chiếu thanh toán" }),
+      ).getByRole("form", { name: "Đối chiếu khoản thu" }),
     ).toBeDefined();
+    expect(screen.getByText("Phải thu theo giao dịch:").textContent).toContain(
+      "25.000",
+    );
     expect(screen.getByLabelText(/Số tiền đối chiếu/)).toHaveProperty(
       "value",
       "25000",
@@ -170,6 +181,32 @@ describe("US-53 TC14 POS counter workflow", () => {
     ).toBeNull();
     expect(ordersApi.fulfill).not.toHaveBeenCalled();
     expect(JSON.stringify(sessionStorage)).not.toContain(quote.quoteToken);
+  });
+  it("Sửa lỗi chạy thử: gõ thẳng số lượng; quá số hàng còn thì về mức tối đa và báo; để trống thì giữ số cũ", async () => {
+    render(
+      <MemoryRouter initialEntries={["/staff/pos"]}>
+        <PosPage />
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Sản phẩm" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Thêm Nước uống" }),
+    );
+    const quantity = screen.getByLabelText(
+      "Số lượng Nước uống",
+    ) as HTMLInputElement;
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, "2");
+    expect(screen.getByRole("button", { name: "Giỏ hàng (2)" })).toBeDefined();
+    await userEvent.clear(quantity);
+    await userEvent.type(quantity, "9");
+    expect(quantity.value).toBe("3");
+    expect(screen.getByText("Chỉ còn 3")).toBeDefined();
+    await userEvent.tab();
+    expect(screen.getByText("Chỉ còn 3")).toBeDefined();
+    await userEvent.clear(quantity);
+    await userEvent.tab();
+    expect(quantity.value).toBe("3");
   });
   it("member is explicitly selected and must be reselected after switching buyer type", async () => {
     vi.spyOn(membersApi, "list").mockResolvedValue({
@@ -197,7 +234,7 @@ describe("US-53 TC14 POS counter workflow", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Sản phẩm" }));
     await userEvent.click(
-      await screen.findByRole("button", { name: "Thêm WATER" }),
+      await screen.findByRole("button", { name: "Thêm Nước uống" }),
     );
     await userEvent.click(
       screen.getByRole("button", { name: "Thông tin khách" }),
@@ -206,28 +243,41 @@ describe("US-53 TC14 POS counter workflow", () => {
       screen.getByLabelText("Loại khách"),
       "MEMBER",
     );
-    expect(
-      screen.getByRole("button", { name: "Xem báo giá POS" }),
-    ).toHaveProperty("disabled", true);
-    await userEvent.click(screen.getByRole("button", { name: "Tìm hội viên" }));
-    await userEvent.click(
-      await screen.findByRole("button", { name: /HV-SELECTED/ }),
+    expect(screen.getByRole("button", { name: "Xem báo giá" })).toHaveProperty(
+      "disabled",
+      true,
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Xem báo giá POS" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Tìm" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Chọn" }));
+    expect(screen.getByText(/Đã chọn:/).textContent).toContain("HV-SELECTED");
+    await userEvent.click(screen.getByRole("button", { name: "Xem báo giá" }));
     await waitFor(() =>
       expect(posApi.preview).toHaveBeenCalledWith(
         expect.objectContaining({ memberId: "d".repeat(24) }),
       ),
+    );
+    // Giao diện mới: đang xem báo giá thì phải "Sửa giỏ hàng" mới đổi được loại khách; báo giá cũ bị bỏ.
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Sửa giỏ hàng" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Thông tin khách" }),
     );
     await userEvent.selectOptions(
       screen.getByLabelText("Loại khách"),
       "ANONYMOUS",
     );
     expect(
-      screen.queryByRole("button", { name: "Xác nhận lập POS" }),
+      screen.queryByRole("button", { name: "Xác nhận lập đơn" }),
     ).toBeNull();
+    await userEvent.selectOptions(
+      screen.getByLabelText("Loại khách"),
+      "MEMBER",
+    );
+    expect(screen.getByRole("button", { name: "Xem báo giá" })).toHaveProperty(
+      "disabled",
+      true,
+    );
   });
   it("successful payment refreshes order version and unlocks the independent handover step", async () => {
     vi.spyOn(paymentsApi, "preview").mockResolvedValue({
@@ -269,10 +319,17 @@ describe("US-53 TC14 POS counter workflow", () => {
     );
     await preview();
     await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận lập POS" }),
+      screen.getByRole("button", { name: "Xác nhận lập đơn" }),
     );
+    await orderChip("Chờ thu");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Xác nhận thu tiền" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Đối chiếu thanh toán",
+    });
     await userEvent.type(
-      await screen.findByLabelText("Căn cứ kiểm tra thực tế"),
+      within(dialog).getByLabelText("Căn cứ kiểm tra thực tế *"),
       "Đã đếm đủ tiền mặt tại quầy",
     );
     await userEvent.click(
@@ -287,7 +344,7 @@ describe("US-53 TC14 POS counter workflow", () => {
       ),
     );
     await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận thu tiền" }),
+      within(dialog).getByRole("button", { name: "Xác nhận thu tiền" }),
     );
     const ack = await screen.findByLabelText(/Tôi đã đối chiếu người nhận/);
     await userEvent.click(ack);
@@ -330,7 +387,7 @@ describe("US-53 TC14 POS counter workflow", () => {
     );
     await preview();
     await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận lập POS" }),
+      screen.getByRole("button", { name: "Xác nhận lập đơn" }),
     );
     const button = await screen.findByRole("button", {
       name: "Xác nhận đã bàn giao",
@@ -356,7 +413,7 @@ describe("US-53 TC14 POS counter workflow", () => {
     });
     await userEvent.click(screen.getByLabelText(/Tôi đã đối chiếu người nhận/));
     await userEvent.click(button);
-    await screen.findByText("Đã lập POS · Đã bàn giao");
+    await orderChip("Đã bàn giao");
     expect(ordersApi.fulfill).toHaveBeenCalledWith(
       id,
       0,
@@ -379,7 +436,7 @@ describe("US-53 TC14 POS counter workflow", () => {
     );
     await preview();
     await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận lập POS" }),
+      screen.getByRole("button", { name: "Xác nhận lập đơn" }),
     );
     await screen.findByRole("button", { name: "Tra cứu kết quả lập POS" });
     const key = vi.mocked(posApi.create).mock.calls[0][1];
@@ -389,7 +446,7 @@ describe("US-53 TC14 POS counter workflow", () => {
     );
     await screen.findByText("Chưa thấy kết quả");
     expect(
-      screen.queryByRole("button", { name: "Xác nhận lập POS" }),
+      screen.queryByRole("button", { name: "Xác nhận lập đơn" }),
     ).toBeNull();
     cleanup();
     render(
@@ -400,7 +457,7 @@ describe("US-53 TC14 POS counter workflow", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Tra cứu kết quả lập POS" }),
     );
-    await screen.findByText("Đã lập POS · Chưa bàn giao");
+    await orderChip("Chờ bàn giao");
     expect(lookup).toHaveBeenLastCalledWith(key);
     expect(posApi.create).toHaveBeenCalledOnce();
   });
@@ -420,36 +477,37 @@ describe("US-53 TC14 POS counter workflow", () => {
         <PosPage />
       </MemoryRouter>,
     );
-    await userEvent.type(
-      screen.getByLabelText("Tên khách (tùy chọn)"),
-      "Khách tại quầy",
-    );
+    await userEvent.type(screen.getByLabelText("Tên khách"), "Khách tại quầy");
     await preview();
     await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận lập POS" }),
+      screen.getByRole("button", { name: "Xác nhận lập đơn" }),
     );
     await screen.findByText("Giá thay đổi");
-    expect(screen.getByLabelText("Tên khách (tùy chọn)")).toHaveProperty(
+    expect(screen.getByLabelText("Tên khách")).toHaveProperty(
       "value",
       "Khách tại quầy",
     );
-    expect(screen.getByLabelText("Số lượng WATER")).toHaveProperty(
+    // Giỏ hàng giữ dòng đã chọn: số lượng nằm trong ô nhập.
+    expect(screen.getByLabelText("Số lượng Nước uống")).toHaveProperty(
       "value",
       "1",
     );
     expect(
-      screen.queryByRole("button", { name: "Xác nhận lập POS" }),
+      screen.queryByRole("button", { name: "Xác nhận lập đơn" }),
     ).toBeNull();
     vi.mocked(posApi.preview).mockRejectedValue(
       new ApiError("Không có quyền", 403),
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Xem báo giá POS" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Xem báo giá" }));
     await screen.findByText("Không có quyền");
+    // Thẻ "Thông tin khách" đang ẩn (đang ở thẻ Sản phẩm) nên tìm cả phần tử ẩn.
     expect(
-      screen.getByRole("group", { name: "1. Khách mua và sản phẩm" }),
+      screen.getByRole("group", { name: "Thông tin khách", hidden: true }),
     ).toHaveProperty("disabled", true);
+    expect(screen.getByRole("group", { name: "Sản phẩm" })).toHaveProperty(
+      "disabled",
+      true,
+    );
   });
   it("loading/empty and out-of-stock prevent selection", async () => {
     vi.mocked(posApi.products).mockResolvedValue({
@@ -465,7 +523,7 @@ describe("US-53 TC14 POS counter workflow", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Sản phẩm" }));
     expect(
-      await screen.findByRole("button", { name: "Thêm WATER" }),
+      await screen.findByRole("button", { name: "Thêm Nước uống" }),
     ).toHaveProperty("disabled", true);
     vi.mocked(posApi.products).mockResolvedValue({
       items: [],
@@ -498,10 +556,11 @@ describe("US-53 TC14 POS counter workflow", () => {
     );
     await preview();
     await userEvent.click(
-      screen.getByRole("button", { name: "Xác nhận lập POS" }),
+      screen.getByRole("button", { name: "Xác nhận lập đơn" }),
     );
-    await screen.findByText("Đã lập POS · Chưa bàn giao");
+    await orderChip("Chờ bàn giao");
     expect(screen.queryByLabelText("Lý do hủy")).toBeNull();
+    expect(screen.getByText(/Đã lập đơn tại quầy/)).toBeDefined();
 
     vi.mocked(ordersApi.detail).mockResolvedValue({
       ...row,
@@ -522,6 +581,10 @@ describe("US-53 TC14 POS counter workflow", () => {
       screen.getByRole("button", { name: "Xác nhận hủy đơn" }),
     );
     await screen.findByText(/Đã hủy đơn/);
+    // Đơn đã hủy thì không còn nhắc thu tiền và bàn giao.
+    await waitFor(() =>
+      expect(screen.queryByText(/Đã lập đơn tại quầy/)).toBeNull(),
+    );
     expect(send).toHaveBeenCalledOnce();
     expect(send.mock.calls[0]).toEqual([
       id,
