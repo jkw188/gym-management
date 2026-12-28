@@ -40,13 +40,13 @@ export class AuthSessionsRepository implements OnModuleInit {
   }
   // Tìm phiên theo bản băm của refresh token.
   findByHash(hash: string) {
-    // Chỉ ghi khi phiên vẫn giữ token cũ, chưa thu hồi, chưa hết hạn và phiên bản xác thực chưa đổi.
-    // Không khớp thì trả null và không đổi gì.
     return this.sessions.findOne({ refresh_hash: hash }).exec();
   }
   // Thay refresh token cũ bằng token mới. Token cũ dùng xong là hết giá trị, tránh bị dùng lại.
   rotate(session: AuthSession, previousHash: string, nextHash: string) {
-    // The old verifier and validity predicates are part of the write: only one concurrent request wins.
+    // Chỉ ghi khi phiên vẫn giữ token cũ, chưa thu hồi, chưa hết hạn và phiên bản xác thực chưa đổi.
+    // Không khớp thì trả null và không đổi gì.
+    // Các điều kiện nằm ngay trong lệnh ghi, nên hai request cùng lúc thì chỉ một request thắng.
     return this.sessions
       .findOneAndUpdate(
         { _id: session._id, refresh_hash: previousHash, revoked_at: null, expires_at: { $gt: new Date() }, auth_version: session.auth_version },
