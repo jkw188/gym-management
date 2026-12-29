@@ -34,7 +34,7 @@ export function TransferPanel({ option, amountDue }: { option: TransferOption; a
             <dt>Số tài khoản</dt>
             <dd className="jk-transfer-number">{option.accountNumber}</dd>
           </div>
-          <button type="button" className="jk-transfer-copy" aria-label="Sao chép số tài khoản" onClick={() => void copy("số tài khoản", option.accountNumber)}>
+          <button type="button" className="secondary jk-transfer-copy" aria-label="Sao chép số tài khoản" onClick={() => void copy("số tài khoản", option.accountNumber)}>
             Sao chép
           </button>
         </div>
@@ -48,7 +48,7 @@ export function TransferPanel({ option, amountDue }: { option: TransferOption; a
             <dd className="jk-transfer-amount">{formatVnd(amountDue)}</dd>
           </div>
           {/* Chép số thuần (1150000) vì ô số tiền của ứng dụng ngân hàng thường không nhận dấu chấm và ký hiệu đồng. */}
-          <button type="button" className="jk-transfer-copy" aria-label="Sao chép số tiền" onClick={() => void copy("số tiền", amountDue)}>
+          <button type="button" className="secondary jk-transfer-copy" aria-label="Sao chép số tiền" onClick={() => void copy("số tiền", amountDue)}>
             Sao chép
           </button>
         </div>
@@ -57,7 +57,7 @@ export function TransferPanel({ option, amountDue }: { option: TransferOption; a
             <dt>Nội dung chuyển khoản</dt>
             <dd>{option.transferContent}</dd>
           </div>
-          <button type="button" className="jk-transfer-copy" aria-label="Sao chép nội dung" onClick={() => void copy("nội dung chuyển khoản", option.transferContent)}>
+          <button type="button" className="secondary jk-transfer-copy" aria-label="Sao chép nội dung" onClick={() => void copy("nội dung chuyển khoản", option.transferContent)}>
             Sao chép
           </button>
         </div>

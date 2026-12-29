@@ -371,35 +371,42 @@ function OwnOrderDetailView({ id, justCreated, onBack }: { id: string; justCreat
                   </>
                 )}
               </dl>
+              {/* Khách chọn chuyển khoản: cách trả khác nằm ở cột phụ này, để khung số tài khoản bên trái chỉ nói một việc. */}
+              {instructions && instructions.transferOptions && instructions.transferOptions.length > 0 && (
+                <div className="jk-order-other">
+                  <h3>Cách trả khác</h3>
+                  <OtherPayments value={instructions} />
+                </div>
+              )}
+              {/* Hàng nút cuối khung thông tin: Về danh sách, Tải lại đơn, Hủy đơn. Đặt trong khung này để hai cột cao bằng nhau. */}
+              <div className="order-actions">
+                <button type="button" className="secondary" disabled={locked} onClick={onBack}>
+                  <Icon name="back" /> Về danh sách
+                </button>
+                <button type="button" className="secondary" disabled={locked || loading} onClick={() => void load()}>
+                  <Icon name="retry" /> Tải lại đơn
+                </button>
+                {/* US-42-F04, TC09–TC11: hủy qua component dùng chung của US-45 (khóa Idempotency-Key, gửi lại cùng key, tra kết quả).
+                Nút "Hủy đơn" chỉ hiện khi server báo cancelAllowed, bấm mới mở form trong cửa sổ nổi; sau khi hủy, kết quả hiện ngay trên trang. */}
+                <OrderCancellation
+                  key={order.id}
+                  own
+                  dialog
+                  allowed={order.cancelAllowed}
+                  onLockedChange={setLocked}
+                  onChanged={load}
+                  order={{
+                    id: order.id,
+                    status: order.status,
+                    version: order.version,
+                    total: order.total,
+                    transactionStatus: order.transactionStatus,
+                    reservationState: order.reservationState,
+                    refunds: [],
+                  }}
+                />
+              </div>
             </section>
-          </div>
-          {/* Hàng nút cuối chi tiết đơn: Tải lại đơn, Về danh sách bên trái, Hủy đơn bên phải (CSS .order-actions). */}
-          <div className="order-actions">
-            {/* US-42-F04, TC09–TC11: hủy qua component dùng chung của US-45 (khóa Idempotency-Key, gửi lại cùng key, tra kết quả).
-            Nút "Hủy đơn" chỉ hiện khi server báo cancelAllowed, bấm mới mở form trong cửa sổ nổi; sau khi hủy, kết quả hiện ngay trên trang. */}
-            <OrderCancellation
-              key={order.id}
-              own
-              dialog
-              allowed={order.cancelAllowed}
-              onLockedChange={setLocked}
-              onChanged={load}
-              order={{
-                id: order.id,
-                status: order.status,
-                version: order.version,
-                total: order.total,
-                transactionStatus: order.transactionStatus,
-                reservationState: order.reservationState,
-                refunds: [],
-              }}
-            />
-            <button type="button" className="secondary" title="Tải lại đơn" disabled={locked || loading} onClick={() => void load()}>
-              <Icon name="retry" label="Tải lại đơn" />
-            </button>
-            <button type="button" className="secondary" disabled={locked} onClick={onBack}>
-              Về danh sách
-            </button>
           </div>
         </>
       )}
@@ -443,14 +450,23 @@ function PaymentInstructionsView({ value, deadline }: { value: OwnPaymentInstruc
           Chuyển trước {orderDate(deadline)}. Nhân viên kiểm tra tiền về tài khoản rồi mới xác nhận đơn, bạn không cần ra quầy để trả tiền.
         </p>
       )}
+      {/* Có khung chuyển khoản thì phần này đã hiện ở cột bên phải, không in lặp lại. */}
+      {transferOptions.length === 0 && <OtherPayments value={value} />}
+    </section>
+  );
+}
+
+// Trả qua VNPAY hoặc tiền mặt tại quầy.
+function OtherPayments({ value }: { value: OwnPaymentInstructions }) {
+  return (
+    <>
       {/* US-68-TC05: đơn WEBSITE trả qua VNPAY khi backend báo đã cấu hình và khách không chọn tiền mặt. */}
       {showVnpayButton(value) && value.transactionId && (
         <VnpayPayButton transactionId={value.transactionId} transactionVersion={value.transactionVersion ?? 0} />
       )}
       <p className="jk-order-cash">
-        {transferOptions.length > 0 && "Hoặc: "}
         {value.cashInstructions} Quầy: {value.pickupLocation}.
       </p>
-    </section>
+    </>
   );
 }
