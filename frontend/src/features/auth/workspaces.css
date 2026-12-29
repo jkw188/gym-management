@@ -592,12 +592,6 @@
 .jk-workspace-main .jk-screen-actions label {
   margin: 0;
 }
-.jk-workspace-main .orders-page form.jk-screen-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
 .jk-workspace-main .jk-cart-columns {
   grid-template-columns: minmax(0, 1.8fr) minmax(220px, 0.75fr);
 }
@@ -1522,6 +1516,14 @@
   background: none;
   border: 0;
   box-shadow: none;
+}
+/* Trang đơn hàng của hội viên: ô tìm kiếm và nút Bộ lọc nằm một hàng ngang cạnh tiêu đề (điện thoại vẫn xếp hai dòng). */
+.orders-page > .jk-screen-bar > .jk-filter-bar {
+  flex: 0 1 460px;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
 }
 .jk-filter-search,
 .jk-filter-actions,
@@ -4026,4 +4028,220 @@
   gap: 10px;
   margin: 0;
   padding: 0 14px 8px;
+}
+
+/* ===== Chi tiết đơn hàng của hội viên (/member/orders) ===== */
+.jk-order-detail {
+  display: grid;
+  gap: 14px;
+}
+.jk-order-detail :is(h1, h2, h3, p, ul, dl, dt, dd) {
+  margin: 0;
+}
+.jk-order-detail h3 {
+  font-size: 1.05rem;
+}
+.jk-order-created {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #e3f5ea;
+  color: #14532d;
+  font-weight: 600;
+}
+.jk-order-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.jk-order-head h2 {
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.jk-order-head p,
+.jk-order-cash {
+  color: #465672;
+  font-size: 0.875rem;
+}
+.jk-order-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.jk-order-note {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fdf3dc;
+  color: #6b4100;
+  font-size: 0.9rem;
+}
+/* Có phần trả tiền thì chia hai cột, cột trả tiền rộng hơn; không có thì chỉ còn một cột thông tin đơn. */
+.jk-order-columns {
+  display: grid;
+  align-items: stretch; /* hai khung cao bằng nhau */
+  gap: 14px;
+}
+.jk-order-columns[data-with-payment] {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+.jk-order-payment,
+.jk-order-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+/* backdrop-filter làm cửa sổ nổi "Hủy đơn" bị nhốt trong khung này, nên phải tắt ở đây. */
+.jk-workspace-main .jk-order-detail .jk-order-columns .jk-order-summary {
+  backdrop-filter: none;
+}
+/* Khung tài khoản nhận: nền xanh nhạt, viền xanh; số tài khoản to và màu xanh để mắt nhìn vào đây trước. */
+.jk-transfer {
+  display: grid;
+  gap: 10px;
+  padding: clamp(14px, 1.6vw, 20px);
+  border: 1.5px solid #8fb8f5;
+  border-radius: 14px;
+  background: #eaf3ff;
+  color: #122346;
+}
+.jk-transfer-bank {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.jk-transfer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.jk-transfer-row > div {
+  min-width: 0;
+}
+.jk-transfer dt {
+  color: #465672;
+  font-size: 0.8125rem;
+}
+.jk-transfer dd {
+  color: #122346;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Số tài khoản là chữ lớn nhất khung; các chữ số rộng bằng nhau cho dễ dò. */
+.jk-transfer .jk-transfer-number {
+  color: #1748b0;
+  font-size: clamp(1.75rem, 4vw, 2.375rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.jk-transfer .jk-transfer-amount {
+  color: #b42318;
+  font-size: 1.375rem;
+}
+.jk-transfer dl {
+  display: grid;
+  gap: 10px;
+}
+.jk-workspace-main .jk-order-detail .jk-transfer .jk-transfer-copy {
+  flex: none;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid #8fb8f5;
+  border-radius: 9px;
+  background: #fff;
+  color: #1748b0;
+  font-size: 0.875rem;
+  box-shadow: none;
+}
+.jk-workspace-main .jk-order-detail .jk-transfer .jk-transfer-copy:hover {
+  background: #d9e8ff;
+}
+.jk-transfer-warning {
+  color: #6b4100;
+  font-size: 0.875rem;
+}
+.jk-order-other {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #d8e3f2;
+}
+.jk-order-summary ul {
+  padding: 0;
+  list-style: none;
+}
+.jk-order-summary li,
+.jk-order-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #d8e3f2;
+}
+.jk-order-summary li small {
+  display: block;
+  color: #465672;
+}
+.jk-order-total strong {
+  font-size: 1.15rem;
+}
+.jk-order-summary dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  font-size: 0.9rem;
+}
+.jk-order-summary dt {
+  color: #465672;
+}
+.jk-order-summary dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+/* Ba nút cuối khung: cùng chiều cao, cùng kiểu viền, chia đều bề ngang; margin-top auto đẩy hàng nút xuống đáy khung. */
+.jk-order-detail .order-actions {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 0;
+}
+.jk-workspace-main .jk-order-detail .order-actions > button,
+.jk-workspace-main .jk-order-detail .order-actions > section > button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid #c9d8ee;
+  border-radius: 9px;
+  background: #fff;
+  color: #1c3157;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.jk-workspace-main .jk-order-detail .order-actions > button:hover:not(:disabled) {
+  background: #eaf3ff;
+}
+.jk-workspace-main .jk-order-detail .order-actions > section > button {
+  border-color: #efb4ae;
+  color: #b42318;
+}
+.jk-workspace-main .jk-order-detail .order-actions > section > button:hover:not(:disabled) {
+  background: #fdecea;
+}
+@media (max-width: 860px) {
+  .jk-order-columns[data-with-payment] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -8,10 +8,12 @@ import { Icon } from '../../components/Icon';
 import { PuzzlerBlanks, PuzzlerColGroup, PuzzlerEmpty, PuzzlerPagination } from "../../components/Puzzler";
 import { useViewportList, withListLimit } from "../../components/useViewportList";
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { formatVnd } from '../../utils/money';
 import { notificationFeed } from '../notifications/notification-feed';
 import { myOrdersApi, type OwnOrderDetail, type OwnOrderFilter, type OwnOrderPage, type OwnPaymentInstructions } from './my-orders.api';
 import { OrderCancellation } from './OrderCancellation';
+import { TransferPanel } from './TransferPanel';
 import { showVnpayButton } from '../payments/useVnpayRedirect';
 import { VnpayPayButton } from '../payments/VnpayPayButton';
 import { orderDate } from './orders.api';
@@ -29,8 +31,19 @@ const messageOf = (cause: unknown) => (cause instanceof Error ? cause.message : 
 const moneyOrUnknown = (value: string | null) => (value === null ? "Cần đối chiếu" : formatVnd(value));
 const transactionLabel = (value: string | null) => (value ? TRANSACTION_LABEL[value] : "Cần đối chiếu");
 
-// Trang đơn hàng của hội viên: danh sách, lọc và chi tiết.
-export function MyOrdersPage() {
+// Route /member/orders: đọc mã đơn vừa tạo mà trang đặt hàng gửi kèm địa chỉ (khách chọn chuyển khoản) rồi đưa cho trang đơn hàng.
+export function MyOrdersRoute() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Vào từ menu thì location.state là null → không có đơn vừa tạo, trang mở danh sách như thường.
+  const createdOrderId = (location.state as { createdOrderId?: string } | null)?.createdOrderId ?? null;
+  // Xóa mã đơn đi kèm địa chỉ; nếu giữ lại thì bấm F5 ở danh sách sẽ lại mở đơn đó.
+  const clearCreated = () => navigate("/member/orders", { replace: true, state: null });
+  return <MyOrdersPage createdOrderId={createdOrderId} onLeaveCreated={clearCreated} />;
+}
+
+// Trang đơn hàng của hội viên: danh sách, lọc và chi tiết. Có createdOrderId thì mở thẳng chi tiết đơn đó, không bắt khách tự tìm.
+export function MyOrdersPage({ createdOrderId = null, onLeaveCreated }: { createdOrderId?: string | null; onLeaveCreated?: () => void }) {
   // filter = bộ lọc đang áp dụng; statusInput/qInput = giá trị đang gõ, chỉ áp dụng khi bấm "Lọc".
   const [filter, setFilter] = useState<OwnOrderFilter>({ status: "", q: "", page: 1 });
   const [statusInput, setStatusInput] = useState("");
@@ -39,7 +52,7 @@ export function MyOrdersPage() {
   const [data, setData] = useState<OwnOrderPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(createdOrderId);
   const { listRef, limit, ready } = useViewportList(() => setFilter((value) => ({ ...value, page: 1 })), { rowHeight: 56, headerHeight: 39 });
 
   useEffect(() => {
@@ -85,7 +98,13 @@ export function MyOrdersPage() {
     return () => window.clearTimeout(timer);
   }, [qInput]);
 
-  if (selectedId) return <OwnOrderDetailView id={selectedId} onBack={() => setSelectedId(null)} />;
+  // Về danh sách: bỏ đơn đang chọn; nếu vào từ trang đặt hàng thì báo route xóa mã đơn vừa tạo.
+  function backToList() {
+    setSelectedId(null);
+    if (createdOrderId) onLeaveCreated?.();
+  }
+
+  if (selectedId) return <OwnOrderDetailView id={selectedId} justCreated={selectedId === createdOrderId} onBack={backToList} />;
 
   return (
     <section className="auth-card orders-page">
@@ -206,7 +225,8 @@ export function MyOrdersPage() {
 }
 
 // Chi tiết một đơn: snapshot, ba lớp trạng thái, hướng dẫn thanh toán (nếu server cho phép) và form hủy dùng chung của US-45.
-function OwnOrderDetailView({ id, onBack }: { id: string; onBack: () => void }) {
+// justCreated = khách vừa đặt đơn này xong (chuyển từ trang đặt hàng sang) → hiện thêm lời báo đặt hàng thành công.
+function OwnOrderDetailView({ id, justCreated, onBack }: { id: string; justCreated: boolean; onBack: () => void }) {
   const [order, setOrder] = useState<OwnOrderDetail | null>(null);
   const [instructions, setInstructions] = useState<OwnPaymentInstructions | null>(null);
   const [instructionsError, setInstructionsError] = useState("");
@@ -256,84 +276,137 @@ function OwnOrderDetailView({ id, onBack }: { id: string; onBack: () => void }) 
   );
 
   return (
-    <section>
+    <section className="jk-order-detail">
       <h1>Đơn hàng của tôi</h1>
       {loading && <p role="status">Đang tải chi tiết đơn…</p>}
       {error && <p role="alert">{error}</p>}
       {order && (
         <>
-          <h2>{order.code}</h2>
-          {/* US-42-F02, TC05: ba lớp trạng thái hiển thị riêng. */}
-          <p>
-            Đơn: {ORDER_LABEL[order.status]} · Tiền: {transactionLabel(order.transactionStatus)}
-            {order.refundState !== "NONE" && (
-              <>
-                {" "}
-                · Hoàn: {REFUND_LABEL[order.refundState]} {formatVnd(order.refundAmount)}
-              </>
-            )}
-          </p>
-          <p>
-            Đặt lúc {orderDate(order.createdAt)} · Hạn giữ hàng đến {orderDate(order.reservationExpiresAt)}
-          </p>
-          {order.confirmedAt && <p>Chuẩn bị xong lúc {orderDate(order.confirmedAt)}</p>}
-          {order.fulfilledAt && <p>Bàn giao lúc {orderDate(order.fulfilledAt)}</p>}
-          {order.cancelledAt && (
-            <p>
-              Hủy lúc {orderDate(order.cancelledAt)} · Lý do: {order.cancellationReason}
+          {/* Chỉ hiện khi vừa đặt xong và đơn còn chờ trả tiền; trả rồi hoặc hủy rồi thì lời nhắc này không còn đúng. */}
+          {justCreated && order.paymentAllowed && (
+            <p role="status" className="jk-order-created">
+              Đã tạo đơn thành công. Mời bạn chuyển khoản theo thông tin bên dưới.
             </p>
           )}
+          <header className="jk-order-head">
+            <div>
+              <h2>{order.code}</h2>
+              <p>Đặt lúc {orderDate(order.createdAt)}</p>
+            </div>
+            {/* US-42-F02, TC05: ba lớp trạng thái (đơn, tiền, hoàn) hiển thị riêng, mỗi lớp một nhãn. */}
+            <div className="jk-order-chips">
+              <StatusChip tone={order.status === "COMPLETED" ? "good" : order.status === "CANCELLED" ? "bad" : order.status === "CONFIRMED" ? "info" : "warn"}>
+                {ORDER_LABEL[order.status]}
+              </StatusChip>
+              <StatusChip tone={order.transactionStatus === "SETTLED" ? "good" : order.transactionStatus === "CANCELLED" ? "bad" : "warn"}>
+                {transactionLabel(order.transactionStatus)}
+              </StatusChip>
+              {order.refundState !== "NONE" && (
+                <StatusChip tone={order.refundState === "SUCCEEDED" ? "good" : order.refundState === "FAILED" ? "bad" : "warn"}>
+                  {REFUND_LABEL[order.refundState]} {formatVnd(order.refundAmount)}
+                </StatusChip>
+              )}
+            </div>
+          </header>
           {/* US-42-TC08: hết hạn theo server; trang không tự đổi trạng thái hay giải phóng hàng. */}
           {order.expired && (order.status === "PENDING" || order.status === "CONFIRMED") && (
-            <p>Đã hết hạn giữ hàng. Đơn đang chờ hệ thống hủy; nếu bạn đã chuyển khoản, hãy liên hệ quầy để đối chiếu.</p>
+            <p className="jk-order-note">Đã hết hạn giữ hàng. Đơn đang chờ hệ thống hủy; nếu bạn đã chuyển khoản, hãy liên hệ quầy để đối chiếu.</p>
           )}
-          {/* US-42-F03: snapshot lúc đặt – tên, giá, người nhận, quầy không đổi theo catalog/hồ sơ hiện tại. */}
-          <ul>
-            {order.items.map((item) => (
-              <li key={item.id}>
-                {item.name} · {formatVnd(item.unitPrice)} × {item.quantity} = {formatVnd(item.lineTotal)}
-              </li>
-            ))}
-          </ul>
-          <p>Tổng: {moneyOrUnknown(order.total)}</p>
-          <p>
-            Người nhận: {order.recipientName}
-            {order.recipientPhone && ` · ${localPhone(order.recipientPhone)}`}
-          </p>
-          <p>Quầy nhận hàng: {order.pickupLocation}</p>
           {/* US-42-F05: đã thu và còn hạn → chỉ nhắc đến quầy nhận hàng. */}
           {order.transactionStatus === "SETTLED" && !order.expired && (order.status === "PENDING" || order.status === "CONFIRMED") && (
-            <p>Đơn đã thanh toán. Mời bạn đến quầy nhận hàng trước {orderDate(order.reservationExpiresAt)}.</p>
+            <p className="jk-order-note">Đơn đã thanh toán. Mời bạn đến quầy nhận hàng trước {orderDate(order.reservationExpiresAt)}.</p>
           )}
-          {instructionsError && <p>Không tải được hướng dẫn thanh toán: {instructionsError}</p>}
-          {instructions && <PaymentInstructionsView value={instructions} deadline={order.reservationExpiresAt} />}
-          {/* Hàng nút cuối chi tiết đơn: Tải lại đơn, Về danh sách bên trái, Hủy đơn bên phải (CSS .order-actions). */}
-          <div className="order-actions">
-            {/* US-42-F04, TC09–TC11: hủy qua component dùng chung của US-45 (khóa Idempotency-Key, gửi lại cùng key, tra kết quả).
-            Nút "Hủy đơn" chỉ hiện khi server báo cancelAllowed, bấm mới mở form trong cửa sổ nổi; sau khi hủy, kết quả hiện ngay trên trang. */}
-            <OrderCancellation
-              key={order.id}
-              own
-              dialog
-              allowed={order.cancelAllowed}
-              onLockedChange={setLocked}
-              onChanged={load}
-              order={{
-                id: order.id,
-                status: order.status,
-                version: order.version,
-                total: order.total,
-                transactionStatus: order.transactionStatus,
-                reservationState: order.reservationState,
-                refunds: [],
-              }}
-            />
-            <button type="button" className="secondary" title="Tải lại đơn" disabled={locked || loading} onClick={() => void load()}>
-              <Icon name="retry" label="Tải lại đơn" />
-            </button>
-            <button type="button" className="secondary" disabled={locked} onClick={onBack}>
-              Về danh sách
-            </button>
+          {instructionsError && <p role="alert">Không tải được hướng dẫn thanh toán: {instructionsError}</p>}
+          {/* Phần trả tiền đứng trước phần hàng hóa: đơn chưa trả thì đây là việc khách cần làm tiếp. */}
+          <div className="jk-order-columns" data-with-payment={instructions ? "true" : undefined}>
+            {instructions && <PaymentInstructionsView value={instructions} deadline={order.reservationExpiresAt} />}
+            {/* US-42-F03: snapshot lúc đặt – tên, giá, người nhận, quầy không đổi theo catalog/hồ sơ hiện tại. */}
+            <section className="jk-glass-panel jk-order-summary" aria-label="Thông tin đơn hàng">
+              <h3>Thông tin đơn hàng</h3>
+              <ul>
+                {order.items.map((item) => (
+                  <li key={item.id}>
+                    <span>
+                      <strong>{item.name}</strong>
+                      <small>
+                        {formatVnd(item.unitPrice)} × {item.quantity}
+                      </small>
+                    </span>
+                    <span>{formatVnd(item.lineTotal)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="jk-order-total">
+                <span>Tổng</span> <strong>{moneyOrUnknown(order.total)}</strong>
+              </p>
+              <dl>
+                <dt>Người nhận</dt>
+                <dd>
+                  {order.recipientName}
+                  {order.recipientPhone && ` · ${localPhone(order.recipientPhone)}`}
+                </dd>
+                <dt>Quầy nhận hàng</dt>
+                <dd>{order.pickupLocation}</dd>
+                <dt>Giữ hàng đến</dt>
+                <dd>{orderDate(order.reservationExpiresAt)}</dd>
+                {/* Các mốc dưới đây chỉ hiện khi việc đó đã xảy ra. */}
+                {order.confirmedAt && (
+                  <>
+                    <dt>Chuẩn bị xong lúc</dt>
+                    <dd>{orderDate(order.confirmedAt)}</dd>
+                  </>
+                )}
+                {order.fulfilledAt && (
+                  <>
+                    <dt>Bàn giao lúc</dt>
+                    <dd>{orderDate(order.fulfilledAt)}</dd>
+                  </>
+                )}
+                {order.cancelledAt && (
+                  <>
+                    <dt>Hủy lúc</dt>
+                    <dd>{orderDate(order.cancelledAt)}</dd>
+                    <dt>Lý do hủy đơn</dt>
+                    <dd>{order.cancellationReason}</dd>
+                  </>
+                )}
+              </dl>
+              {/* Khách chọn chuyển khoản: cách trả khác nằm ở cột phụ này, để khung số tài khoản bên trái chỉ nói một việc. */}
+              {instructions && instructions.transferOptions && instructions.transferOptions.length > 0 && (
+                <div className="jk-order-other">
+                  <h3>Cách trả khác</h3>
+                  <OtherPayments value={instructions} />
+                </div>
+              )}
+              {/* Hàng nút cuối khung thông tin: Về danh sách, Tải lại đơn, Hủy đơn. Đặt trong khung này để hai cột cao bằng nhau. */}
+              <div className="order-actions">
+                <button type="button" className="secondary" disabled={locked} onClick={onBack}>
+                  <Icon name="back" /> Về danh sách
+                </button>
+                <button type="button" className="secondary" disabled={locked || loading} onClick={() => void load()}>
+                  <Icon name="retry" /> Tải lại đơn
+                </button>
+                {/* US-42-F04, TC09–TC11: hủy qua component dùng chung của US-45 (khóa Idempotency-Key, gửi lại cùng key, tra kết quả).
+                Nút "Hủy đơn" chỉ hiện khi server báo cancelAllowed, bấm mới mở form trong cửa sổ nổi; sau khi hủy, kết quả hiện ngay trên trang. */}
+                <OrderCancellation
+                  key={order.id}
+                  own
+                  dialog
+                  allowed={order.cancelAllowed}
+                  onLockedChange={setLocked}
+                  onChanged={load}
+                  order={{
+                    id: order.id,
+                    status: order.status,
+                    version: order.version,
+                    total: order.total,
+                    transactionStatus: order.transactionStatus,
+                    reservationState: order.reservationState,
+                    refunds: [],
+                  }}
+                />
+              </div>
+            </section>
           </div>
         </>
       )}
@@ -358,29 +431,42 @@ function OwnOrderDetailView({ id, onBack }: { id: string; onBack: () => void }) 
 // US-42-TC07: hướng dẫn thanh toán – mã giao dịch, số tiền, quầy, tiền mặt và tài khoản nhận đã cấu hình (nếu có).
 // Không có nút "Tôi đã chuyển khoản": chỉ nhân viên xác nhận khoản thu.
 function PaymentInstructionsView({ value, deadline }: { value: OwnPaymentInstructions; deadline: string }) {
+  // Server chỉ trả tài khoản nhận khi khách chọn chuyển khoản và phòng tập đã cấu hình; không có thì danh sách rỗng.
+  const transferOptions = value.transferOptions ?? [];
   return (
-    <section aria-label="Hướng dẫn thanh toán">
-      <h3>Hướng dẫn thanh toán</h3>
-      <p>
-        Mã giao dịch: <strong>{value.transactionCode}</strong> · Số tiền: {formatVnd(value.amountDue)} · Hạn: {orderDate(deadline)}
-      </p>
-      <p>Quầy: {value.pickupLocation}</p>
-      <p>{value.cashInstructions}</p>
-      {value.transferOptions && value.transferOptions.length > 0 && (
-        <ul>
-          {value.transferOptions.map((option) => (
-            <li key={option.receivingAccountCode}>
-              Chuyển khoản: {option.bankName} · Số tài khoản {option.accountNumber} · {option.accountName}
-              {/* Nội dung chuyển khoản do server đặt; thường trùng mã giao dịch ở trên nên không in lặp lại. */}
-              {" · "}Nội dung: {option.transferContent === value.transactionCode ? "ghi đúng mã giao dịch ở trên" : option.transferContent}
-            </li>
-          ))}
-        </ul>
+    <section className="jk-glass-panel jk-order-payment" aria-label="Hướng dẫn thanh toán">
+      <h3>{transferOptions.length > 0 ? "Chuyển khoản để hoàn tất đơn" : "Hướng dẫn thanh toán"}</h3>
+      {transferOptions.map((option) => (
+        <TransferPanel key={option.receivingAccountCode} option={option} amountDue={value.amountDue} />
+      ))}
+      {/* Không có khung chuyển khoản thì hiện mã giao dịch và số tiền ở đây để khách đọc cho nhân viên tại quầy. */}
+      {transferOptions.length === 0 && (
+        <p>
+          Mã giao dịch: <strong>{value.transactionCode}</strong> · Số tiền: <strong>{formatVnd(value.amountDue)}</strong>
+        </p>
       )}
+      {transferOptions.length > 0 && (
+        <p className="jk-order-note">
+          Chuyển trước {orderDate(deadline)}. Nhân viên kiểm tra tiền về tài khoản rồi mới xác nhận đơn, bạn không cần ra quầy để trả tiền.
+        </p>
+      )}
+      {/* Có khung chuyển khoản thì phần này đã hiện ở cột bên phải, không in lặp lại. */}
+      {transferOptions.length === 0 && <OtherPayments value={value} />}
+    </section>
+  );
+}
+
+// Trả qua VNPAY hoặc tiền mặt tại quầy.
+function OtherPayments({ value }: { value: OwnPaymentInstructions }) {
+  return (
+    <>
       {/* US-68-TC05: đơn WEBSITE trả qua VNPAY khi backend báo đã cấu hình và khách không chọn tiền mặt. */}
       {showVnpayButton(value) && value.transactionId && (
         <VnpayPayButton transactionId={value.transactionId} transactionVersion={value.transactionVersion ?? 0} />
       )}
-    </section>
+      <p className="jk-order-cash">
+        {value.cashInstructions} Quầy: {value.pickupLocation}.
+      </p>
+    </>
   );
 }

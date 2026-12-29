@@ -1,7 +1,7 @@
 // Tầng giao diện – trang (US-41 bước 4): /member/checkout – Member xem giá và quầy nhận, nhập người nhận/cách trả, xác nhận đặt hàng một lần.
 // Giá, tổng và trạng thái do server quyết định; trang chỉ hiển thị. Không có nút "tôi đã trả" (US-41-F04).
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { formatVnd } from '../../utils/money';
@@ -57,6 +57,7 @@ function checkPhone(value: string): string {
 // Trang đặt hàng: xem giá do server tính, chọn cách trả rồi xác nhận.
 export function CheckoutPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [cart, setCart] = useState<Cart | null>(null);
   const [preview, setPreview] = useState<OrderPreview | null>(null);
   const [empty, setEmpty] = useState(false);
@@ -134,6 +135,13 @@ export function CheckoutPage() {
       setCreated(result);
       // Server đã làm trống giỏ khi tạo đơn, nên biểu tượng giỏ cũng về 0.
       announceCartQuantity(0);
+      // Chuyển khoản ngân hàng: mở thẳng chi tiết đơn, nơi có ngân hàng, số tài khoản và nội dung chuyển khoản.
+      // Đơn 0 đồng đã SETTLED ngay khi tạo, không cần chuyển tiền nên vẫn ở lại màn hình kết quả.
+      // replace: thay trang đặt hàng trong lịch sử, để nút Back không quay lại form đã gửi.
+      if (method === "TRANSFER" && result.transactionStatus === "PENDING") {
+        navigate("/member/orders", { replace: true, state: { createdOrderId: result.id } });
+        return;
+      }
       // US-68 D27: đơn tạo với ý định VNPAY → đọc hướng dẫn thanh toán của đơn rồi mở VNPAY.
       if (method === "VNPAY") await vnpay.payFromInstructions(() => myOrdersApi.paymentInstructions(result.id), result.transactionId);
     } catch (failure) {
@@ -334,7 +342,7 @@ export function CheckoutPage() {
               </label>
             </fieldset>
             {/* US-41-F04: chuyển khoản ngân hàng chỉ là ý định; nhân viên xác minh mới ghi nhận đã trả. */}
-            {method === "TRANSFER" && <p>Đơn chuyển khoản phải chờ nhân viên xác minh khoản tiền trước khi ghi nhận thanh toán.</p>}
+            {method === "TRANSFER" && <p>Đặt hàng xong, trang sẽ hiện số tài khoản để bạn chuyển. Đơn chuyển khoản phải chờ nhân viên xác minh khoản tiền trước khi ghi nhận thanh toán.</p>}
 
             <button type="submit" className="jk-work-primary" disabled={busy}>
               Xác nhận đặt hàng

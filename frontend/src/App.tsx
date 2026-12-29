@@ -48,7 +48,7 @@ import { RetailCatalogPage } from "./features/retail/RetailCatalogPage";
 import { StockReceiptsPage } from "./features/stock/StockReceiptsPage";
 import { InventoryPage } from "./features/inventory/InventoryPage";
 import { OrdersPage } from "./features/orders/OrdersPage";
-import { MyOrdersPage } from "./features/orders/MyOrdersPage";
+import { MyOrdersRoute } from "./features/orders/MyOrdersPage";
 import { RefundsPage } from "./features/refunds/RefundsPage";
 import { PosPage } from "./features/pos/PosPage";
 import { ShopPage } from "./features/shop/ShopPage";
@@ -246,7 +246,7 @@ export default function App() {
                   <Route path="/member/vnpay-result" element={<VnpayResultPage />} />
                   {/* US-27: lịch PT riêng và xem giờ trống của PT. */}
                   <Route path="/member/pt-bookings" element={<PtBookingsPage />} />
-                  <Route path="/member/orders" element={<MyOrdersPage />} />
+                  <Route path="/member/orders" element={<MyOrdersRoute />} />
                   {/* US-40: giỏ hàng của Member; vai trò khác bị ProtectedRoute chặn, không gọi API giỏ. */}
                   <Route path="/member/cart" element={<CartPage />} />
                   {/* US-41-TC18: đặt hàng từ giỏ chỉ cho MEMBER; vai trò khác thấy "Không có quyền truy cập", không gọi API đặt đơn. */}
