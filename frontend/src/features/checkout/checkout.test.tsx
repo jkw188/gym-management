@@ -12,6 +12,7 @@
 //     khóa nút khi đang gửi (bấm đúp chỉ một POST).
 //   - 201: chữ "Đã tạo đơn" + mã đơn; trạng thái đơn "Chờ xác nhận" và trạng thái tiền hiển thị riêng: PENDING → "Chưa thanh toán", SETTLED → "Đã thanh toán";
 //     hạn giữ hàng theo giờ Việt Nam (dd/mm/yyyy, HH:mm); liên kết "Xem đơn hàng của tôi" (/member/orders). Không có chữ "đã nhận hàng"/"đã bàn giao".
+//     Riêng chuyển khoản ngân hàng (sinh viên chốt 29/12/2026): 201 còn chờ trả tiền → mở thẳng chi tiết đơn vừa tạo ở /member/orders, có số tài khoản nhận.
 //   - 409 QUOTE_STALE / QUOTE_EXPIRED / CART_VERSION_CONFLICT: role="alert" có "đã thay đổi", tự tải lại giỏ + preview, GIỮ tên/SĐT đã nhập,
 //     không tự gửi lại; bấm xác nhận lần nữa dùng quote mới và Idempotency-Key MỚI (ý định mới).
 //   - Lỗi mạng/503 khi tạo đơn: role="alert" + nút "Thử lại" gửi lại CÙNG key và cùng body; chưa có 201 thì không báo đã tạo đơn.
@@ -128,6 +129,36 @@ const instructionsOf = (overrides: Record<string, unknown> = {}) => ({
   vnpayAvailable: true,
   ...overrides,
 });
+// Chi tiết đơn vừa tạo (GET /me/orders/:id, US-42): trang đơn hàng đọc sau khi chọn chuyển khoản.
+const ACCOUNT_NUMBER = "9990001112";
+const detailOf = () => ({
+  id: ORDER_ID,
+  code: `ORD-${ORDER_ID}`,
+  channel: "WEBSITE",
+  status: "PENDING",
+  version: 0,
+  createdAt: ASOF,
+  confirmedAt: null,
+  fulfilledAt: null,
+  cancelledAt: null,
+  cancellationReason: null,
+  reservationState: "HELD",
+  reservationExpiresAt: "2026-11-20T03:00:00.000Z",
+  expired: false,
+  cancelAllowed: true,
+  paymentAllowed: true,
+  preferredPaymentMethod: "TRANSFER",
+  recipientName: "Nguyễn Văn Nhận",
+  recipientPhone: "+84912345678",
+  pickupLocation: PICKUP,
+  items: [{ id: "6a0000000000000000000001", sku: "WATER_01", name: "Nước suối", unitPrice: "30000", quantity: 2, lineTotal: "60000" }],
+  total: "60000",
+  transactionStatus: "PENDING",
+  refundState: "NONE",
+  refundAmount: "0",
+  invoiceId: null,
+  asOf: ASOF,
+});
 const attemptOf = () => ({ attemptId: "9".repeat(24), paymentUrl: PAYMENT_URL, expiresAt: "2026-11-19T03:15:00.000Z" });
 
 type Call = { path: string; method: string; body?: Record<string, unknown>; headers: Headers };
@@ -163,6 +194,7 @@ function fakeServer(
     if (call.path === "/me/cart" && method === "GET") return pick(options.carts ?? [cartOf(3)], "cart");
     if (call.path === "/me/orders/preview" && method === "POST") return pick(options.previews ?? [previewOf("quote-1")], "preview");
     if (call.path === "/me/orders" && method === "POST") return pick(options.creates ?? [createdOf()], "create");
+    if (call.path === `/me/orders/${ORDER_ID}` && method === "GET") return json(detailOf());
     // US-68 (D27): hướng dẫn thanh toán của đơn và tạo attempt VNPAY.
     if (call.path === `/me/orders/${ORDER_ID}/payment-instructions` && method === "GET")
       return pick(options.instructions ?? [instructionsOf()], "instructions");
@@ -336,12 +368,11 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
     expect(screen.queryByText("Dữ liệu không hợp lệ")).toBeNull();
   });
 
-  it("US-41-TC18: xác nhận gửi POST /me/orders đúng body và Idempotency-Key UUID v4; xong hiện mã đơn, trạng thái đơn và tiền tách riêng", async () => {
+  it("US-41-TC18: trả tiền mặt → POST /me/orders đúng body và Idempotency-Key UUID v4; xong hiện mã đơn, trạng thái đơn và tiền tách riêng", async () => {
     const server = fakeServer();
     await renderApp(server);
     await confirmButton();
     await fillRecipient("  Nguyễn Văn Nhận  ");
-    await userEvent.click(screen.getByRole("radio", { name: "Chuyển khoản ngân hàng" }));
     await userEvent.click(await confirmButton());
 
     expect(await screen.findByText(/Đã tạo đơn/)).toBeTruthy();
@@ -352,12 +383,60 @@ describe("US-41 bước 4: trang đặt hàng /member/checkout", () => {
       quoteToken: "quote-1",
       recipientName: "Nguyễn Văn Nhận",
       recipientPhone: "0912345678",
-      preferredPaymentMethod: "TRANSFER",
+      preferredPaymentMethod: "CASH",
     });
     expect(call.headers.get("Idempotency-Key")).toMatch(UUID_V4);
     for (const value of [`ORD-${ORDER_ID}`, "Chờ xác nhận", "Chưa thanh toán", "20/11/2026", "10:00"]) expect(text()).toContain(value);
     expect(text()).not.toMatch(/đã nhận hàng|đã bàn giao/i);
     expect((await screen.findByRole("link", { name: "Xem đơn hàng của tôi" })).getAttribute("href")).toBe("/member/orders");
+  });
+
+  it("US-41-TC18: chuyển khoản ngân hàng → POST đúng body một lần, rồi mở thẳng chi tiết đơn vừa tạo có số tài khoản; về danh sách thì không mở lại đơn", async () => {
+    const server = fakeServer({
+      instructions: [
+        instructionsOf({
+          cashInstructions: "Thanh toán tiền mặt tại quầy nhận hàng.",
+          transferOptions: [
+            {
+              receivingAccountCode: "GYM_MAIN",
+              bankName: "TEST ONLY Bank",
+              accountNumber: ACCOUNT_NUMBER,
+              accountName: "TEST ONLY GYM",
+              transferContent: `TX-${TX_ID}`,
+            },
+          ],
+        }),
+      ],
+    });
+    await renderApp(server);
+    await confirmButton();
+    await fillRecipient("  Nguyễn Văn Nhận  ");
+    await userEvent.click(screen.getByRole("radio", { name: "Chuyển khoản ngân hàng" }));
+    await userEvent.click(await confirmButton());
+
+    // Chi tiết đúng đơn vừa tạo, có đủ thông tin để chuyển tiền; đơn vẫn chưa được coi là đã trả.
+    expect(await screen.findByText(ACCOUNT_NUMBER)).toBeTruthy();
+    expect(window.location.pathname).toBe("/member/orders");
+    for (const value of ["Đã tạo đơn", `ORD-${ORDER_ID}`, "TEST ONLY Bank", `TX-${TX_ID}`, "Chờ xác nhận", "Chưa thanh toán"]) expect(text()).toContain(value);
+    expect(text()).toMatch(/60\.000\s?₫/);
+    expect(text()).not.toMatch(/đã nhận hàng|đã bàn giao/i);
+    noPaidClaimButton();
+
+    expect(creates(server)).toHaveLength(1);
+    const call = creates(server)[0];
+    expect(call.body).toEqual({
+      cartVersion: 3,
+      quoteToken: "quote-1",
+      recipientName: "Nguyễn Văn Nhận",
+      recipientPhone: "0912345678",
+      preferredPaymentMethod: "TRANSFER",
+    });
+    expect(call.headers.get("Idempotency-Key")).toMatch(UUID_V4);
+
+    // Mã đơn đi kèm địa chỉ phải được xóa khi về danh sách, nếu không F5 sẽ mở lại đơn đó.
+    await userEvent.click(screen.getByRole("button", { name: "Về danh sách" }));
+    await waitFor(() => expect(window.history.state?.usr ?? null).toBeNull());
+    expect(screen.queryByText(ACCOUNT_NUMBER)).toBeNull();
   });
 
   it('US-41-TC18: bấm đúp "Xác nhận đặt hàng" khi đang gửi → chỉ một POST (nút khóa khi pending)', async () => {
