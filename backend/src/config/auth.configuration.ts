@@ -1,4 +1,4 @@
-// Cấu hình: đọc và kiểm tra biến môi trường về đăng nhập (khóa JWT, cookie, SMTP), thiếu thì báo lỗi ngay.
+// Đọc và kiểm tra cấu hình đăng nhập và gửi mã OTP.
 import { isEmail } from 'class-validator';
 import { ConfigurationError } from './configuration-error';
 
@@ -16,10 +16,32 @@ export function readAuthConfiguration(env: NodeJS.ProcessEnv) {
     (Buffer.byteLength(resetOtpPepper, "utf8") < 32 || resetOtpPepper.trim().length < 32 || resetOtpPepper === jwtAccessSecret)
   )
     invalid.push("RESET_OTP_PEPPER");
-  // US-05: bật quên mật khẩu (có pepper) thì bắt buộc đủ cấu hình SMTP; không bật thì bỏ qua các biến SMTP.
-  const smtp = resetOtpPepper === undefined ? undefined : readSmtpConfiguration(env, invalid);
+  const emailTransport = env.OTP_EMAIL_TRANSPORT ?? "smtp";
+  if (emailTransport !== "smtp" && emailTransport !== "gmail-api") invalid.push("OTP_EMAIL_TRANSPORT");
+  if (emailTransport === "gmail-api" && resetOtpPepper === undefined) invalid.push("RESET_OTP_PEPPER");
+  const smtp = resetOtpPepper && emailTransport === "smtp" ? readSmtpConfiguration(env, invalid) : undefined;
+  const gmailApi = resetOtpPepper && emailTransport === "gmail-api" ? readGmailApiConfiguration(env, invalid) : undefined;
   if (invalid.length) throw new ConfigurationError(`Invalid environment variables: ${invalid.join(", ")}`);
-  return { jwtAccessSecret, jwtAccessTtlSeconds: 900, refreshTtlSeconds: 604800, jwtIssuer: "gym-api", jwtAudience: "gym-web", resetOtpPepper, smtp };
+  return { jwtAccessSecret, jwtAccessTtlSeconds: 900, refreshTtlSeconds: 604800, jwtIssuer: "gym-api", jwtAudience: "gym-web", resetOtpPepper, smtp, gmailApi };
+}
+
+export interface GmailApiConfiguration {
+  from: string;
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+}
+
+function readGmailApiConfiguration(env: NodeJS.ProcessEnv, invalid: string[]): GmailApiConfiguration {
+  const from = env.GMAIL_FROM?.trim() ?? "";
+  const clientId = env.GMAIL_CLIENT_ID?.trim() ?? "";
+  const clientSecret = env.GMAIL_CLIENT_SECRET?.trim() ?? "";
+  const refreshToken = env.GMAIL_REFRESH_TOKEN?.trim() ?? "";
+  if (!isEmail(from)) invalid.push("GMAIL_FROM");
+  if (!clientId) invalid.push("GMAIL_CLIENT_ID");
+  if (!clientSecret) invalid.push("GMAIL_CLIENT_SECRET");
+  if (!refreshToken) invalid.push("GMAIL_REFRESH_TOKEN");
+  return { from, clientId, clientSecret, refreshToken };
 }
 
 export interface SmtpConfiguration {
