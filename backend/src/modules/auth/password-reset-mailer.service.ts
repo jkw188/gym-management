@@ -1,13 +1,15 @@
-// Tầng hạ tầng (SMTP adapter): gửi thư chứa OTP qua SMTP bằng nodemailer – quên mật khẩu (US-05) và đăng ký (US-01).
+// Tầng hạ tầng: gửi thư chứa OTP cho quên mật khẩu (US-05) và đăng ký (US-01).
 // Chỉ lo việc gửi thư; quyết định gửi cho ai, lúc nào nằm ở service của từng US.
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
-import { SmtpConfiguration } from '../../config/auth.configuration';
+import type { GmailApiConfiguration, SmtpConfiguration } from '../../config/auth.configuration';
+import { GmailApiError, GmailApiMailer } from './gmail-api-mailer';
 
 @Injectable()
 export class PasswordResetMailer {
   private transporter: Transporter | undefined;
+  private gmailApiMailer?: GmailApiMailer;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -35,9 +37,25 @@ export class PasswordResetMailer {
 
   // Gửi một thư văn bản. failureCode là mã ghi log khi gửi lỗi, để biết thư của chức năng nào bị lỗi.
   private async send(email: string, subject: string, lines: string[], failureCode: string): Promise<void> {
+    const gmailApi = this.config.get<GmailApiConfiguration>("gmailApi");
     try {
-      await this.getTransporter().sendMail({ from: this.config.getOrThrow<SmtpConfiguration>("smtp").from, to: email, subject, text: lines.join("\n") });
+      const text = lines.join("\n");
+      if (gmailApi) {
+        this.gmailApiMailer ??= new GmailApiMailer(gmailApi);
+        await this.gmailApiMailer.send(email, subject, text);
+        return;
+      }
+      await this.getTransporter().sendMail({ from: this.config.getOrThrow<SmtpConfiguration>("smtp").from, to: email, subject, text });
     } catch (error) {
+      if (gmailApi) {
+        console.error(JSON.stringify({
+          timestamp: new Date().toISOString(),
+          code: failureCode,
+          gmailStage: error instanceof GmailApiError ? error.stage : "send",
+          gmailStatus: error instanceof GmailApiError ? error.status : undefined,
+        }));
+        return;
+      }
       // code (ví dụ ECONNECTION) và responseCode (ví dụ 550) chỉ nói loại lỗi, không chứa dữ liệu người dùng.
       const details = error as { code?: unknown; responseCode?: unknown };
       // Gửi thư lỗi thì chỉ ghi log, không ném lỗi ra cho người dùng.

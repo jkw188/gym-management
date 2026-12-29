@@ -34,6 +34,25 @@ Dùng các giá trị demo đã chuẩn bị trong phần [MongoDB và biến m�
 
 Nếu dùng tên miền riêng, điền thêm `FRONTEND_ORIGIN` bằng URL HTTPS đầy đủ của tên miền đó và bỏ dấu `/` cuối. [Biến mặc định của Railway](https://docs.railway.com/variables/reference)
 
+## Gửi mã OTP từ Gmail trên Railway
+
+App có thể dùng Gmail API qua HTTPS để gửi mã đăng ký và đặt lại mật khẩu trên Railway Hobby. Gmail API cần tài khoản gửi cấp quyền OAuth. [Railway về gửi email](https://docs.railway.com/networking/outbound-networking#email-delivery) · [Gmail API](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send)
+
+1. Bật Gmail API trong Google Cloud và tạo OAuth client loại **Web application**. Nếu dùng OAuth Playground để lấy refresh token, thêm `https://developers.google.com/oauthplayground` vào **Authorized redirect URIs**, rồi bật **Use your own OAuth credentials** trong Playground. Đăng nhập bằng tài khoản Gmail gửi OTP, cấp scope `https://www.googleapis.com/auth/gmail.send` và đổi authorization code lấy refresh token. [OAuth Playground](https://developers.google.com/oauthplayground/)
+2. Với OAuth app loại **External**, tạo token sau khi app chuyển sang **In production** nếu cần dùng lâu dài. Refresh token cho scope Gmail cấp ở chế độ **Testing** hết hạn sau 7 ngày. [Hạn refresh token của Google](https://developers.google.com/identity/protocols/oauth2#expiration)
+3. Khi deploy phiên bản backend hỗ trợ Gmail API, đặt các biến sau trong **Variables** của service app. Nhập secret trực tiếp trên Railway. [Biến Railway](https://docs.railway.com/variables)
+
+| Biến | Giá trị |
+| --- | --- |
+| `OTP_EMAIL_TRANSPORT` | `gmail-api` |
+| `RESET_OTP_PEPPER` | Chuỗi ngẫu nhiên ít nhất 32 byte, khác `JWT_ACCESS_SECRET`. Giữ giá trị hiện có nếu OTP đã hoạt động |
+| `GMAIL_FROM` | Địa chỉ Gmail đã cấp quyền ở bước 1 |
+| `GMAIL_CLIENT_ID` | Client ID của OAuth app |
+| `GMAIL_CLIENT_SECRET` | Client secret của OAuth app |
+| `GMAIL_REFRESH_TOKEN` | Refresh token của tài khoản gửi |
+
+Sau khi deploy, kiểm tra `/api/health/ready` trả `200`, yêu cầu mã đăng ký trả `202` và thư đến hộp thư người nhận. Nhập mã để xác nhận đăng ký. Nếu API trả `202` mà thư chưa đến, tìm `REGISTRATION_EMAIL_FAILED` trong Deploy Logs. `gmailStage` cho biết lỗi xảy ra ở bước lấy token (`token`) hay gửi thư (`send`).
+
 ## Xác minh lần đầu
 
 1. Bấm **Deploy** và mở **Logs**. Sau khi log có `APPLICATION_STARTED`, mở `https://<tên-miền-railway>/api/health/ready` và kiểm tra HTTP 200.
