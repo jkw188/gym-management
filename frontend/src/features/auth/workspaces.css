@@ -592,12 +592,6 @@
 .jk-workspace-main .jk-screen-actions label {
   margin: 0;
 }
-.jk-workspace-main .orders-page form.jk-screen-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
 .jk-workspace-main .jk-cart-columns {
   grid-template-columns: minmax(0, 1.8fr) minmax(220px, 0.75fr);
 }
@@ -1522,6 +1516,14 @@
   background: none;
   border: 0;
   box-shadow: none;
+}
+/* Trang đơn hàng của hội viên: ô tìm kiếm và nút Bộ lọc nằm một hàng ngang cạnh tiêu đề (điện thoại vẫn xếp hai dòng). */
+.orders-page > .jk-screen-bar > .jk-filter-bar {
+  flex: 0 1 460px;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
 }
 .jk-filter-search,
 .jk-filter-actions,

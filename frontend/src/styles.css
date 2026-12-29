@@ -1439,22 +1439,6 @@ button:has(> .icon-label > .sr-only) {
 .order-row-side button {
   margin: 0;
 }
-.orders-page form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.orders-page form label {
-  flex: 1 1 200px;
-  margin: 0;
-}
-.orders-page form label > * {
-  margin-top: 6px;
-}
 
 /* ===== 18. Trang ca làm việc của PT: thẻ thống kê và cột hôm nay ===== */
 .stat-cards {
@@ -4918,22 +4902,18 @@ main:has(> .home-page) {
   margin: 10px 0 0;
 }
 
-/* L6 – Một kiểu thanh lọc chung (Cửa hàng, Đơn hàng, Lịch PT): nền --tone, nhãn 15px đậm,
+/* L6 – Thanh lọc .pt-filters (Đơn hàng đã dùng FilterBar chung, kiểu ở workspaces.css): nền --tone, nhãn 15px đậm,
    các ô và nút canh đáy thẳng một hàng, nút cao bằng ô nhập. */
-:where(#root > :not(.gm-shell)) :is(.orders-page form, .pt-filters) {
+:where(#root > :not(.gm-shell)) .pt-filters {
   padding: 16px 20px;
   border: 0;
   border-radius: 6px;
   background: var(--tone);
 }
-:where(#root > :not(.gm-shell)) :is(.orders-page form, .pt-filters) label {
+:where(#root > :not(.gm-shell)) .pt-filters label {
   color: var(--heading);
   font-size: 15px;
   font-weight: 600;
-}
-:where(#root > :not(.gm-shell)) .orders-page form > button {
-  min-height: 48px;
-  margin: 0;
 }
 
 /* L9 – Hộp thư thông báo (và danh sách ở chuông): mọi tiêu đề chừa sẵn 16px bên trái cho chấm "chưa đọc",
