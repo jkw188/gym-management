@@ -48,6 +48,21 @@ function runProcess(args: string[]): Promise<{ code: number | null; output: stri
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Hỏi health check đến khi server nhận request, tối đa 45 giây; tiến trình thoát sớm thì báo lỗi ngay.
+async function waitUntilReady(server: ChildProcess): Promise<void> {
+  const deadline = Date.now() + 45000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error(`Server exited early with code ${server.exitCode}`);
+    const ready = await fetch(`http://127.0.0.1:${process.env.PORT}/api/health/ready`, { signal: AbortSignal.timeout(2000) }).then(
+      (response) => response.ok,
+      () => false,
+    );
+    if (ready) return;
+    await wait(250);
+  }
+  throw new Error("Server did not become ready");
+}
+
 describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và lệnh vận hành retry-notification", () => {
   let mongo: MongoMemoryReplSet;
   let context: INestApplicationContext;
@@ -131,7 +146,8 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
       let server: ChildProcess | undefined;
       try {
         server = spawn(process.execPath, ["dist/main.js"], { env: process.env, windowsHide: true });
-        // Server cần vài giây để khởi động, cộng 5 giây một tick: chờ tối đa 15 giây, hỏi DB mỗi 250 ms.
+        // Máy CI chậm khởi động lâu hơn: chờ server sẵn sàng trước, rồi mới tính 15 giây cho worker (một tick là 5 giây).
+        await waitUntilReady(server);
         const deadline = Date.now() + 15000;
         while (Date.now() < deadline && (await outbox(eventKey))!.status !== "DONE") await wait(250);
       } finally {
@@ -139,7 +155,7 @@ describe("EN-03 bước 2 (spec 1.2): worker chỉ chạy trong HTTP server và 
       }
 
       expect((await outbox(eventKey))!.status).toBe("DONE");
-    }, 30000);
+    }, 75000);
   });
 
   // ---------- EN-03-TC08, EN-03-TC20: lệnh vận hành retry-notification ----------
