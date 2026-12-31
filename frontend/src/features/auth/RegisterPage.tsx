@@ -69,10 +69,10 @@ export function RegisterPage({ embedded = false }: { embedded?: boolean } = {}) 
     const nameLength = Array.from(fullName.trim().replace(/\s+/g, " ")).length;
     if (nameLength < 2 || nameLength > 120) invalid.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
     const digits = phone
-      .replace(/[\s.()\-]/g, "")
+      .replace(/[\s.()-]/g, "")
       .replace(/^0/, "+84")
       .replace(/^84/, "+84");
-    if (phone.length > 32 || !/^[+\d\s.()\-]+$/.test(phone) || !/^\+[1-9]\d{7,14}$/.test(digits)) invalid.phone = "Số điện thoại không hợp lệ.";
+    if (phone.length > 32 || !/^[+\d\s.()-]+$/.test(phone) || !/^\+[1-9]\d{7,14}$/.test(digits)) invalid.phone = "Số điện thoại không hợp lệ.";
     // US-01-TC02: email bắt buộc (bản 1.0 là tùy chọn).
     if (!email.trim()) invalid.email = "Vui lòng nhập email.";
     else if (email.trim().length > 190 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) invalid.email = "Email không hợp lệ.";

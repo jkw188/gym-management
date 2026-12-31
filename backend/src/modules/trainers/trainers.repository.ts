@@ -89,7 +89,7 @@ export class TrainersRepository implements OnModuleInit {
     const stages: object[] = [{ $match: query.status ? { status: query.status } : {} }, ...accountStages];
     if (query.q) {
       const term = query.q.trim();
-      const digits = term.replace(/[\s.()\-]/g, "");
+      const digits = term.replace(/[\s.()-]/g, "");
       // Accounts store +84 numbers. Domestic/partial phone searches follow the existing users list convention.
       const phoneTerm = /^\+?\d+$/.test(digits) ? digits.replace(/^0/, "+84").replace(/^84/, "+84") : term;
       const literal = (value: string) => ({ $regex: value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" });

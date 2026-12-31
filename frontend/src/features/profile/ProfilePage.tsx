@@ -1,9 +1,7 @@
 // Tầng giao diện – trang: xem và sửa hồ sơ cá nhân.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { ApiError, apiClient } from '../../api/client';
-import { rolePaths } from '../auth/auth.routes';
-import type { RoleCode } from '../auth/auth.types';
 import { profileApi, type Profile } from './profile.api';
 import { Icon } from '../../components/Icon';
 import { localPhone } from '../../utils/phone';
@@ -50,7 +48,7 @@ const IDENTIFIER_TAKEN: Record<string, { field: string; message: string }> = {
 };
 
 // Trang xem và sửa hồ sơ cá nhân.
-export function ProfilePage({ role }: { role: RoleCode }) {
+export function ProfilePage() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);

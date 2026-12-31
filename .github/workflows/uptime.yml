@@ -1,0 +1,32 @@
+name: Demo uptime check
+
+# Khi bước kiểm tra thất bại, GitHub gửi email cho người theo dõi workflow (theo cài đặt thông báo của tài khoản).
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: demo-uptime
+  cancel-in-progress: true
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HEALTH_URL: https://disciplined-wonder-production.up.railway.app/api/health/ready
+    steps:
+      - name: Check readiness
+        run: |
+          for attempt in 1 2 3; do
+            if curl -sSf --max-time 20 "$HEALTH_URL" | grep -q '"status":"ready"'; then
+              echo "Demo ready (lần thử $attempt)"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::Demo không trả trạng thái ready sau 3 lần thử"
+          exit 1

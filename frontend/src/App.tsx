@@ -228,7 +228,7 @@ export default function App() {
                     path="/member/profile"
                     element={
                       <div className="account-stack jk-profile-columns">
-                        <ProfilePage role="MEMBER" />
+                        <ProfilePage />
                         <ChangePasswordPage embedded />
                       </div>
                     }
@@ -260,7 +260,7 @@ export default function App() {
                     path="/trainer/profile"
                     element={
                       <div className="account-stack jk-profile-columns">
-                        <ProfilePage role="TRAINER" />
+                        <ProfilePage />
                         <ChangePasswordPage embedded />
                       </div>
                     }

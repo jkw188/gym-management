@@ -30,7 +30,7 @@ function renderPage() {
   return render(
     <MemoryRouter initialEntries={["/member/profile"]}>
       <Routes>
-        <Route path="/member/profile" element={<ProfilePage role="MEMBER" />} />
+        <Route path="/member/profile" element={<ProfilePage />} />
         <Route path="/login" element={<LoginProbe />} />
       </Routes>
     </MemoryRouter>,

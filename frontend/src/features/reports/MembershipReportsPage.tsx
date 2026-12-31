@@ -9,7 +9,6 @@ import { StatusChip } from '../../components/StatusChip';
 import { ReportMetrics } from './ReportMetrics';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useViewportList, withListLimit } from '../../components/useViewportList';
-import { LocalViewportList } from '../../components/LocalViewportList';
 import { ApiError, apiClient } from '../../api/client';
 import { OperationsRecordLink } from '../auth/OperationsRecordLink';
 import { reportChoice, reportPage, useReportQuery } from './report-query';

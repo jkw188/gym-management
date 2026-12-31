@@ -1,9 +1,9 @@
 // Tầng giao diện: chặn trang theo đăng nhập và vai trò, khung trang theo vai trò, nút đăng xuất, trang tài khoản.
 import { useEffect } from 'react';
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SESSION_EXPIRED } from '../../api/client';
 import { useAuth } from './AuthProvider';
-import { roleNames, rolePaths } from './auth.routes';
+import { roleNames } from './auth.routes';
 import type { RoleCode } from './auth.types';
 import { Icon } from '../../components/Icon';
 import { HomePage } from '../home/HomePage';

@@ -3,7 +3,6 @@ import { priceInputProps } from '../../utils/price-input';
 import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { findCreatedPlan, plansApi, type CatalogStatus, type Plan, type PlanInput } from './plans.api';
-import { Icon } from '../../components/Icon';
 
 // Khung báo lỗi dùng chung cho form gói và chính sách.
 export function CatalogError({ error }: { error: ApiError | null }) {

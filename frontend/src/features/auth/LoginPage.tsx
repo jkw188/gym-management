@@ -29,7 +29,7 @@ export function LoginPage({ embedded = false }: { embedded?: boolean } = {}) {
     if (submitting.current) return;
     const invalid: Record<string, string> = {};
     if (!phone.trim()) invalid.phone = "Vui lòng nhập số điện thoại.";
-    else if (phone.length > 64 || !/^[+\d\s.()\-]+$/.test(phone)) invalid.phone = "Số điện thoại không hợp lệ.";
+    else if (phone.length > 64 || !/^[+\d\s.()-]+$/.test(phone)) invalid.phone = "Số điện thoại không hợp lệ.";
     if (!password) invalid.password = "Vui lòng nhập mật khẩu.";
     setFields(invalid);
     setError("");

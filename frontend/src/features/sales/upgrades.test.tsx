@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { ApiError, apiClient } from "../../api/client";
 import type { MemberMembership } from "../members/members.api";
-import { salesApi, type SaleDetail } from "./sales.api";
+import type { SaleDetail } from "./sales.api";
 import { ServiceUpgradePanel } from "./ServiceUpgradePanel";
 import { upgradesApi, type UpgradePreview, type UpgradeTargets } from "./upgrades.api";
 

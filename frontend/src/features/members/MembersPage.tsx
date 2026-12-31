@@ -289,10 +289,10 @@ export function MembersPage() {
                     </span>
                   </td>
                   <td>
-                    <EntitlementChips kind="GYM" states={member.entitlementSummary.GYM} />
+                    <EntitlementChips states={member.entitlementSummary.GYM} />
                   </td>
                   <td>
-                    <EntitlementChips kind="PT" states={member.entitlementSummary.PT} />
+                    <EntitlementChips states={member.entitlementSummary.PT} />
                   </td>
                   <td className="gm-member-open">
                     <Link to={`${base}/${member.id}`} state={{ memberListSearch: search }}>

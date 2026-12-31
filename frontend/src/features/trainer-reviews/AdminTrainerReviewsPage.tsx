@@ -11,7 +11,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react
 import { useViewportList, withListLimit } from '../../components/useViewportList';
 import { ApiError, apiClient } from '../../api/client';
 import { formatAsOf } from '../pt-bookings/pt-booking-format';
-import { adminTrainerReviewsApi as api, type AdminReview, type AdminReviewFilter, type AdminReviewPage, type AdminTrainerSummary, type ReviewMetrics } from './admin-trainer-reviews.api';
+import { adminTrainerReviewsApi as api, type AdminReview, type AdminReviewFilter, type AdminReviewPage, type AdminTrainerSummary } from './admin-trainer-reviews.api';
 
 const INITIAL: AdminReviewFilter = { q: "", trainerId: "", fromDate: "", toDate: "", rating: "" };
 const errorText = (error: unknown) =>
@@ -28,20 +28,6 @@ export function AdminTrainerReviewsPage() {
   );
 }
 
-// Số lượt, điểm trung bình và phân bố số sao.
-function Metrics({ value }: { value: ReviewMetrics }) {
-  return (
-    <>
-      <p>Số lượt: {value.reviewCount}</p>
-      <p>Điểm trung bình: {value.averageRating === null ? "— (Chưa có đánh giá)" : value.averageRating.toFixed(2)}</p>
-      <p>Phân bố: {[1, 2, 3, 4, 5].map((star) => `${star} sao: ${value.distribution[String(star)]}`).join(" · ")}</p>
-    </>
-  );
-}
-// Nút chuyển trang cho các bảng đánh giá.
-function Pagination({ data, change }: { data: AdminReviewPage<unknown>; change: (page: number) => void }) {
-  return <PuzzlerPagination page={data.page} totalPages={data.totalPages} label="Phân trang đánh giá PT" onPage={change} />;
-}
 // Thông tin gốc của một đánh giá.
 function ReviewSource({ review }: { review: AdminReview }) {
   return (

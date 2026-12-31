@@ -3,7 +3,7 @@ import { formatDay } from '../../utils/day';
 import { Icon } from '../../components/Icon';
 import { StatusChip } from '../../components/StatusChip';
 import { formatAsOf } from '../pt-bookings/pt-booking-format';
-import type { EntitlementSummary, MembershipState, ReadTime, ServiceKind } from './members.api';
+import type { EntitlementSummary, MembershipState, ReadTime } from './members.api';
 
 export const membershipStateNames: Record<MembershipState, string> = {
   CURRENT: "Đang hiệu lực",
@@ -18,7 +18,7 @@ export const membershipStateTone: Record<MembershipState, "good" | "info" | "war
   NONE: "neutral",
 };
 // Các nhãn trạng thái của một loại gói (GYM hoặc PT).
-export function EntitlementChips({ kind, states }: { kind: ServiceKind; states: MembershipState[] }) {
+export function EntitlementChips({ states }: { states: MembershipState[] }) {
   return (
     <span className="gm-entitlement-chips">
       {states.map((state) => (
@@ -42,7 +42,7 @@ export function MemberEntitlements({ summary }: { summary: EntitlementSummary })
             <strong>{kind === "GYM" ? "Gym" : "PT"}</strong>
             <p>{kind === "GYM" ? "Quyền sử dụng phòng tập" : "Buổi tập với huấn luyện viên"}</p>
           </div>
-          <EntitlementChips kind={kind} states={summary[kind]} />
+          <EntitlementChips states={summary[kind]} />
         </li>
       ))}
     </ul>
