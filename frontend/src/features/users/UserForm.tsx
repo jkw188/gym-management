@@ -3,7 +3,6 @@ import { useRef, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
 import { usersApi, type UserAccount, type UserRole, type UpdateUserInput } from './users.api';
 import type { RoleCode } from '../auth/auth.types';
-import { Icon } from '../../components/Icon';
 import { localPhone } from '../../utils/phone';
 
 interface Props {

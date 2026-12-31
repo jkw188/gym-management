@@ -14,7 +14,7 @@ import { BookingCorrectionForm } from './BookingCorrectionForm';
 import { formatAsOf } from '../pt-bookings/pt-booking-format';
 import { formatDay } from '../../utils/day';
 import { shortId } from '../../utils/labels';
-import { trainerActivityApi, type ActivityDetail, type ActivityFilter, type ActivityList, type ActivitySummary, type AttendanceSource, type BookingSource, type Page } from './trainer-activity.api';
+import { trainerActivityApi, type ActivityDetail, type ActivityFilter, type ActivityList, type AttendanceSource, type BookingSource, type Page } from './trainer-activity.api';
 
 const time = (value: string | null | undefined) => (value ? formatAsOf(value) : "Chưa có dữ liệu");
 const errorText = (error: unknown) =>
@@ -34,31 +34,6 @@ export function TrainerActivityPage() {
         <p>Không có quyền truy cập.</p>
       )}
     </section>
-  );
-}
-// Các con số tổng hợp về ca, chấm công và buổi PT.
-function Summary({ value }: { value: ActivitySummary }) {
-  return (
-    <dl>
-      <dt>Tổng ca</dt>
-      <dd>{value.shiftCount}</dd>
-      <dt>Chấm công CLOSED / OPEN / MISSING</dt>
-      <dd>
-        {value.attendanceClosed} / {value.attendanceOpen} / {value.attendanceMissing}
-      </dd>
-      <dt>Tổng giờ thực tế (chỉ CLOSED hợp lệ)</dt>
-      <dd>
-        {(value.actualMinutesTotal / 60).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} giờ ({value.actualMinutesTotal} phút)
-      </dd>
-      <dt>Tổng buổi PT</dt>
-      <dd>{value.bookingCount}</dd>
-      <dt>Đã xác nhận hoàn tất</dt>
-      <dd>{value.completedCount}</dd>
-      <dt>Chờ xác nhận (BOOKED)</dt>
-      <dd>{value.pendingCompletionCount}</dd>
-      <dt>Đã hủy</dt>
-      <dd>{value.cancelledCount}</dd>
-    </dl>
   );
 }
 // Nút chuyển trang; đang gửi lệnh thì khóa lại.

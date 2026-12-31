@@ -109,7 +109,7 @@ function checkMongoVariables(env: NodeJS.ProcessEnv, nodeEnv: string, invalid: s
   const mongoUri = env.MONGODB_URI?.trim() ?? "";
   const mongoDb = env.MONGODB_DB?.trim() ?? "";
   if (!/^mongodb(?:\+srv)?:\/\//.test(mongoUri)) invalid.push("MONGODB_URI");
-  if (!mongoDb || /[\/\\."$*<>:|?\s\0]/.test(mongoDb)) invalid.push("MONGODB_DB");
+  if (!mongoDb || /[/\\."$*<>:|?\s\0]/.test(mongoDb)) invalid.push("MONGODB_DB");
   if (nodeEnv === "test" && !/^(?:gym_test_[a-zA-Z0-9_-]+|gym_management_test(?:_[a-zA-Z0-9_-]+)?)$/.test(mongoDb))
     invalid.push("MONGODB_DB (test database required)");
   // EN-07: the same guard protects app startup and administrative commands before connecting.

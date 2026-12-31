@@ -142,8 +142,8 @@ export class UsersRepository implements OnModuleInit {
       } catch (error) {
         if (!(error instanceof ApplicationError) || error.status !== 400) throw error;
         // Gõ một phần số điện thoại cũng tìm được: bỏ dấu cách, dấu chấm rồi đổi số 0 đầu thành +84.
-        if (/^[+\d\s.()\-]+$/.test(term)) {
-          const digits = term.replace(/[\s.()\-]/g, "");
+        if (/^[+\d\s.()-]+$/.test(term)) {
+          const digits = term.replace(/[\s.()-]/g, "");
           if (/^\+?\d+$/.test(digits)) phoneTerm = digits.replace(/^0/, "+84").replace(/^84/, "+84");
         }
       }

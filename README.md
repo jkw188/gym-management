@@ -345,6 +345,18 @@ Catalog và `FixedPermission` dùng chung `access.policy.ts`: STAFF/ADMIN có me
 
 Kiểm thử tập trung: `npm run build` rồi `npm test -- --runTestsByPath test/financial-values.spec.ts test/financial-integrity.integration-spec.ts test/environment-check.integration-spec.ts test/idempotency.integration-spec.ts test/transaction-runner.integration-spec.ts`. Dùng mongod 8.0.17 thật, gồm hai connection cùng DB và standalone riêng. TC05/09–12 ở financial-integrity là probe hạ tầng, còn phải chạy lại bằng API nghiệp vụ khi các US sẵn sàng. Xem [class](docs/transaction-class.mmd) và [sequence](docs/transaction-sequence.mmd); báo cáo mục 4.2 bổ sung revision, định dạng tiền/key và operation_requests.
 
+## Lint và quét secret
+
+```sh
+npm ci --prefix tools/lint
+tools/lint/node_modules/.bin/eslint --config tools/lint/eslint.config.mjs --max-warnings 16 backend/src frontend/src
+gitleaks git . --redact=100
+```
+
+- Workflow `quality-security.yml` chạy hai bước này trên mọi PR và khi đẩy lên `main`, `develop`. Ngưỡng 16 cảnh báo là số `react-hooks/exhaustive-deps` hiện có; khi sửa bớt thì hạ ngưỡng theo.
+- `.gitleaksignore` chỉ chứa dương tính giả đã kiểm tra. Secret thật phải thu hồi, không thêm vào tệp này.
+- Workflow `uptime.yml` gọi `/api/health/ready` của bản demo khoảng 30 phút một lần; lần chạy thất bại được GitHub báo qua email theo cài đặt thông báo của tài khoản. Lịch chỉ chạy trên nhánh `main` và có thể trễ.
+
 ## EN-04 — Quality gate và bằng chứng nghiệm thu
 
 EN-04 cung cấp công cụ kiểm tra; không tạo API, không thay thế AC của từng US và không tự cập nhật trạng thái Excel. Dùng nhánh `feature/EN-04-<description>` hoặc `feature/US-xx-<description>`; commit/PR ghi mã requirement, kết quả và cách kiểm tra. PR theo `.github/pull_request_template.md`, liệt kê từng file, tác động schema/API/env và lỗi còn mở. Không commit `.env`, credentials, token, dữ liệu MongoDB, node_modules, build hoặc artifacts; không tự sửa Git history, push hay deploy.

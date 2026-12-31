@@ -24,24 +24,6 @@ const sessionTime = (session: PublicSession) =>
 // Lấy câu lỗi của server, không có thì dùng câu dự phòng.
 const errorText = (error: unknown, fallback: string) => (error instanceof ApiError ? error.message : fallback);
 
-// US-26-TC08: mọi dữ liệu Admin nhập (title, location...) hiển thị bằng {} của React → luôn là chữ, không thành thẻ HTML.
-function SessionInfo({ session }: { session: PublicSession }) {
-  return (
-    <>
-      <span className="shift-time">{sessionTime(session)}</span>
-      <strong>{session.title}</strong>
-      {/* Gom 3 thông tin phụ vào một thẻ để CSS xếp thành một dòng dưới tên lớp (chỉ để bố cục). */}
-      <span className="session-meta">
-        <span>Bộ môn: {session.subjectLabel}</span>
-        <span>PT: {session.trainerName ?? "Chưa có tên"}</span>
-        <span>Địa điểm: {session.location}</span>
-      </span>
-      {/* US-26-TC04: lớp đã qua vẫn hiện, kèm nhãn. */}
-      {session.ended && <span className="session-ended">Đã kết thúc</span>}
-    </>
-  );
-}
-
 // Trang lịch lớp tập công khai, xem theo tuần hoặc tháng.
 export function ClassesPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);

@@ -45,6 +45,8 @@ export class NotificationsRepository implements OnModuleInit {
 
   // Tạo index và counter TRƯỚC khi nhận ghi (EN-03 bước 1). Dev/test tự tạo index; production chỉ kiểm tra.
   async onModuleInit(): Promise<void> {
+    // Bốn model khác kiểu document, ở đây chỉ dùng phần index chung.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const models: Model<any>[] = [this.notifications, this.recipients, this.outbox, this.broadcasts];
     for (const model of models) {
       if (this.config.get("nodeEnv") !== "production") await model.createIndexes();

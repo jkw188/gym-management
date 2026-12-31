@@ -61,6 +61,7 @@ export async function validateInBodyFile(file: FileInput): Promise<CheckedFile> 
   if (mimetype === "application/pdf" && buffer.subarray(0, 5).toString("ascii") === "%PDF-") {
     // PDF.js runs in Node without a DOM. Parse locally without rendering, actions, or fetching fonts/URLs.
     // Use native require so Node loads the ESM distribution from this CommonJS backend.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { getDocument } = require("pdfjs-dist/legacy/build/pdf.mjs") as { getDocument: typeof GetDocument };
     const task = getDocument({
       data: Uint8Array.from(buffer),

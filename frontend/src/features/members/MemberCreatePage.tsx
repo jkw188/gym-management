@@ -24,11 +24,11 @@ function validateForm(form: typeof EMPTY_FORM): FieldErrors {
   else if (nameLength < 2 || nameLength > 120) errors.fullName = "Họ tên phải từ 2 đến 120 ký tự.";
   // Bỏ dấu cách/chấm/ngoặc/gạch rồi đổi 0… hoặc 84… thành +84… như EN01-D01.
   const digits = form.phone
-    .replace(/[\s.()\-]/g, "")
+    .replace(/[\s.()-]/g, "")
     .replace(/^0/, "+84")
     .replace(/^84/, "+84");
   if (!form.phone.trim()) errors.phone = "Vui lòng nhập số điện thoại.";
-  else if (!/^[+\d\s.()\-]+$/.test(form.phone) || !/^\+[1-9]\d{7,14}$/.test(digits)) errors.phone = "Số điện thoại không hợp lệ.";
+  else if (!/^[+\d\s.()-]+$/.test(form.phone) || !/^\+[1-9]\d{7,14}$/.test(digits)) errors.phone = "Số điện thoại không hợp lệ.";
   if (form.address.trim().length > 255) errors.address = "Địa chỉ tối đa 255 ký tự.";
   return errors;
 }

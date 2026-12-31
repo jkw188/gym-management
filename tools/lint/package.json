@@ -1,0 +1,14 @@
+{
+  "name": "gym-management-lint",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ESLint cho backend/src và frontend/src; tách riêng để không đổi dependency của hai app.",
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "globals": "^16.0.0",
+    "typescript": "^5.0.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

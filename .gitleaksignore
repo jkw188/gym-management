@@ -1,0 +1,9 @@
+# Dương tính giả: chuỗi giả trong mã kiểm thử (hash sai định dạng US-67-TC11, mã tham chiếu ngân hàng giả US-42).
+459afaf87dfec9a32f185bb52e60667fe525311c:backend/test/change-password.integration-spec.ts:generic-api-key:587
+459afaf87dfec9a32f185bb52e60667fe525311c:backend/test/me-orders-query.integration-spec.ts:generic-api-key:54
+47734e3ecbba16810263f348a0847b52dc89fee3:backend/test/me-orders-query.integration-spec.ts:generic-api-key:43
+4c3231eb87c09a9cc09316ce3bd9f9c56cadf514:backend/test/change-password.integration-spec.ts:generic-api-key:587
+4c3231eb87c09a9cc09316ce3bd9f9c56cadf514:backend/test/me-orders-query.integration-spec.ts:generic-api-key:54
+58e60be2ddf49c69f1f3cd3fbd9b276d40e0277b:backend/test/me-orders-query.integration-spec.ts:generic-api-key:47
+9b9eef3785d5f25342cc45dbd7c7ad5667b62b3a:backend/test/change-password.integration-spec.ts:generic-api-key:433
+a05bae146c8488676f9655e8ba56128b9c8cf2a2:backend/test/change-password.integration-spec.ts:generic-api-key:427

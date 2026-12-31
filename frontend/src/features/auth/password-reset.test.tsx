@@ -350,7 +350,7 @@ describe("US-05 giao diện quên mật khẩu", () => {
   it("US-05-TC16: gửi lại bị 429 thì không mất mã đang nhập, giữ challenge và không tự gửi lại khi hết Retry-After", async () => {
     let calls = 0;
     const fetcher = fakeServer({
-      request: (body) => {
+      request: () => {
         calls += 1;
         return calls === 1 ? json({ message: publicMessage, challenge }, 202) : error("TOO_MANY_REQUESTS", "Quá nhiều lần thử", 429, { "Retry-After": "120" });
       },
